@@ -211,7 +211,7 @@ const hint = $('subtitle');
 let narrativeDirector;
 const say = createNarration({ element: hint, blocked: () => narrativeDirector?.quiet() || false });
 narrativeDirector = createNarrativeDirector({
-  read: () => ({ story, sideFold, ward, cellar, tower, wh, space, combat, scare, dawn, doorEvent, glassEvent, drainPresence, player, flags, ended, paused }), audio, say,
+  read: () => ({ story, sideFold, ward, cellar, tower, wh, morgue, space, combat, scare, dawn, doorEvent, glassEvent, drainPresence, player, flags, ended, paused }), audio, say,
 });
 function narrativeStep(dt) { narrativeDirector.update(dt); say.update(dt); if (!dawn?.active && !ended) story?.update(dt); }
 
@@ -317,7 +317,8 @@ async function enter() {
       writingDecals(scene, [{ ...spec('t1'), p: [-1.38, ty(t1.w, 't1'), t1.z], wall: '+x', w: t1.w }, { ...spec('t3'), p: [-1.38, ty(t3.w, 't3'), t3.z], wall: '+x', w: t3.w }]); }
     writingDecals(cellar.group, [{ ...spec('c2'), p: [-3.96, 1.7, c2.z], wall: '+x', w: c2.w }]);
     // obitorio: muro sinistro (parte verde, sopra le piastrelle), al centro della sala
-    writingDecals(morgue.group, [{ ...spec('o'), p: [-4.22, 2.1, MZ - 6.6], wall: '+x', w: Math.min(WR.o[2], 6.0) }]);
+    const morgueWriting = writingDecals(morgue.group, [{ ...spec('o'), p: [-4.22, 2.1, MZ - 6.6], wall: '+x', w: Math.min(WR.o[2], 6.0) }])[0];
+    morgue.seep?.attachWriting(morgueWriting);
     // sala dei mostri: sui due muri laterali, tra la porta chiusa e il primo pilastro (e' li' che guardi mentre ti giri); stesso centro, larghezza limitata allo spazio
     { const hz = Z_END - 0.35, hs = fit(hz, hz - 3.15, 'h', 0, WR.h[2] + 1); writingDecals(hall.group, [{ ...spec('h'), p: [-5.99, 1.7, hs.z], wall: '+x', w: hs.w }, { ...spec('h'), p: [5.99, 1.7, hs.z], wall: '-x', w: hs.w }]); }
     // magazzino: muro sinistro, tra due pilastri (sotto la lampada a muro, lontano dagli scaffali)

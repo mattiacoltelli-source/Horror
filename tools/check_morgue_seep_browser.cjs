@@ -1,0 +1,53 @@
+// MORGUE_BASE_URL=http://127.0.0.1:8233/ node tools/check_morgue_seep_browser.cjs
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+let chromium;try{({chromium}=require('playwright'));}catch{({chromium}=require('/opt/codex/runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'));}
+const base=process.env.MORGUE_BASE_URL||'http://127.0.0.1:8233/',out=process.env.MORGUE_EVIDENCE||'/tmp/horror-morgue-seep';fs.mkdirSync(out,{recursive:true});
+(async()=>{
+ const browser=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ const errors=[],bad=[],images=[];let context,page;
+ async function fresh(reduced=false){
+  if(context)await context.close();context=await browser.newContext({viewport:{width:412,height:915},deviceScaleFactor:1,hasTouch:true,isMobile:true,reducedMotion:reduced?'reduce':'no-preference',serviceWorkers:'block'});
+  await context.addInitScript(()=>localStorage.setItem('ng_quality','mid'));page=await context.newPage();
+  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});page.on('response',r=>{if(r.status()>=400)bad.push([r.status(),r.url()]);});page.on('request',r=>{if(/\.(webp|jpg|png)(?:\?|$)/.test(r.url()))images.push(r.url());});
+ }
+ async function ready(room){await page.waitForFunction(room=>__g.story?.current()===room&&!__g.story.busy(),room,{timeout:180000});await page.waitForFunction(()=>getComputedStyle(document.getElementById('fade')).opacity==='0');await page.waitForLoadState('networkidle');}
+ async function enter(query,room='morgue'){await page.goto(base+query,{waitUntil:'networkidle',timeout:90000});await page.evaluate(()=>__g.hold=true);await page.locator('#enter').click({timeout:90000});await ready(room);}
+ async function shot(name,wide=false){if(wide)await page.setViewportSize({width:1024,height:640});await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));await page.screenshot({path:path.join(out,name+'.png'),timeout:60000});if(wide)await page.setViewportSize({width:412,height:915});}
+ async function observe(){await page.evaluate(()=>{const g=__g;g.player.pos.set(-.35,1.62,-506.6);g.player.yaw=0;g.player.pitch=.08;g.sim(11,1/60);g.player.yaw=Math.PI/2;g.player.update(0,0);});}
+ try{
+  await fresh();await enter('?debug=1&per=mati&start=obitorio');await observe();
+  await page.evaluate(()=>{__g.say('nota prima della parete',1000,'note');__g.sim(.8,1/60);});assert.equal(await page.evaluate(()=>__g.morgue.seep.state),'idle','the wall waits until the current line has been read');await page.evaluate(()=>__g.say.reset());
+  const imageCount=images.length;
+  const before=await page.evaluate(()=>{const g=__g;window.__wallBefore=[];g.morgue.group.traverse(m=>{if(m.isMesh)__wallBefore.push({m,p:Array.from(m.geometry.attributes.position.array)});});return{state:g.morgue.seep.state,stats:g.morgue.seep.stats,programs:g.renderer.info.programs.length,textures:g.renderer.info.memory.textures,position:g.player.pos.toArray(),yaw:g.player.yaw,pitch:g.player.pitch};});
+  assert.equal(before.state,'idle');assert.equal(before.stats.wallCount,3);assert.ok(before.stats.vertices<5500);await shot('01-parete-prima',true);
+  await page.evaluate(()=>__g.sim(.7,1/60));assert.equal(await page.evaluate(()=>__g.morgue.seep.state),'flow');
+  await page.evaluate(()=>{__g.say('nota che aspetta la parete',7000,'note');__g.sim(2,1/60);});
+  const middle=await page.evaluate(()=>({state:__g.morgue.seep.state,age:__g.morgue.seep.age,subtitle:Number(document.getElementById('subtitle').style.opacity)}));assert.equal(middle.state,'flow');assert.equal(middle.subtitle,0);await shot('02-parete-cede',true);
+  await page.waitForTimeout(250);assert.equal(await page.evaluate(()=>__g.morgue.seep.age),middle.age,'a held game clock pauses the wall too');
+  await page.evaluate(()=>__g.sim(3.2,1/60));
+  const after=await page.evaluate(()=>{const g=__g,changed=__wallBefore.filter(({m,p})=>p.length!==m.geometry.attributes.position.array.length||p.some((v,i)=>v!==m.geometry.attributes.position.array[i])).map(({m})=>m.name),wp=g.morgue.group.getObjectByName('scritta-qui-ti-hanno-legato').geometry.attributes.position;window.__settled=wp.version;return{state:g.morgue.seep.state,age:g.morgue.seep.age,changed,programs:g.renderer.info.programs.length,textures:g.renderer.info.memory.textures,position:g.player.pos.toArray(),yaw:g.player.yaw,pitch:g.player.pitch,subtitle:{opacity:Number(document.getElementById('subtitle').style.opacity),text:document.getElementById('subtitle').textContent}};});
+  assert.equal(after.state,'done');assert.equal(after.age,5);assert.equal(after.programs,before.programs,'the effect compiles no new shader');assert.equal(after.textures,before.textures,'the effect uploads no new texture');assert.deepEqual(after.position,before.position);assert.equal(after.yaw,before.yaw);assert.equal(after.pitch,before.pitch);assert.ok(after.changed.length>=4&&after.changed.length<=5);assert.equal(after.subtitle.opacity,1);assert.equal(after.subtitle.text,'nota che aspetta la parete');
+  assert.equal(images.length,imageCount,'no image request starts with the wall effect');
+  await page.evaluate(()=>{__g.say.reset();__g.sim(10,1/60);});assert.equal(await page.evaluate(()=>__g.morgue.group.getObjectByName('scritta-qui-ti-hanno-legato').geometry.attributes.position.version),await page.evaluate(()=>__settled));await shot('03-parete-tracce',true);
+  // Re-entry restores geometry and the one-shot trigger. Movement and either
+  // existing door action remain available while the wall is flowing.
+  await page.evaluate(()=>__g.morgue.enter());await observe();await page.evaluate(()=>__g.sim(.8,1/60));
+  const z=await page.evaluate(()=>__g.player.pos.z);await page.keyboard.down('KeyA');await page.evaluate(()=>__g.sim(.4,1/60));await page.keyboard.up('KeyA');assert.ok(Math.abs(await page.evaluate(()=>__g.player.pos.z)-z)>.4);assert.equal(await page.evaluate(()=>__g.player.frozen),false);
+  await page.evaluate(()=>{__g.player.pos.set(-2.2,1.62,-511.95);__g.player.yaw=0;__g.sim(.1,1/60);});await page.locator('#act').click();await page.evaluate(()=>{__g.sim(1.4,1/60);__g.player.pos.z=-513.2;__g.sim(.05);});await ready('warehouse');
+  assert.equal(await page.evaluate(()=>__g.flags.door),'red');assert.equal(await page.evaluate(()=>__g.morgue.seep.state),'idle');
+  await page.evaluate(()=>__g.story.goto('morgue',true));await ready('morgue');assert.equal(await page.evaluate(()=>__g.morgue.seep.state),'idle');
+  await page.evaluate(()=>{__g.player.pos.set(2.2,1.62,-511.95);__g.player.yaw=0;__g.sim(1.6,1/60);});await page.locator('#act').click();await page.evaluate(()=>{__g.sim(1.4,1/60);__g.player.pos.z=-513.2;__g.sim(.05);});await ready('warehouse');assert.equal(await page.evaluate(()=>__g.flags.door),'breath');
+  assert.equal(images.length>0,true);console.log('PASS Matilde: wall, reading windows, free movement, both doors and reset');
+  await fresh();await enter('?debug=1&per=yana&start=reparto&piega=0','ward');
+  await page.evaluate(()=>{__g.player.pos.set(0,1.62,-498.8);__g.sim(.1);});assert.equal(await page.evaluate(()=>__g.story.current()),'morgue');assert.equal(await page.evaluate(()=>__g.morgue.seep.state),'idle');
+  await observe();await page.evaluate(()=>__g.sim(6,1/60));assert.equal(await page.evaluate(()=>__g.morgue.seep.state),'done');
+  const checkpoint=await page.evaluate(()=>JSON.parse(localStorage.getItem('ng_ckpt')));assert.equal(checkpoint.room,'morgue');
+  await page.goto(base+'?debug=1&per=yana',{waitUntil:'networkidle',timeout:90000});await page.evaluate(()=>__g.hold=true);await page.locator('#ckpt').click();await page.locator('#cmenu button[data-room="morgue"]').click();await page.locator('#enter').click({timeout:90000});await ready('morgue');assert.equal(await page.evaluate(()=>__g.morgue.seep.state),'idle');assert.equal(await page.evaluate(()=>__g.morgue.seep.stats.wallCount),3);
+  console.log('PASS Yana: seamless ward entrance and saved morgue menu');
+  await fresh(true);await enter('?debug=1&base=1&start=obitorio');await observe();
+  const reduced=await page.evaluate(()=>{const g=__g,w=g.morgue.group.getObjectByName('scritta-qui-ti-hanno-legato'),version=w.geometry.attributes.position.version,d=g.morgue.seep.drips.geometry.attributes.position.version;g.sim(6,1/60);return{stats:g.morgue.seep.stats,state:g.morgue.seep.state,writingFixed:w.geometry.attributes.position.version===version,dripsFixed:g.morgue.seep.drips.geometry.attributes.position.version===d};});
+  assert.equal(reduced.state,'done');assert.equal(reduced.stats.reduced,true);assert.ok(reduced.writingFixed&&reduced.dripsFixed);await shot('04-movimento-ridotto');
+  await enter('?debug=1&base=1&start=obitorio&colature=0');assert.equal(await page.evaluate(()=>__g.morgue.seep),null);assert.equal(await page.evaluate(()=>!!__g.morgue.group.getObjectByName('colature-qui-ti-hanno-legato')),false);
+  assert.deepEqual(errors,[]);assert.deepEqual(bad,[]);const result={result:'PASS',before,middle,after,checkpoint,reduced,errors,bad,performance:'Software mobile Chromium; real Android frame rate and subjective motion remain device checks'};fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

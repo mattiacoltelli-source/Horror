@@ -12,6 +12,7 @@ import { addExtras, pedestal } from '../world/extra.js';
 import { createWornTableTop } from '../world/worn-steel.js';
 import { addContactShadow } from '../world/contact-shadows.js';
 import { addAtmosphere } from '../world/atmos.js';
+import { createMorgueSeep } from '../world/morgue-seep.js';
 
 export const MORGUE = { z0: -500, w: 9, l: 15, h: 3.0 };
 
@@ -19,6 +20,7 @@ export function createMorgue({ scene, mats, player, camera, audio, lights, insta
   const M = { group: new THREE.Group(), state: 'idle', t: 0, near: null };
   M.group.visible = false; scene.add(M.group);
   const { z0, w, l, h } = MORGUE, zFar = z0 - l;
+  M.seep = new URLSearchParams(location.search).get('colature') === '0' ? null : createMorgueSeep({group:M.group,z:z0-6.6,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
   const room = buildRoom(mats, { z0, w, l, h, wall: 'stone', floor: 'mfloor', ceil: 'stone', ceilingShade:.15, dark: 0.5, seed: 57, door: { w: 2, h: 2.6 } });   // vano d'ingresso aperto (si arriva dal reparto senza dissolvenza)
   M.group.add(room.group); patchDecals(M.group, [{ img: 'assets/tex/pt_plaster.webp', p: [-4.21, 2.0, z0 - 12.3], wall: '+x', w: 2.0, h: 1.4 }, { img: 'assets/tex/pt_stain.webp', p: [4.21, 2.0, z0 - 11.8], wall: '-x', w: 1.9, h: 1.4, rot: 0.03 }]);   // pareti verdi sopra le piastrelle: intonaco caduto e macchie
  burnDecals(M.group, [{ k: 'wall', p: [-4.21, 1.1, z0 - 2.2], wall: '+x', w: 2.4, h: 2.0, a: 0.32 }, { k: 'wall', p: [4.21, 1.0, z0 - 0.9], wall: '-x', w: 1.6, h: 1.8, a: 0.28, flip: true }]);   // poche bruciature vicino all'ingresso (il fuoco e' partito piu' lontano)
@@ -31,7 +33,7 @@ export function createMorgue({ scene, mats, player, camera, audio, lights, insta
     const src = await load('assets/models/mg_wall.glb'); if (!src) return;
     const b0 = new THREE.Box3().setFromObject(src), sz = b0.getSize(new THREE.Vector3()), c0 = b0.getCenter(new THREE.Vector3());
     src.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.color.setScalar(0.5); } });   // piu' cupo
-    const put = (x, z, ry) => { const o = src.clone(true), g = new THREE.Group(); o.position.set(-c0.x, -b0.min.y, -c0.z); g.add(o); g.position.set(x, 0, z); g.rotation.y = ry; M.group.add(g); };
+    const put = (x, z, ry) => { const o = src.clone(true), g = new THREE.Group(); o.position.set(-c0.x, -b0.min.y, -c0.z); g.add(o); g.position.set(x, 0, z); g.rotation.y = ry; M.group.add(g); if(x<0&&ry===Math.PI/2)M.seep?.attachWall(g); };
     const t = sz.z / 2 - 0.02;
     for (let i = 0; i < 5; i++) { const z = z0 - 1.5 - i * 3; put(-w / 2 + t, z, Math.PI / 2); put(w / 2 - t, z, -Math.PI / 2); }
     for (let i = -1; i <= 1; i++) put(i * 3, zFar + t, 0);   // parete di testa piena: le due porte sono montate sopra
@@ -90,6 +92,7 @@ export function createMorgue({ scene, mats, player, camera, audio, lights, insta
   const shade = hall.silhouette(5); shade.visible = false; M.group.add(shade);
 
   M.enter = (seamless = false) => {
+    M.seep?.reset();
     M.trig = chairZ + 3.5 + Math.random() * 2; M.variant = flags.turned ? 'near' : (Math.random() < 0.5 ? 'far' : 'breath');   // l'evento cambia a ogni partita e in base a cosa hai scelto
     M.group.visible = true; M.state = 'walk'; M.t = 0; M.leaving = false; prints.visible = false; M.fall = null; M.dropped = false; M.near = null; M.br = 0; doors.forEach((d) => { d.open = 0; d.target = 0; d.set(0); });
     M.cones.forEach((c) => (c.visible = true)); M.puddles.forEach((c) => (c.visible = true));
@@ -97,7 +100,7 @@ export function createMorgue({ scene, mats, player, camera, audio, lights, insta
     if (!seamless) { player.box = M.bounds; player.pos.set(0, 1.62, z0 - 1.4); player.yaw = 0; player.pitch = 0; player.frozen = false; }   // arrivando dal reparto non si sposta il giocatore
     lights.setLamps(lampPos, 1.9, 0xb8e8c8); lights.grade({ fog: 0x030a06, hemi: [0x2a5a40, 0x08100a, 0.42] }); scene.fog.density = 0.042; audio.duck(1, 1.5); instab.set(0.1, 6);
   };
-  M.leave = () => { M.group.visible = false; if (actBtn) actBtn.classList.add('hidden'); };
+  M.leave = () => { M.seep?.reset(); M.group.visible = false; if (actBtn) actBtn.classList.add('hidden'); };
   M.open = () => { if (!M.near) return; const d = M.near; d.target = 1.5; M.near = null; audio.squeak?.(0.9, new THREE.Vector3(d.sx * 2.2, 1, zFar + 1)); if (actBtn) actBtn.classList.add('hidden'); };
   M.update = (dt) => {
     if (!M.group.visible) return; const P = player.pos; M.t += dt;
@@ -115,7 +118,8 @@ export function createMorgue({ scene, mats, player, camera, audio, lights, insta
     }
     if (M.state === 'beat') { M.bt += dt; shade.visible = false; if (M.bt > 0.5) prints.visible = true;   // nel buio tra un guizzo e l'altro ci sono le impronte
       if (M.bt > 1.3) { M.state = 'after'; shade.visible = false; } }
-    chairMove(dt, M.state === 'after');
+    M.seep?.update(dt, P, player.forward, M.state==='after'&&!M.leaving&&story?.current()==='morgue'&&!story?.busy()&&(say.canRead?.()??true));
+    chairMove(dt, M.state === 'after'&&!M.seep?.active);
     glowRed.update(dt);
     // le due porte si aprono con APRI (anche tutte e due): puoi guardare dentro; scegli attraversandone una
     { const fw = M.fw ??= new THREE.Vector3(); fw.set(player.forward.x, 0, player.forward.z).normalize(); let best = null, bd = 9;

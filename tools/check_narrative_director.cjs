@@ -21,6 +21,9 @@ current = 'ward'; state.ward.bend = null; assert.equal(quiet(), false, 'piega=0 
 state.ward.bend = { state: 'run', t: 5 }; assert.equal(quiet(), true);
 state.ward.bend.state = 'done'; assert.equal(quiet(), false);
 state.ward.state = 'beat'; assert.equal(quiet(), true); state.ward.state = 'after';
+current = 'morgue'; state.morgue = {seep:{active:false}}; assert.equal(quiet(),false);
+state.morgue.seep.active = true; assert.equal(quiet(),true,'the wall keeps its observation window');
+state.morgue.seep = null; assert.equal(quiet(),false,'colature=0 does not hold narration');
 current = 'cellar'; state.cellar.dbg = { runT: -1, dm: 8, dotv: 0 }; assert.equal(quiet(), false);
 state.cellar.dbg.runT = .4; assert.equal(quiet(), true); state.cellar.dbg.runT = -1;
 state.cellar.started = true; state.cellar.clean = false; state.cellar.dbg.dm = 2; state.cellar.dbg.dotv = .9; assert.equal(quiet(), true);
