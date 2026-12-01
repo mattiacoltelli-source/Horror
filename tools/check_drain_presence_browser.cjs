@@ -83,6 +83,15 @@ fs.mkdirSync(out, { recursive: true });
     assert.equal(gone.state, 'gone'); assert.equal(gone.visible, false); assert.equal(gone.dissolved, 1);
     assert.ok(gone.distance>6,'already gone around seven metres away, before a close encounter');
     await page.screenshot({ path: path.join(out, '04-grata-libera.png') });
+    await page.evaluate(()=>{const g=__g;g.player.pos.set(.3,1.62,-43.8);g.player.yaw=0;g.player.pitch=-.78;g.sim(.05);});
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    const floorGrate=await page.evaluate(()=>{const d=__g.drainPresence;return {visible:d.grate.visible,roomParent:d.grate.parent!==__g.scene,triangles:d.grate.geometry.index.count/3,texture:d.grate.material.map};});
+    assert.ok(floorGrate.visible&&floorGrate.roomParent);assert.ok(floorGrate.triangles<150);assert.equal(floorGrate.texture,null);
+    await page.screenshot({path:path.join(out,'04b-grata-ravvicinata.png')});
+    await page.keyboard.down('KeyW');await page.evaluate(()=>__g.sim(1.5));await page.keyboard.up('KeyW');
+    floorGrate.crossing=await page.evaluate(()=>({z:__g.player.pos.z,y:__g.player.pos.y,state:__g.drainPresence.state,visible:__g.drainPresence.grate.visible}));
+    assert.ok(floorGrate.crossing.z<-45.7,'the player walks across the grate without an obstacle');
+    assert.equal(floorGrate.crossing.y,1.62);assert.equal(floorGrate.crossing.state,'gone');assert.equal(floorGrate.crossing.visible,true);
     await page.evaluate(() => { __g.player.pos.z = -30; __g.sim(2); });
     assert.equal(await page.evaluate(() => __g.drainPresence.state), 'gone', 'it does not respawn when walking backwards');
     const modes = await page.evaluate(async () => {
@@ -102,7 +111,7 @@ fs.mkdirSync(out, { recursive: true });
     assert.ok(!requests.some(url => /hound|mural_dog/.test(url)), 'no old model, sound or painting is downloaded');
     assert.deepEqual(errors, []); assert.deepEqual(bad, []);
     const debug = await page.evaluate(() => ({ camera: __g.camera.position.toArray(), pos: __g.player.pos.toArray(), door: __g.door.state, fade: document.getElementById('fade').style.opacity, override: __g.lights.override, lamps: __g.lights.lamps.map(l => ({ mode: l.mode, level: l.level })) }));
-    const result = { result: 'PASS', start, eyeTiming, formed, anchored, mural, fade, gone, modes, errors, bad, debug, realAndroid: 'FPS and appearance still require a device' };
+    const result = { result: 'PASS', start, eyeTiming, formed, anchored, mural, fade, gone, floorGrate, modes, errors, bad, debug, realAndroid: 'FPS and appearance still require a device' };
     fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify(result, null, 2)); console.log(JSON.stringify(result, null, 2));
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

@@ -132,7 +132,7 @@ place('assets/models/cam.glb', 0.3, -W + 0.12, 2.0, -12, Math.PI - 0.55);   // p
 
 // ---------- evento ----------
 const glassEvent = createGlassEvent({ scene, renderer, camera, player, audio, lights, instab });
-const drainPresence = createDrainPresence({ scene, player, lights, audio, glass: glassEvent,
+const drainPresence = createDrainPresence({ scene, tunnel: tunnelG, player, lights, audio, glass: glassEvent,
   isActive: () => story?.current() === 'tunnel' && !story.busy() && tunnelG.visible && !dawn?.active,
   reduced: matchMedia('(prefers-reduced-motion: reduce)').matches });
 // porta laterale del tunnel + passaggio che si piega (?porta=0 la spegne; i varchi restano chiusi dai tamponi)

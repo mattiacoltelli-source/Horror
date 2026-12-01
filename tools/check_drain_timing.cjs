@@ -16,6 +16,29 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
       audio:{wind(){sounds++;return {stop(){stops++;}};}}});
     return {d,player,counts:()=>({sounds,stops})};
   }
+  // Every real smoke origin must sit above a gap, rather than an iron bar.
+  const {d:probe}=encounter(),grate=probe.grate,cloud=probe.group.getObjectByName('fumo-istanzato');
+  grate.updateMatrixWorld(true);
+  const ray=new T.Raycaster(),down=new T.Vector3(0,-1,0),point=new T.Vector3(),origins=cloud.geometry.attributes.aOrigin;
+  for(let i=0;i<origins.count;i++){
+    point.fromBufferAttribute(origins,i).add(probe.group.position);point.y=.1;ray.set(point,down);
+    const hit=ray.intersectObject(grate)[0];assert.ok(hit&&hit.point.y<.01,'smoke rises through an open slot above the dark bed');
+  }
+  ray.set(new T.Vector3(.3,.1,-45),down);assert.ok(ray.intersectObject(grate)[0].point.y>.02,'the central iron bar sits above the gaps');
+  assert.ok(grate.geometry.index.count/3<150);assert.equal(grate.material.map,null,'no extra texture or asset load');
+  for(const low of [false,true]){context.__lowQ=low;probe.update(.01);assert.equal(grate.visible,true);}
+  probe.state='gone';probe.update(.01);assert.equal(grate.visible,true,'the grate remains after dissolution');
+  const parents=[probe.group.parent,grate.parent],uploaded=[];let compiled=0;
+  probe.group.visible=grate.visible=false;
+  await probe.prepare({initTexture:t=>uploaded.push(t),compileAsync:async(root,camera,scene)=>{
+    compiled++;let sawGrate=false;root.traverse(o=>{if(o===grate)sawGrate=true;});assert.ok(sawGrate&&grate.visible);assert.equal(scene,parents[0]);
+  }},new T.PerspectiveCamera());
+  assert.equal(uploaded.length,2);assert.equal(compiled,1);assert.equal(probe.ready,true);
+  assert.equal(probe.group.parent,parents[0]);assert.equal(grate.parent,parents[1]);assert.equal(grate.visible,false);assert.equal(probe.group.visible,false);
+  const room=new T.Group(),roomScene=new T.Scene();roomScene.add(room);
+  const roomDrain=module.namespace.createDrainPresence({scene:roomScene,tunnel:room,player:{pos:new T.Vector3(0,1.62,-30)},lights:{lamps:[]},audio:{},isActive:()=>false});
+  roomDrain.update(.1);assert.equal(roomDrain.grate.parent,room);assert.equal(roomDrain.grate.visible,true,'room transitions and the epilogue retain the static floor grate');
+  assert.equal(roomDrain.group.visible,false,'the inactive entity remains hidden');
   const scenarios=[];
   const eyeStages=[];
   for(const reduced of [false,true])for(const fps of [5,10,30,60,120]){
@@ -66,5 +89,5 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
     assert.equal(d.state,'gone');assert.equal(glass.state,'contact','the encounter never forces the preceding event to end');
     continuous.push({fps,reduced,startDistance:started,readableSeconds:readable});
   }
-  console.log(JSON.stringify({result:'PASS',scenarios,eyeStages,continuous,eyesOnlyAfterFullRise:true,stop:true,backwards:true,shortcut:true,eyesStayHigh:true}));
+  console.log(JSON.stringify({result:'PASS',grate:{triangles:grate.geometry.index.count/3,alignedOrigins:origins.count,allQualities:true,warmedBeforePlay:true},scenarios,eyeStages,continuous,eyesOnlyAfterFullRise:true,stop:true,backwards:true,shortcut:true,eyesStayHigh:true}));
 })().catch(e=>{console.error(e);process.exitCode=1;});

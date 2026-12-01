@@ -74,12 +74,16 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
   // replaces only its image; renderer, camera, controls and collisions stay guarded.
   const base='eea175bc42bafee6f2764de5310a6bff43560dc0';
   const protectedPaths=['assets/','vendor/','js/player/','js/render/','js/world/painted-mural.js','js/world/decor.js','js/events/door.js','js/events/side-fold.js','js/pwa.js','css/','index.html'];
-  assert.equal(cp.execFileSync('git',['diff',base,'--',...protectedPaths,':(exclude)css/style.css',':(exclude)assets/tex/pic_mural_infernal_smoke.webp'],{cwd:root,encoding:'utf8'}),'');
+  assert.equal(cp.execFileSync('git',['diff',base,'--',...protectedPaths,':(exclude)css/style.css',':(exclude)assets/tex/pic_mural_infernal_smoke.webp',':(exclude)js/world/decor.js'],{cwd:root,encoding:'utf8'}),'');
+  // A later explicit request replaces this one closed cover with the smoke grate.
+  assert.equal(fs.readFileSync(path.join(root,'js/world/decor.js'),'utf8'),cp.execFileSync('git',['show',base+':js/world/decor.js'],{cwd:root,encoding:'utf8'}).replace(
+    "  add(group, 'manhole', [...manhole(-0.15, -14.5), ...manhole(0.3, -45, 0.7)]);",
+    "  add(group, 'manhole', manhole(-0.15, -14.5));"),'only the cover under the smoke is removed; all other decor stays identical');
   // Explicit later request: only the initial room selector loses its box.
   const menuCss=s=>{const from=s.indexOf('/* selettore ambienti:'),to=s.indexOf("/* schermata 'come ti chiami",from);assert.ok(from>=0&&to>from);return s.slice(0,from)+'/* room menu */\n'+s.slice(to);};
   assert.equal(menuCss(fs.readFileSync(path.join(root,'css/style.css'),'utf8')),
     menuCss(cp.execFileSync('git',['show',base+':css/style.css'],{cwd:root,encoding:'utf8'})));
   for(const file of ['js/events/notes.js','js/story.js','js/narrative-copy.js','index.html'])assert.doesNotMatch(fs.readFileSync(path.join(root,file),'utf8'),/\bcane\b|hound|mural_dog/i);
   assert.doesNotMatch(fs.readFileSync(path.join(root,'index.html'),'utf8'),/class="credits"/);
-  console.log(JSON.stringify({result:'PASS',fog:{wisps:192,lowQuality:128,baseLayers:1,drawCalls:1,ceiling:.7,riseSeconds:5,rises,continuousArea:area,sharedTexture:true,reactiveTrail:true,blackout:true,reentry:true,reducedMotion:true},scope:'only the approved tunnel mural image may change; controls, lights, collisions and sequences unchanged; no dog text or initial credits'}));
+  console.log(JSON.stringify({result:'PASS',fog:{wisps:192,lowQuality:128,baseLayers:1,drawCalls:1,ceiling:.7,riseSeconds:5,rises,continuousArea:area,sharedTexture:true,reactiveTrail:true,blackout:true,reentry:true,reducedMotion:true},scope:'approved mural image and one smoke-grate cover replacement; controls, lights, collisions and sequences unchanged; no dog text or initial credits'}));
 })().catch(e=>{console.error(e);process.exitCode=1;});

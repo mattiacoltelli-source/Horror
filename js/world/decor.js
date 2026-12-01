@@ -41,7 +41,7 @@ export function decorTunnel(group) {
   add(group, 'ind', clearDoors(runZ('modular_industrial_pipes_01_pipe02', 1.95, -1.27, 2.0, 2.4, -48.4), 1.95));
   add(group, 'pipes', [...clearDoors(runZ('pipe_thin_200cm_metal', 2.0, -1.33, 1.62, 2.4, -48.4).map((p) => ({ ...p, r: [0, P2, 0] })), 2.0),...tunnelPipeReturns(1.95,-1.27,2.0),...tunnelPipeReturns(2,-1.33,1.62,true)]);
   add(group, 'cables', [...cableRun(1.38, 2.0, -28, -31.5)]);
-  add(group, 'manhole', [...manhole(-0.15, -14.5), ...manhole(0.3, -45, 0.7)]);
+  add(group, 'manhole', manhole(-0.15, -14.5));
   sideGate(group, 1.4, -11);
 }
 // VARCO LATERALE CON CANCELLO CHIUSO: sul muro destro il tunnel sembra diramarsi in un'altra direzione, ma e' sbarrato (cancello a rete); dietro, solo buio
