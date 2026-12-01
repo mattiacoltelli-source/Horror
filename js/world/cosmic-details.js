@@ -70,19 +70,9 @@ export function createCosmicSkyAccent(map) {
   }
   geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,4));
   const az=65*Math.PI/180,el=25*Math.PI/180,center=new THREE.Vector3(43*Math.cos(el)*Math.cos(az),43*Math.sin(el),43*Math.cos(el)*Math.sin(az));
-  // Two very faint dust bands, merged into the existing moon draw. Their
-  // projected inner radius stays outside the disc, avoiding false overlap.
-  const ring=new THREE.RingGeometry(4,5.4,48,4),rp=ring.attributes.position,rc=[],alpha=[0,.30,.055,.22,0];
-  for(let i=0;i<rp.count;i++){
-    const radius=Math.hypot(rp.getX(i),rp.getY(i)),row=Math.round((radius-4)/1.4*4),shade=.82+.18*hash(rp.getX(i),rp.getY(i));
-    rc.push(shade*.52,shade*.62,shade*.75,alpha[Math.max(0,Math.min(4,row))]);
-  }
-  ring.setAttribute('color',new THREE.Float32BufferAttribute(rc,4));
-  const facing=new THREE.Object3D();facing.position.copy(center);facing.lookAt(0,0,0);
-  ring.rotateX(55*Math.PI/180);ring.applyQuaternion(facing.quaternion);
-  const combined=mergeGeometries([ring,geometry]);ring.dispose();geometry.dispose();combined.computeBoundingSphere();
+  geometry.computeBoundingSphere();
   const material=new THREE.MeshBasicMaterial({map,vertexColors:true,transparent:true,alphaTest:.002,fog:false,toneMapped:false,depthWrite:false});
-  const mesh=new THREE.Mesh(combined,material);mesh.position.copy(center);mesh.userData.ringTriangles=384;
+  const mesh=new THREE.Mesh(geometry,material);mesh.position.copy(center);
   mesh.name='cosmo-luna-laterale';mesh.renderOrder=-11;
   return mesh;
 }

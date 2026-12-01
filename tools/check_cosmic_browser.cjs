@@ -81,12 +81,12 @@ const evidence=process.env.COSMIC_EVIDENCE||'/tmp/horror-cosmic-evidence';fs.mkd
     // the player looks to either side. Capture through the real player camera.
     const skyDetail=await page.evaluate(()=>{
       const land=__g.sideFold.landscape,stars=land.group.getObjectByName('cosmo-stelle'),moon=land.group.getObjectByName('cosmo-luna-laterale');
-      return {...stars.userData.celestial,starVersion:stars.geometry.attributes.position.version,starOrientation:stars.quaternion.toArray(),moonOrientation:moon.quaternion.toArray(),rings:moon.userData.ringTriangles};
+      return {...stars.userData.celestial,starVersion:stars.geometry.attributes.position.version,starOrientation:stars.quaternion.toArray(),moonOrientation:moon.quaternion.toArray(),planetTriangles:moon.geometry.index.count/3};
     });
-    assert.ok(skyDetail.points<=3500&&skyDetail.distantGalaxies>0);assert.equal(skyDetail.rings,384);
+    assert.ok(skyDetail.points<=3500&&skyDetail.distantGalaxies>0);assert.equal(skyDetail.planetTriangles,528);
     await page.evaluate(()=>{__g.player.yaw=-Math.PI/2-65*Math.PI/180;__g.player.pitch=25*Math.PI/180;__g.sim(.05);});
     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
-    await page.screenshot({path:path.join(evidence,'02b-pianeta-con-anelli.png')});
+    await page.screenshot({path:path.join(evidence,'02b-pianeta-senza-anelli.png')});
     await page.evaluate(()=>{__g.player.yaw=-Math.PI/2+55*Math.PI/180;__g.player.pitch=35*Math.PI/180;__g.sim(.05);});
     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
     await page.screenshot({path:path.join(evidence,'02c-campo-stellare-laterale.png')});
