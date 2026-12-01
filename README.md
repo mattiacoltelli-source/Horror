@@ -13,6 +13,13 @@ Sei il paziente n. 17, entrato la notte del 3 novembre. Tua sorella è morta in 
 
 Combattimento: pistola a 4 colpi o ascia (scelta nel magazzino); trascini per guardare, joystick per camminare piano, per sparare devi fermarti (SPARA); il mostro ti disarma sempre.
 
+## Regia, memoria e scelte
+Suor Agnese collega il salvataggio dall'incendio alle porte che continua a tenere chiuse. Nel testo finale riconosce la porta rossa o il respiro, l'arma presa o lasciata e tutte e cinque le note lette, con nome e genere corretti. Le risposte usano soltanto le scelte già salvate: nessun nuovo finale o contatore. Le conclusioni A/B e la loro ambiguità rimangono in chiusura; il percorso alternativo della lama conserva il suo testo. Gli appunti e il murales continuano a suggerire senza spiegare l'origine del fumo.
+
+Dopo il ripristino del ponte, 5,5 secondi di gioco lasciano spazio a passi e ambiente: sorella, TV, sensore, movimenti automatici dello sgabello, respiri e sottotitoli aspettano. Il movimento e i comandi restano liberi; prendere un'arma o aprire il cancello interrompe subito la quiete. Il timer segue la pausa del gioco, si azzera entrando o uscendo dal magazzino e non parte con `?ponte=0` o saltando il passaggio.
+
+Il motivo originale di tre note accompagna anche il fumo, una sola volta e soltanto dopo la formazione completa degli occhi, con registro e volume più bassi e durata di circa 4,5 secondi. Condivide limiti di tre voci, cooldown e priorità dei crescendo con portale, piega, ponte, sorella e Agnese; i richiami rifiutati non vengono accodati fuori scena. Nessun nuovo asset o lavoro grafico. Verifiche: `tools/check_narrative_pacing.cjs`, `tools/check_narrative_director.cjs`, `tools/check_memory_audio.cjs`, `tools/check_narrative_state.cjs` (quest'ultimo con `node --experimental-vm-modules`), e prove browser delle finestre narrative, checkpoint e ponte. Il mix in cuffia su smartphone rimane da verificare su dispositivo reale.
+
 ## Santuario di Cos (facoltativo)
 Nella cantina, prima della cripta, una chiave sul muro opposto apre un pannello mimetizzato nei mattoni. Il piccolo archivio contiene 10 locandine principali e altre 38 sui muri, selezionate dagli horror votati almeno 7 dal profilo CineFighi **Cos** (snapshot del 17 novembre 2026). La visita non modifica scelte o finali; a ogni ingresso nella cantina, anche dal checkpoint, la porta è chiusa e la chiave è di nuovo vicino allo specchio. Su desktop si può usare anche **E** quando compare il pulsante.
 
