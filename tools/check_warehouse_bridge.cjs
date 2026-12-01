@@ -30,15 +30,30 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
  assert.equal(b.state,'open');assert.equal(b.left,8);assert.equal(b.right,8);
  assert.equal(f.lamps.length,0,'the mystical void adds no lights');assert.ok(b.group.getObjectByName('abisso-stelle').material.opacity>.8);assert.equal(anchored.userData.ageFloor.value,-8,'age pattern moves with the supported prop');
  const stars=b.group.getObjectByName('abisso-stelle');assert.equal(stars.material.map,null);assert.ok(stars.geometry.attributes.position.count<=700);
- const edgeGeometry=b.group.children[0].geometry,ep=edgeGeometry.attributes.position,en=edgeGeometry.attributes.normal;
- for(let i=0;i<ep.count;i+=6)if(Math.abs(en.getY(i))<.5){const ys=Array.from({length:6},(_,j)=>ep.getY(i+j));assert.ok(Math.abs(Math.max(...ys))<1e-6&&Math.abs(Math.min(...ys)+.22)<1e-6,'every perimeter and bridge face has the same 22 cm thickness');}
+ const edgeGeometry=b.group.children[0].geometry,ep=edgeGeometry.attributes.position,detail=b.group.userData.detailStats;
+ const rimY=Array.from({length:detail.rimTriangles*3},(_,i)=>ep.getY(i));
+ assert.ok(Math.abs(Math.max(...rimY))<1e-6&&Math.abs(Math.min(...rimY)+.22)<1e-6,'bevels retain the same 22 cm total thickness');
+ assert.ok(rimY.every(y=>y<=0&&y>=-.220001),'wear remains below the unchanged walkable floor');
+ assert.ok(detail.crackTriangles>0,'wall and floor cracks share the existing rim draw');
+ for(let i=detail.rimTriangles*3;i<ep.count;i++){
+  const y=ep.getY(i),z=ep.getZ(i);
+  if(y<.02)assert.ok(z>b.config.start||z<b.config.end,'floor crack roots stay on stable ground outside the holes');
+  else assert.ok(Math.abs(ep.getX(i))>5.9&&y<1.2,'wall cracks stay low on the masonry');
+ }
  assert.equal(b.group.children[0].material.map,mats.floorB.map,'rim reuses the floor albedo');const universe=b.group.userData.universe;assert.equal(universe.position.z,(b.config.start+b.config.end)/2,'stellar frame is centred under the bridge');assert.equal(stars.parent,universe);
  const buffer=stars.geometry.attributes.position,bufferVersion=buffer.version,materialVersion=stars.material.version,angle=universe.rotation.y,brightness=stars.material.color.r;
+ const fragments=b.group.getObjectByName('abisso-frammenti-sospesi'),instanceVersion=fragments.instanceMatrix.version;
+ assert.equal(fragments.count,5);assert.equal(fragments.parent,universe);assert.equal(fragments.material.map,mats.floorB.map);assert.equal(fragments.visible,true);
+ const transform=new THREE.Matrix4(),fragmentBox=new THREE.Box3();fragments.geometry.computeBoundingBox();
+ for(let i=0;i<fragments.count;i++){fragments.getMatrixAt(i,transform);fragmentBox.copy(fragments.geometry.boundingBox).applyMatrix4(transform);assert.ok(fragmentBox.max.y<-2,'suspended stone stays well below the floor');}
+ const sizes=Array.from(stars.geometry.attributes.aSize.array);assert.ok(Math.min(...sizes)<1&&Math.max(...sizes)>5);assert.equal(stars.userData.celestial.clusters,3);
+ const starShader={vertexShader:THREE.ShaderLib.points.vertexShader,fragmentShader:THREE.ShaderLib.points.fragmentShader};stars.material.onBeforeCompile(starShader);assert.ok(starShader.vertexShader.includes('size * aSize')&&starShader.fragmentShader.includes('gl_PointCoord'));
  b.update(.37,true);assert.ok(universe.rotation.y>angle&&Math.abs(stars.material.color.r-brightness)>1e-5,'the field rotates and breathes even while floor depth is stable');
- assert.equal(buffer.version,bufferVersion);assert.equal(stars.material.version,materialVersion);assert.ok(stars.material.color.r>=.76&&stars.material.color.r<=1,'subtle continuous light range');
+ assert.equal(buffer.version,bufferVersion);assert.equal(stars.material.version,materialVersion);assert.equal(fragments.instanceMatrix.version,instanceVersion,'fragments reuse the stellar transform without buffer uploads');assert.ok(stars.material.color.r>=.76&&stars.material.color.r<=1,'subtle continuous light range');
  for(let i=0;i<stars.geometry.attributes.position.count;i++)assert.ok(stars.geometry.attributes.position.getY(i)<-2,'starfield stays below the real floor');
  await b.group.userData.ready;const entity=b.group.userData.presence,vertexVersion=entity.mesh.geometry.attributes.position.version,entityMaterialVersion=entity.mesh.material.version;
  b.update(.1,true);assert.ok(entity.status.loaded&&entity.mesh.visible);assert.ok(entity.age>0,'reveal advances without looking down');assert.equal(entity.mesh.parent,universe);assert.ok(entity.uniforms.uFaceShadow.value>0&&entity.uniforms.uFaceShadow.value<=.1);entity.mesh.updateMatrix();const anchoredPose=entity.mesh.matrix.toArray();
+ let detailDraws=0;b.group.traverse(o=>{if(o.isMesh||o.isPoints)detailDraws++;});assert.equal(detailDraws,4,'rim/cracks, stars, instanced fragments and presence use four draws');
  const playerBefore=p.pos.clone();p.pitch=-.8;b.update(3,true);assert.equal(entity.uniforms.uPresenceLife.value,0,'initially only an ambiguous cloud');p.pitch=0;b.update(9,true);
  assert.ok(entity.uniforms.uPresenceLife.value>.8,'universe time advances the quiet reveal independently of gaze');assert.equal(p.pos.distanceTo(playerBefore),0);assert.equal(p.pitch,0);assert.equal(entity.mesh.geometry.attributes.position.version,vertexVersion);assert.equal(entity.mesh.material.version,entityMaterialVersion);assert.ok(entity.mesh.position.y<-17,'the immense silhouette stays far below the player');entity.mesh.updateMatrix();assert.deepEqual(entity.mesh.matrix.toArray(),anchoredPose,'local pose stays fixed while the universe moves');
  const voidRay=new THREE.Raycaster(new THREE.Vector3(-.7,1.62,-412),new THREE.Vector3(-.55,-.835,0).normalize());b.group.updateMatrixWorld(true);
@@ -55,7 +70,7 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
  let area=0;for(let i=0;i<position.count;i+=3){area+=Math.abs((position.getX(i+1)-position.getX(i))*(position.getZ(i+2)-position.getZ(i))-(position.getZ(i+1)-position.getZ(i))*(position.getX(i+2)-position.getX(i)))/2;}
  assert.ok(Math.abs(area-12*36)<1e-5,'partition neither duplicates nor loses floor area');
  for(const a of [position,uv,color])for(const v of a.array)assert.ok(Number.isFinite(v));
- assert.ok(position.count/3<300&&b.stats.pitTriangles<300,'geometry budget stays small');
+ assert.ok(position.count/3<300&&b.stats.pitTriangles<800,'all rim, cracks, fragments and presence stay below 800 triangles');
   const pitUV=b.group.children[0].geometry.attributes.uv;for(let i=0;i<pitUV.count;i+=3){const area=(pitUV.getX(i+1)-pitUV.getX(i))*(pitUV.getY(i+2)-pitUV.getY(i))-(pitUV.getY(i+1)-pitUV.getY(i))*(pitUV.getX(i+2)-pitUV.getX(i));assert.ok(Math.abs(area)>1e-8,'pit/bridge edge faces retain real texture area');}
  const late=prop(-4,-411);b.update(.01,true);assert.equal(late.position.y,-8,'late assets are anchored before their first visible frame');
  const contacts=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial());contacts.rotation.x=-Math.PI/2;contacts.position.set(3,.002,-412);group.add(contacts);b.update(.01,true);
@@ -77,6 +92,7 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
  assert.equal(f.lamps.length,0);assert.equal(b.group.getObjectByName('abisso-stelle').material.opacity,0,'stars disappear when the floor closes');assert.equal(anchored.userData.ageFloor.value,0);
  assert.equal(floorShader.uniforms.uAbyssLeft.value,0);assert.equal(bust.children[0].material.uniforms.uAbyssDepth.value,0);
  assert.equal(entity.mesh.visible,false);assert.equal(entity.age,0);
+ assert.equal(fragments.visible,false,'fragments vanish under the restored floor');
  assert.equal(b.done,true);assert.equal(p.constrainMove,null);assert.equal(rack.position.y,0);assert.equal(late.position.y,0);
  assert.ok([...floor.geometry.attributes.position.array].every(Number.isFinite));
  b.reset();assert.equal(b.state,'idle');assert.equal(b.done,false);p.pos.set(0,1.62,-407);b.update(1,true);b.leave();assert.equal(p.constrainMove,null);assert.equal(rack.position.y,0);
@@ -92,5 +108,8 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
  warm.p.pos.z=-407;warm.bridge.update(.1,true);assert.equal(warm.bridge.state,'idle','the reveal waits for shader preparation while movement remains available');
  await warm.bridge.prepare();assert.ok(compiled>0&&!warm.bridge.preparing);warm.bridge.update(.1,true);assert.equal(warm.bridge.state,'opening');
  failNext=true;const failed=fixture();await failed.bridge.prepare();failed.p.pos.z=-407;failed.bridge.update(5,true);assert.equal(failed.bridge.state,'open');assert.ok(failed.bridge.group.userData.presence.status.error);assert.equal(failed.bridge.group.userData.presence.mesh.visible,false,'failed artwork does not block movement or expose a rectangle');
+ context.__lowQ=true;const low=fixture();context.__lowQ=false;
+ assert.equal(low.bridge.group.getObjectByName('abisso-stelle').geometry.attributes.position.count,350);
+ assert.equal(low.bridge.group.getObjectByName('abisso-frammenti-sospesi').count,3);low.bridge.leave();
  console.log(JSON.stringify({result:'PASS',floorTriangles:position.count/3,stats:b.stats,physics:'flat bridge, real descending wings, diagonal/side-entry/backwards safe',lifecycle:'late surfaces, restore, reset, leave, reduced motion and narration'}));
 })().catch(e=>{console.error(e);process.exitCode=1;});
