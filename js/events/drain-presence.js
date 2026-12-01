@@ -1,7 +1,8 @@
-// Fumo dal tombino: forma incompleta e occhi nel vapore. Una sola mesh
+// Fumo dalla grata: forma incompleta e occhi nel vapore. Una sola mesh
 // instanziata, nessun modello o caricamento, nessuna geometria di collisione.
 import * as THREE from 'three';
 import { getMistTexture } from '../world/mist-texture.js';
+import { createDrainGrate, DRAIN_SLOTS, DRAIN_ROTATION } from '../world/drain-grate.js';
 
 const COUNT = 128, X = .3, Z = -45, FORM_TIME = 3.1, FADE_TIME = 3.2;
 // A normal approach finishes the fade around seven metres away. Distance
@@ -30,35 +31,20 @@ function eyesStamp() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-function drainStamp() {
-  // Qualita' bassa nasconde il kit decorativo: una grata piatta mantiene la
-  // sorgente leggibile anche allora, senza un secondo modello o luci aggiunte.
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d');
-  g.fillStyle = '#262c2c'; g.beginPath(); g.arc(64, 64, 61, 0, Math.PI * 2); g.fill();
-  g.strokeStyle = '#42413b'; g.lineWidth = 4; g.stroke();
-  g.fillStyle = '#080b0b';
-  for (const slot of [-.27, -.16, -.05, .05, .16, .27]) {
-    const x = 64 + slot * 128 / .78, h = 80 - Math.abs(slot) * 100;
-    g.fillRect(x - 3, 64 - h / 2, 6, h);
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-
-export function createDrainPresence({ scene, player, lights, audio, glass, isActive = () => true, reduced = false }) {
+export function createDrainPresence({ scene, tunnel = null, player, lights, audio, glass, isActive = () => true, reduced = false }) {
   const group = new THREE.Group(); group.name = 'presenza-dal-tombino'; group.position.set(X, 0, Z); group.visible = false; scene.add(group);
   const D = { group, state: 'wait', t: 0, formed: 0, dissolved: 0, ready: false };
-  const map = getMistTexture(), eyeMap = eyesStamp(), grateMap = drainStamp();
+  const map = getMistTexture(), eyeMap = eyesStamp();
   const target = [], origin = [], radii = [], alpha = [], phase = [];
   let seed = 7103;
   const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
-  const slots = [-.27, -.16, -.05, .05, .16, .27];
+  const slots = DRAIN_SLOTS;
   for (const [cx, cy, rx, ry, angle, count] of REGIONS) for (let i = 0; i < count; i++) {
     const a = rnd() * Math.PI * 2, distance = Math.sqrt(rnd()), x = Math.cos(a) * rx * distance, y = Math.sin(a) * ry * distance;
     target.push((cx + x * Math.cos(angle) - y * Math.sin(angle) - 360) * .01,
       Math.max(.035, (303 - cy - x * Math.sin(angle) - y * Math.cos(angle)) * .01), (rnd() - .5) * .34);
     const slot = slots[Math.floor(rnd() * slots.length)];
-    origin.push(slot * Math.cos(.7), .026, slot * Math.sin(.7));
+    origin.push(slot * Math.cos(DRAIN_ROTATION), .026, -slot * Math.sin(DRAIN_ROTATION));
     radii.push(.34 + rnd() * .55); alpha.push(.11 + rnd() * .09); phase.push(rnd() * Math.PI * 2);
   }
   const plane = new THREE.PlaneGeometry(1, 1), geometry = new THREE.InstancedBufferGeometry();
@@ -109,21 +95,24 @@ export function createDrainPresence({ scene, player, lights, audio, glass, isAct
   const cloud = new THREE.Mesh(geometry, material); cloud.name = 'fumo-istanzato'; cloud.frustumCulled = false; group.add(cloud);
   const eyeMaterial = new THREE.SpriteMaterial({ map: eyeMap, color: new THREE.Color(.85, .85, .85), transparent: true, opacity: 0, depthWrite: false, depthTest: true, fog: false });
   const eyes = new THREE.Sprite(eyeMaterial); eyes.name = 'occhi-nel-fumo'; eyes.position.set(.08, 1.91, 0); eyes.scale.set(.44, .22, 1); group.add(eyes);
-  const grate = new THREE.Mesh(new THREE.PlaneGeometry(.78, .78), new THREE.MeshBasicMaterial({ map: grateMap, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-  grate.name = 'grata-del-fumo-qualita-bassa'; grate.rotation.x = -Math.PI / 2; grate.rotation.z = -.7;
-  grate.position.set(X, .018, Z); grate.visible = false; scene.add(grate); D.grate = grate;
+  const grate = createDrainGrate(); grate.position.set(X, 0, Z); grate.visible = !!tunnel;
+  (tunnel || scene).add(grate); D.grate = grate;
   let elapsed = 0, eyeAge = 0, wind = null;
   const stop = () => { wind?.stop(.25); wind = null; };
   D.prepare = async (renderer, camera) => {
     if (D.ready) return;
-    for (const texture of [map, eyeMap, grateMap]) renderer.initTexture?.(texture);
-    const visible = group.visible; let preparation;
-    try { group.visible = true; preparation = renderer.compileAsync?.(group, camera, scene); }
-    finally { group.visible = visible; }
+    for (const texture of [map, eyeMap]) renderer.initTexture?.(texture);
+    const visible = group.visible, grateVisible = grate.visible; let preparation;
+    try {
+      group.visible = grate.visible = true;
+      // Traverse both materials for warmup without changing their real parents.
+      const subset = new THREE.Group(); subset.children = [group, grate];
+      preparation = renderer.compileAsync?.(subset, camera, scene);
+    } finally { group.visible = visible; grate.visible = grateVisible; }
     await preparation; D.ready = true;
   };
   D.update = (dt) => {
-    const active = isActive(); grate.visible = !!active && !!globalThis.__lowQ;
+    const active = isActive(); grate.visible = !!tunnel || !!active;
     if (!active || D.state === 'gone') { group.visible = false; stop(); return; }
     const z = player.pos.z, distance = Math.hypot(player.pos.x-X,z-Z);
     if (distance <= CLEAR_DISTANCE || z < -48.5) {
@@ -169,6 +158,6 @@ export function createDrainPresence({ scene, player, lights, audio, glass, isAct
     const x = X - player.pos.x, y = 1.3 - player.pos.y, z = Z - player.pos.z, f = player.forward;
     return (x * f.x + y * f.y + z * f.z) / Math.hypot(x, y, z) > .5;
   } });
-  D.metrics = { instances: COUNT, triangles: COUNT * 2 + 4, maxDrawCalls: 3 };
+  D.metrics = { instances: COUNT, triangles: COUNT * 2 + 2 + grate.geometry.index.count / 3, maxDrawCalls: 3 };
   return D;
 }
