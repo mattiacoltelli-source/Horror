@@ -22,6 +22,7 @@ state.ward.bend = { state: 'run', t: 5 }; assert.equal(quiet(), true);
 state.ward.bend.state = 'done'; assert.equal(quiet(), false);
 state.ward.state = 'beat'; assert.equal(quiet(), true); state.ward.state = 'after';
 current = 'morgue'; state.morgue = {seep:{active:false}}; assert.equal(quiet(),false);
+state.morgue.state = 'beat'; assert.equal(quiet(),true,'a deferred chair beat also preserves the suspended reading');state.morgue.state = 'after';assert.equal(quiet(),false);
 state.morgue.seep.active = true; assert.equal(quiet(),true,'the wall keeps its observation window');
 state.morgue.seep = null; assert.equal(quiet(),false,'colature=0 does not hold narration');
 current = 'cellar'; state.cellar.dbg = { runT: -1, dm: 8, dotv: 0 }; assert.equal(quiet(), false);

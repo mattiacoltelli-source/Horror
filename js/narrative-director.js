@@ -20,7 +20,7 @@ export function narrativeQuiet(s) {
     if (s.drainPresence?.holdNarration) return true;
   }
   if (room === 'ward') return s.ward?.bend?.state === 'run' || s.ward?.state === 'beat';
-  if (room === 'morgue') return !!s.morgue?.seep?.active;
+  if (room === 'morgue') return !!(s.morgue?.seep?.active || s.morgue?.state === 'beat');
   if (room === 'cellar') {
     const c = s.cellar, d = c?.dbg;
     if (c?.dive || c?.keypad?.padOn) return true;

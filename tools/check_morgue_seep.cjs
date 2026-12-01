@@ -27,17 +27,21 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
   for(let i=0;i<drip.index.count;i+=3){const a=new THREE.Vector3().fromBufferAttribute(dp,drip.index.getX(i)),b=new THREE.Vector3().fromBufferAttribute(dp,drip.index.getX(i+1)),c=new THREE.Vector3().fromBufferAttribute(dp,drip.index.getX(i+2));assert.ok(b.sub(a).cross(c.sub(a)).x>0,'every strip faces into the morgue');}
   assert.equal(panels[0].geometry,geo);assert.equal(panels[4].geometry,geo);assert.notEqual(panels[1].geometry,geo);assert.equal(panels[1].material,panels[2].material);assert.notEqual(panels[1].material,material);
   for(const args of [[pos,forward,false],[new THREE.Vector3(2,1.62,-501),forward,true],[pos,forward.clone().negate(),true]]){fx.update(1,...args);assert.equal(fx.state,'idle');}
-  fx.update(.3,pos,forward);fx.update(.3,pos,forward);assert.equal(fx.active,true);const stable=fx.age;fx.update(0,pos,forward);assert.equal(fx.age,stable,'a paused game clock never advances the effect');
+  fx.update(.2,pos,forward);fx.update(.2,pos,forward);assert.equal(fx.active,true,'a brief deliberate look starts the effect');const stable=fx.age;fx.update(0,pos,forward);assert.equal(fx.age,stable,'a paused game clock never advances the effect');
   for(let i=0;i<6*fps;i++)fx.update(1/fps,pos,forward);assert.equal(fx.state,'done');assert.equal(fx.age,5);
   let displacement=0;
   for(const mesh of [panels[1],panels[2],panels[3],writing])for(const a of Object.values(mesh.geometry.attributes))for(const v of a.array)assert.ok(Number.isFinite(v));
   const wp=writing.geometry.attributes.position,was=wp.version;for(let i=0;i<wp.count;i++)displacement=Math.max(displacement,Math.abs(wp.getY(i)-(1.7/2-Math.floor(i/19)*1.7/8)));
-  assert.ok(displacement>.07&&displacement<.17,'the inscription sags subtly and remains readable');
+  assert.ok(displacement>.28&&displacement<.46,'the sag is visible from a normal room distance');assert.ok(fx.drips.material.opacity>.75,'the wider streaks remain visible in the flashlight');
+  for(const mesh of [panels[1],panels[2],panels[3]]){
+   const p=mesh.geometry.attributes.position,n=mesh.geometry.attributes.normal;
+   for(let i=0;i<p.count;i+=3){const a=new THREE.Vector3().fromBufferAttribute(p,i),b=new THREE.Vector3().fromBufferAttribute(p,i+1),c=new THREE.Vector3().fromBufferAttribute(p,i+2),normal=new THREE.Vector3().fromBufferAttribute(n,i);assert.ok(b.sub(a).cross(c.sub(a)).dot(normal)>-1e-7,'the stronger sag never folds a wall triangle');}
+  }
   fx.update(30,pos,forward);assert.equal(wp.version,was,'a settled wall stops uploading buffers');fx.reset();assert.equal(fx.state,'idle');assert.equal(fx.drips.material.opacity,0);
   for(let i=0;i<wp.count;i++)assert.ok(Math.abs(wp.getY(i)-(1.7/2-Math.floor(i/19)*1.7/8))<1e-6,'re-entry restores the inscription');
  }
  const{fx,panels,writing}=setup(true),versions=panels.map(m=>m.geometry.attributes.position.version),w=writing.geometry.attributes.position.version,d=fx.drips.geometry.attributes.position.version;
  fx.update(.6,pos,forward);fx.update(5,pos,forward);assert.equal(fx.state,'done');assert.ok(fx.drips.material.opacity>0);assert.deepEqual(panels.map(m=>m.geometry.attributes.position.version),versions);assert.equal(writing.geometry.attributes.position.version,w);assert.equal(fx.drips.geometry.attributes.position.version,d,'reduced motion only fades fixed stains');
  assert.deepEqual(geo.attributes.position.array,original,'the source used by every other wall remains byte-identical');assert.equal(material.vertexColors,false);
- console.log('Morgue seep PASS: real GLB, isolated surfaces, 5-second game clock, gaze/reading gate, frozen finish, reset and reduced motion.');
+ console.log('Morgue seep PASS: real GLB, isolated surfaces, visible sag without folded triangles, prompt gaze/room gate, frozen finish, reset and reduced motion.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
