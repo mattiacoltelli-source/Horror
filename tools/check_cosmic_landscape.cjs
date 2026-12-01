@@ -162,6 +162,7 @@ const root=path.resolve(__dirname,'..');
   const old=cp.execFileSync('git',['show',baseline+':js/world/cosmic-details.js'],{cwd:root,encoding:'utf8'});
   const current=fs.readFileSync(path.join(root,'js/world/cosmic-details.js'),'utf8');
   assert.equal(current.slice(0,current.indexOf('export function createCosmicSkyAccent')),old.slice(0,old.indexOf('export function createCosmicSkyAccent')),'deadwood and ground details are unchanged');
-  assert.equal(cp.execFileSync('git',['diff',baseline,'--','assets/','js/player/','js/render/','js/events/side-fold.js','js/world/cosmic-lava.js','js/world/lava-fire.js'],{cwd:root,encoding:'utf8'}),'','sky work changes no assets, controller, renderer, lava or sequence');
+  // Later explicit request replaces only the tunnel mural image.
+  assert.equal(cp.execFileSync('git',['diff',baseline,'--','assets/','js/player/','js/render/','js/events/side-fold.js','js/world/cosmic-lava.js','js/world/lava-fire.js',':(exclude)assets/tex/pic_mural_infernal_smoke.webp'],{cwd:root,encoding:'utf8'}),'','only the approved mural image changes; sky assets, controller, renderer, lava and sequence stay unchanged');
   console.log(JSON.stringify({result:'PASS',triangles,draws,boulders:models.length,assets:requested,walkingLane:'flat and clear',rocks:'closed volumes, embedded bases, face-projected texture',lava:'fitted to terrain, outside walking strip, follows blackout',galaxy:'rectilinear, fixed aspect, camera translation only',preparation:'three uploads, one compilation',stateMachine:'unchanged'}));
 })().catch(e=>{console.error(e);process.exitCode=1;});
