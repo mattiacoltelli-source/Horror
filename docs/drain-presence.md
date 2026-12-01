@@ -20,6 +20,10 @@ Gli occhi hanno luminosità ridotta del 15% rispetto alla prima pubblicazione:
 il colore del materiale è moltiplicato per 0,85. Quantità di fumo e tempi di
 dissoluzione restano invariati, in tutte le versioni personali e standard.
 
+Il corpo di fumo è scurito del 20% moltiplicando il suo colore per 0,8,
+senza cambiare opacità, densità, occhi, emersione o dissoluzione. La modifica
+è condivisa da tutte le versioni e non aggiunge lavoro al rendering.
+
 Il movimento ridotto ferma ondeggiamento e pulsazione, mantiene un'emersione
 graduale e allunga la dispersione a 4,4 secondi. Tornando indietro la presenza
 non ricompare. Gli altri ambienti e l'epilogo la tengono disattivata. In qualità
