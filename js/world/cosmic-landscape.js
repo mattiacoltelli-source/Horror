@@ -7,6 +7,7 @@ import { createCosmicLava } from './cosmic-lava.js';
 import { createCosmicBoulders } from './cosmic-boulders.js';
 import { createCosmicDeadwood, createCosmicSkyAccent } from './cosmic-details.js';
 import { createCosmicCampfire } from './cosmic-campfire.js';
+import { createCosmicStars } from './cosmic-stars.js';
 
 export const COSMIC_ASSETS = ['assets/tex/cosmic_ground.webp', 'assets/tex/cosmic_galaxy.webp', 'assets/tex/cosmic_lava.webp'];
 const clamp = (x,a,b) => Math.max(a,Math.min(b,x));
@@ -105,21 +106,8 @@ export function createCosmicLandscape({x,z,xStart=x+.4,uvScale=[1.6,1.6]}) {
   const rockGeometry=mergeGeometries(pieces);for(const g of pieces)g.dispose();rockGeometry.computeBoundingSphere();
   const rocks=new THREE.Mesh(rockGeometry,terrainMaterial);rocks.name='cosmo-massi';group.add(rocks);
 
-  // Uniformly distributed, static stars all around the player, in one draw call.
-  // They are not an animated particle system and require no texture or simulation.
-  const sp=[],sc=[],count=globalThis.__lowQ?1400:3500,starColor=new THREE.Color();
-  for(let i=0;i<count;i++) {
-    const az=random()*Math.PI*2,y=-.04+random()*1.04,r=Math.sqrt(1-y*y),radius=46;
-    sp.push(radius*r*Math.cos(az),radius*y,radius*r*Math.sin(az));
-    const brightness=.24+Math.pow(random(),5)*.76;
-    starColor.setRGB(brightness*(.76+random()*.24),brightness*(.84+random()*.16),brightness);
-    sc.push(starColor.r,starColor.g,starColor.b);
-  }
-  const starGeometry=new THREE.BufferGeometry();
-  starGeometry.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));
-  starGeometry.setAttribute('color',new THREE.Float32BufferAttribute(sc,3));
-  const starMaterial=new THREE.PointsMaterial({size:1.25,sizeAttenuation:false,vertexColors:true,depthWrite:false,fog:false,toneMapped:false});
-  const stars=new THREE.Points(starGeometry,starMaterial);stars.frustumCulled=false;stars.renderOrder=-12;stars.name='cosmo-stelle';skyGroup.add(stars);
+  // Richer static stars and faint distant galaxies reuse the same single draw.
+  const stars=createCosmicStars({lowQuality:!!globalThis.__lowQ}),starMaterial=stars.material;skyGroup.add(stars);
   const moon=createCosmicSkyAccent(groundTexture);skyGroup.add(moon);
 
   // A camera-translated, world-oriented rectilinear plate preserves the galaxy's

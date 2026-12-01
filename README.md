@@ -87,6 +87,11 @@ Guardando sotto il ponte si distingue una presenza gigantesca, inizialmente conf
 
 Prova diretta: `?start=magazzino`; disattivazione completa: `?ponte=0`. Si ripristina a ogni ingresso/checkpoint. Usa la stessa scena, i materiali del pavimento e il pool esistente di due luci; nessun asset da scaricare durante la trasformazione. Verifiche disponibili: `node --experimental-vm-modules tools/check_warehouse_bridge.cjs` e, con server locale e Chromium/Playwright, `tools/check_warehouse_bridge_browser.cjs`. I test software non misurano gli FPS su Android reale.
 
+## Cielo del pianeta fuori dal primo tunnel
+La galassia mantiene l'immagine 2.5D, le proporzioni e la posizione originali. Il campo stellare statico usa gli stessi 3.500 punti (1.400 in qualità bassa), con luminosità, dimensioni e temperature di colore diverse; le stelle più luminose hanno piccoli aloni, cinque addensamenti interrompono l'uniformità del cielo e poche galassie lontane sono appena distinguibili. Il pianeta laterale conserva la posizione e riceve due sottili anelli di polvere, riuniti nella sua stessa mesh. I dettagli restano ancorati al cielo quando il giocatore si guarda attorno.
+
+Il paesaggio isolato mantiene 8 draw call e le stesse tre texture, arrivando a 8.987 triangoli (+384 per gli anelli). Nessuna nuova immagine, luce, render target o animazione del cielo; il materiale delle stelle aggiunge soltanto una maschera locale ai punti più grandi. Risorse e programmi vengono preparati prima dell'ingresso. Terreno, lava, movimento, arco e sequenza di ritorno rimangono invariati. Verifiche: `node --experimental-vm-modules tools/check_cosmic_landscape.cjs` e, con server HTTP e Chromium/Playwright, `node tools/check_cosmic_browser.cjs`. Il test browser include viste dall'arco e ai lati, movimento touch, ritorno e controllo degli errori JavaScript; gli FPS richiedono una verifica su Android reale.
+
 ## App installabile e aggiornamenti
 Il gioco è una PWA: icona sulla home, schermo intero, funziona offline dopo il primo avvio. Quando esce una nuova versione compare il banner **«Aggiornamento disponibile · AGGIORNA»** (controllo a ogni apertura e ogni 30 minuti).
 

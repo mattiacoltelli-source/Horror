@@ -77,6 +77,22 @@ const evidence=process.env.COSMIC_EVIDENCE||'/tmp/horror-cosmic-evidence';fs.mkd
     });
     assert.equal(tongues.count,18);assert.equal(tongues.calls,1);assert.equal(tongues.triangles,36);
     assert.ok(tongues.changed>0,'distant tongues are visible from the player camera');
+    // The enriched celestial layer remains fixed in world orientation when
+    // the player looks to either side. Capture through the real player camera.
+    const skyDetail=await page.evaluate(()=>{
+      const land=__g.sideFold.landscape,stars=land.group.getObjectByName('cosmo-stelle'),moon=land.group.getObjectByName('cosmo-luna-laterale');
+      return {...stars.userData.celestial,starVersion:stars.geometry.attributes.position.version,starOrientation:stars.quaternion.toArray(),moonOrientation:moon.quaternion.toArray(),rings:moon.userData.ringTriangles};
+    });
+    assert.ok(skyDetail.points<=3500&&skyDetail.distantGalaxies>0);assert.equal(skyDetail.rings,384);
+    await page.evaluate(()=>{__g.player.yaw=-Math.PI/2-65*Math.PI/180;__g.player.pitch=25*Math.PI/180;__g.sim(.05);});
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    await page.screenshot({path:path.join(evidence,'02b-pianeta-con-anelli.png')});
+    await page.evaluate(()=>{__g.player.yaw=-Math.PI/2+55*Math.PI/180;__g.player.pitch=35*Math.PI/180;__g.sim(.05);});
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    await page.screenshot({path:path.join(evidence,'02c-campo-stellare-laterale.png')});
+    assert.deepEqual(await page.evaluate(()=>__g.sideFold.landscape.group.getObjectByName('cosmo-stelle').quaternion.toArray()),skyDetail.starOrientation);
+    assert.deepEqual(await page.evaluate(()=>__g.sideFold.landscape.group.getObjectByName('cosmo-luna-laterale').quaternion.toArray()),skyDetail.moonOrientation);
+    await page.evaluate(pitch=>{__g.player.yaw=-Math.PI/2;__g.player.pitch=pitch;__g.sim(.05);},entered.pitch);
     // Free look leaves the galaxy fixed in the sky; it is not a screen overlay.
     const original=await page.evaluate(()=>__g.sideFold.landscape.group.getObjectByName('cosmo-galassia').quaternion.toArray());
     await page.evaluate(()=>{const g=__g;g.player.yaw-=.9;g.sim(.05);});
@@ -129,7 +145,7 @@ const evidence=process.env.COSMIC_EVIDENCE||'/tmp/horror-cosmic-evidence';fs.mkd
     assert.ok(Math.abs(wall[0]-1.08)<1e-8&&Math.abs(wall[1]+2.5)<1e-8,'solid wall beside the opening remains solid');
     assert.equal(cosmicRequests().length,preparedRequests,'no cosmic asset loading during traversal/effects');
     assert.deepEqual(errors,[]);assert.deepEqual(bad,[]);
-    const result={result:'PASS',base,loaded,view,before,entered,tongues,back,eventStart,dark,hidden,returned,clearance,errors,bad,
+    const result={result:'PASS',base,loaded,view,before,entered,tongues,skyDetail,back,eventStart,dark,hidden,returned,clearance,errors,bad,
       checks:['visible before entry','assets preloaded','same touch controls','two simultaneous pointers','two-three steps','stop','look','back out','original flicker/blackout/return','no runtime asset fetches','no JS errors'],
       performance:'software Chromium; real Android FPS not measured'};
     fs.writeFileSync(path.join(evidence,'results.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));
