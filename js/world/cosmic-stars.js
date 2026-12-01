@@ -37,7 +37,14 @@ export function createCosmicStars({lowQuality=false}={}){
   geometry.setAttribute('color',new THREE.Float32BufferAttribute(colours,3));
   geometry.setAttribute('aSize',new THREE.Float32BufferAttribute(sizes,1));
   geometry.setAttribute('aGlyph',new THREE.Float32BufferAttribute(glyphs,2));
-  const material=new THREE.PointsMaterial({size:1.25,sizeAttenuation:false,vertexColors:true,transparent:true,alphaTest:.003,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,toneMapped:false});
+  const stars=new THREE.Points(geometry,createStellarMaterial());stars.frustumCulled=false;stars.renderOrder=-12;stars.name='cosmo-stelle';
+  stars.userData.celestial={points:count,clusters:clusters.length,distantGalaxies:distant};
+  return stars;
+}
+
+// Shared by the original planet sky and the warehouse's smaller starfield.
+export function createStellarMaterial({size=1.25,opacity=1}={}){
+  const material=new THREE.PointsMaterial({size,opacity,sizeAttenuation:false,vertexColors:true,transparent:true,alphaTest:.003,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,toneMapped:false});
   material.onBeforeCompile=shader=>{
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float aSize;attribute vec2 aGlyph;varying vec3 vCelestial;')
       .replace('gl_PointSize = size;','gl_PointSize = size * aSize;\nvCelestial = vec3(aGlyph, gl_PointSize);');
@@ -57,7 +64,5 @@ export function createCosmicStars({lowQuality=false}={}){
         diffuseColor.a*=mask;`);
   };
   material.customProgramCacheKey=()=> 'cosmic-static-stellar-detail-v1';
-  const stars=new THREE.Points(geometry,material);stars.frustumCulled=false;stars.renderOrder=-12;stars.name='cosmo-stelle';
-  stars.userData.celestial={points:count,clusters:clusters.length,distantGalaxies:distant};
-  return stars;
+  return material;
 }
