@@ -4,6 +4,7 @@
 const CELL = [0, -1, -7];
 const CUES = {
   portal:   { register: 1, stretch: 1,    drift: -3, level: .009 },
+  smoke:    { register: .83, stretch: .78, drift: -5, level: .0055 },
   fracture: { register: .98, stretch: .94, drift: -6, level: .008 },
   bridge:   { register: .75, stretch: 1.14, drift: -4, level: .0085 },
   sister:   { register: 1.02, stretch: .91, drift: -2, level: .0075 },

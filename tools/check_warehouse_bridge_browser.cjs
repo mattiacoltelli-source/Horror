@@ -76,10 +76,14 @@ const base=process.env.BRIDGE_BASE_URL||'http://127.0.0.1:8205/',out=process.env
   const edge=await page.evaluate(()=>__g.player.pos.x);assert.ok(edge>.5&&edge<=.730001,'touch player cannot walk off the edge');
   await page.keyboard.down('KeyS');await page.evaluate(()=>__g.sim(.7,1/60));await page.keyboard.up('KeyS');assert.ok(await page.evaluate(()=>__g.player.pos.z)>middle.z+.5);
   await shot('06-sul-ponte',-.35,0);
-  await page.keyboard.down('KeyW');await page.evaluate(()=>__g.sim(6,1/60));await page.keyboard.up('KeyW');
-  await page.evaluate(()=>__g.sim(4,1/60));
+  await page.keyboard.down('KeyW');await page.evaluate(()=>__g.sim(4.8,1/60));await page.keyboard.up('KeyW');
+  await page.evaluate(()=>{for(let i=0;i<600&&__g.wh.bridge.state!=='done';i++)__g.sim(1/60,1/60);});
   const restored=await page.evaluate(()=>({state:__g.wh.bridge.state,left:__g.wh.bridge.left,controller:!__g.wh.bridge.ownsController}));
   assert.equal(restored.state,'done');assert.equal(restored.left,0);assert.ok(restored.controller);
+  const aftermath=await page.evaluate(()=>{const g=__g,w=g.wh,p=g.player.pos.clone(),before={quiet:w.afterBridgeQuiet,sister:w.sorella.state,sec:w.sec,opacity:Number(document.getElementById('subtitle').style.opacity)};g.sim(2.5,1/60);return {before,after:{quiet:w.afterBridgeQuiet,sister:w.sorella.state,sec:w.sec,moved:p.distanceTo(g.player.pos)}};});
+  assert.ok(aftermath.before.quiet&&aftermath.after.quiet);assert.equal(aftermath.before.sister,'idle');assert.equal(aftermath.after.sister,'idle');assert.equal(aftermath.after.sec,0);assert.equal(aftermath.after.moved,0);assert.equal(aftermath.before.opacity,0);
+  const quietZ=await page.evaluate(()=>__g.player.pos.z);await page.keyboard.down('KeyS');await page.evaluate(()=>__g.sim(.45,1/60));await page.keyboard.up('KeyS');assert.ok(await page.evaluate(()=>__g.player.pos.z)>quietZ+.4,'quiet never freezes movement');
+  await page.evaluate(()=>__g.sim(3.2,1/60));assert.equal(await page.evaluate(()=>__g.wh.afterBridgeQuiet),false);
   await page.evaluate(()=>{__g.player.pos.set(.3,1.62,-417);__g.player.yaw=0;__g.sim(.05);});
   await page.keyboard.down('KeyA');await page.evaluate(()=>__g.sim(3,1/60));await page.keyboard.up('KeyA');assert.ok(await page.evaluate(()=>__g.player.pos.x)<-3.8,'wall note stays reachable after crossing');
   await page.evaluate(()=>{const g=__g;g.player.pos.set(.3,1.62,-425);g.wh.take('axe');g.wh.openGate();g.sim(.2);});
@@ -87,16 +91,25 @@ const base=process.env.BRIDGE_BASE_URL||'http://127.0.0.1:8205/',out=process.env
   await page.evaluate(()=>{const g=__g;g.player.pos.set(.1,1.62,-435);g.player.yaw=0;g.sim(.1);});
   await page.keyboard.down('KeyW');await page.evaluate(()=>__g.sim(1.8,1/60));await page.keyboard.up('KeyW');
   assert.equal(await page.evaluate(()=>__g.story.current()),'tower');assert.ok(await page.evaluate(()=>!__g.wh.bridge?.ownsController));
+  // Let the seamless crossing finish its existing seven-second room cleanup
+  // before the test uses the debug route to re-enter the previous room.
+  await page.waitForFunction(()=>!__g.wh.group.visible,null,{timeout:15000});
   await page.evaluate(()=>__g.story.goto('warehouse',true));await page.waitForFunction(()=>!__g.story.busy(),null,{timeout:180000});
   assert.equal(await page.evaluate(()=>__g.wh.bridge.state),'idle');assert.equal(await page.evaluate(()=>__g.wh.bridge.left),0);
   assert.equal(await page.evaluate(()=>__g.wh.bridge.group.getObjectByName('abisso-stelle').material.opacity),0,'no stars leak through the reset floor');
   assert.equal(await page.evaluate(()=>__g.wh.bridge.group.userData.universe.rotation.y),0,'motion resets at reentry');
   assert.equal(await page.evaluate(()=>__g.wh.bridge.group.userData.presence.mesh.visible),false);assert.equal(await page.evaluate(()=>__g.wh.bridge.group.userData.presence.age),0);
   assert.equal(await page.evaluate(()=>__g.wh.bridge.group.getObjectByName('abisso-frammenti-sospesi').visible),false);
+  await page.evaluate(async()=>{const g=__g;await g.wh.bridge.prepare();g.say.reset();g.player.pos.set(.3,1.62,-406.5);g.sim(5.2,1/60);g.player.pos.z=-417.5;g.sim(4.6,1/60);});
+  assert.equal(await page.evaluate(()=>__g.wh.afterBridgeQuiet),true);
+  await page.evaluate(()=>{__g.player.pos.set(0,1.62,-425.2);__g.player.yaw=0;__g.sim(.05);});
+  await page.locator('#pick button[data-w="axe"]').click();
+  const actionOverride=await page.evaluate(()=>{__g.sim(.1);return{quiet:__g.wh.afterBridgeQuiet,state:__g.wh.state,weapon:__g.flags.weapon,sec:__g.wh.sec,frozen:__g.player.frozen};});
+  assert.equal(actionOverride.quiet,false);assert.equal(actionOverride.state,'taken');assert.equal(actionOverride.weapon,'axe');assert.equal(actionOverride.sec,0,'a deferred sensor scare cannot interrupt the explicit weapon action');assert.equal(actionOverride.frozen,false);
   await enter('&ponte=0');assert.equal(await page.evaluate(()=>__g.wh.bridge),null);
   assert.equal(await page.evaluate(()=>__g.scene.getObjectByName('pozzo-sotto-il-ponte')!=null),false);assert.ok(await page.evaluate(()=>!__g.wh.bridge?.ownsController));
   assert.deepEqual(errors,[]);assert.deepEqual(bad,[]);
-  const result={result:'PASS',before,preparedPresence,beginning,open,stars,polish,nebula,after,anchoring,motion,middle,edge,restored,errors,bad,checks:['real descending floor and anchored props','bevelled rim, continuous cracks and five instanced fragments','richer starfield at the same point budget','preloaded presence pinned to the stellar frame, gaze-independent reveal and subtle shadows','rotation/pulsation without vertex uploads or camera movement','no auto pitch','touch forward, stop, strafe limit and backwards','note, weapon and tower path intact','reset and feature flag'],performance:'Software Chromium; Android FPS not measured'};
+  const result={result:'PASS',before,preparedPresence,beginning,open,stars,polish,nebula,after,anchoring,motion,middle,edge,restored,aftermath,actionOverride,errors,bad,checks:['real descending floor and anchored props','bevelled rim, continuous cracks and five instanced fragments','richer starfield at the same point budget','preloaded presence pinned to the stellar frame, gaze-independent reveal and subtle shadows','rotation/pulsation without vertex uploads or camera movement','no auto pitch','touch forward, stop, strafe limit and backwards','5.5-second aftermath without automatic scares or movement locks','explicit weapon action cancels quiet and deferred automatic scares','note, weapon and tower path intact','reset and feature flag'],performance:'Software Chromium; Android FPS not measured'};
   fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

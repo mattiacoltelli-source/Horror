@@ -14,7 +14,7 @@ import { addAtmosphere } from '../world/atmos.js';
 import { createBedroom } from '../world/bedroom.js';
 import { createLightBlade } from './lightblade.js';
 import { P } from '../personal.js';
-import { ENDINGS } from '../narrative-copy.js';
+import { ENDINGS, agneseEnding } from '../narrative-copy.js';
 import { addObjectContactShadow } from '../world/contact-shadows.js';
 
 export const TOWER = { z0: -300, w: 14, l: 18, h: 8.5 };
@@ -117,7 +117,7 @@ export function createTower({ scene, mats, player, camera, audio, lights, instab
     // la porta è chiusa a chiave: dietro di te, nel buio, qualcosa entra nella stanza. Devi girarti.
     setTimeout(() => say('girati' + (P ? ' ' + P.name : '') + '.', 3200, 'urgent'), 1100);   // la porta non si apre: dietro di te c'è qualcosa, devi girarti
     st = 'fight'; actBtn.classList.add('hidden'); audio.doorBang(new THREE.Vector3(0, 1.4, zFar), 0.7); player.addShake(0.5); lights.lamp(0, 'off'); lights.lamp(1, 'off'); audio.duck(0.15, 0.2);
-    setTimeout(() => combat.begin('ahead', flags.turned ? TEXT.B : TEXT.A, new THREE.Vector3(0, 0, TOWER.z0 - 1), flags.noGun ? 9.2 : (flags.turned ? 16 : 21) + ((flags.notes ?? 0) >= 5 ? 6 : 0), null, !!flags.noGun), 1600);   // senza pistola: 2 teletrasporti (4.5 s e 9 s) e poi il jump scare
+    setTimeout(() => combat.begin('ahead', agneseEnding(flags.turned ? TEXT.B : TEXT.A, flags), new THREE.Vector3(0, 0, TOWER.z0 - 1), flags.noGun ? 9.2 : (flags.turned ? 16 : 21) + ((flags.notes ?? 0) >= 5 ? 6 : 0), null, !!flags.noGun), 1600);   // senza pistola: 2 teletrasporti (4.5 s e 9 s) e poi il jump scare
   };
   return T;
 }

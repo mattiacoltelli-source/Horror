@@ -72,7 +72,7 @@ class Context {
     rendered = await page.evaluate(async ({ source, preview }) => {
       const { createMemoryMotif } = await import('data:text/javascript;base64,' + source);
       const variants = [];
-      for (const cue of ['portal', 'fracture', 'bridge', 'sister', 'agnese', 'cancelled']) {
+      for (const cue of ['portal', 'smoke', 'fracture', 'bridge', 'sister', 'agnese', 'cancelled']) {
         const rate = 24000, offline = new OfflineAudioContext(1, rate * 8, rate), nodes = [], disconnected = new Set();
         // Lo stato offline e' inizialmente suspended; la facciata consente di
         // pianificare prima del render senza falsificare nessun nodo Web Audio.
@@ -104,8 +104,9 @@ class Context {
       assert.ok(m.peak > .001 && m.peak < .016, 'motivo basso, finito e senza clipping');
       assert.equal(m.before, 0); assert.equal(m.tail, 0, 'zero coda, anche cancellando prima della seconda nota');
       assert.equal(m.made, 7); assert.equal(m.released, 7, 'nessun nodo residuo nel rendering nativo');
-      assert.ok(m.duration > 5 && m.duration < 7);
+      assert.ok(m.cue==='smoke' ? m.duration>4&&m.duration<5 : m.duration>5&&m.duration<7,'the smoke variation fits the shorter encounter; other cues retain their lengths');
     }
+    assert.ok(rendered.find(r=>r.metrics.cue==='smoke').metrics.rms<rendered.find(r=>r.metrics.cue==='agnese').metrics.rms,'smoke stays quieter than the final Agnese recall');
     if(process.argv[2])fs.writeFileSync(process.argv[2], Buffer.from(rendered[0].wav,'base64'));
   } finally { await browser.close(); }
   console.log(JSON.stringify({ result:'PASS', contract:'unlock/silence, 3 notes, 3 voice bound, gate retry, dedup, cooldown, crescendo priority, cancel/reset/cleanup', rendering:rendered.map(r => r.metrics) }, null, 2));

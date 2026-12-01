@@ -86,6 +86,16 @@ assert.deepEqual(mirror.calls.at(-1), ['position', -1.3, 1.62, -210]);
     assert.ok(e.B.startsWith('ti sei girat' + suffix), query);
     assert.notEqual(e.A, e.B); assert.notEqual(e.BLADE, e.A);
     for (const text of Object.values(e)) { assert.ok(!/undefined|\[object Object\]/.test(text)); assert.ok(text.length < 650); }
+    for(const door of ['red','breath',null])for(const weapon of ['axe','pistol',null])for(const notes of [0,5])for(const noGun of [false,true])for(const base of [e.A,e.B]){
+      const flags=Object.freeze({door,weapon,notes,noGun}),text=mod.namespace.agneseEnding(base,flags);
+      assert.equal(text.split('\n')[0],base.split('\n')[0],'A/B label and personalized prefix are preserved');
+      assert.ok(text.endsWith(base.split('\n').slice(1).join('\n')),'the original ambiguous conclusion remains last');
+      assert.ok(text.length<650&&!/undefined|\[object Object\]/.test(text));
+      if(door==='red')assert.ok(text.includes('seguito la luce'));if(door==='breath')assert.ok(text.includes('respiro è passato'));
+      if(noGun)assert.ok(text.includes('lasciato l’arma'));else if(weapon)assert.ok(text.includes(weapon==='axe'?'ascia è rimasta':'pistola è rimasta'));
+      if(notes===5)assert.ok(text.includes('arrivat'+suffix+' fino alla mia firma'));
+    }
+    assert.equal(mod.namespace.agneseEnding(e.A,{}),e.A);assert.equal(mod.namespace.agneseEnding(e.BLADE,{notes:5,door:'red'}),e.BLADE,'alternate ending stays unchanged');
     endings.push({ query: query || 'standard', gender: suffix, alternate: !!e.BLADE });
   }
   const tower = fs.readFileSync(path.join(root, 'js/events/tower.js'), 'utf8');

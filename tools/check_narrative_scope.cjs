@@ -73,6 +73,6 @@ if (process.argv.includes('--pwa')) {
     assert.equal(version(sw, 'ASSET'), version(oldSw, 'ASSET'), 'narrative-only changes do not invalidate heavy asset cache');
   assert.deepEqual(list('SHELL'), ['./', ...shell.map(file => './' + file)]);
   assert.deepEqual(list('ASSET'), assets.map(file => './' + file));
-  for (const module of ['js/narration.js', 'js/narrative-copy.js', 'js/narrative-director.js', 'js/audio/motif.js', 'js/events/drain-presence.js', 'js/world/painted-mural.js', 'js/world/cosmic-stars.js', 'js/world/drain-grate.js', 'js/world/abyss-details.js']) assert.ok(list('SHELL').includes('./' + module), module + ' is available offline');
+  for (const module of ['js/narration.js', 'js/narrative-copy.js', 'js/narrative-director.js', 'js/narrative-pacing.js', 'js/audio/motif.js', 'js/events/drain-presence.js', 'js/world/painted-mural.js', 'js/world/cosmic-stars.js', 'js/world/drain-grate.js', 'js/world/abyss-details.js']) assert.ok(list('SHELL').includes('./' + module), module + ' is available offline');
 }
 console.log(JSON.stringify({ result: 'PASS', baseline: baseline.slice(0, 8), protectedPaths, pwaChecked: process.argv.includes('--pwa') }, null, 2));

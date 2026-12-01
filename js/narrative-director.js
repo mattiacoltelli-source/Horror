@@ -32,7 +32,7 @@ export function narrativeQuiet(s) {
   }
   if (room === 'warehouse') {
     const sister = s.wh?.sorella;
-    return !!(s.wh?.bridge?.holdNarration || s.wh?.state === 'taken' || s.wh?.sec === 1 ||
+    return !!(s.wh?.afterBridgeQuiet || s.wh?.bridge?.holdNarration || s.wh?.state === 'taken' || s.wh?.sec === 1 ||
       ['fade', 'gap', 'dash'].includes(sister?.state) ||
       (sister?.state === 'show' && ((sister.t ?? 0) < 1.2 || sister.rv > 0 || sisterInView(sister, s.player))));
   }
@@ -58,7 +58,7 @@ export function createNarrativeDirector({ read, audio, say }) {
       if (s.dawn?.active && !epilogue) { epilogue = true; say.reset(); audio.stopMotif?.(); }
       const fold = s.sideFold;
       if (s.ended || s.paused || s.story?.busy() || s.space?.active || s.combat?.active || s.scare?.active ||
-          s.dawn?.active || globalThis.speechSynthesis?.speaking || s.tower?.opened ||
+          s.dawn?.active || globalThis.speechSynthesis?.speaking || s.tower?.opened || (room === 'warehouse' && s.wh?.afterBridgeQuiet) ||
           (room === 'warehouse' && ['fade', 'gap', 'dash'].includes(s.wh?.sorella?.state)) ||
           (room === 'tunnel' && ['flicker', 'dark', 'exit'].includes(fold?.state))) {
         audio.stopMotif?.(); return;
@@ -67,6 +67,11 @@ export function createNarrativeDirector({ read, audio, say }) {
       // A rejected cue is never queued: only a still-valid quiet window may retry.
       if (room === 'tunnel' && fold?.enabled && fold.group?.visible && fold.state === 'explore' && fold.t > 2.8)
         cue('portal');
+      const smoke = s.drainPresence;
+      if (room === 'tunnel' && smoke?.group?.visible && smoke.state === 'formed' && smoke.t > .9 &&
+          ['idle', 'done'].includes(s.glassEvent?.state || 'done') &&
+          (!fold?.enabled || !fold.group?.visible || !['explore', 'flicker', 'dark', 'exit'].includes(fold.state)))
+        cue('smoke');
       if (room === 'ward' && s.ward?.bend?.state === 'run' && s.ward.bend.t > 4.9 && s.ward.bend.t < 9)
         cue('fracture');
       if (room === 'warehouse') {

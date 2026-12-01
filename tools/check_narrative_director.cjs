@@ -36,6 +36,7 @@ state.cellar.keypad.padOn = false; state.cellar.holdNarration = false; state.cel
 
 current = 'warehouse'; state.wh.bridge = null; assert.equal(quiet(), false, 'ponte=0 is supported');
 state.wh.bridge = { holdNarration: true }; assert.equal(quiet(), true); state.wh.bridge.holdNarration = false;
+state.wh.afterBridgeQuiet = true; assert.equal(quiet(),true,'the aftermath protects silence and reading');state.wh.afterBridgeQuiet=false;
 for (const phase of ['show', 'fade', 'gap', 'dash']) { state.wh.sorella = { state: phase }; assert.equal(quiet(), true, phase); }
 state.wh.sorella.state = 'done'; assert.equal(quiet(), false);
 state.wh.sorella = { state: 'show', t: 2, rv: 0, model: { position: { x: .1, z: -203 } } };
@@ -63,7 +64,16 @@ current = 'warehouse'; state.wh.bridge = { state: 'open', group: { userData: { p
 state.wh.bridge.state = 'idle'; state.wh.sorella = { state: 'show', t: 1 }; director.update(.05);
 current = 'tower'; director.update(3);
 assert.deepEqual(attempts.slice(-4).map(c => c[0]), ['fracture', 'bridge', 'sister', 'agnese']);
+current='tunnel';state.sideFold.state='done';state.drainPresence={state:'rising',t:3,group:{visible:true}};
+const smokeStart=attempts.length;director.update(.05);assert.equal(attempts.length,smokeStart);
+state.drainPresence.state='formed';state.drainPresence.t=.8;director.update(.05);assert.equal(attempts.length,smokeStart,'no motif before the eyes have fully emerged');
+state.drainPresence.t=1;state.glassEvent.state='slam';director.update(.05);assert.equal(attempts.length,smokeStart,'glass impact keeps priority');
+state.glassEvent.state='done';accepted=false;director.update(.05);assert.equal(attempts.length,smokeStart+1);
+state.drainPresence.state='dissolving';director.update(.05);assert.equal(attempts.length,smokeStart+1,'a rejected smoke cue is not queued into dissolution');
+state.drainPresence.state='formed';accepted=true;director.update(.05);assert.equal(attempts.at(-1)[0],'smoke');
+const heardSmoke=attempts.length;for(let i=0;i<50;i++)director.update(.05);assert.equal(attempts.length,heardSmoke,'smoke motif plays once');
+current='warehouse';state.wh.afterBridgeQuiet=true;state.wh.bridge.state='open';state.wh.bridge.group={userData:{presence:{age:8}}};const quietAttempts=attempts.length,quietStops=stops;director.update(.1);assert.equal(attempts.length,quietAttempts);assert.ok(stops>quietStops,'aftermath stops the motif too');state.wh.afterBridgeQuiet=false;
 const snapshot = JSON.stringify(state); director.update(.05); assert.equal(JSON.stringify(state), snapshot, 'director cannot mutate the visual state machine');
 state.dawn.active = true; state.dawn.t = 0; director.update(.05); director.update(.05);
 assert.equal(resets, 1, 'epilogue clears previous text once'); assert.ok(stops > 0);
-console.log('Narrative director PASS: actual states, quiet windows, flags, five motif cues, retry/dedup and visual-state immutability.');
+console.log('Narrative director PASS: actual states, aftermath quiet, six motif cues, settled eyes, retry/dedup and visual-state immutability.');

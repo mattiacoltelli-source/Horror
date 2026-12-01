@@ -12,7 +12,7 @@ export const ROOM_LINES = {
   ward: ['arriva sempre fino alla porta.', 'poi chiede di ricominciare.', SIG],
   morgue: ['chiede quale porta porti fuori.', 'non chiede mai', 'che cosa c’è dall’altra parte.', SIG],
   warehouse: ['sotto il magazzino', 'la pianta non segna niente.', SIG],
-  tower: ['«Ti ho tirat' + o + ' fuori dal fuoco.', 'Non ti ho mai detto', 'che qui saresti stat' + o + ' al sicuro.»', SIG],
+  tower: ['«Ti ho tirat' + o + ' fuori dal fuoco.', 'Da allora tengo chiuse le porte.»', SIG],
 };
 
 const d = new Date(), h = d.getHours();
@@ -37,3 +37,19 @@ export const ENDINGS = {
   B: 'ti sei girat' + o + address + '.\n«La porta l’hai chiusa tu.»\nnon ricordavi più\na chi appartenesse quella voce.',
   BLADE: 'Agnese è scomparsa nella luce.\nfuori non c’è più nessuno\na dirti di non girarti.',
 };
+
+// Agnese acknowledges choices already made. Keep the original A/B prefix and
+// ambiguous final lines; no score, new ending or explanation of the smoke.
+export function agneseEnding(base, flags = {}) {
+  if (base === ENDINGS.BLADE) return base;
+  const reply = [];
+  if (flags.door === 'red') reply.push('Hai seguito la luce.');
+  else if (flags.door === 'breath') reply.push('Quel respiro è passato con te.');
+  if (flags.noGun) reply.push('Hai lasciato l’arma.');
+  else if (flags.weapon === 'axe') reply.push('L’ascia è rimasta dentro.');
+  else if (flags.weapon === 'pistol') reply.push('La pistola è rimasta dentro.');
+  if (flags.notes >= 5) reply.push('Questa volta sei arrivat' + o + ' fino alla mia firma.');
+  if (!reply.length) return base;
+  const [first, ...last] = base.split('\n');
+  return first + '\n«' + reply.join('\n') + '»\n\n' + last.join('\n');
+}
