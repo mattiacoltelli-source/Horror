@@ -4,11 +4,12 @@ import * as THREE from 'three';
 
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const smooth = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
+const SAG = .45;
 const strokes = [
-  [-2.05, 2.38, 1.65, .065, .10], [-1.32, 2.17, 1.24, .038, .55],
-  [-.73, 2.49, 1.82, .055, .27], [-.10, 2.29, 1.45, .085, .76],
-  [.55, 2.43, 1.94, .044, .38], [1.19, 2.18, 1.31, .068, .91],
-  [1.93, 2.34, 1.59, .035, .19],
+  [-2.05, 2.38, 1.65, .16, .10], [-1.32, 2.17, 1.24, .11, .55],
+  [-.73, 2.49, 1.82, .14, .27], [-.10, 2.29, 1.45, .22, .76],
+  [.55, 2.43, 1.94, .13, .38], [1.19, 2.18, 1.31, .18, .91],
+  [1.93, 2.34, 1.59, .12, .19],
 ];
 
 // Subdivide once, retaining the GLB's UV atlas, normals and bevels. The shared
@@ -51,7 +52,9 @@ export function createMorgueSeep({ group, x = -4.235, z, reduced = false }) {
   const local = new THREE.Vector3(), origin = new THREE.Vector3(), inverse = new THREE.Matrix4();
   const field = (y, zz) => {
     const dz = zz - z, side = 1 - smooth((Math.abs(dz) - 1.8) / 1.15);
-    const height = smooth(y / .55) * (1 - smooth((y - 2.35) / .55));
+    // The longer bottom falloff keeps the stronger sag monotone: no folding
+    // triangles or gaps at the floor, bevels or neighbouring module seams.
+    const height = smooth(y / 1.05) * (1 - smooth((y - 2.35) / .55));
     return side * height * (.62 + .22 * Math.cos(dz * 2.8) + .16 * Math.cos(dz * 5.3 + .8));
   };
   const register = (mesh, writing = false) => {
@@ -72,14 +75,14 @@ export function createMorgueSeep({ group, x = -4.235, z, reduced = false }) {
       if (!materials.has(mesh.material)) { const mat = mesh.material.clone(); mat.vertexColors = true; materials.set(mesh.material, mat); }
       mesh.material = materials.get(mesh.material);
     }
-    geo.computeBoundingBox(); geo.boundingBox.expandByScalar(.18); geo.computeBoundingSphere(); geo.boundingSphere.radius += .18;
+    geo.computeBoundingBox(); geo.boundingBox.expandByScalar(SAG); geo.computeBoundingSphere(); geo.boundingSphere.radius += SAG;
     surfaces.push({pos, base, weight, down, colors, baseColors});
   };
   const p = [], uv = [], index = [], dripBases = [];
   for (let s = 0; s < strokes.length; s++) {
     const [dz, top, length, width, delay] = strokes[s], start = p.length / 3;
     for (let j = 0; j <= 8; j++) for (const side of [-1, 1]) {
-      const f = j / 8, bend = Math.sin(f * 3.8 + s) * .012 * f;
+      const f = j / 8, bend = Math.sin(f * 3.8 + s) * .04 * f;
       p.push(x, top - length * f, z + dz + bend + side * width * (.55 - .3 * f)); uv.push(side < 0 ? 0 : 1, 1 - f);
       dripBases.push([top, length * f, delay]);
     }
@@ -94,9 +97,9 @@ export function createMorgueSeep({ group, x = -4.235, z, reduced = false }) {
   const setAmount = (amount) => {
     for (const s of surfaces) {
       for (let i = 0; i < s.pos.count; i++) {
-        const k = i * 3, distance = .16 * s.weight[i] * amount;
+        const k = i * 3, distance = SAG * s.weight[i] * amount;
         s.pos.array[k] = s.base[k] + s.down.x * distance; s.pos.array[k+1] = s.base[k+1] + s.down.y * distance; s.pos.array[k+2] = s.base[k+2] + s.down.z * distance;
-        if (s.colors) for (let c = 0; c < 3; c++) s.colors.array[k+c] = s.baseColors[k+c] * (1 - .20 * s.weight[i] * amount);
+        if (s.colors) for (let c = 0; c < 3; c++) s.colors.array[k+c] = s.baseColors[k+c] * (1 - .32 * s.weight[i] * amount);
       }
       s.pos.needsUpdate = true; if (s.colors) s.colors.needsUpdate = true;
     }
@@ -126,14 +129,14 @@ export function createMorgueSeep({ group, x = -4.235, z, reduced = false }) {
       if (state === 'done') return;
       if (state === 'idle') {
         const dx = x - pos.x, dy = 1.95 - pos.y, dz = z - pos.z, distance = Math.hypot(dx,dy,dz);
-        const looking = distance < 5.8 && distance > .65 && (forward.x*dx+forward.y*dy+forward.z*dz)/distance > .72;
+        const looking = distance < 7.2 && distance > .15 && (forward.x*dx+forward.y*dy+forward.z*dz)/distance > .86;
         dwell = allowed && wallCount && looking ? dwell + Math.max(0,dt) : 0;
-        if (dwell < .55) return;
+        if (dwell < .35) return;
         state = 'flow'; age = 0;
       }
       age = Math.min(5, age + Math.max(0,dt));
       if (!reduced) { setAmount(smooth(age/5)); setDrips(age); }
-      drips.material.opacity = .58 * smooth(age/1.5);
+      drips.material.opacity = .82 * smooth(age/1.5);
       if (age >= 5) state = 'done';
     },
   };

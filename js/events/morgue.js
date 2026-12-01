@@ -110,7 +110,7 @@ export function createMorgue({ scene, mats, player, camera, audio, lights, insta
     if (M.tool && !M.dropped) { const tp = M.tool.getWorldPosition(new THREE.Vector3()), dx = tp.x - P.x, dz = tp.z - P.z, dd = Math.hypot(dx, dz), f = player.forward;
       if (dd < 3 && dd > 1.2 && (f.x * dx + f.z * dz) / dd < -0.25) { M.dropped = true; M.group.attach(M.tool); M.fall = { vy: 0.4, vx: (Math.random() - 0.5) * 0.4, spin: 6 + Math.random() * 4 }; } }
     if (M.fall && M.tool) { const F = M.fall, o = M.tool; F.vy -= 9.8 * dt; o.position.y += F.vy * dt; o.position.x -= 0.25 * dt; o.rotation.x += F.spin * dt * (o.position.y > 0.03 ? 1 : 0); if (o.position.y <= 0.02) { o.position.y = 0.02; M.fall = null; o.rotation.x = 0; audio.tinkle?.(); } }
-    if (M.state === 'walk' && P.z < M.trig) {
+    if (M.state === 'walk' && P.z < M.trig && !M.seep?.active) {
       M.state = 'beat'; M.bt = 0; lights.lamp(0, 'flicker', 1.1); audio.lightOn?.(); instab.push(0.6, 5);
       if (M.variant === 'breath') audio.breath?.(); else audio.whisper?.(1.6, 0.1);
       if (M.variant === 'near') shade.position.set(-1.5, 0, chairZ - 3.2); else shade.position.set(0.4, 0, zFar + 2.2);   // se ti sei girato nella sala della folla, ti sta vicino; altrimenti in fondo o solo il respiro
@@ -118,7 +118,9 @@ export function createMorgue({ scene, mats, player, camera, audio, lights, insta
     }
     if (M.state === 'beat') { M.bt += dt; shade.visible = false; if (M.bt > 0.5) prints.visible = true;   // nel buio tra un guizzo e l'altro ci sono le impronte
       if (M.bt > 1.3) { M.state = 'after'; shade.visible = false; } }
-    M.seep?.update(dt, P, player.forward, M.state==='after'&&!M.leaving&&story?.current()==='morgue'&&!story?.busy()&&(say.canRead?.()??true));
+    // Looking at the inscription must work before the random chair threshold
+    // too. The narrative track pauses/resumes a current line during the seep.
+    M.seep?.update(dt, P, player.forward, (M.state==='walk'||M.state==='after')&&!M.leaving&&story?.current()==='morgue'&&!story?.busy());
     chairMove(dt, M.state === 'after'&&!M.seep?.active);
     glowRed.update(dt);
     // le due porte si aprono con APRI (anche tutte e due): puoi guardare dentro; scegli attraversandone una
