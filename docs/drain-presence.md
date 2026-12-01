@@ -45,11 +45,17 @@ quando l'evento finisce o si lascia il tunnel.
 - Il modello sostituito aveva 22.136 triangoli e occupava 1.598.116 byte.
   Modello e registrazione inutilizzati vengono rimossi dalla distribuzione.
 
-Il murale infernale fornito dall'utente viene raddrizzato per ricavarne una
-texture frontale, compressa in WebP 1280×692 (circa 279 KiB). Occupa la stessa
-campata, conserva le proporzioni e resta interamente sotto l'imposta della
-volta. Una maschera statica consuma i bordi senza cancellare i dettagli del
-dipinto. La vecchia illustrazione non viene più distribuita.
+Il murale del tunnel suggerisce una possibile origine della presenza: un
+laboratorio ospedaliero, un recipiente rovesciato, una figura che si dissolve
+e il fumo sopra una grata. L'immagine Gemini scelta dall'autore viene adattata
+con margini trasparenti, eliminando il fondo esterno e la fascia grigia, poi
+compressa in WebP RGBA 1280×692 (circa 200 KiB). Occupa la stessa campata,
+conserva le proporzioni e resta interamente sotto l'imposta della volta. La
+maschera statica esistente sfuma ulteriormente i bordi sui mattoni. Posizione,
+geometria, materiale e numero di texture restano invariati. Il file conserva
+il percorso `pic_mural_infernal_smoke.webp` per compatibilità; l'illustrazione
+infernale precedente è sostituita. Nessuna nuova spiegazione negli appunti:
+l'origine resta ambigua. Il murale è comune a tutte le versioni.
 
 Credito iniziale e riferimenti narrativi alla precedente figura sono rimossi.
 La nota del magazzino ora richiama il fumo che sale dalle grate, mantenendo
