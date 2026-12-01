@@ -68,7 +68,7 @@ export function createDrainPresence({ scene, player, lights, audio, glass, isAct
   geometry.instanceCount = COUNT;
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
     uMap: { value: map }, uTime: { value: 0 }, uForm: { value: 0 }, uDissolve: { value: 0 },
-    uMotion: { value: reduced ? 0 : 1 }, uColor: { value: new THREE.Color(0x7d8e96) },
+    uMotion: { value: reduced ? 0 : 1 }, uColor: { value: new THREE.Color(0x7d8e96).multiplyScalar(.8) },
   }]);
   uniforms.uMap.value = map;   // initTexture prepara proprio la texture usata dal materiale
   const material = new THREE.ShaderMaterial({ uniforms, transparent: true, depthWrite: false, depthTest: true, fog: true,
