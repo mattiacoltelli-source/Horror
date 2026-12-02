@@ -13,6 +13,11 @@ const base=process.env.MORGUE_BASE_URL||'http://127.0.0.1:8233/',out=process.env
  async function ready(room){await page.waitForFunction(room=>__g.story?.current()===room&&!__g.story.busy(),room,{timeout:180000});await page.waitForFunction(()=>getComputedStyle(document.getElementById('fade')).opacity==='0');await page.waitForLoadState('networkidle');}
  async function enter(query,room='morgue'){await page.goto(base+query,{waitUntil:'networkidle',timeout:90000});await page.evaluate(()=>__g.hold=true);await page.locator('#enter').click({timeout:90000});await ready(room);}
  async function shot(name,wide=false){if(wide)await page.setViewportSize({width:1024,height:640});await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));await page.screenshot({path:path.join(out,name+'.png'),timeout:60000});if(wide)await page.setViewportSize({width:412,height:915});}
+ async function detailShot(name){
+  const pose=await page.evaluate(()=>{const g=__g,p={position:g.player.pos.toArray(),yaw:g.player.yaw,pitch:g.player.pitch};g.player.pos.set(-.8,1.62,-507.6);g.player.yaw=Math.PI/2;g.player.pitch=.08;g.player.update(0,0);return p;});
+  await shot(name);
+  await page.evaluate(p=>{__g.player.pos.fromArray(p.position);__g.player.yaw=p.yaw;__g.player.pitch=p.pitch;__g.player.update(0,0);},pose);
+ }
  async function observe(){await page.evaluate(()=>{const g=__g;g.player.pos.set(-.35,1.62,-506.6);g.player.yaw=0;g.player.pitch=.08;g.sim(11,1/60);g.player.yaw=Math.PI/2;g.player.update(0,0);});}
  async function earlyLook(){
   await page.evaluate(()=>{__g.morgue.trig=-504.4;__g.player.yaw=0;__g.player.update(0,0);});
@@ -29,6 +34,7 @@ const base=process.env.MORGUE_BASE_URL||'http://127.0.0.1:8233/',out=process.env
   await page.evaluate(()=>__g.sim(.55,1/60));assert.equal(await page.evaluate(()=>__g.morgue.seep.state),'flow','the effect starts promptly even with an active note and before the chair');
   await page.evaluate(()=>__g.sim(2,1/60));
   const middle=await page.evaluate(()=>({state:__g.morgue.seep.state,chair:__g.morgue.state,age:__g.morgue.seep.age,subtitle:Number(document.getElementById('subtitle').style.opacity)}));assert.equal(middle.state,'flow');assert.equal(middle.chair,'walk');assert.equal(middle.subtitle,0);await shot('02-parete-cede',true);await shot('02b-visuale-telefono');
+  await detailShot('02c-colata-da-vicino');
   await page.waitForTimeout(250);assert.equal(await page.evaluate(()=>__g.morgue.seep.age),middle.age,'a held game clock pauses the wall too');
   await page.evaluate(()=>__g.sim(3.2,1/60));
   const after=await page.evaluate(()=>{const g=__g,changed=__wallBefore.filter(({m,p})=>p.length!==m.geometry.attributes.position.array.length||p.some((v,i)=>v!==m.geometry.attributes.position.array[i])).map(({m})=>m.name),wp=g.morgue.group.getObjectByName('scritta-qui-ti-hanno-legato').geometry.attributes.position;g.scene.updateMatrixWorld(true);g.camera.updateMatrixWorld(true);let pixelShift=0;for(const {m,p}of __wallBefore){const a=m.geometry.attributes.position;if(a.array.length!==p.length)continue;for(let i=0;i<a.count;i++){const oldPoint=new g.THREE.Vector3(p[i*3],p[i*3+1],p[i*3+2]).applyMatrix4(m.matrixWorld).project(g.camera),newPoint=new g.THREE.Vector3().fromBufferAttribute(a,i).applyMatrix4(m.matrixWorld).project(g.camera);if(Math.abs(oldPoint.x)<.9&&Math.abs(oldPoint.y)<.9&&oldPoint.z<1)pixelShift=Math.max(pixelShift,Math.abs(oldPoint.y-newPoint.y)*innerHeight/2);}}window.__settled=wp.version;return{state:g.morgue.seep.state,age:g.morgue.seep.age,changed,pixelShift,programs:g.renderer.info.programs.length,textures:g.renderer.info.memory.textures,position:g.player.pos.toArray(),yaw:g.player.yaw,pitch:g.player.pitch,subtitle:{opacity:Number(document.getElementById('subtitle').style.opacity),text:document.getElementById('subtitle').textContent}};});
@@ -36,6 +42,7 @@ const base=process.env.MORGUE_BASE_URL||'http://127.0.0.1:8233/',out=process.env
   assert.equal(images.length,imageCount,'no image request starts with the wall effect');
   assert.ok(after.pixelShift>24,'the wall moves visibly in the normal portrait player view');
   await page.evaluate(()=>{__g.say.reset();__g.sim(10,1/60);});assert.equal(await page.evaluate(()=>__g.morgue.group.getObjectByName('scritta-qui-ti-hanno-legato').geometry.attributes.position.version),await page.evaluate(()=>__settled));await shot('03-parete-tracce',true);
+  await detailShot('03b-colata-ferma-da-vicino');
   if(process.env.MORGUE_VISUAL_ONLY){const result={result:'PASS',before,middle,after,errors,bad};fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));return;}
   // Re-entry restores geometry and the one-shot trigger. Movement and either
   // existing door action remain available while the wall is flowing.
