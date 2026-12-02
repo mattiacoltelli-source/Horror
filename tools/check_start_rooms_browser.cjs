@@ -5,7 +5,7 @@ const base = process.env.START_ROOMS_BASE_URL || 'http://127.0.0.1:8213/', out =
 fs.mkdirSync(out, { recursive: true });
 const expected = ['', 'hall', 'cellar', 'ward', 'morgue', 'warehouse', 'tower'];
 (async () => {
-  const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
     const context = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
     await context.addInitScript(() => localStorage.setItem('ng_quality', 'mid'));
@@ -50,13 +50,13 @@ const expected = ['', 'hall', 'cellar', 'ward', 'morgue', 'warehouse', 'tower'];
     const yana = await page.evaluate(async () => {
       const p = await import('/js/personal.js'), copy = await import('/js/narrative-copy.js');
       return { room: __g.story.current(), name: p.P.name, photo: p.PHOTO, lang: p.P.lang,
-        feminine: copy.NOTE_TEXT[3].includes('sopravvissuta: Yana'), smokeLore: copy.NOTE_TEXT[3].includes('dalle grate sale ancora fumo'),
-        nurse: copy.NOTE_TEXT[4].includes('добраніч'), presence: !!__g.drainPresence, inactive: !__g.drainPresence.group.visible };
+        feminine: copy.ROOM_LINES.tower[0].includes('tirata'), fireLore: copy.ROOM_LINES.warehouse[0].includes('secondo incendio'),
+        nurse: copy.NOTE_TEXT[copy.MIRROR_NOTE_ID].includes('добраніч'), presence: !!__g.drainPresence, inactive: !__g.drainPresence.group.visible };
     });
-    assert.deepEqual(yana, { room: 'ward', name: 'Yana', photo: 'pic_yana.jpg', lang: 'uk-UA', feminine: true, smokeLore: true, nurse: true, presence: true, inactive: true });
+    assert.deepEqual(yana, { room: 'ward', name: 'Yana', photo: 'pic_yana.jpg', lang: 'uk-UA', feminine: true, fireLore: true, nurse: true, presence: true, inactive: true });
     console.log('PASS Yana: fresh room entry with all personal details and current shared effects');
 
-    const snap = { room: 'tower', turned: true, door: 'breath', weapon: 'axe', noGun: false, notes: [0, 3] };
+    const snap = { room: 'tower', turned: true, door: 'breath', weapon: 'axe', noGun: false, notes: [0, 1, 3] };
     await page.evaluate(snap => { localStorage.setItem('ng_ckpt', JSON.stringify(snap)); localStorage.setItem('ng_rooms', JSON.stringify({ tower: snap })); }, snap);
     await open('?per=mati&debug=1');
     assert.deepEqual(await page.locator('#cmenu button').evaluateAll(nodes => nodes.map(n => n.dataset.room)), expected);
@@ -64,7 +64,7 @@ const expected = ['', 'hall', 'cellar', 'ward', 'morgue', 'warehouse', 'tower'];
     await page.locator('#ckpt').click(); await page.locator('#cmenu button[data-room="tower"]').click(); await page.locator('#enter').click({ timeout: 90000 });
     await page.waitForFunction(() => __g.story?.current() === 'tower' && !__g.story.busy(), null, { timeout: 300000 });
     const restored = await page.evaluate(() => ({ room: __g.story.current(), turned: __g.flags.turned, door: __g.flags.door, weapon: __g.flags.weapon, notes: [...__g.notes.found] }));
-    assert.deepEqual(restored, { room: 'tower', turned: true, door: 'breath', weapon: 'axe', notes: [0, 3] });
+    assert.deepEqual(restored, { room: 'tower', turned: true, door: 'breath', weapon: 'axe', notes: [1] });
     assert.deepEqual(errors, []); assert.deepEqual(bad, []);
     const result = { result: 'PASS', profiles, layout, yana, restored, errors, bad };
     fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify(result, null, 2)); console.log(JSON.stringify(result, null, 2));

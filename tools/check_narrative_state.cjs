@@ -40,6 +40,7 @@ const runDispatch = new Function('restoreCk', 'restoreRoom', 'loadCkpt', 'q', 'C
 function route(query, saved = null, override = undefined) {
   const calls = [], flags = { filmKey: true, filmDoorOpen: true }, notes = { found: new Set() }, glass = {}, door = {}, tasks = [];
   const player = { pos: { set: (...p) => calls.push(['position', ...p]) } };
+  notes.restore = ids => { if (Array.isArray(ids) && ids.includes(1)) notes.found.add(1); flags.notes = notes.found.size; };
   runDispatch(!!saved, saved?.room, () => saved, new URLSearchParams(query), checkpoint().CK_ST, flags, notes, glass, door,
     { start: t => calls.push(['dawn', t]) }, { goto: name => calls.push(['goto', name]) }, { giveAxe: () => calls.push(['axe']) },
     (fn, ms) => tasks.push({ fn, ms }), player, { A: 'ending-A', B: 'ending-B', BLADE: 'ending-blade' }, -50, override === undefined ? new URLSearchParams(query).get('start') : override);
@@ -53,11 +54,15 @@ for (const [start, target] of [['cantina', 'cellar'], ['reparto', 'ward'], ['obi
   assert.equal(r.flags.filmKey, false); assert.equal(r.flags.filmDoorOpen, false);
 }
 for (const room of rooms) {
-  const saved = { room, turned: true, door: 'breath', weapon: 'axe', noGun: true, notes: [0, 3] }, r = route('', saved);
+  const saved = { room, turned: true, door: 'breath', weapon: 'axe', noGun: true, notes: [0, 1, 3] }, r = route('', saved);
   assert.deepEqual(r.calls.find(c => c[0] === 'goto'), ['goto', room]);
   for (const field of ['turned', 'door', 'weapon', 'noGun']) assert.equal(r.flags[field], saved[field]);
-  assert.deepEqual([...r.notes.found], [0, 3]); assert.equal(r.flags.notes, 2);
+  assert.deepEqual([...r.notes.found], [1]); assert.equal(r.flags.notes, 1);
   assert.equal(r.flags.filmKey, false); assert.equal(r.flags.filmDoorOpen, false);
+}
+for (const ids of [undefined, null, [0, 3, 4], ['1']]) {
+  const restored = route('', { room: 'tower', notes: ids });
+  assert.equal(restored.flags.notes, 0, 'retired or missing note IDs do not unlock the bonus');
 }
 assert.deepEqual(route('start=porta').calls.find(c => c[0] === 'position'), ['position', .1, 1.62, -40]);
 assert.deepEqual(route('start=piega').calls.find(c => c[0] === 'position'), ['position', .1, 1.62, .5]);
@@ -80,22 +85,29 @@ assert.deepEqual(mirror.calls.at(-1), ['position', -1.3, 1.62, -210]);
     const mod = new vm.SourceTextModule(source, { context });
     await mod.link(spec => { assert.equal(spec, './personal.js'); return personal; }); await mod.evaluate();
     const e = mod.namespace.ENDINGS, p = personal.namespace.P;
+    const copy = mod.namespace;
+    assert.equal(copy.MIRROR_NOTE_ID, 1);
+    assert.deepEqual(Object.keys(copy.NOTE_TEXT), ['1']);
+    assert.match(copy.ROOM_LINES.ward.join(' '), /incendio in casa.*sorella non è uscita/);
+    assert.match(copy.ROOM_LINES.warehouse.join(' '), /secondo incendio.*cancello era chiuso da dentro/);
+    assert.match(copy.ROOM_LINES.tower.join(' '), /fuoco.*guasto elettrico.*Non lo era.*porte/);
+    assert.match(copy.NOTE_TEXT[1], /era già chiusa/);
     assert.ok(e && typeof e.A === 'string' && typeof e.B === 'string' && typeof e.BLADE === 'string');
     const suffix = p?.f === true ? 'a' : 'o';
     assert.ok(e.A.startsWith('non ti sei girat' + suffix), query);
     assert.ok(e.B.startsWith('ti sei girat' + suffix), query);
     assert.notEqual(e.A, e.B); assert.notEqual(e.BLADE, e.A);
     for (const text of Object.values(e)) { assert.ok(!/undefined|\[object Object\]/.test(text)); assert.ok(text.length < 650); }
-    for(const door of ['red','breath',null])for(const weapon of ['axe','pistol',null])for(const notes of [0,5])for(const noGun of [false,true])for(const base of [e.A,e.B]){
+    for(const door of ['red','breath',null])for(const weapon of ['axe','pistol',null])for(const notes of [0,1])for(const noGun of [false,true])for(const base of [e.A,e.B]){
       const flags=Object.freeze({door,weapon,notes,noGun}),text=mod.namespace.agneseEnding(base,flags);
       assert.equal(text.split('\n')[0],base.split('\n')[0],'A/B label and personalized prefix are preserved');
       assert.ok(text.endsWith(base.split('\n').slice(1).join('\n')),'the original ambiguous conclusion remains last');
       assert.ok(text.length<650&&!/undefined|\[object Object\]/.test(text));
       if(door==='red')assert.ok(text.includes('seguito la luce'));if(door==='breath')assert.ok(text.includes('respiro è passato'));
       if(noGun)assert.ok(text.includes('lasciato l’arma'));else if(weapon)assert.ok(text.includes(weapon==='axe'?'ascia è rimasta':'pistola è rimasta'));
-      if(notes===5)assert.ok(text.includes('arrivat'+suffix+' fino alla mia firma'));
+      assert.equal(text.includes('arrivat'+suffix+' fino alla mia firma'), notes===1);
     }
-    assert.equal(mod.namespace.agneseEnding(e.A,{}),e.A);assert.equal(mod.namespace.agneseEnding(e.BLADE,{notes:5,door:'red'}),e.BLADE,'alternate ending stays unchanged');
+    assert.equal(mod.namespace.agneseEnding(e.A,{}),e.A);assert.equal(mod.namespace.agneseEnding(e.BLADE,{notes:1,door:'red'}),e.BLADE,'alternate ending stays unchanged');
     endings.push({ query: query || 'standard', gender: suffix, alternate: !!e.BLADE });
   }
   const tower = fs.readFileSync(path.join(root, 'js/events/tower.js'), 'utf8');
@@ -103,5 +115,41 @@ assert.deepEqual(mirror.calls.at(-1), ['position', -1.3, 1.62, -210]);
   const endingAlias = /const TEXT\s*=\s*ENDINGS\s*;/.test(tower) ? 'TEXT' : 'ENDINGS';
   assert.ok(new RegExp('flags\\.turned\\s*\\?\\s*' + endingAlias + '\\.B\\s*:\\s*' + endingAlias + '\\.A').test(tower), 'the crowd choice still selects standard A/B');
   assert.ok(main.includes("q.get('allunga') === '1'"), 'rejected elongation experiment remains opt-in');
+  // Real collectible code and vendored geometry; stub only the canvas drawing.
+  const canvas = new Proxy({}, { get: (_, key) => key === 'createRadialGradient'
+    ? () => ({ addColorStop() {} }) : () => {} });
+  const context = vm.createContext({ URLSearchParams, location: { search: '' },
+    document: { createElement: () => ({ getContext: () => canvas }) } });
+  const moduleAt = file => new vm.SourceTextModule(fs.readFileSync(path.join(root, file), 'utf8'), { context });
+  const three = moduleAt('vendor/three/three.module.min.js'), personal = moduleAt('js/personal.js');
+  const copy = moduleAt('js/narrative-copy.js'), papers = moduleAt('js/events/notes.js');
+  await papers.link(spec => ({ three, '../narrative-copy.js': copy, './personal.js': personal })[spec]);
+  await papers.evaluate();
+  const { Group, Vector3 } = three.namespace, parent = new Group();
+  const flags = {}, heard = [], camera = { position: new Vector3(0, 1.5, 0) };
+  const player = { forward: new Vector3(1, 0, 0) };
+  let room = 'tunnel', canRead = true;
+  const say = (...args) => heard.push(args); say.canRead = () => canRead;
+  const note = papers.namespace.createNotes({ camera, player, audio: {}, story: { current: () => room, busy: () => false },
+    say, flags, def: { room: 'cellar', parent, p: [2, 1.5, 0], ry: -Math.PI / 2 } });
+  assert.equal(parent.children.length, 1);
+  assert.deepEqual(Array.from(note.list, n => n.i), [1]);
+  note.update(.4); assert.equal(heard.length, 0, 'not readable from another room');
+  room = 'cellar'; canRead = false;
+  note.update(.4); assert.equal(heard.length, 0, 'waits for the existing narration window');
+  canRead = true; note.update(.01); note.update(1);
+  assert.equal(heard.length, 1, 'one optional paper, discovered once');
+  assert.match(heard[0][0], /era già chiusa/); assert.equal(heard[0][2], 'note');
+  assert.equal(flags.notes, 1);
+  note.restore([0, 3, 4]); assert.equal(flags.notes, 0);
+  note.restore([0, 1, 2, 3, 4]); assert.deepEqual([...note.found], [1]); assert.equal(flags.notes, 1);
+  note.restore(undefined); assert.equal(flags.notes, 0);
+  const bonusSource = tower.match(/flags\.noGun \? 9\.2 : .*?(?=, null,)/)?.[0];
+  const duration = new Function('flags', 'return ' + bonusSource);
+  assert.equal(duration({ turned: false, notes: 0 }), 21);
+  assert.equal(duration({ turned: false, notes: 1 }), 27);
+  assert.equal(duration({ turned: true, notes: 0 }), 16);
+  assert.equal(duration({ turned: true, notes: 1 }), 22);
+  assert.equal(duration({ noGun: true, notes: 1 }), 9.2, 'unarmed outcome stays unchanged');
   console.log(JSON.stringify({ result: 'PASS', checkpoints: rooms, debugStarts: 8, restorePaths: 5, legacyMigration: true, endings }, null, 2));
 })().catch(e => { console.error(e); process.exitCode = 1; });

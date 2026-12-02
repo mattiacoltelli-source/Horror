@@ -253,13 +253,9 @@ async function enter() {
   }
   combat.actBtn = $('act');
   const WZ = -400, CZ = -200, MZ = -500, TZ = -300;   // z0 delle stanze (vedi i moduli)
-  notes ??= createNotes({ camera, player, audio, story, say, instab, flags, defs: [
-    { room: 'tunnel', parent: scene, p: [-TUNNEL_W + 0.03, 1.45, -8], ry: Math.PI / 2 },
-    { room: 'cellar', parent: cellar.group, p: [3.97, 1.5, CZ - 7], ry: -Math.PI / 2 },
-    { room: 'morgue', parent: morgue.group, p: [-4.2, 1.45, MZ - 3.4], ry: Math.PI / 2 },
-    { room: 'warehouse', parent: wh.group, p: [-5.96, 1.5, WZ - 17], ry: Math.PI / 2 },
-    { room: 'tower', parent: tower.group, p: [-6.96, 1.5, TZ - 5], ry: Math.PI / 2 },
-  ] });
+  notes ??= createNotes({ camera, player, audio, story, say, instab, flags,
+    def: { room: 'cellar', parent: cellar.group, p: [3.97, 1.5, CZ - 7], ry: -Math.PI / 2 },
+  });
   // Disegno in cantina; l'obitorio aggiornato e' comune a tutte le versioni.
   // Letto d'ospedale con le sue texture, nel magazzino contro il muro destro
   if (!window.__bed) { window.__bed = true; gl.load('assets/models/hs_bed.glb', (g) => { const o = g.scene, b = new THREE.Box3().setFromObject(o), sz = b.getSize(new THREE.Vector3()), long = Math.max(sz.x, sz.z), k = 2.0 / long; o.scale.setScalar(k); b.setFromObject(o); const c = b.getCenter(new THREE.Vector3()); o.position.sub(new THREE.Vector3(c.x, b.min.y, c.z));
@@ -363,7 +359,7 @@ async function enter() {
   { const ck = restoreCk ? loadCkpt(restoreRoom) : null, st = ck ? CK_ST[ck.room] : requestedStart; flags.turned = ck ? ck.turned : q.get('turned') === '1'; flags.mirror = q.get('mirror') === '1'; flags.noGun = ck ? ck.noGun : q.get('nogun') === '1'; flags.weapon = ck ? ck.weapon : (q.get('weapon') === 'axe' ? 'axe' : null); flags.door = ck ? ck.door : (q.get('door') === 'red' ? 'red' : q.get('door') === 'breath' ? 'breath' : null);
     // Chiave e pannello ripartono da zero a ogni visita; ignora i campi dei vecchi checkpoint.
     flags.filmKey = false; flags.filmDoorOpen = false;
-    if (ck) { ck.notes.forEach((i) => notes.found.add(i)); flags.notes = notes.found.size; }
+    if (ck) notes.restore(ck.notes);
     if (st === 'epilogo') { glassEvent.state = 'done'; glassEvent.done = true; doorEvent.state = 'over'; dawn.start(q.get('turned') === '1' ? ENDINGS.B : ENDINGS.A); }
     if (st === 'reparto') { glassEvent.state = 'done'; glassEvent.done = true; doorEvent.state = 'over'; story.goto('ward'); }
     if (st === 'cantina' || st === 'torre' || st === 'magazzino' || st === 'obitorio') { glassEvent.state = 'done'; glassEvent.done = true; doorEvent.state = 'over'; if (st === 'torre' && flags.weapon === 'axe') combat.giveAxe(); story.goto(st === 'cantina' ? 'cellar' : st === 'obitorio' ? 'morgue' : st === 'magazzino' ? 'warehouse' : 'tower'); if (st === 'cantina' && q.get('specchio')) setTimeout(() => { player.pos.set(-1.3, 1.62, -210); player.yaw = Math.PI / 2; player.pitch = 0.02; }, 4500); } }   // ?start=cantina&specchio=1: direttamente davanti allo specchio

@@ -8,9 +8,10 @@ di Suor Agnese è una testimonianza interessata, non una voce onnisciente.
 Ricorda un salvataggio e ammette una falsificazione; non chiarisce se stia
 proteggendo il protagonista, trattenendolo o condividendo la sua prigione.
 
-Le note distinguono l'incendio domestico precedente al ricovero dall'incendio
-del magazzino. L'innesco volontario è un dato scritto nel registro; chi abbia
-chiuso la porta resta un'accusa e un ricordo incompleto. La camera infantile
+Il registro automatico distingue l'incendio domestico precedente al ricovero
+dall'incendio del magazzino. In torre Agnese ammette di aver scritto una falsa
+causa. Il foglio vicino allo specchio accenna a un ricordo diverso della porta:
+chi l'abbia chiusa resta un'accusa, non una certezza. La camera infantile
 bruciata nella torre e la cantina bruciata nello specchio suggeriscono che
 luoghi e tempi possano essere sovrapposti. Non viene confermata una diagnosi,
 una simulazione mentale o la natura dell'universo oltre l'ospedale.
@@ -33,9 +34,9 @@ presupporre che siano stati osservati tutti.
 | Cantina e specchio | Riflesso di una cantina bruciata, ombre ai margini, sangue, vapore, nome personale o «TI VEDO», figura che attraversa la stanza, busto che si volta e torcia che rotola. | Il luogo è riconosciuto prima del proprio volto. Le variazioni ai margini e gli oggetti che rispondono quando non vengono osservati sostengono il dubbio su memoria e giudizio. |
 | Cripta e annessi | Altare, eventuale foto personale, rosario spezzato, scritta con data e ora del dispositivo, fratture con brace; santuario dei film accessibile con chiave. | Il rito usa il presente del giocatore mentre i muri conservano il fuoco. Il santuario resta un ritrovamento facoltativo e la collezione di Cos: non diventa un nuovo capitolo esplicativo. |
 | Percorso segreto della cantina | Codice del tastierino, apertura del portale a terra, caduta cosmica di 13 secondi, occhio gigantesco, arrivo diretto nella torre con lama di luce. | Il motivo dello sguardo può essere umano o cosmico. La luce rende possibile un altro gesto, senza certificare una liberazione. Lo spettacolo conserva spazio per l'osservazione. |
-| Reparto | Corridoio che si flette e si torce, ritorno graduale alla forma iniziale, blackout breve; quadro elettrico e arredi ospedalieri. | La soglia viene raggiunta e subito desiderata da capo. Il registro suggerisce ripetizione e resistenza, senza descrivere la deformazione come un sintomo accertato. |
+| Reparto | Corridoio che si flette e si torce, ritorno graduale alla forma iniziale, blackout breve; quadro elettrico e arredi ospedalieri. | Il registro lega il primo incendio alla sorella, senza spiegare la deformazione del corridoio. |
 | Obitorio | Strumento che cade quando gli si danno le spalle, impronte, sedia che cambia orientamento quando non osservata, nicchia dell'ascensore fuori servizio, porte rossa e del respiro. | Il corpo ricorda ciò che il registro non conclude. Le due porte permettono di scegliere come proseguire, ma nessuna garantisce un'uscita dal passato. L'ascensore resta una presenza statica. |
-| Magazzino | Pavimento che si apre ai lati di un ponte, universo sottostante con rotazione e pulsazione, presenza nebulosa quasi indistinguibile; televisore, figura sotto il faro, sorella, carrello con pistola/ascia, cancello. | La pianta non ammette ciò che c'è sotto il luogo dell'incendio. Il ponte è un collegamento fragile; la presenza può essere colpa o qualcosa che esiste indipendentemente dal protagonista. La sorella dà forma al ricordo che non rimane più sullo sfondo. |
+| Magazzino | Pavimento che si apre ai lati di un ponte, universo sottostante con rotazione e pulsazione, presenza nebulosa quasi indistinguibile; televisore, figura sotto il faro, sorella, carrello con pistola/ascia, cancello. | Il registro nomina il secondo incendio e il cancello chiuso da dentro. Il ponte è un collegamento fragile; la presenza può essere colpa o qualcosa che esiste indipendentemente dal protagonista. La sorella dà forma al ricordo che non rimane più sullo sfondo. |
 | Torre | Camera bruciata della sorella, giocattoli e segni di altezza, busto e carrozzina; porta finale, Suor Agnese e confronto. | Un ricordo domestico dentro la struttura ospedaliera avvicina il dubbio alla sua massima intensità. Il salvataggio di Agnese non equivale alla promessa di essere al sicuro. |
 | Epilogo | Risveglio sotto le stelle, immobilità e libera osservazione, vento che si interrompe, respiro e oscurità finale. | Il cielo esterno richiama quello impossibile. Il ritorno del respiro impedisce di certificare una liberazione, anche dopo la scomparsa di Agnese nel percorso segreto. |
 
@@ -53,8 +54,8 @@ liberi; non richiedono nuove frasi durante l'esplorazione.
   le differenze di luce e respiro esistenti; non viene aggiunta una valutazione
   morale o una nuova destinazione.
 - Pistola, ascia e passaggio senza arma restano possibili. Il confronto
-  standard non viene trasformato in uno scontro vincibile. Le note conservano
-  il beneficio temporale esistente, senza introdurre nuove ricompense.
+  standard non viene trasformato in uno scontro vincibile. Il foglio conserva
+  il beneficio di sei secondi già esistente nel confronto armato.
 - Il portale della cantina imposta `flags.bladeEnding` e conduce alla lama di
   luce nella torre. Anche questa strada raggiunge l'epilogo. Il testo finale
   descrive la scomparsa di Agnese, non la distruzione certa dell'entità o della
@@ -68,9 +69,9 @@ liberi; non richiedono nuove frasi durante l'esplorazione.
 
 ## Regia e suono
 
-Il copy condiviso risiede in `js/narrative-copy.js`. Registro, note raccolte e
-finali usano la stessa progressione e concordanza del profilo. Città e
-provenienza rimangono nella prima nota. Mati/Matilde e gli altri profili
+Il copy condiviso risiede in `js/narrative-copy.js`. Registro, foglio facoltativo e
+finali usano la stessa progressione e concordanza del profilo. La città
+resta nel foglio facoltativo. Mati/Matilde e gli altri profili
 conservano i dettagli compatibili; nessun testo assegna a un profilo una foto
 che non possiede.
 
@@ -120,7 +121,8 @@ attivo e non deve essere riattivato o riscritto da questa revisione.
 
 L'esperienza deve funzionare dall'inizio, dai checkpoint `ng_ckpt`/`ng_rooms`,
 dal selettore iniziale di tutti gli ambienti (con ripresa dei salvataggi dove presenti) e dagli accessi `?start=piega|porta|cantina|reparto|obitorio|magazzino|torre|epilogo`.
-Le note già raccolte e le scelte salvate rimangono valide. Una partenza diretta
+I checkpoint salvati mantengono le scelte; delle vecchie note viene conservato
+solo il foglio dello specchio, se era già stato trovato. Una partenza diretta
 non aggiunge retroattivamente ricordi o oggetti che il giocatore non ha visto.
 
 ## Verifiche e limiti
