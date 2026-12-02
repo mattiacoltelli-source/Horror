@@ -1,23 +1,59 @@
-// A local, one-shot sag of the existing wall. All weights and buffers are
-// prepared at construction/load time; only five seconds upload vertex data.
+// Local runoff on one continuous surface. Geometry, masks, source UVs and
+// arrival times are prepared once; the five-second episode only updates buffers.
 import * as THREE from 'three';
+const clamp=x=>Math.max(0,Math.min(1,x));
+const smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
+const SAG=.45,WIDTH=5.6,Y0=.30,HEIGHT=2.694,TW=512,TH=256;
 
-const clamp = (x) => Math.max(0, Math.min(1, x));
-const smooth = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
-const SAG = .45;
-const strokes = [
-  [-2.05, 2.38, 1.65, .16, .10], [-1.32, 2.17, 1.24, .11, .55],
-  [-.73, 2.49, 1.82, .14, .27], [-.10, 2.29, 1.45, .22, .76],
-  [.55, 2.43, 1.94, .13, .38], [1.19, 2.18, 1.31, .18, .91],
-  [1.93, 2.34, 1.59, .12, .19],
+// Unequal sources, branches and shared junctions. Radius is carried in z while
+// the curve's x/y describe the wall: these paths are never repeated as sprites.
+const RUNOFF=[
+ [[-1.35,2.97,.25],[-1.24,2.66,.32],[-1.32,2.25,.19],[-1.28,1.80,.18],[-1.22,1.40,.105],[-1.25,1.03,.07],[-1.20,.65,.065]],
+ [[-1.95,2.85,.065],[-1.70,2.60,.08],[-1.30,2.40,.15]],
+ [[-1.28,1.90,.07],[-.98,1.65,.045],[-.94,1.35,.035],[-.95,1.04,.03]],
+ [[.58,2.86,.14],[.60,2.50,.18],[.68,2.15,.13],[.72,1.75,.09],[.73,1.43,.07],[.74,1.04,.04]],
+ [[1.10,2.60,.06],[.92,2.40,.07],[.66,2.20,.13]],
+ [[1.75,2.80,.06],[1.79,2.20,.075],[1.76,1.92,.045]],
+ [[.71,1.80,.035],[.45,1.60,.025],[.44,1.0,.02],[.45,.65,.02]],
+ [[-2.43,2.57,.05],[-2.38,2.30,.075],[-2.41,2.08,.035]],
 ];
-const skins = [
-  [-2.10,2.98,1.35,.83,.03],[-1.18,2.94,1.95,.94,.18],
-  [-.17,2.99,2.25,1.10,0],[.94,2.92,1.65,.87,.27],[1.94,2.97,1.90,.82,.12],
-];
+function flowField(){
+  const field=new Float32Array(TW*TH);
+  const segment=(a,b)=>{
+    const r=Math.max(a.z,b.z),loX=Math.max(0,Math.floor((Math.min(a.x,b.x)-r+WIDTH/2)/WIDTH*TW)),hiX=Math.min(TW-1,Math.ceil((Math.max(a.x,b.x)+r+WIDTH/2)/WIDTH*TW));
+    const loY=Math.max(0,Math.floor((Math.min(a.y,b.y)-r-Y0)/HEIGHT*TH)),hiY=Math.min(TH-1,Math.ceil((Math.max(a.y,b.y)+r-Y0)/HEIGHT*TH));
+    const dx=b.x-a.x,dy=b.y-a.y,length=dx*dx+dy*dy;
+    for(let y=loY;y<=hiY;y++)for(let x=loX;x<=hiX;x++){
+      const px=(x+.5)/TW*WIDTH-WIDTH/2,py=Y0+(y+.5)/TH*HEIGHT,t=length?clamp(((px-a.x)*dx+(py-a.y)*dy)/length):0;
+      const rr=Math.max(.012,a.z+(b.z-a.z)*t),distance=((px-a.x-dx*t)**2+(py-a.y-dy*t)**2)/(rr*rr),value=Math.max(0,1-distance),k=y*TW+x;
+      if(value>field[k])field[k]=value;
+    }
+  };
+  for(const path of RUNOFF){const points=new THREE.CatmullRomCurve3(path.map(p=>new THREE.Vector3(...p))).getPoints(32);for(let i=1;i<points.length;i++)segment(points[i-1],points[i]);}
+  // Small side channels share the main stain rather than forming another row.
+  let seed=3819;const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  for(let i=0;i<7;i++){
+    const left=i<5,x=(left?-1.35:.65)+(random()-.5)*.8,y=2.1+random()*.65,len=.24+random()*.72,drift=(random()-.5)*.23;
+    const a=new THREE.Vector3(x,y,.017+random()*.02),b=new THREE.Vector3(x+drift,y-len,.012+random()*.012);segment(a,b);
+  }
+  const mask=new Uint8Array(field.length*4),heat=new Uint8Array(mask.length);
+  for(let y=0;y<TH;y++)for(let x=0;x<TW;x++){
+    const k=y*TW+x,s=x/TW*WIDTH-WIDTH/2,h=Y0+y/TH*HEIGHT;
+    let hash=(Math.imul(x+41,374761393)+Math.imul(y+17,668265263))>>>0;hash=Math.imul(hash^(hash>>>13),1274126177)>>>0;const noise=(hash&255)/255;
+    const alpha=smooth((field[k]+(noise-.5)*.035-.015)/.6),hot=Math.exp(-((s+1.5)**2/.22+(h-2.66)**2/.14))+.5*Math.exp(-((s-.62)**2/.12+(h-2.55)**2/.09));
+    const ember=(1-smooth(field[k]/.55))*hot*(noise>.7?1:.08);
+    mask[k*4]=mask[k*4+1]=mask[k*4+2]=255*alpha;mask[k*4+3]=255;
+    heat[k*4]=210*ember;heat[k*4+1]=47*ember;heat[k*4+2]=5*ember;heat[k*4+3]=255;
+  }
+  const texture=(data,srgb)=>{const t=new THREE.DataTexture(data,TW,TH,THREE.RGBAFormat);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.channel=1;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.needsUpdate=true;return t;};
+  const sample=(data,x,y)=>{
+    const xx=clamp((x+WIDTH/2)/WIDTH)*(TW-1),yy=clamp((y-Y0)/HEIGHT)*(TH-1),ix=Math.floor(xx),iy=Math.floor(yy),fx=xx-ix,fy=yy-iy;
+    const at=(a,b)=>data[Math.min(TH-1,b)*TW+Math.min(TW-1,a)];
+    return(at(ix,iy)*(1-fx)+at(ix+1,iy)*fx)*(1-fy)+(at(ix,iy+1)*(1-fx)+at(ix+1,iy+1)*fx)*fy;
+  };
+  return{field,sample,mask:texture(mask,false),heat:texture(heat,true)};
+}
 
-// Subdivide once, retaining the GLB's UV atlas, normals and bevels. The shared
-// source geometry and materials used by the other walls are never mutated.
 function subdivide(source) {
   const result = new THREE.BufferGeometry(), arrays = {}, names = Object.keys(source.attributes);
   for (const name of names) arrays[name] = [];
@@ -35,46 +71,12 @@ function subdivide(source) {
   return result;
 }
 
-function dripTexture() {
-  // Two small deterministic masks share UV1. The original GLB paint keeps UV0;
-  // the overlay is lit with the existing lightweight Lambert shading.
-  const size=256,data=new Uint8Array(size*size*4),mask=new Uint8Array(size*size*4);
-  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-    const t=1-(y+.5)/size,u=((x%128)+.5)/128,s=u*2-1,k=(y*size+x)*4;
-    let hash=(Math.imul(x+41,374761393)+Math.imul(y+17,668265263))>>>0;
-    hash=Math.imul(hash^(hash>>>13),1274126177)>>>0;const noise=(hash&255)/255;
-    if(x<128){
-      const width=.96-.62*smooth(t)+.055*Math.sin(t*12)+.018*Math.sin(t*29);
-      const end=.96-.07*Math.abs(s)+.025*Math.sin(s*9);
-      const edge=Math.min(width-Math.abs(s),(end-t)*1.3);
-      const alpha=smooth(edge*32)*smooth(t/.045);
-      const heat=(1-smooth(edge*20))*smooth((t-.05)/.12);
-      const crackle=noise>.94?.42:1;
-      data[k]=heat*165*crackle;data[k+1]=heat*43*crackle;data[k+2]=heat*5*crackle;data[k+3]=255;
-      mask[k]=mask[k+1]=mask[k+2]=255*alpha;mask[k+3]=255;
-    }else{
-      const tip=t>.87?Math.sqrt(Math.max(0,1-((t-.87)/.13)**2)):1;
-      const width=(.34+.3*Math.exp(-(((t-.86)/.13)**2))+.24*(1-smooth(t/.35))+.025*Math.sin(t*18))*tip;
-      const alpha=smooth((width-Math.abs(s))*17)*smooth(t/.055);
-      data[k]=data[k+1]=data[k+2]=0;data[k+3]=255;
-      mask[k]=mask[k+1]=mask[k+2]=255*alpha;mask[k+3]=255;
-    }
-  }
-  const make=(pixels,srgb)=>{const t=new THREE.DataTexture(pixels,size,size,THREE.RGBAFormat);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.channel=1;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.needsUpdate=true;return t;};
-  return{heat:make(data,true),mask:make(mask,false)};
-}
-
-export function createMorgueSeep({ group, x = -4.235, z, reduced = false }) {
-  const surfaces = [], materials = new Map(), attached = new WeakSet(),sourceUV=[];
-  let state = 'idle', age = 0, dwell = 0, wallCount = 0;
-  const local = new THREE.Vector3(), origin = new THREE.Vector3(), inverse = new THREE.Matrix4();
-  const field = (y, zz) => {
-    const dz = zz - z, side = 1 - smooth((Math.abs(dz) - 1.8) / 1.15);
-    // The longer bottom falloff keeps the stronger sag monotone: no folding
-    // triangles or gaps at the floor, bevels or neighbouring module seams.
-    const height = smooth(y / 1.05) * (1 - smooth((y - 2.85) / .15));
-    return side * height * (.56 + .23*Math.cos(dz*2.9+(y-1.6)*.85) + .21*Math.cos(dz*5.7-y*.75));
-  };
+export function createMorgueSeep({group,x=-4.235,z,reduced=false}){
+  const surfaces=[],materials=new Map(),attached=new WeakSet(),sourceUV=[],flow=flowField();
+  let state='idle',age=0,dwell=0,wallCount=0,plasterAnchor=null;
+  const local=new THREE.Vector3(),origin=new THREE.Vector3(),inverse=new THREE.Matrix4();
+  const lobe=dz=>Math.min(1,Math.exp(-(((dz+1.23)/.78)**2))+.55*Math.exp(-(((dz-.53)/.48)**2))+.12*Math.exp(-(((dz-1.7)/.26)**2)));
+  const field=(y,zz)=>smooth(y/1.05)*(1-smooth((y-2.85)/.15))*lobe(zz-z);
   const register = (mesh, writing = false) => {
     if (attached.has(mesh)) return;
     attached.add(mesh); mesh.updateWorldMatrix(true, false); group.updateWorldMatrix(true, false);
@@ -87,7 +89,7 @@ export function createMorgueSeep({ group, x = -4.235, z, reduced = false }) {
     pos.setUsage(THREE.DynamicDrawUsage);
     for (let i = 0; i < pos.count; i++) {
       local.fromBufferAttribute(pos,i).applyMatrix4(transform);weight[i]=field(local.y,local.z);
-      delays[i]=.8*(1-smooth((local.y-.4)/2.6));scorch[i]=smooth((local.y-1)/1.6)*(1-smooth((Math.abs(local.z-z)-1.8)/1.15));
+      delays[i]=.8*(1-smooth((local.y-.4)/2.6));scorch[i]=smooth((local.y-1.2)/1.6)*lobe(local.z-z);
     }
     let colors = null, baseColors = null;
     if (!writing) {
@@ -99,36 +101,25 @@ export function createMorgueSeep({ group, x = -4.235, z, reduced = false }) {
     geo.computeBoundingBox(); geo.boundingBox.expandByScalar(SAG); geo.computeBoundingSphere(); geo.boundingSphere.radius += SAG;
     surfaces.push({pos,base,weight,down,colors,baseColors,delays,scorch});
   };
-  const p=[],uv=[],sourcePoints=[],normals=[],colors=[],index=[],dripBases=[];
-  const ribbon=([dz,top,length,width,delay],s,skin,shadow=false)=>{
-    const start=p.length/3,columns=skin?4:1,rows=skin?12:8;
-    for(let j=0;j<=rows;j++)for(let c=0;c<=columns;c++){
-      const f=j/rows,u=c/columns,bend=Math.sin(f*3.8+s)*.04*f;
-      const span=(skin?width*(.91+.06*Math.sin(f*6+s)):width*(1.1-.6*f))*(shadow?1.08:1);
-      const anchor=shadow?x-.042:skin?x-.035:x,bulge=skin&&!shadow?.036*Math.sin(Math.PI*u)*(.4+.6*f)+.008*smooth((f-.72)/.28):0;
-      const front=skin?Math.min(x+.008,anchor+bulge):x,root=Math.min(2.994,top);
-      const zz=z+dz+bend+(u-.5)*span+(shadow?.025:0);
-      p.push(front,root-length*f,zz);uv.push((skin?.02:.52)+(skin&&s%2?1-u:u)*.46,.01+(1-f)*.98);sourcePoints.push([root-.78*f,zz]);
-      const slope=skin&&!shadow?.036*Math.PI*Math.cos(Math.PI*u)*(.4+.6*f)/width:0,n=Math.hypot(1,slope);normals.push(1/n,0,-slope/n);
-      const edgeScorch=smooth((Math.abs(u-.5)*2-.35)/.55),shade=shadow?.015:skin?1-.72*edgeScorch-.25*smooth((f-.55)/.45):.035;
-      colors.push(shade,shade*(skin?.96:.92),shade*(skin?.90:.85),shadow?.22:skin?.9:1);
-      dripBases.push([anchor,front,root,length*f,delay]);
-    }
-    for(let j=0;j<rows;j++)for(let c=0;c<columns;c++){
-      const a=start+j*(columns+1)+c,b=a+columns+1;index.push(a,a+1,b,a+1,b+1,b);
-    }
-  };
-  // Soft contact shadows are part of the same batch, behind the curled skin;
-  // they use neither shadow maps nor another rendering pass.
-  skins.forEach((s,i)=>ribbon(s,i,true,true));strokes.forEach((s,i)=>ribbon(s,i,false));skins.forEach((s,i)=>ribbon(s,i,true));
-  const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.Float32BufferAttribute(p,3).setUsage(THREE.DynamicDrawUsage));
-  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(uv.length),2));geometry.setAttribute('uv1',new THREE.Float32BufferAttribute(uv,2));geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,4)); geometry.setIndex(index); geometry.computeBoundingSphere();
-  // Keep the invisible mesh available to the existing room warmup. No texture
-  // creation, shader switches, new objects or lights occur at the trigger.
-  const texture=dripTexture();
-  const drips = new THREE.Mesh(geometry,new THREE.MeshLambertMaterial({alphaMap:texture.mask,emissiveMap:texture.heat,emissive:0xff8030,emissiveIntensity:0,vertexColors:true,transparent:true,opacity:0,depthWrite:false,alphaTest:.01}));
-  drips.name = 'colature-qui-ti-hanno-legato'; drips.renderOrder = 1; group.add(drips);
+  const p=[],uv=[],normals=[],colors=[],index=[],sourcePoints=[],sheet=[];
+  const columns=36,rows=20,volume=(s,y)=>.032*smooth(flow.sample(flow.field,s,y));
+  for(let j=0;j<=rows;j++)for(let i=0;i<=columns;i++){
+    const u=i/columns,v=j/rows,s=(u-.5)*WIDTH,y=Y0+v*HEIGHT,strength=flow.sample(flow.field,s,y);
+    const bump=volume(s,y),drag=.09*smooth(strength)*smooth(y/.8)*(1-smooth((y-2.8)/.2));
+    const gy=(volume(s,y+.04)-volume(s,y-.04))/.08,gz=(volume(s+.04,y)-volume(s-.04,y))/.08,normal=Math.hypot(1,gy,gz);
+    const delay=.12+(2.994-y)*.62+.65*smooth((s+.4)/1.6)+.09*Math.sin(s*1.7+y*.8)**2;
+    const scorch=.14*Math.exp(-((s+1.3)**2/.4+(y-2.75)**2/.3)),shade=.96-scorch,anchor=x-.035;
+    p.push(anchor+bump,y-drag,z+s);uv.push(u,v);normals.push(1/normal,-gy/normal,-gz/normal);colors.push(shade,shade*.97,shade*.92,1);
+    sourcePoints.push([1.66+v*1.32,z+s]);sheet.push({x:anchor,y,z:z+s,bump,drag,gy,gz,delay});
+  }
+  for(let j=0;j<rows;j++)for(let i=0;i<columns;i++){const a=j*(columns+1)+i,b=a+columns+1;index.push(a,b,a+1,a+1,b,b+1);}
+  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(p,3).setUsage(THREE.DynamicDrawUsage));
+  geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3).setUsage(THREE.DynamicDrawUsage));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,4).setUsage(THREE.DynamicDrawUsage));
+  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(uv.length),2));geometry.setAttribute('uv1',new THREE.Float32BufferAttribute(uv,2));geometry.setIndex(index);geometry.computeBoundingSphere();geometry.boundingSphere.radius+=.18;
+  const drips=new THREE.Mesh(geometry,new THREE.MeshLambertMaterial({alphaMap:flow.mask,emissiveMap:flow.heat,emissive:0xff8030,emissiveIntensity:0,vertexColors:true,transparent:true,opacity:0,depthWrite:false,alphaTest:.002}));
+  drips.name='colature-qui-ti-hanno-legato';drips.renderOrder=1;group.add(drips);
   const learnPlaster=(root)=>{
+    if(plasterAnchor===null)plasterAnchor=new THREE.Box3().setFromObject(root).getCenter(new THREE.Vector3()).z;
     root.traverse(m=>{
       if(!m.isMesh)return;
       if(!drips.material.map){drips.material.map=m.material.map;drips.material.color.copy(m.material.color);drips.material.needsUpdate=true;}
@@ -142,7 +133,7 @@ export function createMorgueSeep({ group, x = -4.235, z, reduced = false }) {
     });
     const target=geometry.attributes.uv;
     for(let i=0;i<sourcePoints.length;i++){
-      const[y,zz]=sourcePoints[i];
+      const[y,worldZ]=sourcePoints[i],zz=plasterAnchor+(worldZ-z)*.48;
       for(const{p,uv}of sourceUV){
         const ay=p[1].y-p[0].y,az=p[1].z-p[0].z,by=p[2].y-p[0].y,bz=p[2].z-p[0].z,dy=y-p[0].y,dz=zz-p[0].z,det=ay*bz-by*az;
         if(Math.abs(det)<1e-8)continue;const b=(dy*bz-by*dz)/det,c=(ay*dz-dy*az)/det,a=1-b-c;
@@ -163,17 +154,22 @@ export function createMorgueSeep({ group, x = -4.235, z, reduced = false }) {
     }
   };
   const setDrips = (time) => {
-    if (reduced) return;
-    const a = geometry.attributes.position;
-    for(let i=0;i<a.count;i++){const[anchor,front,top,depth,delay]=dripBases[i],growth=.012+.988*smooth((time-delay)/(5-delay));a.setX(i,anchor+(front-anchor)*growth);a.setY(i,top-depth*growth);}
-    a.needsUpdate = true;
+    if(reduced)return;
+    const a=geometry.attributes.position,n=geometry.attributes.normal,c=geometry.attributes.color;
+    for(let i=0;i<sheet.length;i++){
+      const v=sheet[i],progress=smooth((time-v.delay*.45)/(5-v.delay*.45)),visible=smooth((time-v.delay)/1.35);
+      a.setXYZ(i,v.x+v.bump*progress,v.y-v.drag*progress,v.z);
+      const nx=1,ny=-v.gy*progress,nz=-v.gz*progress,length=Math.hypot(nx,ny,nz);
+      n.setXYZ(i,nx/length,ny/length,nz/length);c.setW(i,visible);
+    }
+    a.needsUpdate=n.needsUpdate=c.needsUpdate=true;
   };
   const reset = () => { state = 'idle'; age = dwell = 0; setAmount(0); setDrips(0); drips.material.opacity = 0;drips.material.emissiveIntensity=0; };
   reset();
   return {
     drips,
     get state() { return state; }, get age() { return age; }, get active() { return state === 'flow'; },
-    get stats() { return {wallCount,vertices:surfaces.reduce((n,s)=>n+s.pos.count,0),effectVertices:p.length/3,skins:skins.length,dripTriangles:index.length/3,extraDraws:1,texturePixels:2*256*256,reusedPlaster:!!drips.material.map,reduced}; },
+    get stats() { return {wallCount,vertices:surfaces.reduce((n,s)=>n+s.pos.count,0),effectVertices:sheet.length,continuous:true,dripTriangles:index.length/3,extraDraws:1,texturePixels:2*TW*TH,reusedPlaster:!!drips.material.map,reduced}; },
     attachWall(root) {
       root.updateWorldMatrix(true,true); group.updateWorldMatrix(true,false);
       const box = new THREE.Box3().setFromObject(root);
@@ -195,8 +191,8 @@ export function createMorgueSeep({ group, x = -4.235, z, reduced = false }) {
       }
       age = Math.min(5, age + Math.max(0,dt));
       if (!reduced) { setAmount(age); setDrips(age); }
-      drips.material.opacity = .86 * smooth(age/1.25);
-      drips.material.emissiveIntensity=reduced?0:.45*Math.sin(Math.PI*age/5)**2;
+      drips.material.opacity = reduced?.6*smooth(age/3):.6;
+      drips.material.emissiveIntensity=reduced?0:.28*Math.sin(Math.PI*age/5)**2;
       if (age >= 5) {state = 'done';drips.material.emissiveIntensity=0;}
     },
   };
