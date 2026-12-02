@@ -7,14 +7,14 @@ Sei il paziente n. 17, entrato la notte del 3 novembre. Tua sorella è morta in 
 
 **Percorso:** tunnel → vetro con la sagoma (poi una presenza di fumo dalla grata) → portone → sala della folla (+ «non guardare dietro») → cantina (specchio, scritta nel vapore, sagoma) → reparto → obitorio (scelta tra due porte: luce rossa o respiro, cambia il magazzino) → magazzino (la sorella, pistola o ascia, cancello) → torre (combattimento perso + finale).
 
-**Finali (2):** **A** non ti sei girato · **B** ti sei girato. In entrambi la suora arriva da davanti. Tutte e 5 le note trovate = qualche secondo in più nel combattimento. Non esiste più il finale segreto dello specchio.
+**Finali (2):** **A** non ti sei girato · **B** ti sei girato. In entrambi la suora arriva da davanti. Nel confronto armato, leggere l'unico foglio facoltativo aggiunge gli stessi 6 secondi del vecchio bonus. Non esiste più il finale segreto dello specchio.
 
-**Registro di suor Agnese:** all'ingresso di ogni stanza compaiono 3-4 righe in corsivo (`js/story.js`, tabella `LINES`), con nome e genere nelle versioni personalizzate. Le 5 note da cercare (`js/events/notes.js`) sono un extra.
+**Registro di suor Agnese:** il registro compare automaticamente all'ingresso delle stanze (`js/narrative-copy.js`, tabella `ROOM_LINES`). Nel reparto introduce l'incendio di casa, nel magazzino il secondo incendio e in torre la versione falsa del guasto. Il solo foglio rimasto, vicino allo specchio in cantina, mette in dubbio chi abbia chiuso la porta senza aggiungere fatti indispensabili.
 
 Combattimento: pistola a 4 colpi o ascia (scelta nel magazzino); trascini per guardare, joystick per camminare piano, per sparare devi fermarti (SPARA); il mostro ti disarma sempre.
 
 ## Regia, memoria e scelte
-Suor Agnese collega il salvataggio dall'incendio alle porte che continua a tenere chiuse. Nel testo finale riconosce la porta rossa o il respiro, l'arma presa o lasciata e tutte e cinque le note lette, con nome e genere corretti. Le risposte usano soltanto le scelte già salvate: nessun nuovo finale o contatore. Le conclusioni A/B e la loro ambiguità rimangono in chiusura; il percorso alternativo della lama conserva il suo testo. Gli appunti e il murales continuano a suggerire senza spiegare l'origine del fumo.
+Suor Agnese collega il salvataggio dall'incendio alle porte che continua a tenere chiuse. Nel testo finale riconosce la porta rossa o il respiro, l'arma presa o lasciata e la lettura del foglio facoltativo, con nome e genere corretti. Le risposte usano soltanto le scelte già salvate: nessun nuovo finale o contatore. Le conclusioni A/B e la loro ambiguità rimangono in chiusura; il percorso alternativo della lama conserva il suo testo. Gli appunti e il murales continuano a suggerire senza spiegare l'origine del fumo.
 
 Dopo il ripristino del ponte, 5,5 secondi di gioco lasciano spazio a passi e ambiente: sorella, TV, sensore, movimenti automatici dello sgabello, respiri e sottotitoli aspettano. Il movimento e i comandi restano liberi; prendere un'arma o aprire il cancello interrompe subito la quiete. Il timer segue la pausa del gioco, si azzera entrando o uscendo dal magazzino e non parte con `?ponte=0` o saltando il passaggio.
 

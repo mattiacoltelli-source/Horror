@@ -36,11 +36,36 @@ fs.mkdirSync(out, { recursive: true });
     await page.locator('#resume').click();
     console.log('PASS bend reading window and real visibility pause');
 
-    await page.evaluate(() => { const g = __g; Object.assign(g.flags, { turned: true, door: 'breath', weapon: null, noGun: false, notes: 2 }); g.notes.found.add(0); g.notes.found.add(3); });
+    await page.evaluate(() => { Object.assign(__g.flags, { turned: true, door: 'breath', weapon: null, noGun: false }); });
     const rooms = ['cellar', 'ward', 'morgue', 'warehouse', 'tower'];
-    for (const room of rooms) { if (room === 'tower') await page.evaluate(() => __g.wh.take('axe')); await page.evaluate(room => __g.story.goto(room, true), room); await ready(room); console.log('Checkpoint prepared:', room); }
+    const expectedCopy = { ward: /incendio in casa.*sorella non è uscita/s, warehouse: /secondo incendio.*cancello era chiuso/s, tower: /tirata fuori.*guasto elettrico.*Non lo era/s };
+    for (const room of rooms) {
+      if (room === 'tower') await page.evaluate(() => __g.wh.take('axe'));
+      await page.evaluate(room => __g.story.goto(room, true), room); await ready(room);
+      const register = await page.evaluate(async room => {
+        const { ROOM_LINES } = await import('/js/narrative-copy.js');
+        const text = ROOM_LINES[room]?.join('\n'), e = document.getElementById('subtitle');
+        for (let i = 0; i < 80 && (e.textContent !== text || Number(e.style.opacity) !== 1); i++) __g.sim(.25, 1 / 60);
+        return Number(e.style.opacity) === 1 ? e.textContent : '';
+      }, room);
+      if (expectedCopy[room]) assert.match(register, expectedCopy[room], room + ': story shown automatically');
+      assert.deepEqual(await page.evaluate(() => __g.notes.list.map(({ i, room }) => [i, room])), [[1,'cellar']]);
+      assert.equal(await page.evaluate(() => __g.flags.notes), 0, 'the story and all checkpoints work without a collected note');
+      console.log('Checkpoint prepared:', room);
+    }
+    await page.evaluate(() => __g.story.goto('cellar', true)); await ready('cellar');
+    const paper = await page.evaluate(() => {
+      const g = __g, entry = g.notes.list[0], e = document.getElementById('subtitle');
+      g.say.reset();
+      g.player.pos.set(entry.mesh.position.x - 1.8, 1.62, entry.mesh.position.z);
+      g.player.yaw = -Math.PI / 2; g.player.pitch = 0;
+      g.sim(1, 1 / 60);
+      return { found: [...g.notes.found], text: e.textContent, count: g.flags.notes };
+    });
+    assert.deepEqual(paper.found, [1]); assert.match(paper.text, /era già chiusa/); assert.equal(paper.count, 1);
+    await page.evaluate(() => __g.story.goto('tower', true)); await ready('tower');
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ng_rooms')));
-    for (const room of rooms) { assert.equal(saved[room].room, room); assert.equal(saved[room].turned, true); assert.equal(saved[room].door, 'breath'); assert.equal(saved[room].weapon, room === 'tower' ? 'axe' : null); assert.equal(saved[room].noGun, false); assert.deepEqual(saved[room].notes, [0, 3]); }
+    for (const room of rooms) { assert.equal(saved[room].room, room); assert.equal(saved[room].turned, true); assert.equal(saved[room].door, 'breath'); assert.equal(saved[room].weapon, room === 'tower' || room === 'cellar' ? 'axe' : null); assert.equal(saved[room].noGun, false); assert.deepEqual(saved[room].notes, room === 'tower' ? [1] : []); }
     await page.goto(base + '?debug=1&per=mati', { waitUntil: 'networkidle', timeout: 90000 });
     const menu = await page.locator('#cmenu button').evaluateAll(nodes => nodes.map(n => n.dataset.room));
     assert.deepEqual(menu, ['', 'hall', ...rooms]);
@@ -48,7 +73,7 @@ fs.mkdirSync(out, { recursive: true });
     await page.evaluate(() => __g.hold = true); await page.locator('#enter').click({ timeout: 90000 }); await ready('tower');
     const restored = await page.evaluate(() => ({ current: __g.story.current(), flags: { ...__g.flags }, notes: [...__g.notes.found] }));
     assert.equal(restored.current, 'tower'); assert.equal(restored.flags.turned, true); assert.equal(restored.flags.door, 'breath'); assert.equal(restored.flags.weapon, 'axe'); assert.equal(restored.flags.noGun, false);
-    assert.deepEqual(restored.notes, [0, 3]); assert.equal(restored.flags.filmKey, false); assert.equal(restored.flags.filmDoorOpen, false);
+    assert.deepEqual(restored.notes, [1]); assert.equal(restored.flags.notes, 1); assert.equal(restored.flags.filmKey, false); assert.equal(restored.flags.filmDoorOpen, false);
     console.log('PASS five snapshots and personalized tower-menu restore');
 
     await page.evaluate(() => __g.story.goto('cellar', true)); await ready('cellar');

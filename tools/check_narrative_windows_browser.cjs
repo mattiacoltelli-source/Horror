@@ -81,7 +81,7 @@ fs.mkdirSync(out, { recursive: true });
   await page.goto(base+'?debug=1&per=yana&start=torre&turned=1&door=red&weapon=axe',{waitUntil:'networkidle',timeout:90000});
   await page.evaluate(()=>__g.hold=true);await page.locator('#enter').click({timeout:90000});
   await page.waitForFunction(()=>__g.story?.current()==='tower'&&!__g.story.busy(),null,{timeout:180000});
-  await page.evaluate(()=>{const g=__g;for(let i=0;i<5;i++)g.notes.found.add(i);g.flags.notes=5;g.player.pos.set(.1,1.62,-315.5);g.player.yaw=0;g.sim(.05);g.tower.open();});
+  await page.evaluate(()=>{const g=__g;g.notes.restore([1]);g.player.pos.set(.1,1.62,-315.5);g.player.yaw=0;g.sim(.05);g.tower.open();});
   await page.waitForFunction(()=>__g.combat.active&&__g.combat.M,null,{timeout:30000});
   await page.evaluate(()=>{const g=__g;g.player.yaw=Math.PI;for(let i=0;i<4800&&!g.dawn.active;i++)g.sim(1/60,1/60);});
   assert.equal(await page.evaluate(()=>__g.dawn.active),true);

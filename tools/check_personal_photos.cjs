@@ -17,8 +17,11 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),asse
    await copy.link(spec=>{assert.equal(spec,'./personal.js');return mod;});
    const notes=new vm.SourceTextModule(fs.readFileSync(path.join(root,'js/events/notes.js'),'utf8'),{context});
    await notes.link(spec=>spec==='three'?three:spec==='../personal.js'?mod:spec==='../narrative-copy.js'?copy:tunnel);await notes.evaluate();
-   const text=notes.namespace.NOTE_TEXT;assert.ok(text[0].includes('Matilde')&&text[0].includes('Mati')&&text[0].includes('Bologna'));
-   assert.ok(text[3].includes('una sola sopravvissuta: Matilde'));assert.equal(text.filter(t=>t.includes('Bologna')).length,1);
+   const text=notes.namespace.NOTE_TEXT;
+   const note=text[copy.namespace.MIRROR_NOTE_ID];
+   assert.ok(note.includes('Matilde')&&note.includes('Mati')&&note.includes('Bologna'));
+   assert.ok(copy.namespace.ROOM_LINES.tower[0].includes('tirata'));
+   assert.equal(Object.keys(text).length,1);
   }
  }
  console.log('Foto personali: profili esistenti, Matilde/Mati, note al femminile, Bologna, standard e nomi senza foto verificati.');

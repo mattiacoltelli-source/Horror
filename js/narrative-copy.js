@@ -9,27 +9,25 @@ export const ROOM_LINES = {
   tunnel: ['registro notturno, 3 novembre.', 'nuovo ingresso: ' + N + '.', 'la strada la conosce già.', SIG],
   hall: ['all’appello mancavano tutti.', 'continua a contarli, ogni notte.', SIG],
   cellar: ['lo specchio è nuovo.', 'riconosce ancora quella stanza.', 'non ricorda quando c’è stat' + o + '.', SIG],
-  ward: ['arriva sempre fino alla porta.', 'poi chiede di ricominciare.', SIG],
+  ward: ['incendio in casa, prima del ricovero.', 'era lì. sua sorella non è uscita.', SIG],
   morgue: ['chiede quale porta porti fuori.', 'non chiede mai', 'che cosa c’è dall’altra parte.', SIG],
-  warehouse: ['sotto il magazzino', 'la pianta non segna niente.', SIG],
-  tower: ['«Ti ho tirat' + o + ' fuori dal fuoco.', 'Da allora tengo chiuse le porte.»', SIG],
+  warehouse: ['il secondo incendio è stato appiccato qui.', 'il cancello era chiuso da dentro.', SIG],
+  tower: ['«Ti ho tirat' + o + ' fuori dal fuoco.', 'Ho scritto “guasto elettrico”. Non lo era.', 'Da allora tengo chiuse le porte.»', SIG],
 };
 
-const d = new Date(), h = d.getHours();
-const NOW = 'sono le ' + String(h).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + '.\n' +
-  (h >= 23 || h < 5 ? 'a quest’ora non dorme nessuno.' : h < 12 ? 'fuori è già giorno. qui dentro no.' : h < 18 ? 'fuori c’è luce. qui non è mai entrata.' : 'fuori è sera. qui è sempre notte.');
-const trait = !P ? '' : PKEY === 'mati' || PKEY === 'matilde' ? '\nin reparto la chiamano Mati.' :
-  PKEY === 'rebecca' ? '\nin reparto la chiamano Reb.' : P.hair ? '\ncapelli ' + P.hair + '. la firma non è sua.' : '';
-export const NOTE_TEXT = [
-  'paziente n. 17' + (P ? ': ' + P.name : '') + '.\ningresso: notte del 3 novembre.\n' +
-    (CITY ? 'proveniente da ' + CITY + '.\n' : '') + 'non risponde al nome sul bracciale.' + trait,
-  'specchio sostituito.\nriconosce la stanza bruciata.\ndice che ' + (P?.detail || 'quella faccia non è la sua') + '.',
-  'incendio in casa. prima del ricovero.\nsua sorella non è uscita.\n' + (P?.name || 'il paziente') + ' era lì.\nricorda il fumo. non la porta.',
-  'magazzino: benzina sui registri.\ninnesco volontario.\n' + (o === 'o' ? 'un solo sopravvissuto: ' : 'una sola sopravvissuta: ') + N +
-    '.\ndalle grate sale ancora fumo.\nil cancello era chiuso da dentro.',
-  'l’ho tirat' + o + ' fuori dal fuoco.\nho scritto: guasto elettrico.\nmi chiede di lasciarl' + o +
-    ' andare.\nnon ricorda chi ha chiuso la porta.\n' + NOW + (P?.nurse ? '\n' + P.nurse : '') + '\n' + SIG,
-];
+// Keep the old cellar paper's ID so existing checkpoints still recognize it.
+export const MIRROR_NOTE_ID = 1;
+const nickname = PKEY === 'mati' || PKEY === 'matilde' ? 'Mati' : PKEY === 'rebecca' ? 'Reb' : '';
+const noteHeading = [N, nickname && '«' + nickname + '» in reparto', CITY].filter(Boolean).join(' · ');
+export const NOTE_TEXT = {
+  [MIRROR_NOTE_ID]: [
+    P && noteHeading,
+    'ricorda il fumo.',
+    'della porta dice soltanto: «era già chiusa».',
+    P?.nurse,
+    SIG,
+  ].filter(Boolean).join('\n'),
+};
 
 const address = P ? ', ' + P.name : '';
 export const ENDINGS = {
@@ -48,7 +46,7 @@ export function agneseEnding(base, flags = {}) {
   if (flags.noGun) reply.push('Hai lasciato l’arma.');
   else if (flags.weapon === 'axe') reply.push('L’ascia è rimasta dentro.');
   else if (flags.weapon === 'pistol') reply.push('La pistola è rimasta dentro.');
-  if (flags.notes >= 5) reply.push('Questa volta sei arrivat' + o + ' fino alla mia firma.');
+  if (flags.notes >= 1) reply.push('Questa volta sei arrivat' + o + ' fino alla mia firma.');
   if (!reply.length) return base;
   const [first, ...last] = base.split('\n');
   return first + '\n«' + reply.join('\n') + '»\n\n' + last.join('\n');

@@ -1,8 +1,6 @@
-// NOTE DA TROVARE (la trama a pezzi): fogli bruciati attaccati ai muri, uno per stanza. Bastano un'occhiata e mezzo secondo per leggerli:
-// compare il testo, in corsivo, per qualche secondo. Non c'è nessun contatore: alla fine una riga discreta dice quante ne hai trovate.
-// Le note raccontano la storia; chi le trova tutte e 5 ha qualche secondo in più nel combattimento della torre.
+// Un solo foglio facoltativo vicino allo specchio: aggiunge un dubbio, non un pezzo indispensabile di trama.
 import * as THREE from 'three';
-import { NOTE_TEXT } from '../narrative-copy.js';
+import { MIRROR_NOTE_ID, NOTE_TEXT } from '../narrative-copy.js';
 export { NOTE_TEXT };
 
 let tex = null;
@@ -24,19 +22,23 @@ const glint = () => {
   glintTex = new THREE.CanvasTexture(c); glintTex.colorSpace = THREE.SRGBColorSpace; return glintTex;
 };
 
-// def: [{ room, parent, p:[x,y,z], ry }] nello stesso ordine di NOTE_TEXT
-export function createNotes({ camera, player, audio, story, say, instab, flags, defs }) {
+// def: { room, parent, p:[x,y,z], ry }
+export function createNotes({ camera, player, audio, story, say, instab, flags, def }) {
   const N = { found: new Set(), list: [] };
   flags.notes ??= 0;
   const fw = new THREE.Vector3(), d = new THREE.Vector3(), p = new THREE.Vector3();
-  defs.forEach((def, i) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.36), new THREE.MeshLambertMaterial({ map: paperTexture(), emissive: 0x221a10, emissiveIntensity: 0.35, transparent: false }));
-    m.position.set(...def.p); m.rotation.y = def.ry; m.rotation.z = (i - 2) * 0.05; m.userData.note = i; def.parent.add(m);
-    // piccolo luccichio sulla carta (un riflesso della torcia): un punto chiaro che pulsa piano ogni ~3 s, visibile da lontano; sparisce quando la nota è letta
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glint(), color: 0xfff0d0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
-    sp.scale.setScalar(0.17); m.add(sp); sp.position.set(0.06, 0.09, 0.03);   // in alto a destra del foglio, appena davanti
-    N.list.push({ i, room: def.room, mesh: m, t: 0, sp, ph: i * 0.77 });
-  });
+  const i = MIRROR_NOTE_ID;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.36), new THREE.MeshLambertMaterial({ map: paperTexture(), emissive: 0x221a10, emissiveIntensity: 0.35, transparent: false }));
+  m.position.set(...def.p); m.rotation.y = def.ry; m.rotation.z = (i - 2) * 0.05; m.userData.note = i; def.parent.add(m);
+  // piccolo luccichio sulla carta (un riflesso della torcia): un punto chiaro che pulsa piano ogni ~3 s, visibile da lontano; sparisce quando la nota è letta
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glint(), color: 0xfff0d0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  sp.scale.setScalar(0.17); m.add(sp); sp.position.set(0.06, 0.09, 0.03);   // in alto a destra del foglio, appena davanti
+  N.list.push({ i, room: def.room, mesh: m, t: 0, sp, ph: i * 0.77 });
+  N.restore = (ids) => {
+    N.found.clear();
+    if (Array.isArray(ids) && ids.includes(i)) N.found.add(i);
+    flags.notes = N.found.size;
+  };
   let clock = 0;
   N.update = (dt) => {
     clock += dt;
