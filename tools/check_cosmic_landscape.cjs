@@ -53,6 +53,9 @@ const root=path.resolve(__dirname,'..');
   assert.equal(lowStars.geometry.attributes.position.count,1400);assert.equal(lowStars.userData.celestial.distantGalaxies,3);
   assert.equal(landscape.lava.fire.count,18,'bounded distant flames');
   const flames=landscape.lava.fire.flames;
+  assert.equal(flames.material.uniforms.uBurstHeight.value,.95,'the shared fire retains the original lava peak');
+  assert.deepEqual(Object.keys(flames.material.defines),[],'morgue reveal logic stays disabled on the planet');
+  assert.equal(flames.geometry.attributes.aOnset,undefined);
   assert.equal(flames.material.uniforms.uHeightScale.value,.9,'all flame heights, including peaks, reduced by exactly ten percent');
   assert.equal(flames.material.depthWrite,false);assert.equal(flames.material.map,undefined,'no extra flame asset');
   assert.ok(flames.geometry.attributes.aShape.getY(0)!==flames.geometry.attributes.aShape.getY(1),'uneven tongues');
@@ -162,7 +165,8 @@ const root=path.resolve(__dirname,'..');
   const old=cp.execFileSync('git',['show',baseline+':js/world/cosmic-details.js'],{cwd:root,encoding:'utf8'});
   const current=fs.readFileSync(path.join(root,'js/world/cosmic-details.js'),'utf8');
   assert.equal(current.slice(0,current.indexOf('export function createCosmicSkyAccent')),old.slice(0,old.indexOf('export function createCosmicSkyAccent')),'deadwood and ground details are unchanged');
-  // Later explicit request replaces only the tunnel mural image.
-  assert.equal(cp.execFileSync('git',['diff',baseline,'--','assets/','js/player/','js/render/','js/events/side-fold.js','js/world/cosmic-lava.js','js/world/lava-fire.js',':(exclude)assets/tex/pic_mural_infernal_smoke.webp'],{cwd:root,encoding:'utf8'}),'','only the approved mural image changes; sky assets, controller, renderer, lava and sequence stay unchanged');
+  // Later approved images: tunnel mural and charred morgue atlas. The shared
+  // flame factory preserves the planet settings checked above.
+  assert.equal(cp.execFileSync('git',['diff',baseline,'--','assets/','js/player/','js/render/','js/events/side-fold.js','js/world/cosmic-lava.js',':(exclude)assets/tex/pic_mural_infernal_smoke.webp',':(exclude)assets/tex/morgue_charred_melt.webp'],{cwd:root,encoding:'utf8'}),'','only approved mural/morgue images change; sky, controls, renderer and lava placement stay unchanged');
   console.log(JSON.stringify({result:'PASS',triangles,draws,boulders:models.length,assets:requested,walkingLane:'flat and clear',rocks:'closed volumes, embedded bases, face-projected texture',lava:'fitted to terrain, outside walking strip, follows blackout',galaxy:'rectilinear, fixed aspect, camera translation only',preparation:'three uploads, one compilation',stateMachine:'unchanged'}));
 })().catch(e=>{console.error(e);process.exitCode=1;});
