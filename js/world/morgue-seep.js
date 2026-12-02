@@ -1,10 +1,11 @@
-// Local charred coating: one transparent atlas, shallow relief and two floor
+// Local charred coating: one transparent atlas, shallow relief and floor
 // accumulations in a single draw. Image decoding/normal generation happen before
 // the room is revealed; the five-second episode only updates existing buffers.
 import * as THREE from 'three';
+import { createFireTongues } from './fire-tongues.js';
 const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
-const SAG=.18,WIDTH=5.6,Y0=-.06,HEIGHT=3.08;
+const SAG=.18,Y0=-.06,HEIGHT=3.08,CEILING=3.02;
 const ATLAS='assets/tex/morgue_charred_melt.webp',NORMAL_WIDTH=512;
 
 // Read once, at preparation time. The small CPU height field also supplies the
@@ -59,9 +60,9 @@ function subdivide(source) {
   return result;
 }
 
-export function createMorgueSeep({group,x=-4.205,z,reduced=false}){
+export function createMorgueSeep({group,x=-4.205,z,wallNear=z+6.44,wallFar=z-8.24,reduced=false}){
   const surfaces=[],materials=new Map(),attached=new WeakSet();
-  let state='idle',age=0,dwell=0,wallCount=0,loaded=false,texturePixels=0;
+  let state='idle',age=0,dwell=0,fireTime=0,wallCount=0,loaded=false,texturePixels=0;
   const local=new THREE.Vector3(),origin=new THREE.Vector3(),inverse=new THREE.Matrix4();
   const lobe=dz=>Math.min(1,Math.exp(-(((dz+1.85)/.72)**2))+.4*Math.exp(-(((dz-1.1)/.48)**2)));
   const field=(y,zz)=>smooth(y/1.05)*(1-smooth((y-2.85)/.15))*lobe(zz-z);
@@ -89,25 +90,30 @@ export function createMorgueSeep({group,x=-4.205,z,reduced=false}){
     geo.computeBoundingBox();geo.boundingBox.expandByScalar(SAG);geo.computeBoundingSphere();geo.boundingSphere.radius+=SAG;
     surfaces.push({pos,base,weight,down,colors,baseColors,delays,scorch});
   };
-  const p=[],uv=[],normals=[],colors=[],index=[],sheet=[];
+  const p=[],uv=[],normals=[],colors=[],index=[],sheet=[],span=wallNear-wallFar;
   // Wall/front occupies the top 74% of the atlas; the separated bottom islands
-  // are laid horizontally. All three surfaces share material and geometry.
-  const addSurface=({columns,rows,pool=false,cx=x,cz=z,width=WIDTH,depth=HEIGHT,u0=0,u1=1,v0=.265,v1=1})=>{
+  // are laid horizontally. Unequal, partly overlapping spans vary the same
+  // atlas instead of stretching one repeat across the full fifteen-metre wall.
+  const addSurface=({columns,rows,pool=false,cx=x,cz=z,width,depth=HEIGHT,u0=0,u1=1,v0=.265,v1=1,flip=false,shade=1})=>{
     const offset=sheet.length;
     for(let j=0;j<=rows;j++)for(let i=0;i<=columns;i++){
       const u=i/columns,v=j/rows,s=(u-.5)*width;
       const xx=pool?cx+(v-.5)*depth:cx,yy=pool?.015:Y0+v*depth,zz=cz+s;
-      const tu=u1-u*(u1-u0),tv=v0+v*(v1-v0);
-      p.push(xx,yy,zz);uv.push(tu,tv);normals.push(pool?0:1,pool?1:0,0);colors.push(1,1,1,reduced?1:0);
-      sheet.push({x:xx,y:yy,z:zz,cx,cz,pool,u:tu,v:tv,relief:0,delay:pool?2.45:.12+(3.02-yy)*.67+.12*Math.sin(s*1.7+yy)**2});
+      const tu=flip?u0+u*(u1-u0):u1-u*(u1-u0),tv=v0+v*(v1-v0);
+      p.push(xx,yy,zz);uv.push(tu,tv);normals.push(pool?0:1,pool?1:0,0);colors.push(shade,shade,shade,reduced?1:0);
+      sheet.push({x:xx,y:yy,z:zz,cx,cz,pool,u:tu,v:tv,relief:0,delay:pool?3.75:.08+.32*Math.sin((zz-z)*1.31)**2});
     }
     for(let j=0;j<rows;j++)for(let i=0;i<columns;i++){
       const a=offset+j*(columns+1)+i,b=a+columns+1;
       if(pool)index.push(a,a+1,b,a+1,b+1,b);else index.push(a,b,a+1,a+1,b,b+1);
     }
   };
-  addSurface({columns:32,rows:20,cz:z-1.05,width:5.1});
-  addSurface({columns:14,rows:6,pool:true,cx:-3.67,cz:z-1.45,width:3.3,depth:1.04,u0:.30,u1:1,v0:0,v1:.247});
+  const boundaries=[0,.32,.68,1],panels=[];
+  for(let i=0;i<3;i++){
+    const near=wallNear-span*boundaries[i]+(i?.10:0),far=wallNear-span*boundaries[i+1]-(i<2?.10:0),cz=(near+far)/2,width=near-far;
+    panels.push({cz,width});addSurface({columns:i===1?32:26,rows:20,cz,width,flip:i!==1,u0:i===2?.07:0,u1:i===0?.91:1,shade:i===1?1:.84});
+  }
+  for(let i=0;i<3;i++)addSurface({columns:14,rows:6,pool:true,cx:i===1?-3.67:-3.81,cz:panels[i].cz+(i===1?-.7:.55),width:i===1?3.3:2.6,depth:i===1?1.04:.75,u0:.30,u1:1,v0:0,v1:.247,flip:i===0});
   addSurface({columns:8,rows:4,pool:true,cx:-3.84,cz:z+1.35,width:1.25,depth:.68,u0:0,u1:.285,v0:0,v1:.247});
   const geometry=new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(p,3).setUsage(THREE.DynamicDrawUsage));
@@ -116,6 +122,13 @@ export function createMorgueSeep({group,x=-4.205,z,reduced=false}){
   geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.setIndex(index);geometry.computeBoundingSphere();geometry.boundingSphere.radius+=.35;
   const material=new THREE.MeshPhongMaterial({color:0xb0aaa2,specular:0x1d1b18,shininess:42,normalScale:new THREE.Vector2(.5,.5),emissive:0x24201b,emissiveIntensity:.3,vertexColors:true,transparent:true,opacity:0,depthWrite:false,alphaTest:.008});
   const drips=new THREE.Mesh(geometry,material);drips.name='colature-qui-ti-hanno-legato';drips.renderOrder=3;group.add(drips);
+  const fireAnchors=[],firePhases=[],fireShapes=[],fireOnsets=[];
+  const hot=(zz,y,w,h,onset)=>{fireAnchors.push(x+.06,y,zz);fireShapes.push(w,h);firePhases.push(firePhases.length*2.39996);fireOnsets.push(onset);};
+  for(let i=0;i<6;i++)hot(wallNear-.8-i*(span-1.6)/5,2.52+(i%3)*.10,.10+(i%2)*.035,.13+(i%3)*.025,.35+(i%3)*.12);
+  for(let i=0;i<9;i++)hot(wallNear-.45-i*(span-.9)/8,2.87+(i%2)*.045,.07+(i%3)*.025,.025+(i%2)*.012,.12+(i%3)*.1);
+  for(const panel of panels)hot(panel.cz-.3,.035,.15,.035,4.0);
+  const fire=createFireTongues({anchors:fireAnchors,phases:firePhases,shapes:fireShapes,onsets:fireOnsets,reduced,heightScale:1,burstHeight:.035,sway:.018,hideWhenDark:false,name:'braci-parete-obitorio'});
+  fire.flames.renderOrder=4;group.add(fire.flames);fire.setBrightness(0);fire.setAge(0);
   const setAmount=time=>{
     for(const s of surfaces){
       for(let i=0;i<s.pos.count;i++){
@@ -129,19 +142,23 @@ export function createMorgueSeep({group,x=-4.205,z,reduced=false}){
   const setDrips=time=>{
     const a=geometry.attributes.position,c=geometry.attributes.color;
     for(let i=0;i<sheet.length;i++){
-      const v=sheet[i],progress=reduced?1:smooth((time-v.delay*.45)/(5-v.delay*.45)),visible=reduced?1:smooth((time-v.delay)/(v.pool?5-v.delay:1.55));
+      const v=sheet[i],progress=reduced?1:smooth((time-v.delay)/(5-v.delay)),visible=reduced?1:(v.pool?progress:smooth(time/.45));
       if(v.pool){
-        const spread=reduced?1:.7+.3*smooth((time-2.3)/2.7);
+        const spread=.55+.45*progress;
         a.setXYZ(i,v.cx+(v.x-v.cx)*spread,v.y+v.relief*progress,v.cz+(v.z-v.cz)*spread);
-      }else a.setXYZ(i,v.x+v.relief*progress,v.y+(1-progress)*Math.min(.3,(3.02-v.y)*.18),v.z);
+      }else{
+        // Every column starts at the ceiling: its entire silhouette lengthens
+        // downwards, rather than fading already-extended strips into place.
+        a.setXYZ(i,v.x+v.relief*progress,CEILING+(v.y-CEILING)*progress,v.z);
+      }
       c.setW(i,visible);
     }
     a.needsUpdate=c.needsUpdate=true;
   };
-  const reset=()=>{state='idle';age=dwell=0;if(!reduced){setAmount(0);setDrips(0);}material.opacity=0;};
+  const reset=()=>{state='idle';age=dwell=fireTime=0;if(!reduced){setAmount(0);setDrips(0);}material.opacity=0;fire.setAge(0);fire.setBrightness(0);fire.flames.visible=drips.visible;fire.update(0);};
   // A missing/undecodable image disables this optional coating, never the room.
   const ready=new Promise(resolve=>{
-    const fail=()=>{drips.visible=false;resolve(false);};
+    const fail=()=>{drips.visible=fire.flames.visible=false;resolve(false);};
     try{
       new THREE.TextureLoader().load(ATLAS,texture=>{
         try{
@@ -161,18 +178,20 @@ export function createMorgueSeep({group,x=-4.205,z,reduced=false}){
   });
   reset();
   return{
-    drips,ready,
+    drips,fire,ready,
     get state(){return state;},get age(){return age;},get active(){return state==='flow';},
-    get stats(){return{wallCount,vertices:surfaces.reduce((n,s)=>n+s.pos.count,0),effectVertices:sheet.length,dripTriangles:index.length/3,extraDraws:1,texturePixels,pools:2,loaded,reduced};},
+    get stats(){return{wallCount,vertices:surfaces.reduce((n,s)=>n+s.pos.count,0),effectVertices:sheet.length,dripTriangles:index.length/3,extraDraws:2,texturePixels,pools:4,flames:6,embers:12,wallLength:span,loaded,reduced};},
     attachWall(root){
       root.updateWorldMatrix(true,true);group.updateWorldMatrix(true,false);
-      const box=new THREE.Box3().setFromObject(root);if(box.max.z<z-2.95||box.min.z>z+2.95)return;
-      wallCount++;if(!reduced)root.traverse(m=>{if(m.isMesh)register(m);});
+      const box=new THREE.Box3().setFromObject(root);if(box.max.z<wallFar||box.min.z>wallNear)return;
+      wallCount++;if(!reduced&&box.max.z>=z-2.95&&box.min.z<=z+2.95)root.traverse(m=>{if(m.isMesh)register(m);});
     },
     attachWriting(mesh){if(!mesh)return;mesh.name='scritta-qui-ti-hanno-legato';mesh.renderOrder=2;if(!reduced)register(mesh,true);},
     reset,
     update(dt,pos,forward,allowed=true){
-      if(state==='done'||!loaded)return;
+      if(!loaded)return;
+      if(state!=='idle'&&!reduced){fireTime+=Math.max(0,dt);fire.update(fireTime);}
+      if(state==='done')return;
       if(state==='idle'){
         const dx=x-pos.x,dy=1.95-pos.y,dz=z-pos.z,distance=Math.hypot(dx,dy,dz);
         const looking=distance<7.2&&distance>.15&&(forward.x*dx+forward.y*dy+forward.z*dz)/distance>.86;
@@ -182,6 +201,7 @@ export function createMorgueSeep({group,x=-4.205,z,reduced=false}){
       age=Math.min(5,age+Math.max(0,dt));
       if(!reduced){setAmount(age);setDrips(age);}
       material.opacity=reduced?smooth(age/3):1;
+      fire.setAge(age);fire.setBrightness(.7*smooth(age/.6));
       if(age>=5)state='done';
     },
   };
