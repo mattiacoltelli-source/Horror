@@ -36,6 +36,7 @@ const base=process.env.MORGUE_BASE_URL||'http://127.0.0.1:8233/',out=process.env
   assert.equal(images.length,imageCount,'no image request starts with the wall effect');
   assert.ok(after.pixelShift>24,'the wall moves visibly in the normal portrait player view');
   await page.evaluate(()=>{__g.say.reset();__g.sim(10,1/60);});assert.equal(await page.evaluate(()=>__g.morgue.group.getObjectByName('scritta-qui-ti-hanno-legato').geometry.attributes.position.version),await page.evaluate(()=>__settled));await shot('03-parete-tracce',true);
+  if(process.env.MORGUE_VISUAL_ONLY){const result={result:'PASS',before,middle,after,errors,bad};fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));return;}
   // Re-entry restores geometry and the one-shot trigger. Movement and either
   // existing door action remain available while the wall is flowing.
   await page.evaluate(()=>{__g.story.silence();__g.morgue.enter();});await earlyLook();await page.evaluate(()=>__g.sim(.8,1/60));
