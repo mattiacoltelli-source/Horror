@@ -67,13 +67,15 @@
     <div id="room-picker" class="room-picker">
       <button id="ckpt" class="linkbtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="cmenu" disabled>ambiente: tunnel (inizio) ▾</button>
       <div id="cmenu" class="hidden" role="menu" aria-label="Scegli un ambiente"></div>
-      <button id="perf-toggle" class="linkbtn" type="button" aria-pressed="false" aria-describedby="perf-help" disabled>registra prestazioni · OFF</button>
-      <p id="perf-help" hidden aria-live="polite"></p>
     </div>
     <p id="loadmsg" class="small">caricamento…</p>
     <button id="notme" class="hidden linkbtn" type="button"></button>
     <button id="quality" class="linkbtn" type="button" aria-haspopup="true" aria-expanded="false"></button>
     <div id="qmenu" class="hidden" role="menu"><button type="button" role="menuitem" data-q="high">alta</button><button type="button" role="menuitem" data-q="mid">media</button><button type="button" role="menuitem" data-q="low">bassa</button></div>
+  </div>
+  <div id="perf-settings" role="group" aria-label="Diagnostica prestazioni">
+    <p id="perf-help" hidden aria-live="polite"></p>
+    <button id="perf-toggle" type="button" aria-pressed="false" aria-describedby="perf-help" disabled>registra prestazioni · OFF</button>
   </div>
 </section>
 

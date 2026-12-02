@@ -119,7 +119,7 @@ Prima di ogni commit che cambia il gioco si lancia `tools/bump.sh`: calcola l'ha
 
 ## Horror Performance Monitor
 
-Per diagnosticare gli scatti attivare **registra prestazioni · ON** sotto la scelta dell'ambiente, poi entrare nel gioco. L'interruttore non ricarica la pagina e conserva l'ambiente scelto. In alternativa aggiungere `?perf=1` al link, oppure `&perf=1` se contiene già parametri: per esempio `?per=mati&start=obitorio&perf=1`. Il piccolo pannello mostra fluidità, carico grafico campionato e scene attive; **Report** apre riepilogo, timeline e pulsanti Copia, Esporta JSON e Condividi. Il JSON si può allegare a ChatGPT per analizzarlo. L'ultima sessione diagnostica rimane sul dispositivo, senza nome, foto, testi o scelte del giocatore.
+Per diagnosticare gli scatti attivare **registra prestazioni · ON** nell'impostazione separata in fondo alla schermata iniziale, poi entrare nel gioco. L'interruttore non ricarica la pagina e conserva l'ambiente scelto. In alternativa aggiungere `?perf=1` al link, oppure `&perf=1` se contiene già parametri: per esempio `?per=mati&start=obitorio&perf=1`. Il piccolo pannello mostra fluidità, carico grafico campionato e scene attive; **Report** apre riepilogo, timeline e pulsanti Copia, Esporta JSON e Condividi. Il JSON si può allegare a ChatGPT per analizzarlo. L'ultima sessione diagnostica rimane sul dispositivo, senza nome, foto, testi o scelte del giocatore.
 
 Senza `perf=1` il monitor non viene importato né eseguito. Non interviene sulla qualità dinamica e non attribuisce automaticamente gli scatti a CPU o GPU. La PWA conserva i moduli nella shell per l'uso offline. [Architettura, limiti, misure dell'overhead e prova su Android](docs/horror-performance-monitor.md).
 

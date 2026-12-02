@@ -4,7 +4,7 @@ Diagnostica locale e facoltativa degli scatti, costruita sulla produzione `0cf63
 
 ## Attivazione e uso
 
-Nella schermata iniziale premere **registra prestazioni · OFF** sotto la scelta dell'ambiente: diventa **ON**. Poi entrare nel gioco. Il comando non ricarica la pagina, mantiene l'ambiente scelto e tutti gli altri parametri del link. Prima di iniziare si può premere di nuovo per spegnerlo: gli hook e l'overlay vengono rimossi. Le attivazioni/disattivazioni rapide durante il caricamento del modulo non creano monitor duplicati.
+Nella schermata iniziale premere **registra prestazioni · OFF** nell'impostazione separata in fondo allo schermo: diventa **ON**. Poi entrare nel gioco. Il comando non ricarica la pagina, mantiene l'ambiente scelto e tutti gli altri parametri del link. Prima di iniziare si può premere di nuovo per spegnerlo: gli hook e l'overlay vengono rimossi. Le attivazioni/disattivazioni rapide durante il caricamento del modulo non creano monitor duplicati.
 
 Al termine aprire **Report → Esporta JSON** e allegare il file a ChatGPT per l'analisi. Se il gioco è stato chiuso, tornare al menu, attivare il monitor, aprire **Report → Ultima salvata → Esporta JSON**. Non serve iniziare una nuova partita. Si registrano soltanto misure delle prestazioni: nessun video o audio e nessun invio automatico.
 
