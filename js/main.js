@@ -471,3 +471,17 @@ if (q.has('debug')) {
     sim(sec, dt = 0.05) { for (let t = 0; t < sec; t += dt) tick(dt); },
     tp(z, yaw = 0) { player.pos.set(0.1, 1.62, z); player.yaw = yaw; player.pitch = 0; } };
 }
+
+// Diagnostics are a separate lazy module: normal play installs no monitor,
+// observer, timer, renderer wrapper, DOM, or diagnostic storage access.
+if (q.get('perf') === '1') {
+  import('./perf/monitor.js').then(({ createHorrorPerformanceMonitor }) => {
+    window.__horrorPerf = createHorrorPerformanceMonitor({ renderer, manager: THREE.DefaultLoadingManager,
+      read(out) {
+        out.started=started;out.entering=entering;out.paused=paused;out.ended=ended;out.quality=QUAL;out.trimmed=!!globalThis.__lowQ&&QUAL!=='low';
+        out.story=story;out.player=player;out.glassEvent=glassEvent;out.drainPresence=drainPresence;out.hall=hall;out.sideFold=sideFold;
+        out.cellar=cellar;out.ward=ward;out.morgue=morgue;out.wh=wh;out.tower=tower;out.space=space;out.combat=combat;out.scare=scare;out.dawn=dawn;
+      }
+    });
+  }).catch(error => console.warn('Horror Performance Monitor unavailable', error));
+}

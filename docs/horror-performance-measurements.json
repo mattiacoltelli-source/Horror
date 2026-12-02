@@ -1,0 +1,154 @@
+{
+  "monitor": "Horror Performance Monitor",
+  "dateUTC": "2026-12-02",
+  "baseCommit": "0cf63e59973f3df3007d150fc749e8ab8f7d9929",
+  "branch": "feature/horror-performance-monitor",
+  "notice": "Development host functional and overhead measurements only. No Android device was available; no desktop game FPS are presented as Android results.",
+  "microbenchmark": {
+    "environment": "Node v24.22.1 / linux x64 / AMD EPYC 9V74 80-Core Processor",
+    "method": "warm-up then 9 alternating paired runs; 60,000 replayed frames and 200,000 draw calls per pair; no GPU or DOM",
+    "incrementalCoreAdapterMsPerFrameMedian": 0.0019372630166666664,
+    "coreAdapterPairedRunsMs": [
+      0.00207032905,
+      0.0032219261666666665,
+      0.002068503450000002,
+      0.001961084816666666,
+      0.0019081081833333335,
+      0.0019372630166666664,
+      0.0019068115166666663,
+      0.0018990534833333358,
+      0.001925319966666666
+    ],
+    "incrementalSampledDrawHookMsPerCallMedian": 5.508965000000216e-06,
+    "sampledDrawExample": "200 draws, 2 sampled frames per second: multiply per-call delta by 400 for ms/s, not by every displayed frame",
+    "sampledDrawExampleMsPerSecond": 0.0022035860000000863,
+    "reportChars": 6843,
+    "typedBufferBytes": 1260692,
+    "limitations": "CPU microbenchmark on this host. Excludes GPU, UI painting, browser scheduling, API observers, storage and heap object metadata. Not an Android performance result.",
+    "sink": 526001.5186668466
+  },
+  "browser": {
+    "environment": "Desktop Chromium + SwiftShader, 360 px. Functional tests only; these FPS are NOT Android measurements.",
+    "result": "PASS",
+    "checks": [
+      "disabled during normal play: no import, DOM, API or diagnostic storage",
+      "URL, overlapping real melt/fire, artificial stall and renderer samples",
+      "360 px, minimization, UI exclusions and clipboard fallback/privacy",
+      "JSON download",
+      "Web Share path and fallback",
+      "pause, visibility and freeze/resume",
+      "post-game panel without narrative text collection",
+      "checkpoint, saved diagnostic session and restart",
+      "all built-in profiles / alias and custom profile menu"
+    ],
+    "layout": {
+      "x": 8,
+      "right": 352,
+      "width": 344,
+      "height": 784,
+      "scroll": 342,
+      "client": 342
+    },
+    "overheadSnapshot": {
+      "callbacks": 136,
+      "callbackWallMs": 12.099999986588955,
+      "maxCallbackWallMs": 2.2999999970197678,
+      "uiUpdates": 19,
+      "sampledGraphicsFrames": 12,
+      "wrappedDrawCalls": 341,
+      "serializationWallMs": 0,
+      "storageWallMs": 0,
+      "observerCallbacks": 25,
+      "observerWallMs": 3.8000000044703484,
+      "typedBufferBytes": 1260692,
+      "meanCallbackWallMs": 0.089,
+      "scope": "elapsed JS handler/observer/serialization wall time, not an OS CPU counter; draw-hook cost and asynchronous layout/compositing/GPU excluded"
+    },
+    "snapshotPhase": "During gameplay before report copy/export/storage; wall times do not include asynchronous UI layout or GPU work.",
+    "pageErrors": 0,
+    "httpErrors": 0
+  },
+  "offline": {
+    "result": "PASS",
+    "offline": true,
+    "cache": {
+      "names": [
+        "ng-shell-1d51a13f50",
+        "ng-assets-31f3327d48"
+      ],
+      "modules": [
+        {
+          "id": "catalog",
+          "cached": true
+        },
+        {
+          "id": "core",
+          "cached": true
+        },
+        {
+          "id": "instruments",
+          "cached": true
+        },
+        {
+          "id": "monitor",
+          "cached": true
+        },
+        {
+          "id": "ui",
+          "cached": true
+        }
+      ],
+      "assets": 204
+    },
+    "diagnostic": {
+      "schema": 1,
+      "frames": 37,
+      "reducedMotion": true,
+      "room": "morgue",
+      "overlay": true
+    },
+    "normalOfflineInactive": true,
+    "errors": [],
+    "environment": "Desktop Chromium + SwiftShader; PWA functionality, not Android performance"
+  },
+  "automatedChecks": {
+    "passed": [
+      "check_horror_perf.cjs",
+      "check_horror_perf_scope.cjs",
+      "check_horror_perf_browser.cjs",
+      "check_horror_perf_offline.cjs",
+      "check_render_quality.cjs",
+      "check_story_preparation.cjs",
+      "check_start_rooms.cjs",
+      "check_narrative_state.cjs",
+      "check_epilogue.cjs",
+      "check_drain_timing.cjs",
+      "check_memory_audio.cjs",
+      "check_narrative_director.cjs",
+      "check_narrative_pacing.cjs",
+      "check_narration.cjs",
+      "check_scene_preparation.cjs",
+      "check_narrative_scope.cjs --pwa"
+    ],
+    "passedCount": 16,
+    "failed": [
+      {
+        "check": "check_atmosphere.cjs",
+        "reason": "Historical scope assertion compares assets against eea175bc and rejects morgue_charred_melt.webp already shipped before this branch.",
+        "reproducedOnUnmodifiedBase": true,
+        "baselineExitCode": 1,
+        "newBranchExitCode": 1
+      }
+    ],
+    "failureCount": 1
+  },
+  "pwa": {
+    "shellVersion": "1d51a13f50",
+    "unchangedAssetVersion": "31f3327d48"
+  },
+  "stillRequired": [
+    "Physical Android device validation and A/B overhead comparison",
+    "Android PWA install/update/offline and native clipboard/share/download",
+    "Long-session thermal, compositor, total heap and lifecycle behavior"
+  ]
+}

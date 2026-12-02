@@ -1,0 +1,17 @@
+// Reproducible CPU microbenchmark, not a game FPS or Android benchmark.
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),{performance}=require('node:perf_hooks'),os=require('node:os');
+const root=path.resolve(__dirname,'..');
+(async()=>{
+ const ctx=vm.createContext({console}),cache=new Map();async function at(file){if(cache.has(file))return cache.get(file);const m=new vm.SourceTextModule(fs.readFileSync(file,'utf8'),{context:ctx,identifier:file});cache.set(file,m);await m.link(s=>at(path.resolve(path.dirname(file),s)));return m;}
+ const coreModule=await at(path.join(root,'js/perf/core.js'));await coreModule.evaluate();const catalog=cache.get(path.join(root,'js/perf/catalog.js')).namespace;
+ const instrumentModule=await at(path.join(root,'js/perf/instruments.js'));await instrumentModule.evaluate();
+ const core=coreModule.namespace.createPerformanceCore(),source={started:true,entering:true,quality:'mid',story:{current:()=> 'morgue',busy:()=>false,preparing:()=>false},player:{pos:{x:1,y:1.62,z:-506}},morgue:{group:{visible:true},seep:{active:true,fire:{flames:{visible:true,material:{uniforms:{uLevel:{value:.7}}}}}}}},state={};let stamp=0,sink=0;
+ function run(on,n){const begin=performance.now();for(let i=0;i<n;i++){stamp+=16.6667;if(on){catalog.readContext(source,state);core.frame(stamp,state);}else sink+=stamp*.0000001;}return(performance.now()-begin)/n;}
+ run(true,20000);run(false,20000);const runs=[];for(let i=0;i<9;i++){const a=run(i%2===0,60000),b=run(i%2!==0,60000);runs.push(i%2===0?a-b:b-a);}const sorted=[...runs].sort((a,b)=>a-b);
+ const info={render:{triangles:0},memory:{geometries:20,textures:30},programs:[],update(n,m,count){this.render.triangles+=n*count;}},renderer={info,domElement:{width:360,height:800},getSize:v=>v.set(360,800),getPixelRatio:()=>1};const inst=instrumentModule.namespace.createInstruments({renderer,core,now:()=>stamp});
+ function draws(on,n){if(on)inst.arm();else inst.disarm();const begin=performance.now();for(let i=0;i<n;i++)info.update(100,0,1);const result=(performance.now()-begin)/n;inst.disarm();return result;}
+ draws(true,20000);draws(false,20000);const drawRuns=[];for(let i=0;i<9;i++){const a=draws(i%2===0,200000),b=draws(i%2!==0,200000);drawRuns.push(i%2===0?a-b:b-a);}drawRuns.sort((a,b)=>a-b);
+ const json=coreModule.namespace.encodeReport(core.report(stamp));
+ const result={environment:'Node '+process.version+' / '+os.platform()+' '+os.arch()+' / '+os.cpus()[0].model,method:'warm-up then 9 alternating paired runs; 60,000 replayed frames and 200,000 draw calls per pair; no GPU or DOM',incrementalCoreAdapterMsPerFrameMedian:sorted[4],coreAdapterPairedRunsMs:runs,incrementalSampledDrawHookMsPerCallMedian:drawRuns[4],sampledDrawExample:'200 draws, 2 sampled frames per second: multiply per-call delta by 400 for ms/s, not by every displayed frame',sampledDrawExampleMsPerSecond:drawRuns[4]*400,reportChars:json.length,typedBufferBytes:(2+catalog.ROOMS.length+catalog.EVENTS.length)*(2501*12+7*4)+3*1200*8+catalog.EVENTS.length*9,limitations:'CPU microbenchmark on this host. Excludes GPU, UI painting, browser scheduling, API observers, storage and heap object metadata. Not an Android performance result.',sink};
+ const target=process.env.HPM_BENCH_OUT||'/tmp/horror-performance-benchmark.json';fs.writeFileSync(target,JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));inst.dispose();
+})().catch(e=>{console.error(e);process.exitCode=1;});

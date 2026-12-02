@@ -1,0 +1,30 @@
+// HPM_BASE_URL=http://127.0.0.1:8242/ node tools/check_horror_perf_offline.cjs
+// Real service worker, precache and offline reload. No Android FPS claims.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+let chromium;try{({chromium}=require('playwright'));}catch{({chromium}=require('/opt/codex/runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'));}
+const base=process.env.HPM_BASE_URL||'http://127.0.0.1:8242/',out=process.env.HPM_OFFLINE_OUT||'/tmp/horror-performance-offline.json';
+(async()=>{
+ const browser=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ try{
+  const context=await browser.newContext({viewport:{width:360,height:800},hasTouch:true,isMobile:true,reducedMotion:'reduce'}),page=await context.newPage(),errors=[];
+  await context.addInitScript(()=>localStorage.setItem('ng_quality','mid'));page.on('pageerror',e=>errors.push(e.message));
+  const url=base+'?debug=1&per=yana&start=obitorio&perf=1';
+  async function play(){for(let attempt=0;attempt<3;attempt++){try{
+   await page.waitForFunction(()=>window.__g&&window.__horrorPerf,null,{timeout:180000});await page.evaluate(()=>__g.hold=true);await page.locator('#enter').click({timeout:180000});await page.waitForFunction(()=>__g.story?.current()==='morgue'&&!__g.story.busy()&&__g.morgue.seep?.stats.loaded,null,{timeout:180000});return;
+  }catch(e){if(attempt===2||!/context was destroyed|navigation|interrupted/.test(e.message))throw e;await page.waitForLoadState('networkidle');}}}
+  await page.goto(url,{waitUntil:'networkidle',timeout:120000});await play();
+  const cache=await page.evaluate(async()=>{
+   const r=await navigator.serviceWorker.ready;if(!navigator.serviceWorker.controller)await new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}));
+   r.active.postMessage('WARM');const sw=await(await fetch('sw.js')).text();window.__offlineAssets=new Function('return '+sw.match(/const ASSET_FILES = (\[.*?\]);/)[1])();
+   const names=await caches.keys(),shell=await caches.open(names.find(n=>n.startsWith('ng-shell-'))),modules=['catalog','core','instruments','monitor','ui'];
+   return{names,modules:await Promise.all(modules.map(async f=>({id:f,cached:!!await shell.match('./js/perf/'+f+'.js')}))),assets:__offlineAssets.length};
+  });assert.ok(cache.modules.every(m=>m.cached));
+  await page.waitForFunction(async()=>{const names=await caches.keys(),cache=await caches.open(names.find(n=>n.startsWith('ng-assets-')));for(const file of __offlineAssets)if(!await cache.match(file))return false;return true;},null,{timeout:180000,polling:1500});
+  await context.setOffline(true);await page.reload({waitUntil:'networkidle',timeout:120000});await play();await page.waitForTimeout(600);
+  const diagnostic=await page.evaluate(()=>{const report=__horrorPerf.report();return{schema:report.schema,frames:report.gameplay.frames+report.transitions.frames,reducedMotion:report.device.reducedMotion,room:__g.story.current(),overlay:!!document.getElementById('horror-performance-monitor')};});
+  assert.equal(diagnostic.schema,1);assert.ok(diagnostic.frames>0);assert.equal(diagnostic.reducedMotion,true);assert.equal(diagnostic.room,'morgue');assert.equal(diagnostic.overlay,true);
+  // Cached source is inert when perf=1 is absent, including an offline launch.
+  await page.goto(base+'?debug=1&per=yana&start=obitorio',{waitUntil:'networkidle',timeout:120000});await page.waitForFunction(()=>window.__g,null,{timeout:180000});assert.equal(await page.evaluate(()=>window.__horrorPerf===undefined&&!document.getElementById('horror-performance-monitor')),true);assert.deepEqual(errors,[]);
+  const result={result:'PASS',offline:true,cache,diagnostic,normalOfflineInactive:true,errors,environment:'Desktop Chromium + SwiftShader; PWA functionality, not Android performance'};fs.writeFileSync(out,JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
