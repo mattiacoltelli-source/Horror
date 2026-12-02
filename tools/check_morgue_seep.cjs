@@ -3,44 +3,51 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),asse
 const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
 (async()=>{
  const THREE=await import(pathToFileURL(path.join(root,'vendor/three/three.module.min.js')));
- const context=vm.createContext({console}),three=new vm.SyntheticModule(Object.keys(THREE),function(){for(const[k,v]of Object.entries(THREE))this.setExport(k,v);},{context});
+ const raw=require('node:child_process').execFileSync('python3',['-c',"from PIL import Image; import sys; im=Image.open(sys.argv[1]).convert('RGBA'); im.thumbnail((256,256)); sys.stdout.buffer.write(im.width.to_bytes(4,'little')+im.height.to_bytes(4,'little')+im.tobytes())",path.join(root,'assets/tex/morgue_charred_melt.webp')]);
+ const image={width:raw.readUInt32LE(0),height:raw.readUInt32LE(4),data:new Uint8Array(raw.subarray(8))};let failImage=false;
+ class TextureLoader{load(url,done,progress,fail){assert.equal(url,'assets/tex/morgue_charred_melt.webp');queueMicrotask(()=>failImage?fail():done(new THREE.Texture(image)));}}
+ const context=vm.createContext({console}),three=new vm.SyntheticModule(Object.keys(THREE),function(){for(const[k,v]of Object.entries(THREE))this.setExport(k,k==='TextureLoader'?TextureLoader:v);},{context});
  const source=new vm.SourceTextModule(fs.readFileSync(path.join(root,'js/world/morgue-seep.js'),'utf8'),{context});await source.link(()=>three);await source.evaluate();
  // Real wall geometry/UVs from the shipped GLB, including its rotated hierarchy.
  const bytes=fs.readFileSync(path.join(root,'assets/models/mg_wall.glb')),length=bytes.readUInt32LE(12),gltf=JSON.parse(bytes.subarray(20,20+length)),binary=bytes.subarray(28+length);
  const attribute=(id)=>{const a=gltf.accessors[id],v=gltf.bufferViews[a.bufferView],n={SCALAR:1,VEC2:2,VEC3:3,VEC4:4}[a.type],Type={5126:Float32Array,5123:Uint16Array,5125:Uint32Array}[a.componentType];return new THREE.BufferAttribute(new Type(binary.buffer,binary.byteOffset+(v.byteOffset||0)+(a.byteOffset||0),a.count*n).slice(),n);};
  const primitive=gltf.meshes[0].primitives[0],geo=new THREE.BufferGeometry();for(const[k,v]of Object.entries(primitive.attributes))geo.setAttribute({POSITION:'position',NORMAL:'normal',TEXCOORD_0:'uv'}[k],attribute(v));geo.setIndex(attribute(primitive.indices));
  const plaster=new THREE.Texture({width:512,height:512}),material=new THREE.MeshStandardMaterial({map:plaster,color:0x808080}),original=geo.attributes.position.array.slice();
- const setup=(reduced=false)=>{
+ const setup=async(reduced=false)=>{
   const group=new THREE.Group(),fx=source.namespace.createMorgueSeep({group,z:-506.6,reduced}),panels=[];
   for(let i=0;i<5;i++){
    const root=new THREE.Group(),src=new THREE.Group(),mesh=new THREE.Mesh(geo,material);src.quaternion.fromArray(gltf.nodes[1].rotation);src.add(mesh);root.add(src);root.position.set(-4.385,0,-501.5-i*3);root.rotation.y=Math.PI/2;group.add(root);fx.attachWall(root);panels.push(mesh);
   }
   const writing=new THREE.Mesh(new THREE.PlaneGeometry(6,1.7),new THREE.MeshStandardMaterial({transparent:true}));writing.position.set(-4.22,2.1,-506.6);writing.rotation.y=Math.PI/2;group.add(writing);fx.attachWriting(writing);
-  return{group,fx,panels,writing};
+  await fx.ready;return{group,fx,panels,writing};
  };
  const pos=new THREE.Vector3(-1,1.62,-506.6),forward=new THREE.Vector3(-1,.1,0).normalize();
  for(const fps of [10,30,60]){
-  const{fx,panels,writing}=setup();assert.equal(fx.stats.wallCount,3);assert.ok(fx.stats.vertices+fx.stats.effectVertices<6000);assert.equal(fx.stats.extraDraws,1);assert.ok(fx.stats.dripTriangles<1600);assert.ok(fx.stats.texturePixels<=262144);assert.equal(fx.stats.continuous,true);
-  const mask=fx.drips.material.alphaMap.image;let left=0,right=0,mirror=0,total=0;
-  for(let y=0;y<mask.height;y++)for(let x=0;x<mask.width;x++){const a=mask.data[(y*mask.width+x)*4+1];if(x<mask.width/2)left+=a;else right+=a;total+=a;mirror+=Math.abs(a-mask.data[(y*mask.width+mask.width-1-x)*4+1]);}
-  assert.ok(left>right*1.3&&mirror/total>.5,'the runoff field has an unequal mass distribution, without mirrored strands');
-  assert.equal(fx.drips.material.map,plaster,'the upper tongues carry the original green plaster');assert.equal(fx.drips.material.alphaMap.channel,1);assert.equal(fx.drips.material.emissiveMap.channel,1);
-  assert.ok([...fx.drips.geometry.attributes.uv.array].some(v=>v>.1),'source GLB UVs have been projected onto the plaster');
-  assert.equal(fx.drips.material.side,THREE.FrontSide,'transparent strips render once, rather than a double-sided second pass');
+  const{fx,panels,writing}=await setup();assert.equal(fx.stats.wallCount,3);assert.ok(fx.stats.vertices+fx.stats.effectVertices<6500);assert.equal(fx.stats.extraDraws,1);assert.ok(fx.stats.dripTriangles<1600);assert.ok(fx.stats.texturePixels<1000000);assert.equal(fx.stats.loaded,true);assert.equal(fx.stats.pools,2);
+  assert.notEqual(fx.drips.material.map,plaster,'tar has its own detailed alpha coating; the green plaster remains below');
+  assert.ok(fx.drips.material.normalMap?.isDataTexture,'folds respond to the existing flashlight');assert.equal(fx.drips.material.map.colorSpace,THREE.SRGBColorSpace);
+  let transparent=0,opaque=0;for(let i=3;i<image.data.length;i+=4){if(image.data[i]<16)transparent++;if(image.data[i]>240)opaque++;}assert.ok(transparent>opaque*.6&&opaque>image.width*image.height*.15,'the atlas contains irregular negative space and substantial opaque material');
+  assert.equal(fx.drips.material.side,THREE.FrontSide,'each surface renders once');
   const drip=fx.drips.geometry,dp=drip.attributes.position;
-  const connected=new Set([0]),adj=Array.from({length:dp.count},()=>[]);for(let i=0;i<drip.index.count;i+=3){const a=drip.index.getX(i),b=drip.index.getX(i+1),c=drip.index.getX(i+2);adj[a].push(b,c);adj[b].push(a,c);adj[c].push(a,b);}const pending=[0];while(pending.length)for(const n of adj[pending.pop()])if(!connected.has(n)){connected.add(n);pending.push(n);}assert.equal(connected.size,dp.count,'the effect uses one connected surface instead of separate hanging pieces');
-  for(let i=0;i<drip.index.count;i+=3){const a=new THREE.Vector3().fromBufferAttribute(dp,drip.index.getX(i)),b=new THREE.Vector3().fromBufferAttribute(dp,drip.index.getX(i+1)),c=new THREE.Vector3().fromBufferAttribute(dp,drip.index.getX(i+2));assert.ok(b.sub(a).cross(c.sub(a)).x>0,'every strip faces into the morgue');}
+  const components=[],seen=new Set(),adj=Array.from({length:dp.count},()=>[]);for(let i=0;i<drip.index.count;i+=3){const a=drip.index.getX(i),b=drip.index.getX(i+1),c=drip.index.getX(i+2);adj[a].push(b,c);adj[b].push(a,c);adj[c].push(a,b);}
+  for(let i=0;i<dp.count;i++){if(seen.has(i))continue;const pending=[i],part=[];seen.add(i);while(pending.length){const v=pending.pop();part.push(v);for(const n of adj[v])if(!seen.has(n)){seen.add(n);pending.push(n);}}components.push(part);}
+  assert.equal(components.length,3,'one wall coating and two horizontal floor accumulations share the draw');
+  for(let i=0;i<drip.index.count;i+=3){const id=drip.index.getX(i),a=new THREE.Vector3().fromBufferAttribute(dp,id),b=new THREE.Vector3().fromBufferAttribute(dp,drip.index.getX(i+1)),c=new THREE.Vector3().fromBufferAttribute(dp,drip.index.getX(i+2)),n=new THREE.Vector3().fromBufferAttribute(drip.attributes.normal,id);assert.ok(b.sub(a).cross(c.sub(a)).dot(n)>0,'wall and pool fronts face the room');}
   assert.equal(panels[0].geometry,geo);assert.equal(panels[4].geometry,geo);assert.notEqual(panels[1].geometry,geo);assert.equal(panels[1].material,panels[2].material);assert.notEqual(panels[1].material,material);
   for(const args of [[pos,forward,false],[new THREE.Vector3(2,1.62,-501),forward,true],[pos,forward.clone().negate(),true]]){fx.update(1,...args);assert.equal(fx.state,'idle');}
   fx.update(.2,pos,forward);fx.update(.2,pos,forward);assert.equal(fx.active,true,'a brief deliberate look starts the effect');const stable=fx.age;fx.update(0,pos,forward);assert.equal(fx.age,stable,'a paused game clock never advances the effect');
-  fx.update(1.8,pos,forward);assert.ok(fx.drips.material.emissiveIntensity>.15&&fx.drips.material.emissiveIntensity<.4,'small hot pockets briefly suggest heat');
+  const pool=components[1],alpha=()=>pool.reduce((a,i)=>a+drip.attributes.color.getW(i),0)/pool.length;
+  assert.equal(alpha(),0,'pools wait for the downward flow');fx.update(1.8,pos,forward);assert.equal(alpha(),0,'there is no immediate opaque floor patch');
+  fx.update(1,pos,forward);assert.ok(alpha()>0&&alpha()<.5,'floor material accumulates gradually after the wall starts flowing');
   for(let i=0;i<6*fps;i++)fx.update(1/fps,pos,forward);assert.equal(fx.state,'done');assert.equal(fx.age,5);
   let displacement=0;
   for(const mesh of [panels[1],panels[2],panels[3],writing])for(const a of Object.values(mesh.geometry.attributes))for(const v of a.array)assert.ok(Number.isFinite(v));
   const wp=writing.geometry.attributes.position,was=wp.version;for(let i=0;i<wp.count;i++)displacement=Math.max(displacement,Math.abs(wp.getY(i)-(1.7/2-Math.floor(i/19)*1.7/8)));
-  assert.ok(displacement>.28&&displacement<.46,'the sag is visible from a normal room distance');assert.ok(fx.drips.material.opacity>.4&&fx.drips.material.opacity<.7,'soft translucent runoff blends with the wall');
-  assert.equal(fx.drips.material.emissiveIntensity,0,'only char remains at the end');
-  let high=0,bulged=0;for(let i=0;i<dp.count;i++){if(dp.getY(i)>2.85)high++;if(dp.getX(i)<-4.237&&dp.getX(i)>-4.26)bulged++;assert.ok(dp.getX(i)<-4.22,'the inscription stays in front of the melted plaster');}assert.ok(high>10&&bulged>10,'runoff and accumulations cover the upper wall');
+  assert.ok(displacement>.10&&displacement<.19,'the substrate sags gently beneath the thicker coating');assert.equal(fx.drips.material.opacity,1,'opaque islands keep the char black rather than tinting the wall grey');
+  assert.equal(alpha(),1,'settled accumulations finish their gradual reveal');
+  for(const ids of components.slice(1))for(const i of ids){assert.ok(dp.getY(i)>=.014&&dp.getY(i)<.06,'puddles rest immediately above the existing floor');assert.ok(dp.getX(i)>-4.25&&dp.getX(i)<-3,'puddles stay against the wall, clear of the centre path');}
+  assert.ok(components[0].some(i=>dp.getX(i)>-4.20),'the coating has shallow relief in front of selected letters');
+  assert.ok(fx.drips.renderOrder>writing.renderOrder,'opaque tar can partly obscure the inscription without replacing personalized text');
   for(const mesh of [panels[1],panels[2],panels[3]]){
    const p=mesh.geometry.attributes.position,n=mesh.geometry.attributes.normal;
    for(let i=0;i<p.count;i+=3){const a=new THREE.Vector3().fromBufferAttribute(p,i),b=new THREE.Vector3().fromBufferAttribute(p,i+1),c=new THREE.Vector3().fromBufferAttribute(p,i+2),normal=new THREE.Vector3().fromBufferAttribute(n,i);assert.ok(b.sub(a).cross(c.sub(a)).dot(normal)>-1e-7,'the stronger sag never folds a wall triangle');}
@@ -48,8 +55,9 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
   fx.update(30,pos,forward);assert.equal(wp.version,was,'a settled wall stops uploading buffers');fx.reset();assert.equal(fx.state,'idle');assert.equal(fx.drips.material.opacity,0);
   for(let i=0;i<wp.count;i++)assert.ok(Math.abs(wp.getY(i)-(1.7/2-Math.floor(i/19)*1.7/8))<1e-6,'re-entry restores the inscription');
  }
- const{fx,panels,writing}=setup(true),versions=panels.map(m=>m.geometry.attributes.position.version),w=writing.geometry.attributes.position.version,d=fx.drips.geometry.attributes.position.version;
- fx.update(.6,pos,forward);fx.update(2,pos,forward);assert.equal(fx.drips.material.emissiveIntensity,0,'reduced motion has no ember pulse');fx.update(5,pos,forward);assert.equal(fx.state,'done');assert.ok(fx.drips.material.opacity>0);assert.deepEqual(panels.map(m=>m.geometry.attributes.position.version),versions);assert.equal(writing.geometry.attributes.position.version,w);assert.equal(fx.drips.geometry.attributes.position.version,d,'reduced motion only fades fixed stains');
+ const{fx,panels,writing}=await setup(true),versions=panels.map(m=>m.geometry.attributes.position.version),w=writing.geometry.attributes.position.version,d=fx.drips.geometry.attributes.position.version;
+ fx.update(.6,pos,forward);fx.update(2,pos,forward);assert.equal(fx.drips.material.emissiveIntensity,.3,'glints remain constant, with no light pulse');fx.update(5,pos,forward);assert.equal(fx.state,'done');assert.ok(fx.drips.material.opacity>0);assert.deepEqual(panels.map(m=>m.geometry.attributes.position.version),versions);assert.equal(writing.geometry.attributes.position.version,w);assert.equal(fx.drips.geometry.attributes.position.version,d,'reduced motion only fades fixed stains');
  assert.deepEqual(geo.attributes.position.array,original,'the source used by every other wall remains byte-identical');assert.equal(material.vertexColors,false);
- console.log('Morgue seep PASS: real GLB, isolated surfaces, visible sag without folded triangles, prompt gaze/room gate, frozen finish, reset and reduced motion.');
+ failImage=true;const failed=await setup();assert.equal(await failed.fx.ready,false);assert.equal(failed.fx.stats.loaded,false);failed.fx.update(20,pos,forward);assert.equal(failed.fx.state,'idle');assert.equal(failed.fx.drips.visible,false,'missing coating never starts an invisible episode or blocks the room');
+ console.log('Morgue coating PASS: real GLB, one atlas/batch, lit relief, gradual floor accumulations, gaze/room gate, frozen finish, reset, failed image and reduced motion.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

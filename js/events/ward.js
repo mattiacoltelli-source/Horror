@@ -126,7 +126,9 @@ export function createWard({ scene, mats, player, camera, audio, lights, instab,
   R.warm = async () => {
     if (R.warmed || !prepare) return; R.warmed = true;
     await R.ready;   // prima devono esserci anche sedia, letto e lampada: sono quelli che ricompilavano all'ingresso
-    const m = getMorgue(), c = getCellar?.(), keep = { m: m.group.visible, w: R.group.visible, c: c?.group.visible };
+    const m = getMorgue(), c = getCellar?.();
+    await m.prepare?.();   // immagine e rilievo delle colature prima dell'anteprima
+    const keep = { m: m.group.visible, w: R.group.visible, c: c?.group.visible };
     const run = async (cfg) => {   // la visibilita' vale solo all'inizio della compilazione (li' si leggono luci e oggetti), poi si ripristina subito
       m.group.visible = cfg.m; R.group.visible = true; if (c) c.group.visible = cfg.c;
       let pr; try { pr = prepare(); } finally { m.group.visible = keep.m; R.group.visible = keep.w; if (c) c.group.visible = keep.c; }

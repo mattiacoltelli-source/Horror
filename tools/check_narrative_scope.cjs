@@ -18,7 +18,7 @@ const drainChanges = new Set(['js/world/painted-mural.js', 'assets/tex/pic_mural
   // Explicit bridge-polish request: local rim, cracks, stars and floating slabs.
   'js/world/abyss-bridge.js', 'js/world/abyss-details.js',
   // Explicit later request: a local sag/seep beneath the morgue inscription.
-  'js/world/morgue-seep.js']);
+  'js/world/morgue-seep.js', 'assets/tex/morgue_charred_melt.webp']);
 const protectedFile = file => !drainChanges.has(file) && protectedPaths.some(prefix => prefix.endsWith('/') ? file.startsWith(prefix) : file === prefix);
 const changed = git('diff', '--name-only', baseline, '--').split('\n').filter(Boolean);
 const untracked = git('ls-files', '--others', '--exclude-standard').split('\n').filter(Boolean);

@@ -23,5 +23,13 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  assert.equal(story.preparing(),false,'Rendering resumes after preparation');
  await advance(350);assert.equal(fade.style.opacity,0);assert.equal(controls.enabled,true);assert.equal(story.busy(),false);
  await advance(3000);assert.equal(messages.length,1);assert.ok(messages[0].includes('specchio'),'Le note non si perdono durante una compilazione lenta');
- console.log('Story: dissolvenza, checkpoint, comandi e note dopo preparazione lenta verificati.');
+ for(const target of ['morgue','ward']){
+  release=releaseRoom=undefined;morgue.prepare=()=>new Promise(resolve=>releaseRoom=resolve);
+  const count=messages.length;story.goto(target,true);await advance(320);assert.equal(story.preparing(),true);assert.equal(release,undefined,target+': coating finishes before GPU preparation');
+  await advance(2000);assert.equal(fade.style.opacity,1);assert.equal(controls.enabled,false);assert.equal(messages.length,count);
+  releaseRoom();await Promise.resolve();await Promise.resolve();assert.equal(typeof release,'function');release();await Promise.resolve();await Promise.resolve();
+  await advance(350);assert.equal(story.busy(),false);assert.equal(story.current(),target);assert.equal(controls.enabled,true);
+ }
+ morgue.prepare=()=>Promise.resolve(false);story.goto('morgue',true);await advance(320);await Promise.resolve();release();await Promise.resolve();await Promise.resolve();await advance(350);assert.equal(story.busy(),false,'an unavailable optional coating leaves the room playable');
+ console.log('Story: slow room/image/GPU preparation, ward and morgue access, failed optional coating, checkpoint, controls and notes verified.');
 })().catch(e=>{console.error(e);process.exit(1);});

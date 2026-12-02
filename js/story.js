@@ -57,6 +57,7 @@ export function createStory({ scene, camera, controls, player, audio, hall, getC
         current = name; lights.torchKill(0.01, 0); onRoom?.(name);
         if (name === 'cellar') await cellar.prepare?.();
         if (name === 'warehouse') await wh.prepare?.();
+        if (name === 'morgue' || name === 'ward') await morgue.prepare?.();
         await prepare?.();
         preparing = false;
         tell(name); personal(name);
