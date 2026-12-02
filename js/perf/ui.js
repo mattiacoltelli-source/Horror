@@ -1,0 +1,43 @@
+// Isolated styles and event propagation: no game stylesheet/control is changed.
+export function createMonitorUI(actions){
+ const host=document.createElement('div');host.id='horror-performance-monitor';const shadow=host.attachShadow({mode:'open'});
+ shadow.innerHTML=`<style>
+ :host{position:fixed;inset:0;z-index:2147482000;pointer-events:none;color:#eee;font:12px/1.35 system-ui,sans-serif;--bg:rgba(12,16,20,.84)}
+ *{box-sizing:border-box}button{font:inherit;color:inherit;background:#25323d;border:1px solid #758490;border-radius:5px;min-height:36px;padding:5px 9px;cursor:pointer}button:focus-visible{outline:2px solid #efb85c;outline-offset:2px}
+ #overlay{position:absolute;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));width:164px;font-size:11px;max-width:calc(100vw - 16px);background:var(--bg);border:1px solid #667783;border-radius:6px;pointer-events:auto;padding:5px;contain:content}
+ header{display:flex;align-items:center;gap:4px}header strong{flex:1;min-width:0;font-size:11px}header button{font-size:11px;padding:4px 5px}#minimize{padding:0 7px;min-width:30px}#brief{font-variant-numeric:tabular-nums;white-space:pre-line;margin:5px 2px;color:#e3e7e9}#state{color:#e9bb72;overflow-wrap:anywhere;font-size:11px}
+ #overlay.small{width:auto}#overlay.small #brief,#overlay.small #state{display:none}#overlay.small strong{max-width:92px}#panel[hidden]{display:none}
+ #panel{position:absolute;inset:max(8px,env(safe-area-inset-top)) 8px max(8px,env(safe-area-inset-bottom));width:auto;max-width:720px;margin:auto;background:#111a21;border:1px solid #7d8f9b;border-radius:8px;pointer-events:auto;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:12px;user-select:text}
+ h2{font-size:18px;margin:0 0 8px}h3{font-size:14px;margin:16px 0 6px}p{margin:8px 0;overflow-wrap:anywhere}#contents{min-width:0;max-width:100%;overflow-wrap:anywhere}.bar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.hint{color:#bdc7ce;font-size:11px}table{table-layout:fixed;border-collapse:collapse;font-size:11px;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:5px 4px;border-bottom:1px solid #3c4850;overflow-wrap:anywhere;word-break:break-word}textarea{user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}pre,textarea{width:100%;max-width:100%;font:11px/1.4 monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:#080e12;color:#eee;padding:8px;border:1px solid #5b6b76;max-height:180px;overflow:auto}#status{color:#e9bb72}#fallback[hidden]{display:none}
+ </style><section id=overlay aria-label='Horror Performance Monitor'><header><strong id=title>Horror Perf</strong><button id=report type=button>Report</button><button id=minimize type=button aria-label='Minimizza monitor' aria-expanded=true>−</button></header><div id=brief>In attesa della partita</div><div id=state></div></section>
+ <section id=panel hidden role=region aria-label='Report diagnostico'><h2>Horror Performance Monitor</h2><p class=hint>La partita continua. Consultazione ed esportazione sono escluse dagli FPS di gioco. Le associazioni non indicano una causa CPU/GPU.</p><div class=bar><button id=close>Chiudi</button><button id=current>Sessione corrente</button><button id=last>Ultima salvata</button><button id=refresh>Aggiorna report</button></div><div class=bar><button id=copy>Copia report</button><button id=export>Esporta JSON</button><button id=share>Condividi report</button></div><p id=status role=status></p><textarea id=fallback hidden readonly aria-label='Report da copiare manualmente'></textarea><div id=contents></div></section>`;
+ document.body.appendChild(host);const $=id=>shadow.getElementById(id);let small=false,open=false,lastMode=false;
+ for(const type of ['pointerdown','pointermove','keydown','wheel'])shadow.addEventListener(type,e=>e.stopPropagation());
+ const line=(parent,text,tag='p')=>{const e=document.createElement(tag);e.textContent=text;parent.appendChild(e);return e;};
+ const number=(v,d=1)=>Number.isFinite(v)?v.toFixed(d):'n/d';
+ function table(parent,title,headers,rows){line(parent,title,'h3');if(!rows.length){line(parent,'Nessun dato.');return;}const t=document.createElement('table'),head=t.createTHead().insertRow();for(const text of headers){const th=document.createElement('th');th.textContent=text;head.appendChild(th);}const body=t.createTBody();for(const row of rows){const tr=body.insertRow();for(const text of row)tr.insertCell().textContent=String(text);}parent.appendChild(t);}
+ function show(){const r=lastMode?actions.last():actions.report();const c=$('contents');c.replaceChildren();if(!r){line(c,'Nessuna sessione diagnostica salvata disponibile.');return;}
+  line(c,lastMode?'Ultima sessione salvata':'Sessione corrente','h3');const g=r.gameplay;
+  line(c,'Esplorazione: '+number(g.fps)+' FPS · frame '+number(g.meanFrameMs)+' ms · P95 ≈ '+number(g.p95Ms)+' · P99 ≈ '+number(g.p99Ms)+' · 1% low ≈ '+number(g.fps1Low)+' FPS');
+  line(c,g.frames+' frame · '+number(g.measuredMs/1000)+' s misurati · '+g.episodes+' episodi. Transizioni separate: '+r.transitions.frames+' frame, '+r.transitions.episodes+' episodi.');
+  line(c,'Percentili dell’intera sessione stimati con istogrammi (intervalli esatti nel JSON). Grafica campionata: dati residenti, non conteggio degli oggetti visibili.','p').className='hint';
+  table(c,'Ambienti meno fluidi',['Ambiente','FPS','P95≈','P99≈','1% low≈','Scatti'],[...r.rooms].sort((a,b)=>(b.slowFrames/b.frames)-(a.slowFrames/a.frames)).map(v=>[v.label,number(v.fps),number(v.p95Ms),number(v.p99Ms),number(v.fps1Low),v.episodes]));
+  table(c,'Effetti associati a più scatti',['Effetto','Episodi','Frame >33,3','FPS'],[...r.events].sort((a,b)=>b.episodes-a.episodes).map(v=>[v.label,v.episodes,v.slowFrames,number(v.fps)]));
+  table(c,'Timeline rallentamenti (ultimi '+r.episodes.length+')',['s','Ambiente / effetti','Durata','Max ms'],r.episodes.map(v=>[number(v.timeMs/1000),v.room+' · '+v.effects.join(', '),number(v.durationMs),number(v.maxFrameMs)]));
+  table(c,'Distribuzione frame time dell’esplorazione',['ms','Frame'],r.gameplay.distribution.map((n,i)=>[r.limits.distributionMs[i],n]));
+  table(c,'Risoluzione dinamica osservata',['s','Buffer','Ratio','Qualità'],r.resolution.map(v=>[number(v.timeMs/1000),v.width+' × '+v.height,number(v.pixelRatio,2),v.quality+(v.trimmed?' · decor ridotto':'')]));
+  line(c,'Long task: '+(r.longTasks.supported?r.longTasks.count+' osservati · '+number(r.longTasks.totalMs)+' ms':'non disponibili in questo browser'));
+  line(c,'Handler monitor: '+number(r.overhead.meanCallbackWallMs,3)+' ms medi, '+number(r.overhead.maxCallbackWallMs,3)+' ms max. Non include GPU, compositing o tutto il costo dei wrapper.');
+  line(c,'Dispositivo / browser','h3');line(c,JSON.stringify(r.device,null,2),'pre');line(c,'Limiti e dati non disponibili','h3');line(c,r.interpretation);line(c,JSON.stringify(r.limits.dropped));
+ }
+ function close(){open=false;$('panel').hidden=true;actions.panel(false);$('report').focus();}
+ $('report').onclick=()=>{open=true;lastMode=false;$('panel').hidden=false;actions.panel(true);show();$('close').focus();};$('close').onclick=close;
+ $('minimize').onclick=()=>{small=!small;$('overlay').classList.toggle('small',small);$('minimize').textContent=small?'+':'−';$('report').textContent=small?'Rap.':'Report';$('minimize').setAttribute('aria-expanded',String(!small));$('minimize').setAttribute('aria-label',small?'Espandi monitor':'Minimizza monitor');};
+ $('current').onclick=()=>{lastMode=false;show();};$('last').onclick=()=>{lastMode=true;show();};$('refresh').onclick=show;
+ for(const name of ['copy','export','share'])$(name).onclick=()=>actions[name](lastMode);
+ shadow.addEventListener('keydown',e=>{if(e.key==='Escape'&&open)close();});
+ return{host,get open(){return open;},status(text){$('status').textContent=text;},fallback(json){$('fallback').hidden=false;$('fallback').value=json;$('fallback').focus();$('fallback').select();},
+  update(live,g,context,label,events,longTasks){$('title').textContent=small?'Perf '+number(live.fps,0)+' FPS':'Horror Perf';if(small)return;$('brief').textContent='FPS '+number(live.fps)+' · 1% '+number(live.fps1Low)+'\nFrame '+number(live.lastFrameMs)+' ms\nP95 '+number(live.p95Ms)+' · P99 '+number(live.p99Ms)+'\nDraw '+number(g.calls,0)+' · Tri '+number(g.triangles,0)+'\nGeo/tex residenti '+number(g.geometries,0)+' / '+number(g.textures,0)+'\nRatio '+number(g.pixelRatio,2)+' · '+(g.width??'n/d')+'×'+(g.height??'n/d')+'\nQualità '+(context.quality??'n/d')+(context.trimmed?' (ridotta)':'')+'\nLong task '+(longTasks??'n/d');$('state').textContent=label+' · '+(events||'nessun effetto attivo');},
+  destroy(){host.remove();}
+ };
+}
