@@ -123,10 +123,22 @@ export function createMorgueSeep({group,x=-4.205,z,wallNear=z+6.44,wallFar=z-8.2
   const material=new THREE.MeshPhongMaterial({color:0xb0aaa2,specular:0x1d1b18,shininess:42,normalScale:new THREE.Vector2(.5,.5),emissive:0x24201b,emissiveIntensity:.3,vertexColors:true,transparent:true,opacity:0,depthWrite:false,alphaTest:.008});
   const drips=new THREE.Mesh(geometry,material);drips.name='colature-qui-ti-hanno-legato';drips.renderOrder=3;group.add(drips);
   const fireAnchors=[],firePhases=[],fireShapes=[],fireOnsets=[];
-  const hot=(zz,y,w,h,onset)=>{fireAnchors.push(x+.06,y,zz);fireShapes.push(w,h);firePhases.push(firePhases.length*2.39996);fireOnsets.push(onset);};
-  for(let i=0;i<6;i++)hot(wallNear-.8-i*(span-1.6)/5,2.52+(i%3)*.10,.10+(i%2)*.035,.13+(i%3)*.025,.35+(i%3)*.12);
-  for(let i=0;i<9;i++)hot(wallNear-.45-i*(span-.9)/8,2.87+(i%2)*.045,.07+(i%3)*.025,.025+(i%2)*.012,.12+(i%3)*.1);
-  for(const panel of panels)hot(panel.cz-.3,.035,.15,.035,4.0);
+  const hot=(zz,y,w,h,onset,outset=.06)=>{fireAnchors.push(x+outset,y,zz);fireShapes.push(w,h);firePhases.push(firePhases.length*2.39996);fireOnsets.push(onset);};
+  // Isolated burns and uneven pairs sit on opaque folds of the three atlas
+  // spans. Unequal gaps, heights and arrival times avoid a row of candles.
+  for(const [along,y,w,h,onset] of [
+    [.10,2.77,.125,.13,.85],[.145,2.14,.09,.18,2.2],
+    [.405,2.59,.105,.155,1.35],[.43,1.83,.135,.14,2.85],
+    [.735,2.36,.095,.175,1.85],[.91,2.68,.115,.16,1.1],
+    [.066,2.86,.05,.024,.32],[.128,2.42,.09,.033,1.55],
+    [.29,2.74,.07,.042,.97],[.397,2.67,.10,.026,1.14],
+    [.414,2.89,.06,.035,.43],[.571,2.65,.08,.028,1.16],
+    [.753,1.96,.11,.041,2.9],[.78,2.54,.055,.022,1.58],
+    [.918,2.82,.095,.037,.66]
+  ])hot(wallNear-along*span,y,w,h,onset);
+  hot(panels[0].cz+.28,.035,.15,.025,4.0,.25);
+  hot(panels[1].cz-1.22,.035,.10,.04,4.28,.46);
+  hot(panels[2].cz+.70,.035,.18,.03,4.12,.31);
   const fire=createFireTongues({anchors:fireAnchors,phases:firePhases,shapes:fireShapes,onsets:fireOnsets,reduced,heightScale:1,burstHeight:.035,sway:.018,hideWhenDark:false,name:'braci-parete-obitorio'});
   fire.flames.renderOrder=4;group.add(fire.flames);fire.setBrightness(0);fire.setAge(0);
   const setAmount=time=>{
