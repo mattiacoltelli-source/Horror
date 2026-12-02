@@ -54,5 +54,24 @@ async function load(file,extra={}){const context=vm.createContext({console,...ex
  const info={autoReset:true,render:{calls:0,triangles:0},memory:{geometries:4,textures:5},programs:[],update(count,mode,instances){assert.equal(this,info);this.render.calls++;this.render.triangles+=count*instances;}};
  const renderer={info,domElement:{width:288,height:640},getSize(v){return v.set(360,800);},getPixelRatio:()=>.8,compile(){assert.equal(this,renderer);return 17;},compileAsync(){assert.equal(this,renderer);return promise;}};
  const oldUpdate=info.update,oldCompile=renderer.compile,oldAsync=renderer.compileAsync,inst=createInstruments({renderer,core,now:()=>time});inst.arm();info.update(4,0,2);info.render.calls=info.render.triangles=0;info.update(5,0,1);inst.complete(20,st);assert.equal(core.graphics.calls,2);assert.equal(core.graphics.triangles,13);assert.equal(core.graphics.pixelRatio,.8);assert.equal(info.autoReset,true);assert.equal(info.update,oldUpdate);assert.equal(renderer.compile(),17);assert.equal(renderer.compileAsync(),promise);await promise;inst.dispose();assert.equal(renderer.compile,oldCompile);assert.equal(renderer.compileAsync,oldAsync);assert.equal(info.update,oldUpdate);
+ // Execute the actual menu bootstrap, substituting only its asynchronous import.
+ // This verifies opt-in, cancellation races and failure recovery without WebGL.
+ const main=fs.readFileSync(path.join(root,'js/main.js'),'utf8'),menuSource=main.slice(main.indexOf('// Diagnostics are lazy:'));
+ assert.ok(menuSource.includes("import('./perf/monitor.js')"));
+ const boot=new Function('q','$','window','location','history','URL','started','entering','ended','renderer','THREE','loadMonitor',menuSource.replace("import('./perf/monitor.js')",'loadMonitor()'));
+ function menu(query='',playing=false){
+  const q=new URLSearchParams(query),location={href:'https://example.test/Horror/?'+q+'#same'},writes=[],button={attributes:{},setAttribute(k,v){this.attributes[k]=v;},addEventListener(k,fn){this[k]=fn;}},help={},window={};let resolve,reject,loads=0,made=0,released=0;
+  const pending=new Promise((yes,no)=>{resolve=yes;reject=no;}),module={createHorrorPerformanceMonitor(){made++;return{dispose(){released++;}};}};
+  boot(q,id=>id==='perf-toggle'?button:help,window,location,{state:{preserved:true},replaceState(state,title,url){writes.push([state,url]);location.href=url;}},URL,playing,false,false,{}, {DefaultLoadingManager:{}},()=>{loads++;return pending;});
+  return{q,location,writes,button,help,window,resolve:()=>resolve(module),reject:()=>reject(Error('test unavailable')),get loads(){return loads;},get made(){return made;},get released(){return released;}};
+ }
+ const settle=()=>new Promise(resolve=>setImmediate(resolve));
+ let h=menu('per=yana&door=red&start=obitorio');assert.equal(h.loads,0);assert.equal(h.button.attributes['aria-pressed'],'false');assert.equal(h.writes.length,0);
+ h.button.click();h.button.click();h.resolve();await settle();assert.equal(h.made,0,'cancel while import is pending');assert.equal(h.window.__horrorPerf,undefined);
+ h.button.click();await settle();assert.equal(h.made,1);assert.equal(h.q.get('perf'),'1');assert.equal(new URL(h.location.href).hash,'#same');assert.equal(h.q.get('start'),'obitorio');assert.equal(h.q.get('per'),'yana');assert.equal(h.writes[0][0].preserved,true);
+ h.button.click();assert.equal(h.released,1);assert.equal(h.q.has('perf'),false);assert.equal(h.window.__horrorPerf,undefined);
+ h=menu('perf=1');h.resolve();await settle();assert.equal(h.made,1,'URL activation remains supported');assert.equal(h.button.attributes['aria-pressed'],'true');assert.equal(h.writes.length,0);
+ h=menu();h.button.click();h.reject();await settle();assert.equal(h.made,0);assert.equal(h.q.has('perf'),false);assert.equal(h.button.attributes['aria-pressed'],'false');assert.match(h.help.textContent,/riprovare/);
+ h=menu('',true);h.button.click();assert.equal(h.loads,0,'menu control cannot modify a running game');
  console.log('Horror Perf PASS: thresholds, histogram/1% low, overlap, episode grouping, lifecycle, transitions, evidence, caps, profiles/privacy, renderer hook semantics and disposal.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

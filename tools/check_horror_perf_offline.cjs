@@ -24,7 +24,8 @@ const base=process.env.HPM_BASE_URL||'http://127.0.0.1:8242/',out=process.env.HP
   const diagnostic=await page.evaluate(()=>{const report=__horrorPerf.report();return{schema:report.schema,frames:report.gameplay.frames+report.transitions.frames,reducedMotion:report.device.reducedMotion,room:__g.story.current(),overlay:!!document.getElementById('horror-performance-monitor')};});
   assert.equal(diagnostic.schema,1);assert.ok(diagnostic.frames>0);assert.equal(diagnostic.reducedMotion,true);assert.equal(diagnostic.room,'morgue');assert.equal(diagnostic.overlay,true);
   // Cached source is inert when perf=1 is absent, including an offline launch.
-  await page.goto(base+'?debug=1&per=yana&start=obitorio',{waitUntil:'networkidle',timeout:120000});await page.waitForFunction(()=>window.__g,null,{timeout:180000});assert.equal(await page.evaluate(()=>window.__horrorPerf===undefined&&!document.getElementById('horror-performance-monitor')),true);assert.deepEqual(errors,[]);
-  const result={result:'PASS',offline:true,cache,diagnostic,normalOfflineInactive:true,errors,environment:'Desktop Chromium + SwiftShader; PWA functionality, not Android performance'};fs.writeFileSync(out,JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));
+  await page.goto(base+'?debug=1&per=yana&start=obitorio',{waitUntil:'networkidle',timeout:120000});await page.waitForFunction(()=>window.__g,null,{timeout:180000});assert.equal(await page.evaluate(()=>window.__horrorPerf===undefined&&!document.getElementById('horror-performance-monitor')),true);
+  await page.locator('#perf-toggle').click();await play();assert.equal(await page.locator('#perf-toggle').getAttribute('aria-pressed'),'true');assert.deepEqual(errors,[]);
+  const result={result:'PASS',offline:true,cache,diagnostic,normalOfflineInactive:true,offlineMenuActivation:true,errors,environment:'Desktop Chromium + SwiftShader; PWA functionality, not Android performance'};fs.writeFileSync(out,JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

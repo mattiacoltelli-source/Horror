@@ -26,6 +26,10 @@ assert.deepEqual([...new Set([...changed, ...untracked].filter(protectedFile))],
 // Three loader sentences may change; every other HTML byte, including scripts,
 // layout, styles and personalized profile structure, must stay identical.
 const normalizeLoader = source => {
+  // Explicit later request: a menu performance toggle, and persistence of that
+  // opt-in through the existing identity redirects. The room-picker guard below
+  // already bounds the new button/help to the initial menu.
+  source = source.replace(/  var perfQuerySuffix = [^\n]*\n/, '').replaceAll(' + perfQuerySuffix()', '');
   source = source.replace('    <p class="credits">cane: Grimhound Rig, DM-913 (CC-BY 4.0)</p>\n', '');
   source = source.replace(/    <div id="room-picker"[\s\S]*?\n    <\/div>\n/, '    <!-- shared room picker -->\n');
   source = source.replace(/    <button id="ckpt"[^\n]*\n    <div id="cmenu"[^\n]*\n/, '    <!-- shared room picker -->\n');

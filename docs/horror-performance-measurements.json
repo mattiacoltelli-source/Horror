@@ -128,9 +128,10 @@
       "check_narrative_pacing.cjs",
       "check_narration.cjs",
       "check_scene_preparation.cjs",
-      "check_narrative_scope.cjs --pwa"
+      "check_narrative_scope.cjs --pwa",
+      "check_horror_perf_menu_browser.cjs"
     ],
-    "passedCount": 16,
+    "passedCount": 17,
     "failed": [
       {
         "check": "check_atmosphere.cjs",
@@ -143,12 +144,131 @@
     "failureCount": 1
   },
   "pwa": {
-    "shellVersion": "1d51a13f50",
-    "unchangedAssetVersion": "31f3327d48"
+    "shellVersion": "7181525a46",
+    "unchangedAssetVersion": "31f3327d48",
+    "initialValidationShellVersion": "1d51a13f50"
   },
   "stillRequired": [
     "Physical Android device validation and A/B overhead comparison",
     "Android PWA install/update/offline and native clipboard/share/download",
     "Long-session thermal, compositor, total heap and lifecycle behavior"
-  ]
+  ],
+  "menuFollowUp": {
+    "dateUTC": "2026-12-02",
+    "parentCommit": "44f059a9f7e0002b94fa17d63e482385831ba4de",
+    "scope": "Initial menu button and preservation of explicit performance opt-in through identity redirects. The five performance measurement modules are unchanged.",
+    "automatedChecksPassed": [
+      "check_horror_perf.cjs (including actual bootstrap async cancellation/error handling)",
+      "check_horror_perf_scope.cjs",
+      "check_horror_perf_browser.cjs",
+      "check_horror_perf_menu_browser.cjs",
+      "check_horror_perf_offline.cjs",
+      "check_start_rooms.cjs",
+      "check_render_quality.cjs",
+      "check_narrative_state.cjs",
+      "check_narrative_scope.cjs --pwa"
+    ],
+    "newFailures": [],
+    "gameplayBrowser": {
+      "result": "PASS",
+      "checks": [
+        "disabled during normal play: no import, DOM, API or diagnostic storage",
+        "menu toggle without reload, preserved selection/parameters, OFF cleanup and rapid cancellation",
+        "URL, overlapping real melt/fire, artificial stall and renderer samples",
+        "360 px, minimization, UI exclusions and clipboard fallback/privacy",
+        "JSON download",
+        "Web Share path and fallback",
+        "pause, visibility and freeze/resume",
+        "post-game panel without narrative text collection",
+        "checkpoint, saved diagnostic session and restart",
+        "all built-in profiles / alias and custom profile menu",
+        "name form, stored-name redirect and change-name retain explicit opt-in"
+      ],
+      "pageErrors": 0,
+      "httpErrors": 0,
+      "environment": "Desktop Chromium + SwiftShader, 360 px. Functional tests only; these FPS are NOT Android measurements."
+    },
+    "menuAndIdentity": {
+      "result": "PASS",
+      "layouts": [
+        {
+          "per": "mati",
+          "width": 360,
+          "height": 800
+        },
+        {
+          "per": "mati",
+          "width": 360,
+          "height": 640
+        },
+        {
+          "per": "mati",
+          "width": 360,
+          "height": 560
+        },
+        {
+          "per": "yana",
+          "width": 360,
+          "height": 800
+        },
+        {
+          "per": "yana",
+          "width": 360,
+          "height": 640
+        },
+        {
+          "per": "yana",
+          "width": 360,
+          "height": 560
+        }
+      ],
+      "identity": "form, stored-name redirect, button OFF/ON followed by change-name",
+      "errors": [],
+      "environment": "Desktop Chromium functional layout tests, not Android performance"
+    },
+    "offline": {
+      "result": "PASS",
+      "offline": true,
+      "cache": {
+        "names": [
+          "ng-shell-7181525a46",
+          "ng-assets-31f3327d48"
+        ],
+        "modules": [
+          {
+            "id": "catalog",
+            "cached": true
+          },
+          {
+            "id": "core",
+            "cached": true
+          },
+          {
+            "id": "instruments",
+            "cached": true
+          },
+          {
+            "id": "monitor",
+            "cached": true
+          },
+          {
+            "id": "ui",
+            "cached": true
+          }
+        ],
+        "assets": 204
+      },
+      "diagnostic": {
+        "schema": 1,
+        "frames": 21,
+        "reducedMotion": true,
+        "room": "morgue",
+        "overlay": true
+      },
+      "normalOfflineInactive": true,
+      "offlineMenuActivation": true,
+      "errors": [],
+      "environment": "Desktop Chromium + SwiftShader; PWA functionality, not Android performance"
+    }
+  }
 }

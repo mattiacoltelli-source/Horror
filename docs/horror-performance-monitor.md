@@ -4,7 +4,11 @@ Diagnostica locale e facoltativa degli scatti, costruita sulla produzione `0cf63
 
 ## Attivazione e uso
 
-Aggiungere `?perf=1`, oppure `&perf=1` a un URL che contiene già parametri. Esempi:
+Nella schermata iniziale premere **registra prestazioni · OFF** sotto la scelta dell'ambiente: diventa **ON**. Poi entrare nel gioco. Il comando non ricarica la pagina, mantiene l'ambiente scelto e tutti gli altri parametri del link. Prima di iniziare si può premere di nuovo per spegnerlo: gli hook e l'overlay vengono rimossi. Le attivazioni/disattivazioni rapide durante il caricamento del modulo non creano monitor duplicati.
+
+Al termine aprire **Report → Esporta JSON** e allegare il file a ChatGPT per l'analisi. Se il gioco è stato chiuso, tornare al menu, attivare il monitor, aprire **Report → Ultima salvata → Esporta JSON**. Non serve iniziare una nuova partita. Si registrano soltanto misure delle prestazioni: nessun video o audio e nessun invio automatico.
+
+Resta disponibile l'attivazione tramite `?perf=1`, oppure `&perf=1` a un URL che contiene già parametri. Esempi:
 
 - Partita completa: `/?perf=1`.
 - Matilde: `/?per=mati&perf=1`.
@@ -24,7 +28,7 @@ La consultazione e l'esportazione sono escluse dalle statistiche di fluidità. *
 
 ## Architettura e invarianti
 
-Il file `js/main.js` originale è preservato integralmente. Un blocco finale di 14 righe importa dinamicamente `js/perf/monitor.js` soltanto quando il parametro vale esattamente `1`. La singola funzione `read(out)` passa riferimenti agli stati esistenti, senza fornire personalizzazione, testi o scelte.
+Il file `js/main.js` originale è preservato integralmente. Un blocco finale gestisce l'interruttore del menu e importa dinamicamente `js/perf/monitor.js` soltanto su attivazione esplicita, tramite pulsante o parametro esattamente pari a `1`. L'interruttore aggiorna solo `perf` nell'URL con `history.replaceState`, senza navigare; in OFF resta soltanto il suo listener. La singola funzione `read(out)` passa riferimenti agli stati esistenti, senza fornire personalizzazione, testi o scelte. I redirect della schermata del nome conservano l'eventuale `perf=1`.
 
 | File | Responsabilità |
 | --- | --- |
@@ -142,12 +146,13 @@ Con Chromium e Playwright già disponibili nell'ambiente di sviluppo, avviare un
 python3 -m http.server 8242 --bind 0.0.0.0
 # In un altro terminale:
 HPM_BASE_URL=http://127.0.0.1:8242/ node tools/check_horror_perf_browser.cjs
+HPM_BASE_URL=http://127.0.0.1:8242/ node tools/check_horror_perf_menu_browser.cjs
 HPM_BASE_URL=http://127.0.0.1:8242/ node tools/check_horror_perf_offline.cjs
 ```
 
 I test introducono uno stallo artificiale di 145 ms **soltanto nel codice Playwright**, durante i veri effetti colatura/fiamme. Il modulo distribuito non espone alcun comando di rallentamento.
 
-Superati: soglie e percentili, overflow non falsificato, raggruppamento/associazioni sovrapposte, adattatore dei 28 ID, esclusioni, limiti dei buffer, JSON, privacy di tutti i profili, semantica/ripristino degli hook; Playwright con partite normali senza monitor, URL, effetti reali, stall di test, renderer, layout 360 px, minimizzazione, copia/download/share e fallback, visibilità/freeze/pausa, checkpoint, riavvio, ultima sessione, pannello dopo il finale e matrice delle personalizzazioni. La prova PWA verifica precache dei cinque moduli, ingresso offline personalizzato con movimento ridotto e assenza del monitor nel successivo avvio offline normale.
+Superati: soglie e percentili, overflow non falsificato, raggruppamento/associazioni sovrapposte, adattatore dei 28 ID, esclusioni, limiti dei buffer, JSON, privacy di tutti i profili, semantica/ripristino degli hook; Playwright con partite normali senza monitor, URL, effetti reali, stall di test, renderer, layout 360 px, minimizzazione, copia/download/share e fallback, visibilità/freeze/pausa, checkpoint, riavvio, ultima sessione, pannello dopo il finale e matrice delle personalizzazioni. Le verifiche del comando del menu coprono opt-in, cancellazione rapida di import pendenti, errori di caricamento, rimozione degli hook, conservazione di ambiente/parametri e passaggio nel modulo del nome. La prova PWA verifica precache dei cinque moduli, ingresso offline personalizzato con movimento ridotto, assenza del monitor nel successivo avvio offline normale e attivazione offline dal pulsante.
 
 Le verifiche esistenti di qualità dinamica, preparazione/ingresso, menu ambienti, checkpoint, finali A/B/alternativo e relativo epilogo vengono eseguite senza modificarle. Il controllo di ambito confronta inoltre l'intero codice originale con la produzione di partenza.
 

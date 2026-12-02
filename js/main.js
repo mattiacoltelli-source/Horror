@@ -472,16 +472,40 @@ if (q.has('debug')) {
     tp(z, yaw = 0) { player.pos.set(0.1, 1.62, z); player.yaw = yaw; player.pitch = 0; } };
 }
 
-// Diagnostics are a separate lazy module: normal play installs no monitor,
-// observer, timer, renderer wrapper, DOM, or diagnostic storage access.
-if (q.get('perf') === '1') {
-  import('./perf/monitor.js').then(({ createHorrorPerformanceMonitor }) => {
-    window.__horrorPerf = createHorrorPerformanceMonitor({ renderer, manager: THREE.DefaultLoadingManager,
-      read(out) {
-        out.started=started;out.entering=entering;out.paused=paused;out.ended=ended;out.quality=QUAL;out.trimmed=!!globalThis.__lowQ&&QUAL!=='low';
-        out.story=story;out.player=player;out.glassEvent=glassEvent;out.drainPresence=drainPresence;out.hall=hall;out.sideFold=sideFold;
-        out.cellar=cellar;out.ward=ward;out.morgue=morgue;out.wh=wh;out.tower=tower;out.space=space;out.combat=combat;out.scare=scare;out.dawn=dawn;
-      }
+// Diagnostics are lazy: OFF installs only this menu listener, no monitor,
+// observer, timer, renderer wrapper, overlay, or diagnostic storage access.
+{
+  const button = $('perf-toggle'), help = $('perf-help');
+  let enabled = false, activation = 0;
+  function display(loading = false, error = false) {
+    if (button) { button.disabled = false; button.setAttribute('aria-pressed', String(enabled)); button.textContent = 'registra prestazioni · ' + (loading ? 'avvio…' : enabled ? 'ON' : 'OFF'); }
+    if (help) { help.hidden = !enabled && !error; help.textContent = error ? 'Registrazione non disponibile. Puoi riprovare.' : 'Al termine: Report → Esporta JSON. Puoi allegare il file a ChatGPT.'; }
+  }
+  function reflectURL() {
+    if (enabled) q.set('perf', '1'); else q.delete('perf');
+    try { const url = new URL(location.href); if (enabled) url.searchParams.set('perf', '1'); else url.searchParams.delete('perf'); history.replaceState(history.state, '', url.href); } catch (_) {}
+  }
+  function setEnabled(value, fromButton = false) {
+    if (started || entering || ended) return;
+    enabled = value; const request = ++activation;
+    if (fromButton) reflectURL();
+    if (!enabled) { window.__horrorPerf?.dispose(); delete window.__horrorPerf; display(); return; }
+    display(true);
+    import('./perf/monitor.js').then(({ createHorrorPerformanceMonitor }) => {
+      if (request !== activation || !enabled) return;
+      window.__horrorPerf = createHorrorPerformanceMonitor({ renderer, manager: THREE.DefaultLoadingManager,
+        read(out) {
+          out.started=started;out.entering=entering;out.paused=paused;out.ended=ended;out.quality=QUAL;out.trimmed=!!globalThis.__lowQ&&QUAL!=='low';
+          out.story=story;out.player=player;out.glassEvent=glassEvent;out.drainPresence=drainPresence;out.hall=hall;out.sideFold=sideFold;
+          out.cellar=cellar;out.ward=ward;out.morgue=morgue;out.wh=wh;out.tower=tower;out.space=space;out.combat=combat;out.scare=scare;out.dawn=dawn;
+        }
+      });
+      display();
+    }).catch(() => {
+      if (request !== activation) return;
+      enabled = false; reflectURL(); display(false, true);
     });
-  }).catch(error => console.warn('Horror Performance Monitor unavailable', error));
+  }
+  button?.addEventListener('click', () => setEnabled(!enabled, true));
+  if (q.get('perf') === '1') setEnabled(true); else display();
 }
