@@ -21,7 +21,7 @@ export function createMorgue({ scene, mats, player, camera, audio, lights, insta
   M.group.visible = false; scene.add(M.group);
   const { z0, w, l, h } = MORGUE, zFar = z0 - l;
   M.seep = new URLSearchParams(location.search).get('colature') === '0' ? null : createMorgueSeep({group:M.group,z:z0-6.6,wallNear:z0-.16,wallFar:zFar+.16,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
-  M.prepare = () => M.seep?.ready;
+  M.prepare = () => Promise.all([M.seep?.ready, M.lampReady]);
   const room = buildRoom(mats, { z0, w, l, h, wall: 'stone', floor: 'mfloor', ceil: 'stone', ceilingShade:.15, dark: 0.5, seed: 57, door: { w: 2, h: 2.6 } });   // vano d'ingresso aperto (si arriva dal reparto senza dissolvenza)
   M.group.add(room.group); patchDecals(M.group, [{ img: 'assets/tex/pt_plaster.webp', p: [-4.21, 2.0, z0 - 12.3], wall: '+x', w: 2.0, h: 1.4 }, { img: 'assets/tex/pt_stain.webp', p: [4.21, 2.0, z0 - 11.8], wall: '-x', w: 1.9, h: 1.4, rot: 0.03 }]);   // pareti verdi sopra le piastrelle: intonaco caduto e macchie
  burnDecals(M.group, [{ k: 'wall', p: [-4.21, 1.1, z0 - 2.2], wall: '+x', w: 2.4, h: 2.0, a: 0.32 }, { k: 'wall', p: [4.21, 1.0, z0 - 0.9], wall: '-x', w: 1.6, h: 1.8, a: 0.28, flip: true }]);   // poche bruciature vicino all'ingresso (il fuoco e' partito piu' lontano)
@@ -59,7 +59,22 @@ export function createMorgue({ scene, mats, player, camera, audio, lights, insta
   ['mg_tool1', 'mg_tool3', 'mg_tool4'].forEach((n, i) => load(`assets/models/${n}.glb`).then((o) => { if (!o) return; const b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()); o.position.sub(new THREE.Vector3(c.x, b.min.y, c.z)); const g = new THREE.Group(); g.name = 'utensile-tavolo-' + n; g.add(o); const [tx, tz, ry] = toolSpots[i]; g.position.set(tx, 0.92, tz); g.rotation.y = ry; tbl.add(g); if (i === 1) M.tool = g; else { const size=b.getSize(new THREE.Vector3()); addContactShadow(tbl,{x:tx,y:.92,z:tz,w:Math.max(.025,size.x*.8),d:Math.max(.025,size.z*.8),angle:ry,strength:.22}); } }));
   // lampada sospesa sopra la sedia
   const lampPos = [[0, 2.8, chairZ]];   // una sola lampada, sopra la sedia: gli angoli restano bui
-  load('assets/models/hlamp.glb').then((o) => { if (!o) return; for (const [x, , z] of lampPos) { const c = o.clone(true); c.position.set(x, h, z); M.group.add(c); } });
+  M.lampReady = load('assets/models/hlamp.glb').then((o) => {
+    if (!o) return;
+    // The mobile loader makes imported glass alpha-transparent. Seal this
+    // diffuser so opaque scenery and late transparent effects are occluded.
+    // Clone only its glass material so other uses of the same model stay intact.
+    o.traverse((mesh) => { if (!mesh.isMesh) return;
+      const opaque = (material) => {
+        if (material.name !== 'hanging_industrial_lamp_glass') return material;
+        const copy = material.clone(); copy.transmission = 0; copy.transparent = false;
+        copy.opacity = 1; copy.depthWrite = copy.depthTest = true; copy.roughness = Math.max(.65, copy.roughness);
+        copy.needsUpdate = true; return copy;
+      };
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(opaque) : opaque(mesh.material);
+    });
+    for (const [x, , z] of lampPos) { const c = o.clone(true); c.name = 'lampada-obitorio'; c.position.set(x, h, z); M.group.add(c); }
+  });
   addAtmosphere(M.group, { xl: -w / 2, xr: w / 2, z0, z1: zFar, h, seed: 11, lamps: lampPos, shaft: 0xcfe8dc, shaftOpacity: 0.09, stains: 6, puddles: 4, wallInset: 0.3, stainColor: 0x070a06 });
   M.puddles = M.group.children.filter((c) => c.userData.wetPatch);   // la regia della lampada controlla anche le zone umide
   M.cones = M.group.children.filter((c) => c.isMesh && c.geometry.type === 'CylinderGeometry' && c.material.isShaderMaterial);   // i fasci di luce sotto la lampada: spenti finche' non entri dal reparto
