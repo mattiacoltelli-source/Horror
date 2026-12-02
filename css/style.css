@@ -151,10 +151,22 @@ html,body{overscroll-behavior:none}
 #cmenu button+button{border-top:1px solid #262b26}
 #intro.asking .room-picker{display:none}
 /* diagnostica prestazioni: solo comando del menu iniziale */
-#intro #perf-toggle{display:block;margin:0 auto;font-size:11px;letter-spacing:.08em;text-decoration-thickness:1px;text-underline-offset:4px;min-height:44px;padding:8px 6px}
+#intro:not(.asking){box-sizing:border-box;padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
+#intro #perf-settings{position:absolute;z-index:3;left:50%;bottom:max(10px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(260px,calc(100% - 32px));padding-top:6px;border-top:1px solid rgba(133,145,132,.14);display:flex;flex-direction:column;align-items:center}
+#intro.asking #perf-settings{display:none}
+#intro #perf-toggle{display:inline-flex;align-items:center;gap:12px;margin:0;border:0;background:none;color:#7f887d;font-size:10px;letter-spacing:.04em;text-decoration:none;min-height:44px;padding:8px 4px}
+#intro #perf-toggle::after{content:'';flex-shrink:0;width:28px;height:14px;border-radius:10px;background:radial-gradient(circle at 6px 50%,#92998e 0 3px,transparent 3.5px),#1e251e;box-shadow:inset 0 0 0 1px #394337}
 #intro #perf-toggle[aria-pressed="true"]{color:#d5b77c}
+#intro #perf-toggle[aria-pressed="true"]::after{background:radial-gradient(circle at 22px 50%,#d5b77c 0 3px,transparent 3.5px),#343326}
 #intro #perf-toggle:focus-visible{outline:1px solid #9fb4a2;outline-offset:1px}
-#intro #perf-help{margin:0 auto 6px;font-size:10px;line-height:1.55;letter-spacing:.03em;color:#9da69b;max-width:290px}
+#intro #perf-help{margin:0 auto 2px;font-size:9px;line-height:1.5;letter-spacing:.02em;color:#929b8e;max-width:252px}
+@media(max-height:620px){
+  #intro:not(.asking){padding-bottom:calc(80px + env(safe-area-inset-bottom,0px))}
+  #intro:not(.asking) .intro-inner{padding-top:8px;padding-bottom:8px}
+  #intro:not(.asking) #loadmsg{min-height:1.2em;margin-top:8px}
+  #intro #perf-settings{bottom:max(4px,env(safe-area-inset-bottom,0px))}
+}
+/* fine diagnostica prestazioni */
 
 /* schermata 'come ti chiami?' (link con ?chiedi=1) */
 #ask{margin:0 0 8px}

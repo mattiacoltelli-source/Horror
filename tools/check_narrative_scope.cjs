@@ -30,6 +30,7 @@ const normalizeLoader = source => {
   // opt-in through the existing identity redirects. The room-picker guard below
   // already bounds the new button/help to the initial menu.
   source = source.replace(/  var perfQuerySuffix = [^\n]*\n/, '').replaceAll(' + perfQuerySuffix()', '');
+  source = source.replace(/  <div id="perf-settings"[^\n]*\n[\s\S]*?\n  <\/div>\n/, ''); // explicitly requested separate settings footer
   source = source.replace('    <p class="credits">cane: Grimhound Rig, DM-913 (CC-BY 4.0)</p>\n', '');
   source = source.replace(/    <div id="room-picker"[\s\S]*?\n    <\/div>\n/, '    <!-- shared room picker -->\n');
   source = source.replace(/    <button id="ckpt"[^\n]*\n    <div id="cmenu"[^\n]*\n/, '    <!-- shared room picker -->\n');
