@@ -36,7 +36,7 @@ export function createCosmicSkyPlates(map,{lowQuality=false}={}){
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colours,3));
   geometry.setIndex(indices);geometry.computeBoundingSphere();
-  const material=new THREE.MeshBasicMaterial({map,vertexColors:true,transparent:true,opacity:1,alphaTest:.003,depthWrite:false,depthTest:false,fog:false,toneMapped:false});
+  const material=new THREE.MeshBasicMaterial({map,vertexColors:true,transparent:true,opacity:1,alphaTest:.003,depthWrite:false,depthTest:true,fog:false,toneMapped:false});
   const mesh=new THREE.Mesh(geometry,material);mesh.name='cosmo-pianeti-nebulose';mesh.renderOrder=-9;
   mesh.userData.celestial={planets:4,nebulae:lowQuality?3:6,atlasWidth:1024,atlasHeight:512,static:true};
   return mesh;

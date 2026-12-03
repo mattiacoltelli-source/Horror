@@ -23,6 +23,29 @@ const evidence=process.env.COSMIC_EVIDENCE||'/tmp/horror-cosmic-evidence';fs.mkd
     const cosmicRequests=()=>requests.filter(u=>/cosmic_(ground|galaxy|lava)\.webp/.test(u));
     assert.equal(cosmicRequests().length,3);const preparedRequests=cosmicRequests().length;
     await page.waitForFunction(()=>getComputedStyle(document.getElementById('fade')).opacity==='0',null,{timeout:15000});
+    // Both planets were visible through the real tunnel masonry. Check the
+    // centre of each obstructed view, with a negative control that restores
+    // the old broken depth flag only inside this synchronous test operation.
+    const skyOcclusion=[];
+    for(const [name,az,el]of [['blue',-24,34],['gas',39,26]]){
+      await page.evaluate(({az,el})=>{const g=__g;g.player.pos.set(-.65,1.62,-4.5);g.player.yaw=-Math.PI/2-az*Math.PI/180;g.player.pitch=el*Math.PI/180;g.sim(.05);},{az,el});
+      const sample=await page.evaluate(()=>{
+        const g=__g,mesh=g.sideFold.landscape.group.getObjectByName('cosmo-pianeti-nebulose'),renderer=g.renderer,gl=renderer.getContext(),w=renderer.domElement.width,h=renderer.domElement.height,depth=mesh.material.depthTest;
+        const target=renderer.getRenderTarget();renderer.setRenderTarget(null);g.scene.updateMatrixWorld(true);
+        const draw=()=>{renderer.render(g.scene,g.camera);const pixels=new Uint8Array(w*h*4);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);return pixels;};
+        let hidden,normal,broken;
+        try{mesh.visible=false;hidden=draw();mesh.visible=true;normal=draw();mesh.material.depthTest=false;broken=draw();}
+        finally{mesh.visible=true;mesh.material.depthTest=depth;renderer.setRenderTarget(target);}
+        let changed=0,negativeControl=0,light=0,count=0;
+        for(let y=Math.floor(h*.44);y<h*.56;y++)for(let x=Math.floor(w*.42);x<w*.58;x++){
+          const i=(y*w+x)*4,d=(a,b)=>Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2]);
+          changed+=d(normal,hidden)>3;negativeControl+=d(broken,hidden)>3;light+=hidden[i]+hidden[i+1]+hidden[i+2];count++;
+        }
+        return{depthTest:depth,changed,negativeControl,wallMean:light/(count*3),pixels:count};
+      });
+      assert.equal(sample.depthTest,true);assert.equal(sample.changed,0,'opaque tunnel masonry fully hides '+name);assert.ok(sample.negativeControl>100,'the fixture detects the former '+name+' leak');assert.ok(sample.wallMean>10,'the tested area contains illuminated masonry');skyOcclusion.push({name,...sample});
+      await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));await page.screenshot({path:path.join(evidence,'00-occlusion-'+name+'.png')});
+    }
     await page.evaluate(()=>{const g=__g;g.player.pos.set(-.8,1.62,-2.8);g.player.yaw=-.94;g.player.pitch=-.13;g.sim(.05);});
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     await page.screenshot({path:path.join(evidence,'00-ingresso-esterno.png'),timeout:90000});
@@ -150,7 +173,7 @@ const evidence=process.env.COSMIC_EVIDENCE||'/tmp/horror-cosmic-evidence';fs.mkd
     assert.ok(Math.abs(wall[0]-1.08)<1e-8&&Math.abs(wall[1]+2.5)<1e-8,'solid wall beside the opening remains solid');
     assert.equal(cosmicRequests().length,preparedRequests,'no cosmic asset loading during traversal/effects');
     assert.deepEqual(errors,[]);assert.deepEqual(bad,[]);
-    const result={result:'PASS',base,loaded,view,before,entered,tongues,skyDetail,back,eventStart,dark,hidden,returned,clearance,errors,bad,
+    const result={result:'PASS',base,loaded,skyOcclusion,view,before,entered,tongues,skyDetail,back,eventStart,dark,hidden,returned,clearance,errors,bad,
       checks:['visible before entry','assets preloaded','same touch controls','two simultaneous pointers','two-three steps','stop','look','back out','original flicker/blackout/return','no runtime asset fetches','no JS errors'],
       performance:'software Chromium; real Android FPS not measured'};
     fs.writeFileSync(path.join(evidence,'results.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));
