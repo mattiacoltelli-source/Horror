@@ -167,9 +167,9 @@ const root=path.resolve(__dirname,'..');
   const renderer={initTexture(){uploads++;},async compileAsync(group,c,s){assert.equal(group,landscape.group);assert.equal(c,camera);assert.equal(s,scene);compiles++;}};
   await Promise.all([landscape.prepare(renderer,scene,camera),landscape.prepare(renderer,scene,camera)]);
   assert.equal(uploads,4);assert.equal(compiles,1);assert.equal(landscape.status.prepared,true);
-  // Guard movement/event timing/reset (including the hidden-tunnel guard);
+  // Guard legacy movement/reset outside the explicit gaze/voice timing hooks;
   // exploration look is controlled only by the player.
-  const side=fs.readFileSync(path.join(root,'js/events/side-fold.js'),'utf8').replace('sky(0); surface(0);','sky(0);').replace('sky(0.85); surface(.85);','sky(0.85);');
+  const side=require('./direction_baseline.cjs').side(fs.readFileSync(path.join(root,'js/events/side-fold.js'),'utf8')).replace('sky(0); surface(0);','sky(0);').replace('sky(0.85); surface(.85);','sky(0.85);');
   const digest=s=>crypto.createHash('sha256').update(s).digest('hex');
   // The only allowed change in this block is removal of the old observation
   // caption. Its complete movement, lighting, timing and state machine remain

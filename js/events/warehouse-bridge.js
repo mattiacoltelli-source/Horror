@@ -4,9 +4,11 @@ import { partitionBridgeSurface,createAbyssBridgeGeometry } from '../world/abyss
 import { abyssMaterial } from '../world/abyss-material.js';
 
 const smooth=v=>{const u=Math.max(0,Math.min(1,v));return u*u*u*(10+u*(-15+6*u));};
-export function createWarehouseBridge({group,room,mats,player,audio,renderer,scene,camera,z0,width,reduced=false,narrationBusy=()=>false}){
+export function createWarehouseBridge({group,room,mats,player,audio,renderer,scene,camera,z0,width,reduced=false,narrationBusy=()=>false,gaze}){
   const config={start:z0-8.5,end:z0-15.5,halfWidth:1.05,depth:8},radius=.32,limit=config.halfWidth-radius;
   const B={state:'idle',time:0,roomTime:0,left:0,right:0,done:false,config};
+  const focus=new THREE.Vector3(-1.6,.15,z0-10),look=gaze?.probe({target:focus,maxDistance:18,radius:.4,occluders:[room.group]});
+  const gazeGate=B.gazeGate=look?gaze.gate({probe:look,maxWait:1.8,cue:()=>audio.squeak?.(.5,focus)}):null;
   const surfaces=new Map(),props=[],seen=new WeakSet(),box=new THREE.Box3(),inverse=new THREE.Matrix4();
   const motion={value:reduced?1:0},wings={uAbyssLeft:{value:0},uAbyssRight:{value:0},uAbyssReduced:motion};
   const textures=new Set(),uploaded=new WeakMap();
@@ -96,6 +98,7 @@ export function createWarehouseBridge({group,room,mats,player,audio,renderer,sce
     stats:{get:()=>{let pitTriangles=0;pit.traverse(o=>{if(o.isMesh)pitTriangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);});return{surfaces:surfaces.size,props:props.length,vertices:[...surfaces.values()].reduce((n,s)=>n+s.restY.length,0),pitTriangles,stars:pit.getObjectByName('abisso-stelle').geometry.attributes.position.count};}},
   });
   B.reset=()=>{
+    gazeGate?.reset();
     release();B.state='idle';B.time=B.roomTime=B.left=B.right=0;B.done=false;scan();lastLeft=lastRight=-1;apply();
     previous=player.constrainMove??null;player.constrainMove=move;installed=true;
   };
@@ -107,7 +110,10 @@ export function createWarehouseBridge({group,room,mats,player,audio,renderer,sce
     const p=player.pos;
     if(B.state==='idle'){
       if(p.z<config.end-1){B.done=true;B.state='done';release();return;}
-      if(p.z<z0-6.2&&p.z>config.end-.1&&Math.abs(p.x)<limit-.12&&!B.preparing&&!narrationBusy()){
+      const eligible=p.z<z0-6.2&&p.z>config.end-.1&&Math.abs(p.x)<limit-.12;
+      const ready=!B.preparing&&!narrationBusy();
+      if(gazeGate?.state==='waiting'&&!eligible)gazeGate.reset();
+      if(eligible&&ready&&(!gazeGate||gazeGate.update(dt,true))){
         B.state='opening';B.time=0;audio.swell?.(reduced?6:4,.30);audio.squeak?.(1.8,new THREE.Vector3(-4,0,config.start-1));
       }
     }
@@ -125,6 +131,6 @@ export function createWarehouseBridge({group,room,mats,player,audio,renderer,sce
     apply();
     pit.userData.update(dt);
   };
-  B.prepare=async()=>{await pit.userData.ready;scan();while(preparing){await preparing;scan();}};
+  B.prepare=async()=>{await pit.userData.ready;scan();while(preparing){await preparing;scan();}look?.prepare();};
   B.scan=scan;B.group=pit;return B;
 }

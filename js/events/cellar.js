@@ -35,7 +35,7 @@ export const CELLAR = { z0: -200, w: 8, l: 24, h: 4.4 };
 const MIRROR = new THREE.Vector3(-3.98, 1.45, -210);
 const DIST = [7, 4.6, 2.6, 1.3, 0.7];
 
-export function createCellar({ scene, mats, player, camera, renderer, audio, lights, instab, say, hall, flags, story, flash, warm, space, actBtn, onSave }) {
+export function createCellar({ scene, mats, player, camera, renderer, audio, lights, instab, say, hall, flags, story, flash, warm, space, actBtn, onSave, gaze }) {
   const C = { group: new THREE.Group(), state: 'idle', step: -1, gaze: 0, away: 0, started: false, apDone: false };
   C.group.visible = false; scene.add(C.group);
   const room = buildRoom(mats, { z0: CELLAR.z0, w: CELLAR.w, l: CELLAR.l, h: CELLAR.h, wall: 'brick', floor: 'floorA', ceil: 'stone', pillarEvery: 5, dark: 0.85, seed: 23, exit: { w: 2, h: 2.5 }, sideDoors: [{ side: 1, z: CELLAR.z0 - 15.5, w: 2.0, h: 3.1, reflectionPanel: 'chapel' }, FILM_DOOR] });
@@ -78,6 +78,9 @@ export function createCellar({ scene, mats, player, camera, renderer, audio, lig
     }; }
   const frame = createMirrorFrame({ hx: mw / 2, hy: mh / 2 }); frame.position.copy(MIRROR); frame.position.x += 0.006; frame.rotation.y = Math.PI / 2; C.group.add(frame);   // cornice barocca di legno e oro consumato
 
+  // The frame surrounds the target aperture; its ornate, hollow mesh cannot
+  // cover its centre and must not cost a triangle query on every glance.
+  const mirrorLook=C.gazeProbe=gaze?.probe({target:MIRROR,maxDistance:6.5,radius:.2,occluders:[C.group],ignore:[frame]});
   // nello specchio: mai un modello visibile. Un'ombra scura che compare e scompare (vedo / non vedo) e impronte di sangue
   // che affiorano dall'interno del vetro. L'ombra usa la stessa sagoma nera della folla.
   const fig = hall.silhouette(0); fig.visible = false; C.group.add(fig); C.figReady = true;
@@ -195,6 +198,7 @@ export function createCellar({ scene, mats, player, camera, renderer, audio, lig
   C.enterPortal = () => {};   // compatibilita': non serve piu' un tasto
   const portalC = new THREE.Vector3(portal.x, 0, portal.z), fwdTmp = new THREE.Vector3();
   C.enter = () => {
+    mirrorLook?.reset();
     torch.reset(); chapel.stamped = false; C.gone = false; C.portalUsed = false; C.dive = null; portal.close(); portal.mat.uniforms.uUse.value = 0; C.portalNear = false; C.keypad.reset(); C.warmWard = false; C.exitStarted = false; if (exCap) exCap.visible = true; if (exL) { exL.rotation.y = 0; exR.rotation.y = 0; } C.group.position.z = 0; C.bounds[2] = CELLAR.z0 - CELLAR.l + 1.4; if (C.bx) { C.bounds[0] = C.bx[0]; C.bounds[1] = C.bx[1]; }
     C.group.visible = true; C.state = 'play'; C.step = -1; C.gaze = 0; C.away = 0; C.started = false; C.apDone = false; flags.mirror = false; C.glanced = false; cornerDone = false; cornerT = -1; corner.visible = false; runDone = false; runT = -1; runM.visible = false; C.near0 = false; C.gl = undefined; C.blood0 = false; C.since = 0; C.tt = 0; mdTarget[0] = mdTarget[1] = mdTarget[2] = 0; mdecals.forEach((m) => (m.material.opacity = 0)); fig.visible = false; shFar.material.uniforms.uA.value = 0; mist.material.opacity = 0; shNear.material.uniforms.uA.value = 0; fogMat.uniforms.uM.value = 0; fogMat.uniforms.uW.value = 0; fogMat.uniforms.uMask.value = blankTex; fogMat.uniforms.uTip.value.set(0, 0, 0); fogMat.uniforms.uR.value = 0.36; fogMat.uniforms.uB.value.set(0.47, 0.52); C.wr = null; C.wName = false; C.b1 = C.b2 = C.sw = C.sw2 = C.clean = false; C.farT = -1; C.farN = 0; far1.visible = false;
     player.box = C.bounds; player.pos.set(0.4, 1.62, CELLAR.z0 - 1.6); player.yaw = 0; player.pitch = 0; player.frozen = false;
@@ -228,7 +232,7 @@ export function createCellar({ scene, mats, player, camera, renderer, audio, lig
     // --- specchio ---
     d.set(MIRROR.x - P.x, 0, MIRROR.z - P.z); const dm = d.length(); d.normalize();
     fw.set(player.forward.x, 0, player.forward.z).normalize();
-    const dotv = fw.dot(d), looking = dotv > 0.82 && dm < 6.5, turnedAway = dotv < 0.6 || dm > 8;
+    const dotv = fw.dot(d), looking = dotv > 0.82 && dm < 6.5 && (!mirrorLook||mirrorLook.test(dt,true)), turnedAway = dotv < 0.6 || dm > 8;
     mirror.visible = dm < 11 && dotv > -0.2;                              // niente render se non serve
     C.tt = (C.tt || 0) + dt;
     // 1) PRIMA OCCHIATA, DI SBIECO E DA LONTANO: qualcosa si muove dietro di te nel riflesso, un'ombra, per un attimo
@@ -347,6 +351,7 @@ export function createCellar({ scene, mats, player, camera, renderer, audio, lig
     await ready;
     player.update(0, 0); camera.updateMatrixWorld(true); mirror.updateMatrixWorld(true);
     mirror.onBeforeRender(renderer, scene, camera);
+    mirrorLook?.prepare();
   };
   C.leave = () => { C.keypad.reset(); C.shrine.leave(); if (player.constrainMove === shrineMove) player.constrainMove = null; C.group.visible = false; mirror.visible = false; };
   // Read-only cue for the narrative track; the apparitions retain their clocks.

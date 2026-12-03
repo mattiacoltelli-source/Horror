@@ -19,13 +19,14 @@ fs.mkdirSync(out, { recursive: true });
     const interrupted = await page.evaluate(() => {
       const g = __g, el = document.getElementById('subtitle');
       g.say.reset(); g.say('nota interrotta: ricorda la porta.', 7000, 'note'); g.player.pos.z = -484.1; g.sim(.2, 1 / 60);
-      const quiet = { state: g.ward.bend.state, opacity: el.style.opacity };
-      g.sim(11.7, 1 / 60); const resumed = { state: g.ward.bend.state, text: el.textContent, opacity: el.style.opacity, remaining: g.say.noteUntil - performance.now() };
+      for(let i=0;i<120&&g.ward.bend.state==='idle';i++)g.sim(1/60,1/60);
+      const quiet = { state: g.ward.bend.state, opacity: el.style.opacity,remaining:g.say.noteUntil-performance.now() };
+      g.sim(11.7, 1 / 60);for(let i=0;i<80&&(el.textContent!=='nota interrotta: ricorda la porta.'||Number(el.style.opacity)!==1);i++)g.sim(.1,1/60); const resumed = { state: g.ward.bend.state, text: el.textContent, opacity: el.style.opacity, remaining: g.say.noteUntil - performance.now() };
       return { quiet, resumed };
     });
     assert.equal(interrupted.quiet.state, 'run'); assert.equal(Number(interrupted.quiet.opacity), 0);
     assert.equal(interrupted.resumed.state, 'done'); assert.equal(interrupted.resumed.text, 'nota interrotta: ricorda la porta.');
-    assert.equal(Number(interrupted.resumed.opacity), 1); assert.ok(interrupted.resumed.remaining > 5500, 'the bend preserves note reading time');
+    assert.equal(Number(interrupted.resumed.opacity), 1); assert.ok(interrupted.resumed.remaining > interrupted.quiet.remaining-500, 'the bend and its voice preserve the reading time remaining when the effect starts');
     const beforePause = await page.evaluate(() => {
       Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange'));
       __g.hold = false; return { text: document.getElementById('subtitle').textContent, remaining: __g.say.noteUntil - performance.now() };

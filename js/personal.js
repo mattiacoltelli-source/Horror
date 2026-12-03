@@ -55,6 +55,21 @@ export function whisperName() {
 // "girati" sussurrato nella sua lingua (solo se il telefono ha la voce)
 export function whisperTurn() { if (P && P.turn) speak(P.turn, P.lang, null); }
 export function stopWhispers() { try { window.speechSynthesis?.cancel(); } catch (_) {} }
+// Same device speech system as the personal whispers. Story voices never
+// enqueue behind another utterance or request a network-only voice.
+export function whisperLine(text, speaker) {
+  try {
+    const s=window.speechSynthesis;if(!s||s.speaking||s.pending)return null;
+    const voices=s.getVoices().filter(v=>v.localService&&/^it(?:-|$)/i.test(v.lang||''));
+    if(!voices.length)return null; // The complete subtitle remains available offline.
+    const u=new SpeechSynthesisUtterance(text);u.voice=voices[speaker==='sister'&&voices.length>1?1:0];u.lang=u.voice.lang;
+    u.volume=speaker==='sister'?.28:.34;u.rate=.94;u.pitch=speaker==='sister'?.9:.65;
+    let live=true;u.onend=u.onerror=()=>{live=false;};s.speak(u);
+    return {stop(){if(!live)return;live=false;try{s.cancel();}catch(_){}}};
+  }catch(_){return null;}
+}
+// Some browsers populate the local voice list asynchronously on first access.
+whisperLine.prepare=()=>{try{window.speechSynthesis?.getVoices();}catch(_){}};
 // Scheduled by the story's game clock, after the room's protected moments.
 const done = new Set();
 export function onRoom(name, schedule) {

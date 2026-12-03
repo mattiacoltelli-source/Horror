@@ -6,7 +6,7 @@ const o = P?.f === false || !P ? 'o' : 'a';
 const N = P?.name || 'paziente n. 17';
 const SIG = '— suor Agnese';
 export const ROOM_LINES = {
-  tunnel: ['registro notturno, 3 novembre.', 'nuovo ingresso: ' + N + '.', 'la strada la conosce già.', SIG],
+  tunnel: ['registro notturno, 3 novembre. cartella 17.', 'nuovo ingresso: ' + N + '.', 'la strada la conosce già.', SIG],
   hall: ['all’appello mancavano tutti.', 'continua a contarli, ogni notte.', SIG],
   cellar: ['lo specchio è nuovo.', 'riconosce ancora quella stanza.', 'non ricorda quando c’è stat' + o + '.', SIG],
   ward: ['incendio in casa, prima del ricovero.', 'era lì. sua sorella non è uscita.', SIG],
@@ -24,12 +24,19 @@ export const NOTE_TEXT = {
     P && noteHeading,
     'ricorda il fumo.',
     'della porta dice soltanto: «era già chiusa».',
+    'sulla pianta c’è il cortile. dalla finestra, no.',
     P?.nurse,
     SIG,
   ].filter(Boolean).join('\n'),
 };
 
 const address = P ? ', ' + P.name : '';
+export const COSMIC_DIALOGUE = {
+  portal: ['Non dovresti riuscire a vedere questo.'],
+  fracture: ['Non cercare di capire.', 'La tua mente non è fatta per questo.'],
+  bridge: ['Adesso capisci perché non potevo lasciarti uscire?'],
+  agnese: ['Hai sempre pensato che ti tenessi prigionier' + o + '.', 'Non hai mai pensato che tenessi fuori qualcos’altro?'],
+};
 export const ENDINGS = {
   A: 'non ti sei girat' + o + address + '.\n«Non guardare indietro», diceva.\nnon avevi mai capito\ndi quale notte parlasse.',
   B: 'ti sei girat' + o + address + '.\n«La porta l’hai chiusa tu.»\nnon ricordavi più\na chi appartenesse quella voce.',
@@ -47,7 +54,7 @@ export function agneseEnding(base, flags = {}) {
   else if (flags.weapon === 'axe') reply.push('L’ascia è rimasta dentro.');
   else if (flags.weapon === 'pistol') reply.push('La pistola è rimasta dentro.');
   if (flags.notes >= 1) reply.push('Questa volta sei arrivat' + o + ' fino alla mia firma.');
-  if (!reply.length) return base;
+  reply.push(...COSMIC_DIALOGUE.agnese);
   const [first, ...last] = base.split('\n');
   return first + '\n«' + reply.join('\n') + '»\n\n' + last.join('\n');
 }

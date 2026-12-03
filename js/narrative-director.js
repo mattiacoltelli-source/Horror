@@ -1,3 +1,4 @@
+import { createCosmicDialogue } from './narrative-dialogue.js';
 // Reads existing event state only. No visual state, animation, collision or
 // controller belongs to this director. Optional events remain optional.
 const sisterInView = (sister, player) => {
@@ -41,16 +42,19 @@ export function narrativeQuiet(s) {
   return false;
 }
 
-export function createNarrativeDirector({ read, audio, say }) {
+export function createNarrativeDirector({ read, audio, say, speak }) {
+  const dialogue=createCosmicDialogue({audio,say,speak});
   let room = null, roomTime = 0, epilogue = false, hallStarted = false;
   const heard = new Set();
   const cue = (name, key = name) => {
+    if(dialogue.heard?.(name))return; // A spoken cue must not leave a late musical fragment.
     if (!heard.has(key) && audio.motif?.(name, { key })) heard.add(key);
   };
   return {
-    quiet: () => narrativeQuiet(read()) || !!globalThis.speechSynthesis?.speaking,
+    quiet: () => dialogue.active || narrativeQuiet(read()) || !!globalThis.speechSynthesis?.speaking,
     update(dt) {
       const s = read(), current = s.story?.current();
+      dialogue.update(dt,s);
       if (current !== room) { room = current; roomTime = 0; audio.stopMotif?.(); }
       roomTime += dt;
       if (room === 'tunnel' && !hallStarted && s.doorEvent?.state === 'hush') {
@@ -58,7 +62,7 @@ export function createNarrativeDirector({ read, audio, say }) {
       }
       if (s.dawn?.active && !epilogue) { epilogue = true; say.reset(); audio.stopMotif?.(); }
       const fold = s.sideFold;
-      if (s.ended || s.paused || s.story?.busy() || s.space?.active || s.combat?.active || s.scare?.active ||
+      if (dialogue.active || s.ended || s.paused || s.story?.busy() || s.space?.active || s.combat?.active || s.scare?.active ||
           s.dawn?.active || globalThis.speechSynthesis?.speaking || s.tower?.opened || (room === 'warehouse' && s.wh?.afterBridgeQuiet) ||
           (room === 'warehouse' && ['fade', 'gap', 'dash'].includes(s.wh?.sorella?.state)) ||
           (room === 'tunnel' && ['flicker', 'dark', 'exit'].includes(fold?.state))) {

@@ -150,6 +150,8 @@ const evidence=process.env.COSMIC_EVIDENCE||'/tmp/horror-cosmic-evidence';fs.mkd
     const back=await page.evaluate(()=>({x:__g.player.pos.x,state:__g.sideFold.state}));
     assert.ok(back.x<1.35);assert.equal(back.state,'idle');
     await page.keyboard.down('KeyW');await page.evaluate(()=>__g.sim(2.8));await page.keyboard.up('KeyW');
+    // The new short voice window and bounded gaze wait precede the same collapse.
+    await page.evaluate(()=>{for(let i=0;i<720&&__g.sideFold.state==='explore';i++)__g.sim(1/60,1/60);});
     const eventStart=await page.evaluate(()=>({x:__g.player.pos.x,state:__g.sideFold.state,yaw:__g.player.yaw}));
     assert.equal(eventStart.state,'flicker');
     await page.evaluate(()=>__g.sim(2.3));

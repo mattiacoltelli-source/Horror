@@ -107,7 +107,7 @@ assert.deepEqual(mirror.calls.at(-1), ['position', -1.3, 1.62, -210]);
       if(noGun)assert.ok(text.includes('lasciato l’arma'));else if(weapon)assert.ok(text.includes(weapon==='axe'?'ascia è rimasta':'pistola è rimasta'));
       assert.equal(text.includes('arrivat'+suffix+' fino alla mia firma'), notes===1);
     }
-    assert.equal(mod.namespace.agneseEnding(e.A,{}),e.A);assert.equal(mod.namespace.agneseEnding(e.BLADE,{notes:1,door:'red'}),e.BLADE,'alternate ending stays unchanged');
+    const final=mod.namespace.agneseEnding(e.A,{});assert.ok(final.startsWith(e.A.split('\n')[0]+'\n'));for(const line of mod.namespace.COSMIC_DIALOGUE.agnese)assert.ok(final.includes(line),'the final ambiguity is readable even when its optional voice was missed');assert.ok(final.endsWith(e.A.split('\n').slice(1).join('\n')));assert.equal(mod.namespace.agneseEnding(e.BLADE,{notes:1,door:'red'}),e.BLADE,'alternate ending stays unchanged');
     endings.push({ query: query || 'standard', gender: suffix, alternate: !!e.BLADE });
   }
   const tower = fs.readFileSync(path.join(root, 'js/events/tower.js'), 'utf8');
