@@ -13,12 +13,13 @@ export function createDoorEvent({ scene, player, audio, lights, instab, say, cam
   const grp = new THREE.Group(); grp.position.set(0, 0, Z_END + 0.06); scene.add(grp);
   let left = null, right = null;
 
-  new GLTFLoader().load('assets/models/door.glb', (g) => {
+  E.ready = new Promise(resolve => new GLTFLoader().load('assets/models/door.glb', (g) => {
     const m = g.scene; m.traverse((o) => { if (o.isMesh && o.material) { o.material.envMapIntensity = 0.5; o.material.side = THREE.DoubleSide; } });   // visibile anche dal lato interno (prima, da dentro, spariva)
     grp.add(m); E.loaded = true;
     left = m.getObjectByName('large_castle_door_left'); right = m.getObjectByName('large_castle_door_right');
     left?.rotation.set(0, 0, 0); right?.rotation.set(0, 0, 0);   // chiuso
-  }, undefined, (e) => console.warn('door.glb', e));
+    resolve();
+  }, undefined, (e) => { console.warn('door.glb', e); resolve(); }));
 
   let breath = null, openT = 0;
   const doorPos = new THREE.Vector3(0, 1.4, Z_END);

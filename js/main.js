@@ -5,7 +5,7 @@ import { ENDINGS } from './narrative-copy.js';
 import { createNarration } from './narration.js';
 import { createNarrativeDirector } from './narrative-director.js';
 import { GLTFLoader } from '../vendor/three/loaders/GLTFLoader.js';
-import { makeMaterials, setAnisotropy } from './world/materials.js';
+import { makeMaterials, setAnisotropy, materialsReady } from './world/materials.js';
 import { buildTunnel, LAMPS, W, Z_END, H0 } from './world/tunnel.js';
 import { createSideFold } from './events/side-fold.js';
 import { createLights } from './world/lights.js';
@@ -28,7 +28,7 @@ import { createBreath } from './world/breath.js';
 import { createSpaceFall } from './events/space.js';
 import { createStory } from './story.js';
 import { createDust } from './world/dust.js';
-import { decorTunnel } from './world/decor.js';
+import { decorTunnel, decorReady } from './world/decor.js';
 import { createWarehouse } from './events/warehouse.js';
 import { createMorgue } from './events/morgue.js';
 import { createWard } from './events/ward.js';
@@ -85,12 +85,13 @@ const mats = makeMaterials();
 const tunnelG = buildTunnel(mats); scene.add(tunnelG); decorTunnel(tunnelG);
 
 // riflessi: panorama scurito come environment (leggero, solo per metallo/umido)
-new THREE.TextureLoader().load('assets/tex/bath_bg.jpg', (t) => {
+const environmentReady = new Promise(resolve => new THREE.TextureLoader().load('assets/tex/bath_bg.jpg', (t) => {
   t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
   const pm = new THREE.PMREMGenerator(renderer);
   scene.environment = pm.fromEquirectangular(t).texture; scene.environmentIntensity = 0.18;
   pm.dispose();
-});
+  resolve();
+}, undefined, () => resolve()));
 
 const lights = createLights(scene, camera);
 const dust = createDust(camera);
@@ -103,6 +104,7 @@ const rgbShift = createRgbShift(renderer);
 
 // ---------- oggetti di scena ----------
 const gl = new GLTFLoader();
+const initialResources = [];
 function normalize(obj, h) {
   const b = new THREE.Box3().setFromObject(obj), s = h / (b.max.y - b.min.y);
   obj.scale.multiplyScalar(s); b.setFromObject(obj);
@@ -110,11 +112,12 @@ function normalize(obj, h) {
   const g = new THREE.Group(); g.add(obj); return g;
 }
 function place(url, h, x, y, z, ry, cb) {
-  gl.load(url, (g) => {
+  initialResources.push(new Promise(resolve => gl.load(url, (g) => {
     const o = normalize(g.scene, h); o.position.set(x, y, z); o.rotation.y = ry;
     o.traverse((m) => { if (m.isMesh) { m.material.envMapIntensity = 0.6; } });
     scene.add(o); cb?.(o);
-  }, undefined, (e) => console.warn(url, e));
+    resolve();
+  }, undefined, (e) => { console.warn(url, e); resolve(); })));
 }
 // lampade a gabbia appese alla volta
 LAMPS.forEach((z, i) => place('assets/models/lamp.glb', 0.32, 0, H0 + W - 0.62, z, 0, (o) => {
@@ -348,9 +351,11 @@ async function enter() {
   try { const el = document.documentElement; (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el, { navigationUI: 'hide' })?.catch?.(() => {}); } catch (_) {}
   try { await screen.orientation?.lock?.('portrait'); } catch (_) {}
   if (q.get('allunga') === '1') { breath = createBreath({ scene, audio, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches }); breath.refresh(); setTimeout(() => breath?.refresh(), 3000); }   // allungamento del tunnel: spento di default, solo con ?allunga=1 (provato e scartato)
+  // Finish existing startup resources before taking shader/light snapshots.
+  await Promise.all([environmentReady, materialsReady(), decorReady(tunnelG), doorEvent.ready, space.ready, ...initialResources]);
   if (sideFold.enabled) await sideFold.prepare(renderer);   // texture GPU e shader del paesaggio pronti prima di lasciare il menu
   await drainPresence.prepare(renderer, camera);
-  await hall.prepare(renderer, camera);
+  await hall.prepare(renderer, camera, [dust.pts]);
   if (!restoreCk && (!requestedStart || requestedStart === 'porta')) await prepareScene();
   $('intro').classList.add('hidden');
   // I programmi e le texture della stanza vengono preparati durante il

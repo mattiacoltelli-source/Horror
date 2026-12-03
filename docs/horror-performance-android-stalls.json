@@ -1,0 +1,342 @@
+{
+  "baseline": {
+    "programs": 184,
+    "compileCalls": 13,
+    "maxSynchronousCompileMs": 225.1,
+    "cellarTransitionEpisodes": [
+      {
+        "durationMs": 51848.6,
+        "maxFrameMs": 37790.6
+      }
+    ],
+    "maxExplicitTextureInitMs": null
+  },
+  "final": {
+    "programs": 186,
+    "compileCalls": 232,
+    "maxSynchronousCompileMs": 32.5,
+    "cellarTransitionEpisodes": [
+      {
+        "durationMs": 14258.5,
+        "maxFrameMs": 3774
+      }
+    ],
+    "maxExplicitTextureInitMs": 586.5
+  },
+  "pixelParity": {
+    "spaceMaps": 20,
+    "eyeMaps": 3,
+    "differentGpuChannels": 0
+  },
+  "firstUse": {
+    "result": "PASS",
+    "startup": {
+      "programs": 43,
+      "textures": 121,
+      "hallReady": true,
+      "ids": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44
+      ]
+    },
+    "hall": {
+      "programs": 43,
+      "textures": 121,
+      "fog": true
+    },
+    "cellar": {
+      "programs": 187,
+      "textures": 320,
+      "bendReady": true
+    },
+    "preview": {
+      "programs": 187,
+      "textures": 320
+    },
+    "crossed": {
+      "room": "ward",
+      "programs": 187
+    },
+    "bend": {
+      "active": true,
+      "programs": 187,
+      "frozen": false
+    },
+    "settled": {
+      "programs": 187,
+      "textures": 320
+    },
+    "cachedMapRequests": 23,
+    "errors": [],
+    "bad": [],
+    "scope": "Chromium/SwiftShader first-use functionality and resource counts; not Android FPS."
+  },
+  "unitTests": [
+    {
+      "test": "baked",
+      "code": 0
+    },
+    {
+      "test": "scene",
+      "code": 0
+    },
+    {
+      "test": "critical",
+      "code": 0
+    },
+    {
+      "test": "story",
+      "code": 0
+    },
+    {
+      "test": "scope",
+      "code": 0
+    },
+    {
+      "test": "perf-scope",
+      "code": 0
+    },
+    {
+      "test": "direction-scope",
+      "code": 0
+    },
+    {
+      "test": "narrative-scope",
+      "code": 0
+    },
+    {
+      "test": "render-quality",
+      "code": 0
+    },
+    {
+      "test": "start-rooms",
+      "code": 0
+    },
+    {
+      "test": "profiles",
+      "code": 0
+    },
+    {
+      "test": "state",
+      "code": 0
+    },
+    {
+      "test": "perf",
+      "code": 0
+    },
+    {
+      "test": "cohesion",
+      "code": 0
+    },
+    {
+      "test": "gaze",
+      "code": 0,
+      "command": "node --experimental-vm-modules tools/check_gaze_director.cjs",
+      "initialHarnessIssue": "VM modules flag was required; rerun passed"
+    },
+    {
+      "test": "dialogue",
+      "code": 0
+    }
+  ],
+  "scope": "Software Chromium/SwiftShader. Preparation/resource regression evidence, not Android FPS or a device-independent speedup. Android confirmation requires a new report.",
+  "compressedAssetBytes": 4574766,
+  "pwa": {
+    "shell": "2af4c751c3",
+    "assets": "e4f560bcca"
+  },
+  "browserChecks": {
+    "criticalPreparation": {
+      "result": "PASS",
+      "baseline": false,
+      "cellar": {
+        "bendReady": true,
+        "uploads": 293,
+        "uploadMs": 7722.399999976158,
+        "maxUploadMs": 1407.300000011921,
+        "compiles": 232,
+        "wallMs": 80101
+      },
+      "bend": {
+        "active": true,
+        "label": true
+      },
+      "morgue": {
+        "room": "morgue",
+        "active": false,
+        "label": false
+      },
+      "warehouse": {
+        "sisterLoaded": true,
+        "sisterVisible": false,
+        "agneseLoaded": true,
+        "combatActive": false,
+        "agneseVisible": false,
+        "uploads": 717,
+        "uploadMs": 16682.999999940395,
+        "maxUploadMs": 1840.8999999910593,
+        "compiles": 415
+      },
+      "before": {
+        "programs": 252,
+        "textures": 531,
+        "uploads": 717,
+        "uploadMs": 16682.999999940395,
+        "maxUploadMs": 1840.8999999910593,
+        "compiles": 415
+      },
+      "preview": {
+        "programs": 252,
+        "textures": 531,
+        "preview": true,
+        "room": "warehouse",
+        "uploads": 717,
+        "uploadMs": 16682.999999940395,
+        "maxUploadMs": 1840.8999999910593,
+        "compiles": 415
+      },
+      "settled": {
+        "programs": 252,
+        "textures": 531
+      },
+      "newProgramsAtPreview": 0,
+      "newTexturesAtPreview": 0,
+      "newProgramsAfterWarehouseLeaves": 0,
+      "newTexturesAfterWarehouseLeaves": 0,
+      "errors": [],
+      "bad": [],
+      "environment": "Desktop Chromium + SwiftShader. Functional/relative preparation data, NOT Android FPS."
+    },
+    "offline": {
+      "result": "PASS",
+      "offline": true,
+      "cache": {
+        "names": [
+          "ng-shell-2af4c751c3",
+          "ng-assets-e4f560bcca"
+        ],
+        "expectedShell": "ng-shell-2af4c751c3",
+        "modules": [
+          {
+            "id": "catalog",
+            "cached": true
+          },
+          {
+            "id": "core",
+            "cached": true
+          },
+          {
+            "id": "instruments",
+            "cached": true
+          },
+          {
+            "id": "monitor",
+            "cached": true
+          },
+          {
+            "id": "ui",
+            "cached": true
+          }
+        ],
+        "skyModules": [
+          {
+            "id": "cosmic-sky-plates",
+            "cached": true
+          },
+          {
+            "id": "cosmic-sky-image",
+            "cached": true
+          }
+        ],
+        "assets": 227
+      },
+      "bakedCache": {
+        "count": 23,
+        "cached": true
+      },
+      "offlineBakes": 20,
+      "diagnostic": {
+        "schema": 1,
+        "monitorVersion": "1.1.0",
+        "frames": 28,
+        "reducedMotion": true,
+        "room": "morgue",
+        "overlay": true,
+        "skyReady": true,
+        "skyAtlas": [
+          1024,
+          512
+        ]
+      },
+      "directTower": {
+        "room": "tower",
+        "checkpoint": "tower",
+        "agneseReady": true,
+        "agneseVisible": false,
+        "combatActive": false
+      },
+      "normalOfflineInactive": true,
+      "offlineMenuActivation": true,
+      "errors": [],
+      "environment": "Desktop Chromium + SwiftShader; PWA functionality, not Android performance"
+    },
+    "motion": {
+      "result": "PASS",
+      "log": "check_visual_motion_browser.cjs: forward/stop/backward, camera continuity, contacts, completion and weapon materials; no errors"
+    }
+  },
+  "buildChecks": {
+    "space": {
+      "result": "PASS",
+      "maps": 20,
+      "differentGpuChannels": 0
+    },
+    "eye": {
+      "result": "PASS",
+      "maps": 3,
+      "differentGpuChannels": 0
+    }
+  },
+  "openFailures": []
+}

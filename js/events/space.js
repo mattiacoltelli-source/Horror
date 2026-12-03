@@ -4,9 +4,11 @@
 // Scena a parte (nessuna luce, solo shader), disegnata al posto del gioco finche' dura: leggera per un telefono medio. ?spazio=0 la salta.
 import * as THREE from 'three';
 import { portalMaterial } from '../world/portal.js';
-import { createGiantEye } from '../world/giant-eye.js';
+import { createGiantEye, preloadEyeTextures } from '../world/giant-eye.js';
 import { createSpacePreview } from '../world/space-preview.js';
 import { createScenePreparation } from '../render/scene.js';
+import { SPACE_BAKES } from '../world/space-bakes.js';
+import { fillBakedTexture } from '../world/baked-texture.js';
 
 const NOISE = `
 float h31(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -45,7 +47,13 @@ export function createSpaceFall({ renderer, camera, player, audio, say, isBusy }
   const bake = (w, h, frag, uniforms = {}, strips = 1, filter = THREE.LinearFilter) => {
     const rt = new THREE.WebGLRenderTarget(w, h, { minFilter: filter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false });
     const mat = new THREE.ShaderMaterial({ vertexShader: BAKE_VS, fragmentShader: frag, uniforms: { uT: { value: 0 }, ...uniforms }, depthTest: false, depthWrite: false });
-    jobs.push({ rt, mat, w, h, strips, done: 0 }); return rt.texture;
+    const cached = SPACE_BAKES[jobs.length];
+    const job = { rt, mat, w, h, strips, done: 0 };
+    job.ready = cached && cached.w === w && cached.h === h ? fillBakedTexture(rt.texture, cached).then(loaded => {
+      // Raw RGBA preserves mask-alpha AND colour in transparent pixels.
+      if (loaded) { job.done = strips; mat.dispose(); }
+    }) : Promise.resolve();
+    jobs.push(job); return rt.texture;
   };
   const bakeStep = () => {   // una striscia del primo lavoro in coda
     const j = jobs.find((x) => x.done < x.strips); if (!j) return false;
@@ -270,14 +278,15 @@ export function createSpaceFall({ renderer, camera, player, audio, say, isBusy }
   // Texture pesanti preparate sotto la dissolvenza d'ingresso, mai mentre
   // il giocatore cammina davanti alla cripta o allo specchio.
   S.prepared = false; S.compiled = false;
+  S.ready = Promise.all([...jobs.map(job => job.ready), preloadEyeTextures()]);
   const makeEye = () => { if (S.eye) return; S.eye = createGiantEye({ dir: new THREE.Vector3(-0.62, 0.78, 0.0), size: 600, distance: 850 }); S.eye.mat.depthTest = true; scene.add(S.eye.mesh); };
   let loading = null;
   S.preload = () => loading ||= (async () => {
+    await S.ready;
     while (bakeStep()) await new Promise(requestAnimationFrame);
     makeEye(); core(0, 0);
+    await S.eye.ready;
     await prepareFall();   // carica anche le texture canvas, non soltanto i programmi
-    if (renderer.compileAsync) await renderer.compileAsync(scene, sc);
-    else renderer.compile(scene, sc);
     S.compiled = S.prepared = true;
   })();
   S.finish = () => {

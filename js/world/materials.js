@@ -2,11 +2,15 @@
 import * as THREE from 'three';
 
 const loader = new THREE.TextureLoader();
+const pendingImages = [];
+export const materialsReady = () => Promise.all(pendingImages);
 let aniso = 4;
 export function setAnisotropy(n) { aniso = n; }
 
 function tex(url, srgb) {
-  const t = loader.load(url);
+  let done;
+  pendingImages.push(new Promise(resolve => { done = resolve; }));
+  const t = loader.load(url, done, undefined, done);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = aniso;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;

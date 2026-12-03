@@ -22,11 +22,19 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
  for(let i=0;i<8;i++)hidden.add(new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial({map:new THREE.Texture({width:4,height:4})})));
  hidden.children[7].visible=false;
  const renderer={initTexture:t=>uploaded.push(t),compileAsync(subset){subset.traverse(o=>compiled.push(o));return Promise.resolve();}};
- const run=prepare(renderer,scene,camera),job=run({roots:[hidden]});assert.equal(uploaded.length,0);assert.equal(compiled.length,7);assert.equal(hidden.visible,false);
- for(let i=0;i<7;i++){assert.equal(tasks.length,1);tasks.shift()();await Promise.resolve();assert.equal(uploaded.length,i+1);}
- await job;await run();assert.equal(uploaded.length,7);assert.equal(hidden.visible,false);
+ const run=prepare(renderer,scene,camera);
+ const finish=async job=>{
+  let done=false;job.then(()=>done=true);
+  for(let i=0;i<1000&&!done;i++){
+   await Promise.resolve();
+   if(tasks.length){const before=uploaded.length;tasks.shift()();await Promise.resolve();assert.ok(uploaded.length-before<=1,'one upload per continuation');}
+  }
+  assert.ok(done,'bounded scheduled preparation completes');
+ };
+ const job=run({roots:[hidden]});assert.equal(uploaded.length,0);assert.equal(compiled.length,0);assert.equal(hidden.visible,false);
+ await finish(job);assert.equal(compiled.length,7);assert.equal(uploaded.length,7);await run();assert.equal(uploaded.length,7);assert.equal(hidden.visible,false);
  const actor=new THREE.SkinnedMesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial()),bone=new THREE.Bone();actor.add(bone);actor.bind(new THREE.Skeleton([bone]));actor.visible=false;
- const actorJob=run({extraRoots:[actor]});assert.ok(actor.skeleton.boneTexture,'bone texture allocated before first appearance');assert.equal(actor.visible,false);assert.equal(tasks.length,1);tasks.shift()();await actorJob;assert.equal(uploaded.length,8);const boneTexture=actor.skeleton.boneTexture;await run({extraRoots:[actor]});assert.equal(actor.skeleton.boneTexture,boneTexture);assert.equal(uploaded.length,8,'unchanged skeleton texture is not uploaded twice');
+ const actorJob=run({extraRoots:[actor]});assert.ok(actor.skeleton.boneTexture,'bone texture allocated before first appearance');assert.equal(actor.visible,false);await finish(actorJob);assert.equal(uploaded.length,8);const boneTexture=actor.skeleton.boneTexture;await finish(run({extraRoots:[actor]}));assert.equal(actor.skeleton.boneTexture,boneTexture);assert.equal(uploaded.length,8,'unchanged skeleton texture is not uploaded twice');
  const storySource=fs.readFileSync(path.join(root,'js/story.js'),'utf8').replace(/^import .*;$/gm,'').replace(/\bexport /g,'');
  const makeStory=new Function('document','ROOM_LINES','personalRoom','stopWhispers',storySource+';return createStory;')({getElementById:()=>({style:{}})},{},()=>{},()=>{});
  const tower={group:{visible:false},ready:Promise.resolve()},warehouse={group:{visible:true}};let complete,views=[];

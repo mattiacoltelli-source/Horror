@@ -125,25 +125,30 @@ export function createWard({ scene, mats, player, camera, audio, lights, instab,
   // Precompilazione degli shader nelle condizioni d'ingresso (reparto + obitorio accesi, con le loro luci): senza, entrando nel reparto il gioco ricompila decine di programmi e si blocca.
   // Le luci si leggono all'inizio della compilazione: l'obitorio si accende solo per quell'istante e si rispegne subito.
   R.ready = new Promise((res) => { R.resolveReady = res; });   // si risolve quando tutti i pezzi asincroni del reparto sono arrivati
-  R.warm = async () => {
-    if (R.warmed || !prepare) return; R.warmed = true;
+  let warming = null;
+  R.warm = () => warming ||= (async () => {
+    if (!prepare) return;
     await R.prepare();   // finish sliced geometry before compiling its variants
     const m = getMorgue(), c = getCellar?.();
     await m.prepare?.();   // immagine e rilievo delle colature prima dell'anteprima
     const keep = { m: m.group.visible, w: R.group.visible, c: c?.group.visible };
     const run = async (cfg) => {   // la visibilita' vale solo all'inizio della compilazione (li' si leggono luci e oggetti), poi si ripristina subito
       m.group.visible = cfg.m; R.group.visible = true; if (c) c.group.visible = cfg.c;
-      let pr; try { pr = prepare(); } finally { m.group.visible = keep.m; R.group.visible = keep.w; if (c) c.group.visible = keep.c; }
+      let pr; try { pr = prepare({ roots: cfg.c ? [R.group, m.group, c?.group] : [R.group, m.group] }); } finally { m.group.visible = keep.m; R.group.visible = keep.w; if (c) c.group.visible = keep.c; }
       try { await pr; } catch (e) { console.warn('reparto: precompilazione', e); }
     };
     await run({ m: true, c: false });    // dopo l'ingresso: reparto + obitorio, cantina spenta (la cantina si nasconde 7 s dopo il passaggio)
-    await run({ m: false, c: true });    // durante l'anteprima e il passaggio: reparto + cantina
-    await run({ m: true, c: true });     // al passaggio: reparto + cantina + obitorio acceso, per i 7 s in cui la cantina resta alle spalle
-  };
+    // The morgue has no lights: its hidden/visible states share the same
+    // topology. One snapshot covers both the preview and the crossing.
+    await run({ m: true, c: true });
+    R.warmed = true;
+  })();
   R.onPreview = () => { R.pl = lights.addLamp(0, h - 0.12, z0 - 10 + R.pdz, 0xcfeadc); };   // la lampada vera della stanza, accesa gia' dal varco
   // PIEGA (attiva per tutti, ?piega=0 la spegne): il reparto si flette per un attimo e torna dritto prima dell'obitorio (js/world/bend.js)
   if (new URLSearchParams(location.search).get('piega') !== '0') R.bendReady = import('../world/bend.js').then(({ createBend }) => {
-    R.bend = createBend({ group: R.group, z0, length: l, camera, lights, audio, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, compile: () => renderer?.compileAsync?.(R.group, camera, scene) });
+    // Bake geometry early; shader variants are prepared by warm() with the
+    // actual preview/room lights, rather than the unrelated startup lights.
+    R.bend = createBend({ group: R.group, z0, length: l, camera, lights, audio, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches });
     if (R.loaded) R.bend.prepare();   // se i pezzi del reparto ci sono gia', si prepara subito (a fette, con il reparto nascosto)
   });
   R.bounds = [-hw + 0.45, hw - 0.45, zFar - 14, z0 - 0.6];   // il limite in fondo (l'obitorio) e' aggiornato a ogni fotogramma
