@@ -1,4 +1,4 @@
-# Horror Performance Monitor 1.0
+# Horror Performance Monitor 1.1
 
 Diagnostica locale e facoltativa degli scatti, costruita sulla produzione `0cf63e59973f3df3007d150fc749e8ab8f7d9929` (PR #74). Le misure servono a trovare i punti da esaminare su un telefono reale: l'associazione temporale con un effetto non dimostra che quell'effetto sia la causa.
 
@@ -73,7 +73,9 @@ Classificazione sui tempi grezzi, senza arrotondamenti:
 
 Frame lenti separati da meno di 200 ms di fluidità appartengono allo stesso episodio; un cambio ambiente/fase lo separa. `durationMs` copre dal primo all'ultimo frame lento e può includere brevi intervalli sani; `slowFrameMs` somma soltanto i frame lenti. Vengono salvati ambiente, posizione al massimo, insieme degli effetti sovrapposti, massimo, severità, campione grafico, qualità/DPR e prove osservabili sovrapposte. Le operazioni di caricamento/compilazione ancora pendenti sono indicate se rilevabili. Il campo `cause` resta sempre `not-determined`.
 
-Le classifiche degli eventi contano **associazioni**: uno scatto può appartenere a più eventi, quindi i loro totali non sono sommabili. Transizioni e preparazioni hanno statistiche separate dal gameplay; il frame di confine viene incluso nella fase di transizione, non nella classifica di fluidità delle stanze.
+Le classifiche degli eventi contano **associazioni**: uno scatto può appartenere a più eventi, quindi i loro totali non sono sommabili. Dalla versione 1.1 anche le statistiche degli effetti includono soltanto il gameplay; preparazioni e transizioni restano nel riepilogo separato e nella timeline, con i relativi effetti sovrapposti. Il campo `eventStatsScope` dichiara questa distinzione. Il frame di confine viene incluso nella fase di transizione, non nella classifica di fluidità delle stanze o degli effetti. I report 1.0 già salvati restano leggibili, con la loro versione originale.
+
+La piega viene segnalata soltanto nel reparto, quando è effettivamente attiva e prima del passaggio nell'obitorio. Lo stato interno `run` da solo non basta: può rimanere memorizzato dopo che l'ampiezza è tornata a zero.
 
 Pausa, pagina nascosta, blur, `freeze/resume`, `pagehide/pageshow`, perdita del contesto WebGL e interazione diagnostica interrompono l'intervallo di misura. Il primo frame dopo la ripresa stabilisce una nuova origine locale e non genera uno scatto artificiale. Prima dell'ingresso e dopo il finale non si conteggiano FPS di gioco. Il monitor non mette in pausa né riavvia autonomamente il gioco; alla fine arresta i propri hook, observer e rAF dopo l'ultimo aggiornamento dell'overlay.
 
@@ -129,6 +131,8 @@ Misure del 2 dicembre 2026, host Linux x64 / AMD EPYC 9V74, Node 24.22.1 e Chrom
 
 Il microbenchmark esclude DOM, layout, compositing, GPU, observer, storage e scheduling del browser. I tempi runtime dei callback escludono il costo dei wrapper nelle draw call e il lavoro asincrono di rendering della UI. Il report espone inoltre durata di serializzazione/scrittura quando avvengono; queste operazioni utente sono escluse dai campioni di fluidità. La granularità di `performance.now()` può rendere piccoli valori pari a zero: non dimostra costo nullo. Non è stato misurato un rallentamento percentuale dell'intero gioco su Android e non viene promesso un costo universale.
 
+Verifica 1.1 del 3 dicembre 2026 sullo stesso tipo di host: mediana incrementale nucleo + adattatore **0,00193 ms/frame**, intervallo **0,00188–0,00209 ms/frame** nelle nove coppie. Hook grafico **0,00000629 ms/call** nei soli frame campionati. La prova funzionale browser, eseguita insieme ad altri test, ha osservato 72 callback, **15,9 ms wall** totali, media **0,221 ms**, massimo **9 ms**, 21 aggiornamenti UI e 12 campioni grafici; observer **2,9 ms** in 22 callback. Non è una misura del costo CPU puro né del rallentamento complessivo del gioco. Restano **1.260.692 byte** di buffer tipizzati. Dati e ambiti delle misure: `docs/horror-performance-critical-measurements.json`.
+
 ## Verifiche automatiche
 
 Senza installare dipendenze runtime:
@@ -154,15 +158,15 @@ I test introducono uno stallo artificiale di 145 ms **soltanto nel codice Playwr
 
 Superati: soglie e percentili, overflow non falsificato, raggruppamento/associazioni sovrapposte, adattatore dei 28 ID, esclusioni, limiti dei buffer, JSON, privacy di tutti i profili, semantica/ripristino degli hook; Playwright con partite normali senza monitor, URL, effetti reali, stall di test, renderer, layout 360 px, minimizzazione, copia/download/share e fallback, visibilità/freeze/pausa, checkpoint, riavvio, ultima sessione, pannello dopo il finale e matrice delle personalizzazioni. Le verifiche del comando del menu coprono opt-in, cancellazione rapida di import pendenti, errori di caricamento, rimozione degli hook, conservazione di ambiente/parametri e passaggio nel modulo del nome. La prova PWA verifica precache dei cinque moduli, ingresso offline personalizzato con movimento ridotto, assenza del monitor nel successivo avvio offline normale e attivazione offline dal pulsante.
 
-Le verifiche esistenti di qualità dinamica, preparazione/ingresso, menu ambienti, checkpoint, finali A/B/alternativo e relativo epilogo vengono eseguite senza modificarle. Il controllo di ambito confronta inoltre l'intero codice originale con la produzione di partenza.
+I controlli esistenti di qualità dinamica, menu ambienti, checkpoint, finali A/B/alternativo e relativo epilogo rimangono inalterati. I test di preparazione sono estesi per verificare il lavoro distribuito e l'ingresso diretto nella torre; la prova offline controlla anche la corrispondenza della versione della shell. Il controllo di ambito preserva integralmente il ciclo principale originale e autorizza soltanto gli interventi di preparazione documentati nella versione 1.1.
 
 Un controllo storico, `check_atmosphere.cjs`, fallisce nella propria guardia di ambito: confronta gli asset con `eea175bc` e rifiuta `morgue_charred_melt.webp`, già presente nella produzione prima di questa modifica. Il fallimento è riproducibile anche su `0cf63e5`; non viene mascherato o corretto alterando scene/test estranei. Il nuovo controllo di ambito usa la produzione attuale e verifica che gli asset restino invariati.
 
-## Prova necessaria su Android reale prima del merge
+## Prova su Android reale
 
-La PR non va interpretata come una release Android già misurata. Per provare il branch senza sostituire la produzione:
+I report Android 1.0 ricevuti descrivono la produzione precedente alle ottimizzazioni. Serve una nuova sessione 1.1 per quantificare il miglioramento sul dispositivo. In produzione basta attivare il pulsante o `perf=1`; per provare il branch separatamente:
 
-1. Servire il branch `feature/horror-performance-monitor` su una preview HTTPS separata, oppure usare il server locale e, con Android collegato via USB e ADB già disponibile, `adb reverse tcp:8242 tcp:8242`. Sul telefono aprire `http://localhost:8242/?perf=1`. `localhost` permette anche la verifica PWA in contesto sicuro; un IP LAN HTTP consente la diagnostica ma può limitare PWA, clipboard e condivisione.
+1. Servire il branch `fix/critical-room-preparation` su una preview HTTPS separata, oppure usare il server locale e, con Android collegato via USB e ADB già disponibile, `adb reverse tcp:8242 tcp:8242`. Sul telefono aprire `http://localhost:8242/?perf=1`. `localhost` permette anche la verifica PWA in contesto sicuro; un IP LAN HTTP consente la diagnostica ma può limitare PWA, clipboard e condivisione.
 2. Aggiornare la PWA alla shell del branch e completare almeno una partita dall'inizio. Usare il profilo desiderato aggiungendo `&perf=1`, senza cambiare il resto del link. Non aggiungere `debug=1` e non simulare stalli.
 3. Attraversare grata, folla, pianeta, specchio/finestra cosmica, piega, obitorio, ponte, sorella e finale. Girare la visuale e provare i passaggi in cui si avvertono scatti. Aprire il report dopo il passaggio, per non confondere la consultazione con il campione di gioco.
 4. Verificare che pausa, cambio app/schermo spento e ripresa non creino falsi blocchi; provare checkpoint/riavvio, movimento ridotto, versione Matilde/Yana e almeno una sessione completa offline dopo il caching.

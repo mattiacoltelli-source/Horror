@@ -30,7 +30,25 @@ export function createStory({ scene, camera, controls, player, audio, hall, getC
     // viene riportato nelle coordinate della nuova stanza (invisibile: stessa posizione relativa) e la vecchia resta visibile alle spalle, spostata di -d, finche' non sei lontano.
     preview(to, d, gap = 0.25) { const t = ({ ward: getWard(), tower: getTower() })[to]; t.warm?.(); t.group.position.z = d - gap; t.group.visible = true; t.preview = true; t.pdz = d - gap; t.onPreview?.(); },   // gap: la stanza dopo e' spostata di 25 cm oltre il muro, cosi' le sue pareti non spuntano coplanari ai lati del varco
     // precompila in anticipo la stanza successiva (shader nelle condizioni d'ingresso), cosi' il passaggio non si blocca
-    warm(to) { return ({ ward: getWard(), tower: getTower() })[to]?.warm?.(); },
+    warm(to, extraRoots = []) {
+      const t = ({ ward: getWard(), tower: getTower() })[to];
+      if (!t) return Promise.resolve();
+      if (t?.warm) return t.warm();
+      return Promise.resolve(t.ready).then(async () => {
+        // Snapshot both rooms and their real lights synchronously, then restore
+        // visibility before yielding; the hidden room never reaches a frame.
+        const previous = to === 'tower' ? getWh()?.group : null;
+        const visible = t.group.visible, previousVisible = previous?.visible;
+        const run = async (showPrevious) => {
+          let job;
+          try { t.group.visible = true; if (previous) previous.visible = showPrevious; job = prepare?.({ extraRoots }); }
+          finally { t.group.visible = visible; if (previous) previous.visible = previousVisible; }
+          await job;
+        };
+        await run(false); // The preceding room disappears seven seconds later.
+        if (previousVisible) await run(true);
+      });
+    },
     cross(from, to, d) {
       resetNarration();
       const f = ({ cellar: getCellar(), warehouse: getWh() })[from], t = ({ ward: getWard(), tower: getTower() })[to];
@@ -47,6 +65,7 @@ export function createStory({ scene, camera, controls, player, audio, hall, getC
       setTimeout(async () => {
         preparing = true;
         const cellar = getCellar(), tower = getTower(), wh = getWh(), morgue = getMorgue(), ward = getWard?.();
+        if (name === 'ward') await ward?.prepare?.();
         player.box = null; player.frozen = false;
         if (name === 'cellar') { hideLegacy([cellar.group]); hall.group.visible = false; hall.active = false; cellar.enter(); }
         if (name === 'morgue') { hideLegacy([morgue.group]); cellar.leave(); morgue.enter(); }
@@ -57,8 +76,11 @@ export function createStory({ scene, camera, controls, player, audio, hall, getC
         current = name; lights.torchKill(0.01, 0); onRoom?.(name);
         if (name === 'cellar') await cellar.prepare?.();
         if (name === 'warehouse') await wh.prepare?.();
+        if (name === 'tower') { const roots = await tower.prepare?.(); if (roots?.length) await prepare?.({ roots }); }
         if (name === 'morgue' || name === 'ward') await morgue.prepare?.();
         await prepare?.();
+        // Prepare the tower before the warehouse is revealed, not at its exit.
+        if (name === 'warehouse') await S.warm('tower', wh.preparationRoots);
         preparing = false;
         tell(name); personal(name);
         setTimeout(() => { fade.style.transition = quick ? 'opacity 0.9s' : 'opacity 2s'; fade.style.opacity = 0; controls.enabled = true; busy = false; audio.duck(1, 2); }, 350);

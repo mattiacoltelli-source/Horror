@@ -60,14 +60,14 @@ export function createPerformanceCore(){
    const phase=s.phase||previousPhase?1:0,associated=(s.mask|previousMask)>>>0;previousMask=s.mask;previousPhase=s.phase;
    if(!phase)lastFrameMs=dt;
    const totals=phase?transitions:gameplay;totals.add(dt);if(!phase)rooms[s.room].add(dt);
-   let bits=associated;while(bits){const i=31-Math.clz32(bits&-bits);events[i].add(dt);bits=(bits&(bits-1))>>>0;}
+   let bits=associated;while(bits){const i=31-Math.clz32(bits&-bits);if(!phase)events[i].add(dt);bits=(bits&(bits-1))>>>0;}
    if(!phase){liveDt[liveNext]=dt;liveAt[liveNext]=t;liveNext=(liveNext+1)%liveDt.length;liveCount=Math.min(liveCount+1,liveDt.length);}
    if(previousRoom!==s.room)finishEpisode();previousRoom=s.room;
    if(dt>33.3){
     if(!episode||episode.phase!==phase||start-episode.end>200){
      episode=episodes.take();Object.assign(episode,{start,end:t,room:s.room,phase,mask:0,slowFrames:0,significantFrames:0,severeFrames:0,slowFrameMs:0,maxFrameMs:0,x:null,y:null,z:null,calls:null,triangles:null,graphicsAgeMs:null,quality:null,pixelRatio:null,pendingLoads:null,activeShaderCalls:null});totals.episodes++;if(!phase)rooms[s.room].episodes++;
     }
-    let added=(associated&~episode.mask)>>>0;while(added){const i=31-Math.clz32(added&-added);events[i].episodes++;added=(added&(added-1))>>>0;}
+    let added=(associated&~episode.mask)>>>0;while(added){const i=31-Math.clz32(added&-added);if(!phase)events[i].episodes++;added=(added&(added-1))>>>0;}
     episode.mask=(episode.mask|associated)>>>0;episode.end=t;episode.slowFrames++;episode.significantFrames+=dt>50;episode.severeFrames+=dt>100;episode.slowFrameMs+=dt;
     if(dt>episode.maxFrameMs){episode.maxFrameMs=dt;episode.x=s.x;episode.y=s.y;episode.z=s.z;episode.pendingLoads=s.pendingLoads??null;episode.activeShaderCalls=s.activeShaderCalls??null;episode.quality=s.quality;episode.pixelRatio=graphics.pixelRatio;episode.calls=graphics.calls;episode.triangles=graphics.triangles;episode.graphicsAgeMs=graphicsAt===null?null:t-graphicsAt;}
    }else if(episode&&t-episode.end>=200)finishEpisode();
@@ -76,7 +76,7 @@ export function createPerformanceCore(){
   report(t,device={}){
    const stored=evidence.list().filter(e=>origin!==null&&e.end>=origin);
    const stats=(s)=>s.report();
-   const report={schema:1,monitor:'Horror Performance Monitor',monitorVersion:'1.0.0',frameClock:'performance.now at monitor rAF callback, after the game callback; cadence is not GPU presentation time',timeOrigin:originSource,elapsedMs:origin===null?0:relative(endAt??t),sessionEnded:ended,device,
+   const report={schema:1,monitor:'Horror Performance Monitor',monitorVersion:'1.1.0',eventStatsScope:'gameplay only; preparation/transition evidence remains in the episode timeline',frameClock:'performance.now at monitor rAF callback, after the game callback; cadence is not GPU presentation time',timeOrigin:originSource,elapsedMs:origin===null?0:relative(endAt??t),sessionEnded:ended,device,
     availability:{raf:typeof requestAnimationFrame==='function',...supported,gpuTime:false,visibleGeometryCount:false},
     gameplay:stats(gameplay),transitions:stats(transitions),
     rooms:rooms.map((s,i)=>({id:ROOMS[i],label:ROOM_LABELS[i],...stats(s)})).filter(s=>s.frames),

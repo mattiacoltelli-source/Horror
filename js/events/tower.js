@@ -26,14 +26,14 @@ export function createTower({ scene, mats, player, camera, audio, lights, instab
   const blade = T.blade = createLightBlade({ group: T.group, camera, player, audio, say, warm, finish, z0: TOWER.z0, text: BLADE_TEXT });   // finale alternativo dal portale della cripta
   const room = buildRoom(mats, { z0: TOWER.z0, w: TOWER.w, l: TOWER.l, h: TOWER.h, wall: 'stone', floor: 'floorA', ceil: 'brick', pillarEvery: 6, dark: 0.95, seed: 31, door: { w: 2, h: 2.6 }, sideDoor: { side: 1, z: TOWER.z0 - 6.6, w: 2.0, h: 3.1 } });
   T.group.add(room.group); const bedroom = createBedroom({ group: T.group, mats, zc: TOWER.z0 - 6.6 }); T.entry = decorTower(T.group, TOWER.z0); T.bounds = [room.bounds[0], room.bounds[1], TOWER.z0 - TOWER.l + 1.6, TOWER.z0 - 0.6];
-  const zFar = TOWER.z0 - TOWER.l, loader = new GLTFLoader();
+  const zFar = TOWER.z0 - TOWER.l, loader = new GLTFLoader(), pending = [];
   const lampPos = [[0, 5.4, TOWER.z0 - 7], [0, 5.4, TOWER.z0 - 13]];
   const fixtures = addRoundLamps(T.group, lampPos, TOWER.h);
   const stovePos = new THREE.Vector3(-2.4, 0, TOWER.z0 - 6.5);
 
   patchDecals(T.group, [{ img: 'assets/tex/pt_gravel.webp', p: [-2.2, 0.012, TOWER.z0 - 8], wall: 'floor', w: 3.4, h: 3.0, rot: 0.3 }, { img: 'assets/tex/pt_layers.webp', p: [3.2, 0.012, TOWER.z0 - 13], wall: 'floor', w: 3.0, h: 2.6, rot: -0.4 }, { img: 'assets/tex/pt_layers.webp', p: [0, 8.49, TOWER.z0 - 7], wall: 'ceil', w: 5, h: 3.4, rot: 0.2, a: 0.5, tint: 0.28 }, { img: 'assets/tex/pt_stain.webp', p: [0, 8.49, TOWER.z0 - 13], wall: 'ceil', w: 3.6, h: 2.6, rot: -0.3, a: 0.45, tint: 0.28 }]);   // torre: cemento grezzo sul pavimento e soffitto macchiato
   burnDecals(T.group, [{ k: 'wall', p: [6.99, 1.3, TOWER.z0 - 16], wall: '-x', w: 2.2, h: 2.4, a: 0.3 }, { k: 'floor', p: [4.5, 0.012, TOWER.z0 - 5.5], w: 1.4, h: 1.2, rot: 0.5, a: 0.4 }]);   // pochi segni di fuoco
-  const prop = (url, h, x, z, ry, cb) => loader.load(url, (g) => { const o = g.scene; const b = new THREE.Box3().setFromObject(o); o.scale.multiplyScalar(h / (b.max.y - b.min.y)); b.setFromObject(o); const c = b.getCenter(new THREE.Vector3()); o.position.sub(new THREE.Vector3(c.x - x, b.min.y, c.z - z)); o.rotation.y = ry; if (/cabinet|shelf|stool|chair|cart/.test(url)) aged(o, 0.75); T.group.add(o); addObjectContactShadow(cb?o:T.group,o,{floorParent:T.group,strength:h<.2?.16:.23}); cb?.(o); });
+  const prop = (url, h, x, z, ry, cb) => pending.push(new Promise(resolve => loader.load(url, (g) => { const o = g.scene; const b = new THREE.Box3().setFromObject(o); o.scale.multiplyScalar(h / (b.max.y - b.min.y)); b.setFromObject(o); const c = b.getCenter(new THREE.Vector3()); o.position.sub(new THREE.Vector3(c.x - x, b.min.y, c.z - z)); o.rotation.y = ry; if (/cabinet|shelf|stool|chair|cart/.test(url)) aged(o, 0.75); T.group.add(o); addObjectContactShadow(cb?o:T.group,o,{floorParent:T.group,strength:h<.2?.16:.23}); cb?.(o); resolve(); }, undefined, () => resolve())));
   prop('assets/models/stove.glb', 0.9, stovePos.x, stovePos.z, 0.4);
   prop('assets/models/stool.glb', 0.46, -1.0, TOWER.z0 - 6.9, 2.4);
   prop('assets/models/cabinet.glb', 1.15, 6.3, TOWER.z0 - 9, -Math.PI / 2);
@@ -47,7 +47,9 @@ export function createTower({ scene, mats, player, camera, audio, lights, instab
   // porta d'uscita con bagliore sotto
   const door = new THREE.Group(); door.position.set(0, 0, zFar + 0.15); T.group.add(door);
   let L = null, R = null;
-  loader.load('assets/models/door.glb', (g) => { const m = g.scene; L = m.getObjectByName('large_castle_door_left'); R = m.getObjectByName('large_castle_door_right'); L?.rotation.set(0, 0, 0); R?.rotation.set(0, 0, 0); m.rotation.y = Math.PI; door.add(m); });
+  pending.push(new Promise(resolve => loader.load('assets/models/door.glb', (g) => { const m = g.scene; L = m.getObjectByName('large_castle_door_left'); R = m.getObjectByName('large_castle_door_right'); L?.rotation.set(0, 0, 0); R?.rotation.set(0, 0, 0); m.rotation.y = Math.PI; door.add(m); resolve(); }, undefined, () => resolve())));
+  T.ready = Promise.all(pending);
+  T.prepare = async () => { await T.ready; return flags.bladeEnding ? [] : combat?.prepare?.(); };
   { // l'oltre-porta è buio: sagoma ad arco nera davanti al muro, dietro i battenti (si vede solo oscurità, mai il muro)
     const sh = new THREE.Shape(); sh.moveTo(-0.95, 0); sh.lineTo(0.95, 0); sh.lineTo(0.95, 1.92); sh.absarc(0, 1.92, 0.95, 0, Math.PI, false); sh.lineTo(-0.95, 0);
     const cap = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: 0x000000, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));

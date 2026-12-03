@@ -1,0 +1,214 @@
+{
+  "monitor": "Horror Performance Monitor",
+  "monitorVersion": "1.1.0",
+  "dateUTC": "2026-12-03",
+  "baseCommit": "82137d4b9e7f6c6ecf7bfa805675549551e1782b",
+  "branch": "fix/critical-room-preparation",
+  "notice": "Only source Android aggregates below come from the supplied device reports. All new verification and overhead measurements use a development host. No new Android FPS or speedup has been measured.",
+  "sourceAndroidAggregate": {
+    "report": "horror1.json",
+    "monitorVersion": "1.0.0",
+    "frames": 24519,
+    "measuredGameplayMs": 284018,
+    "fps": 86.329,
+    "p95Ms": 19.5,
+    "p99Ms": 27.25,
+    "fps1Low": 16.414,
+    "framesOver100Ms": 15,
+    "largestGameplayFrameMs": 2234.1,
+    "largestCellarTransitionFrameMs": 4880.5,
+    "attribution": "Temporal evidence only. No GPU time or automatic CPU/GPU bottleneck diagnosis."
+  },
+  "preparationComparison": {
+    "environment": "Desktop Chromium + SwiftShader. Functional/relative preparation data, NOT Android FPS.",
+    "method": "Same Playwright route, parent production versus new source. Compare first-use resource counts, not elapsed times. Software compilation and concurrent test activity invalidate timing speedup comparisons.",
+    "before": {
+      "newProgramsAtPreview": 27,
+      "newTexturesAtPreview": 39
+    },
+    "after": {
+      "newProgramsAtPreview": 0,
+      "newTexturesAtPreview": 0,
+      "newProgramsAfterWarehouseLeaves": 0,
+      "newTexturesAfterWarehouseLeaves": 0
+    },
+    "sisterReadyAndHidden": true,
+    "agneseReadyAndHidden": true,
+    "staleBendLabelBefore": true,
+    "staleBendLabelAfter": false,
+    "geometry": "All final attribute arrays bit-identical to parent production on the real Three.js fixture; 23 cooperative yields; concurrent jobs deduplicated.",
+    "uploadBatching": "One initTexture call per scheduled continuation in the unit fixture, including a skeleton texture prepared before appearance."
+  },
+  "microbenchmark": {
+    "environment": "Node v24.22.1 / linux x64 / AMD EPYC 9V74 80-Core Processor",
+    "method": "warm-up then 9 alternating paired runs; 60,000 replayed frames and 200,000 draw calls per pair; no GPU or DOM",
+    "incrementalCoreAdapterMsPerFrameMedian": 0.0019261132166666641,
+    "coreAdapterPairedRunsMs": [
+      0.00208919055,
+      0.001877698133333333,
+      0.001887791866666666,
+      0.001965981233333333,
+      0.0019396374666666662,
+      0.0018970555166666677,
+      0.001913769933333335,
+      0.0019261132166666641,
+      0.0019465599166666684
+    ],
+    "incrementalSampledDrawHookMsPerCallMedian": 6.2883899999997086e-06,
+    "sampledDrawExample": "200 draws, 2 sampled frames per second: multiply per-call delta by 400 for ms/s, not by every displayed frame",
+    "sampledDrawExampleMsPerSecond": 0.0025153559999998836,
+    "reportChars": 6942,
+    "typedBufferBytes": 1260692,
+    "limitations": "CPU microbenchmark on this host. Excludes GPU, UI painting, browser scheduling, API observers, storage and heap object metadata. Not an Android performance result.",
+    "sink": 526001.5186668466
+  },
+  "browser": {
+    "result": "PASS",
+    "environment": "Desktop Chromium + SwiftShader, 360 px. Functional tests only; these FPS are NOT Android measurements.",
+    "checks": [
+      "disabled during normal play: no import, DOM, API or diagnostic storage",
+      "menu toggle without reload, preserved selection/parameters, OFF cleanup and rapid cancellation",
+      "URL, overlapping real melt/fire, artificial stall and renderer samples",
+      "360 px, minimization, UI exclusions and clipboard fallback/privacy",
+      "JSON download",
+      "Web Share path and fallback",
+      "pause, visibility and freeze/resume",
+      "post-game panel without narrative text collection",
+      "checkpoint, saved diagnostic session and restart",
+      "all built-in profiles / alias and custom profile menu",
+      "name form, stored-name redirect and change-name retain current menu/URL opt-in"
+    ],
+    "layout": {
+      "x": 8,
+      "right": 352,
+      "width": 344,
+      "height": 784,
+      "scroll": 342,
+      "client": 342
+    }
+  },
+  "browserCallbackOverhead": {
+    "callbacks": 72,
+    "callbackWallMs": 15.900000028312206,
+    "maxCallbackWallMs": 9,
+    "uiUpdates": 21,
+    "sampledGraphicsFrames": 12,
+    "wrappedDrawCalls": 246,
+    "serializationWallMs": 0,
+    "storageWallMs": 0,
+    "observerCallbacks": 22,
+    "observerWallMs": 2.9000000059604645,
+    "typedBufferBytes": 1260692,
+    "meanCallbackWallMs": 0.221,
+    "scope": "elapsed JS handler/observer/serialization wall time, not an OS CPU counter; draw-hook cost and asynchronous layout/compositing/GPU excluded"
+  },
+  "menu": {
+    "result": "PASS",
+    "layoutsVerified": 9,
+    "width": 360,
+    "heights": [
+      800,
+      640,
+      560
+    ],
+    "identity": "form, stored-name redirect, button OFF/ON followed by change-name",
+    "errors": []
+  },
+  "visualMotion": {
+    "result": "PASS",
+    "contacts": {
+      "foreign": [],
+      "moved": 0.30000000000001137,
+      "floorY": 0.001799998188018792,
+      "parent": true
+    },
+    "folded": {
+      "z": -489.28291666666667,
+      "A": 0.5935574373553235,
+      "active": true
+    },
+    "backward": {
+      "z": -487.83914569724834,
+      "maxAngle": 0.0037108674353842986,
+      "position": [
+        -0.16916078743847654,
+        4.070077107227578,
+        -487.48933946125715
+      ]
+    },
+    "errors": [],
+    "bad": [],
+    "checks": [
+      "forward, stop and backward during deformation",
+      "camera continuity",
+      "bend completes",
+      "contacts follow furniture and stay on the floor",
+      "ward contact shaders remain local",
+      "weapon materials valid"
+    ],
+    "performance": "Real Android FPS not measured"
+  },
+  "offline": {
+    "result": "PASS",
+    "offline": true,
+    "cache": {
+      "names": [
+        "ng-shell-2b1a32e592",
+        "ng-assets-31f3327d48"
+      ],
+      "expectedShell": "ng-shell-2b1a32e592",
+      "modules": [
+        {
+          "id": "catalog",
+          "cached": true
+        },
+        {
+          "id": "core",
+          "cached": true
+        },
+        {
+          "id": "instruments",
+          "cached": true
+        },
+        {
+          "id": "monitor",
+          "cached": true
+        },
+        {
+          "id": "ui",
+          "cached": true
+        }
+      ],
+      "assets": 204
+    },
+    "diagnostic": {
+      "schema": 1,
+      "monitorVersion": "1.1.0",
+      "frames": 22,
+      "reducedMotion": true,
+      "room": "morgue",
+      "overlay": true
+    },
+    "directTower": {
+      "room": "tower",
+      "checkpoint": "tower",
+      "agneseReady": true,
+      "agneseVisible": false,
+      "combatActive": false
+    },
+    "normalOfflineInactive": true,
+    "offlineMenuActivation": true,
+    "errors": [],
+    "environment": "Desktop Chromium + SwiftShader; PWA functionality, not Android performance"
+  },
+  "pwa": {
+    "shell": "2b1a32e592",
+    "assets": "31f3327d48",
+    "assetCacheUnchanged": true
+  },
+  "remainingDeviceChecks": [
+    "Repeat the same route and quality on the real Android phone with monitor 1.1.",
+    "Measure total-game monitor overhead, GPU/compositing and sustained memory/thermal behavior on the device.",
+    "Verify real mobile clipboard, Web Share and browser-specific suspension behavior."
+  ]
+}

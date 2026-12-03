@@ -22,6 +22,7 @@ export function createMonitorUI(actions){
   line(c,g.frames+' frame · '+number(g.measuredMs/1000)+' s misurati · '+g.episodes+' episodi. Transizioni separate: '+r.transitions.frames+' frame, '+r.transitions.episodes+' episodi.');
   line(c,'Percentili dell’intera sessione stimati con istogrammi (intervalli esatti nel JSON). Grafica campionata: dati residenti, non conteggio degli oggetti visibili.','p').className='hint';
   table(c,'Ambienti meno fluidi',['Ambiente','FPS','P95≈','P99≈','1% low≈','Scatti'],[...r.rooms].sort((a,b)=>(b.slowFrames/b.frames)-(a.slowFrames/a.frames)).map(v=>[v.label,number(v.fps),number(v.p95Ms),number(v.p99Ms),number(v.fps1Low),v.episodes]));
+  if(r.eventStatsScope)line(c,'Statistiche degli effetti: solo gameplay. Transizioni e preparazioni restano nella timeline.','p').className='hint';
   table(c,'Effetti associati a più scatti',['Effetto','Episodi','Frame >33,3','FPS'],[...r.events].sort((a,b)=>b.episodes-a.episodes).map(v=>[v.label,v.episodes,v.slowFrames,number(v.fps)]));
   table(c,'Timeline rallentamenti (ultimi '+r.episodes.length+')',['s','Ambiente / effetti','Durata','Max ms'],r.episodes.map(v=>[number(v.timeMs/1000),v.room+' · '+v.effects.join(', '),number(v.durationMs),number(v.maxFrameMs)]));
   table(c,'Distribuzione frame time dell’esplorazione',['ms','Frame'],r.gameplay.distribution.map((n,i)=>[r.limits.distributionMs[i],n]));
