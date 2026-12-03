@@ -13,8 +13,8 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
  const attribute=(id)=>{const a=gltf.accessors[id],v=gltf.bufferViews[a.bufferView],n={SCALAR:1,VEC2:2,VEC3:3,VEC4:4}[a.type],Type={5126:Float32Array,5123:Uint16Array,5125:Uint32Array}[a.componentType];return new THREE.BufferAttribute(new Type(binary.buffer,binary.byteOffset+(v.byteOffset||0)+(a.byteOffset||0),a.count*n).slice(),n);};
  const primitive=gltf.meshes[0].primitives[0],geo=new THREE.BufferGeometry();for(const[k,v]of Object.entries(primitive.attributes))geo.setAttribute({POSITION:'position',NORMAL:'normal',TEXCOORD_0:'uv'}[k],attribute(v));geo.setIndex(attribute(primitive.indices));
  const plaster=new THREE.Texture({width:512,height:512}),material=new THREE.MeshStandardMaterial({map:plaster,color:0x808080}),original=geo.attributes.position.array.slice();
- const setup=async(reduced=false)=>{
-  const group=new THREE.Group(),fx=source.namespace.createMorgueSeep({group,z:-506.6,reduced}),panels=[];
+ const setup=async(reduced=false,make=source.namespace.createMorgueSeep)=>{
+  const group=new THREE.Group(),fx=make({group,z:-506.6,reduced}),panels=[];
   for(let i=0;i<5;i++){
    const root=new THREE.Group(),src=new THREE.Group(),mesh=new THREE.Mesh(geo,material);src.quaternion.fromArray(gltf.nodes[1].rotation);src.add(mesh);root.add(src);root.position.set(-4.385,0,-501.5-i*3);root.rotation.y=Math.PI/2;group.add(root);fx.attachWall(root);panels.push(mesh);
   }
@@ -64,9 +64,21 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
   const fireClockDone=fire.material.uniforms.uTime.value;fx.update(30,pos,forward);assert.equal(wp.version,was,'a settled wall stops uploading buffers');assert.ok(fire.material.uniforms.uTime.value>fireClockDone,'residual flames stay alive after the wall settles without uploading vertices');fx.reset();assert.equal(fx.state,'idle');assert.equal(fx.drips.material.opacity,0);assert.equal(fire.material.uniforms.uLevel.value,0);assert.equal(fire.material.uniforms.uTime.value,0);
   for(let i=0;i<wp.count;i++)assert.ok(Math.abs(wp.getY(i)-(1.7/2-Math.floor(i/19)*1.7/8))<1e-6,'re-entry restores the inscription');
  }
+ // Compare the settled design with the production the player approved.
+ const legacy=new vm.SourceTextModule(require('node:child_process').execFileSync('git',['show','8b36d42:js/world/morgue-seep.js'],{cwd:root,encoding:'utf8'}),{context});await legacy.link(name=>name==='three'?three:fireModule);await legacy.evaluate();
+ const previous=await setup(false,legacy.namespace.createMorgueSeep),natural=await setup();previous.fx.update(6,pos,forward);natural.fx.update(6,pos,forward);
+ for(const name of ['position','normal','uv','color'])assert.deepEqual(natural.fx.drips.geometry.attributes[name].array,previous.fx.drips.geometry.attributes[name].array,'settled coating stays bit-identical: '+name);
+ assert.deepEqual(natural.fx.fire.anchors.array,previous.fx.fire.anchors.array,'settled flames keep the approved positions');assert.deepEqual(natural.writing.geometry.attributes.position.array,previous.writing.geometry.attributes.position.array);
+ const probes=[],np=natural.fx.drips.geometry.attributes.position,nn=natural.fx.drips.geometry.attributes.normal;
+ for(let i=0;i<np.count;i++)if(nn.getX(i)>.9&&np.getY(i)<-.05)probes.push(i);
+ natural.fx.reset();natural.fx.update(.35,pos,forward);let spread=0,peakStep=0,minStep=1,previousProgress=probes.map(()=>0);
+ for(let t=.5;t<4.9;t+=.1){natural.fx.update(t-natural.fx.age,pos,forward);const progress=probes.map(i=>(3.02-np.getY(i))/3.08);spread=Math.max(spread,Math.max(...progress)-Math.min(...progress));for(let i=0;i<progress.length;i++){assert.ok(progress[i]>=previousProgress[i]-1e-6,'flow never reverses or jitters');const step=progress[i]-previousProgress[i];if(t>1&&t<4.5){peakStep=Math.max(peakStep,step);if(step>0)minStep=Math.min(minStep,step);}}previousProgress=progress;}
+ assert.ok(spread>.12,'different wall regions release their weight at distinct times');assert.ok(peakStep>minStep*5,'viscous creep alternates with local releases rather than constant speed');
+ const sample=async fps=>{const{fx}=await setup();fx.update(.35,pos,forward);for(let n=0;n<fps*2;n++)fx.update(1/fps,pos,forward);return fx.drips.geometry.attributes.position.array;};
+ const ten=await sample(10),sixty=await sample(60);for(let i=0;i<ten.length;i++)assert.ok(Math.abs(ten[i]-sixty[i])<1e-5,'motion depends on elapsed game time, not frame rate');
  const{fx,panels,writing}=await setup(true),versions=panels.map(m=>m.geometry.attributes.position.version),w=writing.geometry.attributes.position.version,d=fx.drips.geometry.attributes.position.version;
  fx.update(.6,pos,forward);fx.update(2,pos,forward);assert.equal(fx.drips.material.emissiveIntensity,.3,'glints remain constant, with no light pulse');fx.update(5,pos,forward);assert.equal(fx.state,'done');assert.ok(fx.drips.material.opacity>0);assert.deepEqual(panels.map(m=>m.geometry.attributes.position.version),versions);assert.equal(writing.geometry.attributes.position.version,w);assert.equal(fx.drips.geometry.attributes.position.version,d,'reduced motion only fades fixed stains');assert.equal(fx.fire.flames.material.uniforms.uMotion.value,0);assert.equal(fx.fire.flames.material.uniforms.uTime.value,0,'reduced-motion fire has no oscillation or moving sparks');
  assert.deepEqual(geo.attributes.position.array,original,'the source used by every other wall remains byte-identical');assert.equal(material.vertexColors,false);
  failImage=true;const failed=await setup();assert.equal(await failed.fx.ready,false);assert.equal(failed.fx.stats.loaded,false);failed.fx.update(20,pos,forward);assert.equal(failed.fx.state,'idle');assert.equal(failed.fx.fire.flames.visible,false);assert.equal(failed.fx.drips.visible,false,'missing coating never starts an invisible episode or blocks the room');
- console.log('Morgue coating PASS: real GLB, full-wall coverage, actual downward motion, two batches, staggered fire and floor accumulations, gaze/room gate, frozen finish, reset, failed image and reduced motion.');
+ console.log('Morgue coating PASS: distinct local releases, monotonic viscous motion, frame-rate independence, bit-identical final design, attached embers, real GLB, two batches, gaze/room gate, frozen finish, reset, failed image and reduced motion.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
