@@ -91,7 +91,7 @@ La timeline documenta gli intervalli esclusi. Le entrate Long Task interamente c
 | Cantina / cripta | Specchio, scritta nel vapore, apparizioni esposte, fratture e finestra cosmica. |
 | Spazio | Caduta cosmica, separata dalla finestra di anteprima. |
 | Reparto | Piega attiva del corridoio; le anteprime non la simulano. |
-| Obitorio | Colatura in movimento e fiamme/braci visibili, anche sovrapposte. |
+| Obitorio | Colatura in movimento; fiamme e braci iniziano a comparire soltanto dopo il suo completamento. |
 | Magazzino | Apertura/permanenza/ripristino del ponte, presenza nebulosa, sorella e apparizione nel faro. |
 | Torre / finali | Sedia, porta, finale alternativo, confronto con Agnese, sua visibilità, jumpscare ed epilogo. |
 | Globale | Transizioni osservate, cambi di ambiente e preparazione delle scene. |
@@ -154,7 +154,7 @@ HPM_BASE_URL=http://127.0.0.1:8242/ node tools/check_horror_perf_menu_browser.cj
 HPM_BASE_URL=http://127.0.0.1:8242/ node tools/check_horror_perf_offline.cjs
 ```
 
-I test introducono uno stallo artificiale di 145 ms **soltanto nel codice Playwright**, durante i veri effetti colatura/fiamme. Il modulo distribuito non espone alcun comando di rallentamento.
+I test introducono uno stallo artificiale di 145 ms **soltanto nel codice Playwright**, durante il fuoco dell'obitorio dopo la fine della colata. Prima verificano che il monitor segnali la colata senza fuoco, poi il fuoco senza colata: la nuova sequenza non richiede più la loro sovrapposizione. Il modulo distribuito non espone alcun comando di rallentamento.
 
 Superati: soglie e percentili, overflow non falsificato, raggruppamento/associazioni sovrapposte, adattatore dei 28 ID, esclusioni, limiti dei buffer, JSON, privacy di tutti i profili, semantica/ripristino degli hook; Playwright con partite normali senza monitor, URL, effetti reali, stall di test, renderer, layout 360 px, minimizzazione, copia/download/share e fallback, visibilità/freeze/pausa, checkpoint, riavvio, ultima sessione, pannello dopo il finale e matrice delle personalizzazioni. Le verifiche del comando del menu coprono opt-in, cancellazione rapida di import pendenti, errori di caricamento, rimozione degli hook, conservazione di ambiente/parametri e passaggio nel modulo del nome. La prova PWA verifica precache dei cinque moduli, ingresso offline personalizzato con movimento ridotto, assenza del monitor nel successivo avvio offline normale e attivazione offline dal pulsante.
 

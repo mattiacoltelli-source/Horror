@@ -88,6 +88,20 @@ const evidence=process.env.COSMIC_EVIDENCE||'/tmp/horror-cosmic-evidence';fs.mkd
     await page.evaluate(()=>window.__g.sim(.2));
     assert.equal(await page.evaluate(()=>window.__g.player.pos.x),entered.x,'release stops walking');
     assert.equal(await page.evaluate(()=>window.__g.player.pitch),entered.pitch,'no automatic pitch drift while exploring');
+    const pulse=await page.evaluate(()=>{
+      const g=__g,land=g.sideFold.landscape,galaxy=land.group.getObjectByName('cosmo-galassia'),camp=land.group.getObjectByName('cosmo-falo-lontano');
+      const sample=()=>({sky:galaxy.material.color.r,lava:land.lava.mesh.material.color.r,flames:land.lava.fire.flames.material.uniforms.uLevel.value,campfire:camp.material.opacity,ground:land.groundMaterial.color.toArray()});
+      const samples=[sample()];for(let i=0;i<4;i++){g.sim(.5,1/60);samples.push(sample());}
+      const renderer=g.renderer,gl=renderer.getContext(),w=renderer.domElement.width,h=renderer.domElement.height,target=renderer.getRenderTarget(),brightness=galaxy.material.color.r;
+      renderer.setRenderTarget(null);const pixels=()=>{renderer.render(g.scene,g.camera);const p=new Uint8Array(w*h*4);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,p);return p;};let dim,bright;
+      try{land.setSkyBrightness(.2);dim=pixels();land.setSkyBrightness(.97);bright=pixels();}finally{land.setSkyBrightness(brightness);renderer.setRenderTarget(target);}
+      let groundChangedPixels=0,skyChangedPixels=0;
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4,d=Math.abs(dim[i]-bright[i])+Math.abs(dim[i+1]-bright[i+1])+Math.abs(dim[i+2]-bright[i+2]);if(d>3){if(y<h*.25)groundChangedPixels++;else if(y>h*.55)skyChangedPixels++;}}
+      return{samples,groundChangedPixels,skyChangedPixels};
+    });
+    assert.ok(Math.max(...pulse.samples.map(v=>v.sky))-Math.min(...pulse.samples.map(v=>v.sky))>.01,'the live sky still pulses');
+    for(const v of pulse.samples){assert.equal(v.lava,.85*1.15);assert.equal(v.flames,.85);assert.equal(v.campfire,.85*.8);assert.deepEqual(v.ground,pulse.samples[0].ground);}
+    assert.equal(pulse.groundChangedPixels,0,'sky brightness does not modulate the visible ground');assert.ok(pulse.skyChangedPixels>100,'the sky visibly changes');
     await page.waitForTimeout(250);
     await page.screenshot({path:path.join(evidence,'02-paesaggio.png'),timeout:90000});
     const tongues=await page.evaluate(()=>{
@@ -139,8 +153,8 @@ const evidence=process.env.COSMIC_EVIDENCE||'/tmp/horror-cosmic-evidence';fs.mkd
     const eventStart=await page.evaluate(()=>({x:__g.player.pos.x,state:__g.sideFold.state,yaw:__g.player.yaw}));
     assert.equal(eventStart.state,'flicker');
     await page.evaluate(()=>__g.sim(2.3));
-    const dark=await page.evaluate(()=>({state:__g.sideFold.state,black:document.getElementById('foldfade').style.opacity}));
-    assert.equal(dark.state,'dark');assert.equal(dark.black,'1');
+    const dark=await page.evaluate(()=>({state:__g.sideFold.state,black:document.getElementById('foldfade').style.opacity,lava:__g.sideFold.landscape.lava.mesh.material.color.r,flames:__g.sideFold.landscape.lava.fire.flames.material.uniforms.uLevel.value,campfire:__g.sideFold.landscape.group.getObjectByName('cosmo-falo-lontano').material.opacity}));
+    assert.equal(dark.state,'dark');assert.equal(dark.black,'1');assert.equal(dark.lava,0);assert.equal(dark.flames,0);assert.equal(dark.campfire,0);
     await page.evaluate(()=>__g.sim(.6));
     const hidden=await page.evaluate(()=>({visible:__g.sideFold.landscape.group.visible,yaw:__g.player.yaw,state:__g.sideFold.state}));
     assert.equal(hidden.visible,false);assert.ok(Math.abs(hidden.yaw-eventStart.yaw-Math.PI)<1e-8);
@@ -173,7 +187,8 @@ const evidence=process.env.COSMIC_EVIDENCE||'/tmp/horror-cosmic-evidence';fs.mkd
     assert.ok(Math.abs(wall[0]-1.08)<1e-8&&Math.abs(wall[1]+2.5)<1e-8,'solid wall beside the opening remains solid');
     assert.equal(cosmicRequests().length,preparedRequests,'no cosmic asset loading during traversal/effects');
     assert.deepEqual(errors,[]);assert.deepEqual(bad,[]);
-    const result={result:'PASS',base,loaded,skyOcclusion,view,before,entered,tongues,skyDetail,back,eventStart,dark,hidden,returned,clearance,errors,bad,
+    await page.evaluate(()=>__g.sideFold.reset());assert.equal(await page.evaluate(()=>__g.sideFold.landscape.lava.mesh.material.color.r),.85*1.15,'reset restores steady surface brightness');
+    const result={result:'PASS',base,loaded,skyOcclusion,view,before,entered,pulse,tongues,skyDetail,back,eventStart,dark,hidden,returned,clearance,errors,bad,
       checks:['visible before entry','assets preloaded','same touch controls','two simultaneous pointers','two-three steps','stop','look','back out','original flicker/blackout/return','no runtime asset fetches','no JS errors'],
       performance:'software Chromium; real Android FPS not measured'};
     fs.writeFileSync(path.join(evidence,'results.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));

@@ -208,6 +208,8 @@ export function createSideFold({ scene, tunnel, mats, player, camera, audio, lig
   mainFloor.name = 'cosmo-soglia'; mainFloor.material = floorM;
   gTex.repeat.set(fu / TS, fv / TS);
   const sky = (v) => landscape.setSkyBrightness(v);   // la macchina a stati continua a comandare lo stesso sfarfallio
+  const surface = (v) => landscape.setSurfaceBrightness(v);
+  surface(.85); // Lava and campfire keep the former mean, independent of sky pulses.
   F.landscape = landscape;
   F.prepare = (renderer) => landscape.prepare(renderer, scene, camera);
   // movimento: dal tunnel si passa dal varco (fascia stretta) e poi si cammina in una piccola area; il limite non si raggiunge mai (il collasso parte prima)
@@ -235,7 +237,7 @@ export function createSideFold({ scene, tunnel, mats, player, camera, audio, lig
       if (P.x > XD + 3.2 || F.t > 9) { F.state = 'flicker'; F.t = 0; audio.swell?.(2.2, 0.4); instab?.push?.(0.6, 6); } return; }
     if (st === 'flicker') {   // il cielo sfarfalla come una lampadina difettosa, sempre piu' spezzato
       flickerT -= dt; if (flickerT <= 0) { flickerT = 0.04 + Math.random() * 0.11; const env = Math.min(1, F.t / 2.2); lv = Math.random() < 0.3 + 0.5 * env ? 0.02 + Math.random() * 0.2 : 0.55 + 0.45 * (1 - env); }
-      sky(lv); if (F.t > 2.2) { F.state = 'dark'; F.t = 0; F.tp = false; sky(0); ov().style.transition = 'opacity .1s'; ov().style.opacity = '1'; audio.lightOff?.(); audio.scare?.(); } return; }
+      sky(lv); if (F.t > 2.2) { F.state = 'dark'; F.t = 0; F.tp = false; sky(0); surface(0); ov().style.transition = 'opacity .1s'; ov().style.opacity = '1'; audio.lightOff?.(); audio.scare?.(); } return; }
     if (st === 'dark') {   // buio assoluto: si ripristina tutto e si torna nel corridoio originale (stesso gameplay, nessun caricamento)
       if (F.t > 0.45 && !F.tp) { F.tp = true; PL.visible = false; nearWalls.visible = false; farWalls.visible = false; mainFloor.visible = false; FW.visible = true; ceilFar.visible = true;   // il pianeta non c'e' piu': il passaggio e' un normale corridoio chiuso e ci si ritrova alla stessa profondita', girati verso il tunnel
         signIn.visible = false; signOut.position.set(-W + 0.03, 1.2, ZR); signOut.visible = true; player.yaw += Math.PI; player.pitch = 0; lampAll('on', 1); }
@@ -243,7 +245,7 @@ export function createSideFold({ scene, tunnel, mats, player, camera, audio, lig
     if (st === 'exit') { if (F.t > 1.2) { F.state = 'done'; F.done = true; } return; }
   };
   F.applyCamera = () => landscape.followCamera(camera);
-  F.reset = () => { ov().style.transition = 'opacity .1s'; ov().style.opacity = '0'; F.tp = false; F.state = 'idle'; F.t = 0; F.done = false; PL.visible = true; nearWalls.visible = true; farWalls.visible = true; mainFloor.visible = true; FW.visible = false; ceilFar.visible = false; sky(0.85); signOut.visible = false; signIn.visible = true; frameR.visible = true; RP.visible = true; if (tunnel.userData.plugs) { tunnel.userData.plugs[0].visible = false; tunnel.userData.plugs[1].visible = true; tunnel.userData.plugs[2].visible = true; } player.constrainMove = cmP; };
+  F.reset = () => { ov().style.transition = 'opacity .1s'; ov().style.opacity = '0'; F.tp = false; F.state = 'idle'; F.t = 0; F.done = false; PL.visible = true; nearWalls.visible = true; farWalls.visible = true; mainFloor.visible = true; FW.visible = false; ceilFar.visible = false; sky(0.85); surface(.85); signOut.visible = false; signIn.visible = true; frameR.visible = true; RP.visible = true; if (tunnel.userData.plugs) { tunnel.userData.plugs[0].visible = false; tunnel.userData.plugs[1].visible = true; tunnel.userData.plugs[2].visible = true; } player.constrainMove = cmP; };
   // animazioni leggere della stanza (raggi che respirano, polvere che sale, frammenti che ruotano)
   F.animate = (dt) => { for (let i = 0; i < runeMats.length; i++) runeMats[i].opacity = 0.32 + 0.3 * (0.5 + 0.5 * Math.sin(tt * 0.9 + i * 1.7)) * (0.7 + 0.3 * Math.sin(tt * 4.1 + i * 3.1)); for (const d of dustSets) { const a = d.pts.geometry.attributes.position; for (let i = 0; i < d.pd.length; i++) { const k = (tt * d.pd[i][1] + d.pd[i][0] * 3) % 1; a.array[i * 3] = d.side * (W - 0.1 - k * 0.5); a.array[i * 3 + 1] = 0.15 + k * 1.9 * (0.5 + d.pd[i][0]); a.array[i * 3 + 2] = d.zc + d.pd[i][2] * 1.8 + Math.sin(tt * 0.5 + i) * 0.1; } a.needsUpdate = true; }
     if (!GL.visible) return; cross.rotation.y += dt * 0.14; for (const o of GL.children) if (o.userData.ph !== undefined) o.rotation.x += Math.sin(tt * 0.6 + o.userData.ph) * dt * 0.02; for (const d of debris) { d.rotation.x += d.userData.sp[0] * dt; d.rotation.y += d.userData.sp[1] * dt; d.position.y += Math.sin(tt * 0.5 + d.position.x) * dt * 0.05; }

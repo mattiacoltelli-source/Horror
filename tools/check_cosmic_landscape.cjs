@@ -150,9 +150,16 @@ const root=path.resolve(__dirname,'..');
   assert.ok(galaxy.quaternion.angleTo(original)<1e-7,'look must not rotate the celestial plate');
   assert.equal(stars.geometry.attributes.position.version,0,'static stars never upload moving buffers');
   assert.equal(plates.geometry.attributes.position.version,0,'new sky detail never uploads moving buffers');
-  const matVersion=galaxy.material.version;landscape.setSkyBrightness(.2);assert.equal(galaxy.material.color.r,.2);assert.equal(galaxy.material.version,matVersion);
-  landscape.setSkyBrightness(0);assert.equal(lava.material.color.r,0,'existing blackout also extinguishes lava');
-  assert.equal(flames.visible,false,'flames respect the same blackout');
+  landscape.setSurfaceBrightness(.85);
+  const groundColour=landscape.groundMaterial.color.toArray(),matVersion=galaxy.material.version;
+  for(const light of [.73,.97,.2,0]){
+    landscape.setSkyBrightness(light);assert.equal(galaxy.material.color.r,light);assert.equal(galaxy.material.version,matVersion);
+    assert.equal(lava.material.color.r,.85*1.15,'sky modulation leaves lava at its fixed mean');assert.equal(flames.material.uniforms.uLevel.value,.85);
+    assert.deepEqual(landscape.groundMaterial.color.toArray(),groundColour,'terrain and rock tint remain steady');
+    assert.equal(landscape.group.getObjectByName('cosmo-falo-lontano').material.opacity,.85*.8,'campfire is independent of sky pulses');
+  }
+  landscape.setSurfaceBrightness(0);assert.equal(lava.material.color.r,0,'the final blackout explicitly extinguishes lava');
+  assert.equal(flames.visible,false,'flames respect the final blackout');
   assert.equal(landscape.group.getObjectByName('cosmo-luna-laterale').material.color.r,0,'side moon follows the same blackout');
   assert.equal(plates.material.color.r,0,'new planets and nebulae follow the same blackout');
   const campfire=landscape.group.getObjectByName('cosmo-falo-lontano');assert.ok(campfire.position.x>20&&campfire.position.z>-4.5+8,'campfire is distant and outside the lane');assert.equal(campfire.material.opacity,0,'fire follows the existing blackout');assert.equal(campfire.material.map,null,'fire adds no texture download');
@@ -162,7 +169,7 @@ const root=path.resolve(__dirname,'..');
   assert.equal(uploads,4);assert.equal(compiles,1);assert.equal(landscape.status.prepared,true);
   // Guard movement/event timing/reset (including the hidden-tunnel guard);
   // exploration look is controlled only by the player.
-  const side=fs.readFileSync(path.join(root,'js/events/side-fold.js'),'utf8');
+  const side=fs.readFileSync(path.join(root,'js/events/side-fold.js'),'utf8').replace('sky(0); surface(0);','sky(0);').replace('sky(0.85); surface(.85);','sky(0.85);');
   const digest=s=>crypto.createHash('sha256').update(s).digest('hex');
   // The only allowed change in this block is removal of the old observation
   // caption. Its complete movement, lighting, timing and state machine remain
@@ -176,6 +183,8 @@ const root=path.resolve(__dirname,'..');
   assert.equal(current.slice(0,current.indexOf('export function createCosmicSkyAccent')),old.slice(0,old.indexOf('export function createCosmicSkyAccent')),'deadwood and ground details are unchanged');
   // Later approved images: tunnel mural and charred morgue atlas. The shared
   // flame factory preserves the planet settings checked above.
-  assert.equal(cp.execFileSync('git',['diff','8b36d42','--','assets/','js/player/','js/render/','js/events/side-fold.js','js/world/cosmic-lava.js'],{cwd:root,encoding:'utf8'}),'','shipped assets, controls, renderer, exploration and lava remain unchanged');
+  const normalizedSide=side.replace("  const surface = (v) => landscape.setSurfaceBrightness(v);\n  surface(.85); // Lava and campfire keep the former mean, independent of sky pulses.\n",'');
+  assert.equal(normalizedSide,cp.execFileSync('git',['show','651c6bb:js/events/side-fold.js'],{cwd:root,encoding:'utf8'}),'only independent surface brightness hooks change in the event');
+  assert.equal(cp.execFileSync('git',['diff','8b36d42','--','assets/','js/player/','js/render/','js/world/cosmic-lava.js'],{cwd:root,encoding:'utf8'}),'','shipped assets, controls, renderer and lava remain unchanged');
   console.log(JSON.stringify({result:'PASS',triangles,draws,boulders:models.length,assets:requested,embeddedImages,sky:'four baked planets, six clouds, one extra draw; half the clouds in low quality',walkingLane:'flat and clear',rocks:'closed volumes, embedded bases, face-projected texture',lava:'fitted to terrain, outside walking strip, follows blackout',galaxy:'rectilinear, fixed aspect, camera translation only',preparation:'four uploads, one compilation',stateMachine:'unchanged'}));
 })().catch(e=>{console.error(e);process.exitCode=1;});
