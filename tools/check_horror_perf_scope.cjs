@@ -11,11 +11,10 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8').replace(/  <div 
 assert.equal(html,cp.execFileSync('git',['show',base+':index.html'],{cwd:root,encoding:'utf8'}),'HTML adds only the opt-in button/help and preserves perf during existing identity redirects');
 const css=fs.readFileSync(path.join(root,'css/style.css'),'utf8').replace(/\/\* diagnostica prestazioni:[\s\S]*?\/\* fine diagnostica prestazioni \*\/\n/,'');
 assert.equal(css,cp.execFileSync('git',['show',base+':css/style.css'],{cwd:root,encoding:'utf8'}),'CSS changes affect only the initial performance control');
-// Later explicit request changes coating motion; retain its approved material,
-// trigger, five-second lifetime, personalization, reset and reduced-motion gate.
+// Explicit request: restore the approved flow at half speed. Apart from its
+// visual clock and ten-second lifetime, the complete old effect is identical.
 const coating=fs.readFileSync(path.join(root,'js/world/morgue-seep.js'),'utf8'),oldCoating=cp.execFileSync('git',['show','8b36d42:js/world/morgue-seep.js'],{cwd:root,encoding:'utf8'});
-const lifecycle=s=>s.slice(s.indexOf('  return{\n    drips,fire,ready,')).replace('setFlow(age);setAmount();','setAmount(age);');
-assert.equal(lifecycle(coating),lifecycle(oldCoating),'coating trigger, lifecycle and reduced motion stay unchanged');
-assert.equal(coating.match(/  const material=new THREE.MeshPhongMaterial[^\n]+/)[0],oldCoating.match(/  const material=new THREE.MeshPhongMaterial[^\n]+/)[0],'approved charred material stays unchanged');
+const originalTiming=s=>s.replace('the ten-second episode','the five-second episode').replace('age=Math.min(10,','age=Math.min(5,').replace('      const flowAge=age*.5;\n','').replaceAll('flowAge','age').replace('if(age>=10)','if(age>=5)');
+assert.equal(originalTiming(coating),oldCoating,'the approved coating is restored exactly with only its visual clock slowed');
 for(const f of fs.readdirSync(path.join(root,'js/perf'))){const s=fs.readFileSync(path.join(root,'js/perf',f),'utf8');assert.ok(!/\.getParameter\(|\.readPixels\(|\.clientWaitSync\(|\.getHighEntropyValues\(|\.setPixelRatio\(|\.getBattery\(|\.geolocation\b|fetch\(/.test(s),'no GPU sync, invasive fingerprinting, quality changes, remote service or new resource request: '+f);assert.ok(!/while\s*\([^)]*performance\.now/.test(s),'artificial stalls exist only in tests');}
 console.log('Horror Perf scope PASS: original main prefix and quality preserved, approved preparation changes, no synchronous GPU/invasive/network APIs.');

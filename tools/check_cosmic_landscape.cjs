@@ -35,7 +35,7 @@ const root=path.resolve(__dirname,'..');
   });
   assert.equal(draws,9);assert.ok(triangles<9000);assert.equal(embeddedImages,1);
   const plates=landscape.group.getObjectByName('cosmo-pianeti-nebulose');assert.equal(plates.geometry.index.count/3,20);assert.equal(plates.userData.celestial.planets,4);assert.equal(plates.userData.celestial.nebulae,6);
-  assert.equal(plates.material.isMeshBasicMaterial,true);assert.equal(plates.material.side,THREE.FrontSide);assert.equal(plates.material.depthWrite,false);assert.equal(plates.material.fog,false);
+  assert.equal(plates.material.isMeshBasicMaterial,true);assert.equal(plates.material.side,THREE.FrontSide);assert.equal(plates.material.depthWrite,false);assert.equal(plates.material.depthTest,true,'tunnel masonry must occlude every new sky plate');assert.equal(plates.material.fog,false);
   const pp=plates.geometry.attributes.position,pt=plates.geometry.attributes.uv;
   for(let i=0;i<pp.count;i+=4){const a=new THREE.Vector3().fromBufferAttribute(pp,i),b=new THREE.Vector3().fromBufferAttribute(pp,i+1),c=new THREE.Vector3().fromBufferAttribute(pp,i+2);assert.ok(b.sub(a).cross(c.sub(a)).dot(a)<0,'each 2.5D face points inward');}
   for(const n of pt.array)assert.ok(n>=0&&n<=1,'atlas UVs remain in their static cells');
