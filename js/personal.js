@@ -14,6 +14,14 @@ PRESETS.tommy = { name: 'Tommy', f: false, hair: '', hairHex: 0x3a2412, joke: 'n
 PRESETS.gabriele = { name: 'Gabriele', f: false, hair: '', hairHex: 0x3a2412, joke: 'non si lamenta mai, annota suor Agnese. mangia tutto e chiede solo che la luce resti accesa.', detail: 'quella faccia non è la sua', sister: 'quella con la sua stessa faccia' };   // link pulito: ?per=gabriele
 PRESETS.matilde = { name: 'Matilde', f: true, hair: 'biondi', hairHex: 0x8c7440, joke: 'capelli biondi. molto carina, annota suor Agnese. in reparto la chiamano Mati.', detail: 'quei capelli biondi non sono i suoi', sister: 'quella con i capelli biondi come i suoi', whisper: ['Mati.', 'Mati.'] };
 PRESETS.mati = PRESETS.matilde;   // Entrambi i link aprono la stessa versione di Matilde.
+// Built only when the hidden picker is opened; aliases share one entry.
+export function personalVersions() {
+  const seen=new Set(),versions=[];
+  for(const [key,profile] of Object.entries(PRESETS)){
+    if(seen.has(profile))continue;seen.add(profile);versions.push({key,name:profile.name});
+  }
+  return versions.sort((a,b)=>a.name.localeCompare(b.name,'it'));
+}
 const qs = new URLSearchParams(location.search), raw = (qs.get('per') || '').trim(), key = raw.toLowerCase();
 // profilo generico: basta il nome (?per=gabriele). Opzionali: &g=m|f (genere, default f), &capelli=biondi|rossi|castani|neri|grigi (default castani) oppure &capelli=no per non nominarli mai
 const HAIR = { biondi: 0x8c7440, rossi: 0x6a1708, castani: 0x3a2412, neri: 0x14100c, grigi: 0x777777 };

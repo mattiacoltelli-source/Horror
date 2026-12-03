@@ -79,6 +79,29 @@
   </div>
 </section>
 
+<!-- archivio profili: accesso nascosto -->
+<script>
+(function () {
+  var intro = document.getElementById('intro'), taps = 0, first = 0, last = 0, loading = false, epoch = 0;
+  if (!intro) return;
+  intro.addEventListener('click', function (event) {
+    if (intro.classList.contains('hidden')) return;
+    if (event.target.closest('button,a,input,select,textarea,label,#ask,[role="menu"],[role="button"]')) { taps = 0; epoch++; return; }
+    var now = performance.now();
+    if (!taps || now - last > 500 || now - first > 2500) { taps = 0; first = now; }
+    last = now;
+    if (++taps < 7) return;
+    taps = 0; if (loading) return;
+    loading = true; var request = epoch;
+    import('./js/ui/profile-menu.js').then(function (menu) {
+      loading = false;
+      if (request === epoch && !intro.classList.contains('hidden')) menu.openProfileMenu(intro);
+    }).catch(function () { loading = false; });
+  });
+})();
+</script>
+<!-- fine archivio profili -->
+
 <script>
 // LINK PER TUTTI: con ?chiedi=1 prima di iniziare chiede nome e genere, poi ricarica la pagina come versione personalizzata (?per=nome&g=m|f). Il nome resta solo su questo telefono.
 (function () {
