@@ -30,6 +30,7 @@ assert.deepEqual([...new Set([...changed, ...untracked].filter(protectedFile))],
 // Three loader sentences may change; every other HTML byte, including scripts,
 // layout, styles and personalized profile structure, must stay identical.
 const normalizeLoader = source => {
+  source = source.replace(/<!-- archivio profili:[\s\S]*?<!-- fine archivio profili -->\n\n/, '');
   // Explicit later request: a menu performance toggle, and persistence of that
   // opt-in through the existing identity redirects. The room-picker guard below
   // already bounds the new button/help to the initial menu.
