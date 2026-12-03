@@ -6,7 +6,9 @@ const git = (...args) => cp.execFileSync('git', args, { cwd: root, encoding: 'ut
 const protectedPaths = ['js/world/', 'assets/', 'vendor/', 'css/', 'js/player/', 'js/render/', 'js/pwa.js', 'manifest.webmanifest', 'icons/', 'labs/'];
 // Subsequent explicit request: replace the old encounter and mural. Every
 // other visual asset/room/controller remains covered by the original guard.
-const drainChanges = new Set(['js/world/painted-mural.js', 'assets/tex/pic_mural_infernal_smoke.webp',
+const drainChanges = new Set([
+  // Explicit performance request: cooperative preparation, identical final geometry.
+  'js/render/scene.js', 'js/world/bend.js','js/world/painted-mural.js', 'assets/tex/pic_mural_infernal_smoke.webp',
   'assets/models/hound.glb', 'assets/audio/hound_breath.mp3', 'assets/tex/pic_mural_dog.webp', 'css/style.css',
   // Explicit later request: lava tongues/glow and shared drain/crowd mist.
   'js/world/cosmic-lava.js', 'js/world/cosmic-landscape.js', 'js/world/lava-fire.js', 'js/world/fire-tongues.js',

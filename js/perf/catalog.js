@@ -26,7 +26,7 @@ export function readContext(s,out) {
  mask=flag(mask,1,smoke?.group?.visible&&!smokeIdle.has(smoke.state));mask=flag(mask,2,hall);mask=flag(mask,3,hall&&s.hall.fog?.mesh?.visible);
  mask=flag(mask,4,planet);mask=flag(mask,5,planet&&f.landscape?.lava?.fire?.flames?.visible);mask=flag(mask,6,mirrorRoom&&c.dbg?.mv);
  mask=flag(mask,7,mirrorRoom&&c.wr&&!c.clean);mask=flag(mask,8,cellar&&c.cryptFissures?.group?.visible);mask=flag(mask,9,space?.active);
- mask=flag(mask,10,s.ward?.group?.visible&&!s.ward.preview&&s.ward.bend?.state==='run');
+ mask=flag(mask,10,room==='ward'&&s.ward?.group?.visible&&!s.ward.preview&&!s.ward.crossed&&s.ward.bend?.state==='run'&&s.ward.bend.active);
  const seep=s.morgue?.seep,morgue=!!s.morgue?.group?.visible;
  mask=flag(mask,11,morgue&&seep?.active);mask=flag(mask,12,morgue&&seep?.fire?.flames?.visible&&seep.fire.flames.material.uniforms.uLevel.value>0);
  const bridge=w?.bridge;mask=flag(mask,13,warehouse&&bridge&&!bridge.done&&bridge.state!=='idle');mask=flag(mask,14,warehouse&&bridge&&!bridge.done&&bridge.group?.userData.presence?.mesh?.visible&&bridge.group.userData.universe?.visible!==false);

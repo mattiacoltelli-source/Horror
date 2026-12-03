@@ -125,7 +125,7 @@ export function createWard({ scene, mats, player, camera, audio, lights, instab,
   R.ready = new Promise((res) => { R.resolveReady = res; });   // si risolve quando tutti i pezzi asincroni del reparto sono arrivati
   R.warm = async () => {
     if (R.warmed || !prepare) return; R.warmed = true;
-    await R.ready;   // prima devono esserci anche sedia, letto e lampada: sono quelli che ricompilavano all'ingresso
+    await R.prepare();   // finish sliced geometry before compiling its variants
     const m = getMorgue(), c = getCellar?.();
     await m.prepare?.();   // immagine e rilievo delle colature prima dell'anteprima
     const keep = { m: m.group.visible, w: R.group.visible, c: c?.group.visible };
@@ -140,11 +140,12 @@ export function createWard({ scene, mats, player, camera, audio, lights, instab,
   };
   R.onPreview = () => { R.pl = lights.addLamp(0, h - 0.12, z0 - 10 + R.pdz, 0xcfeadc); };   // la lampada vera della stanza, accesa gia' dal varco
   // PIEGA (attiva per tutti, ?piega=0 la spegne): il reparto si flette per un attimo e torna dritto prima dell'obitorio (js/world/bend.js)
-  if (new URLSearchParams(location.search).get('piega') !== '0') import('../world/bend.js').then(({ createBend }) => {
+  if (new URLSearchParams(location.search).get('piega') !== '0') R.bendReady = import('../world/bend.js').then(({ createBend }) => {
     R.bend = createBend({ group: R.group, z0, length: l, camera, lights, audio, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, compile: () => renderer?.compileAsync?.(R.group, camera, scene) });
     if (R.loaded) R.bend.prepare();   // se i pezzi del reparto ci sono gia', si prepara subito (a fette, con il reparto nascosto)
   });
   R.bounds = [-hw + 0.45, hw - 0.45, zFar - 14, z0 - 0.6];   // il limite in fondo (l'obitorio) e' aggiornato a ogni fotogramma
+  R.prepare = async () => { await R.ready; await R.bendReady; await R.bend?.prepare(); };
   R.enter = (seamless = false) => {
     R.pl = null; R.group.visible = true; R.state = 'walk'; R.t = 0; R.hit = false; R.crossed = false; { const m = getMorgue(); m.group.visible = true; if (m.back) m.back.visible = false; if (m.entry) m.entry.visible = false; m.cones.forEach((c) => (c.visible = false)); m.puddles.forEach((c) => (c.visible = false)); }
     player.box = R.bounds; if (!seamless) { player.pos.set(0, 1.62, z0 - 1.4); player.yaw = 0; player.pitch = 0; player.frozen = false; }   // arrivando dalla cantina il giocatore e' gia' qui

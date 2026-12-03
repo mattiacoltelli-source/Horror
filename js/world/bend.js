@@ -4,6 +4,7 @@
 // La mappa e' la stessa del laboratorio SPACE FOLD: un'onda antisimmetrica dell'angolo, quindi l'asse torna alla quota e alla posizione originali alla fine
 // (con un leggero allungamento k nel tratto curvo) e il fondo del reparto resta attaccato all'obitorio, che non viene toccato.
 import * as THREE from 'three';
+import { yieldPreparation } from '../render/scene.js';
 
 const S0 = 2, SL = 13, N = 40, STEP = 0.5, ROLLK = 0.8, CY = 1.25;   // torsione massima = ROLLK x ampiezza della piega (circa 27°), attorno all'asse a 1,25 m      // la piega occupa s da 2 a 15 m dall'ingresso del reparto; campioni ogni 0,5 m su 20 m
 const smooth5 = (v) => { const u = Math.max(0, Math.min(1, v)); return u * u * u * (10 + u * (-15 + 6 * u)); };
@@ -85,7 +86,7 @@ vec3 bPos(vec3 w, out float th, out float ro) {
   }
 
   // ---------- geometria: i pezzi grandi si dividono ogni 25 cm lungo il corridoio (altrimenti le facce piatte non seguirebbero la curva) ----------
-  function bake(mesh, step = 0.25) {
+  function* bake(mesh, step = 0.25) {
     mesh.updateWorldMatrix(true, false);
     let g = mesh.geometry.clone(); if (g.index) g = g.toNonIndexed();
     g.applyMatrix4(mesh.matrixWorld);
@@ -110,6 +111,7 @@ vec3 bPos(vec3 w, out float th, out float ro) {
         poly = clip(poly, z0 - (j + 1) * step, false); if (poly.length < 3) continue;
         for (let k = 1; k + 1 < poly.length; k++) out.push(poly[0], poly[k], poly[k + 1]);
       }
+      if (i % 288 === 285) yield; // Same clipping result, bounded triangle batches.
     }
     const ng = new THREE.BufferGeometry(); let o = 0;
     names.forEach((n, k) => {
@@ -124,9 +126,9 @@ vec3 bPos(vec3 w, out float th, out float ro) {
   const visibleChain = (o) => { for (let p = o; p && p !== group; p = p.parent) if (p.visible === false) return false; return true; };   // il gruppo del reparto puo' essere nascosto: conta solo la catena sotto di lui
   // Prepara tutto il reparto: i pezzi grandi e statici vengono divisi, tutti i materiali ricevono la piega. Si puo' richiamare piu' volte (i pezzi arrivano in asincrono).
   const meshes = [];
-  const todo = () => { const l = []; group.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && (o.userData.bent === undefined || [].concat(o.material || []).some((m) => !m.userData.bendPatched))) l.push(o); }); return l; };
+  const todo = () => { const l = []; group.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && (o.userData.bent === undefined && visibleChain(o) || [].concat(o.material || []).some((m) => !m.userData.bendPatched))) l.push(o); }); return l; };
   const box = new THREE.Box3();
-  const one = (m) => {
+  function* one(m) {
     // Contact materials are shared by all rooms. Isolate this batch before
     // patching its shader, retaining the shared texture and program reuse.
     if(m.userData.contactShadow&&!m.userData.isolatedContactMaterial){m.material=m.material.clone();m.userData.isolatedContactMaterial=true;}
@@ -134,21 +136,28 @@ vec3 bPos(vec3 w, out float th, out float ro) {
       m.updateWorldMatrix(true, false); box.setFromObject(m);
       // Moving furniture keeps its contact patch parented; the shader still
       // bends it, but static baking must not detach it from the moving prop.
-      if (!m.userData.keepParent && box.max.z - box.min.z > 0.7) { try { bake(m); } catch (e) { console.warn('piega: pezzo non diviso', m.name, e); m.userData.bent = false; } } else m.userData.bent = false;
+      if (!m.userData.keepParent && box.max.z - box.min.z > 0.7) { try { yield* bake(m); } catch (e) { console.warn('piega: pezzo non diviso', m.name, e); m.userData.bent = false; } } else m.userData.bent = false;
     }
     if (!meshes.includes(m)) meshes.push(m);
     m.frustumCulled = !B.active;   // il riquadro di un pezzo piegato non e' piu' quello originale: senza piega si torna al taglio normale (meno disegno)
     for (const mat of [].concat(m.material || [])) patchMaterial(mat);
-  };
+  }
   B.prepared = false;
+  let preparing = null;
   // Versione sincrona (ripiego, se qualcosa arriva tardi): prepara solo i pezzi non ancora pronti.
-  B.refresh = () => { const l = todo(); for (const m of l) one(m); return l.length; };
-  // Versione "a fette": si fa mentre il reparto e' nascosto, due pezzi per volta, poi si precompilano gli shader; cosi' all'ingresso non resta nulla da fare.
-  B.prepare = async () => {
-    const l = todo();
-    for (let i = 0; i < l.length; i++) { one(l[i]); if (i % 2 === 1) await new Promise((r) => setTimeout(r, 0)); }
+  B.refresh = () => { if (preparing) return 0; const l = todo(); for (const m of l) for (const _ of one(m)) {} return l.length; };
+  // Hidden preparation: bounded triangle slices and one shared pending job.
+  B.prepare = () => {
+    if (preparing) return preparing;
+    if (B.prepared && !todo().length) return Promise.resolve();
+    return preparing = (async () => {
+    for (const m of todo()) {
+      for (const _ of one(m)) await yieldPreparation();
+      await yieldPreparation();
+    }
     try { await compile?.(); } catch (e) { console.warn('piega: precompilazione', e); }
     B.prepared = true;
+    })().finally(() => { preparing = null; });
   };
 
   // ---------- sequenza: sale in ~4 s, resta ~2,5 s, torna dritta in ~4,5 s; sparisce comunque man mano che ci si avvicina all'obitorio ----------

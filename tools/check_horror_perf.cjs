@@ -16,7 +16,7 @@ async function load(file,extra={}){const context=vm.createContext({console,...ex
  // The first resumed frame cannot become a five-second pause-induced stall.
  const frames=r.gameplay.frames;c.breakFrame(t+1,'hidden');s.paused=true;c.frame(t+5000,s);s.paused=false;c.frame(t+5010,s);c.frame(t+5020,s);r=c.report(t+5020);assert.equal(r.gameplay.frames,frames+1);assert.equal(r.gameplay.maxFrameMs,120);assert.ok(r.exclusions.length>=1);
  // Loading/transition cadence stays out of exploration FPS and room ranking.
- c=createPerformanceCore();s=state();c.frame(0,s);s.phase=1;s.mask=1<<20;c.frame(200,s);c.frame(400,s);r=c.report(400);assert.equal(r.gameplay.frames,0);assert.equal(r.transitions.frames,2);assert.equal(r.rooms.length,0);assert.equal(r.episodes[0].phase,'transition');
+ c=createPerformanceCore();s=state();c.frame(0,s);s.phase=1;s.mask=1<<20;c.frame(200,s);c.frame(400,s);r=c.report(400);assert.equal(r.gameplay.frames,0);assert.equal(r.transitions.frames,2);assert.equal(r.rooms.length,0);assert.equal(r.episodes[0].phase,'transition');assert.equal(r.events.length,0,'preparation frames do not pollute effect gameplay statistics');
  c.supported.longTasks=true;c.addEvidence('long-task',10,170,'main thread');r=c.report(400);assert.equal(r.longTasks.count,1);assert.equal(r.episodes[0].evidence[0].type,'long-task');c.breakFrame(450,'pause');c.addEvidence('long-task',500,600,'main thread');assert.equal(c.report(700).longTasks.count,1);
  // Bounded rings preserve aggregate statistics even after timeline eviction.
  c=createPerformanceCore();s=state();c.frame(0,s);t=0;for(let i=0;i<300;i++){t+=120;c.frame(t,s);s.mask^=1<<12;c.frame(t+=250,s);c.breakFrame(t,'pause');c.frame(t+=1,s);}r=c.report(t);assert.ok(r.episodes.length<=LIMITS.episodes);assert.ok(r.limits.dropped.episodes>0);const text=encodeReport(r);assert.ok(text.length<=LIMITS.jsonChars);assert.equal(JSON.parse(text).monitor,'Horror Performance Monitor');
@@ -33,7 +33,7 @@ async function load(file,extra={}){const context=vm.createContext({console,...ex
   ['cosmic-door',{sideFold:{...visible,enabled:true,state:'explore'}}],['cosmic-fire',{sideFold:{...visible,enabled:true,state:'explore',landscape:{lava:{fire:flames}}}}],
   ['mirror',{cellar:{...visible,dbg:{mv:true}}}],['steam',{cellar:{...visible,wr:{},clean:false}}],
   ['crypt-fractures',{cellar:{...visible,cryptFissures:visible}}],['space-fall',{space:{active:true}}],
-  ['bend',{ward:{...visible,bend:{state:'run'}}}],['morgue-melt',{morgue:{...visible,seep:{active:true}}}],
+  ['bend',{story:{current:()=> 'ward',busy:()=>false},ward:{...visible,bend:{state:'run',active:true}}}],['morgue-melt',{morgue:{...visible,seep:{active:true}}}],
   ['morgue-fire',{morgue:{...visible,seep:{fire:flames}}}],['abyss',{wh:{...visible,bridge:{done:false,state:'open'}}}],
   ['nebula',{wh:{...visible,bridge:{done:false,group:{userData:{presence:{mesh:{visible:true}},universe:{visible:true}}}}}}],
   ['sister',{wh:{...visible,sorella:{state:'show'}}}],['agnese',{combat:{active:true,mon:{visible:true}}}],
@@ -44,6 +44,7 @@ async function load(file,extra={}){const context=vm.createContext({console,...ex
   ['blade',{tower:{...visible,blade:{active:true}}}],['portal-window',{cellar:{...visible,portal:{open:true,u:.5}}}]
  ];
  for(const [id,fields] of cases){const src={started:true,story:{current:()=> 'tunnel',busy:()=>false},player:{pos:{x:0,y:1.62,z:0}},...fields},dst={};readContext(src,dst);assert.ok(dst.mask&(1<<EVENTS.findIndex(e=>e[0]===id)),'adapter observes '+id);}
+ readContext({...input,ward:{...visible,crossed:true,bend:{state:'run',active:false}}},out);assert.equal(out.mask&(1<<10),0,'no bend label after entering the morgue');
  const personal=fs.readFileSync(path.join(root,'js/personal.js'),'utf8');
  for(const query of ['?base=1','?per=mati','?per=matilde','?per=yana','?per=alice','?per=laya','?per=elisa','?per=rebecca','?per=steve','?per=tommy','?per=gabriele','?per=PRIVATE_NICK&date=PRIVATE_DATE&frase=PRIVATE_PHRASE','?per=<script>']){
   const context=vm.createContext({URLSearchParams,location:{search:query}}),m=new vm.SourceTextModule(personal,{context});await m.link(()=>{throw Error('unexpected import');});await m.evaluate();input.profile=m.namespace.P;out={};readContext(input,out);const core=createPerformanceCore();core.frame(0,out);core.frame(125,out);const report=JSON.stringify(core.report(125));for(const privateValue of ['PRIVATE_NICK','PRIVATE_DATE','PRIVATE_PHRASE',m.namespace.P?.name].filter(Boolean))assert.ok(!report.includes(privateValue),'no profile text in report');

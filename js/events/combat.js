@@ -12,24 +12,24 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
   const gunMats = [];
   const gun = new THREE.Group(); camera.add(gun); gun.visible = false;
   const holder = new THREE.Group(); gun.add(holder);
-  new GLTFLoader().load('assets/models/pistol.glb', (g) => {
+  const gunReady = new Promise(resolve => new GLTFLoader().load('assets/models/pistol.glb', (g) => {
     const m = g.scene; keepSingle(m); m.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.renderOrder = 10; const om = o.material; o.material = new THREE.MeshBasicMaterial({ map: om.map, color: new THREE.Color(0.17, 0.17, 0.18), side: THREE.DoubleSide, fog: false }); gunMats.push(o.material); } });
     // la torcia è a pochi centimetri dall'arma e la brucia (decadimento della luce): l'arma non è illuminata dalle luci ma ha un tono fisso, scuro come
     // l'acciaio brunito; si accende solo per un istante col lampo dello sparo (vedi K.fire / K.update)
     m.updateMatrixWorld(true); const b = new THREE.Box3(); m.traverse((o) => { if (o.isMesh && o.visible) b.expandByObject(o); }); const c = b.getCenter(new THREE.Vector3());
     m.position.sub(c); m.rotation.y = Math.PI / 2; holder.scale.setScalar(0.72);           // canna verso -z
-    holder.add(m); K.ready = true;
-  }, undefined, (e) => console.warn('pistol', e));
+    holder.add(m); K.ready = true; resolve();
+  }, undefined, (e) => { console.warn('pistol', e); resolve(); }));
   const mc = document.createElement('canvas'); mc.width = mc.height = 128; const mg = mc.getContext('2d'); const rg = mg.createRadialGradient(64, 64, 2, 64, 64, 62); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(.25, 'rgba(255,220,150,.9)'); rg.addColorStop(1, 'rgba(255,140,40,0)'); mg.fillStyle = rg; mg.fillRect(0, 0, 128, 128);
   const muzzle = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.16), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(mc), color: 0xffd9a0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   muzzle.position.set(0, 0.025, -0.2); muzzle.renderOrder = 11; holder.add(muzzle);
 
   // ASCIA (scelta alternativa alla pistola): in mano, bassa a destra; COLPISCI fa un fendente a vuoto (lei non c'è più: si sposta nel lampo). 2 colpi, poi il jump scare.
   const axeG = new THREE.Group(); camera.add(axeG); axeG.visible = false; let swing = -1; const axeBase = { p: [0.1, -0.72, -0.55], r: [-0.3, 0.3, -0.12] };
-  new GLTFLoader().load('assets/models/axe.glb', (g) => {
+  const axeReady = new Promise(resolve => new GLTFLoader().load('assets/models/axe.glb', (g) => {
     const m = g.scene; m.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.renderOrder = 10; const om = o.material; o.material = new THREE.MeshBasicMaterial({ map: om.map, color: new THREE.Color(0.3, 0.28, 0.26) }); } });
-    const b = new THREE.Box3().setFromObject(m); m.position.y -= b.min.y; const holder2 = new THREE.Group(); holder2.rotation.y = Math.PI; holder2.add(m); axeG.add(holder2);   // origine = fondo del manico; la lama guarda verso il centro dello schermo
-  }, undefined, (e) => console.warn('axe', e));
+    const b = new THREE.Box3().setFromObject(m); m.position.y -= b.min.y; const holder2 = new THREE.Group(); holder2.rotation.y = Math.PI; holder2.add(m); axeG.add(holder2); resolve();   // origine = fondo del manico; la lama guarda verso il centro dello schermo
+  }, undefined, (e) => { console.warn('axe', e); resolve(); }));
   K.giveAxe = () => { K.armed = true; K.weapon = 'axe'; axeG.visible = true; gun.visible = false; };
   // il mostro
   const mon = new THREE.Group(); mon.visible = false; scene.add(mon); let monModel = null;
@@ -77,6 +77,11 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
   };
 
   K.mon = mon;
+  K.prepare = async () => {
+    await Promise.all([gunReady, axeReady]);
+    try { await K.setMonster('nurse'); } catch (e) { console.warn('combat preparation', e); }
+    return [gun, axeG, mon, muzzle];
+  };
   K.begin = async (kind, text, from, limit = 20, calm = null, unarmed = false) => {
     K.limit = limit; K.calm = calm; K.unarmed = unarmed; K.gi = 0;   // unarmed: niente pistola, e dopo 1-2 teletrasporti scatta il jump scare K.canLower = false; K.lowered = false;   // secondi di teletrasporti prima del jump scare (dipende dalle scelte)
     K.kind = kind; K.text = text; K.active = true; K.state = 'fight'; K.t = 0; K.hits = 0; K.shots = 0; K.cool = 0; K.hide = 0; K.lat = 0; K.ammo = K.weapon === 'axe' ? 2 : 4; K.D = 13; K.stepT = 1.5; K.said = false; K.turnedOnce = false;

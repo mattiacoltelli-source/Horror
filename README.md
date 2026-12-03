@@ -123,6 +123,8 @@ Per diagnosticare gli scatti attivare **registra prestazioni · ON** nell'impost
 
 Senza `perf=1` il monitor non viene importato né eseguito. Non interviene sulla qualità dinamica e non attribuisce automaticamente gli scatti a CPU o GPU. La PWA conserva i moduli nella shell per l'uso offline. [Architettura, limiti, misure dell'overhead e prova su Android](docs/horror-performance-monitor.md).
 
+La versione 1.1 separa le statistiche degli effetti durante il gameplay dalle preparazioni e corregge l'indicatore della piega dopo il reparto. L'analisi dei primi report Android ha portato a distribuire gli upload delle texture, condividere il lavoro di preparazione del corridoio e anticipare torre e apparizioni sotto la dissolvenza. Grafica e qualità dinamica restano invariate. [Interventi, confronto e limiti della verifica](docs/horror-performance-critical-preparation.md).
+
 ### Lava, scolo e foschia della folla
 
 Sul pianeta le colate lontane hanno 18 fiammelle instanziate, ancorate ai triangoli reali del terreno sul confine lava/roccia. Tutte le altezze, compresi i picchi irregolari, sono ridotte esattamente del 10%; le basi nominali diventano 0,36–0,5625 m. Larghezza, ritmo, numero e draw call rimangono invariati. L'alone morbido usa quattro campioni locali della stessa mappa, sulla mesh già presente: nessun post-processing, luce aggiuntiva o nuova immagine. La rifrazione dello sfondo è omessa per evitare un passaggio di rendering completo. Il pianeta resta sotto 9.000 triangoli e aggiunge una sola draw call; il blackout originale spegne anche le fiamme.
