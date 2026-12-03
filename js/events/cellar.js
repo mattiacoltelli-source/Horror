@@ -85,7 +85,8 @@ export function createCellar({ scene, mats, player, camera, renderer, audio, lig
     { k: 'A', p: [MIRROR.x + 0.012, 1.55, MIRROR.z + 0.28], wall: '+x', h: 0.62, rot: 0.15, flip: true, a: 0.0 },
     { k: 'C', p: [MIRROR.x + 0.012, 1.18, MIRROR.z - 0.34], wall: '+x', h: 0.56, rot: -0.2, a: 0.0 },
   ]); mdecals_fix(); const mdTarget = [0, 0, 0];
-  function mdecals_fix() { mdecals.forEach((m) => { const mat = new THREE.MeshBasicMaterial({ map: m.material.map, transparent: true, opacity: 0, color: new THREE.Color(0.62, 0.42, 0.42), depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); m.material = mat; }); }
+  // Stable glass layers: shadows, blood, then steam; centre-depth sorting can swap them as the camera moves.
+  function mdecals_fix() { mdecals.forEach((m) => { m.renderOrder = 1; const mat = new THREE.MeshBasicMaterial({ map: m.material.map, transparent: true, opacity: 0, color: new THREE.Color(0.62, 0.42, 0.42), depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); m.material = mat; }); }
   const wash = (lv, P, d) => { if (!flash) return; flash.color.setHex(0xffcf9a); flash.position.set(P.x - d.x * 3.2, 2.3, P.z - d.z * 3.2 + 1.2); flash.intensity = lv; };
   // PRESENZA: una massa scura INDEFINITA nel vetro (nebbia di ombra, senza testa né braccia): bordi che si sfilacciano, si sposta
   // lentamente, a tratti si addensa. Si capisce che c'è "qualcosa", non cosa. Nessuna figura riconoscibile.
@@ -143,7 +144,7 @@ export function createCellar({ scene, mats, player, camera, renderer, audio, lig
         col = mix(col, vec3(0.03, 0.04, 0.045), tip);
         gl_FragColor = vec4(col, clamp(max(a * 0.34 + lip * m * uW * 0.16 + lipM * m * 0.22, tip * 0.5 * uM), 0.0, 0.55));
       }` });
-  const fogM = new THREE.Mesh(new THREE.PlaneGeometry(mw, mh), fogMat); fogM.rotation.y = Math.PI / 2; fogM.position.set(MIRROR.x + 0.019, MIRROR.y, MIRROR.z); C.group.add(fogM);
+  const fogM = new THREE.Mesh(new THREE.PlaneGeometry(mw, mh), fogMat); fogM.renderOrder = 2; fogM.rotation.y = Math.PI / 2; fogM.position.set(MIRROR.x + 0.019, MIRROR.y, MIRROR.z); C.group.add(fogM);
   // UOMO NELL'ANGOLO: dopo lo specchio, in fondo alla cantina, un uomo grosso di spalle fissa l'angolo. Lo vedi solo nel guizzo della luce;
   // poi la luce si spegne e, quando torna, non c'è più. Nessun suono.
   const corner = hall.silhouette(5); corner.visible = false; corner.position.set(CELLAR.w / 2 - 0.75, 0, CELLAR.z0 - 21.6); corner.rotation.y = Math.PI / 2; C.group.add(corner); let cornerT = -1, cornerDone = false;
