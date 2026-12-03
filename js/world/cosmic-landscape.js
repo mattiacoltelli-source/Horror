@@ -129,7 +129,8 @@ export function createCosmicLandscape({x,z,xStart=x+.4,uvScale=[1.6,1.6]}) {
   return {
     group,groundTexture,groundMaterial:terrainMaterial,ready,status,height,lava,
     followCamera(camera) {if(group.visible){skyGroup.position.copy(camera.position);const t=(globalThis.performance?.now?.()??0)/1000;campfire.update(t);lava.update(t);}},
-    setSkyBrightness(v) {galaxyMaterial.color.setScalar(v);starMaterial.color.setScalar(v);moon.material.color.setScalar(v);celestial.material.color.setScalar(v);lava.setBrightness(v);campfire.setBrightness(v);},
+    setSkyBrightness(v) {galaxyMaterial.color.setScalar(v);starMaterial.color.setScalar(v);moon.material.color.setScalar(v);celestial.material.color.setScalar(v);},
+    setSurfaceBrightness(v) {lava.setBrightness(v);campfire.setBrightness(v);},
     prepare(renderer,scene,camera) {
       return prepared??=(async()=>{
         await ready;

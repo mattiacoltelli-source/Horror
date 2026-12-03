@@ -62,7 +62,7 @@ function subdivide(source) {
 
 export function createMorgueSeep({group,x=-4.205,z,wallNear=z+6.44,wallFar=z-8.24,reduced=false}){
   const surfaces=[],materials=new Map(),attached=new WeakSet();
-  let state='idle',age=0,dwell=0,fireTime=0,wallCount=0,loaded=false,texturePixels=0;
+  let state='idle',age=0,dwell=0,fireTime=0,residueAge=0,wallCount=0,loaded=false,texturePixels=0;
   const local=new THREE.Vector3(),origin=new THREE.Vector3(),inverse=new THREE.Matrix4();
   const lobe=dz=>Math.min(1,Math.exp(-(((dz+1.85)/.72)**2))+.4*Math.exp(-(((dz-1.1)/.48)**2)));
   const field=(y,zz)=>smooth(y/1.05)*(1-smooth((y-2.85)/.15))*lobe(zz-z);
@@ -167,7 +167,7 @@ export function createMorgueSeep({group,x=-4.205,z,wallNear=z+6.44,wallFar=z-8.2
     }
     a.needsUpdate=c.needsUpdate=true;
   };
-  const reset=()=>{state='idle';age=dwell=fireTime=0;if(!reduced){setAmount(0);setDrips(0);}material.opacity=0;fire.setAge(0);fire.setBrightness(0);fire.flames.visible=drips.visible;fire.update(0);};
+  const reset=()=>{state='idle';age=dwell=fireTime=residueAge=0;if(!reduced){setAmount(0);setDrips(0);}material.opacity=0;fire.setAge(0);fire.setBrightness(0);fire.flames.visible=drips.visible;fire.update(0);};
   // A missing/undecodable image disables this optional coating, never the room.
   const ready=new Promise(resolve=>{
     const fail=()=>{drips.visible=fire.flames.visible=false;resolve(false);};
@@ -203,7 +203,10 @@ export function createMorgueSeep({group,x=-4.205,z,wallNear=z+6.44,wallFar=z-8.2
     update(dt,pos,forward,allowed=true){
       if(!loaded)return;
       if(state!=='idle'&&!reduced){fireTime+=Math.max(0,dt);fire.update(fireTime);}
-      if(state==='done')return;
+      if(state==='done'){
+        if(residueAge<.4){residueAge=Math.min(.4,residueAge+Math.max(0,dt));fire.setBrightness(.7*smooth(residueAge/.4));}
+        return;
+      }
       if(state==='idle'){
         const dx=x-pos.x,dy=1.95-pos.y,dz=z-pos.z,distance=Math.hypot(dx,dy,dz);
         const looking=distance<7.2&&distance>.15&&(forward.x*dx+forward.y*dy+forward.z*dz)/distance>.86;
@@ -214,7 +217,7 @@ export function createMorgueSeep({group,x=-4.205,z,wallNear=z+6.44,wallFar=z-8.2
       const flowAge=age*.5;
       if(!reduced){setAmount(flowAge);setDrips(flowAge);}
       material.opacity=reduced?smooth(flowAge/3):1;
-      fire.setAge(flowAge);fire.setBrightness(.7*smooth(flowAge/.6));
+      fire.setAge(flowAge); // Residual fire starts only once the wall has settled.
       if(age>=10)state='done';
     },
   };
