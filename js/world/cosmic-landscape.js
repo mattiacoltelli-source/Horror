@@ -8,6 +8,8 @@ import { createCosmicBoulders } from './cosmic-boulders.js';
 import { createCosmicDeadwood, createCosmicSkyAccent } from './cosmic-details.js';
 import { createCosmicCampfire } from './cosmic-campfire.js';
 import { createCosmicStars } from './cosmic-stars.js';
+import { createCosmicSkyPlates } from './cosmic-sky-plates.js';
+import { COSMIC_SKY_IMAGE } from './cosmic-sky-image.js';
 
 export const COSMIC_ASSETS = ['assets/tex/cosmic_ground.webp', 'assets/tex/cosmic_galaxy.webp', 'assets/tex/cosmic_lava.webp'];
 const clamp = (x,a,b) => Math.max(a,Math.min(b,x));
@@ -34,6 +36,7 @@ export function createCosmicLandscape({x,z,xStart=x+.4,uvScale=[1.6,1.6]}) {
   groundTexture.wrapS=groundTexture.wrapT=THREE.RepeatWrapping;
   const galaxyTexture=load(COSMIC_ASSETS[1]);
   const lavaTexture=load(COSMIC_ASSETS[2]);
+  const celestialTexture=load(COSMIC_SKY_IMAGE);
   // Fine photographic gravel plus real vertex lighting. Lambert reuses the
   // existing flashlight/hemisphere lights, with one albedo sample and no PBR maps.
   const terrainMaterial=new THREE.MeshLambertMaterial({map:groundTexture,vertexColors:true,fog:false});
@@ -109,6 +112,7 @@ export function createCosmicLandscape({x,z,xStart=x+.4,uvScale=[1.6,1.6]}) {
   // Richer static stars and faint distant galaxies reuse the same single draw.
   const stars=createCosmicStars({lowQuality:!!globalThis.__lowQ}),starMaterial=stars.material;skyGroup.add(stars);
   const moon=createCosmicSkyAccent(groundTexture);skyGroup.add(moon);
+  const celestial=createCosmicSkyPlates(celestialTexture,{lowQuality:!!globalThis.__lowQ});skyGroup.add(celestial);
 
   // A camera-translated, world-oriented rectilinear plate preserves the galaxy's
   // photographed aspect and diagonal. Looking around does not rotate it with you.
@@ -120,16 +124,16 @@ export function createCosmicLandscape({x,z,xStart=x+.4,uvScale=[1.6,1.6]}) {
   const origin=new THREE.Vector3(x,1.62,z);skyGroup.position.copy(origin);
   let prepared=null;
   const ready=Promise.all(pending).then(()=>{status.loaded=true;return true;}).catch(error=>{
-    status.error=error;galaxy.visible=false;console.warn(error);return false;
+    status.error=error;galaxy.visible=celestial.visible=false;console.warn(error);return false;
   });
   return {
     group,groundTexture,groundMaterial:terrainMaterial,ready,status,height,lava,
     followCamera(camera) {if(group.visible){skyGroup.position.copy(camera.position);const t=(globalThis.performance?.now?.()??0)/1000;campfire.update(t);lava.update(t);}},
-    setSkyBrightness(v) {galaxyMaterial.color.setScalar(v);starMaterial.color.setScalar(v);moon.material.color.setScalar(v);lava.setBrightness(v);campfire.setBrightness(v);},
+    setSkyBrightness(v) {galaxyMaterial.color.setScalar(v);starMaterial.color.setScalar(v);moon.material.color.setScalar(v);celestial.material.color.setScalar(v);lava.setBrightness(v);campfire.setBrightness(v);},
     prepare(renderer,scene,camera) {
       return prepared??=(async()=>{
         await ready;
-        for(const t of [groundTexture,galaxyTexture,lavaTexture])if(t.image)renderer.initTexture(t);
+        for(const t of [groundTexture,galaxyTexture,lavaTexture,celestialTexture])if(t.image)renderer.initTexture(t);
         group.updateMatrixWorld(true);
         if(renderer.compileAsync)await renderer.compileAsync(group,camera,scene);else renderer.compile(group,camera,scene);
         status.prepared=true;

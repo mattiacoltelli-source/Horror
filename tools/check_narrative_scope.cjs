@@ -15,6 +15,8 @@ const drainChanges = new Set([
   'js/world/mist-texture.js', 'js/world/crowd-fog.js',
   // Explicit sky-detail request: static stars and the existing lateral moon.
   'js/world/cosmic-stars.js', 'js/world/cosmic-details.js',
+  // Explicit later request: static 2.5D planets and graded nebula plates.
+  'js/world/cosmic-sky-plates.js', 'js/world/cosmic-sky-image.js',
   // Explicit floor-grate request: only the cover under the smoke is replaced.
   'js/world/decor.js', 'js/world/drain-grate.js',
   // Explicit bridge-polish request: local rim, cracks, stars and floating slabs.
@@ -82,6 +84,6 @@ if (process.argv.includes('--pwa')) {
     assert.equal(version(sw, 'ASSET'), version(oldSw, 'ASSET'), 'narrative-only changes do not invalidate heavy asset cache');
   assert.deepEqual(list('SHELL'), ['./', ...shell.map(file => './' + file)]);
   assert.deepEqual(list('ASSET'), assets.map(file => './' + file));
-  for (const module of ['js/narration.js', 'js/narrative-copy.js', 'js/narrative-director.js', 'js/narrative-pacing.js', 'js/audio/motif.js', 'js/events/drain-presence.js', 'js/world/painted-mural.js', 'js/world/cosmic-stars.js', 'js/world/drain-grate.js', 'js/world/abyss-details.js', 'js/world/morgue-seep.js', 'js/world/fire-tongues.js']) assert.ok(list('SHELL').includes('./' + module), module + ' is available offline');
+  for (const module of ['js/narration.js', 'js/narrative-copy.js', 'js/narrative-director.js', 'js/narrative-pacing.js', 'js/audio/motif.js', 'js/events/drain-presence.js', 'js/world/painted-mural.js', 'js/world/cosmic-stars.js', 'js/world/cosmic-sky-plates.js', 'js/world/cosmic-sky-image.js', 'js/world/drain-grate.js', 'js/world/abyss-details.js', 'js/world/morgue-seep.js', 'js/world/fire-tongues.js']) assert.ok(list('SHELL').includes('./' + module), module + ' is available offline');
 }
 console.log(JSON.stringify({ result: 'PASS', baseline: baseline.slice(0, 8), protectedPaths, pwaChecked: process.argv.includes('--pwa') }, null, 2));

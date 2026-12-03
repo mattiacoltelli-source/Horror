@@ -63,6 +63,23 @@ function subdivide(source) {
 export function createMorgueSeep({group,x=-4.205,z,wallNear=z+6.44,wallFar=z-8.24,reduced=false}){
   const surfaces=[],materials=new Map(),attached=new WeakSet();
   let state='idle',age=0,dwell=0,fireTime=0,wallCount=0,loaded=false,texturePixels=0;
+  const span=wallNear-wallFar,streams=65,flow=new Float32Array(streams);
+  const hash=n=>{const v=Math.sin(n*127.1+83.7)*43758.5453;return v-Math.floor(v);};
+  const noise=n=>{const i=Math.floor(n),u=smooth(n-i);return hash(i)*(1-u)+hash(i+1)*u;};
+  // Correlated, non-periodic pressure histories: neighbouring rivulets share
+  // a heavy mass, but release it at different times. No random work per frame.
+  const profiles=Array.from({length:streams},(_,i)=>{
+    const zz=wallFar+i*span/(streams-1),a=noise(zz*.43+17),b=noise(zz*1.37-9),c=noise(zz*.81+31),d=noise(zz*2.15+5);
+    const firstEnd=1.65+.65*c,secondStart=firstEnd+.08+.42*d,secondEnd=3.15+.45*a,end=4.5+.5*d;
+    return{start:.04+.65*a+.24*b,firstEnd,secondStart,secondEnd,lastStart:Math.min(end-.65,secondEnd+.08+.55*b),end,w1:.20+.16*b,w2:.28+.13*c};
+  });
+  const flowLocation=zz=>clamp((zz-wallFar)/span)*(streams-1);
+  const flowAt=location=>{const i=Math.min(streams-2,Math.floor(location)),u=location-i;return flow[i]*(1-u)+flow[i+1]*u;};
+  const stretch=(p,depth)=>p+.46*p*(1-p)*(2*depth-1);
+  const setFlow=time=>{for(let i=0;i<streams;i++){
+    const p=profiles[i],a=smooth((time-p.start)/(p.firstEnd-p.start)),b=smooth((time-p.secondStart)/(p.secondEnd-p.secondStart)),c=smooth((time-p.lastStart)/(p.end-p.lastStart));
+    flow[i]=.12*smooth((time-p.start)/(p.end-p.start))+.88*(p.w1*a+p.w2*b+(1-p.w1-p.w2)*c);
+  }};
   const local=new THREE.Vector3(),origin=new THREE.Vector3(),inverse=new THREE.Matrix4();
   const lobe=dz=>Math.min(1,Math.exp(-(((dz+1.85)/.72)**2))+.4*Math.exp(-(((dz-1.1)/.48)**2)));
   const field=(y,zz)=>smooth(y/1.05)*(1-smooth((y-2.85)/.15))*lobe(zz-z);
@@ -74,11 +91,11 @@ export function createMorgueSeep({group,x=-4.205,z,wallNear=z+6.44,wallFar=z-8.2
     const down=new THREE.Vector3(0,-1,0).applyMatrix4(inverse).sub(origin.set(0,0,0).applyMatrix4(inverse));
     const geo=writing?new THREE.PlaneGeometry(mesh.geometry.parameters.width,mesh.geometry.parameters.height,18,8):subdivide(mesh.geometry);
     mesh.geometry=geo;
-    const pos=geo.attributes.position,base=pos.array.slice(),weight=new Float32Array(pos.count),delays=new Float32Array(pos.count),scorch=new Float32Array(pos.count);
+    const pos=geo.attributes.position,base=pos.array.slice(),weight=new Float32Array(pos.count),locations=new Float32Array(pos.count),depths=new Float32Array(pos.count),scorch=new Float32Array(pos.count);
     pos.setUsage(THREE.DynamicDrawUsage);
     for(let i=0;i<pos.count;i++){
       local.fromBufferAttribute(pos,i).applyMatrix4(transform);weight[i]=field(local.y,local.z);
-      delays[i]=.8*(1-smooth((local.y-.4)/2.6));scorch[i]=smooth((local.y-1.2)/1.6)*lobe(local.z-z);
+      locations[i]=flowLocation(local.z);depths[i]=clamp((CEILING-local.y)/(CEILING-Y0));scorch[i]=smooth((local.y-1.2)/1.6)*lobe(local.z-z);
     }
     let colors=null,baseColors=null;
     if(!writing){
@@ -88,20 +105,20 @@ export function createMorgueSeep({group,x=-4.205,z,wallNear=z+6.44,wallFar=z-8.2
       mesh.material=materials.get(mesh.material);
     }
     geo.computeBoundingBox();geo.boundingBox.expandByScalar(SAG);geo.computeBoundingSphere();geo.boundingSphere.radius+=SAG;
-    surfaces.push({pos,base,weight,down,colors,baseColors,delays,scorch});
+    surfaces.push({pos,base,weight,down,colors,baseColors,locations,depths,scorch});
   };
-  const p=[],uv=[],normals=[],colors=[],index=[],sheet=[],span=wallNear-wallFar;
+  const p=[],uv=[],normals=[],colors=[],index=[],sheet=[];
   // Wall/front occupies the top 74% of the atlas; the separated bottom islands
   // are laid horizontally. Unequal, partly overlapping spans vary the same
   // atlas instead of stretching one repeat across the full fifteen-metre wall.
   const addSurface=({columns,rows,pool=false,cx=x,cz=z,width,depth=HEIGHT,u0=0,u1=1,v0=.265,v1=1,flip=false,shade=1})=>{
-    const offset=sheet.length;
+    const offset=sheet.length,poolDelay=3.7+.42*noise(cz*1.17+8);
     for(let j=0;j<=rows;j++)for(let i=0;i<=columns;i++){
       const u=i/columns,v=j/rows,s=(u-.5)*width;
       const xx=pool?cx+(v-.5)*depth:cx,yy=pool?.015:Y0+v*depth,zz=cz+s;
       const tu=flip?u0+u*(u1-u0):u1-u*(u1-u0),tv=v0+v*(v1-v0);
       p.push(xx,yy,zz);uv.push(tu,tv);normals.push(pool?0:1,pool?1:0,0);colors.push(shade,shade,shade,reduced?1:0);
-      sheet.push({x:xx,y:yy,z:zz,cx,cz,pool,u:tu,v:tv,relief:0,delay:pool?3.75:.08+.32*Math.sin((zz-z)*1.31)**2});
+      sheet.push({x:xx,y:yy,z:zz,cx,cz,pool,u:tu,v:tv,relief:0,location:flowLocation(zz),depth:clamp((CEILING-yy)/(CEILING-Y0)),delay:poolDelay});
     }
     for(let j=0;j<rows;j++)for(let i=0;i<columns;i++){
       const a=offset+j*(columns+1)+i,b=a+columns+1;
@@ -141,10 +158,11 @@ export function createMorgueSeep({group,x=-4.205,z,wallNear=z+6.44,wallFar=z-8.2
   hot(panels[2].cz+.70,.035,.18,.03,4.12,.31);
   const fire=createFireTongues({anchors:fireAnchors,phases:firePhases,shapes:fireShapes,onsets:fireOnsets,reduced,heightScale:1,burstHeight:.035,sway:.018,hideWhenDark:false,name:'braci-parete-obitorio'});
   fire.flames.renderOrder=4;group.add(fire.flames);fire.setBrightness(0);fire.setAge(0);
-  const setAmount=time=>{
+  fire.anchors.setUsage(THREE.DynamicDrawUsage);
+  const setAmount=()=>{
     for(const s of surfaces){
       for(let i=0;i<s.pos.count;i++){
-        const k=i*3,amount=smooth((time-s.delays[i])/(5-s.delays[i])),distance=SAG*s.weight[i]*amount;
+        const k=i*3,amount=stretch(flowAt(s.locations[i]),s.depths[i]),distance=SAG*s.weight[i]*amount;
         s.pos.array[k]=s.base[k]+s.down.x*distance;s.pos.array[k+1]=s.base[k+1]+s.down.y*distance;s.pos.array[k+2]=s.base[k+2]+s.down.z*distance;
         if(s.colors)for(let c=0;c<3;c++)s.colors.array[k+c]=s.baseColors[k+c]*(1-(.24*s.weight[i]+.18*s.scorch[i])*amount);
       }
@@ -154,20 +172,25 @@ export function createMorgueSeep({group,x=-4.205,z,wallNear=z+6.44,wallFar=z-8.2
   const setDrips=time=>{
     const a=geometry.attributes.position,c=geometry.attributes.color;
     for(let i=0;i<sheet.length;i++){
-      const v=sheet[i],progress=reduced?1:smooth((time-v.delay)/(5-v.delay)),visible=reduced?1:(v.pool?progress:smooth(time/.45));
+      const v=sheet[i],progress=reduced?1:v.pool?smooth((time-v.delay)/(5-v.delay)):stretch(flowAt(v.location),v.depth),visible=reduced?1:(v.pool?progress:smooth(time/.45));
       if(v.pool){
         const spread=.55+.45*progress;
         a.setXYZ(i,v.cx+(v.x-v.cx)*spread,v.y+v.relief*progress,v.cz+(v.z-v.cz)*spread);
       }else{
-        // Every column starts at the ceiling: its entire silhouette lengthens
-        // downwards, rather than fading already-extended strips into place.
+        // Thin leading tips stretch ahead of the heavier upper material;
+        // motion remains monotonic and returns to the exact original design.
         a.setXYZ(i,v.x+v.relief*progress,CEILING+(v.y-CEILING)*progress,v.z);
       }
       c.setW(i,visible);
     }
     a.needsUpdate=c.needsUpdate=true;
+    if(!reduced){for(let i=0;i<fire.count;i++){
+      const y=fireAnchors[i*3+1];if(y<.1)continue;
+      const amount=stretch(flowAt(flowLocation(fireAnchors[i*3+2])),clamp((CEILING-y)/(CEILING-Y0)));
+      fire.anchors.setY(i,CEILING+(y-CEILING)*amount);
+    }fire.anchors.needsUpdate=true;}
   };
-  const reset=()=>{state='idle';age=dwell=fireTime=0;if(!reduced){setAmount(0);setDrips(0);}material.opacity=0;fire.setAge(0);fire.setBrightness(0);fire.flames.visible=drips.visible;fire.update(0);};
+  const reset=()=>{state='idle';age=dwell=fireTime=0;if(!reduced){setFlow(0);setAmount();setDrips(0);}material.opacity=0;fire.setAge(0);fire.setBrightness(0);fire.flames.visible=drips.visible;fire.update(0);};
   // A missing/undecodable image disables this optional coating, never the room.
   const ready=new Promise(resolve=>{
     const fail=()=>{drips.visible=fire.flames.visible=false;resolve(false);};
@@ -211,7 +234,7 @@ export function createMorgueSeep({group,x=-4.205,z,wallNear=z+6.44,wallFar=z-8.2
         if(dwell<.35)return;state='flow';age=0;
       }
       age=Math.min(5,age+Math.max(0,dt));
-      if(!reduced){setAmount(age);setDrips(age);}
+      if(!reduced){setFlow(age);setAmount();setDrips(age);}
       material.opacity=reduced?smooth(age/3):1;
       fire.setAge(age);fire.setBrightness(.7*smooth(age/.6));
       if(age>=5)state='done';

@@ -81,9 +81,14 @@ const evidence=process.env.COSMIC_EVIDENCE||'/tmp/horror-cosmic-evidence';fs.mkd
     // the player looks to either side. Capture through the real player camera.
     const skyDetail=await page.evaluate(()=>{
       const land=__g.sideFold.landscape,stars=land.group.getObjectByName('cosmo-stelle'),moon=land.group.getObjectByName('cosmo-luna-laterale');
-      return {...stars.userData.celestial,starVersion:stars.geometry.attributes.position.version,starOrientation:stars.quaternion.toArray(),moonOrientation:moon.quaternion.toArray(),planetTriangles:moon.geometry.index.count/3};
+      const plates=land.group.getObjectByName('cosmo-pianeti-nebulose');return {...stars.userData.celestial,starVersion:stars.geometry.attributes.position.version,starOrientation:stars.quaternion.toArray(),moonOrientation:moon.quaternion.toArray(),planetTriangles:moon.geometry.index.count/3,plates:{...plates.userData.celestial,triangles:plates.geometry.index.count/3,orientation:plates.quaternion.toArray(),version:plates.geometry.attributes.position.version}};
     });
     assert.ok(skyDetail.points<=3500&&skyDetail.distantGalaxies>0);assert.equal(skyDetail.planetTriangles,528);
+    assert.equal(skyDetail.plates.planets,4);assert.ok(skyDetail.plates.triangles<=20);assert.equal(skyDetail.plates.version,0);
+    for(const [name,az,el]of [['02d-pianeta-blu',-24,34],['02e-pianeta-gassoso',39,26],['02f-nebulose',14,54]]){
+      await page.evaluate(({az,el})=>{__g.player.yaw=-Math.PI/2-az*Math.PI/180;__g.player.pitch=el*Math.PI/180;__g.sim(.05);},{az,el});await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));await page.screenshot({path:path.join(evidence,name+'.png')});
+    }
+    assert.deepEqual(await page.evaluate(()=>__g.sideFold.landscape.group.getObjectByName('cosmo-pianeti-nebulose').quaternion.toArray()),skyDetail.plates.orientation);assert.equal(await page.evaluate(()=>__g.sideFold.landscape.group.getObjectByName('cosmo-pianeti-nebulose').geometry.attributes.position.version),0);
     await page.evaluate(()=>{__g.player.yaw=-Math.PI/2-65*Math.PI/180;__g.player.pitch=25*Math.PI/180;__g.sim(.05);});
     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
     await page.screenshot({path:path.join(evidence,'02b-pianeta-senza-anelli.png')});
