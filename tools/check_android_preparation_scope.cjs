@@ -1,0 +1,13 @@
+const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process'),assert=require('node:assert/strict'),zlib=require('node:zlib'),crypto=require('node:crypto'),baseline=require('./android_preparation_baseline.cjs');
+const root=path.resolve(__dirname,'..'),read=file=>fs.readFileSync(path.join(root,file),'utf8'),git=(...args)=>cp.execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();
+const runtime=['js/main.js','js/render/scene.js','js/events/hall.js','js/events/door.js','js/events/space.js','js/events/ward.js','js/world/decor.js','js/world/materials.js','js/world/giant-eye.js'];
+for(const file of runtime)assert.equal(baseline.normalize(file,read(file)),baseline.old(file),'Only readiness/preparation changes: '+file);
+const added=['js/world/baked-texture.js','js/world/eye-bakes.js','js/world/space-bakes.js'];
+for(const [file,count]of[['eye-bakes',3],['space-bakes',20]]){
+ const entries=JSON.parse(read('js/world/'+file+'.js').split(' = ')[1].replace(/;\s*$/,''));assert.equal(entries.length,count);
+ for(const entry of entries){assert.match(entry.url,/^assets\/tex\/(?:eye|space)-baked\/\d+\.rgba\.gz$/);const raw=zlib.gunzipSync(fs.readFileSync(path.join(root,entry.url)));assert.equal(raw.length,entry.w*entry.h*4);assert.equal(crypto.createHash('sha256').update(raw).digest('hex'),entry.sha256);added.push(entry.url);}
+}
+const allowed=new Set([...runtime,...added,'sw.js','tools/android_preparation_baseline.cjs','tools/check_android_preparation_scope.cjs','tools/build_space_bakes.cjs','tools/build_eye_bakes.cjs','tools/check_android_stalls_browser.cjs','tools/check_baked_textures.cjs','tools/check_horror_perf_offline.cjs','tools/check_scene_preparation.cjs','tools/check_critical_preparation.cjs','tools/check_horror_perf_scope.cjs','tools/check_narrative_scope.cjs','tools/check_cosmic_direction_scope.cjs','docs/horror-performance-android-stalls.md','docs/horror-performance-android-stalls.json']);
+const changed=[...git('diff','--name-only',baseline.base,'--').split('\n'),...git('ls-files','--others','--exclude-standard').split('\n')].filter(Boolean);assert.deepEqual([...new Set(changed)].filter(f=>!allowed.has(f)),[],'No unrelated edits, existing asset changes, quality/lighting/effect/controller/narrative changes');
+const scene=read('js/render/scene.js');assert.ok(!/renderer\.render\(|\.readPixels\(|\.getParameter\(|\.setPixelRatio\(/.test(scene),'No hidden draws, GPU synchronization or quality changes in preparation');
+console.log('Android preparation scope PASS: unchanged gameplay/render loop/art/shaders/lights/quality; verified lossless cached maps.');

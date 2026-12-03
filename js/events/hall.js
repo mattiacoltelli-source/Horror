@@ -4,8 +4,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
 import { Z_END, DOOR } from '../world/tunnel.js';
 import { buildRoom } from '../world/rooms.js';
-import { decorHall } from '../world/decor.js';
+import { decorHall, decorReady } from '../world/decor.js';
 import { createCrowdFog } from '../world/crowd-fog.js';
+import { createScenePreparation } from '../render/scene.js';
 
 const TYPES = [
   ['whisperer', 2.5], ['pirate', 1.95], ['nurse', 1.72], ['occ', 1.98], ['diver', 1.85], ['bell', 2.6], ['varka', 1.92], ['root', 3.6],
@@ -22,7 +23,13 @@ export function createHall({ scene, mats, lights }) {
   const grp = new THREE.Group(); grp.visible = false; scene.add(grp);
   const floorMist = createCrowdFog({ reduced: globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, lowQuality: !!globalThis.__lowQ });
   grp.add(floorMist.mesh); H.fog = floorMist;
-  H.prepare = (renderer,camera) => floorMist.prepare(renderer,camera,scene);
+  const resources = [];
+  H.prepare = async (renderer,camera,extraRoots = []) => {
+    await Promise.all(resources); await decorReady(grp);
+    await floorMist.prepare(renderer,camera,scene);
+    // Prepare the room, crowd and lamp materials too, before their first reveal.
+    await createScenePreparation(renderer,scene,camera)({ roots: [grp, ...extraRoots] });
+  };
 
   // la sala: pavimento, soffitto, muri di mattoni, pilastri; il vano della porta combacia con quello del tunnel
   const room = buildRoom(mats, { z0: Z_END - 0.35, w: 12, l: 40, h: 6, wall: 'brick', floor: 'floorB', ceil: 'stone', pillarEvery: 6, door: { w: DOOR.w, h: DOOR.h }, dark: 0.9, seed: 11 });
@@ -96,7 +103,7 @@ export function createHall({ scene, mats, lights }) {
     if (!out[0] || !out[1]) return null; return { p: out, w: rule.w };
   };
   const loader = new GLTFLoader();
-  Promise.all(TYPES.map(([n, h]) => new Promise((res) => loader.load(`assets/models/m_${n}.glb`, (gl) => {
+  resources.push(Promise.all(TYPES.map(([n, h]) => new Promise((res) => loader.load(`assets/models/m_${n}.glb`, (gl) => {
     const geos = []; gl.scene.updateMatrixWorld(true);
     gl.scene.traverse((o) => { if (o.isMesh) { const ge = o.geometry.clone(); ge.applyMatrix4(o.matrixWorld); geos.push(ge); } });
     const merged = geos[0]; // un solo mesh per modello
@@ -116,7 +123,7 @@ export function createHall({ scene, mats, lights }) {
       if (E) m.userData.eyes = E.p.map((q, k) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: eyeTex, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true, opacity: 0 })); sp.scale.set(E.w * 1.9, E.w * 0.9, 1); sp.material.rotation = (k ? 0.06 : -0.06) + Math.sin(i * 3.7 + k) * 0.08; sp.position.set(q[0], q[1], q[2] + 0.012); m.add(sp); return sp; });
     });
     H.geos = geos; H.ready = true; pending.forEach(([m, i]) => { if (geos[i]) m.geometry = geos[i]; });
-  });
+  }));
 
   const pending = [];
   H.silhouette = (i) => { const m = new THREE.Mesh(H.geos ? H.geos[i] : new THREE.BufferGeometry(), black); if (!H.geos) pending.push([m, i]); return m; };
@@ -127,12 +134,12 @@ export function createHall({ scene, mats, lights }) {
   const gcv = document.createElement('canvas'); gcv.width = gcv.height = 128; const gg2 = gcv.getContext('2d'); const gr2 = gg2.createRadialGradient(64, 64, 2, 64, 64, 62);
   gr2.addColorStop(0, 'rgba(255,240,200,1)'); gr2.addColorStop(.18, 'rgba(255,200,120,.75)'); gr2.addColorStop(.5, 'rgba(255,150,60,.18)'); gr2.addColorStop(1, 'rgba(255,120,40,0)'); gg2.fillStyle = gr2; gg2.fillRect(0, 0, 128, 128);
   const glowTex = new THREE.CanvasTexture(gcv);
-  new GLTFLoader().load('assets/models/slamp1.glb', (g) => lampAnchors.forEach(([x, y, z], i) => {
+  resources.push(new Promise(resolve => new GLTFLoader().load('assets/models/slamp1.glb', (g) => { lampAnchors.forEach(([x, y, z], i) => {
     const o = g.scene.clone(true); o.position.set(x, 0, z); o.rotation.y = i * 0.9 - 0.4; grp.add(o);
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd9a0, fog: false })); bulb.position.set(x, y + 0.06, z); grp.add(bulb); lampBulbs[i] = bulb;
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffb860, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true, opacity: 0 }));
     sp.scale.setScalar(2.6); sp.position.set(x, y + 0.06, z); grp.add(sp); lampGlows[i] = sp;
-  }));
+  }); resolve(); }, undefined, () => resolve())));
   H.setDist = (d) => { H.dist = d; crowd.position.z = Z_END - d; };
   H.enable = () => { H.active = true; grp.visible = true; H.setDist(H.dist); floorMist.reset(); lights?.setLamps(lampAnchors.map(([x, y, z]) => [x, y - 0.1, z]), 3.4, 0xffc27a); [0, 1, 2].forEach((i) => lights?.lamp(i, 'off')); };
   H.lightOn = () => { H.target = 1; H.dark = false; H.flick = 1.1; [0, 1, 2].forEach((i) => lights?.lamp(i, 'flicker', 0.8 + i * 0.3)); setTimeout(() => { if (H.target === 1 && !H.dark) [0, 1, 2].forEach((i) => lights?.lamp(i, 'pulse')); }, 1500); };

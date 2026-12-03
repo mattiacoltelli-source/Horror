@@ -15,50 +15,79 @@ export function updateVisibleWorldMatrices(scene) {
 // corrente. Il terzo argomento conserva luci, nebbia e ambiente della scena vera.
 export const yieldPreparation = () => globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise(resolve => setTimeout(resolve, 0));
 
+// Keep driver work bounded too: compileAsync still submits programs synchronously.
+// A snapshot preserves the caller's light configuration after preview visibility
+// is restored. Only the public renderer API is used; nothing is drawn here.
 export function createScenePreparation(renderer, scene, camera) {
-  let pending = null;
-  const uploaded = new WeakMap();
-  const texture = (t, textures) => {
+  const uploaded = new WeakMap(), jobs = [];
+  let running = false;
+  const texture = (t, textures, versions) => {
+    if (t?.isTexture) versions.push(t, t.version, t.image?.complete);
     if (!t?.isTexture || t.isRenderTargetTexture || t.isCubeTexture || t.isVideoTexture || !t.image || t.image.complete === false) return;
-    if (uploaded.get(t) === t.version) return;
-    textures.add(t);
+    if (uploaded.get(t) !== t.version) textures.add(t);
   };
-  return ({ roots = null, extraRoots = [] } = {}) => {
-    if (pending) return pending;
-    try {
-      const objects = [], textures = new Set();
-      const collect = (o) => {
-        if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !camera.layers.test(o.layers)) return;
-        objects.push(o);
-        if (o.isSkinnedMesh && o.skeleton) {
-          if (!o.skeleton.boneTexture) o.skeleton.computeBoneTexture();
-          texture(o.skeleton.boneTexture, textures);
+  const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+  const drain = async () => {
+    running = true;
+    while (jobs.length) {
+      const job = jobs[0];
+      try {
+        let count = 0, slice = performance.now();
+        for (const geometry of job.geometries) {
+          if (geometry.boundingSphere === null) geometry.computeBoundingSphere();
+          if (geometry.boundingBox === null) geometry.computeBoundingBox();
+          if (++count >= 8 || performance.now() - slice >= 3) { await yieldPreparation(); count = 0; slice = performance.now(); }
         }
-        for (const mat of [].concat(o.material || [])) {
-          for (const value of Object.values(mat)) texture(value, textures);
-          if (mat.uniforms) for (const uniform of Object.values(mat.uniforms)) texture(uniform.value, textures);
-        }
-      };
-      const selectedRoots = roots || extraRoots;
-      if (!roots) scene.traverseVisible(collect);
-      for (const root of selectedRoots.filter(Boolean)) {
-        // Ignore only a selected root's hidden flag, never hidden descendants.
-        collect(root); for (const child of root.children || []) child.traverseVisible(collect);
-      }
-      // Non riparentare gli oggetti: il sottoinsieme serve solo alla compilazione.
-      const subset = { traverse: (visit) => objects.forEach(visit), traverseVisible() {} };
-      const compiled = renderer.compileAsync ? renderer.compileAsync(subset, camera, scene) : renderer.compile(subset, camera, scene);
-      // Capture compilation under the caller's current light configuration.
-      // Image uploads can then release the main thread without revealing roots.
-      pending = (async () => {
-        const compilation = Promise.resolve(compiled).catch((e) => console.warn('shader preparation', e));
-        for (const t of textures) {
+        // Upload before compiling, so image work and a large shader queue cannot
+        // land in the same continuation. Shared textures retain their versions.
+        for (const t of job.textures) {
           await yieldPreparation();
           if (uploaded.get(t) !== t.version) { renderer.initTexture(t); uploaded.set(t, t.version); }
         }
-        await compilation;
-      })().catch((e) => console.warn('texture preparation', e)).finally(() => { pending = null; });
-    } catch (e) { console.warn('shader preparation', e); }
-    return pending || Promise.resolve();
+        for (let i = 0; i < job.objects.length; i += 4) {
+          await yieldPreparation();
+          const batch = job.objects.slice(i, i + 4);
+          const subset = { traverse: visit => batch.forEach(visit), traverseVisible() {} };
+          if (renderer.compileAsync) await renderer.compileAsync(subset, camera, job.view);
+          else renderer.compile(subset, camera, job.view);
+        }
+      } catch (e) { console.warn('scene preparation', e); }
+      jobs.shift(); job.resolve();
+    }
+    running = false;
+  };
+  return ({ roots = null, extraRoots = [] } = {}) => {
+    const objects = [], textures = new Set(), geometries = new Set(), unique = new Set(), lights = [], versions = [];
+    const collect = o => {
+      if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !camera.layers.test(o.layers) || unique.has(o)) return;
+      unique.add(o); objects.push(o);
+      if (o.geometry) geometries.add(o.geometry);
+      versions.push(o.geometry);
+      if (o.isSkinnedMesh && o.skeleton) {
+        if (!o.skeleton.boneTexture) o.skeleton.computeBoneTexture();
+        texture(o.skeleton.boneTexture, textures, versions);
+      }
+      for (const mat of [].concat(o.material || [])) {
+        versions.push(mat, mat.version);
+        for (const value of Object.values(mat)) texture(value, textures, versions);
+        if (mat.uniforms) for (const uniform of Object.values(mat.uniforms)) texture(uniform.value, textures, versions);
+      }
+    };
+    if (!roots) scene.traverseVisible(collect);
+    for (const root of (roots || extraRoots).filter(Boolean)) {
+      // Ignore only a selected root's hidden flag, never hidden descendants.
+      collect(root); for (const child of root.children || []) child.traverseVisible(collect);
+    }
+    scene.traverseVisible(o => { if (o.isLight && camera.layers.test(o.layers)) lights.push(o); });
+    const view = Object.create(scene);
+    view.fog = scene.fog; view.environment = scene.environment;
+    view.traverseVisible = visit => lights.forEach(visit);
+    const inFlight = jobs.find(job => same(job.objects, objects) && same(job.lights, lights) && same(job.versions, versions) && job.view.fog === view.fog && job.view.environment === view.environment);
+    if (inFlight) return inFlight.promise;
+    let resolve;
+    const promise = new Promise(done => { resolve = done; });
+    jobs.push({ objects, textures, geometries, lights, versions, view, promise, resolve });
+    if (!running) void drain();
+    return promise;
   };
 }

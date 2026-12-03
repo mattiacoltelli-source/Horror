@@ -6,8 +6,31 @@
 // Uso: const eye = createGiantEye({ dir: new THREE.Vector3(-0.55, 0.3, 0.78), size: 560, distance: 850 }); scene.add(eye.mesh);  eye.update(dt, camera);  (e togliere dopo: eye.dispose())
 // Un solo piano con uno shader leggero: quattro texture disegnate in canvas una volta sola (corpo, sclera, iride, filamenti) e una soglia di dissolvenza.
 import * as THREE from 'three';
+import { EYE_BAKES } from './eye-bakes.js';
+import { bakedData, fillBakedTexture } from './baked-texture.js';
 
-function eyeTextures(seed = 3, W = 768, H = 480) {
+export const preloadEyeTextures = () => Promise.all(EYE_BAKES.map(bakedData));
+
+function eyeTextures(seed = 3, W = 768, H = 480, uncached = false) {
+  if (!uncached && seed === 3 && W === 768 && H === 480 && EYE_BAKES.length === 3) {
+    const textures = EYE_BAKES.map(() => { const t = new THREE.Texture(); t.colorSpace = THREE.SRGBColorSpace; return t; });
+    const ready = Promise.all(textures.map(async (t, i) => {
+      if (!await fillBakedTexture(t, EYE_BAKES[i])) return false;
+      // A single bitmap write retains the original CanvasTexture alpha path,
+      // without replaying hundreds of filtered drawing commands on the phone.
+      const { data, width, height } = t.image, canvas = document.createElement('canvas');
+      canvas.width = width; canvas.height = height;
+      const ctx = canvas.getContext('2d'), pixels = ctx.createImageData(width, height), stride = width * 4;
+      for (let y = 0; y < height; y++) pixels.data.set(data.subarray(y * stride, (y + 1) * stride), (height - 1 - y) * stride);
+      ctx.putImageData(pixels, 0, 0); t.image = canvas; t.isDataTexture = false;
+      t.isCanvasTexture = true; t.flipY = true; t.needsUpdate = true; return true;
+    })).then(loaded => {
+      if (loaded.every(Boolean)) return;
+      const original = eyeTextures(seed, W, H, true);
+      textures.forEach((t, i) => { t.copy(original[i]); t.isDataTexture = false; t.needsUpdate = true; });
+    });
+    return [...textures, { cx: W / 2, cy: H / 2, EX: W * .29, IR: H * .31, W, H, ready }];
+  }
   const rnd = (() => { let s = seed * 9973 + 5; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
   const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; }, tex = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   const cx = W / 2, cy = H / 2, IR = H * 0.31, EX = W * 0.29;   // centro, raggio dell'iride, semi-larghezza della mandorla
@@ -89,7 +112,7 @@ export function createGiantEye({ dir = new THREE.Vector3(-0.55, 0.3, 0.78), size
     u.uLook.value.x += (lx - u.uLook.value.x) * Math.min(1, dt * 3); u.uLook.value.y += (ly - u.uLook.value.y) * Math.min(1, dt * 3);
     u.uT.value += dt; u.uVis.value = E.vis; u.uOpen.value = 0.1 + E.openness * 0.9; u.uDis.value = E.dissolve;
   };
-  new THREE.TextureLoader().load(irisUrl, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; E.mat.uniforms.uI.value = t; E.irisTex = t; }, undefined, () => {});   // l'immagine dell'iride sostituisce quella disegnata (se manca resta la disegnata)
+  E.ready = Promise.all([M.ready, new Promise(resolve => new THREE.TextureLoader().load(irisUrl, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; E.mat.uniforms.uI.value = t; E.irisTex = t; resolve(); }, undefined, () => resolve()))]);   // l'immagine dell'iride sostituisce quella disegnata (se manca resta la disegnata)
   E.dispose = () => { mesh.geometry.dispose(); E.mat.dispose(); tA.dispose(); tS.dispose(); tI.dispose(); E.irisTex?.dispose(); };
   return E;
 }

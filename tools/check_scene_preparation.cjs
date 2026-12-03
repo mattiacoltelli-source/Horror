@@ -17,17 +17,27 @@ const {pathToFileURL}=require('node:url');
  const expected=[moving,hiddenChild,camera,light].map(o=>o.matrixWorld.toArray());
  scene.updateMatrixWorld(true);assert.deepEqual([moving,hiddenChild,camera,light].map(o=>o.matrixWorld.toArray()),expected,'Matrici uguali al percorso nativo, inclusi i figli invisibili degli specchi');
  inactive.visible=true;update(scene);assert.equal(off.matrixWorld.elements[14],-500,'Anteprime e rientri aggiornano subito le nuove coordinate');inactive.visible=false;
- const uploaded=[],compiled=[],parents=[moving.parent,hiddenChild.parent,off.parent];let release;
+ const uploaded=[],compiled=[],views=[],parents=[moving.parent,hiddenChild.parent,off.parent];let release;
  const renderer={initTexture:t=>uploaded.push(t),compileAsync:(subset,cam,target)=>{
-  assert.equal(target,scene);assert.equal(cam,camera);subset.traverse(o=>compiled.push(o));let extraLights=0;subset.traverseVisible(o=>{if(o.isLight)extraLights++;});assert.equal(extraLights,0,'Le luci non vengono contate due volte');
+  assert.equal(Object.getPrototypeOf(target),scene);assert.equal(cam,camera);
+  const batch=[];subset.traverse(o=>batch.push(o));assert.ok(batch.length<=4,'driver batches contain at most four objects');compiled.push(...batch);
+  const lights=[];target.traverseVisible(o=>{if(o.isLight)lights.push(o);});views.push(lights);
+  let extraLights=0;subset.traverseVisible(o=>{if(o.isLight)extraLights++;});assert.equal(extraLights,0,'Lights are never counted twice');
   return new Promise(resolve=>release=resolve);
  }};
- // Una texture di render target non puo' essere inizializzata come un'immagine.
+ const until=async predicate=>{for(let i=0;i<200&&!predicate();i++)await new Promise(r=>setTimeout(r,0));assert.ok(predicate(),'bounded preparation reaches the expected stage');};
  moving.material.uniforms={reflection:{value:rt.texture}};
- const run=prepare(renderer,scene,camera),first=run();assert.equal(first,run(),'Preparazioni concorrenti condividono il lavoro');
- assert.deepEqual(compiled,[moving]);assert.deepEqual(uploaded,[],'Uploads yield before work');await new Promise(r=>setTimeout(r,0));assert.deepEqual(uploaded,[map]);assert.deepEqual([moving.parent,hiddenChild.parent,off.parent],parents,'Il warmup non riparenta gli oggetti');release();await first;
- compiled.length=0;uploaded.length=0;unloaded.image.complete=true;hiddenChild.visible=true;
- const second=run();assert.deepEqual(compiled,[moving,hiddenChild]);release();await second;assert.deepEqual(uploaded,[unloaded],'Una texture caricata in ritardo viene preparata al giro successivo');
- assert.equal(scene.children.includes(inactive),true);assert.equal(inactive.visible,false);
- console.log('Scene: matrici visibili, specchi, rientri, luci, texture e warmup concorrente verificati.');
-})().catch(e=>{console.error(e);process.exit(1);});
+ const run=prepare(renderer,scene,camera),first=run();assert.equal(first,run(),'Identical concurrent snapshots share one job');
+ assert.equal(compiled.length,0,'Shader submission yields before work');active.visible=false;
+ await until(()=>compiled.length===1);assert.equal(compiled[0],moving);assert.deepEqual(views[0],[light],'Delayed compilation keeps the caller light snapshot after visibility is restored');
+ assert.deepEqual(uploaded,[map]);assert.deepEqual([moving.parent,hiddenChild.parent,off.parent],parents,'Preparation never reparents objects');
+ assert.ok(geo.boundingSphere&&geo.boundingBox,'Bounds are prepared before first visible rendering');release();await first;
+ active.visible=true;compiled.length=0;uploaded.length=0;unloaded.image.complete=true;hiddenChild.visible=true;
+ const second=run();await until(()=>compiled.length===2);assert.equal(compiled[0],moving);assert.equal(compiled[1],hiddenChild);release();await second;assert.deepEqual(uploaded,[unloaded],'Late images receive preparation on the next visit');
+ // A different request during a job must be queued, not silently discarded.
+ compiled.length=0;views.length=0;
+ const third=run();active.visible=false;inactive.visible=true;const fourth=run();assert.notEqual(third,fourth,'Different object/light snapshots retain both jobs');
+ await until(()=>compiled.length===2);release();await third;await until(()=>compiled.length===3);assert.equal(compiled[2],off);assert.deepEqual(views[0],[light]);assert.deepEqual(views[1],[]);release();await fourth;
+ inactive.visible=false;assert.equal(scene.children.includes(inactive),true);assert.equal(inactive.visible,false);
+ console.log('Scene PASS: matrices, bounded shader submissions, light snapshots, queued variants, image versions, bounds and untouched parenting.');
+})().catch(e=>{console.error(e.message);process.exit(1);});

@@ -8,7 +8,7 @@ const protectedPaths = ['js/world/', 'assets/', 'vendor/', 'css/', 'js/player/',
 // other visual asset/room/controller remains covered by the original guard.
 const drainChanges = new Set([
   // Explicit performance request: cooperative preparation, identical final geometry.
-  'js/render/scene.js', 'js/world/bend.js','js/world/painted-mural.js', 'assets/tex/pic_mural_infernal_smoke.webp',
+  'js/render/scene.js', 'js/world/materials.js', 'js/world/baked-texture.js', 'js/world/eye-bakes.js', 'js/world/space-bakes.js', 'js/world/giant-eye.js', 'js/world/bend.js','js/world/painted-mural.js', 'assets/tex/pic_mural_infernal_smoke.webp',
   'assets/models/hound.glb', 'assets/audio/hound_breath.mp3', 'assets/tex/pic_mural_dog.webp', 'css/style.css',
   // Explicit later request: lava tongues/glow and shared drain/crowd mist.
   'js/world/cosmic-lava.js', 'js/world/cosmic-landscape.js', 'js/world/lava-fire.js', 'js/world/fire-tongues.js',
@@ -23,6 +23,7 @@ const drainChanges = new Set([
   'js/world/abyss-bridge.js', 'js/world/abyss-details.js',
   // Explicit later request: a local sag/seep beneath the morgue inscription.
   'js/world/morgue-seep.js', 'assets/tex/morgue_charred_melt.webp']);
+for (const [folder,count] of [['eye',3],['space',20]]) for(let i=0;i<count;i++) drainChanges.add('assets/tex/'+folder+'-baked/'+(folder==='space'?String(i).padStart(2,'0'):i)+'.rgba.gz');
 const protectedFile = file => !drainChanges.has(file) && protectedPaths.some(prefix => prefix.endsWith('/') ? file.startsWith(prefix) : file === prefix);
 const changed = git('diff', '--name-only', baseline, '--').split('\n').filter(Boolean);
 const untracked = git('ls-files', '--others', '--exclude-standard').split('\n').filter(Boolean);
