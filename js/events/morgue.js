@@ -16,12 +16,13 @@ import { createMorgueSeep } from '../world/morgue-seep.js';
 
 export const MORGUE = { z0: -500, w: 9, l: 15, h: 3.0 };
 
-export function createMorgue({ scene, mats, player, camera, audio, lights, instab, say, hall, story, flags = {}, actBtn }) {
+export function createMorgue({ scene, mats, player, camera, audio, lights, instab, say, hall, story, flags = {}, actBtn, gaze }) {
   const M = { group: new THREE.Group(), state: 'idle', t: 0, near: null };
   M.group.visible = false; scene.add(M.group);
   const { z0, w, l, h } = MORGUE, zFar = z0 - l;
+  const seepLook=gaze?.probe({target:new THREE.Vector3(-4.205,1.95,z0-6.6),maxDistance:7.2,radius:.2,occluders:[M.group]});
   M.seep = new URLSearchParams(location.search).get('colature') === '0' ? null : createMorgueSeep({group:M.group,z:z0-6.6,wallNear:z0-.16,wallFar:zFar+.16,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
-  M.prepare = () => Promise.all([M.seep?.ready, M.lampReady]);
+  M.prepare = () => Promise.all([M.seep?.ready, M.lampReady]).then(ready=>{seepLook?.prepare();return ready;});
   const room = buildRoom(mats, { z0, w, l, h, wall: 'stone', floor: 'mfloor', ceil: 'stone', ceilingShade:.15, dark: 0.5, seed: 57, door: { w: 2, h: 2.6 } });   // vano d'ingresso aperto (si arriva dal reparto senza dissolvenza)
   M.group.add(room.group); patchDecals(M.group, [{ img: 'assets/tex/pt_plaster.webp', p: [-4.21, 2.0, z0 - 12.3], wall: '+x', w: 2.0, h: 1.4 }, { img: 'assets/tex/pt_stain.webp', p: [4.21, 2.0, z0 - 11.8], wall: '-x', w: 1.9, h: 1.4, rot: 0.03 }]);   // pareti verdi sopra le piastrelle: intonaco caduto e macchie
  burnDecals(M.group, [{ k: 'wall', p: [-4.21, 1.1, z0 - 2.2], wall: '+x', w: 2.4, h: 2.0, a: 0.32 }, { k: 'wall', p: [4.21, 1.0, z0 - 0.9], wall: '-x', w: 1.6, h: 1.8, a: 0.28, flip: true }]);   // poche bruciature vicino all'ingresso (il fuoco e' partito piu' lontano)
@@ -108,6 +109,7 @@ export function createMorgue({ scene, mats, player, camera, audio, lights, insta
   const shade = hall.silhouette(5); shade.visible = false; M.group.add(shade);
 
   M.enter = (seamless = false) => {
+    seepLook?.reset();
     M.seep?.reset();
     M.trig = chairZ + 3.5 + Math.random() * 2; M.variant = flags.turned ? 'near' : (Math.random() < 0.5 ? 'far' : 'breath');   // l'evento cambia a ogni partita e in base a cosa hai scelto
     M.group.visible = true; M.state = 'walk'; M.t = 0; M.leaving = false; prints.visible = false; M.fall = null; M.dropped = false; M.near = null; M.br = 0; doors.forEach((d) => { d.open = 0; d.target = 0; d.set(0); });
@@ -136,7 +138,8 @@ export function createMorgue({ scene, mats, player, camera, audio, lights, insta
       if (M.bt > 1.3) { M.state = 'after'; shade.visible = false; } }
     // Looking at the inscription must work before the random chair threshold
     // too. The narrative track pauses/resumes a current line during the seep.
-    M.seep?.update(dt, P, player.forward, (M.state==='walk'||M.state==='after')&&!M.leaving&&story?.current()==='morgue'&&!story?.busy());
+    const seepAllowed=(M.state==='walk'||M.state==='after')&&!M.leaving&&story?.current()==='morgue'&&!story?.busy();
+    M.seep?.update(dt, P, player.forward, seepAllowed&&(!seepLook||M.seep?.state!=='idle'||seepLook.test(dt,true)));
     chairMove(dt, M.state === 'after'&&!M.seep?.active);
     glowRed.update(dt);
     // le due porte si aprono con APRI (anche tutte e due): puoi guardare dentro; scegli attraversandone una

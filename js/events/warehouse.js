@@ -20,14 +20,14 @@ import { createScenePreparation } from '../render/scene.js';
 
 export const WH = { z0: -400, w: 12, l: 36, h: 6.5 };
 
-export function createWarehouse({ scene, mats, player, camera, audio, lights, renderer, instab, say, hall, combat, story, flags = {}, actBtn }) {
+export function createWarehouse({ scene, mats, player, camera, audio, lights, renderer, instab, say, hall, combat, story, flags = {}, actBtn, gaze }) {
   const W = { group: new THREE.Group(), taken: false, state: 'idle', t: 0, near: false };
   const aftermath = createAftermathPause();
   Object.defineProperty(W, 'afterBridgeQuiet', { get: () => aftermath.active });
   W.group.visible = false; scene.add(W.group);
   const room = buildRoom(mats, { z0: WH.z0, w: WH.w, l: WH.l, h: WH.h, wall: 'brick', floor: 'floorB', ceil: 'stone', pillarEvery: 6, dark: 0.8, seed: 41, exit: { w: 2, h: 2.6 } });
   W.group.add(room.group);
-  const bridge=W.bridge=new URLSearchParams(location.search).get('ponte')==='0'?null:createWarehouseBridge({group:W.group,room,mats,player,audio,renderer,scene,camera,z0:WH.z0,width:WH.w,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,narrationBusy:()=>performance.now()<(say?.noteUntil||0)});
+  const bridge=W.bridge=new URLSearchParams(location.search).get('ponte')==='0'?null:createWarehouseBridge({group:W.group,room,mats,player,audio,renderer,scene,camera,gaze,z0:WH.z0,width:WH.w,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,narrationBusy:()=>performance.now()<(say?.noteUntil||0)});
   const prepareHidden=createScenePreparation(renderer,scene,camera);
   W.prepare=async()=>{
     await bridge?.prepare();

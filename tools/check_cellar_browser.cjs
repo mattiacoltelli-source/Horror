@@ -85,6 +85,7 @@ const base=process.env.CELLAR_BASE_URL||'http://127.0.0.1:8189/',out=process.env
   await page.screenshot({path:path.join(out,'mirror-imprints-stable.png'),timeout:90000});
   const reset=await page.evaluate(()=>{const g=__g;g.cellar.leave();g.sim(.2);g.cellar.enter();const hands=g.cellar.group.children.filter(o=>o.userData.blood&&Math.abs(o.position.x+3.968)<1e-5&&Math.abs(o.position.z+210)<1),opacity=hands.map(o=>o.material.opacity);g.player.pos.set(-2.3,1.62,-210);g.player.yaw=Math.PI/2;g.player.pitch=0;g.player.update(0,0);g.sim(6,1/60);return{opacity,replayed:hands[0].material.opacity,second:hands[1].material.opacity};});
   assert.deepEqual(reset.opacity,[0,0]);assert.ok(reset.replayed>.89);assert.equal(reset.second,0);console.log('Mirror imprint PASS',JSON.stringify({imprint,reset}));
+  const gazeOverhead=await page.evaluate(()=>{const probe=__g.cellar.gazeProbe;if(!probe)return null;probe.test(.2);const samples=[];for(let i=0;i<200;i++){const start=performance.now();probe.test(.2);samples.push(performance.now()-start);}samples.sort((a,b)=>a-b);return{samples:samples.length,meanMs:samples.reduce((a,b)=>a+b,0)/samples.length,p95Ms:samples[189],maxMs:samples.at(-1),scope:'Desktop Chromium CPU wall time for the production mirror probe; not Android overhead or FPS.'};});
   // Deterministic scheduler probe: run the actual Reflector callback, intercept
   // only its nested draw so software GPU speed cannot distort rate assertions.
   const reflection=await page.evaluate(()=>{
@@ -133,7 +134,7 @@ const base=process.env.CELLAR_BASE_URL||'http://127.0.0.1:8189/',out=process.env
   });
   assert.equal(fall.entered.active,true);assert.equal(fall.entered.phase,'fall');assert.equal(fall.completed,true);assert.equal(fall.active,false);assert.equal(fall.phase,'idle');assert.equal(fall.speed,1);
   assert.deepEqual(errors,[]);assert.deepEqual(bad,[]);
-  const result={result:'PASS',prepared,fissuresPrepared,imprint,reset,reflection,portal,shading,cull,fall,errors,bad,performance:'Software Chromium: scheduling/render budgets verified; real Android FPS not measured.'};
+  const result={result:'PASS',prepared,fissuresPrepared,imprint,reset,gazeOverhead,reflection,portal,shading,cull,fall,errors,bad,performance:'Software Chromium: scheduling/render budgets verified; real Android FPS not measured.'};
   fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

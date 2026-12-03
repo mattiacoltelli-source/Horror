@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { P, PKEY, stopWhispers } from './personal.js';
+import { P, PKEY, stopWhispers, whisperLine } from './personal.js';
+import { createGazeDirector } from './gaze-director.js';
 import { ENDINGS } from './narrative-copy.js';
 import { createNarration } from './narration.js';
 import { createNarrativeDirector } from './narrative-director.js';
@@ -66,6 +67,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x000000);
 scene.fog = new THREE.FogExp2(0x030405, 0.085);
 const camera = new THREE.PerspectiveCamera(68, 9 / 16, 0.05, 60);
+const gaze = createGazeDirector(camera);
 const adaptiveResolution = createAdaptiveResolution(pr);
 const prepareScene = createScenePreparation(renderer, scene, camera);
 
@@ -136,7 +138,7 @@ const drainPresence = createDrainPresence({ scene, tunnel: tunnelG, player, ligh
   isActive: () => story?.current() === 'tunnel' && !story.busy() && tunnelG.visible && !dawn?.active,
   reduced: matchMedia('(prefers-reduced-motion: reduce)').matches });
 // porta laterale del tunnel + passaggio che si piega (?porta=0 la spegne; i varchi restano chiusi dai tamponi)
-const sideFold = createSideFold({ scene, tunnel: tunnelG, mats, player, camera, audio, lights, instab, getSpace: () => space, say: (...a) => say(...a) });
+const sideFold = createSideFold({ scene, tunnel: tunnelG, mats, player, camera, audio, lights, instab, gaze, getSpace: () => space, say: (...a) => say(...a) });
 if (new URLSearchParams(location.search).get('porta') === '0') { sideFold.enabled = false; sideFold.group.visible = false; player.constrainMove = null; tunnelG.userData.plugs[0].visible = true; }
 
 // grana della pellicola (leggerissima, generata una volta)
@@ -211,7 +213,7 @@ const hint = $('subtitle');
 let narrativeDirector;
 const say = createNarration({ element: hint, blocked: () => narrativeDirector?.quiet() || false });
 narrativeDirector = createNarrativeDirector({
-  read: () => ({ story, sideFold, ward, cellar, tower, wh, morgue, space, combat, scare, dawn, doorEvent, glassEvent, drainPresence, player, flags, ended, paused }), audio, say,
+  read: () => ({ story, sideFold, ward, cellar, tower, wh, morgue, space, combat, scare, dawn, doorEvent, glassEvent, drainPresence, player, flags, ended, paused }), audio, say, speak: whisperLine,
 });
 function narrativeStep(dt) { narrativeDirector.update(dt); say.update(dt); if (!dawn?.active && !ended) story?.update(dt); }
 
@@ -224,6 +226,7 @@ function showHowto() {
 }
 
 async function enter() {
+  whisperLine.prepare();
   if (entering || started) return; entering = true;
   const requestedStart = startOverride === undefined ? q.get('start') : startOverride;
   $('ckpt').disabled = true;
@@ -232,12 +235,12 @@ async function enter() {
   dawn ??= createDawn({ scene, camera, player, audio, lights, instab, say, finish, onStart: () => { combat?.hideAll(); say.reset(); audio.stopMotif?.(); stopWhispers(); }, hall });
   story ??= createStory({ scene, camera, controls, player, audio, hall, getCellar: () => cellar, getTower: () => tower, getWh: () => wh, getMorgue: () => morgue, getWard: () => ward, say, lights, instab, prepare: prepareScene, onRoom: (name) => saveCkpt(name) });
   combat ??= createCombat({ scene, camera, player, audio, lights, instab, say, flash, scare, ui: { aimAll: (b) => { controls.aimAll = b; if (b) { controls.move.x = controls.move.y = 0; $('stick').style.opacity = 0; } }, label: (t) => ($('fire').textContent = t), cool: (b) => $('fire').classList.toggle('cool', b), show: (b) => { $('fire').classList.toggle('hidden', !b); $('dot').classList.toggle('hidden', !b); } } });
-  ward ??= createWard({ scene, mats, player, camera, audio, lights, instab, say, renderer, prepare: prepareScene, getCellar: () => cellar, getMorgue: () => morgue, get story() { return story; } });
-  morgue ??= createMorgue({ scene, mats, player, camera, audio, lights, instab, say, hall, story, flags, actBtn: $('act') });
+  ward ??= createWard({ scene, mats, player, camera, audio, lights, instab, say, renderer, gaze, prepare: prepareScene, getCellar: () => cellar, getMorgue: () => morgue, get story() { return story; } });
+  morgue ??= createMorgue({ scene, mats, player, camera, audio, lights, instab, say, hall, story, flags, gaze, actBtn: $('act') });
   ambient ??= createAmbient({ player, audio, story, combat });
-  wh ??= createWarehouse({ scene, mats, player, camera, audio, lights, renderer, instab, say, hall, combat, story, flags, actBtn: $('act') });
+  wh ??= createWarehouse({ scene, mats, player, camera, audio, lights, renderer, instab, say, hall, combat, story, flags, gaze, actBtn: $('act') });
   space ??= createSpaceFall({ renderer, camera, player, audio, say });
-  cellar ??= createCellar({ scene, mats, player, camera, renderer, audio, lights, instab, say, hall, flags, story, flash, warm, space, actBtn: $('act'), onSave: () => saveCkpt('cellar') });
+  cellar ??= createCellar({ scene, mats, player, camera, renderer, audio, lights, instab, say, hall, flags, story, flash, warm, space, gaze, actBtn: $('act'), onSave: () => saveCkpt('cellar') });
   tower ??= createTower({ scene, mats, player, camera, audio, lights, instab, say, flags, scare, finish: (m, f, l) => (dawn ? dawn.start(m) : finish(m, f, l)), warm, actBtn: $('act'), combat });
   // topi: vicino ai muri e alle cose, scappano di scatto quando ti avvicini (una volta sola ciascuno)
   if (!window.__ratsDone) { window.__ratsDone = true;
@@ -470,6 +473,7 @@ if (q.has('debug')) {
   window.__g = { sideFold, drainPresence, get space() { return space; }, get breath() { return breath; }, rats, say, get notes() { return notes; }, get dawn() { return dawn; }, flags, get combat() { return combat; }, get wh() { return wh; }, get morgue() { return morgue; }, get ward() { return ward; }, get story() { return story; }, get cellar() { return cellar; }, get tower() { return tower; }, get hall() { return hall; }, get scare() { return scare; }, get door() { return doorEvent; }, THREE, scene, camera, player, glassEvent, lights, instab, audio, renderer, enter,
     sim(sec, dt = 0.05) { for (let t = 0; t < sec; t += dt) tick(dt); },
     tp(z, yaw = 0) { player.pos.set(0.1, 1.62, z); player.yaw = yaw; player.pitch = 0; } };
+  window.__g.gaze=gaze;
 }
 
 // Diagnostics are lazy: OFF installs only this menu listener, no monitor,

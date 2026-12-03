@@ -1,8 +1,10 @@
 // node tools/check_narrative_director.cjs
 // Read existing event state; never create, move or reactivate a visual effect.
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
-const source = fs.readFileSync(path.join(__dirname, '../js/narrative-director.js'), 'utf8').replace(/\bexport\s+/g, '');
-const { narrativeQuiet, createNarrativeDirector } = new Function(source + ';return {narrativeQuiet,createNarrativeDirector};')();
+const source = fs.readFileSync(path.join(__dirname, '../js/narrative-director.js'), 'utf8').replace(/^import .*;$/gm,'').replace(/\bexport\s+/g, '');
+const dialogueSource=fs.readFileSync(path.join(__dirname,'../js/narrative-dialogue.js'),'utf8').replace(/^import .*;$/gm,'').replace(/\bexport\s+/g,'');
+const createCosmicDialogue=new Function('COSMIC_DIALOGUE',dialogueSource+';return createCosmicDialogue;')({});
+const { narrativeQuiet, createNarrativeDirector } = new Function('createCosmicDialogue',source + ';return {narrativeQuiet,createNarrativeDirector};')(createCosmicDialogue);
 let current = 'tunnel';
 const state = { story: { current: () => current, busy: () => false }, drainPresence: { state: 'wait', group: { visible: false } }, glassEvent: { state: 'idle' }, doorEvent: { state: 'idle' },
   sideFold: { enabled: true, group: { visible: true }, state: 'idle', t: 0 }, flags: {}, ward: { state: 'walk' }, cellar: {}, wh: {}, tower: {} };

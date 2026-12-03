@@ -17,7 +17,7 @@ const get = (n) => cache[n] ??= new Promise((res) => loader.load(n.startsWith('.
 // toglie colore dalla texture (il blu acceso della sedia e del materasso stonerebbe con il resto): grigio-bruno sporco
 const desat = (mat, k = 0.8) => { mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
   { float gy = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(gy) * vec3(1.0, 0.95, 0.85), ${k.toFixed(2)}); }`); }; mat.needsUpdate = true; };
-export function createWard({ scene, mats, player, camera, audio, lights, instab, say, getMorgue, getCellar, story, renderer, prepare }) {
+export function createWard({ scene, mats, player, camera, audio, lights, instab, say, getMorgue, getCellar, story, renderer, prepare, gaze }) {
   const R = { group: new THREE.Group(), state: 'idle', t: 0 };
   R.group.visible = false; scene.add(R.group);
   const { z0, w, l, h } = WARD, zFar = z0 - l, hw = w / 2;
@@ -32,6 +32,8 @@ export function createWard({ scene, mats, player, camera, audio, lights, instab,
   };
   // guscio: pavimento e pareti piastrellate come l'obitorio (le texture di pareti e pavimento del kit non erano nel pacchetto ricevuto); soffitto e arredo: pezzi del kit
   const room = buildRoom(mats, { z0, w, l, h, wall: 'stone', floor: 'mfloor', ceil: 'stone', dark: 0.5, seed: 61, openEnd: true, door: { w: 2, h: 2.5 }, sideDoor: elevator }); R.group.add(room.group);
+  const focus=new THREE.Vector3(0,1.3,z0-12),bendLook=gaze?.probe({target:focus,maxDistance:20,radius:.3,occluders:[R.group]});
+  const bendGate=R.gazeGate=bendLook?gaze.gate({probe:bendLook,maxWait:1.6,cue:()=>audio.squeak?.(.4,focus)}):null;
   createElevator({ group: R.group, mats, x: hw - 0.26, z: elevator.z });
   createElectricalPanel(R.group,mats,{x:-1.755,y:1.80,z:z0-3.8});
   (async () => {
@@ -145,8 +147,9 @@ export function createWard({ scene, mats, player, camera, audio, lights, instab,
     if (R.loaded) R.bend.prepare();   // se i pezzi del reparto ci sono gia', si prepara subito (a fette, con il reparto nascosto)
   });
   R.bounds = [-hw + 0.45, hw - 0.45, zFar - 14, z0 - 0.6];   // il limite in fondo (l'obitorio) e' aggiornato a ogni fotogramma
-  R.prepare = async () => { await R.ready; await R.bendReady; await R.bend?.prepare(); };
+  R.prepare = async () => { await R.ready; await R.bendReady; await R.bend?.prepare(); bendLook?.prepare(); };
   R.enter = (seamless = false) => {
+    bendGate?.reset();
     R.pl = null; R.group.visible = true; R.state = 'walk'; R.t = 0; R.hit = false; R.crossed = false; { const m = getMorgue(); m.group.visible = true; if (m.back) m.back.visible = false; if (m.entry) m.entry.visible = false; m.cones.forEach((c) => (c.visible = false)); m.puddles.forEach((c) => (c.visible = false)); }
     player.box = R.bounds; if (!seamless) { player.pos.set(0, 1.62, z0 - 1.4); player.yaw = 0; player.pitch = 0; player.frozen = false; }   // arrivando dalla cantina il giocatore e' gia' qui
     lights.setLamps(lampPos, 2.1, 0xcfeadc); lights.grade({ fog: 0x050a08, hemi: [0x2c4a44, 0x08100e, 0.4] }); scene.fog.density = 0.05; audio.duck(1, 1.5); instab.set(0.15, 6);
@@ -156,7 +159,7 @@ export function createWard({ scene, mats, player, camera, audio, lights, instab,
   R.leave = () => { R.group.visible = false; if (R.bend) { R.bend.setA(0); R.bend.restoreFov(); } };
   R.update = (dt) => {
     if (!R.group.visible || R.preview) return; R.t += dt; const P = player.pos;
-    if (R.bend) { if (R.crossed) { if (R.bend.A) { R.bend.setA(0); R.bend.restoreFov(); } } else R.bend.update(dt, P); }
+    if (R.bend) { if (R.crossed) { if (R.bend.A) { R.bend.setA(0); R.bend.restoreFov(); } } else if(R.bend.state!=='idle'||!bendGate||bendGate.update(dt,P.z<z0-3&&P.z>zFar+1.5,story?.busy())) R.bend.update(dt, P); }
     { // movimento: corridoio, poi la soglia (varco largo 1,9 m) e infine l'obitorio, senza dissolvenza
       const m = getMorgue(), B = player.box;
       if (B === R.bounds) { if (P.z > zFar + 0.8) { B[0] = -hw + 0.45; B[1] = hw - 0.45; } else if (P.z > zFar - 0.7) { B[0] = -0.8; B[1] = 0.8; } else { B[0] = m.bounds[0]; B[1] = m.bounds[1]; } B[2] = m.bounds[2]; }

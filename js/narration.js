@@ -9,7 +9,8 @@ export function createNarration({ element, blocked = () => false }) {
     element.textContent = active.text; element.style.opacity = 1;
   };
   const begin = (line) => { active = line; paint(); };
-  const reset = () => { active = null; queue = []; gap = 0; hide(); };
+  const endActive = (complete=false) => { const line=active;active=null;line?.onEnd?.(complete); };
+  const reset = () => { endActive(); queue = []; gap = 0; hide(); };
   const say = (text, ms = 4000, style = '') => {
     if (!text) { reset(); return true; }
     if (active?.text === text || queue.some((line) => line.text === text)) return true;
@@ -30,17 +31,24 @@ export function createNarration({ element, blocked = () => false }) {
   say.update = (dt) => {
     const elapsed = Math.max(0, dt) * 1000; clock += elapsed;
     const quiet = blocked();
-    if (quiet && active && active.style !== 'urgent') {
+    if (quiet && active && active.style !== 'urgent' && active.style !== 'dialogue') {
       queue.unshift(active); active = null; hide();
     }
     if (active) {
       active.remaining -= elapsed;
-      if (active.remaining <= 0) { active = null; gap = 350; hide(); }
+      if (active.remaining <= 0) { endActive(true); gap = 350; hide(); }
     } else gap = Math.max(0, gap - elapsed);
     queue = queue.filter((line) => line.expires > clock);
     if (!quiet && !active && !gap && queue.length) begin(queue.shift());
   };
   say.canRead = () => !blocked() && !active && !queue.length && gap <= 0;
+  // A contextual voice may use a protected observation window, but never
+  // interrupts a visible line. Notes already waiting remain in their order.
+  say.dialogue = (text,ms,onEnd) => {
+    if(active||gap>0)return null;
+    const token={text,style:'dialogue',remaining:ms,onEnd};begin(token);return token;
+  };
+  say.cancelDialogue = token => {if(active===token){endActive();gap=350;hide();}};
   say.blocked = blocked;
   say.idle = () => !active && !queue.length && gap <= 0;
   say.reset = say.clear = reset;
