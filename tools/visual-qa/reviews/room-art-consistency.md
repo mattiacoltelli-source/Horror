@@ -40,6 +40,11 @@ il diff nullo prima delle riprese. Il manifest originale non è stato riscritto.
 I nomi abbreviati nella tabella mantengono il prefisso `art-<ambiente>-`.
 Posizioni, orientamenti e tempi reali di ogni fotogramma sono nei manifest.
 
+Verifica finale: **127/127 pose comparabili**, dieci contact sheet finali
+osservate, nessun errore di acquisizione. Il report locale con immagini incorporate
+è `tools/visual-qa/output/rooms-reference-review/index.html`; le riprese originali
+sono in `rooms-reference-before` e `rooms-reference-final` nella stessa directory.
+
 ## Correzioni e costo
 
 - **Materiali:** UV continui in metri e tinte condivise ai bordi dei pannelli;
@@ -56,6 +61,12 @@ Posizioni, orientamenti e tempi reali di ogni fotogramma sono nei manifest.
 - Tutto il nuovo lavoro avviene nella costruzione della scena. Nessun nuovo
   controllo o allocazione per frame; nessuna dipendenza o texture aggiunta.
   Il sistema di qualità dinamica non è modificato.
+
+Nei 127 confronti, 121 pose non aumentano draw call o triangoli. In sei pose della
+torre/camera laterale una decal già esistente entra ora nell'inquadratura:
+**+1 draw call e +2 triangoli**; nessuna risorsa aggiunta. Il picco complessivo
+osservato resta 140 draw call / 238.916 triangoli. Questo quantifica la variazione
+di visibilità, non garantisce FPS su hardware Android non disponibile.
 
 ## Priorità successive, non applicate
 
