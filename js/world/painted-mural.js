@@ -3,11 +3,9 @@
 import * as THREE from 'three';
 import { writingDecals } from './blood.js';
 
-export function addInfernalMural(group) {
-  const mesh = writingDecals(group, [{
-    img: 'assets/tex/pic_mural_infernal_smoke.webp', aspect: 1280 / 692,
-    p: [1.38, 1.13, -28.5], wall: '-x', w: 3.48, rot: 0, a: .91, plain: true,
-  }])[0];
+let edgeMask;
+export function weatherMuralEdges(mesh) {
+  if (edgeMask) { mesh.material.alphaMap = edgeMask; mesh.material.needsUpdate = true; return mesh; }
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d'), data = g.createImageData(128, 128);
   for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) {
@@ -17,6 +15,16 @@ export function addInfernalMural(group) {
     data.data[i] = data.data[i + 1] = data.data[i + 2] = alpha; data.data[i + 3] = 255;
   }
   g.putImageData(data, 0, 0);
-  mesh.material.alphaMap = new THREE.CanvasTexture(c); mesh.material.needsUpdate = true;
+  edgeMask = new THREE.CanvasTexture(c);
+  mesh.material.alphaMap = edgeMask; mesh.material.needsUpdate = true;
+  return mesh;
+}
+
+export function addInfernalMural(group) {
+  const mesh = writingDecals(group, [{
+    img: 'assets/tex/pic_mural_infernal_smoke.webp', aspect: 1280 / 692,
+    p: [1.38, 1.13, -28.5], wall: '-x', w: 3.48, rot: 0, a: .91, plain: true,
+  }])[0];
+  weatherMuralEdges(mesh);
   mesh.name = 'murale-infernale-del-tunnel'; return mesh;
 }

@@ -91,6 +91,18 @@ export function createMorgueSeep({group,x=-4.205,z,wallNear=z+6.44,wallFar=z-8.2
     surfaces.push({pos,base,weight,down,colors,baseColors,delays,scorch});
   };
   const p=[],uv=[],normals=[],colors=[],index=[],sheet=[],span=wallNear-wallFar;
+  const flowChannels=[],flowChannelByZ=new Map();
+  // Neighbouring strands share a smooth timing field, not a random delay per
+  // vertex. A small creep precedes each heavier release. All curves are
+  // monotone and meet the original pose at five flow seconds (ten real ones).
+  // Profiles are prepared once; each column evaluates its curve only once/frame.
+  const flowChannel=zz=>{
+    const key=zz.toFixed(5);
+    if(flowChannelByZ.has(key))return flowChannelByZ.get(key);
+    const dz=zz-z,a=.5+.5*Math.sin(dz*.71+Math.sin(dz*.31+1.4)*1.6),b=.5+.5*Math.sin(dz*1.83+.8);
+    const channel={delay:.04+.72*a,first:.16+.16*b,knee:.26+.11*a,release:.39+.17*b,progress:0};
+    flowChannels.push(channel);flowChannelByZ.set(key,channel);return channel;
+  };
   // Wall/front occupies the top 74% of the atlas; the separated bottom islands
   // are laid horizontally. Unequal, partly overlapping spans vary the same
   // atlas instead of stretching one repeat across the full fifteen-metre wall.
@@ -101,7 +113,7 @@ export function createMorgueSeep({group,x=-4.205,z,wallNear=z+6.44,wallFar=z-8.2
       const xx=pool?cx+(v-.5)*depth:cx,yy=pool?.015:Y0+v*depth,zz=cz+s;
       const tu=flip?u0+u*(u1-u0):u1-u*(u1-u0),tv=v0+v*(v1-v0);
       p.push(xx,yy,zz);uv.push(tu,tv);normals.push(pool?0:1,pool?1:0,0);colors.push(shade,shade,shade,reduced?1:0);
-      sheet.push({x:xx,y:yy,z:zz,cx,cz,pool,u:tu,v:tv,relief:0,delay:pool?3.75:.08+.32*Math.sin((zz-z)*1.31)**2});
+      sheet.push({x:xx,y:yy,z:zz,cx,cz,pool,u:tu,v:tv,relief:0,delay:3.75,flow:pool?null:flowChannel(zz)});
     }
     for(let j=0;j<rows;j++)for(let i=0;i<columns;i++){
       const a=offset+j*(columns+1)+i,b=a+columns+1;
@@ -153,8 +165,13 @@ export function createMorgueSeep({group,x=-4.205,z,wallNear=z+6.44,wallFar=z-8.2
   };
   const setDrips=time=>{
     const a=geometry.attributes.position,c=geometry.attributes.color;
+    for(let i=0;i<flowChannels.length;i++){
+      const channel=flowChannels[i];
+      const u=clamp((time-channel.delay)/(5-channel.delay));
+      channel.progress=.14*u+.86*(channel.first*smooth(u/channel.knee)+(1-channel.first)*smooth((u-channel.release)/(1-channel.release)));
+    }
     for(let i=0;i<sheet.length;i++){
-      const v=sheet[i],progress=reduced?1:smooth((time-v.delay)/(5-v.delay)),visible=reduced?1:(v.pool?progress:smooth(time/.45));
+      const v=sheet[i],progress=reduced?1:v.pool?smooth((time-v.delay)/(5-v.delay)):v.flow.progress,visible=reduced?1:(v.pool?progress:smooth(time/.45));
       if(v.pool){
         const spread=.55+.45*progress;
         a.setXYZ(i,v.cx+(v.x-v.cx)*spread,v.y+v.relief*progress,v.cz+(v.z-v.cz)*spread);
