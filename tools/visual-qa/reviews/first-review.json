@@ -1,0 +1,797 @@
+{
+  "overall": 74,
+  "reviewStatus": "Prima revisione completata · osservazione di immagini reali, nessuna modifica estetica applicata",
+  "summary": "L’identità più forte nasce dal contrasto fra muratura, ricordi bruciati e vuoto cosmico. La resa è meno convincente quando superfici molto uniformi, bagliori puliti e sagome geometriche rendono visibile il trucco.",
+  "reviewedFrames": [
+    "art-warehouse-armi",
+    "cine-melt-07",
+    "cine-smoke-07",
+    "cine-bend-08",
+    "cine-bridge-13",
+    "cine-melt-wide-settled",
+    "cine-dawn-end-card",
+    "play-259"
+  ],
+  "ratings": [
+    {
+      "name": "Bellezza complessiva",
+      "score": 75,
+      "reason": "Buone silhouette e diversi scorci riusciti; i primi piani non hanno ancora una resa uniforme.",
+      "evidence": [
+        "art-tunnel-arco",
+        "cine-melt-wide-settled"
+      ]
+    },
+    {
+      "name": "Atmosfera horror",
+      "score": 82,
+      "reason": "Il buio e le presenze lontane funzionano meglio delle immagini molto illuminate.",
+      "evidence": [
+        "cine-smoke-07",
+        "cine-mirror-12"
+      ]
+    },
+    {
+      "name": "Realismo",
+      "score": 63,
+      "reason": "Le armi, alcuni frammenti geometrici e le figure più esposte rivelano il carattere artificiale dei materiali.",
+      "evidence": [
+        "art-warehouse-armi",
+        "cine-bridge-13",
+        "cine-scare-08"
+      ]
+    },
+    {
+      "name": "Illuminazione e ombre",
+      "score": 73,
+      "reason": "Buona separazione calda/fredda. I valori chiari di metalli e plasma sono talvolta eccessivi.",
+      "evidence": [
+        "cine-melt-wide-settled",
+        "cine-blade-08"
+      ]
+    },
+    {
+      "name": "Materiali e texture",
+      "score": 67,
+      "reason": "Muratura convincente da vicino; ampie superfici e alcuni bordi di decal restano uniformi o riconoscibili.",
+      "evidence": [
+        "art-ward-orizzonte-1",
+        "art-tower-murale-occhi"
+      ]
+    },
+    {
+      "name": "Composizione degli ambienti",
+      "score": 74,
+      "reason": "Archi, cripta e poltrona danno punti focali chiari. La torre offre meno dettagli alla quota dello sguardo.",
+      "evidence": [
+        "art-cellar-cripta",
+        "art-tower-orizzonte-3"
+      ]
+    },
+    {
+      "name": "Qualità dei personaggi",
+      "score": 65,
+      "reason": "Silhouette efficaci nella distanza; facce e materiali esposti nel lampo sono meno credibili.",
+      "evidence": [
+        "cine-sister-27",
+        "cine-scare-08"
+      ]
+    },
+    {
+      "name": "Animazioni",
+      "score": 68,
+      "reason": "Buona evoluzione delle apparizioni e della piega; colata e dissolvenze beneficiano di una regia locale meno uniforme. Non è un voto agli FPS.",
+      "evidence": [
+        "cine-bend-06",
+        "cine-melt-06",
+        "cine-melt-10"
+      ]
+    },
+    {
+      "name": "Effetti speciali",
+      "score": 80,
+      "reason": "Specchio, fumo e deformazione sono i momenti più riusciti. Portale e plasma hanno un registro più grafico.",
+      "evidence": [
+        "cine-mirror-12",
+        "cine-smoke-07",
+        "cine-bend-08"
+      ]
+    },
+    {
+      "name": "Coerenza estetica",
+      "score": 69,
+      "reason": "Ospedale, muratura antica e spazio sono riconoscibili, ma i materiali e i bagliori non condividono sempre lo stesso linguaggio.",
+      "evidence": [
+        "art-morgue-poltrona",
+        "cine-space-10",
+        "cine-blade-10"
+      ]
+    },
+    {
+      "name": "Regia cinematografica",
+      "score": 77,
+      "reason": "Voto a composizione e successione visiva. Ritmo audiovisivo reale e silenzi richiedono un dispositivo con audio; l’ultima ombra è il punto più debole.",
+      "evidence": [
+        "cine-glass-13",
+        "cine-dawn-14"
+      ]
+    },
+    {
+      "name": "Leggibilità nel formato smartphone",
+      "score": 71,
+      "reason": "Controllata nel formato verticale. Alcuni primi piani richiedono di voltare lo sguardo per leggere tutto; il display fisico rimane da verificare.",
+      "evidence": [
+        "art-tower-scritta",
+        "cine-crowd-15"
+      ]
+    }
+  ],
+  "environments": [
+    {
+      "name": "Tunnel iniziale",
+      "score": 77,
+      "reason": "Archi e materiali danno profondità; buona associazione fra dipinto, grata e presenza.",
+      "evidence": [
+        "art-tunnel-arco",
+        "art-tunnel-murales-fumo"
+      ]
+    },
+    {
+      "name": "Pianeta esterno",
+      "score": 76,
+      "reason": "Galassia suggestiva, cielo più ricco del terreno. I bordi di muratura mantengono un aspetto molto costruito.",
+      "evidence": [
+        "art-planet-cielo",
+        "art-planet-orizzonte-4"
+      ]
+    },
+    {
+      "name": "Sala della folla",
+      "score": 75,
+      "reason": "Controluce efficace e distanza minacciosa; foschia e superfici restano regolari.",
+      "evidence": [
+        "cine-crowd-12"
+      ]
+    },
+    {
+      "name": "Cantina",
+      "score": 81,
+      "reason": "Lo specchio impossibile e la cripta producono le associazioni visive più forti.",
+      "evidence": [
+        "cine-mirror-12",
+        "art-cellar-cripta"
+      ]
+    },
+    {
+      "name": "Stanza segreta del film",
+      "score": 66,
+      "reason": "Una collezione leggibile e intenzionale; stile molto diverso dal resto. Valutazione separata come easter egg.",
+      "evidence": [
+        "art-shrine-orizzonte-0"
+      ]
+    },
+    {
+      "name": "Reparto",
+      "score": 76,
+      "reason": "Identità ospedaliera chiara; la deformazione aggiunge molto a una base piuttosto uniforme.",
+      "evidence": [
+        "art-ward-orizzonte-0",
+        "cine-bend-08"
+      ]
+    },
+    {
+      "name": "Obitorio",
+      "score": 79,
+      "reason": "Poltrona, lampada e parete sono una composizione riuscita; la colata richiede soprattutto rifinitura del movimento.",
+      "evidence": [
+        "cine-melt-wide-settled"
+      ]
+    },
+    {
+      "name": "Magazzino e ponte",
+      "score": 77,
+      "reason": "Buon contrasto fra spazio industriale e vuoto; materiali delle armi e frammenti sono i dettagli più deboli.",
+      "evidence": [
+        "art-warehouse-armi",
+        "cine-bridge-13"
+      ]
+    },
+    {
+      "name": "Torre finale",
+      "score": 71,
+      "reason": "Buone immagini e luce calda; molto vuoto e personaggi meno convincenti da vicino.",
+      "evidence": [
+        "art-tower-murale-suora",
+        "cine-scare-08"
+      ]
+    },
+    {
+      "name": "Camera laterale bruciata",
+      "score": 80,
+      "reason": "Carta da parati, disegni e arredi danno una memoria concreta. L’interno è stato ispezionato in debug: il giocatore si affaccia soltanto.",
+      "evidence": [
+        "art-tower-camera",
+        "art-bedroom-orizzonte-0"
+      ]
+    },
+    {
+      "name": "Spazio della caduta",
+      "score": 78,
+      "reason": "Ricco e leggibile, con una buona sensazione di scala. I grandi bianchi allontanano dal tono del resto dell’esperienza.",
+      "evidence": [
+        "cine-space-10",
+        "cine-space-14"
+      ]
+    },
+    {
+      "name": "Epilogo all’aperto",
+      "score": 70,
+      "reason": "Cielo fotografico molto piacevole, ma l’ultima massa scura ha una silhouette poco organica.",
+      "evidence": [
+        "cine-dawn-05",
+        "cine-dawn-14"
+      ]
+    }
+  ],
+  "effects": [
+    {
+      "name": "Sagoma dietro il vetro",
+      "score": 82,
+      "reason": "Buona progressione da figura lontana a impronte ravvicinate.",
+      "evidence": [
+        "cine-glass-02",
+        "cine-glass-13"
+      ]
+    },
+    {
+      "name": "Presenza di fumo dalla grata",
+      "score": 84,
+      "reason": "Occhi molto discreti; dissoluzione distante. La sottigliezza va preservata, non compensata con più luce.",
+      "evidence": [
+        "cine-smoke-07",
+        "cine-smoke-09"
+      ]
+    },
+    {
+      "name": "Pianeta: sfarfallio e ritorno",
+      "score": 79,
+      "reason": "Il cambio conserva il riferimento dell’arco e rende credibile il ritorno impossibile.",
+      "evidence": [
+        "cine-planet-09",
+        "cine-planet-14"
+      ]
+    },
+    {
+      "name": "Lava e fiammelle esterne",
+      "score": 75,
+      "reason": "Colori leggibili nella distanza; alcuni profili sono volutamente molto grafici.",
+      "evidence": [
+        "art-planet-lava"
+      ]
+    },
+    {
+      "name": "Folla e avvicinamento",
+      "score": 77,
+      "reason": "La distanza che si accorcia e il controluce sostengono bene la tensione.",
+      "evidence": [
+        "cine-crowd-05",
+        "cine-crowd-12"
+      ]
+    },
+    {
+      "name": "Foschia bassa della folla",
+      "score": 69,
+      "reason": "Altezza contenuta e pavimento leggibile; bande orizzontali da spezzare.",
+      "evidence": [
+        "cine-crowd-10"
+      ]
+    },
+    {
+      "name": "Specchio, impronta e vapore",
+      "score": 84,
+      "reason": "Strati leggibili e impronta che resta mentre la scritta si compone.",
+      "evidence": [
+        "cine-mirror-10",
+        "cine-mirror-14"
+      ]
+    },
+    {
+      "name": "Fratture nella cripta",
+      "score": 62,
+      "reason": "Discrezione efficace, ma il bordo sembra una crosta aggiunta al suolo.",
+      "evidence": [
+        "cine-crypt-01"
+      ]
+    },
+    {
+      "name": "Passaggio periferico in cantina",
+      "score": 74,
+      "reason": "Breve e sufficientemente ambiguo; non viene trasformato in una presentazione centrale.",
+      "evidence": [
+        "cine-cellar-shade-04",
+        "cine-cellar-shade-06"
+      ]
+    },
+    {
+      "name": "Apertura del portale",
+      "score": 67,
+      "reason": "Buona leggibilità e richiamo alla pupilla; la regolarità dei raggi rivela il trucco.",
+      "evidence": [
+        "cine-portal-04",
+        "cine-portal-06"
+      ]
+    },
+    {
+      "name": "Caduta cosmica e occhio",
+      "score": 80,
+      "reason": "Scala e dettagli efficaci; valori molto chiari da contenere per la coerenza horror.",
+      "evidence": [
+        "cine-space-10",
+        "cine-space-14"
+      ]
+    },
+    {
+      "name": "Deformazione del reparto",
+      "score": 85,
+      "reason": "Pavimento, pareti e soffitto rimangono un’unica struttura deformata. È una delle anomalie più convincenti.",
+      "evidence": [
+        "cine-bend-06",
+        "cine-bend-08"
+      ]
+    },
+    {
+      "name": "Colata dell’obitorio",
+      "score": 74,
+      "reason": "Ottimo disegno finale; avanzamento locale ancora coordinato.",
+      "evidence": [
+        "cine-melt-08",
+        "cine-melt-wide-settled"
+      ]
+    },
+    {
+      "name": "Residui di incendio sulla colata",
+      "score": 72,
+      "reason": "Molto discreti nella vista della parete; non sostituiscono la luce principale.",
+      "evidence": [
+        "cine-melt-wide-settled"
+      ]
+    },
+    {
+      "name": "Ponte sull’abisso",
+      "score": 81,
+      "reason": "Buon passaggio dal pavimento allo spazio profondo. I frammenti rettangolari sono meno convincenti.",
+      "evidence": [
+        "cine-bridge-06",
+        "cine-bridge-13"
+      ]
+    },
+    {
+      "name": "Presenza nella nebulosa",
+      "score": 78,
+      "reason": "La massa è visibile e distante; non attribuisco un volto leggibile con certezza a questo campione.",
+      "evidence": [
+        "cine-bridge-12",
+        "cine-bridge-14"
+      ]
+    },
+    {
+      "name": "Apparizione della sorella",
+      "score": 68,
+      "reason": "L’apparizione lontana funziona; il volto illuminato nella corsa è più illustrativo e artificiale.",
+      "evidence": [
+        "cine-sister-05",
+        "cine-sister-27"
+      ]
+    },
+    {
+      "name": "Interferenza del televisore",
+      "score": 71,
+      "reason": "Accensione, interferenza e spegnimento restano contenuti nell’oggetto; buona misura per un dettaglio diegetico.",
+      "evidence": [
+        "cine-tv-03",
+        "cine-tv-06",
+        "cine-tv-09"
+      ]
+    },
+    {
+      "name": "Piccolo movimento della sedia",
+      "score": 70,
+      "reason": "Il piccolo spostamento mantiene il dubbio percettivo senza diventare una presentazione centrale.",
+      "evidence": [
+        "cine-objects-02"
+      ]
+    },
+    {
+      "name": "Suor Agnese: incontro",
+      "score": 71,
+      "reason": "Luce e distanza aiutano la presenza; primo piano meno realistico.",
+      "evidence": [
+        "cine-agnese-06",
+        "cine-scare-08"
+      ]
+    },
+    {
+      "name": "Jumpscare finale",
+      "score": 68,
+      "reason": "Fasi chiare e molto brevi; il personaggio esposto perde parte dell’ambiguità.",
+      "evidence": [
+        "cine-scare-03",
+        "cine-scare-08"
+      ]
+    },
+    {
+      "name": "Finale alternativo: plasma e dissoluzione",
+      "score": 66,
+      "reason": "Molto leggibile, ma la sfera azzurra e l’onda pulita spostano verso il fantastico luminoso.",
+      "evidence": [
+        "cine-blade-08",
+        "cine-blade-10",
+        "cine-blade-12"
+      ]
+    },
+    {
+      "name": "Ultima ombra nell’epilogo",
+      "score": 53,
+      "reason": "Contorno troppo compatto e rettangolare, confermato anche nei fotogrammi del video nativo a 1496,5–1497,0 s.",
+      "evidence": [
+        "cine-dawn-12",
+        "cine-dawn-14"
+      ]
+    },
+    {
+      "name": "Specchio: quattro ritorni dello sguardo",
+      "score": 79,
+      "reason": "Il riflesso permane mentre cambia il testo e l’identità resta assente. Variazioni volutamente più sottili rispetto all’impronta iniziale.",
+      "evidence": [
+        "cine-mirror-identity-04",
+        "cine-mirror-identity-09",
+        "cine-mirror-identity-19"
+      ]
+    },
+    {
+      "name": "Busto che si volta fuori campo",
+      "score": 76,
+      "reason": "La differenza fra prima e dopo è discreta; osservata senza mostrare la rotazione al giocatore. La telemetria conferma il movimento naturale, non una posa imposta.",
+      "evidence": [
+        "cine-bust-before",
+        "cine-bust-after"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "V01",
+      "title": "Acciaio delle armi troppo chiaro",
+      "description": "Il revolver e la testa dell’ascia risultano quasi avorio sotto la torcia. L’impugnatura conserva una buona differenza cromatica, mentre le parti metalliche sembrano gessose rispetto alla rete arrugginita dietro il carrello.",
+      "proposal": "Scurire soltanto l’albedo dei metalli, conservare l’impugnatura e recuperare un riflesso meno diffuso. Confrontare lo stesso fotogramma prima e dopo.",
+      "evidence": [
+        "art-warehouse-armi"
+      ],
+      "priority": "P1",
+      "difficulty": "Bassa",
+      "performance": "Nessun costo aggiuntivo atteso se si modificano i parametri esistenti; da verificare su Android.",
+      "basis": "observed"
+    },
+    {
+      "id": "V02",
+      "title": "Il finale mostra un piccolo rettangolo nero sfocato",
+      "description": "Fra 20,4 e 20,8 secondi della sequenza preparata, l’ombra appare come una macchia compatta dai lati quasi diritti. La stessa forma è visibile nei fotogrammi del video nativo a 1496,5–1497,0 s: il rilievo non dipende soltanto dalla posa debug. È molto astratta rispetto al fumo iniziale.",
+      "proposal": "Rendere il contorno meno rettilineo con la maschera di fumo già disponibile, mantenendo tempi, avvicinamento e finale.",
+      "evidence": [
+        "cine-dawn-12",
+        "cine-dawn-14"
+      ],
+      "priority": "P1",
+      "difficulty": "Media",
+      "performance": "Una maschera già residente e la stessa superficie possono mantenere invariati draw call e geometria; verificare il costo dello shader.",
+      "basis": "observed"
+    },
+    {
+      "id": "V03",
+      "title": "La caduta cosmica e il plasma usano bianchi molto dominanti",
+      "description": "La nebulosa nella caduta arriva a una grande zona quasi bianca; nel finale alternativo la sfera e l’onda sono azzurre e molto pulite. Sono leggibili e spettacolari, ma il passaggio dal resto dell’ospedale è esteticamente netto.",
+      "proposal": "Provare una gradazione più contenuta di bianchi e saturazione, collegata a cenere, fuoco e oscurità. Conservare azione e scelta del finale.",
+      "evidence": [
+        "cine-space-10",
+        "cine-blade-08",
+        "cine-blade-10"
+      ],
+      "priority": "P1",
+      "difficulty": "Bassa",
+      "performance": "Nessun costo aggiuntivo atteso se si modificano i parametri esistenti; da verificare su Android.",
+      "basis": "observed"
+    },
+    {
+      "id": "V04",
+      "title": "Alcuni murales si leggono come pannelli applicati",
+      "description": "I bordi rettilinei e la differenza di superficie sono visibili soprattutto nelle immagini alte della torre. Il dipinto del fumo ha invece un bordo consumato più credibile.",
+      "proposal": "Riutilizzare il trattamento dei bordi del murales di fumo sulle immagini che dovrebbero essere dipinte sulla muratura. Escludere i veri poster della stanza segreta.",
+      "evidence": [
+        "art-tower-murale-occhi",
+        "art-tower-murale-volti",
+        "art-tunnel-murales-fumo"
+      ],
+      "priority": "P1",
+      "difficulty": "Bassa / media",
+      "performance": "Possibile riuso della piccola maschera esistente; nessun nuovo modello. Un eventuale campionamento alfa va misurato.",
+      "basis": "observed"
+    },
+    {
+      "id": "V05",
+      "title": "Superfici ampie con poca variazione di scala",
+      "description": "Nel reparto la successione di piastrelle è molto uniforme; in torre e magazzino grandi porzioni di parete e pavimento mantengono lo stesso carattere. I dettagli piccoli non sempre interrompono la regolarità alla distanza di cammino.",
+      "proposal": "Ridistribuire le macchie e le bruciature già presenti, variando scala e intensità senza aumentare il numero di decal.",
+      "evidence": [
+        "art-ward-orizzonte-1",
+        "art-warehouse-orizzonte-2",
+        "art-tower-orizzonte-2"
+      ],
+      "priority": "P2",
+      "difficulty": "Bassa",
+      "performance": "Nessun costo aggiuntivo atteso se si modificano i parametri esistenti; da verificare su Android.",
+      "basis": "observed"
+    },
+    {
+      "id": "V06",
+      "title": "Il portale ha un bordo molto regolare a raggiera",
+      "description": "Durante l’apertura il bordo blu forma raggi e denti radiali ben riconoscibili. Da vicino sembra un effetto energetico grafico più che una frattura della superficie. Il taglio dell’inquadratura ravvicinata non è considerato un difetto del gioco.",
+      "proposal": "Ridurre il contrasto dei raggi e variare il loro spessore tramite il rumore già presente; mantenere ingombro, attivazione e costo della scena.",
+      "evidence": [
+        "cine-portal-04",
+        "cine-portal-06"
+      ],
+      "priority": "P2",
+      "difficulty": "Media",
+      "performance": "Evitare altri strati trasparenti e nuove ottave di rumore; confrontare lo shader modificato sul dispositivo.",
+      "basis": "observed"
+    },
+    {
+      "id": "V07",
+      "title": "La colata è convincente nel disegno, meno nella progressione",
+      "description": "La massa finale ha una bella forma irregolare, ma nella porzione centrale i contorni si allungano in modo molto coordinato. È una valutazione delle pose temporali, non un giudizio sugli scatti del rendering software.",
+      "proposal": "Mantenere la forma finale e la durata, dando a poche zone ritardi e accelerazioni differenti, senza moltiplicare materiali o mesh.",
+      "evidence": [
+        "cine-melt-06",
+        "cine-melt-08",
+        "cine-melt-10"
+      ],
+      "priority": "P2",
+      "difficulty": "Media",
+      "performance": "Riusare gli attributi esistenti e limitare gli aggiornamenti; il costo della deformazione va misurato prima di pubblicare.",
+      "basis": "observed"
+    },
+    {
+      "id": "V08",
+      "title": "La foschia della folla mostra fasce orizzontali",
+      "description": "Nelle fasi illuminate la nebbia resta bassa e lascia leggere i mostri, ma si distinguono più bande chiare parallele sul pavimento. Non è la patina bianca uniforme delle vecchie immagini inviate dall’utente.",
+      "proposal": "Spezzare la regolarità cambiando fasi e scale del rumore esistente. Conservare altezza e salita graduale.",
+      "evidence": [
+        "cine-crowd-10",
+        "cine-crowd-12"
+      ],
+      "priority": "P2",
+      "difficulty": "Bassa",
+      "performance": "Nessun costo aggiuntivo atteso se si modificano i parametri esistenti; da verificare su Android.",
+      "basis": "observed"
+    },
+    {
+      "id": "V09",
+      "title": "La frattura della cripta sembra una crosta appoggiata",
+      "description": "Guardando in basso, la frattura centrale è riconoscibile ma ha un margine compatto rispetto alla ghiaia circostante. Nel campionamento osservato l’incandescenza è molto discreta.",
+      "proposal": "Sfumare il passaggio verso il pavimento e ridurre la sensazione di rilievo compatto, riusando la stessa texture e gli stessi frammenti.",
+      "evidence": [
+        "cine-crypt-01",
+        "cine-crypt-03"
+      ],
+      "priority": "P2",
+      "difficulty": "Bassa / media",
+      "performance": "Stessi due disegni e stesse mappe; nessun nuovo oggetto necessario.",
+      "basis": "observed"
+    },
+    {
+      "id": "V10",
+      "title": "La torre ha molto vuoto visivo al centro delle pareti",
+      "description": "Le immagini più forti sono alte, mentre diverse visuali orizzontali incontrano grandi superfici brune e pochi arredi. Il vuoto aiuta il combattimento, ma indebolisce alcuni secondi di esplorazione.",
+      "proposal": "Spostare alcuni arredi e danni già presenti lungo i margini visibili. Lasciare libero il percorso di combattimento e non aumentare la densità di oggetti.",
+      "evidence": [
+        "art-tower-orizzonte-1",
+        "art-tower-orizzonte-3",
+        "art-tower-murale-suora"
+      ],
+      "priority": "P2",
+      "difficulty": "Media",
+      "performance": "Conteggio oggetti invariato; verificare collisioni e visibilità degli oggetti dopo gli spostamenti.",
+      "basis": "observed"
+    },
+    {
+      "id": "V11",
+      "title": "La stanza segreta cambia registro estetico",
+      "description": "La raccolta di poster è leggibile e riconoscibile, ma i titoli commerciali e i forti contrasti interrompono l’ambiguità dell’ospedale. Essendo un easter egg facoltativo, non lo considero un errore narrativo obbligatorio da eliminare.",
+      "proposal": "Preservare la collezione, uniformando soltanto usura della carta e temperatura dei colori.",
+      "evidence": [
+        "art-shrine-orizzonte-0",
+        "art-shrine-orizzonte-3"
+      ],
+      "priority": "P3",
+      "difficulty": "Bassa",
+      "performance": "Nessun costo aggiuntivo atteso se si modificano i parametri esistenti; da verificare su Android.",
+      "basis": "observed"
+    },
+    {
+      "id": "V12",
+      "basis": "observed",
+      "priority": "P2",
+      "title": "Frammenti dell’abisso molto squadrati",
+      "description": "Nella vista sul vuoto si vede chiaramente una lastra con facce rettangolari regolari. Il materiale è presente, ma la silhouette sembra un blocco tagliato anziché un frammento appena spezzato.",
+      "proposal": "Irregolarizzare pochi vertici una sola volta durante la preparazione e conservare la stessa istanza e la stessa texture.",
+      "evidence": [
+        "cine-bridge-13"
+      ],
+      "difficulty": "Bassa / media",
+      "performance": "Stesso numero di istanze e vertici; nessuna animazione aggiunta. Da verificare il culling dopo la modifica."
+    },
+    {
+      "id": "H01",
+      "title": "Appoggio e scala delle armi: controllo laterale consigliato",
+      "description": "Il codice normalizza alcuni oggetti prima di ruotarli. Questo può cambiare l’ingombro finale, ma l’immagine frontale non dimostra un oggetto sospeso o una compenetrazione. Non viene registrato come difetto accertato.",
+      "proposal": "Misurare l’ingombro dopo la posa e acquisire un profilo del carrello prima di proporre correzioni di posizione.",
+      "evidence": [
+        "art-warehouse-armi"
+      ],
+      "priority": "P3",
+      "difficulty": "Bassa",
+      "performance": "Controllo di QA senza costo nel gioco.",
+      "basis": "code-hypothesis"
+    }
+  ],
+  "top10": [
+    "V01 · Restituire alle armi un metallo scuro: costo basso, effetto immediato nel primo piano.",
+    "V02 · Dare un contorno organico all’ultima ombra: intervento medio, grande importanza per l’immagine finale.",
+    "V03 · Contenere bianchi e azzurri di caduta e plasma: costo basso, maggiore coerenza con l’ospedale.",
+    "V04 · Consumare i bordi dei murales principali con una maschera condivisa: costo basso / medio.",
+    "V05 · Variare danni e macchie già presenti sulle superfici ampie: costo basso, senza nuovi oggetti.",
+    "V06 · Rendere meno regolare la raggiera del portale: costo medio, maggiore credibilità della frattura.",
+    "V07 · Separare leggermente i tempi locali della colata conservando forma e durata: costo medio.",
+    "V08 · Spezzare le fasce regolari della foschia usando il rumore esistente: costo basso.",
+    "V09 · Fondere meglio il bordo della frattura con la ghiaia: costo basso / medio.",
+    "V12 · Rendere irregolare la silhouette dei pochi frammenti dell’abisso, senza aumentare i poligoni: costo basso / medio."
+  ],
+  "limitations": [
+    "Prima revisione sulla versione generica; i profili personalizzati condividono il runtime immutato, ma non sono stati tutti rivisti visivamente.",
+    "I mosaici sono stati osservati; solo gli originali esplicitamente elencati sono stati aperti a risoluzione piena.",
+    "Le sequenze preparate consentono di giudicare forme e fasi; il loro video non misura la fluidità originale.",
+    "Nessun voto riguarda audio, prestazioni Android, display OLED, luminosità esterna o comfort touch reale.",
+    "La regia è valutata per composizione e successione delle immagini; ritmo audiovisivo e fluidità percepita su smartphone non sono stati certificati.",
+    "L’ultimo still nativo è stato acquisito durante la dissolvenza della carta finale: non è usato per giudicare la leggibilità del testo. La carta completamente opaca è documentata in cine-dawn-end-card.",
+    "La modalità movimento ridotto è supportata dal driver, ma non è stata eseguita una seconda acquisizione completa con questa preferenza."
+  ],
+  "positives": [
+    "Gli archi danno profondità al tunnel con una silhouette leggibile.",
+    "Il murales di fumo, la grata e la presenza condividono una buona identità visiva.",
+    "Lo specchio conserva l’impronta mentre il vapore e la scritta si evolvono: è uno dei collegamenti visivi più riusciti.",
+    "L’obitorio e il reparto condividono una palette riconoscibile; la lampada appare opaca nell’inquadratura osservata.",
+    "La stanza laterale bruciata racconta attraverso oggetti e pareti, senza bisogno di un altro effetto spettacolare."
+  ],
+  "sourceCommit": "8791fdbd9322b89bf9f191b6ad4129fe6fb74d2c",
+  "observationMethod": "Osservati i mosaici di tutti gli ambienti e delle sequenze, originali selezionati a risoluzione piena e fotogrammi estratti dalla registrazione nativa. Non è stato osservato ogni singolo fotogramma dei filmati. Il percorso nativo ha raggiunto il finale con comandi reali; le sequenze di dettaglio usano la regia debug dichiarata.",
+  "reviewedGroups": [
+    "art-bedroom",
+    "art-cellar",
+    "art-hall",
+    "art-morgue",
+    "art-planet",
+    "art-shrine",
+    "art-tower",
+    "art-tunnel",
+    "art-ward",
+    "art-warehouse",
+    "cine-agnese",
+    "cine-bend",
+    "cine-blade",
+    "cine-bridge",
+    "cine-bust",
+    "cine-cellar-shade",
+    "cine-crowd",
+    "cine-crypt",
+    "cine-dawn",
+    "cine-glass",
+    "cine-melt",
+    "cine-mirror",
+    "cine-mirror-identity",
+    "cine-objects",
+    "cine-planet",
+    "cine-portal",
+    "cine-scare",
+    "cine-sister",
+    "cine-smoke",
+    "cine-space",
+    "cine-tv",
+    "gameplay"
+  ],
+  "evidenceHashes": {
+    "art-bedroom-orizzonte-0": "6badffacf1228b4aecfe0a106e9f6829987681085aaf5e97d0b1440abe762b80",
+    "art-cellar-cripta": "2d8dab9e410a2ca2e42a67834b12689a59c519291446c3f05a1e8e8adde28b87",
+    "art-morgue-poltrona": "e5b98b3d4d1d06c927134de9c3ee4d66bc8c9fec90ef6cd1836ecf992f1306a2",
+    "art-planet-cielo": "c1a5459462d242e6703316054b076d51bea99c6bd884f533f1de8ef277601432",
+    "art-planet-lava": "345fd20b74ad4d688f6394435d0509b341772aad0a7c9b148cf7b3f12b5f1a7d",
+    "art-planet-orizzonte-4": "800b637a66b3953b7cea6da6680ca0a3d915e599570ff4786fc52a895f2d1a06",
+    "art-shrine-orizzonte-0": "b4155375f6c1b1a0831b68337f499627604f760791a59caccd7e1615ce8f994c",
+    "art-shrine-orizzonte-3": "f224945844cd0b5ba44354fe70b201102d86fa5e37e08aeb4c4beb8af068700f",
+    "art-tower-camera": "15029e85904f6daadfc550a7404318fdbd7e84b6627afcac94df417686ffb270",
+    "art-tower-murale-occhi": "1b9279e783ab29934ed3bef3a8a8fefe2bd60c083f1d735e643f8f97e6a60a5e",
+    "art-tower-murale-suora": "c05f74fd45f20ec09588ddc932f4641fbffb0d783fc4bee327b8358540f0b114",
+    "art-tower-murale-volti": "ed4a0a50dc5427901411fa9e0653ec14ca9c0deea4c22580d18beb8e4434e753",
+    "art-tower-orizzonte-1": "d088ce8f032003c7de3dabbbb7b39d14c901ac2bc43ac52d634427c3c6ad04f0",
+    "art-tower-orizzonte-2": "955db2dca75b1dc00ff849e4e171d06157886afa74a01ae36377d769021c602d",
+    "art-tower-orizzonte-3": "b6c8484aa15bee079c726e93b37c9af34de6310194aed219c3933bdf3591a686",
+    "art-tower-scritta": "9ce47ba9fe86d78224bf61775feb5264a9b87b8a0e597fda7c16d9dba2af243d",
+    "art-tunnel-arco": "2d3391c6cd13a7c8af7dad6b0dc71051897f3d4c6e5be2680a4f9ac170248028",
+    "art-tunnel-murales-fumo": "401537f7c69194f2a6557a3473cd7036265e401c4e3649841f73a5fa879ddb53",
+    "art-ward-orizzonte-0": "1b19995aadc96d220565c773038a6bc17b60fdf119844bf4565884c46abeb471",
+    "art-ward-orizzonte-1": "51afb08aada7f6e26ddd26dfa5f8da9e08440caece585bd4c4c54d1891c26cf5",
+    "art-warehouse-armi": "d383e85561c38b1195c95ce4fc141802246f32bc59c1580547fa1c9d7d304959",
+    "art-warehouse-orizzonte-2": "20b82b67eab4eee597fcc3a94a90f614a5b6e0f655498ba6b669e5481a486cb8",
+    "cine-agnese-06": "9011e6eae11bbadb832fe2645ad7214933950651c80c39e51fdb55518a13b2c8",
+    "cine-bend-06": "988479c6ac87c3ad80d1dbb4976820befaf3fbbaed378969e28c13b3fbca16f6",
+    "cine-bend-08": "1ff228663a96a2e60fe173bea1e9f7caa1a5231cf70e0813b659c24b95584556",
+    "cine-blade-08": "549574e636b685872118d92deadf335d26605a4e4cd9038ac8a0de0deb2ea5be",
+    "cine-blade-10": "110ba5fcc0563f1d359a3d77e9e0c8b11c30380d0c437b6bd7a560186e9ff776",
+    "cine-blade-12": "1cbbc876d618314a57d4a44205cf3a7fb503a44009d3ec86086aebf1f3cc6e73",
+    "cine-bridge-06": "d422d682f053231c31317bbb7dbfe9e015036c0fe044284702b3baa84b2af66d",
+    "cine-bridge-12": "cebf86f5155fae25287ffc27e5e748c0c60bdca7a7a86ce3573aad4fb500c004",
+    "cine-bridge-13": "3536f3bdab7a73c62336e5d69685f9a494777dde6c3834541d4bb8b1afde8ee2",
+    "cine-bridge-14": "a08065060674d5baad9c167571eb0f008ddbb7c424e59a7f31fad90c927a54eb",
+    "cine-bust-after": "f8ed21b0691b216d10d5d57c9b0403fb24235e383d05769fa02c41c9de46d247",
+    "cine-bust-before": "aeede60a43e8f993b130baa8a2efe357f113c73553f193b2207cf16e9fb0d9d2",
+    "cine-cellar-shade-04": "413b0e7c7bedbc6c8c88d0afffb7e2d2c26e2c6eda3a50eafb04db5c54d1b094",
+    "cine-cellar-shade-06": "58e9795b00c3f43d016d110c3b0f6b01309669a894c7bb9e40cbcab916f2a471",
+    "cine-crowd-05": "c2d82826175d0e3db3ede8d4395a79739c489aa7203c9137dd2867aa95a8092c",
+    "cine-crowd-10": "498b8c7c90b09d2e21b29937e12937fc524bd2a7199445697229b7f2d86c2170",
+    "cine-crowd-12": "a573c3e9c9de4f61309cd15de6ce5d2dd17c698cd36fc1861f21844a4cec1ce9",
+    "cine-crowd-15": "5c600f29130f243c0b980ab99d7f24abf3f77fcf11421e27543c77d1b4d78a2f",
+    "cine-crypt-01": "61797b5443a8eb0a9d84e1aa85494d3ffecfa074285306a4cf4dc12f18098120",
+    "cine-crypt-03": "fe84877f05d26b5c5f2d23e5d614e6615beab8c2c6cebe6f8fa703243ae709b3",
+    "cine-dawn-05": "e5281fb5f691da1040e3fd99da3cbc6080b7e065458b0c792e87a860755024a8",
+    "cine-dawn-12": "f2bc02625a150e3b90a72e02acadf9745d1a9b57ee84f3601287e8d5f6dec11a",
+    "cine-dawn-14": "6649e2358a993b317fc20c4b514ac4adcb871e08de8c4e561aee8bc2c59e8e6a",
+    "cine-dawn-end-card": "eab79e23a7f522da9184e8984e3d38bae416381c508cf94f91312b18b7e3aec2",
+    "cine-glass-02": "425f3cdbce3d87c7c793ff6896d6f164b76773ebef871d028aaaa1273b662d1e",
+    "cine-glass-13": "4819adac4b11119f807c5f5f736aaf3e757dd5e2fe5b7b24d9a3c5a86002d01f",
+    "cine-melt-06": "5e42f4fd616885f64bddaa0b6e5e8b48b7d4b7d13d365e851bc1d9515657a7dd",
+    "cine-melt-07": "fb42b4e72213b0c1f479d6418123eacf71f09ce07d27bc8e660f7b5e56df939f",
+    "cine-melt-08": "786ce43d76d4d163ceb8db7aea97ab66226308e4c1d86107209af15166a410a1",
+    "cine-melt-10": "43977fa4caa5a0c3dce19301129723ca84820464cf3fd617428ea7bdd15c9388",
+    "cine-melt-wide-settled": "e256d02627fad5276c650a9c78ddff0c421d1e2042e5fc7af47881a12110b18f",
+    "cine-mirror-10": "f9e7c1a8c21ec49ad5143519e88a5127b543bfcf9f652af287bb546c2c855ac7",
+    "cine-mirror-12": "a3aeed6dc4b7763e8f547bb7f6d5fb88c61dd320bb6793620640fffb001d6de0",
+    "cine-mirror-14": "3eb14ceaf08dc0ee4874aa0f04b877d287bb92d1883db51aa111f069a8bdb393",
+    "cine-mirror-identity-04": "98083b9a0eee33136ad1ebeec6d84cc768642052c1febdd071e371b44314ae0e",
+    "cine-mirror-identity-09": "b4950f407fd4bbb4e8799ccc645d1a0920f37406f53e9608d2a93dabf12a90e2",
+    "cine-mirror-identity-19": "296ed779103414e84bc986393bcd4fc98d4664336a31d4a1962cd348ff52a22d",
+    "cine-objects-02": "f2ce4515f77dc4f2c7ffb17e4f173685425fbc625d6f0cb7bd6843aaae3aa52e",
+    "cine-planet-09": "8818987b4dc27d41608da57c543e0b688483baea5bee0511f86f74d3d343ae2e",
+    "cine-planet-14": "3c00b41bf65adc7f530a7d071a33d8199ccd57557b36b73d37f509bd42f18611",
+    "cine-portal-04": "396bde4dbbd2b2be93144f5f652215f6ed3f52ff8238925a78ac084065deeb60",
+    "cine-portal-06": "1e1dbd875f4da5b855baf9c927fc4fe3a3cbc56624018bb990a8b9915cbebb48",
+    "cine-scare-03": "d8a8b04e4c88fcdcf627bab087f24a573ff3aece362c56152e3393ba79c39ab7",
+    "cine-scare-08": "ac6326b45ff369f5f44268bd4bc1d2e8b56991175b1a0427180e8c2ddfcf4973",
+    "cine-sister-05": "226b9bbefa6ee0379ed4fb6e7d8f4bd0ba6d8506d81b85eeecc481f6e6e0ed91",
+    "cine-sister-27": "4175cb55e408f8c6605a0af2c85e8e257cc33a5e685ddc1c8d169c819004aa36",
+    "cine-smoke-07": "665c0cce642a7e88c590ca48c1d0ea3e18138c772e5f8b761b915aa4318d7054",
+    "cine-smoke-09": "226071fe2d5a46ecedcfabdb0607ee45383a464c74e086b46e115f072403e281",
+    "cine-space-10": "246ab8e414c972c67c33c59389a25cd50632117f63d2afc41ca367c44178d40e",
+    "cine-space-14": "d516a820b0dbc858bf2dc81b83c91cdaf4cd24aa92ee65f2e3921c668352f59a",
+    "cine-tv-03": "8f3f71a8f8d20ac1da8529d881eefd910f6104506ab72a374afac6181fdf3c3c",
+    "cine-tv-06": "ad46f1ba808b5a6eada6d9b7e78952c7c0101c7376f1337d9b3840517d58a13e",
+    "cine-tv-09": "8ff0fcafbbabba4f6c6179b3b7992b458b95c16a99354a25533b8faafbe0cf1d",
+    "play-259": "2ea080bb9af1c2340f85e946655b8c5dfc9b5d56f316e12db246f8a6391a1806"
+  },
+  "supplementaryEvidence": [
+    {
+      "file": "supplementary/native-end-contact.jpg",
+      "title": "Controllo del finale nella registrazione a comandi reali",
+      "caption": "Video nativo, fotogrammi ogni 0,5 s fra 1485 e 1502,5 s. L’ombra rettangolare è visibile a 1496,5–1497,0 s. Tempi del video decodificato, distinti dal wallTime del manifest. Nessuna correzione di esposizione.",
+      "sha256": "feb0ea78afa2caf1beb89ae26f7a959dc3ceab803e255d09f4099cb54e7ded19"
+    }
+  ]
+}
