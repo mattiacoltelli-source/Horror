@@ -87,7 +87,7 @@ export function createSpaceFall({ renderer, camera, player, audio, say, isBusy }
         gl_FragColor = vec4(min(col, vec3(1.0)), 1.0); }`, {}, 16);
   const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uTex: { value: skyTex }, uWin: { value: 0 } },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'varying vec2 vUv; uniform sampler2D uTex; uniform float uWin; void main() { vec3 c = texture2D(uTex, vUv).rgb; float l = dot(c, vec3(0.3, 0.5, 0.2)); c = mix(c, vec3(l) * vec3(0.86, 0.92, 1.0), 0.93 * uWin) * (1.0 - 0.4 * uWin) ; gl_FragColor = vec4(c, 1.0); }' });
+    fragmentShader: 'varying vec2 vUv; uniform sampler2D uTex; uniform float uWin; void main() { vec3 c = texture2D(uTex, vUv).rgb; float l = dot(c, vec3(0.3, 0.5, 0.2)); c = mix(vec3(l), c, 0.82) * 0.86; c = mix(c, vec3(l) * vec3(0.86, 0.92, 1.0), 0.93 * uWin) * (1.0 - 0.4 * uWin) ; gl_FragColor = vec4(c, 1.0); }' });
   const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(900, 40, 24), skyMat); skyMesh.renderOrder = -10; skyMesh.frustumCulled = false; sky.add(skyMesh);
   const galaxyMat = (seed, tilt, hue) => {
     const tex = bake(128, 128, NOISE + `varying vec2 vUv; uniform float uSeed, uTilt; uniform vec3 uHue;
@@ -115,7 +115,9 @@ export function createSpaceFall({ renderer, camera, player, audio, say, isBusy }
       void main() { vec2 p = vUv * 2.0 - 1.0; float r = length(p); if (r > 1.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; } vec3 q = vec3(p * 2.2, uS); float f = fbm3(q) * 0.65 + fbm3(q * 2.7 + 5.0) * 0.35, g = fbm3(q * 1.3 + 11.0);
         float dens = smoothstep(0.32, 0.8, f) * (1.0 - smoothstep(0.5, 1.0, r)); vec3 col = mix(uC1, uC2, g) * dens * 0.8 + uC2 * pow(smoothstep(0.62, 0.9, f), 3.0) * 0.35 * (1.0 - r); gl_FragColor = vec4(min(col, vec3(1.0)), 1.0); }`,
       { uS: { value: seed }, uC1: { value: new THREE.Color(...c1) }, uC2: { value: new THREE.Color(...c2) } });
-    return new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }); };
+    // Four broad additive plates overlap in the forward view. Limit their
+    // combined contribution so the baked wisps do not merge into a white wall.
+    return new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(.78,.76,.75), opacity:.32, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }); };
   for (const [pos, size, c1, c2, seed, rot] of [[[2, -6, -62], 80, [0.2, 0.2, 0.65], [0.6, 0.15, 0.5], 21.0, 0.8], [[-34, -9, -34], 90, [0.55, 0.1, 0.5], [0.1, 0.35, 0.6], 3.0, 0.4], [[40, 14, -78], 110, [0.1, 0.45, 0.5], [0.7, 0.2, 0.35], 8.0, 1.2], [[-24, 18, -100], 120, [0.8, 0.35, 0.1], [0.35, 0.1, 0.6], 15.0, 2.3]]) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), nebMat(c1.map((x) => x), c2, seed)); m.position.set(...pos); m.rotation.z = rot; m.renderOrder = -5; m.frustumCulled = false; m.userData.bb = true; scene.add(m); }
 
@@ -231,16 +233,16 @@ export function createSpaceFall({ renderer, camera, player, audio, say, isBusy }
     fragmentShader: `varying vec3 vL; uniform float uT, uVis; uniform sampler2D uTex; void main() { float rr = length(vL.xy), t = (rr - 1.7) / 4.6; if (t < 0.0 || t > 1.0) discard; float a = atan(vL.y, vL.x);
         float u = a + (1.4 / (t * 2.6 + 0.35)) * uT * 0.9; float st = texture2D(uTex, vec2(u / 6.2831853, t)).r, bands = 0.65 + 0.35 * sin(t * 60.0 + st * 8.0);
         float dop = 0.35 + 1.0 * (0.5 + 0.5 * cos(a - 0.9)); float inten = (1.0 - t) * (0.5 + 1.1 * st) * bands * dop * smoothstep(0.0, 0.06, t) * uVis;
-        vec3 col = mix(vec3(1.0, 0.96, 0.85), vec3(1.0, 0.4, 0.08), pow(t, 0.7)) * inten * 1.55; gl_FragColor = vec4(col, 1.0); }` });
+        vec3 col = mix(vec3(0.78, 0.66, 0.50), vec3(0.62, 0.27, 0.11), pow(t, 0.7)) * inten * 0.78; gl_FragColor = vec4(col, 1.0); }` });
   const disk = new THREE.Mesh(new THREE.RingGeometry(1.7, 6.3, 160, 8), diskMat(1)); disk.position.copy(BH); disk.scale.setScalar(BHR); disk.rotation.set(-1.42, 0.0, 0.5); disk.frustumCulled = false; disk.renderOrder = 5; scene.add(disk);
   const lensed = new THREE.Mesh(new THREE.RingGeometry(1.7, 6.3, 160, 8), diskMat(0.55)); lensed.position.copy(BH); lensed.scale.setScalar(BHR * 0.62); lensed.frustumCulled = false; lensed.renderOrder = 5; scene.add(lensed);   // il disco "visto dietro il buco nero"
   const haloMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, uniforms: U,
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'varying vec2 vUv; uniform float uT; void main() { float d = length(vUv - 0.5) * 2.0; float ring = exp(-pow((d - 0.3) / 0.022, 2.0)) * (1.3 + 0.4 * sin(uT * 2.0)), glow = exp(-pow((d - 0.3) / 0.13, 2.0)) * 0.5; vec3 col = vec3(1.0, 0.78, 0.5) * ring + vec3(1.0, 0.45, 0.12) * glow; gl_FragColor = vec4(col, 1.0); }' });
+    fragmentShader: 'varying vec2 vUv; uniform float uT; void main() { float d = length(vUv - 0.5) * 2.0; float ring = exp(-pow((d - 0.3) / 0.022, 2.0)) * (0.68 + 0.18 * sin(uT * 2.0)), glow = exp(-pow((d - 0.3) / 0.13, 2.0)) * 0.22; vec3 col = vec3(0.8, 0.65, 0.5) * ring + vec3(0.55, 0.29, 0.12) * glow; gl_FragColor = vec4(col, 1.0); }' });
   const halo = new THREE.Mesh(new THREE.PlaneGeometry(BHR * 14, BHR * 14), haloMat); halo.position.copy(BH); halo.renderOrder = 6; halo.frustumCulled = false; scene.add(halo);
   const jetMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, uniforms: U,
     vertexShader: 'varying vec2 vUv; varying vec3 vN, vW; void main() { vUv = uv; vN = normalize(mat3(modelMatrix) * normal); vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }',
-    fragmentShader: 'varying vec2 vUv; varying vec3 vN, vW; uniform float uT; void main() { float fr = pow(abs(dot(normalize(vN), normalize(cameraPosition - vW))), 1.5); float f = pow(1.0 - vUv.y, 1.4) * smoothstep(0.0, 0.22, vUv.y) * fr * (0.7 + 0.45 * sin(vUv.x * 40.0 + vUv.y * 20.0 - uT * 5.0) * sin(vUv.x * 13.0 - uT * 2.0)); gl_FragColor = vec4(vec3(0.5, 0.7, 1.0) * f * 0.85, 1.0); }' });
+    fragmentShader: 'varying vec2 vUv; varying vec3 vN, vW; uniform float uT; void main() { float fr = pow(abs(dot(normalize(vN), normalize(cameraPosition - vW))), 1.5); float f = pow(1.0 - vUv.y, 1.4) * smoothstep(0.0, 0.22, vUv.y) * fr * (0.7 + 0.45 * sin(vUv.x * 40.0 + vUv.y * 20.0 - uT * 5.0) * sin(vUv.x * 13.0 - uT * 2.0)); gl_FragColor = vec4(vec3(0.38, 0.46, 0.59) * f * 0.42, 1.0); }' });
   const jets = new THREE.Group(); jets.position.copy(BH); jets.rotation.copy(disk.rotation); scene.add(jets);
   for (const sgn of [1, -1]) { const g = new THREE.CylinderGeometry(0.05, 1.5, 30, 20, 8, true); g.translate(0, sgn * 15, 0); const m = new THREE.Mesh(g, jetMat); m.rotation.x = Math.PI / 2; if (sgn < 0) m.rotation.x = Math.PI / 2; m.scale.set(BHR * 0.6, BHR, BHR * 0.6); m.frustumCulled = false; m.renderOrder = 5; jets.add(m); if (sgn < 0) m.scale.y = -BHR; }
 

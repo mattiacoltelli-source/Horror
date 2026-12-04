@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
 
 const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 2, 64, 64, 62);
-  r.addColorStop(0, 'rgba(235,245,255,1)'); r.addColorStop(0.25, 'rgba(140,190,255,.55)'); r.addColorStop(1, 'rgba(70,120,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+  r.addColorStop(0, 'rgba(230,233,229,1)'); r.addColorStop(0.25, 'rgba(128,149,164,.55)'); r.addColorStop(1, 'rgba(89,103,116,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
 const smokeTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   r.addColorStop(0, 'rgba(8,8,10,.9)'); r.addColorStop(0.5, 'rgba(10,10,14,.45)'); r.addColorStop(1, 'rgba(10,10,14,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
@@ -26,13 +26,13 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
       void main() { float fr = pow(1.0 - max(0.0, dot(normalize(vN), normalize(vV))), 2.2);
         vec3 q = vP * 38.0; float pl = n3(q + vec3(0.0, uT * 2.4, 0.0)) * 0.6 + n3(q * 2.1 - vec3(uT * 3.1, 0.0, uT)) * 0.4;
         float arc = smoothstep(0.62, 0.9, pl);
-        vec3 col = mix(vec3(0.05, 0.18, 0.9), vec3(0.4, 0.8, 1.0), pl) * (0.5 + 0.9 * pl) * 0.95 + vec3(0.55, 0.8, 1.0) * fr * 0.9 + vec3(0.95, 0.98, 1.0) * arc * 0.55;
-        col *= 0.85 + 0.3 * uK; gl_FragColor = vec4(min(col, vec3(0.95)), 0.9); }` });
+        vec3 col = mix(vec3(0.08, 0.11, 0.17), vec3(0.32, 0.42, 0.49), pl) * (0.5 + 0.9 * pl) * 0.82 + vec3(0.42, 0.5, 0.53) * fr * 0.55 + vec3(0.66, 0.62, 0.49) * arc * 0.35;
+        col *= 0.75 + 0.18 * uK; gl_FragColor = vec4(min(col, vec3(0.95)), 0.9); }` });
   const core = top(new THREE.Mesh(new THREE.SphereGeometry(0.022, 28, 20), coreMat)); hand.add(core);
   const halo = top(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, fog: false, opacity: 0.4 }))); halo.scale.setScalar(0.15); hand.add(halo);
   // scintille attorno al nucleo
   const NS = 26, sparkPos = new Float32Array(NS * 3), sparkSeed = Array.from({ length: NS }, () => [Math.random() * 6.28, Math.random() * 6.28, 0.07 + Math.random() * 0.1, 0.5 + Math.random() * 1.5]);
-  const sparks = top(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(sparkPos, 3)), new THREE.PointsMaterial({ map: glowTex, color: 0xbfe0ff, size: 0.03, transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, fog: false }))); hand.add(sparks);
+  const sparks = top(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(sparkPos, 3)), new THREE.PointsMaterial({ map: glowTex, color: 0xa4b4bf, size: 0.03, transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, fog: false }))); hand.add(sparks);
   const rest = new THREE.Vector3(0.075, -0.115, -0.36);
   let charge = 0;
   const setPose = (k) => {
@@ -44,7 +44,7 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
     sparks.geometry.attributes.position.needsUpdate = true;
   };
   // lampo bianco a schermo intero (figlio della camera)
-  const flash = top(new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({ color: 0xeaf2ff, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false, toneMapped: false }))); flash.position.z = -0.3; camera.add(flash);
+  const flash = top(new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({ color: 0xc0c6c5, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false, toneMapped: false }))); flash.position.z = -0.3; camera.add(flash);
   // ---- la sfera d'urto (nel mondo) ----
   const waveMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
     uniforms: { uFade: { value: 0 }, uT: { value: 0 } },
@@ -52,10 +52,10 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
     fragmentShader: `varying vec3 vN, vV, vP; uniform float uFade, uT;
       void main() { float fr = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 1.6);
         float band = 0.5 + 0.5 * sin(vP.y * 16.0 + uT * 14.0) * sin(vP.x * 11.0 - uT * 9.0);
-        vec3 col = vec3(0.9, 0.96, 1.0) * (0.25 + 1.5 * fr) + vec3(0.4, 0.65, 1.0) * fr * band;
+        vec3 col = vec3(0.55, 0.59, 0.61) * (0.12 + 0.72 * fr) + vec3(0.25, 0.34, 0.4) * fr * band * 0.5;
         gl_FragColor = vec4(col, (0.12 + 0.85 * fr) * uFade); }` });
   const wave = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 28), waveMat); wave.visible = false; wave.frustumCulled = false; wave.renderOrder = 8; group.add(wave);
-  const ringMat = new THREE.MeshBasicMaterial({ color: 0xdfeeff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, toneMapped: false });
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0x8d9ba4, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, toneMapped: false });
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.93, 1.0, 96), ringMat); ring.rotation.x = -Math.PI / 2; ring.visible = false; ring.frustumCulled = false; group.add(ring);
   // ---- il proiettile di plasma: parte dalla mano, vola verso la suora lasciando una scia, esplode sul suo petto ----
   const boltMat = coreMat.clone(); boltMat.depthTest = true; boltMat.uniforms = { uT: { value: 0 }, uK: { value: 1.2 } };
@@ -63,11 +63,11 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
   const boltCore = new THREE.Mesh(new THREE.SphereGeometry(0.11, 24, 16), boltMat); boltCore.renderOrder = 12; boltCore.frustumCulled = false; bolt.add(boltCore);
   const boltHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.85 })); boltHalo.scale.setScalar(1.1); boltHalo.renderOrder = 12; boltHalo.frustumCulled = false; bolt.add(boltHalo);
   const NT = 22, trailPos = new Float32Array(NT * 3);
-  const trail = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(trailPos, 3)), new THREE.PointsMaterial({ map: glowTex, color: 0x9fcfff, size: 0.3, sizeAttenuation: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.9 })); trail.frustumCulled = false; trail.renderOrder = 11; bolt.add(trail);
+  const trail = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(trailPos, 3)), new THREE.PointsMaterial({ map: glowTex, color: 0x9fb1bf, size: 0.3, sizeAttenuation: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.9 })); trail.frustumCulled = false; trail.renderOrder = 11; bolt.add(trail);
   // esplosione: alone + scintille radiali sul punto d'impatto
   const burst = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0 })); burst.visible = false; burst.renderOrder = 12; burst.frustumCulled = false; group.add(burst);
   const NB = 48, bPos = new Float32Array(NB * 3), bVel = Array.from({ length: NB }, () => new THREE.Vector3());
-  const bursts = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(bPos, 3)), new THREE.PointsMaterial({ map: glowTex, color: 0xcfe6ff, size: 0.12, sizeAttenuation: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0 })); bursts.visible = false; bursts.frustumCulled = false; bursts.renderOrder = 12; group.add(bursts);
+  const bursts = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(bPos, 3)), new THREE.PointsMaterial({ map: glowTex, color: 0xb3b7b2, size: 0.12, sizeAttenuation: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0 })); bursts.visible = false; bursts.frustumCulled = false; bursts.renderOrder = 12; group.add(bursts);
   const bStart = new THREE.Vector3(), bTarget = new THREE.Vector3(), bDir = new THREE.Vector3(); let bDur = 0.7, hot = -1;
   // ---- morphing: la suora si scioglie in una spirale di fumo, dai piedi alla testa, con un bordo di plasma che la consuma ----
   const DIS = { uDis: { value: 0 }, uC: { value: new THREE.Vector3() }, uImp: { value: new THREE.Vector3(0, 1.3, 0) }, uTop: { value: 1.95 } };
@@ -88,7 +88,7 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
           float fn = fh(floor(vW * 38.0)) * 0.6 + fh(floor(vW * 15.0)) * 0.4;
           if (vP > 0.02 && vP + (fn - 0.5) * 0.5 > 0.92) discard;`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          { float ed = smoothstep(0.0, 0.1, vP) * (1.0 - smoothstep(0.35, 0.8, vP)); totalEmissiveRadiance += vec3(0.3, 0.6, 1.0) * ed * 1.3; diffuseColor.rgb *= 1.0 - 0.7 * smoothstep(0.3, 0.9, vP); }`);
+          { float ed = smoothstep(0.0, 0.1, vP) * (1.0 - smoothstep(0.35, 0.8, vP)); totalEmissiveRadiance += vec3(0.22, 0.29, 0.32) * ed * 0.8; diffuseColor.rgb *= 1.0 - 0.7 * smoothstep(0.3, 0.9, vP); }`);
     };
     mt.customProgramCacheKey = () => 'nun-dissolve';
   };
@@ -117,7 +117,7 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
   const showBtn = (on) => { const b = btn(); if (!b) return; b.textContent = 'ONDA'; b.classList.toggle('hidden', !on); };
   B.start = async () => {
     if (B.active) return; B.active = true; B.state = 'loading'; B.t = 0; charge = 0; hand.visible = true; setPose(0);
-    saved = { c: warm.color.getHex(), i: warm.intensity }; warm.color.setHex(0x8fb4ff);
+    saved = { c: warm.color.getHex(), i: warm.intensity }; warm.color.setHex(0x9ca9b0);
     onKey = (e) => { if (e.code === 'Space') release(); }; addEventListener('keydown', onKey);
     const b = btn(); if (b) { B.onBtn = (e) => { e.preventDefault(); release(); }; b.addEventListener('pointerdown', B.onBtn); }
     await B.load();
@@ -126,7 +126,7 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
     nun.scale.set(1, 1, 1); clips.Idle?.stop(); clips.Apparition?.reset().setLoop(THREE.LoopOnce, 1).play(); if (clips.Apparition) clips.Apparition.clampWhenFinished = true;
     audio.swell?.(3, 0.5); B.state = 'come'; B.t = 0;
   };
-  B.lightUp = (k) => { const v = new THREE.Vector3(0.1, -0.1, -0.5); camera.localToWorld(v); warm.position.copy(v); warm.intensity = 14 * k * (1 + Math.sin(performance.now() * 0.02) * 0.05); };
+  B.lightUp = (k) => { const v = new THREE.Vector3(0.1, -0.1, -0.5); camera.localToWorld(v); warm.position.copy(v); warm.intensity = 9.5 * k * (1 + Math.sin(performance.now() * 0.02) * 0.05); };
   let tAll = 0;
   // la visuale si gira piano verso la suora, cosi' si vede il colpo partire e arrivare
   const aim = (dt, rate) => { const dx = nun.position.x - player.pos.x, dz = nun.position.z - player.pos.z; const ty = Math.atan2(-dx, -dz); let d = ty - player.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); player.yaw += d * Math.min(1, dt * rate); player.pitch += (0.05 - player.pitch) * Math.min(1, dt * rate); };
@@ -151,7 +151,7 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
     }
     if (st === 'charge') {
       charge = Math.min(1, B.t / 0.55); B.lightUp(0.8 + charge * 2.4);
-      flash.material.opacity = Math.max(0, (charge - 0.7) / 0.3) * 0.5;
+      flash.material.opacity = Math.max(0, (charge - 0.7) / 0.3) * 0.25;
       aim(dt, 4);
       if (B.t >= 0.55) { B.state = 'bolt'; B.t = 0; camera.updateMatrixWorld(true); hand.getWorldPosition(bStart); bTarget.set(nun.position.x, 1.3, nun.position.z); bDur = THREE.MathUtils.clamp(bStart.distanceTo(bTarget) / 8, 0.75, 1.1); bolt.visible = true; hand.visible = false; bolt.position.copy(bStart); player.addShake?.(0.5); audio.swell?.(1.2, 0.6); audio.scare?.(); }
       return;
@@ -163,26 +163,26 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
       const sc = 0.7 + 0.5 * k; boltCore.scale.setScalar(sc); boltHalo.scale.setScalar(1.0 + 0.5 * k + 0.1 * Math.sin(tAll * 40));
       for (let i = 0; i < NT; i++) { const back = i * (0.07 + 0.05 * k), j = (i / NT) * 0.1; trailPos[i * 3] = -bDir.x * back + (Math.random() - 0.5) * j; trailPos[i * 3 + 1] = -bDir.y * back + (Math.random() - 0.5) * j; trailPos[i * 3 + 2] = -bDir.z * back + (Math.random() - 0.5) * j; }
       trail.geometry.attributes.position.needsUpdate = true;
-      warm.position.copy(bolt.position); warm.intensity = 16 + Math.sin(tAll * 50) * 2; flash.material.opacity = Math.max(0, flash.material.opacity - dt * 3);
+      warm.position.copy(bolt.position); warm.intensity = 10.5 + Math.sin(tAll * 50) * 1.4; flash.material.opacity = Math.max(0, flash.material.opacity - dt * 3);
       if (k >= 1) {   // impatto sul petto della suora
         B.state = 'wave'; B.t = 0; B.hit = true; bolt.visible = false; waveO.copy(bTarget); wave.position.copy(waveO); ring.position.set(waveO.x, 0.03, waveO.z); wave.visible = ring.visible = true;
         burst.position.copy(waveO); burst.visible = true; bursts.visible = true; hot = 0;
         for (let i = 0; i < NB; i++) { bPos[i * 3] = waveO.x; bPos[i * 3 + 1] = waveO.y; bPos[i * 3 + 2] = waveO.z; const a = Math.random() * 6.28, u = Math.random() * 2 - 1, s2 = Math.sqrt(1 - u * u), sp = 2 + Math.random() * 4; bVel[i].set(Math.cos(a) * s2 * sp, u * sp, Math.sin(a) * s2 * sp); }
-        startDissolve(); flash.material.opacity = 0.85; player.addShake?.(1.1); audio.swell?.(1.6, 0.8);
+        startDissolve(); flash.material.opacity = 0.45; player.addShake?.(1.1); audio.swell?.(1.6, 0.8);
       }
       return;
     }
     if (st === 'wave') {
       const k = Math.min(1, B.t / 1.1), e = 1 - Math.pow(1 - k, 2.4), r = 0.2 + 6.5 * e;
-      wave.scale.setScalar(r); waveMat.uniforms.uFade.value = Math.pow(1 - k, 1.3); waveMat.uniforms.uT.value = tAll; ring.scale.setScalar(r); ringMat.opacity = 0.9 * Math.pow(1 - k, 1.2);
+      wave.scale.setScalar(r); waveMat.uniforms.uFade.value = Math.pow(1 - k, 1.3); waveMat.uniforms.uT.value = tAll; ring.scale.setScalar(r); ringMat.opacity = 0.55 * Math.pow(1 - k, 1.2);
       flash.material.opacity = Math.max(0, flash.material.opacity - dt * 2.4); burst.material.opacity = Math.pow(1 - k, 1.5); burst.scale.setScalar(1.2 + 3.2 * e);
       bursts.material.opacity = 1 - k; for (let i = 0; i < NB; i++) { bPos[i * 3] += bVel[i].x * dt; bPos[i * 3 + 1] += bVel[i].y * dt - dt * dt * 4; bPos[i * 3 + 2] += bVel[i].z * dt; bVel[i].multiplyScalar(1 - dt * 2); } bursts.geometry.attributes.position.needsUpdate = true;
-      warm.position.set(waveO.x, 1.6, waveO.z + 0.8); warm.intensity = 18 * (1 - k) + 1;
+      warm.position.set(waveO.x, 1.6, waveO.z + 0.8); warm.intensity = 11 * (1 - k) + 1;
       if (B.t >= 1.1) { wave.visible = ring.visible = burst.visible = bursts.visible = false; B.state = 'after'; B.t = 0; }
     }
     if (dis >= 0) {   // la suora si scioglie: spirale di fumo dai piedi alla testa, bordo di plasma, particelle nere che salgono
       dis += dt; const k = Math.min(1, dis / 2.9); DIS.uDis.value = k * k * (3 - 2 * k) * 0.35 + k * 0.65; DIS.uC.value.set(nun.position.x, 0, nun.position.z); DIS.uImp.value.copy(waveO);
-      const h = Math.max(0, 1 - dis / 0.35); for (const m of mats) m.color.setScalar(1 + 0.6 * h);
+      const h = Math.max(0, 1 - dis / 0.35); for (const m of mats) m.color.setScalar(1 + 0.2 * h);
       nun.position.addScaledVector(away, dt * 0.15 * (1 - k)); nun.rotation.y += dt * (0.3 + k * 0.6);
       for (let i = 0; i < N; i++) { smoke.pos[i * 3] += smoke.vel[i].x * dt; smoke.pos[i * 3 + 1] += smoke.vel[i].y * dt; smoke.pos[i * 3 + 2] += smoke.vel[i].z * dt; }
       smoke.pts.geometry.attributes.position.needsUpdate = true; smoke.pts.material.opacity = 0.8 * (1 - Math.max(0, (k - 0.6) / 0.4));

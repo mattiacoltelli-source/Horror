@@ -65,14 +65,22 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
   for(let i=0;i<wp.count;i++)assert.ok(Math.abs(wp.getY(i)-(1.7/2-Math.floor(i/19)*1.7/8))<1e-6,'re-entry restores the inscription');
  }
  const oldModule=new vm.SourceTextModule(require('node:child_process').execFileSync('git',['show','8b36d42:js/world/morgue-seep.js'],{cwd:root,encoding:'utf8'}),{context});await oldModule.link(name=>name==='three'?three:fireModule);await oldModule.evaluate();
- const old=await setup(false,oldModule.namespace.createMorgueSeep),slow=await setup();old.fx.update(.35,pos,forward);slow.fx.update(.35,pos,forward);
- for(const t of [.35,.8,1.5,2.4,3.8,4.6,5]){
-  old.fx.update(t-old.fx.age,pos,forward);slow.fx.update(t*2-slow.fx.age,pos,forward);
-  for(const name of ['position','normal','uv','color'])assert.deepEqual(slow.fx.drips.geometry.attributes[name].array,old.fx.drips.geometry.attributes[name].array,'original motion at exactly twice the elapsed time: '+name);
-  assert.deepEqual(slow.writing.geometry.attributes.position.array,old.writing.geometry.attributes.position.array);
-  assert.deepEqual(slow.fx.fire.anchors.array,old.fx.fire.anchors.array);assert.equal(slow.fx.fire.flames.material.uniforms.uAge.value,old.fx.fire.flames.material.uniforms.uAge.value);
-  if(t===3.8)assert.equal(slow.fx.active,true,'flow remains active well after five real seconds');
+ const old=await setup(false,oldModule.namespace.createMorgueSeep),slow=await setup();old.fx.update(.35,pos,forward);old.fx.update(5,pos,forward);slow.fx.update(.35,pos,forward);
+ const settled=old.fx.drips.geometry.attributes.position,now=slow.fx.drips.geometry.attributes.position,normal=slow.fx.drips.geometry.attributes.normal;
+ let previous=now.array.slice();
+ for(const t of [1,2,4,6,7.6,9.2,10]){
+  slow.fx.update(t-slow.fx.age,pos,forward);
+  for(let i=0;i<now.count;i++)if(normal.getX(i)>.9)assert.ok(now.getY(i)<=previous[i*3+1]+1e-6,'flow always descends, including delayed releases');
+  if(t===4){
+   const progress=[];for(let i=0;i<now.count;i++)if(normal.getX(i)>.9&&settled.getY(i)<1.5)progress.push((3.02-now.getY(i))/(3.02-settled.getY(i)));
+   assert.ok(Math.max(...progress)-Math.min(...progress)>.08,'independent strands have visibly different progress instead of one scaled sheet');
+  }
+  if(t===7.6)assert.equal(slow.fx.active,true,'flow retains the existing ten-second duration');
+  previous=now.array.slice();
  }
+ for(const name of ['position','normal','uv','color'])assert.deepEqual(slow.fx.drips.geometry.attributes[name].array,old.fx.drips.geometry.attributes[name].array,'settled design is unchanged: '+name);
+ assert.deepEqual(slow.writing.geometry.attributes.position.array,old.writing.geometry.attributes.position.array,'the final inscription and substrate are unchanged');
+ assert.deepEqual(slow.fx.fire.anchors.array,old.fx.fire.anchors.array);
  assert.equal(slow.fx.age,10);assert.equal(slow.fx.state,'done');
  assert.equal(slow.fx.fire.flames.material.uniforms.uLevel.value,0,'no fire is revealed before the wall settles');
  slow.fx.update(0,pos,forward);assert.equal(slow.fx.fire.flames.material.uniforms.uLevel.value,0,'pause also stops the reveal');slow.fx.update(.2,pos,forward);
@@ -82,5 +90,5 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
  fx.update(.6,pos,forward);fx.update(2,pos,forward);assert.equal(fx.drips.material.emissiveIntensity,.3,'glints remain constant, with no light pulse');fx.update(10,pos,forward);assert.equal(fx.state,'done');assert.ok(fx.drips.material.opacity>0);assert.deepEqual(panels.map(m=>m.geometry.attributes.position.version),versions);assert.equal(writing.geometry.attributes.position.version,w);assert.equal(fx.drips.geometry.attributes.position.version,d,'reduced motion only fades fixed stains');assert.equal(fx.fire.flames.material.uniforms.uMotion.value,0);assert.equal(fx.fire.flames.material.uniforms.uTime.value,0,'reduced-motion fire has no oscillation or moving sparks');
  assert.deepEqual(geo.attributes.position.array,original,'the source used by every other wall remains byte-identical');assert.equal(material.vertexColors,false);
  failImage=true;const failed=await setup();assert.equal(await failed.fx.ready,false);assert.equal(failed.fx.stats.loaded,false);failed.fx.update(20,pos,forward);assert.equal(failed.fx.state,'idle');assert.equal(failed.fx.fire.flames.visible,false);assert.equal(failed.fx.drips.visible,false,'missing coating never starts an invisible episode or blocks the room');
- console.log('Morgue coating PASS: exact legacy motion at half speed, ten-second lifetime, fire dark throughout flow then fading after completion, pause/reset, real GLB, two batches, gaze/room gate, frozen geometry, failed image and reduced motion.');
+ console.log('Morgue coating PASS: staggered monotone flow with the exact legacy settled design, ten-second lifetime, fire dark throughout flow then fading after completion, pause/reset, real GLB, two batches, gaze/room gate, frozen geometry, failed image and reduced motion.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
