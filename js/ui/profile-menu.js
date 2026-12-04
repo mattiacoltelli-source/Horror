@@ -30,12 +30,30 @@ export function openProfileMenu(intro) {
     link.textContent=profile.name;link.href=url.href;link.dataset.profile=profile.key;list.append(link);
   }
   dialog.append(heading,list);let backdrop=null,closed=false;
+  // Absorb the tail of the seven-tap gesture, even if it lands on a link or
+  // the close/backdrop controls. Require a brief quiet gap, not just seven taps.
+  // Event-driven only: no timers, frame work or listeners left in the game.
+  const settleMs=650;let quietUntil=performance.now()+settleMs,blockedPointer=false;
+  const pointerDown=()=>{const now=performance.now();blockedPointer=now<quietUntil;if(blockedPointer)quietUntil=now+settleMs;};
+  const guardClick=event=>{
+    const now=performance.now(),blocked=blockedPointer||event.detail!==0&&now<quietUntil;
+    blockedPointer=false;
+    if(!blocked)return;
+    quietUntil=now+settleMs;event.preventDefault();event.stopImmediatePropagation();
+  };
+  const guard=element=>{
+    element.addEventListener('pointerdown',pointerDown,true);
+    element.addEventListener('pointercancel',()=>{blockedPointer=false;},true);
+    element.addEventListener('click',guardClick,true);
+  };
+  guard(dialog);
   const cleanup=()=>{
     if(closed)return;closed=true;observer.disconnect();document.removeEventListener('keydown',key);dialog.remove();style.remove();backdrop?.remove();active=null;
     if(!intro.classList.contains('hidden')&&previous?.isConnected)previous.focus({preventScroll:true});
   };
   const dismiss=()=>{if(typeof dialog.close==='function'&&dialog.open)dialog.close();cleanup();};
   const key=event=>{
+    blockedPointer=false; // deliberate keyboard activation remains immediate
     if(event.key==='Escape'){event.preventDefault();dismiss();}
     if(event.key==='Tab'){
       const links=list.querySelectorAll('a'),last=links[links.length-1];
@@ -49,6 +67,6 @@ export function openProfileMenu(intro) {
   dialog.addEventListener('click',event=>{if(event.target!==dialog)return;const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)dismiss();});
   document.addEventListener('keydown',key);document.head.append(style);document.body.append(dialog);active=dialog;
   if(typeof dialog.showModal==='function')dialog.showModal();
-  else{backdrop=document.createElement('div');backdrop.id='profile-menu-backdrop';backdrop.addEventListener('click',dismiss);document.body.append(backdrop);dialog.setAttribute('open','');dialog.setAttribute('role','dialog');}
+  else{backdrop=document.createElement('div');backdrop.id='profile-menu-backdrop';guard(backdrop);backdrop.addEventListener('click',dismiss);document.body.append(backdrop);dialog.setAttribute('open','');dialog.setAttribute('role','dialog');}
   close.focus({preventScroll:true});
 }

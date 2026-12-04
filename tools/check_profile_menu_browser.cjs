@@ -15,15 +15,17 @@ const base=process.env.PROFILE_BASE_URL||'http://127.0.0.1:8251/',out=process.en
   await taps(3);await page.locator('#ckpt').click();await page.locator('#ckpt').click();await taps(4);await absent();await page.waitForTimeout(600);
   // Real touch input, rather than invoking the menu API directly.
   const cdp=await context.newCDPSession(page),rect=await page.locator('#intro h1').boundingBox();
-  for(let i=0;i<7;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:1,x:rect.x+rect.width/2,y:rect.y+rect.height/2}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
+  // Schedule the whole gesture in Chromium. Serial protocol round trips can
+  // exceed the half-second tap gap while software WebGL is busy preparing assets.
+  await cdp.send('Input.synthesizeTapGesture',{x:rect.x+rect.width/2,y:rect.y+rect.height/2,tapCount:7,duration:20,tapGestureInterval:40,gestureSourceType:'touch'});
   await page.locator('#profile-menu').waitFor({state:'visible',timeout:30000});
   const profiles=await page.locator('#profile-menu a').evaluateAll(nodes=>nodes.map(a=>({name:a.textContent,key:a.dataset.profile,url:a.href})));
   assert.deepEqual(profiles.map(p=>p.name),['Alice','Elisa','Gabriele','Laya','Matilde','Rebecca','Steve','Tommy','Yana']);assert.equal(profiles.filter(p=>p.key==='mati').length,0,'Matilde and Mati share one canonical row');
   for(const p of profiles){const url=new URL(p.url);assert.equal(url.searchParams.get('per'),p.key);assert.equal([...url.searchParams].length,1,'preset URLs are clean');assert.equal(url.origin,new URL(base).origin);}
   const mobile=await page.locator('#profile-menu').evaluate(el=>{const r=el.getBoundingClientRect();return{x:r.x,right:r.right,height:r.height,viewport:innerWidth};});assert.ok(mobile.x>=0&&mobile.right<=360);await page.screenshot({path:path.join(out,'menu-mobile.png')});
   await page.keyboard.press('Shift+Tab');assert.equal(await page.evaluate(()=>document.activeElement?.dataset.profile),'yana');await page.keyboard.press('Tab');assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('aria-label')),'Chiudi versioni personalizzate');
-  await page.keyboard.press('Escape');await absent();await taps(7);await page.locator('#profile-menu').waitFor({state:'visible'});await page.getByRole('button',{name:'Chiudi versioni personalizzate'}).click();await absent();
-  await taps(7);await page.locator('#profile-menu').waitFor({state:'visible'});await page.locator('#profile-menu a[data-profile="yana"]').click();await page.waitForURL(/per=yana/,{timeout:120000});await page.waitForLoadState('networkidle');
+  await page.keyboard.press('Escape');await absent();await taps(7);await page.locator('#profile-menu').waitFor({state:'visible'});await page.waitForTimeout(700);await page.getByRole('button',{name:'Chiudi versioni personalizzate'}).click();await absent();
+  await taps(7);await page.locator('#profile-menu').waitFor({state:'visible'});await page.waitForTimeout(700);await page.locator('#profile-menu a[data-profile="yana"]').click();await page.waitForURL(/per=yana/,{timeout:120000});await page.waitForLoadState('networkidle');
   const selected=await page.evaluate(async()=>{const p=await import('/js/personal.js');return{key:p.PKEY,name:p.P.name,f:p.P.f};});assert.deepEqual(selected,{key:'yana',name:'Yana',f:true});console.log('PASS mobile seven real taps, reset/exclusions, names, focus, close and direct Yana navigation');
   await page.goto(base+'?per=mati&g=m&nasc=1-1-90&frase=TEST&citta=Roma&perf=1',{waitUntil:'networkidle',timeout:120000});await taps(7);await page.locator('#profile-menu').waitFor({state:'visible'});
   const diagnostic=await page.locator('#profile-menu a').evaluateAll(nodes=>nodes.map(a=>a.href));for(const href of diagnostic){const url=new URL(href);assert.equal(url.searchParams.get('perf'),'1');assert.equal([...url.searchParams].length,2,'other profile details never leak into a preset');}
