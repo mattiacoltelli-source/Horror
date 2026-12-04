@@ -9,7 +9,11 @@ export function buildRoom(mats, o) {
   let sd = seed; const rnd = () => ((sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296);
   const B = new Builder(), xl = cx - w / 2, xr = cx + w / 2, z1 = z0 - l;
   const [wu, wv] = TILES[wall], [fu, fv] = TILES[floor], [cu, cv] = TILES[ceil];
-  const col = (y, k) => gray(k * dark * (0.5 + 0.5 * Math.min(1, y / (h * 0.55))));
+  // Same mortar phase and shared corner values across construction panels.
+  // Bake quiet, room-scale variation instead of unrelated rectangular tints.
+  // Linear height interpolation also matches unsplit neighbours alongside
+  // lintels/secret panels; a clamped curve would expose their rectangular edge.
+  const wallColor = (x, y, z, base) => gray((base + .025 * Math.sin(x * .31 + z * .23) * Math.cos(z * .17 - x * .11)) * dark * (.5 + .5 * y / h));
   // Continuous world UVs and shared corner colours: adjacent panels must not
   // look like separate photographs. Large, quiet variations are baked once.
   const floorColor = (x, z) => {
@@ -36,12 +40,11 @@ export function buildRoom(mats, o) {
   const wallQ = (x, nx) => { const holes = (o.sideDoors || (o.sideDoor ? [o.sideDoor] : []))
       .filter((d) => d.side === -nx).sort((a, b) => b.z - a.z);
     for (let z = z0; z > z1 + 0.01; z -= 4) {
-      const ze = Math.max(z - 4, z1), k = 0.6 + rnd() * 0.4, fl = rnd() < 0.5 ? -1 : 1, ou = rnd() * 4;
-      const U = (zz) => (fl * -zz) / wu + ou;
+      const ze = Math.max(z - 4, z1);
+      rnd(); rnd(); rnd(); // keep downstream procedural seeds unchanged
+      const U = (zz) => -zz / wu + .3;
       const matching = holes.filter((d) => d.z + d.w / 2 > ze && d.z - d.w / 2 < z);
-      const hasPanel = matching.some((d) => d.panel);
-      const shade = (y) => hasPanel ? gray(k * dark * (0.5 + 0.5 * y / h)) : col(y, k);
-      const seg = (za, zb, ya, yb, target = B) => { if (za <= zb || yb <= ya) return; target.quad(wall, [[x, ya, za], [x, ya, zb], [x, yb, zb], [x, yb, za]], [[U(za), ya / wv], [U(zb), ya / wv], [U(zb), yb / wv], [U(za), yb / wv]], [shade(ya), shade(ya), shade(yb), shade(yb)], [nx, 0, 0]); };
+      const seg = (za, zb, ya, yb, target = B) => { if (za <= zb || yb <= ya) return; target.quad(wall, [[x, ya, za], [x, ya, zb], [x, yb, zb], [x, yb, za]], [[U(za), ya / wv], [U(zb), ya / wv], [U(zb), yb / wv], [U(za), yb / wv]], [wallColor(x,ya,za,.8), wallColor(x,ya,zb,.8), wallColor(x,yb,zb,.8), wallColor(x,yb,za,.8)], [nx, 0, 0]); };
       let cursor = z;
       for (const hole of matching) {
         const ha = Math.min(hole.z + hole.w / 2, z), hb = Math.max(hole.z - hole.w / 2, ze);
@@ -57,8 +60,9 @@ export function buildRoom(mats, o) {
   wallQ(xl, 1); wallQ(xr, -1);
   // pareti di testa (la prima con il vano porta)
   const endWall = (z, nz, opening) => { for (let x = xl; x < xr - 0.01; x += 1) {   // pannelli da 1 m: il vano porta (2 m) resta esatto
-    const xe = Math.min(x + 1, xr), k = 0.5 + rnd() * 0.3, U = (xx) => xx / wu + 0.3;
-    const seg = (a, b, y) => { if (b <= a) return; B.quad(wall, [[a, y, z], [b, y, z], [b, h, z], [a, h, z]], [[U(a), y / wv], [U(b), y / wv], [U(b), h / wv], [U(a), h / wv]], [col(y, k), col(y, k), col(h, k), col(h, k)], [0, 0, nz]); };
+    const xe = Math.min(x + 1, xr), U = (xx) => xx / wu + 0.3;
+    rnd();
+    const seg = (a, b, y) => { if (b <= a) return; B.quad(wall, [[a, y, z], [b, y, z], [b, h, z], [a, h, z]], [[U(a), y / wv], [U(b), y / wv], [U(b), h / wv], [U(a), h / wv]], [wallColor(a,y,z,.65), wallColor(b,y,z,.65), wallColor(b,h,z,.65), wallColor(a,h,z,.65)], [0, 0, nz]); };
     const left = cx - (opening?.w || 0) / 2, right = cx + (opening?.w || 0) / 2;
     if (opening && xe > left && x < right) { seg(x, Math.max(x, left), 0); seg(Math.max(x, left), Math.min(xe, right), opening.h); seg(Math.min(xe, right), xe, 0); }
     else seg(x, xe, 0);

@@ -2,12 +2,14 @@
 // keeping the shade's proportions and aligning its bottom with the light beam.
 import * as THREE from 'three';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
+import { sealLampDiffuser } from './lamp-diffuser.js';
 export function addRoundLamps(group, positions, ceiling) {
   const fixtures = positions.map(([x, y, z]) => {
     const fixture = new THREE.Group(); fixture.position.set(x, y, z);
     fixture.name = 'round-industrial-pendant'; group.add(fixture); return fixture;
   });
   new GLTFLoader().load('assets/models/hlamp.glb', ({ scene }) => {
+    sealLampDiffuser(scene);
     const bounds = new THREE.Box3().setFromObject(scene), center = bounds.getCenter(new THREE.Vector3());
     const height = bounds.max.y - bounds.min.y, shadeHeight = 0.4;
     fixtures.forEach((fixture) => {

@@ -18,6 +18,8 @@ import { createWarehouseBridge } from './warehouse-bridge.js';
 import { createAftermathPause } from '../narrative-pacing.js';
 import { createScenePreparation } from '../render/scene.js';
 import { finishWeaponMetal } from '../world/weapon-metal.js';
+import { placeCartDisplay } from '../world/cart-display.js';
+import { sealLampDiffuser } from '../world/lamp-diffuser.js';
 
 export const WH = { z0: -400, w: 12, l: 36, h: 6.5 };
 
@@ -57,12 +59,12 @@ export function createWarehouse({ scene, mats, player, camera, audio, lights, re
   // selettore: due pulsanti ben visibili (PISTOLA / ASCIA) quando sei vicino al carrello; scegli tu, non dipende da dove guardi
   const pickEl = document.getElementById('pick'); pickEl?.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => W.take(b.dataset.w)));
   // l'ascia, appoggiata sul carrello dall'altra parte: pistola O ascia (ne prendi una)
-  loader.load('assets/models/axe.glb', (g) => { const o = g.scene, b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()); finishWeaponMetal(o); o.position.sub(c); const wg = new THREE.Group(); wg.add(o); wg.rotation.set(Math.PI / 2, 0, 0.12); wg.position.set(-0.3, 0.99, cartZ - 0.02); W.group.add(wg); axe = wg; });
-  prop('assets/models/pistol.glb', 0.6, 0.02, 0.97, cartZ + 0.06, 0.45, (o) => { o.traverse((m) => { if (m.isMesh && /(_b$|magazine_empty|bullet)/.test(m.name)) m.visible = false; }); finishWeaponMetal(o); o.rotation.x = -Math.PI / 2 + 0.0; pistol = o; });
-  prop('assets/models/ammo.glb', 0.24, 0.3, 0.97, cartZ - 0.24, 0.3, (o) => { ammo = o; });
+  loader.load('assets/models/axe.glb', ({ scene: o }) => { finishWeaponMetal(o); placeCartDisplay(o, { length: .70, x: -.17, z: cartZ - .02, roll: Math.PI / 2, yaw: Math.PI / 2 + .12 }); o.name = 'ascia-carrello'; W.group.add(o); axe = o; });
+  loader.load('assets/models/pistol.glb', ({ scene: o }) => { o.traverse((m) => { if (m.isMesh && /(_b$|magazine_empty|bullet)/.test(m.name)) m.visible = false; }); finishWeaponMetal(o); placeCartDisplay(o, { length: .30, x: .12, z: cartZ + .20, pitch: -Math.PI / 2, yaw: .45 }); o.name = 'pistola-carrello'; W.group.add(o); pistol = o; });
+  loader.load('assets/models/ammo.glb', ({ scene: o }) => { placeCartDisplay(o, { height: .24, x: .13, z: cartZ - .32, yaw: .3 }); o.name = 'munizioni-carrello'; W.group.add(o); ammo = o; });
   // lampada sopra il carrello (è l'unica luce forte della sala)
   const lampPos = [[0, 5.0, WH.z0 - 6], [0, 5.0, WH.z0 - 16], [0, 5.0, cartZ], [5.5, 3.9, WH.z0 - 22]];   // l'ultima: faro con sensore di movimento
-  loader.load('assets/models/hlamp.glb', (g) => { for (const [x, , z] of lampPos.slice(0, 3)) { const o = g.scene.clone(true); o.position.set(x, WH.h, z); W.group.add(o); } });
+  loader.load('assets/models/hlamp.glb', (g) => { sealLampDiffuser(g.scene); for (const [x, , z] of lampPos.slice(0, 3)) { const o = g.scene.clone(true); o.name = 'lampada-magazzino'; o.position.set(x, WH.h, z); W.group.add(o); } });
   addAtmosphere(W.group, { xl: -WH.w / 2, xr: WH.w / 2, z0: WH.z0, z1: WH.z0 - WH.l, h: WH.h, seed: 21, lamps: lampPos.slice(0, 3), shaft: 0xffd9a0, shaftOpacity: 0.07, stains: 10, puddles: 6, stainColor: 0x120a04 });
   // faro di sicurezza con sensore (si accende da solo quando passi, poi si spegne)
   let sec = null; const secMats = [];
