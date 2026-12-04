@@ -63,7 +63,7 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
   const boltCore = new THREE.Mesh(new THREE.SphereGeometry(0.11, 24, 16), boltMat); boltCore.renderOrder = 12; boltCore.frustumCulled = false; bolt.add(boltCore);
   const boltHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.32 })); boltHalo.scale.setScalar(1.1); boltHalo.renderOrder = 12; boltHalo.frustumCulled = false; bolt.add(boltHalo);
   const NT = 22, trailPos = new Float32Array(NT * 3);
-  const trail = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(trailPos, 3)), new THREE.PointsMaterial({ map: glowTex, color: 0x9fb1bf, size: 0.3, sizeAttenuation: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.9 })); trail.frustumCulled = false; trail.renderOrder = 11; bolt.add(trail);
+  const trail = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(trailPos, 3)), new THREE.PointsMaterial({ map: glowTex, color: 0x9fb1bf, size: 0.16, sizeAttenuation: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0 })); trail.frustumCulled = false; trail.renderOrder = 11; bolt.add(trail);
   // esplosione: alone + scintille radiali sul punto d'impatto
   const burst = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0 })); burst.visible = false; burst.renderOrder = 12; burst.frustumCulled = false; group.add(burst);
   const NB = 48, bPos = new Float32Array(NB * 3), bVel = Array.from({ length: NB }, () => new THREE.Vector3());
@@ -161,7 +161,11 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
       const k = Math.min(1, B.t / bDur), e = Math.pow(k, 1.7);
       bDir.copy(bTarget).sub(bStart).normalize(); bolt.position.lerpVectors(bStart, bTarget, e); boltMat.uniforms.uT.value = tAll * 1.5;
       const sc = 0.7 + 0.5 * k; boltCore.scale.setScalar(sc); boltHalo.scale.setScalar(1.0 + 0.5 * k + 0.1 * Math.sin(tAll * 40));
-      for (let i = 0; i < NT; i++) { const back = i * (0.07 + 0.05 * k), j = (i / NT) * 0.1; trailPos[i * 3] = -bDir.x * back + (Math.random() - 0.5) * j; trailPos[i * 3 + 1] = -bDir.y * back + (Math.random() - 0.5) * j; trailPos[i * 3 + 2] = -bDir.z * back + (Math.random() - 0.5) * j; }
+      // Grow the trail only through space already travelled. A full two-metre
+      // trail at launch crossed the camera and stacked large additive sprites.
+      const trailStep = Math.min(0.07 + 0.05 * k, bStart.distanceTo(bolt.position) / (NT + 1));
+      trail.material.opacity = 0.42 * Math.min(1, k * 5);
+      for (let i = 0; i < NT; i++) { const back = i * trailStep, j = (i / NT) * 0.1; trailPos[i * 3] = -bDir.x * back + (Math.random() - 0.5) * j; trailPos[i * 3 + 1] = -bDir.y * back + (Math.random() - 0.5) * j; trailPos[i * 3 + 2] = -bDir.z * back + (Math.random() - 0.5) * j; }
       trail.geometry.attributes.position.needsUpdate = true;
       warm.position.copy(bolt.position); warm.intensity = 10.5 + Math.sin(tAll * 50) * 1.4; flash.material.opacity = Math.max(0, flash.material.opacity - dt * 3);
       if (k >= 1) {   // impatto sul petto della suora
