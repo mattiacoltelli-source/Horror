@@ -15,7 +15,9 @@ const base=process.env.PROFILE_BASE_URL||'http://127.0.0.1:8251/',out=process.en
   await taps(3);await page.locator('#ckpt').click();await page.locator('#ckpt').click();await taps(4);await absent();await page.waitForTimeout(600);
   // Real touch input, rather than invoking the menu API directly.
   const cdp=await context.newCDPSession(page),rect=await page.locator('#intro h1').boundingBox();
-  for(let i=0;i<7;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:1,x:rect.x+rect.width/2,y:rect.y+rect.height/2}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
+  // Schedule the whole gesture in Chromium. Serial protocol round trips can
+  // exceed the half-second tap gap while software WebGL is busy preparing assets.
+  await cdp.send('Input.synthesizeTapGesture',{x:rect.x+rect.width/2,y:rect.y+rect.height/2,tapCount:7,duration:20,tapGestureInterval:40,gestureSourceType:'touch'});
   await page.locator('#profile-menu').waitFor({state:'visible',timeout:30000});
   const profiles=await page.locator('#profile-menu a').evaluateAll(nodes=>nodes.map(a=>({name:a.textContent,key:a.dataset.profile,url:a.href})));
   assert.deepEqual(profiles.map(p=>p.name),['Alice','Elisa','Gabriele','Laya','Matilde','Rebecca','Steve','Tommy','Yana']);assert.equal(profiles.filter(p=>p.key==='mati').length,0,'Matilde and Mati share one canonical row');
