@@ -1,5 +1,8 @@
 # Horror Visual Director
 
+Latest room comparison: [art consistency review](reviews/room-art-consistency.md)
+— reference environment, evidence IDs, conservative corrections and repeatable checks.
+
 Permanent, local visual inspection tool for **NON GIRARTI**. No public game source,
 gameplay, graphics, quality controller, cache or dependencies are changed.
 

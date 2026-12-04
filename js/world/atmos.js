@@ -38,9 +38,9 @@ export function addAtmosphere(group, o) {
   // macchie e colature sui muri (sotto al soffitto, scendono)
   const stainMat = (side) => new THREE.MeshBasicMaterial({ color: o.stainColor ?? 0x050403, alphaMap: streakTex(), transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   for (let i = 0; i < (o.stains ?? 8); i++) {
-    const side = i % 2 ? 1 : -1, z = o.z0 - 1.5 - r() * (len - 3); if (avoidHit(side, z)) continue;
-    const w = 0.7 + r() * 1.3, hh = Math.min(o.h * 0.75, 1.4 + r() * 2.4), m = new THREE.Mesh(new THREE.PlaneGeometry(w, hh), stainMat(side));
-    m.position.set(side * ((o.xr - o.xl) / 2 - inset) + (o.xl + o.xr) / 2, o.h - hh / 2 - 0.02, z); m.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2; add(m);
+    const side = i % 2 ? 1 : -1, randomZ = o.z0 - 1.5 - r() * (len - 3), source = o.stainSources?.[i], z = source?.z ?? randomZ; if (avoidHit(side, z)) continue;
+    const w = 0.7 + r() * 1.3, randomHeight = Math.min(o.h * 0.75, 1.4 + r() * 2.4), hh = source?.height ?? randomHeight, m = new THREE.Mesh(new THREE.PlaneGeometry(w, hh), stainMat(side));
+    m.position.set(side * ((o.xr - o.xl) / 2 - inset) + (o.xl + o.xr) / 2, (source?.top ?? o.h - .02) - hh / 2, z); m.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2; if (source) m.name = 'umidita-impianto'; add(m);
   }
   // Umidita' sottile: riflesso dielettrico, rugosita' variabile e nessun velo luminoso aggiunto.
   roughT ??= canvasTex(64,64,(g,w,h)=>{const random=rnd0(81);g.fillStyle='#b8b8b8';g.fillRect(0,0,w,h);for(let i=0;i<28;i++){const x=random()*w,y=random()*h,rad=4+random()*15;const gr=g.createRadialGradient(x,y,0,x,y,rad);gr.addColorStop(0,i%2?'rgba(40,40,40,.32)':'rgba(245,245,245,.38)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(x-rad,y-rad,rad*2,rad*2);}});

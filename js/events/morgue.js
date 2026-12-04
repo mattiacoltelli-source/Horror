@@ -12,6 +12,7 @@ import { addExtras, pedestal } from '../world/extra.js';
 import { createWornTableTop } from '../world/worn-steel.js';
 import { addContactShadow } from '../world/contact-shadows.js';
 import { addAtmosphere } from '../world/atmos.js';
+import { sealLampDiffuser } from '../world/lamp-diffuser.js';
 import { createMorgueSeep } from '../world/morgue-seep.js';
 
 export const MORGUE = { z0: -500, w: 9, l: 15, h: 3.0 };
@@ -62,18 +63,7 @@ export function createMorgue({ scene, mats, player, camera, audio, lights, insta
   const lampPos = [[0, 2.8, chairZ]];   // una sola lampada, sopra la sedia: gli angoli restano bui
   M.lampReady = load('assets/models/hlamp.glb').then((o) => {
     if (!o) return;
-    // The mobile loader makes imported glass alpha-transparent. Seal this
-    // diffuser so opaque scenery and late transparent effects are occluded.
-    // Clone only its glass material so other uses of the same model stay intact.
-    o.traverse((mesh) => { if (!mesh.isMesh) return;
-      const opaque = (material) => {
-        if (material.name !== 'hanging_industrial_lamp_glass') return material;
-        const copy = material.clone(); copy.transmission = 0; copy.transparent = false;
-        copy.opacity = 1; copy.depthWrite = copy.depthTest = true; copy.roughness = Math.max(.65, copy.roughness);
-        copy.needsUpdate = true; return copy;
-      };
-      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(opaque) : opaque(mesh.material);
-    });
+    sealLampDiffuser(o);
     for (const [x, , z] of lampPos) { const c = o.clone(true); c.name = 'lampada-obitorio'; c.position.set(x, h, z); M.group.add(c); }
   });
   addAtmosphere(M.group, { xl: -w / 2, xr: w / 2, z0, z1: zFar, h, seed: 11, lamps: lampPos, shaft: 0xcfe8dc, shaftOpacity: 0.09, stains: 6, puddles: 4, wallInset: 0.3, stainColor: 0x070a06 });

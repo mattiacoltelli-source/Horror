@@ -41,7 +41,9 @@ export function createTower({ scene, mats, player, camera, audio, lights, instab
   prop('assets/models/can.glb', 0.12, 2.8, TOWER.z0 - 4, 0.9);
   prop('assets/models/chair.glb', 1.0, 2.2, TOWER.z0 - 10.5, Math.PI, (o) => { T.chair = o; });
   pedestal(T.group, -6.1, TOWER.z0 - 15.5);
-  addAtmosphere(T.group, { xl: -TOWER.w / 2, xr: TOWER.w / 2, z0: TOWER.z0, z1: TOWER.z0 - TOWER.l, h: TOWER.h, seed: 31, lamps: lampPos, shaft: 0xffd9a8, shaftOpacity: 0.075, stains: 10, puddles: 5, stainColor: 0x0c0603 });
+  // Reposition two existing stains below the valve and wall wiring: wear has a
+  // physical source and reaches eye level without filling the combat floor.
+  addAtmosphere(T.group, { xl: -TOWER.w / 2, xr: TOWER.w / 2, z0: TOWER.z0, z1: TOWER.z0 - TOWER.l, h: TOWER.h, seed: 31, lamps: lampPos, shaft: 0xffd9a8, shaftOpacity: 0.075, stains: 10, puddles: 5, stainColor: 0x0c0603, stainSources: { 2: { z: TOWER.z0 - 8, top: 5.45, height: 3.8 }, 3: { z: TOWER.z0 - 4.5, top: 3.05, height: 2.6 } } });
   addExtras(T.group, [['x_clock', 2.3, -6.6, 0, TOWER.z0 - 4.5, Math.PI / 2], ['x_lion', 0.44, 6.3, 1.15, TOWER.z0 - 9, -Math.PI / 2], ['x_bust', 0.52, -6.1, 0.95, TOWER.z0 - 15.5, Math.PI / 2 + 0.4, 1, 0, (g) => { T.bust = g; }]]);
 
   // porta d'uscita con bagliore sotto
