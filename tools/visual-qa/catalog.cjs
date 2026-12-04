@@ -1,0 +1,97 @@
+// Stable shot IDs and world-space poses. Do not change an ID to describe a new pose.
+// Angles in radians: yaw 0 looks down -Z; positive pitch looks up.
+const rooms = [
+  {id:'tunnel',start:'piega',name:'Tunnel iniziale',pos:[.1,1.62,-10],details:[
+    ['arco', [.1,1.62,-4.5],[-1.570796,0]],
+    ['murales-fumo',[.1,1.62,-28.5],[-1.570796,-.25]],
+    ['vetro',[.1,1.62,-22.5],[-1.570796,0]],
+    ['grata',[.3,1.62,-42],[0,-.8]],
+    ['scritta-inizio',[.1,1.62,-11],[1.570796,-.25]],
+    ['porta',[.1,1.62,-46],[0,0]]]},
+  {id:'planet',name:'Pianeta esterno',room:'tunnel',pos:[7,1.62,-4.5],details:[
+    ['lava',[7,1.62,-4.5],[-1.570796,-.35]],
+    ['cielo',[7,1.62,-4.5],[-1.570796,.65]],
+    ['ritorno',[7,1.62,-4.5],[1.570796,0]]]},
+  {id:'hall',name:'Sala della folla',room:'tunnel',pos:[.1,1.62,-52.3],fixture:'crowd',details:[
+    ['folla',[.1,1.62,-52.3],[0,0]],
+    ['murale',[3,1.62,-56.95],[-1.570796,.2]],
+    ['gambe',[.1,1.62,-52.3],[0,-.35]]]},
+  {id:'cellar',start:'cantina',name:'Cantina',pos:[0,1.62,-208],details:[
+    ['specchio',[-1.3,1.62,-210],[1.570796,0]],
+    ['scritta',[0,1.62,-222.3],[-1.570796,.3]],
+    ['tastierino',[2.5,1.62,-220.7],[-1.570796,-.15]],
+    ['cripta',[2.7,1.62,-215.5],[-1.570796,0]],
+    ['altare',[5.1,1.62,-215.5],[-1.570796,-.15]],
+    ['fratture',[2.8,1.62,-215.5],[-1.570796,-.75]],
+    ['angeli',[-1.3,1.62,-205.5],[1.570796,.2]],
+    ['murale-uscita',[0,1.62,-220],[0,.12]],
+    ['nota',[-1.5,1.62,-205],[1.570796,-.4]]]},
+  {id:'shrine',name:'Stanza segreta del film',room:'cellar',fixture:'shrine',pos:[5.6,1.62,-210.8],details:[
+    ['ingresso',[3.1,1.62,-210.8],[-1.570796,0]]]},
+  {id:'ward',start:'reparto',name:'Reparto',pos:[0,1.62,-488],details:[
+    ['letto',[0,1.62,-493.8],[.7,-.25]],
+    ['sedia',[0,1.62,-488.8],[-.35,-.3]],
+    ['ascensore',[0,1.62,-496.75],[-1.570796,0]],
+    ['quadro',[0,1.62,-483.8],[1.570796,0]]]},
+  {id:'morgue',start:'obitorio',name:'Obitorio',pos:[-.8,1.62,-506.6],details:[
+    ['parete',[-.35,1.62,-506.6],[1.570796,.06]],
+    ['lampada',[.2,1.62,-506.4],[0,.55]],
+    ['poltrona',[-1.8,1.62,-506.3],[-.65,-.3]],
+    ['strumenti',[1.7,1.62,-505],[-1.570796,-.3]],
+    ['foto',[1.5,1.62,-503],[-1.570796,0]],
+    ['parete-destra',[1.2,1.62,-508.4],[-1.570796,.2]],
+    ['porte',[0,1.62,-502.4],[0,0]],
+    ['porta-rossa',[-2.2,1.62,-511],[0,0]],
+    ['porta-destra',[2.2,1.62,-511],[0,0]]]},
+  {id:'warehouse',start:'magazzino',name:'Magazzino',pos:[0,1.62,-405],details:[
+    ['ponte',[0,1.62,-407],[0,-.65]],
+    ['fondale',[0,1.62,-422],[0,0]],
+    ['arredi',[-2,1.62,-424],[-1.570796,-.15]],
+    ['murale-corridoio',[-2,1.62,-418.6],[1.570796,.35]],
+    ['murale-demone',[2,1.62,-412.6],[-1.570796,.3]],
+    ['sagoma-bruciata',[3.4,1.62,-419.4],[-1.570796,-.2]],
+    ['scritta',[-2.8,1.62,-424.6],[1.570796,0]],
+    ['incendio',[-2.8,1.62,-424.6],[1.570796,.7]],
+    ['teschio',[2.8,1.62,-424.6],[-1.570796,.4]],
+    ['armi',[0,1.62,-425.3],[0,-.45]],
+    ['cancello',[0,1.62,-427],[0,0]]]},
+  {id:'tower',start:'torre',name:'Torre finale',pos:[0,1.62,-307],details:[
+    ['porta',[0,1.62,-314],[0,0]],
+    ['busti',[-4.3,1.62,-315.5],[1.570796,-.1]],
+    ['scritta',[0,1.62,-307],[3.141593,.37]],
+    ['angelo',[-3,1.62,-314],[0,.45]],
+    ['trono',[2.5,1.62,-314],[0,.4]],
+    ['murale-occhi',[-3,1.62,-306.6],[1.570796,.65]],
+    ['murale-volti',[3,1.62,-306.6],[-1.570796,.65]],
+    ['murale-suora',[3,1.62,-312.6],[-1.570796,.4]],
+    ['orologio',[-4.3,1.62,-304.5],[1.570796,.1]],
+    ['camera',[5.7,1.62,-306.6],[-1.570796,0]],
+    ['volta-dettaglio',[0,1.62,-307],[0,1.05]]]},
+  {id:'bedroom',name:'Camera laterale (interno non percorribile)',fixture:'unreachable-interior',room:'tower',pos:[8.4,1.62,-306.6],details:[]},
+];
+const effects = [
+  ['glass','Sagoma dietro il vetro','tunnel'],
+  ['smoke','Presenza dalla grata','tunnel'],
+  ['planet','Pianeta, lava e ritorno','tunnel'],
+  ['crowd','Folla, avanzamento e foschia','tunnel'],
+  ['mirror','Specchio, vapore e impronta','cellar'],
+  ['mirror-identity','Specchio: ritorni dello sguardo e identità','cellar'],
+  ['crypt','Fratture della cripta','cellar'],
+  ['cellar-shade','Passaggio periferico nella cantina','cellar'],
+  ['portal','Apertura del portale nella cripta','cellar'],
+  ['space','Portale e caduta cosmica','cellar'],
+  ['bend','Deformazione del reparto','ward'],
+  ['melt','Parete che cola, fiamme e braci','morgue'],
+  ['bridge','Ponte e presenza nella nebulosa','warehouse'],
+  ['sister','Apparizione della sorella','warehouse'],
+  ['tv','Televisore e interferenza','warehouse'],
+  ['objects','Arredi che si muovono','tower'],
+  ['bust','Busto che si volta quando non guardi','tower'],
+  ['agnese','Suor Agnese e combattimento','tower'],
+  ['scare','Jumpscare finale','tower'],
+  ['blade','Finale alternativo','tower'],
+  ['dawn','Epilogo e ombra','epilogue'],
+].map(([id,name,room])=>({id,name,room}));
+const panorama = [0,72,144,216,288].map((deg,i)=>({id:`orizzonte-${i}`,yaw:deg*Math.PI/180,pitch:0}));
+panorama.push({id:'soffitto',yaw:0,pitch:1.04},{id:'pavimento',yaw:0,pitch:-1.04});
+module.exports={version:1,rooms,effects,panorama,seed:170390,profile:'base',viewport:{width:360,height:804},artViewport:{width:1024,height:640},detailViewport:{width:540,height:1206}};
