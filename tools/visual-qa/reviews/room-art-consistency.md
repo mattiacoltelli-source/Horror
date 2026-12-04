@@ -99,6 +99,12 @@ verificare resa OLED/LCD, leggibilità delle armi, adattamento dinamico e fluidi
   `check_story_narration.cjs`: preparazione, checkpoint, accessi diretti,
   personalizzazioni e gestione narrativa verificati.
 - `node --test tools/visual-qa/test.cjs`: otto test dello strumento superati.
+- `check_horror_perf_offline.cjs`: service worker reale, cache finale
+  `2f5fabf0b1`, 227 asset, riavvio offline, profilo Yana, movimento ridotto,
+  monitor e ingresso diretto nella torre/checkpoint superati senza errori JS.
+  Una prima esecuzione, durante l'aggiornamento della cache di sviluppo, è stata
+  interrotta dal banner di aggiornamento sopra il pulsante del monitor; la
+  riesecuzione con sorgenti congelati è passata.
 - Confronto aggiuntivo con il costruttore della base pubblica: posizioni dei
   vertici, normali, bounds e pilastri identici in otto configurazioni.
 
