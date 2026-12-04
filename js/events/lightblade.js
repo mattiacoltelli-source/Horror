@@ -29,7 +29,7 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
         vec3 col = mix(vec3(0.08, 0.11, 0.17), vec3(0.32, 0.42, 0.49), pl) * (0.5 + 0.9 * pl) * 0.82 + vec3(0.42, 0.5, 0.53) * fr * 0.55 + vec3(0.66, 0.62, 0.49) * arc * 0.35;
         col *= 0.75 + 0.18 * uK; gl_FragColor = vec4(min(col, vec3(0.95)), 0.9); }` });
   const core = top(new THREE.Mesh(new THREE.SphereGeometry(0.022, 28, 20), coreMat)); hand.add(core);
-  const halo = top(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, fog: false, opacity: 0.4 }))); halo.scale.setScalar(0.15); hand.add(halo);
+  const halo = top(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, fog: false, opacity: 0.25 }))); halo.scale.setScalar(0.15); hand.add(halo);
   // scintille attorno al nucleo
   const NS = 26, sparkPos = new Float32Array(NS * 3), sparkSeed = Array.from({ length: NS }, () => [Math.random() * 6.28, Math.random() * 6.28, 0.07 + Math.random() * 0.1, 0.5 + Math.random() * 1.5]);
   const sparks = top(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(sparkPos, 3)), new THREE.PointsMaterial({ map: glowTex, color: 0xa4b4bf, size: 0.03, transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, fog: false }))); hand.add(sparks);
@@ -61,7 +61,7 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
   const boltMat = coreMat.clone(); boltMat.depthTest = true; boltMat.uniforms = { uT: { value: 0 }, uK: { value: 1.2 } };
   const bolt = new THREE.Group(); bolt.visible = false; group.add(bolt);
   const boltCore = new THREE.Mesh(new THREE.SphereGeometry(0.11, 24, 16), boltMat); boltCore.renderOrder = 12; boltCore.frustumCulled = false; bolt.add(boltCore);
-  const boltHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.85 })); boltHalo.scale.setScalar(1.1); boltHalo.renderOrder = 12; boltHalo.frustumCulled = false; bolt.add(boltHalo);
+  const boltHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.32 })); boltHalo.scale.setScalar(1.1); boltHalo.renderOrder = 12; boltHalo.frustumCulled = false; bolt.add(boltHalo);
   const NT = 22, trailPos = new Float32Array(NT * 3);
   const trail = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(trailPos, 3)), new THREE.PointsMaterial({ map: glowTex, color: 0x9fb1bf, size: 0.3, sizeAttenuation: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.9 })); trail.frustumCulled = false; trail.renderOrder = 11; bolt.add(trail);
   // esplosione: alone + scintille radiali sul punto d'impatto
@@ -175,8 +175,8 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
     if (st === 'wave') {
       const k = Math.min(1, B.t / 1.1), e = 1 - Math.pow(1 - k, 2.4), r = 0.2 + 6.5 * e;
       wave.scale.setScalar(r); waveMat.uniforms.uFade.value = Math.pow(1 - k, 1.3); waveMat.uniforms.uT.value = tAll; ring.scale.setScalar(r); ringMat.opacity = 0.55 * Math.pow(1 - k, 1.2);
-      flash.material.opacity = Math.max(0, flash.material.opacity - dt * 2.4); burst.material.opacity = Math.pow(1 - k, 1.5); burst.scale.setScalar(1.2 + 3.2 * e);
-      bursts.material.opacity = 1 - k; for (let i = 0; i < NB; i++) { bPos[i * 3] += bVel[i].x * dt; bPos[i * 3 + 1] += bVel[i].y * dt - dt * dt * 4; bPos[i * 3 + 2] += bVel[i].z * dt; bVel[i].multiplyScalar(1 - dt * 2); } bursts.geometry.attributes.position.needsUpdate = true;
+      flash.material.opacity = Math.max(0, flash.material.opacity - dt * 2.4); burst.material.opacity = 0.6 * Math.pow(1 - k, 1.5); burst.scale.setScalar(1.2 + 3.2 * e);
+      bursts.material.opacity = 0.7 * (1 - k); for (let i = 0; i < NB; i++) { bPos[i * 3] += bVel[i].x * dt; bPos[i * 3 + 1] += bVel[i].y * dt - dt * dt * 4; bPos[i * 3 + 2] += bVel[i].z * dt; bVel[i].multiplyScalar(1 - dt * 2); } bursts.geometry.attributes.position.needsUpdate = true;
       warm.position.set(waveO.x, 1.6, waveO.z + 0.8); warm.intensity = 11 * (1 - k) + 1;
       if (B.t >= 1.1) { wave.visible = ring.visible = burst.visible = bursts.visible = false; B.state = 'after'; B.t = 0; }
     }
@@ -192,7 +192,7 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
     if (st === 'after') { flash.material.opacity = Math.max(0, flash.material.opacity - dt * 2); charge = Math.max(0, charge - dt * 1.5); B.lightUp(0.6);
       if (dis === -2) { B.state = 'end'; B.t = 0; } }
     if (st === 'end') {
-      const k = Math.min(1, B.t / 1.6); hand.visible = false; charge = Math.max(0, charge - dt); halo.material.opacity = 0.4 * (1 - k); B.lightUp(1 - k);
+      const k = Math.min(1, B.t / 1.6); hand.visible = false; charge = Math.max(0, charge - dt); halo.material.opacity = 0.25 * (1 - k); B.lightUp(1 - k);
       if (B.t > 0.5 && !B.said) { B.said = true; }
       if (B.t >= 3.2) B.finish();
     }
