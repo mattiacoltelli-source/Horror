@@ -35,6 +35,7 @@ export const COSMIC_DIALOGUE = {
   portal: ['Non dovresti riuscire a vedere questo.'],
   fracture: ['Non cercare di capire.', 'La tua mente non è fatta per questo.'],
   bridge: ['Adesso capisci perché non potevo lasciarti uscire?'],
+  sister: ['Non guardare là sotto.'],
   agnese: ['Hai sempre pensato che ti tenessi prigionier' + o + '.', 'Non hai mai pensato che tenessi fuori qualcos’altro?'],
 };
 export const ENDINGS = {
