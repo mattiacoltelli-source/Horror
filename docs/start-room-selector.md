@@ -1,12 +1,16 @@
 # Ambiente iniziale e versioni allineate
 
 Il menu iniziale mostra sempre il selettore «ambiente: … ▾», anche quando non
-esiste alcun checkpoint. Le otto scelte su questo branch sono tunnel (inizio), sala della
+esiste alcun checkpoint. Nella generica le otto scelte disponibili sono tunnel (inizio), sala della
 folla, cantina e cripta, reparto, obitorio, magazzino, torre e cappella impossibile.
-La cappella è una deviazione del reparto in preparazione: vedere
-[stato del prototipo](impossible-chapel-prototype.md). Dopo la scelta
+La cappella è una deviazione esplorabile del reparto: vedere
+[percorso e dettagli](impossible-chapel-prototype.md). Dopo la scelta
 si usa il pulsante ENTRA NEL GIOCO. La sala della folla parte dal tratto prima
 del portone, conservando la regia originale della sua apertura.
+
+Le versioni personalizzate mantengono le sette scelte precedenti, senza cappella
+impossibile. L'ingresso della nuova deviazione e i suoi asset 3D sono preparati
+soltanto nella generica (`?base=1`).
 
 Le voci con un checkpoint sono contrassegnate «salvato» e conservano scelte,
 arma e note già raccolte. Le altre permettono l'accesso diretto senza dover
@@ -21,7 +25,7 @@ dell'ingresso la scelta viene bloccata, evitando cambi a caricamento avviato.
 
 Lo stesso HTML, CSS e JavaScript serve tutte le versioni. Yana conserva foto,
 genere e sussurri del proprio profilo; ambienti, effetti, storia condivisa e
-menu sono gli stessi della standard e delle altre personalizzazioni. Anche
+menu restano condivisi, con la sola cappella impossibile riservata alla generica. Anche
 gli occhi nella presenza del tombino sono attenuati del 15% tramite il
 materiale condiviso, senza modificare il fumo o la dispersione.
 
@@ -33,8 +37,9 @@ fase separata, seguita dallo stesso menu del gioco.
 
 File: `index.html`, sezione del selettore in `css/style.css`, collegamenti in
 `js/main.js` e materiale degli occhi in `js/events/drain-presence.js`.
-Nessun nuovo asset, ambiente, dipendenza o effetto pesante. La cache PWA della
-shell cambia; quella degli asset pesanti resta valida.
+Il selettore riusa l'interfaccia esistente. La cappella aggiunge quattro texture
+ottimizzate e viene preparata insieme al reparto; shell e lista asset della
+PWA comprendono il nuovo ambiente. Nessuna nuova dipendenza.
 
 Test: `tools/check_start_rooms.cjs` esegue il codice vero del menu senza
 checkpoint e con snapshot, per più profili; `check_narrative_state.cjs`

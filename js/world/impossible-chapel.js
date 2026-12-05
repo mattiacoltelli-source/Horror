@@ -9,6 +9,12 @@ export const CHAPEL = { z0:-800, width:44, length:72, columnHeight:96, altar:[-1
 export function createChapelView({mats,reduced=false,lowQuality=false}) {
   const group=new THREE.Group();group.name='cappella-impossibile';group.visible=false;
   const batches={stone:[],floor:[],metal:[],wax:[],cloth:[]},columns=[];
+  const artLayout=[
+    ['relief',26,26*720/1456,0,23,-867.7,0,false],
+    ['altar',13.7,13.7*720/1456,0,3.7,-854.43,0,false],
+    ['sigil',16,16,0,.012,-839,0,true],
+  ];
+  for(const side of[-1,1])for(const z of[-823,-849])artLayout.push(['niche',8,8*1264/848,side*21.97,18,z,-side*Math.PI/2,false]);
   let seed=1717;const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   const add=(kind,g,x,y,z,shade=1,ry=0)=>{
     g.rotateY(ry);g.translate(x,y,z);const p=g.attributes.position,c=[];
@@ -34,8 +40,8 @@ export function createChapelView({mats,reduced=false,lowQuality=false}) {
     const x=-19.25+ix*5.5,z=-802.25-iz*4.5;
     box('floor',x,-.045,z,5.42,.09,4.42,.63+random()*.15);
   }
-  box('stone',-22.6,20,-836,1.2,40,72,.62);box('stone',22.6,20,-836,1.2,40,72,.62);
-  box('stone',0,24,-872.6,45,48,1.2,.56);
+  box('stone',-22.6,20,-836,1.2,40,72,.45);box('stone',22.6,20,-836,1.2,40,72,.45);
+  box('stone',0,24,-872.6,45,48,1.2,.40);
   // A normal hospital doorway in a monumental entrance wall is the scale anchor.
   box('stone',-11.78,20,-799.4,22.44,40,1.2,.52);box('stone',11.78,20,-799.4,22.44,40,1.2,.52);
   box('stone',0,21.1,-799.4,1.12,37.8,1.2,.52);
@@ -48,15 +54,16 @@ export function createChapelView({mats,reduced=false,lowQuality=false}) {
   }
   // The actual altar table is eight metres high, not only its backdrop.
   box('stone',0,.22,-859,24,.44,12,.73);
-  box('stone',0,3.7,-859,21,6.8,9,.72);box('stone',0,7.85,-859,23.5,1.5,11,.83);
+  box('stone',0,3.7,-859,21,6.8,9,.50);box('stone',0,7.85,-859,23.5,1.5,11,.83);
   for(const x of[-10.6,10.6])box('stone',x,4,-853.98,1.15,7.2,.36,.83);
   box('stone',0,10.0,-869,28,1.0,2,.61);
   for(const x of[-13.5,13.5])box('stone',x,18,-869,1.8,34,2.5,.70);
   box('stone',0,34.6,-869,29,1.6,3,.70);
   // Heavy, static drapery: no cloth simulation and no per-frame vertices.
-  const cloth=new THREE.PlaneGeometry(5.2,23,20,20),cp=cloth.attributes.position;
+  const cloth=new THREE.PlaneGeometry(2.8,23,20,20),cp=cloth.attributes.position;
   for(let i=0;i<cp.count;i++){const x=cp.getX(i),y=cp.getY(i),fall=(11.5-y)/23;cp.setXYZ(i,x,y-Math.pow(fall,6)*(.35+.4*Math.sin(x*5+.6)),.27*Math.sin(x*5.1)+.08*Math.sin(x*10.4+fall));}
-  cloth.computeVertexNormals();add('cloth',cloth,0,22,-867.35,.8);
+  // Keep the central carved face unobstructed; a single hanging strip is off-axis.
+  cloth.computeVertexNormals();add('cloth',cloth,11.3,22,-867.35,.8);
   const door=new THREE.Group();door.name='porta-umana-cappella';group.add(door);
   box('metal',0,1.04,-800.04,1.04,2.08,.12,.55);
   for(const x of[-.58,.58])box('metal',x,1.08,-800.14,.11,2.2,.13,.8);
@@ -72,6 +79,18 @@ export function createChapelView({mats,reduced=false,lowQuality=false}) {
   }
   // A few uneven chips, beyond the centre of the walking path.
   for(let i=0;i<26;i++){const x=(i%2?1:-1)*(15+random()*5.6),z=-804-random()*64;const g=new THREE.IcosahedronGeometry(.2+random()*.38,0);g.scale(1,.24,1.2);add('stone',g,x,.025,z,.42+random()*.2,random()*6.28);}
+  // Shallow stone reveals anchor the authored reliefs to the architecture.
+  // Both mouldings join the existing static stone batch: no extra draw or light.
+  for(const[name,w,h,x,y,z,ry,floor]of artLayout){
+    if(floor||!CHAPEL_ART[name])continue;
+    const rim=Math.min(.32,w*.022);
+    for(const[inset,t,depth,shade]of[[0,rim,.14,.36],[rim*.7,rim*.35,.23,.65]]){
+      const local=(lx,ly,bw,bh)=>{const g=new THREE.BoxGeometry(bw,bh,depth);g.translate(lx,ly,depth/2);add('stone',g,x,y,z,shade,ry);};
+      const ww=w-inset*2,hh=h-inset*2;
+      local(-ww/2+t/2,0,t,hh);local(ww/2-t/2,0,t,hh);
+      local(0,-hh/2+t/2,ww,t);local(0,hh/2-t/2,ww,t);
+    }
+  }
   const surface=(source,color)=>new THREE.MeshLambertMaterial({map:source.map,color,vertexColors:true});
   const materials={stone:surface(mats.stone,0xc2bdb8),floor:surface(mats.floorB,0x9d9389),metal:surface(mats.rust,0x51433a),wax:new THREE.MeshLambertMaterial({color:0xc2b295,vertexColors:true}),cloth:new THREE.MeshLambertMaterial({color:0x582128,vertexColors:true,side:THREE.DoubleSide})};
   for(const[k,pieces]of Object.entries(batches)){const geo=mergeGeometries(pieces);for(const g of pieces)g.dispose();geo.computeBoundingSphere();const mesh=new THREE.Mesh(geo,materials[k]);mesh.name='cappella-'+k;group.add(mesh);}
@@ -90,14 +109,13 @@ export function createChapelView({mats,reduced=false,lowQuality=false}) {
     const url=CHAPEL_ART[name];if(!url){if(!artStatus.missing.includes(name))artStatus.missing.push(name);return;}
     let mat=artMaterials.get(name);
     if(!mat){
-      let done;const job=new Promise(resolve=>done=resolve),tex=loader.load(url,()=>{artStatus.loaded++;done();},undefined,()=>{artStatus.errors.push(name);done();});tex.colorSpace=floor?THREE.NoColorSpace:THREE.SRGBColorSpace;tex.anisotropy=lowQuality?1:2;
-      mat=floor?new THREE.MeshBasicMaterial({map:tex,color:0x461912,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}):new THREE.MeshLambertMaterial({map:tex,color:0x9b9792});
+      let done;const job=new Promise(resolve=>done=resolve),tex=loader.load(url,()=>{artStatus.loaded++;done();},undefined,()=>{artStatus.errors.push(name);const failed=artMaterials.get(name);if(failed)failed.visible=false;done();});tex.colorSpace=floor?THREE.NoColorSpace:THREE.SRGBColorSpace;tex.anisotropy=lowQuality?1:2;
+      mat=floor?new THREE.MeshBasicMaterial({map:tex,color:0x461912,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}):new THREE.MeshLambertMaterial({map:tex,color:0xffffff});
       artMaterials.set(name,mat);jobs.push(job);
     }
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);mesh.position.set(x,y,z);mesh.rotation.set(floor?-Math.PI/2:0,ry,0);mesh.name='cappella-arte-'+name;group.add(mesh);
   };
-  panel('relief',26,13,0,23,-867.7);panel('altar',18,6,0,3.9,-854.43);panel('sigil',16,16,0,.012,-839,0,true);
-  for(const side of[-1,1])for(const z of[-823,-849])panel('niche',8,12,side*21.97,18,z,-side*Math.PI/2);
+  for(const placement of artLayout)panel(...placement);
   const result={group,ready:Promise.all(jobs),artStatus,columns,bounds:[-21.6,21.6,-871.6,-801],altar:CHAPEL.altar,prepared:false,
     update(dt,time,camera){
       if(!group.visible)return;skyGroup.position.copy(camera.position);

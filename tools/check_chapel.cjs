@@ -11,6 +11,17 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
  const mats=Object.fromEntries(['stone','floorB','rust'].map(n=>[n,{map:new THREE.Texture()}])),view=world.namespace.createChapelView({mats});await view.ready;
  let triangles=0,draws=0;view.group.traverse(o=>{if(o.isMesh){draws++;triangles+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);for(const attr of Object.values(o.geometry.attributes))assert.ok([...attr.array].every(Number.isFinite),'finite '+o.name);}});
  assert.ok(triangles<25000,'bounded triangle count: '+triangles);assert.ok(draws<=8);assert.equal(view.columns.length,10);assert.equal(view.artStatus.missing.length,4,'missing files are explicit, not replacement artwork/404s');assert.equal(view.artStatus.loaded,0);
+ // Exercise the real supplied catalog too; image decoding is mocked only in this
+ // CPU test. Browser/offline checks below load the actual WebP pixels.
+ const catalog=new vm.SourceTextModule(fs.readFileSync(path.join(root,'js/world/chapel-art.js'),'utf8'),{context});await catalog.link(()=>{throw Error('unexpected art import');});await catalog.evaluate();
+ const artView=async fail=>{
+  const urls=[],loaderThree=synthetic({...THREE,TextureLoader:class{load(url,load,progress,error){urls.push(url);assert.ok(fs.existsSync(path.join(root,url)));Promise.resolve().then(()=>fail&&url.includes('niche')?error():load());return new THREE.Texture();}}});
+  const module=new vm.SourceTextModule(fs.readFileSync(path.join(root,'js/world/impossible-chapel.js'),'utf8'),{context});await module.link(name=>name==='three'?loaderThree:name.includes('BufferGeometryUtils')?utils:name.includes('shared-space')?sky:name.includes('cosmic-stars')?stars:catalog);await module.evaluate();
+  const result=module.namespace.createChapelView({mats});await result.ready;return{...result,urls};
+ };
+ const art=await artView(false),niches=[];let artTriangles=0,artMeshes=0;art.group.traverse(o=>{if(o.isMesh){artMeshes++;artTriangles+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);}if(o.name==='cappella-arte-niche')niches.push(o);});
+ assert.equal(art.artStatus.loaded,4);assert.equal(art.artStatus.errors.length,0);assert.equal(art.artStatus.missing.length,0);assert.equal(art.urls.length,4);assert.equal(niches.length,4);assert.ok(niches.every(n=>n.material===niches[0].material&&n.material.map===niches[0].material.map),'niches share one material/texture');assert.ok(artTriangles<12000);assert.equal(artMeshes,14);
+ const failed=await artView(true);assert.equal(failed.artStatus.loaded,3);assert.equal(failed.artStatus.errors[0],'niche');failed.group.traverse(o=>{if(o.name==='cappella-arte-niche')assert.equal(o.material.visible,false,'failed image cannot become a white panel');});
  const old={x:0,z:-852.5},blocked=view.move(0,-853.2,old);assert.equal(blocked[1],old.z,'altar platform is solid');assert.equal(view.move(13,-855,{x:13,z:-852.5})[1],-855,'side aisle remains open');assert.equal(view.move(0,-900,{x:0,z:-870})[1],view.bounds[2]);
  const c=view.columns[0];assert.equal(view.move(c[0],c[1],{x:c[0]+3,z:c[1]})[0],c[0]+3,'column has collision');
  const event=new vm.SourceTextModule(fs.readFileSync(path.join(root,'js/events/chapel.js'),'utf8'),{context});await event.link(n=>n==='three'?three:world);await event.evaluate();
@@ -29,5 +40,5 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
  // A debug/direct room switch owns the destination: cancellation may not
  // resurrect the old ward or restore its caption/lights over the new room.
  parent.visible=false;other.visible=true;busy=true;C.update(.02,0);assert.equal(C.occupied,false);assert.equal(parent.visible,false);assert.equal(other.visible,true);assert.equal(C.group.visible,false);assert.equal(player.constrainMove,move);
- console.log(JSON.stringify({result:'PASS',triangles,draws,columns:view.columns.length,missingArtwork:[...view.artStatus.missing],checks:['finite geometry','altar/column/room collisions','warmup deduplication','entry/return','pause','parent visibility/pose/FOV/fog/lamps/caption restoration','one owned sound','debounce','stale action rejection','external transition cancellation']}));
+ console.log(JSON.stringify({result:'PASS',triangles,draws,artTriangles,artMeshes,artLoaded:art.artStatus.loaded,columns:view.columns.length,checks:['finite geometry','four actual files / one texture per art key','shared niche texture','bounded framed artwork geometry','failed art fallback','altar/column/room collisions','warmup deduplication','entry/return','pause','parent visibility/pose/FOV/fog/lamps/caption restoration','one owned sound','debounce','stale action rejection','external transition cancellation']}));
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -21,7 +21,7 @@ const desat = (mat, k = 0.8) => { mat.onBeforeCompile = (sh) => { sh.fragmentSha
 export function createWard({ scene, mats, player, camera, audio, lights, instab, say, getMorgue, getCellar, story, renderer, prepare, gaze, actBtn, fade, subtitle, stopVoices }) {
   const R = { group: new THREE.Group(), state: 'idle', t: 0 };
   R.group.visible = false; scene.add(R.group);
-  if(actBtn)R.chapel=createImpossibleChapel({scene,mats,player,camera,audio,lights,story,prepare,actBtn,fade,subtitle,stopVoices,getCellar,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
+  if(actBtn&&!PKEY)R.chapel=createImpossibleChapel({scene,mats,player,camera,audio,lights,story,prepare,actBtn,fade,subtitle,stopVoices,getCellar,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
   const { z0, w, l, h } = WARD, zFar = z0 - l, hw = w / 2;
   const elevator = { side: 1, z: z0 - 16.75, w: 2.15, h: 2.25 };
   let atlas = null;
@@ -95,8 +95,8 @@ export function createWard({ scene, mats, player, camera, audio, lights, instab,
     const hole = (x, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 2.05), new THREE.MeshBasicMaterial({ color: 0x000000, fog: false })); m.position.set(x, 1.02, z); m.rotation.y = ry; R.group.add(m); };
     // The closed service door must sit in front of the tiled wall's inner
     // face (-1.75 m), rather than being completely buried behind that module.
-    hole(-hw + 0.29, z0 - 7.5, Math.PI / 2); hole(hw - 0.12, z0 - 13, -Math.PI / 2);
-    await place('door_1', -hw + 0.30, 0, z0 - 7.0, Math.PI / 2, { dark: 0.6 });
+    hole(-hw + (R.chapel?0.29:0.12), z0 - 7.5, Math.PI / 2); hole(hw - 0.12, z0 - 13, -Math.PI / 2);
+    await place('door_1', -hw + (R.chapel?0.30:0.13), 0, z0 - 7.0, Math.PI / 2, { dark: 0.6 });
     const open = await place('door_1', hw - 0.13, 0, z0 - 12.5, -Math.PI / 2 + 1.1, { dark: 0.6 });
     // (nessun cartello EXIT: restava visibile e luminoso anche dall'obitorio)
     { const lp = await get('../wlamp'); if (lp) for (const [x, , z] of lampPos) { const o = lp.clone(true), b = new THREE.Box3().setFromObject(o), g = new THREE.Group(); const sc = 0.5 / Math.max(b.max.x - b.min.x, b.max.y - b.min.y); o.scale.setScalar(sc); o.rotation.x = Math.PI / 2; o.updateMatrixWorld(true); b.setFromObject(o); const c = b.getCenter(new THREE.Vector3()); o.position.set(-c.x, -b.max.y, -c.z); g.add(o); g.position.set(x, h - 0.02, z); R.group.add(g); } }

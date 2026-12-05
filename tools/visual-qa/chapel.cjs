@@ -5,8 +5,9 @@ const {serve,launch,Session}=require('./browser.cjs'),catalog=require('./catalog
 (async()=>{
  const args=process.argv.slice(2),arg=(k,d)=>args.includes(k)?args[args.indexOf(k)+1]:d;
  const root=path.resolve(arg('--root',path.join(__dirname,'../..'))),out=path.resolve(arg('--out',path.join(__dirname,'output','chapel-'+Date.now())));
+ if(arg('--profile','base')!=='base')throw Error('La cappella impossibile è riservata alla versione generica: usa --profile base.');
  if(fs.existsSync(path.join(out,'manifest.json')))throw Error('Acquisition exists');for(const d of['frames','videos'])fs.mkdirSync(path.join(out,d),{recursive:true});
- const manifest={schemaVersion:1,tool:'Horror Visual Director',catalogVersion:catalog.version,created:new Date().toISOString(),commit:cp.execFileSync('git',['-C',root,'rev-parse','HEAD'],{encoding:'utf8'}).trim(),dirty:!!cp.execFileSync('git',['-C',root,'status','--porcelain'],{encoding:'utf8'}).trim(),seed:catalog.seed,frames:[],videos:[],errors:[],tours:[],limitations:['Prototype: the four user artwork files are not available in the workspace; no replacement artwork is invented.','Inspection poses in actual game lights. Desktop software WebGL, not Android FPS.'],observedByHumanOrAgent:false};
+ const manifest={schemaVersion:1,tool:'Horror Visual Director',catalogVersion:catalog.version,created:new Date().toISOString(),commit:cp.execFileSync('git',['-C',root,'rev-parse','HEAD'],{encoding:'utf8'}).trim(),dirty:!!cp.execFileSync('git',['-C',root,'status','--porcelain'],{encoding:'utf8'}).trim(),seed:catalog.seed,frames:[],videos:[],errors:[],tours:[],limitations:['Inspection poses in actual game lights. Desktop software WebGL, not Android FPS.','Static 2.5D reliefs: authored shading is part of the original images.'],observedByHumanOrAgent:false};
  const server=await serve(root),browser=await launch(),s=new Session(browser,server.base,out,manifest,{maxFrames:30,profile:arg('--profile','base'),reduced:args.includes('--reduced'),inspectionQuality:arg('--quality','high')});
  try{
   await s.open('cinematic','reparto');await s.pose([-.6,1.62,-487.5],Math.PI/2,0);
@@ -18,6 +19,9 @@ const {serve,launch,Session}=require('./browser.cjs'),catalog=require('./catalog
    ['entrance',[.1,1.62,-803],0,.12],['sky',[.1,1.62,-803],0,.92],
    ['left-columns',[.1,1.62,-814],Math.PI/2,.55],['altar',[0,1.62,-831],0,.22],
    ['altar-close',[0,1.62,-852.3],0,.63],['behind-altar',[14,1.62,-866],.7,.3],
+   ['relief',[0,1.62,-831],0,.55],['altar-hands',[0,1.62,-847],0,.23],
+   ['left-niche',[-5,1.62,-817],1.23,.74],['right-niche',[5,1.62,-843],-1.23,.74],
+   ['sigil',[.1,1.62,-828],0,-.48],
    ['human-door',[.1,1.62,-804],Math.PI,.10],
   ]){await s.pose(p,yaw,pitch);await s.advance(.05);await s.shot('chapel-'+id,'chapel-room',id,{event:'chapel',eventTime:s.simTime});}
   await s.advance(3);

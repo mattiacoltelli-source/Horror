@@ -6,15 +6,15 @@ const {serve,launch}=require('./visual-qa/browser.cjs');
  try{
   const context=await browser.newContext({viewport:{width:360,height:800},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block',reducedMotion:'reduce'});
   await context.addInitScript(()=>localStorage.setItem('ng_quality','low'));
-  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
+  const page=await context.newPage(),chapelRequests=[];page.on('request',r=>{if(r.url().includes('/assets/tex/chapel/'))chapelRequests.push(r.url());});page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+new URL(r.url()).pathname);});
-  await page.goto(server.base+'?debug=1&per=laya&start=cappella&perf=1',{waitUntil:'networkidle',timeout:180000});
+  await page.goto(server.base+'?debug=1&base=1&start=cappella&perf=1',{waitUntil:'networkidle',timeout:180000});
   await page.waitForFunction(()=>window.__g&&window.__horrorPerf,null,{timeout:180000});
   assert.ok((await page.locator('#ckpt').textContent()).includes('cappella'));
   await page.locator('#enter').click({timeout:300000});
   await page.waitForFunction(()=>__g.chapel?.state==='inside',null,{timeout:180000});
-  const entry=await page.evaluate(async()=>{__g.hold=true;const p=await import('/js/personal.js');return{room:__g.story.current(),state:__g.chapel.state,name:p.P.name,quality:globalThis.__quality,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,checkpoint:JSON.parse(localStorage.getItem('ng_ckpt')).room,missing:__g.chapel.artStatus.missing};});
-  assert.equal(entry.room,'ward');assert.equal(entry.name,'Laya');assert.equal(entry.quality,'low');assert.equal(entry.reduced,true);assert.equal(entry.checkpoint,'ward');assert.equal(entry.missing.length,4);
+  const entry=await page.evaluate(async()=>{__g.hold=true;const p=await import('/js/personal.js');return{room:__g.story.current(),state:__g.chapel.state,name:p.P?.name??null,quality:globalThis.__quality,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,checkpoint:JSON.parse(localStorage.getItem('ng_ckpt')).room,art:__g.chapel.artStatus};});
+  assert.equal(entry.room,'ward');assert.equal(entry.name,null);assert.equal(entry.quality,'low');assert.equal(entry.reduced,true);assert.equal(entry.checkpoint,'ward');assert.equal(entry.art.loaded,4);assert.equal(entry.art.missing.length,0);assert.equal(entry.art.errors.length,0);
   // Use real visibility/pause listeners, rather than calling a pause helper.
   await page.evaluate(()=>{__g.hold=false;Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));});
   await page.waitForFunction(()=>!document.getElementById('pause').classList.contains('hidden'));
@@ -22,7 +22,7 @@ const {serve,launch}=require('./visual-qa/browser.cjs');
   await page.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));});
   await page.locator('#resume').click();await page.waitForFunction(clock=>__g.chapel.time>clock,clock);await page.evaluate(()=>__g.hold=true);
   // Return using the actual touch action; movement is staged only to avoid
-  // spending a minute walking across an otherwise empty prototype.
+  // spending a minute walking across the entire chapel.
   await page.evaluate(()=>{const g=__g;g.player.pos.set(0,1.62,-801.45);g.player.yaw=Math.PI;g.player.pitch=0;g.player.update(0,0);g.chapel.update(1/60,0);});
   await page.locator('#act').click();await page.evaluate(()=>{let n=0;while(__g.chapel.occupied&&n++<100)__g.sim(1/60,1/60);});
   assert.equal(await page.evaluate(()=>__g.chapel.occupied),false);assert.equal(await page.evaluate(()=>__g.ward.group.visible),true);
@@ -33,10 +33,16 @@ const {serve,launch}=require('./visual-qa/browser.cjs');
   const perf=await page.evaluate(async()=>{const {readContext,eventNames,ROOMS}=await import('/js/perf/catalog.js'),g=__g,out={};readContext({story:g.story,ward:g.ward,morgue:g.morgue,cellar:g.cellar,wh:g.wh,tower:g.tower,player:g.player},out);return{room:ROOMS[out.room],events:eventNames(out.mask)};});
   assert.equal(perf.room,'chapel');assert.ok(perf.events.includes('chapel'));assert.ok(!perf.events.includes('bend'));
   // Reload preserves the normal ward checkpoint; chapel is optional, not an ending.
-  await page.goto(server.base+'?debug=1&per=laya',{waitUntil:'networkidle',timeout:180000});await page.waitForFunction(()=>window.__g&&!document.getElementById('ckpt').disabled,null,{timeout:180000});
+  await page.goto(server.base+'?debug=1&base=1',{waitUntil:'networkidle',timeout:180000});await page.waitForFunction(()=>window.__g&&!document.getElementById('ckpt').disabled,null,{timeout:180000});
   assert.ok((await page.locator('#cmenu [data-room="ward"]').textContent()).includes('salvato'));assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('ng_ckpt')).room),'ward');assert.equal(await page.evaluate(()=>window.__horrorPerf===undefined),true);
+  // A personalized URL cannot opt into the generic-only chapter. It retains
+  // the original menu and starts normally, without loading the four art files.
+  chapelRequests.length=0;
+  await page.goto(server.base+'?debug=1&per=laya&start=cappella',{waitUntil:'networkidle',timeout:180000});await page.waitForFunction(()=>window.__g,null,{timeout:180000});
+  assert.equal(await page.locator('#cmenu [data-room="chapel"]').count(),0);await page.locator('#enter').click({timeout:300000});await page.waitForFunction(()=>document.getElementById('intro').classList.contains('hidden'),null,{timeout:180000});
+  assert.equal(await page.evaluate(()=>__g.chapel===undefined),true);assert.equal(await page.evaluate(()=>__g.story.current()),'tunnel');assert.deepEqual(chapelRequests,[]);
   assert.deepEqual(errors,[]);
-  const result={result:'PASS',entry,perf,checks:['URL direct entry','360 px','Laya profile','low quality / reduced motion','visibility pause / resume','touch return','keyboard door entry','event monitor context','ward checkpoint reload','monitor opt-in preserved'],errors,environment:'Desktop Chromium + SwiftShader; no Android performance claim'};
+  const result={result:'PASS',entry,perf,checks:['URL direct entry','360 px','generic profile','low quality / reduced motion','visibility pause / resume','touch return','keyboard door entry','event monitor context','ward checkpoint reload','monitor opt-in preserved','personalized chapter URL rejected / no artwork requests'],errors,environment:'Desktop Chromium + SwiftShader; no Android performance claim'};
   fs.writeFileSync('/tmp/horror-chapel-browser.json',JSON.stringify(result,null,2));console.log(JSON.stringify(result));await context.close();
  }finally{await browser.close();await server.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

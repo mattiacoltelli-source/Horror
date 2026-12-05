@@ -178,7 +178,7 @@ let restoreCk = false, restoreRoom = null, startOverride;
     const rooms = loadRooms(); if (last?.room && !rooms[last.room]) rooms[last.room] = last;
     const options = [{ room: null, label: 'tunnel (inizio)', start: null }, { room: 'hall', label: 'sala della folla', start: 'porta' },
       ...CK_ORDER.map(room => ({ room, label: room === 'cellar' ? 'cantina e cripta' : CK_ST[room], start: CK_ST[room] })),
-      {room:'chapel',label:'cappella impossibile',start:'cappella'}];
+      ...(!PKEY?[{room:'chapel',label:'cappella impossibile',start:'cappella'}]:[])];
     const initial = options.find(option => option.start === q.get('start')) || options[0];
     const setOpen = (v) => {
       menu.classList.toggle('hidden', !v); b.setAttribute('aria-expanded', String(v));
@@ -236,7 +236,8 @@ function showHowto() {
 async function enter() {
   whisperLine.prepare();
   if (entering || started) return; entering = true;
-  const requestedStart = startOverride === undefined ? q.get('start') : startOverride;
+  const desiredStart = startOverride === undefined ? q.get('start') : startOverride;
+  const requestedStart = PKEY&&desiredStart==='cappella'?null:desiredStart;
   $('ckpt').disabled = true;
   scare ??= createScare({ scene, camera, player, audio, lights, instab, finish: (m, f) => (dawn ? dawn.start(m) : finish(m, f)) });
   hall ??= createHall({ scene, mats, lights });
