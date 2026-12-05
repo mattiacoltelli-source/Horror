@@ -198,9 +198,10 @@ Ambiente riservato alla versione generica; questa acquisizione usa `base=1`.
 node tools/visual-qa/chapel.cjs --out tools/visual-qa/output/chapel-review
 ```
 
-Acquisizione mirata di quattordici pose del vero controller della deviazione:
+Acquisizione mirata di diciannove pose del vero controller della deviazione:
 porta del reparto, ingresso, cielo, colonne, altare, dettagli delle impronte,
-bassorilievo, nicchie, sigillo, retro, porta umana e ritorno.
+bassorilievo, nicchie, sigillo, retro, porta umana e ritorno, oltre a tre viste
+verso il cielo e due dettagli della pietra per confrontare le colonne.
 Controlla anche la sospensione/ripresa dello stato del reparto. Non sostituisce
 il tour completo né una prova FPS Android. I quattro artwork originali Gemini
 sono caricati come texture locali ottimizzate, con cornici statiche in rilievo.

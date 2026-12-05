@@ -20,7 +20,13 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
   const result=module.namespace.createChapelView({mats});await result.ready;return{...result,urls};
  };
  const art=await artView(false),niches=[];let artTriangles=0,artMeshes=0;art.group.traverse(o=>{if(o.isMesh){artMeshes++;artTriangles+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);}if(o.name==='cappella-arte-niche')niches.push(o);});
- assert.equal(art.artStatus.loaded,4);assert.equal(art.artStatus.errors.length,0);assert.equal(art.artStatus.missing.length,0);assert.equal(art.urls.length,4);assert.equal(niches.length,4);assert.ok(niches.every(n=>n.material===niches[0].material&&n.material.map===niches[0].material.map),'niches share one material/texture');assert.ok(artTriangles<12000);assert.equal(artMeshes,14);
+ assert.equal(art.artStatus.loaded,4);assert.equal(art.artStatus.errors.length,0);assert.equal(art.artStatus.missing.length,0);assert.equal(art.urls.length,4);assert.equal(niches.length,4);assert.ok(niches.every(n=>n.material===niches[0].material&&n.material.map===niches[0].material.map),'niches share one material/texture');assert.ok(artTriangles<12000);assert.equal(artMeshes,15);
+ const spire=art.group.getObjectByName('cappella-spire'),p=spire.geometry.attributes.position,rgba=spire.geometry.attributes.color;
+ assert.equal(rgba.itemSize,4);assert.equal(spire.material.map,mats.stone.map,'upper stone reuses the loaded texture');assert.equal(spire.material.transparent,true);assert.equal(spire.material.depthWrite,false);
+ assert.ok(art.group.userData.columns.height>400);assert.ok(art.group.userData.columns.fadeEnd<205,'stone disappears before the existing sky/far clipping boundary');
+ let opaqueJoin=false,invisibleEnd=false;
+ for(let i=0;i<p.count;i++){const y=p.getY(i),a=rgba.getW(i);assert.ok(a>=0&&a<=1);if(y===74){assert.equal(a,1);opaqueJoin=true;}if(y>191){assert.equal(a,0);invisibleEnd=true;}}
+ assert.ok(opaqueJoin&&invisibleEnd);for(let i=0;i<p.count;i+=3)assert.ok(Math.max(p.getY(i),p.getY(i+1),p.getY(i+2))-Math.min(p.getY(i),p.getY(i+1),p.getY(i+2))>.01,'no horizontal cap can appear against the sky');
  const failed=await artView(true);assert.equal(failed.artStatus.loaded,3);assert.equal(failed.artStatus.errors[0],'niche');failed.group.traverse(o=>{if(o.name==='cappella-arte-niche')assert.equal(o.material.visible,false,'failed image cannot become a white panel');});
  const old={x:0,z:-852.5},blocked=view.move(0,-853.2,old);assert.equal(blocked[1],old.z,'altar platform is solid');assert.equal(view.move(13,-855,{x:13,z:-852.5})[1],-855,'side aisle remains open');assert.equal(view.move(0,-900,{x:0,z:-870})[1],view.bounds[2]);
  const c=view.columns[0];assert.equal(view.move(c[0],c[1],{x:c[0]+3,z:c[1]})[0],c[0]+3,'column has collision');

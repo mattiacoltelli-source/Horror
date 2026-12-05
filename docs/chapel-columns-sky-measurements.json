@@ -1,0 +1,173 @@
+{
+  "sourceBase": "831672df93193ccc7045723e765bde7eb65269c7",
+  "environment": "Chromium desktop / SwiftShader; not physical Android FPS",
+  "before": {
+    "triangles": 11048,
+    "meshes": 14,
+    "points": 3500,
+    "memory": {
+      "geometries": 69,
+      "textures": 148
+    },
+    "programs": 76,
+    "art": {
+      "loaded": 4,
+      "expected": 4,
+      "missing": [],
+      "errors": []
+    }
+  },
+  "after": {
+    "triangles": 11048,
+    "meshes": 15,
+    "points": 3500,
+    "memory": {
+      "geometries": 70,
+      "textures": 148
+    },
+    "programs": 77,
+    "art": {
+      "loaded": 4,
+      "expected": 4,
+      "missing": [],
+      "errors": []
+    }
+  },
+  "matchedPoseCount": 19,
+  "pairs": [
+    {
+      "frame": "chapel-hospital-door",
+      "drawBefore": 9,
+      "drawAfter": 9,
+      "triBefore": 4616,
+      "triAfter": 4616
+    },
+    {
+      "frame": "chapel-entrance",
+      "drawBefore": 14,
+      "drawAfter": 15,
+      "triBefore": 11094,
+      "triAfter": 11094
+    },
+    {
+      "frame": "chapel-sky",
+      "drawBefore": 11,
+      "drawAfter": 12,
+      "triBefore": 11088,
+      "triAfter": 11088
+    },
+    {
+      "frame": "chapel-left-columns",
+      "drawBefore": 10,
+      "drawAfter": 11,
+      "triBefore": 10288,
+      "triAfter": 10288
+    },
+    {
+      "frame": "chapel-altar",
+      "drawBefore": 13,
+      "drawAfter": 14,
+      "triBefore": 11092,
+      "triAfter": 11092
+    },
+    {
+      "frame": "chapel-altar-close",
+      "drawBefore": 12,
+      "drawAfter": 13,
+      "triBefore": 11090,
+      "triAfter": 11090
+    },
+    {
+      "frame": "chapel-behind-altar",
+      "drawBefore": 7,
+      "drawAfter": 8,
+      "triBefore": 9724,
+      "triAfter": 9724
+    },
+    {
+      "frame": "chapel-relief",
+      "drawBefore": 13,
+      "drawAfter": 14,
+      "triBefore": 11092,
+      "triAfter": 11092
+    },
+    {
+      "frame": "chapel-altar-hands",
+      "drawBefore": 13,
+      "drawAfter": 14,
+      "triBefore": 11092,
+      "triAfter": 11092
+    },
+    {
+      "frame": "chapel-left-niche",
+      "drawBefore": 10,
+      "drawAfter": 11,
+      "triBefore": 10288,
+      "triAfter": 10288
+    },
+    {
+      "frame": "chapel-right-niche",
+      "drawBefore": 11,
+      "drawAfter": 12,
+      "triBefore": 10290,
+      "triAfter": 10290
+    },
+    {
+      "frame": "chapel-sigil",
+      "drawBefore": 11,
+      "drawAfter": 11,
+      "triBefore": 10290,
+      "triAfter": 9330
+    },
+    {
+      "frame": "chapel-sky-near",
+      "drawBefore": 11,
+      "drawAfter": 12,
+      "triBefore": 11088,
+      "triAfter": 11088
+    },
+    {
+      "frame": "chapel-sky-middle",
+      "drawBefore": 12,
+      "drawAfter": 13,
+      "triBefore": 10292,
+      "triAfter": 10292
+    },
+    {
+      "frame": "chapel-sky-altar",
+      "drawBefore": 12,
+      "drawAfter": 13,
+      "triBefore": 11090,
+      "triAfter": 11090
+    },
+    {
+      "frame": "chapel-stone-foot",
+      "drawBefore": 9,
+      "drawAfter": 9,
+      "triBefore": 10286,
+      "triAfter": 9326
+    },
+    {
+      "frame": "chapel-stone-shaft",
+      "drawBefore": 10,
+      "drawAfter": 11,
+      "triBefore": 10288,
+      "triAfter": 10288
+    },
+    {
+      "frame": "chapel-human-door",
+      "drawBefore": 9,
+      "drawAfter": 9,
+      "triBefore": 10286,
+      "triAfter": 9326
+    },
+    {
+      "frame": "chapel-returned",
+      "drawBefore": 9,
+      "drawAfter": 9,
+      "triBefore": 4616,
+      "triAfter": 4616
+    }
+  ],
+  "captures": "tools/visual-qa/output/ancient-before and ancient-after-2 (ignored)"
+}

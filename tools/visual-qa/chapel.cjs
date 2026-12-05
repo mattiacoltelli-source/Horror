@@ -22,6 +22,9 @@ const {serve,launch,Session}=require('./browser.cjs'),catalog=require('./catalog
    ['relief',[0,1.62,-831],0,.55],['altar-hands',[0,1.62,-847],0,.23],
    ['left-niche',[-5,1.62,-817],1.23,.74],['right-niche',[5,1.62,-843],-1.23,.74],
    ['sigil',[.1,1.62,-828],0,-.48],
+   ['sky-near',[.1,1.62,-814],0,1.15],['sky-middle',[0,1.62,-836],Math.PI/2,1.15],
+   ['sky-altar',[0,1.62,-852],0,1.15],
+   ['stone-foot',[-9,1.62,-810],Math.PI/2,-.20],['stone-shaft',[-9,1.62,-810],Math.PI/2,.65],
    ['human-door',[.1,1.62,-804],Math.PI,.10],
   ]){await s.pose(p,yaw,pitch);await s.advance(.05);await s.shot('chapel-'+id,'chapel-room',id,{event:'chapel',eventTime:s.simTime});}
   await s.advance(3);
