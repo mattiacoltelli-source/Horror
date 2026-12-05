@@ -26,6 +26,7 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
   for(let i=0;i<r.positions.length;i+=3)maxDisplacement=Math.max(maxDisplacement,Math.hypot(g.attributes.position.array[i]-r.positions[i],g.attributes.position.array[i+1]-r.positions[i+1],g.attributes.position.array[i+2]-r.positions[i+2]));
  }
  assert.equal(meshes.length,6);assert.equal(triangles,19828);assert.ok(maxDisplacement<.14,'bounded head/jaw refinement: '+maxDisplacement);assert.equal(skin.emissiveIntensity,.025);
+ actor.reveal(0,9);assert.ok(skin.color.r>.4,'distant silhouette remains readable');actor.reveal(0,1.5);assert.ok(Math.abs(skin.color.r-.16)<1e-6,'close approach preserves the subdued face');actor.reset();
  const bones=new Map();refined.scene.traverse(b=>{if(b.isBone)bones.set(b.name,b);});assert.equal(bones.size,42);
  actor.pose('inspect',0);refined.scene.updateMatrixWorld(true);
  const skinFixture=geometry.find(r=>r.mesh.material.name==='skin_game'),jawPoint=new THREE.Vector3();let jawMin=Infinity,jawMax=-Infinity,jawCount=0;

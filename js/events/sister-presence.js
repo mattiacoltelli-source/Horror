@@ -151,7 +151,11 @@ export function createSisterPresence({root,skin,reduced=false}) {
   let phase='lowered';
   const presence={variant:'laya-sister-1',get phase(){return phase;},
     reset(){phase='lowered';for(const r of rest){r.bone.position.copy(r.p);r.bone.quaternion.copy(r.q);r.bone.scale.copy(r.s);}presence.reveal(0);},
-    reveal(amount){if(skin&&baseColor)skin.color.copy(baseColor).multiplyScalar(1+clamp(amount,0,1)*.32);},
+    reveal(amount,distance=0){
+      // Preserve the silhouette in the distant flashlight falloff without
+      // washing out the face during the close approach. No extra light/glow.
+      if(skin&&baseColor)skin.color.copy(baseColor).multiplyScalar((1+smooth(distance,3.5,9)*1.8)*(1+clamp(amount,0,1)*.32));
+    },
     pose(mode,time=0,recognition=-1){
       // Start from the mixer pose every time, rather than accumulating offsets.
       const dash=mode==='dash',age=recognition<0?0:Math.max(0,time-recognition);

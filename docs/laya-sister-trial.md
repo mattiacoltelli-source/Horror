@@ -16,6 +16,8 @@ Il fumo già approvato rimane disponibile in tutte le versioni. Agnese non cambi
 - Mandibola riportata verso il viso, denti più piccoli, emissione di pelle e
   occhi ridotta. Capelli bruciati scuri con risposta diffusa alla torcia,
   ciocche incurvate; orlo della camicia meno rigido e meno stellato.
+  Il contrasto della pelle compensa la distanza dalla torcia; resta più basso
+  durante il primo piano, senza aggiungere luci o emissione.
 - Attesa quasi immobile, riconoscimento con sollevamento del capo, respiro
   irregolare minimo, mano sinistra tesa con esitazione delle dita. Dopo una
   pausa lo sguardo passa oltre la spalla del giocatore e la postura si irrigidisce.

@@ -71,7 +71,7 @@ export function createSorella({ group, camera, player, audio, lights, instab, sa
       S.eyeV = Math.min(1, S.eyeV + dt * 1.6); if (inView) S.seen += dt;
       // per farla intravedere: appena la guardi, la lampadina più vicina sfarfalla e per ~0,5 s la sagoma si illumina di taglio
       if (inView && S.seen > 0.35 && !S.revealed) { S.revealed = true; S.recognizedAt=S.t; S.rv = 0.55; const L = lights.lamps; if (L && L.length) { let bi = 0, bd = 1e9; L.forEach((l, i) => { const dd = Math.hypot(l.x - m.position.x, l.z - m.position.z); if (dd < bd) { bd = dd; bi = i; } }); lights.lamp(bi, 'flicker', 0.7); } }
-      if (S.presence) { S.rv=Math.max(0,S.rv-dt);S.presence.reveal(Math.sin(Math.min(1,S.rv/.55)*Math.PI)); }
+      if (S.presence) { S.rv=Math.max(0,S.rv-dt);S.presence.reveal(Math.sin(Math.min(1,S.rv/.55)*Math.PI),dist); }
       else if (S.rv > 0) { S.rv -= dt; S.skin.color.setScalar(0.45 + 0.9 * Math.sin(Math.min(1, S.rv / 0.55) * Math.PI)); } else if (S.skin) S.skin.color.setScalar(0.45);
       updateEyes(S.eyeV * (0.85 + 0.15 * Math.sin(S.t * 3.1)));
       if (S.presence?S.presence.readyToFade(S.t,S.recognizedAt,dist,late):(late || (S.seen > 0.8 && dist < 9) || S.seen > 6 || dist < 6.5)) { S.state = 'fade'; S.t = 0; }   // ti avvicini (o la guardi a lungo): sparisce
@@ -82,6 +82,7 @@ export function createSorella({ group, camera, player, audio, lights, instab, sa
       if (S.t > S.gap) dashFront();
     } else if (S.state === 'dash') {
       const k = Math.min(1, S.t / 0.3); m.position.lerpVectors(S.fromP, S.toP, k * k); face(); updateEyes(1);
+      S.presence?.reveal(0,m.position.distanceTo(camera.position));
       lights.override = S.t < 0.14 ? 22 : null;                                      // lampo di luce all'impatto
       if (S.t > 0.52) { lights.override = null; hide(); S.state = 'done'; lights.lamp?.(0, 'flicker', 0.8); }
     }
