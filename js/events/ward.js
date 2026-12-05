@@ -9,6 +9,7 @@ import { bloodText } from '../world/bloodfont.js';
 import { createElevator } from '../world/elevator.js';
 import { createElectricalPanel } from '../world/electrical-panel.js';
 import { addObjectContactShadow } from '../world/contact-shadows.js';
+import { createImpossibleChapel } from './chapel.js';
 
 export const WARD = { z0: -480, w: 4, l: 20, h: 2.5 };   // la fine del corridoio coincide con l'ingresso dell'obitorio (z0 -500): un unico ambiente
 const loader = new GLTFLoader(), cache = {};
@@ -17,9 +18,10 @@ const get = (n) => cache[n] ??= new Promise((res) => loader.load(n.startsWith('.
 // toglie colore dalla texture (il blu acceso della sedia e del materasso stonerebbe con il resto): grigio-bruno sporco
 const desat = (mat, k = 0.8) => { mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
   { float gy = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(gy) * vec3(1.0, 0.95, 0.85), ${k.toFixed(2)}); }`); }; mat.needsUpdate = true; };
-export function createWard({ scene, mats, player, camera, audio, lights, instab, say, getMorgue, getCellar, story, renderer, prepare, gaze }) {
+export function createWard({ scene, mats, player, camera, audio, lights, instab, say, getMorgue, getCellar, story, renderer, prepare, gaze, actBtn, fade, subtitle, stopVoices }) {
   const R = { group: new THREE.Group(), state: 'idle', t: 0 };
   R.group.visible = false; scene.add(R.group);
+  if(actBtn)R.chapel=createImpossibleChapel({scene,mats,player,camera,audio,lights,story,prepare,actBtn,fade,subtitle,stopVoices,getCellar,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
   const { z0, w, l, h } = WARD, zFar = z0 - l, hw = w / 2;
   const elevator = { side: 1, z: z0 - 16.75, w: 2.15, h: 2.25 };
   let atlas = null;
@@ -91,8 +93,10 @@ export function createWard({ scene, mats, player, camera, audio, lights, instab,
     const A = { atlas: true };
     // due porte sulle pareti: un'apertura nera sul muro e la porta (una chiusa, una socchiusa)
     const hole = (x, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 2.05), new THREE.MeshBasicMaterial({ color: 0x000000, fog: false })); m.position.set(x, 1.02, z); m.rotation.y = ry; R.group.add(m); };
-    hole(-hw + 0.12, z0 - 7.5, Math.PI / 2); hole(hw - 0.12, z0 - 13, -Math.PI / 2);
-    await place('door_1', -hw + 0.13, 0, z0 - 7.0, Math.PI / 2, { dark: 0.6 });
+    // The closed service door must sit in front of the tiled wall's inner
+    // face (-1.75 m), rather than being completely buried behind that module.
+    hole(-hw + 0.29, z0 - 7.5, Math.PI / 2); hole(hw - 0.12, z0 - 13, -Math.PI / 2);
+    await place('door_1', -hw + 0.30, 0, z0 - 7.0, Math.PI / 2, { dark: 0.6 });
     const open = await place('door_1', hw - 0.13, 0, z0 - 12.5, -Math.PI / 2 + 1.1, { dark: 0.6 });
     // (nessun cartello EXIT: restava visibile e luminoso anche dall'obitorio)
     { const lp = await get('../wlamp'); if (lp) for (const [x, , z] of lampPos) { const o = lp.clone(true), b = new THREE.Box3().setFromObject(o), g = new THREE.Group(); const sc = 0.5 / Math.max(b.max.x - b.min.x, b.max.y - b.min.y); o.scale.setScalar(sc); o.rotation.x = Math.PI / 2; o.updateMatrixWorld(true); b.setFromObject(o); const c = b.getCenter(new THREE.Vector3()); o.position.set(-c.x, -b.max.y, -c.z); g.add(o); g.position.set(x, h - 0.02, z); R.group.add(g); } }
@@ -152,7 +156,7 @@ export function createWard({ scene, mats, player, camera, audio, lights, instab,
     if (R.loaded) R.bend.prepare();   // se i pezzi del reparto ci sono gia', si prepara subito (a fette, con il reparto nascosto)
   });
   R.bounds = [-hw + 0.45, hw - 0.45, zFar - 14, z0 - 0.6];   // il limite in fondo (l'obitorio) e' aggiornato a ogni fotogramma
-  R.prepare = async () => { await R.ready; await R.bendReady; await R.bend?.prepare(); bendLook?.prepare(); };
+  R.prepare = async () => { await R.ready; await R.bendReady; await R.bend?.prepare(); await R.chapel?.prepare(); bendLook?.prepare(); };
   R.enter = (seamless = false) => {
     bendGate?.reset();
     R.pl = null; R.group.visible = true; R.state = 'walk'; R.t = 0; R.hit = false; R.crossed = false; { const m = getMorgue(); m.group.visible = true; if (m.back) m.back.visible = false; if (m.entry) m.entry.visible = false; m.cones.forEach((c) => (c.visible = false)); m.puddles.forEach((c) => (c.visible = false)); }
@@ -163,7 +167,7 @@ export function createWard({ scene, mats, player, camera, audio, lights, instab,
   };
   R.leave = () => { R.group.visible = false; if (R.bend) { R.bend.setA(0); R.bend.restoreFov(); } };
   R.update = (dt) => {
-    if (!R.group.visible || R.preview) return; R.t += dt; const P = player.pos;
+    if (!R.group.visible || R.preview) { R.chapel?.watchParent(dt,false);return; } R.t += dt; const P = player.pos;
     if (R.bend) { if (R.crossed) { if (R.bend.A) { R.bend.setA(0); R.bend.restoreFov(); } } else if(R.bend.state!=='idle'||!bendGate||bendGate.update(dt,P.z<z0-3&&P.z>zFar+1.5,story?.busy())) R.bend.update(dt, P); }
     { // movimento: corridoio, poi la soglia (varco largo 1,9 m) e infine l'obitorio, senza dissolvenza
       const m = getMorgue(), B = player.box;
@@ -177,7 +181,8 @@ export function createWard({ scene, mats, player, camera, audio, lights, instab,
     }
     if (R.state === 'beat') { R.bt += dt;
       if (R.bt > 0.6 && !R.hit) R.hit = true;   // la sedia a rotelle resta ferma dov'e'
-      if (R.bt > 1.2) { R.state = 'after'; lights.lamp(0, 'flicker', 0.9); setTimeout(() => lights.lamp(0, 'pulse'), 1100); audio.lightOn?.(); } }
+      if (R.bt > 1.2) { R.state = 'after'; lights.lamp(0, 'flicker', 0.9); setTimeout(() => { if(R.group.visible&&!R.chapel?.occupied)lights.lamp(0, 'pulse'); }, 1100); audio.lightOn?.(); } }
+    R.chapel?.watchParent(dt,!R.crossed&&R.state!=='beat');
   };
   return R;
 }

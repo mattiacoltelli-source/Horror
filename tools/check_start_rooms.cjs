@@ -6,7 +6,7 @@ const source = main.slice(main.indexOf('let restoreCk ='), main.indexOf('\nconst
 assert.ok(source.includes('startOverride') && source.includes('menu.appendChild'));
 const create = new Function('document', 'q', 'loadCkpt', 'loadRooms', 'CK_ST', 'CK_ORDER', source + ';return () => ({restoreCk,restoreRoom,startOverride});');
 const labels = { cellar: 'cantina', ward: 'reparto', morgue: 'obitorio', warehouse: 'magazzino', tower: 'torre' };
-const order = Object.keys(labels), expected = ['', 'hall', ...order];
+const order = Object.keys(labels), expected = ['', 'hall', ...order,'chapel'];
 function setup(query = '', saved = {}) {
   const document = { activeElement: null, listeners: {}, addEventListener(k, fn) { (this.listeners[k] ??= []).push(fn); } };
   const make = () => ({
@@ -31,7 +31,7 @@ for (const query of ['', '?base=1', '?per=yana', '?per=mati', '?per=elisa', '?pe
   assert.ok(h.ckpt.textContent.includes('tunnel (inizio)')); assert.equal(h.current().startOverride, undefined);
   for (const item of h.cmenu.children) {
     h.ckpt.click(); item.click(); const selected = h.current(), room = item.dataset.room;
-    assert.equal(selected.startOverride, room === 'hall' ? 'porta' : labels[room] || null);
+    assert.equal(selected.startOverride, room === 'hall' ? 'porta' : room==='chapel'?'cappella':labels[room] || null);
     assert.equal(selected.restoreCk, order.includes(room)); assert.equal(selected.restoreRoom, order.includes(room) ? room : null);
     assert.equal(h.cmenu.children.filter(c => c.attributes['aria-checked'] === 'true').length, 1);
     assert.equal(h.ckpt.attributes['aria-expanded'], 'false');
@@ -42,13 +42,14 @@ for (const query of ['', '?base=1', '?per=yana', '?per=mati', '?per=elisa', '?pe
   h.cmenu.children[0].click(); assert.equal(h.current().startOverride, null);
   h.ckpt.click(); assert.equal(h.ckpt.attributes['aria-expanded'], 'true');
   const key = name => h.cmenu.listeners.keydown[0]({ key: name, preventDefault() {} });
-  key('End'); assert.equal(h.document.activeElement.dataset.room, 'tower'); key('Home'); assert.equal(h.document.activeElement.dataset.room, '');
+  key('End'); assert.equal(h.document.activeElement.dataset.room, 'chapel'); key('Home'); assert.equal(h.document.activeElement.dataset.room, '');
   h.document.listeners.keydown[0]({ key: 'Escape' }); assert.equal(h.ckpt.attributes['aria-expanded'], 'false');
 }
 {
   const snap = { room: 'tower', turned: true, weapon: 'axe', notes: [0, 3] }, h = setup('?per=yana', { tower: snap });
-  assert.deepEqual(h.keys(), expected); assert.ok(h.cmenu.children.at(-1).textContent.includes('salvato'));
-  h.cmenu.children.at(-1).click(); assert.deepEqual(h.current(), { restoreCk: true, restoreRoom: 'tower', startOverride: 'torre' });
+  assert.deepEqual(h.keys(), expected); const tower=h.cmenu.children.find(b=>b.dataset.room==='tower');assert.ok(tower.textContent.includes('salvato'));
+  tower.click(); assert.deepEqual(h.current(), { restoreCk: true, restoreRoom: 'tower', startOverride: 'torre' });
   h.ckpt.click(); h.quality.click(); assert.equal(h.ckpt.attributes['aria-expanded'], 'false');
 }
-console.log('Start rooms PASS: first visit, shared profiles, all seven entries, URL override, saved rooms and keyboard navigation.');
+{const h=setup('?per=laya&start=cappella');assert.ok(h.ckpt.textContent.includes('cappella'));h.cmenu.children.find(b=>b.dataset.room==='chapel').click();assert.equal(h.current().startOverride,'cappella');assert.equal(h.current().restoreCk,false);}
+console.log('Start rooms PASS: first visit, shared profiles, eight entries including chapel, URL override, saved rooms and keyboard navigation.');

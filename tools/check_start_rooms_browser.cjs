@@ -3,7 +3,7 @@ const fs = require('node:fs'), path = require('node:path'), assert = require('no
 let chromium; try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require('/opt/codex/runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright')); }
 const base = process.env.START_ROOMS_BASE_URL || 'http://127.0.0.1:8213/', out = '/tmp/horror-start-rooms';
 fs.mkdirSync(out, { recursive: true });
-const expected = ['', 'hall', 'cellar', 'ward', 'morgue', 'warehouse', 'tower'];
+const expected = ['', 'hall', 'cellar', 'ward', 'morgue', 'warehouse', 'tower', 'chapel'];
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
@@ -29,7 +29,7 @@ const expected = ['', 'hall', 'cellar', 'ward', 'morgue', 'warehouse', 'tower'];
       await page.locator('#cmenu button[data-room="cellar"]').click();
       assert.ok((await page.locator('#ckpt').textContent()).includes('cantina e cripta'));
       await page.locator('#ckpt').click(); await page.keyboard.press('End');
-      assert.equal(await page.evaluate(() => document.activeElement.dataset.room), 'tower');
+      assert.equal(await page.evaluate(() => document.activeElement.dataset.room), 'chapel');
       await page.keyboard.press('Escape'); assert.equal(await page.locator('#cmenu').isVisible(), false);
       profiles.push({ query, keys });
     }

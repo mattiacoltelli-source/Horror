@@ -177,7 +177,8 @@ let restoreCk = false, restoreRoom = null, startOverride;
   if (b && menu) {
     const rooms = loadRooms(); if (last?.room && !rooms[last.room]) rooms[last.room] = last;
     const options = [{ room: null, label: 'tunnel (inizio)', start: null }, { room: 'hall', label: 'sala della folla', start: 'porta' },
-      ...CK_ORDER.map(room => ({ room, label: room === 'cellar' ? 'cantina e cripta' : CK_ST[room], start: CK_ST[room] }))];
+      ...CK_ORDER.map(room => ({ room, label: room === 'cellar' ? 'cantina e cripta' : CK_ST[room], start: CK_ST[room] })),
+      {room:'chapel',label:'cappella impossibile',start:'cappella'}];
     const initial = options.find(option => option.start === q.get('start')) || options[0];
     const setOpen = (v) => {
       menu.classList.toggle('hidden', !v); b.setAttribute('aria-expanded', String(v));
@@ -222,7 +223,7 @@ const say = createNarration({ element: hint, blocked: () => narrativeDirector?.q
 narrativeDirector = createNarrativeDirector({
   read: () => ({ story, sideFold, ward, cellar, tower, wh, morgue, space, combat, scare, dawn, doorEvent, glassEvent, drainPresence, player, flags, ended, paused }), audio, say, speak: whisperLine,
 });
-function narrativeStep(dt) { narrativeDirector.update(dt); say.update(dt); if (!dawn?.active && !ended) story?.update(dt); }
+function narrativeStep(dt) { if(ward?.chapel?.occupied)return; narrativeDirector.update(dt); say.update(dt); if (!dawn?.active && !ended) story?.update(dt); }
 
 // COME SI GIOCA: due anelli con un puntino che si trascina, uno per metà schermo; ognuno sparisce quando tocchi quella metà (o dopo 14 s)
 function showHowto() {
@@ -242,7 +243,7 @@ async function enter() {
   dawn ??= createDawn({ scene, camera, player, audio, lights, instab, say, finish, onStart: () => { combat?.hideAll(); say.reset(); audio.stopMotif?.(); stopWhispers(); }, hall });
   story ??= createStory({ scene, camera, controls, player, audio, hall, getCellar: () => cellar, getTower: () => tower, getWh: () => wh, getMorgue: () => morgue, getWard: () => ward, say, lights, instab, prepare: prepareScene, onRoom: (name) => saveCkpt(name) });
   combat ??= createCombat({ scene, camera, player, audio, lights, instab, say, flash, scare, ui: { aimAll: (b) => { controls.aimAll = b; if (b) { controls.move.x = controls.move.y = 0; $('stick').style.opacity = 0; } }, label: (t) => ($('fire').textContent = t), cool: (b) => $('fire').classList.toggle('cool', b), show: (b) => { $('fire').classList.toggle('hidden', !b); $('dot').classList.toggle('hidden', !b); } } });
-  ward ??= createWard({ scene, mats, player, camera, audio, lights, instab, say, renderer, gaze, prepare: prepareScene, getCellar: () => cellar, getMorgue: () => morgue, get story() { return story; } });
+  ward ??= createWard({ scene, mats, player, camera, audio, lights, instab, say, renderer, gaze, prepare: prepareScene, getCellar: () => cellar, getMorgue: () => morgue, get story() { return story; },actBtn:$('act'),fade:$('fade'),subtitle:hint,stopVoices:stopWhispers });
   morgue ??= createMorgue({ scene, mats, player, camera, audio, lights, instab, say, hall, story, flags, gaze, actBtn: $('act') });
   ambient ??= createAmbient({ player, audio, story, combat });
   wh ??= createWarehouse({ scene, mats, player, camera, audio, lights, renderer, instab, say, hall, combat, story, flags, gaze, actBtn: $('act') });
@@ -374,7 +375,7 @@ async function enter() {
     flags.filmKey = false; flags.filmDoorOpen = false;
     if (ck) notes.restore(ck.notes);
     if (st === 'epilogo') { glassEvent.state = 'done'; glassEvent.done = true; doorEvent.state = 'over'; dawn.start(q.get('turned') === '1' ? ENDINGS.B : ENDINGS.A); }
-    if (st === 'reparto') { glassEvent.state = 'done'; glassEvent.done = true; doorEvent.state = 'over'; story.goto('ward'); }
+    if (st === 'reparto'||st==='cappella') { glassEvent.state = 'done'; glassEvent.done = true; doorEvent.state = 'over'; if(st==='cappella')ward.chapel.requestStart=true;story.goto('ward'); }
     if (st === 'cantina' || st === 'torre' || st === 'magazzino' || st === 'obitorio') { glassEvent.state = 'done'; glassEvent.done = true; doorEvent.state = 'over'; if (st === 'torre' && flags.weapon === 'axe') combat.giveAxe(); story.goto(st === 'cantina' ? 'cellar' : st === 'obitorio' ? 'morgue' : st === 'magazzino' ? 'warehouse' : 'tower'); if (st === 'cantina' && q.get('specchio')) setTimeout(() => { player.pos.set(-1.3, 1.62, -210); player.yaw = Math.PI / 2; player.pitch = 0.02; }, 4500); } }   // ?start=cantina&specchio=1: direttamente davanti allo specchio
 
   controls.enabled = !story.busy(); started = true; state = 'play';
@@ -427,11 +428,16 @@ function finish(msg, fast = false, light = false) {
   setTimeout(() => $('end').classList.remove('hidden'), fast ? 1800 : 3200);
 }
 $('again').addEventListener('click', () => location.reload());
-$('act').addEventListener('click', () => { if (paused || state !== 'play') return; if (cellar?.shrine.near) cellar.shrine.act(); else if (cellar?.keypad?.near) cellar.keypad.act(); else if (cellar?.portalNear) cellar.enterPortal(); else if (wh && wh.nearGate) wh.openGate(); else if (wh && wh.near) wh.take(); else if (tower && tower.near) tower.open(); else if (morgue && morgue.near) morgue.open(); else if (combat && combat.canLower) combat.lower(); });
+$('act').addEventListener('click', () => { if (paused || state !== 'play') return; if(ward?.chapel?.near)ward.chapel.act();else if (cellar?.shrine.near) cellar.shrine.act(); else if (cellar?.keypad?.near) cellar.keypad.act(); else if (cellar?.portalNear) cellar.enterPortal(); else if (wh && wh.nearGate) wh.openGate(); else if (wh && wh.near) wh.take(); else if (tower && tower.near) tower.open(); else if (morgue && morgue.near) morgue.open(); else if (combat && combat.canLower) combat.lower(); });
+addEventListener('keydown',e=>{if(e.code==='KeyE'&&!e.repeat&&!paused&&state==='play'&&ward?.chapel?.near)ward.chapel.act();});
 $('fire').addEventListener('pointerdown', (e) => { e.preventDefault(); if (!paused && state === 'play') combat?.fire(); });
 addEventListener('keydown', (e) => { if (e.code === 'Space' && !paused && state === 'play') combat?.fire(); if (e.code === 'KeyE' && !e.repeat && !paused && state === 'play' && cellar?.shrine.near) cellar.shrine.act(); if (e.code === 'KeyE' && !e.repeat && !paused && state === 'play' && cellar?.keypad?.near) cellar.keypad.act(); if (e.code === 'KeyE' && !e.repeat && !paused && state === 'play' && cellar?.portalNear) cellar.enterPortal(); });
 
 function tick(dt, hallDt = dt) {
+  const chapel=ward?.chapel;
+  if(chapel?.occupied){
+    chapel.update(dt,time);time+=dt;player.update(dt,time);audio.setListener(camera);lights.update(dt,time,player.pos.z,player.pos.x);instab.update(dt);return;
+  }
   doorEvent?.update(hallDt);
   scare?.update(dt);
   hall?.update(hallDt, camera);
@@ -466,11 +472,11 @@ function frame(now) {
   // La regia della sala usa il tempo reale; movimento e collisioni mantengono il passo limitato.
   if (!(window.__g && window.__g.hold)) tick(dt, elapsed);
   updateVisibleWorldMatrices(scene);
-  glassEvent.preRender();
+  if(!ward?.chapel?.occupied)glassEvent.preRender();
   rgbShift.update(dt); rgbShift.render(scene, camera);
 
   // Le attese di caricamento/dissolvenza non misurano la fluidita' della partita.
-  if (story?.busy() || ended) { adaptiveResolution.reset(); return; }
+  if (story?.busy() || ended || (ward?.chapel?.occupied&&ward.chapel.state!=='inside')) { adaptiveResolution.reset(); return; }
   const adjustment = adaptiveResolution.sample(elapsed);
   // setPixelRatio ridimensiona gia' il buffer: non riallocarlo una seconda volta.
   if (adjustment?.ratio) { pr = adjustment.ratio; renderer.setPixelRatio(pr); }
@@ -484,6 +490,7 @@ if (q.has('debug')) {
     sim(sec, dt = 0.05) { for (let t = 0; t < sec; t += dt) tick(dt); },
     tp(z, yaw = 0) { player.pos.set(0.1, 1.62, z); player.yaw = yaw; player.pitch = 0; } };
   window.__g.gaze=gaze;
+  Object.defineProperty(window.__g,'chapel',{get:()=>ward?.chapel});
 }
 
 // Diagnostics are lazy: OFF installs only this menu listener, no monitor,

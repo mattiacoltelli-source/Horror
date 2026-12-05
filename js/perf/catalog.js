@@ -1,6 +1,6 @@
 // Read-only adapters for shipped state machines. No effect is created or driven.
-export const ROOMS = ['tunnel','hall','cellar','ward','morgue','warehouse','tower','planet','space','epilogue','unknown'];
-export const ROOM_LABELS = ['Tunnel','Sala della folla','Cantina / cripta','Reparto','Obitorio','Magazzino','Torre','Pianeta esterno','Caduta cosmica','Epilogo','Sconosciuto'];
+export const ROOMS = ['tunnel','hall','cellar','ward','morgue','warehouse','tower','planet','space','epilogue','unknown','chapel'];
+export const ROOM_LABELS = ['Tunnel','Sala della folla','Cantina / cripta','Reparto','Obitorio','Magazzino','Torre','Pianeta esterno','Caduta cosmica','Epilogo','Sconosciuto','Cappella impossibile'];
 export const EVENTS = [
  ['glass','Sagoma dietro il vetro'],['smoke','Presenza dalla grata'],['crowd','Folla'],['crowd-fog','Foschia della folla'],
  ['cosmic-door','Portale e pianeta del tunnel'],['cosmic-fire','Lava e falò'],['mirror','Specchio impossibile'],['steam','Scritta nel vapore'],
@@ -9,7 +9,7 @@ export const EVENTS = [
  ['agnese','Suor Agnese visibile'],['combat','Confronto con Agnese'],['final-scare','Jumpscare finale'],['epilogue','Epilogo'],
  ['transition','Transizione tra ambienti'],['preparation','Preparazione della scena'],['cellar-apparition','Apparizioni della cantina'],
  ['spotlight','Apparizione nel faro'],['chair','Sedia della torre in movimento'],['tower-door','Porta finale'],['blade','Finale alternativo'],
- ['portal-window','Finestra cosmica della cantina']
+ ['portal-window','Finestra cosmica della cantina'],['chapel','Cappella impossibile']
 ];
 const planetStates=new Set(['explore','flicker','dark','exit']),glassIdle=new Set(['idle','done']),smokeIdle=new Set(['wait','gone']),sisterStates=new Set(['show','fade','gap','dash']);
 const flag=(mask,id,on)=>on?mask|(1<<id):mask;
@@ -21,6 +21,7 @@ export function readContext(s,out) {
  const hall=!!(s.hall?.active&&s.hall.group?.visible);
  const planet=!!(f?.enabled&&f.group?.visible&&planetStates.has(f.state));
  if(hall)room='hall';if(planet)room='planet';if(space?.active)room='space';if(s.dawn?.active)room='epilogue';
+ const chapel=s.ward?.chapel;if(chapel?.occupied&&chapel.group?.visible)room='chapel';
  const cellar=!!(c?.group?.visible&&!c.gone&&!space?.active),mirrorRoom=cellar&&(s.player?.pos?.x??0)<=4.2,warehouse=!!(w?.group?.visible&&!w.gone),tower=!!(t?.group?.visible&&!t.preview);
  mask=flag(mask,0,room==='tunnel'&&s.glassEvent?.state&&!glassIdle.has(s.glassEvent.state));
  mask=flag(mask,1,smoke?.group?.visible&&!smokeIdle.has(smoke.state));mask=flag(mask,2,hall);mask=flag(mask,3,hall&&s.hall.fog?.mesh?.visible);
@@ -38,7 +39,8 @@ export function readContext(s,out) {
  mask=flag(mask,22,mirrorRoom&&(c.holdNarration||c.dbg?.runT>=0||c.gl>=0&&c.gl<.9));mask=flag(mask,23,warehouse&&w.sec===1);
  mask=flag(mask,24,tower&&t.chMove);mask=flag(mask,25,tower&&t.opened);mask=flag(mask,26,tower&&t.blade?.active);
  mask=flag(mask,27,cellar&&(c.portal?.open&&c.portal.u>.05||c.dive));
- out.room=nextRoom;out.mask=mask>>>0;out.phase=s.story?.busy()||s.story?.preparing?.()||changedRoom?1:0;
+ mask=flag(mask,28,room==='chapel');
+ out.room=nextRoom;out.mask=mask>>>0;out.phase=s.story?.busy()||s.story?.preparing?.()||changedRoom||(chapel?.occupied&&chapel.state!=='inside')?1:0;
  out.entering=!!s.entering;out.started=!!s.started;out.ended=!!s.ended;out.paused=!!s.paused;
  out.x=s.player?.pos?.x??null;out.y=s.player?.pos?.y??null;out.z=s.player?.pos?.z??null;
  out.quality=s.quality||null;out.trimmed=!!s.trimmed;return out;

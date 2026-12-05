@@ -1,0 +1,119 @@
+import * as THREE from 'three';
+import { mergeGeometries } from '../../vendor/three/utils/BufferGeometryUtils.js';
+import { sharedSpaceSky, spaceSkyMaterial } from './shared-space-sky.js';
+import { createCosmicStars } from './cosmic-stars.js';
+import { CHAPEL_ART } from './chapel-art.js';
+
+export const CHAPEL = { z0:-800, width:44, length:72, columnHeight:96, altar:[-12,12,-865,-853], entry:[0,1.05,-800.12] };
+
+export function createChapelView({mats,reduced=false,lowQuality=false}) {
+  const group=new THREE.Group();group.name='cappella-impossibile';group.visible=false;
+  const batches={stone:[],floor:[],metal:[],wax:[],cloth:[]},columns=[];
+  let seed=1717;const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  const add=(kind,g,x,y,z,shade=1,ry=0)=>{
+    g.rotateY(ry);g.translate(x,y,z);const p=g.attributes.position,c=[];
+    for(let i=0;i<p.count;i++){
+      const height=p.getY(i),fade=1-.86*THREE.MathUtils.smoothstep(height,18,96);
+      c.push(shade*fade,shade*fade*.98,shade*fade*.96);
+    }
+    g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));
+    if(g.attributes.uv&&(kind==='stone'||kind==='floor')){
+      const uv=g.attributes.uv,n=g.attributes.normal;
+      for(let i=0;i<uv.count;i++){
+        const horizontal=Math.abs(n.getY(i))>.7;
+        const u=g.type==='CylinderGeometry'?uv.getX(i)*3.2:(horizontal||Math.abs(n.getZ(i))>.7?p.getX(i):p.getZ(i))/2.5;
+        uv.setXY(i,u,horizontal?-p.getZ(i)/2.5:p.getY(i)/2.5);
+      }
+    }
+    const baked=g.index?g.toNonIndexed():g;if(baked!==g)g.dispose();batches[kind].push(baked);
+  };
+  const box=(kind,x,y,z,w,h,d,shade=1)=>{const g=new THREE.BoxGeometry(w,h,d);g.computeBoundingBox();add(kind,g,x,y,z,shade);};
+  // Flat playable surface; large individual slabs communicate the giant scale.
+  box('floor',0,-.17,-836,44,.3,72,.25);
+  for(let ix=0;ix<8;ix++)for(let iz=0;iz<16;iz++){
+    const x=-19.25+ix*5.5,z=-802.25-iz*4.5;
+    box('floor',x,-.045,z,5.42,.09,4.42,.63+random()*.15);
+  }
+  box('stone',-22.6,20,-836,1.2,40,72,.62);box('stone',22.6,20,-836,1.2,40,72,.62);
+  box('stone',0,24,-872.6,45,48,1.2,.56);
+  // A normal hospital doorway in a monumental entrance wall is the scale anchor.
+  box('stone',-11.78,20,-799.4,22.44,40,1.2,.52);box('stone',11.78,20,-799.4,22.44,40,1.2,.52);
+  box('stone',0,21.1,-799.4,1.12,37.8,1.2,.52);
+  for(const x of[-21.9,21.9])for(const y of[1.1,10.5,26.5,39.8])box('stone',x,y,-836,.34,y===1.1?1.8:.38,72,.73);
+  for(const x of[-12.5,12.5])for(const z of[-810,-823,-836,-849,-864]){
+    const radius=1.12;columns.push([x,z,radius+ .38]);
+    box('stone',x,.55,z,3.15,1.1,3.15,.85);box('stone',x,1.28,z,2.7,.35,2.7,.77);
+    const shaft=new THREE.CylinderGeometry(.70,radius,94.5,12,8);shaft.computeBoundingBox();add('stone',shaft,x,48.5,z,.76);
+    for(const y of[2.0,12.5,27,46,71,91]){const ring=new THREE.CylinderGeometry(y>70?.91:1.26,y>70?.91:1.26,.28,12);add('stone',ring,x,y,z,.77);}
+  }
+  // The actual altar table is eight metres high, not only its backdrop.
+  box('stone',0,.22,-859,24,.44,12,.73);
+  box('stone',0,3.7,-859,21,6.8,9,.72);box('stone',0,7.85,-859,23.5,1.5,11,.83);
+  for(const x of[-10.6,10.6])box('stone',x,4,-853.98,1.15,7.2,.36,.83);
+  box('stone',0,10.0,-869,28,1.0,2,.61);
+  for(const x of[-13.5,13.5])box('stone',x,18,-869,1.8,34,2.5,.70);
+  box('stone',0,34.6,-869,29,1.6,3,.70);
+  // Heavy, static drapery: no cloth simulation and no per-frame vertices.
+  const cloth=new THREE.PlaneGeometry(5.2,23,20,20),cp=cloth.attributes.position;
+  for(let i=0;i<cp.count;i++){const x=cp.getX(i),y=cp.getY(i),fall=(11.5-y)/23;cp.setXYZ(i,x,y-Math.pow(fall,6)*(.35+.4*Math.sin(x*5+.6)),.27*Math.sin(x*5.1)+.08*Math.sin(x*10.4+fall));}
+  cloth.computeVertexNormals();add('cloth',cloth,0,22,-867.35,.8);
+  const door=new THREE.Group();door.name='porta-umana-cappella';group.add(door);
+  box('metal',0,1.04,-800.04,1.04,2.08,.12,.55);
+  for(const x of[-.58,.58])box('metal',x,1.08,-800.14,.11,2.2,.13,.8);
+  box('metal',0,2.2,-800.14,1.27,.1,.13,.8);box('metal',.34,1.04,-800.17,.08,.2,.08,.9);
+  // Human-sized candles reinforce scale; all wax and stands are merged.
+  const flames=[];
+  for(const [cx,cz,n]of[[-4.8,-805,9],[4.2,-816,5],[-13.8,-850,6],[13,-854,5]]){
+    for(let i=0;i<n;i++){
+      const x=cx+(random()-.5)*1.3,z=cz+(random()-.5)*1.1,h=.13+random()*.27,stand=i%3===0?.55+random()*.55:0;
+      if(stand){add('metal',new THREE.CylinderGeometry(.015,.021,stand,6),x,stand/2,z,.65);add('metal',new THREE.CylinderGeometry(.16,.18,.045,8),x,.022,z,.55);}
+      add('wax',new THREE.CylinderGeometry(.036,.043,h,7),x,stand+h/2,z,.75+random()*.2);flames.push([x,stand+h+.055,z]);
+    }
+  }
+  // A few uneven chips, beyond the centre of the walking path.
+  for(let i=0;i<26;i++){const x=(i%2?1:-1)*(15+random()*5.6),z=-804-random()*64;const g=new THREE.IcosahedronGeometry(.2+random()*.38,0);g.scale(1,.24,1.2);add('stone',g,x,.025,z,.42+random()*.2,random()*6.28);}
+  const surface=(source,color)=>new THREE.MeshLambertMaterial({map:source.map,color,vertexColors:true});
+  const materials={stone:surface(mats.stone,0xc2bdb8),floor:surface(mats.floorB,0x9d9389),metal:surface(mats.rust,0x51433a),wax:new THREE.MeshLambertMaterial({color:0xc2b295,vertexColors:true}),cloth:new THREE.MeshLambertMaterial({color:0x582128,vertexColors:true,side:THREE.DoubleSide})};
+  for(const[k,pieces]of Object.entries(batches)){const geo=mergeGeometries(pieces);for(const g of pieces)g.dispose();geo.computeBoundingSphere();const mesh=new THREE.Mesh(geo,materials[k]);mesh.name='cappella-'+k;group.add(mesh);}
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
+  const ctx=canvas.getContext('2d'),gradient=ctx.createRadialGradient(32,34,0,32,34,29);
+  gradient.addColorStop(0,'rgba(255,244,206,1)');gradient.addColorStop(.12,'rgba(255,207,128,.95)');gradient.addColorStop(.38,'rgba(255,116,29,.33)');gradient.addColorStop(1,'rgba(255,70,10,0)');ctx.fillStyle=gradient;ctx.fillRect(0,0,64,64);
+  const flameMat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas),color:0xffe6bc,transparent:true,depthWrite:false,side:THREE.DoubleSide,toneMapped:false});
+  const flameMesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(.12,.22),flameMat,flames.length),matrix=new THREE.Matrix4(),q=new THREE.Quaternion(),scale=new THREE.Vector3(),pos=new THREE.Vector3();
+  for(let i=0;i<flames.length;i++){pos.fromArray(flames[i]);matrix.compose(pos,q,scale.set(1,1,1));flameMesh.setMatrixAt(i,matrix);}flameMesh.instanceMatrix.needsUpdate=true;flameMesh.name='cappella-fiammelle';group.add(flameMesh);
+  const skyGroup=new THREE.Group();skyGroup.name='cappella-cielo';group.add(skyGroup);
+  const panorama=sharedSpaceSky(),skyMat=spaceSkyMaterial(panorama.target.texture);skyMat.uniforms.uBrightness.value=.62;
+  const sky=new THREE.Mesh(new THREE.SphereGeometry(205,24,16),skyMat);sky.name='cappella-cielo-condiviso';sky.renderOrder=-13;sky.frustumCulled=false;sky.rotation.y=-.6;skyGroup.add(sky);
+  const stars=createCosmicStars({lowQuality});stars.scale.setScalar(4.35);skyGroup.add(stars);
+  const artStatus={loaded:0,expected:4,missing:[],errors:[]},loader=new THREE.TextureLoader(),artMaterials=new Map(),jobs=[panorama.ready.then(ok=>{sky.visible=ok;})];
+  const panel=(name,w,h,x,y,z,ry=0,floor=false)=>{
+    const url=CHAPEL_ART[name];if(!url){if(!artStatus.missing.includes(name))artStatus.missing.push(name);return;}
+    let mat=artMaterials.get(name);
+    if(!mat){
+      let done;const job=new Promise(resolve=>done=resolve),tex=loader.load(url,()=>{artStatus.loaded++;done();},undefined,()=>{artStatus.errors.push(name);done();});tex.colorSpace=floor?THREE.NoColorSpace:THREE.SRGBColorSpace;tex.anisotropy=lowQuality?1:2;
+      mat=floor?new THREE.MeshBasicMaterial({map:tex,color:0x461912,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}):new THREE.MeshLambertMaterial({map:tex,color:0x9b9792});
+      artMaterials.set(name,mat);jobs.push(job);
+    }
+    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);mesh.position.set(x,y,z);mesh.rotation.set(floor?-Math.PI/2:0,ry,0);mesh.name='cappella-arte-'+name;group.add(mesh);
+  };
+  panel('relief',26,13,0,23,-867.7);panel('altar',18,6,0,3.9,-854.43);panel('sigil',16,16,0,.012,-839,0,true);
+  for(const side of[-1,1])for(const z of[-823,-849])panel('niche',8,12,side*21.97,18,z,-side*Math.PI/2);
+  const result={group,ready:Promise.all(jobs),artStatus,columns,bounds:[-21.6,21.6,-871.6,-801],altar:CHAPEL.altar,prepared:false,
+    update(dt,time,camera){
+      if(!group.visible)return;skyGroup.position.copy(camera.position);
+      // Billboard only candle flames; the sky keeps its world orientation.
+      for(let i=0;i<flames.length;i++){pos.fromArray(flames[i]);const pulse=reduced?1:1+.09*Math.sin(time*(3.3+i*.071)+i*2.7);q.copy(camera.quaternion);matrix.compose(pos,q,scale.set(1,pulse,1));flameMesh.setMatrixAt(i,matrix);}flameMesh.instanceMatrix.needsUpdate=true;
+    },
+    move:null,
+  };
+  const resolved=new Float64Array(2),radius=.34;
+  const valid=(xx,zz)=>{
+    for(const[cx,cz,r]of columns)if(Math.hypot(xx-cx,zz-cz)<r+radius)return false;
+    const a=CHAPEL.altar;return !(xx>a[0]-radius&&xx<a[1]+radius&&zz>a[2]-radius&&zz<a[3]+radius);
+  };
+  result.move=(x,z,old)=>{
+    x=THREE.MathUtils.clamp(x,result.bounds[0],result.bounds[1]);z=THREE.MathUtils.clamp(z,result.bounds[2],result.bounds[3]);
+    resolved[0]=valid(x,old.z)?x:old.x;resolved[1]=valid(resolved[0],z)?z:old.z;return resolved;
+  };
+  return result;
+}

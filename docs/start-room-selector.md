@@ -1,8 +1,10 @@
 # Ambiente iniziale e versioni allineate
 
 Il menu iniziale mostra sempre il selettore «ambiente: … ▾», anche quando non
-esiste alcun checkpoint. Le sette scelte sono tunnel (inizio), sala della
-folla, cantina e cripta, reparto, obitorio, magazzino e torre. Dopo la scelta
+esiste alcun checkpoint. Le otto scelte su questo branch sono tunnel (inizio), sala della
+folla, cantina e cripta, reparto, obitorio, magazzino, torre e cappella impossibile.
+La cappella è una deviazione del reparto in preparazione: vedere
+[stato del prototipo](impossible-chapel-prototype.md). Dopo la scelta
 si usa il pulsante ENTRA NEL GIOCO. La sala della folla parte dal tratto prima
 del portone, conservando la regia originale della sua apertura.
 
