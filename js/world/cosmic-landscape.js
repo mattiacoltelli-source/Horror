@@ -1,17 +1,18 @@
 // First-tunnel landscape only. Same renderer/camera/controller as the corridor.
-// Static geometry + an infinite starfield and a rectilinear celestial cutout:
-// the reference galaxy is never stretched around an equirectangular sphere.
+// Static terrain + the same baked spherical sky as the coded portal, with
+// existing 2.5D planets/clouds. No second scene, extra lights or live sky baking.
 import * as THREE from 'three';
 import { mergeGeometries } from '../../vendor/three/utils/BufferGeometryUtils.js';
 import { createCosmicLava } from './cosmic-lava.js';
 import { createCosmicBoulders } from './cosmic-boulders.js';
-import { createCosmicDeadwood, createCosmicSkyAccent } from './cosmic-details.js';
+import { createCosmicDeadwood } from './cosmic-details.js';
 import { createCosmicCampfire } from './cosmic-campfire.js';
 import { createCosmicStars } from './cosmic-stars.js';
 import { createCosmicSkyPlates } from './cosmic-sky-plates.js';
 import { COSMIC_SKY_IMAGE } from './cosmic-sky-image.js';
+import { sharedSpaceSky, spaceSkyMaterial } from './shared-space-sky.js';
 
-export const COSMIC_ASSETS = ['assets/tex/cosmic_ground.webp', 'assets/tex/cosmic_galaxy.webp', 'assets/tex/cosmic_lava.webp'];
+export const COSMIC_ASSETS = ['assets/tex/cosmic_ground.webp', 'assets/tex/cosmic_lava.webp'];
 const clamp = (x,a,b) => Math.max(a,Math.min(b,x));
 const smooth = (a,b,x) => { const u=clamp((x-a)/(b-a),0,1);return u*u*(3-2*u); };
 const hash = (x,z) => {const a=Math.sin(x*127.1+z*311.7)*43758.5453;return a-Math.floor(a);};
@@ -23,7 +24,7 @@ const noise = (x,z) => {
 export function createCosmicLandscape({x,z,xStart=x+.4,uvScale=[1.6,1.6]}) {
   const group=new THREE.Group();group.name='pianeta-alieno';
   const skyGroup=new THREE.Group();skyGroup.name='cosmo-cielo-infinito';group.add(skyGroup);
-  const status={loaded:false,prepared:false,error:null};
+  const status={loaded:false,prepared:false,error:null,sharedSky:false};
   const pending=[];
   function load(url) {
     let resolve,reject;
@@ -34,8 +35,7 @@ export function createCosmicLandscape({x,z,xStart=x+.4,uvScale=[1.6,1.6]}) {
   }
   const groundTexture=load(COSMIC_ASSETS[0]);
   groundTexture.wrapS=groundTexture.wrapT=THREE.RepeatWrapping;
-  const galaxyTexture=load(COSMIC_ASSETS[1]);
-  const lavaTexture=load(COSMIC_ASSETS[2]);
+  const lavaTexture=load(COSMIC_ASSETS[1]);
   const celestialTexture=load(COSMIC_SKY_IMAGE);
   // Fine photographic gravel plus real vertex lighting. Lambert reuses the
   // existing flashlight/hemisphere lights, with one albedo sample and no PBR maps.
@@ -109,32 +109,30 @@ export function createCosmicLandscape({x,z,xStart=x+.4,uvScale=[1.6,1.6]}) {
   const rockGeometry=mergeGeometries(pieces);for(const g of pieces)g.dispose();rockGeometry.computeBoundingSphere();
   const rocks=new THREE.Mesh(rockGeometry,terrainMaterial);rocks.name='cosmo-massi';group.add(rocks);
 
-  // Richer static stars and faint distant galaxies reuse the same single draw.
+  // Keep the existing fine stars over the panorama; also works without decoding.
   const stars=createCosmicStars({lowQuality:!!globalThis.__lowQ}),starMaterial=stars.material;skyGroup.add(stars);
-  const moon=createCosmicSkyAccent(groundTexture);skyGroup.add(moon);
   const celestial=createCosmicSkyPlates(celestialTexture,{lowQuality:!!globalThis.__lowQ});skyGroup.add(celestial);
-
-  // A camera-translated, world-oriented rectilinear plate preserves the galaxy's
-  // photographed aspect and diagonal. Looking around does not rotate it with you.
-  const galaxyMaterial=new THREE.MeshBasicMaterial({map:galaxyTexture,transparent:true,alphaTest:.004,depthWrite:false,fog:false,toneMapped:false});
-  const galaxy=new THREE.Mesh(new THREE.PlaneGeometry(61,61*768/1500),galaxyMaterial);
-  const elevation=16*Math.PI/180;
-  galaxy.position.set(38*Math.cos(elevation),38*Math.sin(elevation),0);
-  galaxy.lookAt(0,0,0);galaxy.renderOrder=-10;galaxy.frustumCulled=false;galaxy.name='cosmo-galassia';skyGroup.add(galaxy);
+  const panorama=sharedSpaceSky(),skyMaterial=spaceSkyMaterial(panorama.target.texture);
+  const dome=new THREE.Mesh(new THREE.SphereGeometry(48,globalThis.__lowQ?16:24,globalThis.__lowQ?10:12),skyMaterial);
+  // Present the Milky Way above the exit. This orientation stays fixed in the
+  // world; moving the camera only translates the sky, never turns it with you.
+  dome.quaternion.setFromUnitVectors(new THREE.Vector3(.69,.08,-.72).normalize(),new THREE.Vector3(Math.cos(.4),Math.sin(.4),0));
+  dome.name='cosmo-cielo-portale';dome.visible=false;dome.renderOrder=-13;dome.frustumCulled=false;skyGroup.add(dome);
+  pending.push(panorama.ready.then(loaded=>{status.sharedSky=loaded;dome.visible=loaded;}));
   const origin=new THREE.Vector3(x,1.62,z);skyGroup.position.copy(origin);
   let prepared=null;
   const ready=Promise.all(pending).then(()=>{status.loaded=true;return true;}).catch(error=>{
-    status.error=error;galaxy.visible=celestial.visible=false;console.warn(error);return false;
+    status.error=error;dome.visible=celestial.visible=false;stars.visible=true;console.warn(error);return false;
   });
   return {
     group,groundTexture,groundMaterial:terrainMaterial,ready,status,height,lava,
     followCamera(camera) {if(group.visible){skyGroup.position.copy(camera.position);const t=(globalThis.performance?.now?.()??0)/1000;campfire.update(t);lava.update(t);}},
-    setSkyBrightness(v) {galaxyMaterial.color.setScalar(v);starMaterial.color.setScalar(v);moon.material.color.setScalar(v);celestial.material.color.setScalar(v);},
+    setSkyBrightness(v) {skyMaterial.uniforms.uBrightness.value=v;starMaterial.color.setScalar(v);celestial.material.color.setScalar(v);},
     setSurfaceBrightness(v) {lava.setBrightness(v);campfire.setBrightness(v);},
     prepare(renderer,scene,camera) {
       return prepared??=(async()=>{
         await ready;
-        for(const t of [groundTexture,galaxyTexture,lavaTexture,celestialTexture])if(t.image)renderer.initTexture(t);
+        for(const t of [groundTexture,lavaTexture,celestialTexture,...(status.sharedSky?[panorama.target.texture]:[])])if(t.image)renderer.initTexture(t);
         group.updateMatrixWorld(true);
         if(renderer.compileAsync)await renderer.compileAsync(group,camera,scene);else renderer.compile(group,camera,scene);
         status.prepared=true;

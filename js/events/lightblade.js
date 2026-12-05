@@ -14,30 +14,42 @@ const smokeTex = (() => { const c = document.createElement('canvas'); c.width = 
 
 export function createLightBlade({ group, camera, player, audio, say, warm, finish, z0, text }) {
   const B = { active: false, state: 'idle', t: 0, ready: false };
+  const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false;
   const top = (m) => { m.renderOrder = 12; m.frustumCulled = false; return m; };
   // ---- il nucleo di plasma in mano (figlio della camera) ----
   const hand = new THREE.Group(); hand.visible = false; camera.add(hand);
-  const coreMat = new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+  const coreMat = new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: THREE.NormalBlending, fog: false,
     uniforms: { uT: { value: 0 }, uK: { value: 0 } },
     vertexShader: 'varying vec3 vN, vV, vP; void main() { vP = position; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+    // Interlaced currents wrap the existing sphere: no raymarching, texture,
+    // extra shell or octave noise. The surface remains spherical in flight.
     fragmentShader: `varying vec3 vN, vV, vP; uniform float uT, uK;
-      float h(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
-      float n3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y), mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
-      void main() { float fr = pow(1.0 - max(0.0, dot(normalize(vN), normalize(vV))), 2.2);
-        vec3 q = vP * 38.0; float pl = n3(q + vec3(0.0, uT * 2.4, 0.0)) * 0.6 + n3(q * 2.1 - vec3(uT * 3.1, 0.0, uT)) * 0.4;
-        float arc = smoothstep(0.62, 0.9, pl);
-        vec3 col = mix(vec3(0.08, 0.11, 0.17), vec3(0.32, 0.42, 0.49), pl) * (0.5 + 0.9 * pl) * 0.82 + vec3(0.42, 0.5, 0.53) * fr * 0.55 + vec3(0.66, 0.62, 0.49) * arc * 0.35;
-        col *= 0.75 + 0.18 * uK; gl_FragColor = vec4(min(col, vec3(0.95)), 0.9); }` });
-  const core = top(new THREE.Mesh(new THREE.SphereGeometry(0.022, 28, 20), coreMat)); hand.add(core);
-  const halo = top(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, fog: false, opacity: 0.25 }))); halo.scale.setScalar(0.15); hand.add(halo);
+      void main() {
+        vec3 p=normalize(vP);float facing=max(0.0,dot(normalize(vN),normalize(vV))),rim=1.0-facing;
+        float angle=atan(p.y,p.x+.0001),radius=length(p.xy);
+        float warp=sin(p.x*8.0+p.z*6.0+uT*2.0)*.75+sin(p.y*11.0-p.z*4.0-uT*1.6)*.5;
+        float spiral=angle*9.0-radius*24.0+p.z*8.0-uT*7.0+warp;
+        float counterflow=angle*5.0+radius*33.0-p.z*5.0+uT*5.0+warp*1.3;
+        float threads=pow(.5+.5*sin(spiral),6.0)*(.55+.45*sin(counterflow));
+        threads+=pow(.5+.5*sin(angle*13.0-radius*18.0+warp-uT*4.2),14.0)*.3;
+        float charge=clamp(uK,0.0,1.2);
+        vec3 col=mix(vec3(.018,.085,.16),vec3(.07,.27,.39),pow(facing,.4));
+        col+=vec3(.20,.48,.65)*threads*(.7+.3*charge)+vec3(.18,.40,.50)*pow(facing,6.0)*(.4+.4*charge);
+        col+=vec3(.06,.21,.28)*rim*rim;
+        col*=.82+.18*charge;gl_FragColor=vec4(min(col,vec3(.90,.95,1.0)),.94);
+      }` });
+  const core = top(new THREE.Mesh(new THREE.SphereGeometry(0.022, 28, 20), coreMat)); core.name='plasma-nucleo';hand.add(core);
+  const halo = top(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color:0x9ac4d2, transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, fog: false, opacity: 0.25 }))); halo.scale.setScalar(0.15); hand.add(halo);
   // scintille attorno al nucleo
-  const NS = 26, sparkPos = new Float32Array(NS * 3), sparkSeed = Array.from({ length: NS }, () => [Math.random() * 6.28, Math.random() * 6.28, 0.07 + Math.random() * 0.1, 0.5 + Math.random() * 1.5]);
-  const sparks = top(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(sparkPos, 3)), new THREE.PointsMaterial({ map: glowTex, color: 0xa4b4bf, size: 0.03, transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, fog: false }))); hand.add(sparks);
-  const rest = new THREE.Vector3(0.075, -0.115, -0.36);
+  const NS = 26, sparkPos = new Float32Array(NS * 3), sparkSeed = Array.from({ length: NS }, () => [Math.random() * 6.28, Math.random() * 6.28, 0.024 + Math.random() * 0.015, 0.8 + Math.random() * 1.3]);
+  const sparks = top(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(sparkPos, 3)), new THREE.PointsMaterial({ map: glowTex, color: 0x9ac4d2, size: 0.009, transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, fog: false }))); hand.add(sparks);
+  sparks.name='plasma-scintille';
+  const rest = new THREE.Vector3(0.075, -0.115, -0.36),chargedPose=new THREE.Vector3(0,-.04,-.42),lightPose=new THREE.Vector3();
   let charge = 0;
   const setPose = (k) => {
+    if(reduced)k=0;
     hand.position.copy(rest); hand.position.y += Math.sin(k * 1.9) * 0.006; hand.position.x += Math.sin(k * 1.3) * 0.003;
-    hand.position.lerp(new THREE.Vector3(0, -0.04, -0.42), Math.min(1, charge * 0.7));
+    hand.position.lerp(chargedPose, Math.min(1, charge * 0.7));
     core.scale.setScalar((1 + 0.06 * Math.sin(k * 7) + charge * 1.5)); halo.scale.setScalar(0.15 + 0.015 * Math.sin(k * 5) + charge * 0.4);
     coreMat.uniforms.uT.value = k; coreMat.uniforms.uK.value = charge;
     for (let i = 0; i < NS; i++) { const [a, b, r, sp] = sparkSeed[i], rr = r * (1 + charge * 1.8), t = k * sp; sparkPos[i * 3] = Math.cos(a + t) * rr; sparkPos[i * 3 + 1] = Math.sin(b + t * 1.3) * rr; sparkPos[i * 3 + 2] = Math.sin(a + t) * rr * 0.8; }
@@ -60,8 +72,8 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
   // ---- il proiettile di plasma: parte dalla mano, vola verso la suora lasciando una scia, esplode sul suo petto ----
   const boltMat = coreMat.clone(); boltMat.depthTest = true; boltMat.uniforms = { uT: { value: 0 }, uK: { value: 1.2 } };
   const bolt = new THREE.Group(); bolt.visible = false; group.add(bolt);
-  const boltCore = new THREE.Mesh(new THREE.SphereGeometry(0.11, 24, 16), boltMat); boltCore.renderOrder = 12; boltCore.frustumCulled = false; bolt.add(boltCore);
-  const boltHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.32 })); boltHalo.scale.setScalar(1.1); boltHalo.renderOrder = 12; boltHalo.frustumCulled = false; bolt.add(boltHalo);
+  const boltCore = new THREE.Mesh(new THREE.SphereGeometry(0.11, 24, 16), boltMat);boltCore.name='plasma-proiettile';boltCore.renderOrder = 12; boltCore.frustumCulled = false; bolt.add(boltCore);
+  const boltHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color:0x9ac4d2, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.32 })); boltHalo.scale.setScalar(1.1); boltHalo.renderOrder = 12; boltHalo.frustumCulled = false; bolt.add(boltHalo);
   const NT = 22, trailPos = new Float32Array(NT * 3);
   const trail = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(trailPos, 3)), new THREE.PointsMaterial({ map: glowTex, color: 0x9fb1bf, size: 0.16, sizeAttenuation: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0 })); trail.frustumCulled = false; trail.renderOrder = 11; bolt.add(trail);
   // esplosione: alone + scintille radiali sul punto d'impatto
@@ -126,7 +138,7 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
     nun.scale.set(1, 1, 1); clips.Idle?.stop(); clips.Apparition?.reset().setLoop(THREE.LoopOnce, 1).play(); if (clips.Apparition) clips.Apparition.clampWhenFinished = true;
     audio.swell?.(3, 0.5); B.state = 'come'; B.t = 0;
   };
-  B.lightUp = (k) => { const v = new THREE.Vector3(0.1, -0.1, -0.5); camera.localToWorld(v); warm.position.copy(v); warm.intensity = 9.5 * k * (1 + Math.sin(performance.now() * 0.02) * 0.05); };
+  B.lightUp = (k) => { lightPose.set(.1,-.1,-.5); camera.localToWorld(lightPose); warm.position.copy(lightPose); warm.intensity = 9.5 * k * (1 + Math.sin(performance.now() * 0.02) * 0.05); };
   let tAll = 0;
   // la visuale si gira piano verso la suora, cosi' si vede il colpo partire e arrivare
   const aim = (dt, rate) => { const dx = nun.position.x - player.pos.x, dz = nun.position.z - player.pos.z; const ty = Math.atan2(-dx, -dz); let d = ty - player.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); player.yaw += d * Math.min(1, dt * rate); player.pitch += (0.05 - player.pitch) * Math.min(1, dt * rate); };
@@ -159,7 +171,7 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
     if (st === 'bolt') {
       aim(dt, 3); bTarget.set(nun.position.x, 1.3, nun.position.z); charge = Math.max(0, charge - dt * 3);
       const k = Math.min(1, B.t / bDur), e = Math.pow(k, 1.7);
-      bDir.copy(bTarget).sub(bStart).normalize(); bolt.position.lerpVectors(bStart, bTarget, e); boltMat.uniforms.uT.value = tAll * 1.5;
+      bDir.copy(bTarget).sub(bStart).normalize(); bolt.position.lerpVectors(bStart, bTarget, e); boltMat.uniforms.uT.value = reduced?0:tAll * 1.5;
       const sc = 0.7 + 0.5 * k; boltCore.scale.setScalar(sc); boltHalo.scale.setScalar(1.0 + 0.5 * k + 0.1 * Math.sin(tAll * 40));
       // Grow the trail only through space already travelled. A full two-metre
       // trail at launch crossed the camera and stacked large additive sprites.
