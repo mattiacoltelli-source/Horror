@@ -9,6 +9,7 @@ import { createSpacePreview } from '../world/space-preview.js';
 import { createScenePreparation } from '../render/scene.js';
 import { SPACE_BAKES } from '../world/space-bakes.js';
 import { fillBakedTexture } from '../world/baked-texture.js';
+import { sharedSpaceSky, spaceSkyMaterial } from '../world/shared-space-sky.js';
 
 const NOISE = `
 float h31(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -45,11 +46,12 @@ export function createSpaceFall({ renderer, camera, player, audio, say, isBusy }
   const jobs = [];
   const SPHERE_DIR = 'vec3 sphereDir(vec2 uv) { float ph = uv.x * 6.2831853, th = (1.0 - uv.y) * 3.1415927; return vec3(-cos(ph) * sin(th), cos(th), sin(ph) * sin(th)); }';
   const bake = (w, h, frag, uniforms = {}, strips = 1, filter = THREE.LinearFilter) => {
-    const rt = new THREE.WebGLRenderTarget(w, h, { minFilter: filter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false });
+    const panorama = jobs.length === 0 && w === SPACE_BAKES[0].w && h === SPACE_BAKES[0].h ? sharedSpaceSky() : null;
+    const rt = panorama?.target || new THREE.WebGLRenderTarget(w, h, { minFilter: filter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false });
     const mat = new THREE.ShaderMaterial({ vertexShader: BAKE_VS, fragmentShader: frag, uniforms: { uT: { value: 0 }, ...uniforms }, depthTest: false, depthWrite: false });
     const cached = SPACE_BAKES[jobs.length];
     const job = { rt, mat, w, h, strips, done: 0 };
-    job.ready = cached && cached.w === w && cached.h === h ? fillBakedTexture(rt.texture, cached).then(loaded => {
+    job.ready = cached && cached.w === w && cached.h === h ? (panorama?.ready || fillBakedTexture(rt.texture, cached)).then(loaded => {
       // Raw RGBA preserves mask-alpha AND colour in transparent pixels.
       if (loaded) { job.done = strips; mat.dispose(); }
     }) : Promise.resolve();
@@ -85,10 +87,8 @@ export function createSpaceFall({ renderer, camera, player, audio, say, isBusy }
         float dens = 0.80 - 0.12 * band;
         col += stars(d, 90.0, dens + 0.08, 0.18) * 1.4 + stars(d, 170.0, dens + 0.05, 0.16) + stars(d, 320.0, dens, 0.14) * 0.8 + stars(d, 40.0, 0.94, 0.2) * 2.0;
         gl_FragColor = vec4(min(col, vec3(1.0)), 1.0); }`, {}, 16);
-  const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uTex: { value: skyTex }, uWin: { value: 0 } },
-    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'varying vec2 vUv; uniform sampler2D uTex; uniform float uWin; void main() { vec3 c = texture2D(uTex, vUv).rgb; float l = dot(c, vec3(0.3, 0.5, 0.2)); c = mix(vec3(l), c, 0.82) * 0.86; c = mix(c, vec3(l) * vec3(0.86, 0.92, 1.0), 0.93 * uWin) * (1.0 - 0.4 * uWin) ; gl_FragColor = vec4(c, 1.0); }' });
-  const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(900, 40, 24), skyMat); skyMesh.renderOrder = -10; skyMesh.frustumCulled = false; sky.add(skyMesh);
+  const skyMat = spaceSkyMaterial(skyTex);
+  const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(900, 40, 24), skyMat); skyMesh.name = 'cielo-portale-codice'; skyMesh.renderOrder = -10; skyMesh.frustumCulled = false; sky.add(skyMesh);
   const galaxyMat = (seed, tilt, hue) => {
     const tex = bake(128, 128, NOISE + `varying vec2 vUv; uniform float uSeed, uTilt; uniform vec3 uHue;
       void main() { vec2 p = (vUv - 0.5) * 2.0; p.y /= uTilt; float r = length(p); if (r > 1.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; } float a = atan(p.y, p.x);
