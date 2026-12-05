@@ -51,7 +51,7 @@ export function createTower({ scene, mats, player, camera, audio, lights, instab
   let L = null, R = null;
   pending.push(new Promise(resolve => loader.load('assets/models/door.glb', (g) => { const m = g.scene; L = m.getObjectByName('large_castle_door_left'); R = m.getObjectByName('large_castle_door_right'); L?.rotation.set(0, 0, 0); R?.rotation.set(0, 0, 0); m.rotation.y = Math.PI; door.add(m); resolve(); }, undefined, () => resolve())));
   T.ready = Promise.all(pending);
-  T.prepare = async () => { await T.ready; return flags.bladeEnding ? [] : combat?.prepare?.(); };
+  T.prepare = async () => { await T.ready; return flags.bladeEnding ? blade.prepare() : combat?.prepare?.(); };
   { // l'oltre-porta è buio: sagoma ad arco nera davanti al muro, dietro i battenti (si vede solo oscurità, mai il muro)
     const sh = new THREE.Shape(); sh.moveTo(-0.95, 0); sh.lineTo(0.95, 0); sh.lineTo(0.95, 1.92); sh.absarc(0, 1.92, 0.95, 0, Math.PI, false); sh.lineTo(-0.95, 0);
     const cap = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: 0x000000, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
@@ -77,18 +77,30 @@ export function createTower({ scene, mats, player, camera, audio, lights, instab
 
   T.onPreview = () => { if (T.entry) T.entry.visible = false; lights.addLamp(0, 5.4, TOWER.z0 - 7 + T.pdz, 0xffd4a0); };   // dal magazzino la soglia e' aperta finche' non entri
   T.enter = (seamless = false) => {
+    st = 'idle'; T.fightDelay = -1; T.fightSaid = false;
+    if (combat?.active || combat?.starting) combat.hideAll(); scare?.abort?.();
     blade.abort(); T.bladeT = 0; if (flags.bladeEnding) blade.load(); else flags.bladeEnding = false;
     T.group.visible = true; T.opened = false; player.box = T.bounds; if (T.entry) T.entry.visible = true; if (seamless) audio.doorBang?.(new THREE.Vector3(0, 1.3, TOWER.z0 + 0.5), 0.8); else { player.pos.set(0.3, 1.62, TOWER.z0 - 1.6); player.yaw = 0; player.pitch = 0; player.frozen = false; }   // seamless: la porta si chiude alle tue spalle
     lights.setLamps(lampPos, 2.4, 0xffd4a0); fixtures.forEach((fixture, i) => { lights.lamps[i].mesh = fixture; }); lights.grade({ fog: 0x0a0503, hemi: [0x6a3e22, 0x120804, 0.42] }); scene.fog.density = 0.04; audio.duck(1, 1.5); instab.set(0.05, 6);
     warm.position.set(stovePos.x + 0.1, 1.0, stovePos.z + 0.2); warm.intensity = 36;
   };
-  T.leave = () => { blade.abort(); T.group.visible = false; warm.intensity = 0; };
+  T.leave = () => { T.fightDelay = -1; st = 'idle'; if (combat?.active || combat?.starting) combat.hideAll(); scare?.abort?.(); blade.abort(); T.group.visible = false; warm.intensity = 0; };
 
   const dv = new THREE.Vector3(), fw = new THREE.Vector3(), ep = new THREE.Vector3(); let wt = 0, open = 0, st = 'idle';
   const bustMove = unseenMover({ camera, getObj: () => T.bust, max: 3, gap: 7, move: (n) => { turnToward(T.bust, player.pos, n); audio.shuffle?.(0.5, 0.22); } });
   T.update = (dt, time) => {
     if (T.preview) return;
     if (!T.group.visible) return;
+    // The existing 1.1/1.6-second cues follow the game clock, so a pause or
+    // leaving the tower cannot start a hidden fight behind another scene.
+    if (st === 'fight' && T.fightDelay >= 0) {
+      T.fightDelay += dt;
+      if (!T.fightSaid && T.fightDelay >= 1.1) { T.fightSaid = true; say('girati' + (P ? ' ' + P.name : '') + '.', 3200, 'urgent'); }
+      if (T.fightDelay >= 1.6) {
+        T.fightDelay = -1;
+        combat.begin('ahead', agneseEnding(flags.turned ? TEXT.B : TEXT.A, flags), new THREE.Vector3(0, 0, TOWER.z0 - 1), flags.noGun ? 9.2 : (flags.turned ? 16 : 21) + ((flags.notes ?? 0) >= 1 ? 6 : 0), null, !!flags.noGun);
+      }
+    }
     bedroom.update(dt);
     if (st === 'idle') bustMove(dt);
     wt += dt; warm.intensity = (36 + Math.sin(time * 9) * 3 + Math.sin(time * 23) * 1.6) * (st === 'idle' ? 1 : st === 'opening' ? 0.5 : 0.04);
@@ -116,12 +128,11 @@ export function createTower({ scene, mats, player, camera, audio, lights, instab
 
   // APRI: il finale dipende dalle scelte
   T.open = () => {
-    if (T.opened) return; T.opened = true; T.near = false; actBtn.classList.add('hidden');
+    if (T.opened || !T.group.visible || T.preview) return; T.opened = true; T.near = false; actBtn.classList.add('hidden');
     // (il vecchio finale segreto dello specchio non c'è più: la suora arriva sempre, qualunque cosa tu abbia guardato)
     // la porta è chiusa a chiave: dietro di te, nel buio, qualcosa entra nella stanza. Devi girarti.
-    setTimeout(() => say('girati' + (P ? ' ' + P.name : '') + '.', 3200, 'urgent'), 1100);   // la porta non si apre: dietro di te c'è qualcosa, devi girarti
+    T.fightDelay = 0; T.fightSaid = false;
     st = 'fight'; actBtn.classList.add('hidden'); audio.doorBang(new THREE.Vector3(0, 1.4, zFar), 0.7); player.addShake(0.5); lights.lamp(0, 'off'); lights.lamp(1, 'off'); audio.duck(0.15, 0.2);
-    setTimeout(() => combat.begin('ahead', agneseEnding(flags.turned ? TEXT.B : TEXT.A, flags), new THREE.Vector3(0, 0, TOWER.z0 - 1), flags.noGun ? 9.2 : (flags.turned ? 16 : 21) + ((flags.notes ?? 0) >= 1 ? 6 : 0), null, !!flags.noGun), 1600);   // senza pistola: 2 teletrasporti (4.5 s e 9 s) e poi il jump scare
   };
   return T;
 }
