@@ -44,6 +44,7 @@ precompilati insieme alle varianti della stanza.
 ```sh
 node --experimental-vm-modules tools/check_sister_presence.cjs
 node tools/check_cosmic_dialogue.cjs
+node tools/check_sister_shell.cjs
 node tools/visual-qa/sister.cjs --profile laya --out tools/visual-qa/output/sister-review
 ```
 
@@ -94,3 +95,15 @@ Una prima esecuzione offline è stata interrotta dal banner di aggiornamento
 mentre si stava ancora modificando la cache del checkout di test; il clic del
 monitor era intercettato dal banner. La verifica va ripetuta a sorgenti ferme,
 senza forzare il clic o nascondere il banner dal codice pubblico.
+
+La ripetizione completa è passata con la shell `9063a05d30`: 227 asset,
+23 mappe cotte, avvio senza rete di obitorio/torre/magazzino, sorella Laya e
+fumo condiviso caricati correttamente, monitor disattivato/attivabile e nessun
+errore JavaScript. Dopo la sola rifinitura del contrasto del personaggio, la
+shell finale `416aa11090` è stata verificata separatamente con il vero service
+worker: sorgenti dei moduli identici byte per byte e intero grafo di import
+della sorella accessibile offline. Gli asset restano `078c735ff1`.
+
+Da vicinissimo restano visibili i limiti della base: iridi semplici e transizione
+bocca/mandibola stilizzata. La revisione conserva la figura bruciata originaria;
+non sostituisce il personaggio con un nuovo modello realistico.
