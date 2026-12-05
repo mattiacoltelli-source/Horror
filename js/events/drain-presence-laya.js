@@ -1,6 +1,6 @@
-// Laya-only art trial. Reuse the shipped encounter, stamp, 128 instances and
-// fixed grate; change only the cloud shader and the eye's visual envelope.
-// The normal encounter module stays byte-identical for every other profile.
+// Approved Laya effect, now shared by all profiles. Keep its original module
+// path/identifiers and exact shader/animation code for visual parity.
+// Reuse the shipped encounter, stamp, 128 instances and fixed grate.
 const smooth=(x,a,b)=>{const u=Math.max(0,Math.min(1,(x-a)/(b-a)));return u*u*(3-2*u);};
 
 export function refineLayaDrain(drain) {

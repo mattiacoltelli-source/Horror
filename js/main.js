@@ -140,10 +140,10 @@ const glassEvent = createGlassEvent({ scene, renderer, camera, player, audio, li
 const drainPresence = createDrainPresence({ scene, tunnel: tunnelG, player, lights, audio, glass: glassEvent,
   isActive: () => story?.current() === 'tunnel' && !story.busy() && tunnelG.visible && !dawn?.active,
   reduced: matchMedia('(prefers-reduced-motion: reduce)').matches });
-// Laya is the only public trial profile. Others never import or patch it.
-const layaDrainReady = PKEY === 'laya' ? import('./events/drain-presence-laya.js')
+// Approved in Laya; the exact same flow now applies to every version.
+const drainFlowReady = import('./events/drain-presence-laya.js')
   .then(({refineLayaDrain})=>refineLayaDrain(drainPresence))
-  .catch(error=>console.warn('Laya smoke trial unavailable; keeping the original effect',error)) : null;
+  .catch(error=>console.warn('Smoke flow unavailable; keeping the original effect',error));
 // porta laterale del tunnel + passaggio che si piega (?porta=0 la spegne; i varchi restano chiusi dai tamponi)
 const sideFold = createSideFold({ scene, tunnel: tunnelG, mats, player, camera, audio, lights, instab, gaze, getSpace: () => space, say: (...a) => say(...a) });
 if (new URLSearchParams(location.search).get('porta') === '0') { sideFold.enabled = false; sideFold.group.visible = false; player.constrainMove = null; tunnelG.userData.plugs[0].visible = true; }
@@ -358,7 +358,7 @@ async function enter() {
   // Finish existing startup resources before taking shader/light snapshots.
   await Promise.all([environmentReady, materialsReady(), decorReady(tunnelG), doorEvent.ready, space.ready, ...initialResources]);
   if (sideFold.enabled) await sideFold.prepare(renderer);   // texture GPU e shader del paesaggio pronti prima di lasciare il menu
-  if (layaDrainReady) await layaDrainReady;
+  await drainFlowReady;
   await drainPresence.prepare(renderer, camera);
   await hall.prepare(renderer, camera, [dust.pts]);
   if (!restoreCk && (!requestedStart || requestedStart === 'porta')) await prepareScene();

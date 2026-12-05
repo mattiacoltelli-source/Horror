@@ -1,5 +1,10 @@
 # Fumo: banco di prova Laya — 5 dicembre 2026
 
+**Nota storica:** dopo l'approvazione dell'utente, l'effetto è stato esteso a
+tutte le versioni senza modificarne shader o animazione. Vedi
+[distribuzione generale](smoke-flow-rollout.md). Quanto segue documenta il
+banco di prova iniziale, nel quale l'attivazione era riservata a Laya.
+
 Attivo esclusivamente con il profilo `?per=laya`, anche dal menu delle versioni
 personalizzate. `PKEY` normalizza il nome; le altre personalizzazioni non
 importano né applicano il modulo sperimentale. Il controller originale,

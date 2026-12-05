@@ -1,5 +1,5 @@
 // node --experimental-vm-modules tools/check_laya_smoke.cjs
-// Real encounter/refiner with real Three objects, plus the actual profile gate.
+// Real encounter/refiner with real Three objects, plus shared profile activation.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),cp=require('node:child_process'),assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
 (async()=>{
@@ -47,12 +47,14 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
  const reduced=make(true,true);reduced.d.update(3.2);reduced.d.update(1);const u=cloud(reduced.d).material.uniforms;const t=u.uTime.value;reduced.d.update(.6);assert.equal(u.uMotion.value,0);assert.equal(u.uTime.value,t);
  // The existing controller and its shared helpers are untouched.
  for(const file of['js/events/drain-presence.js','js/world/mist-texture.js','js/world/drain-grate.js','js/personal.js','js/render/quality.js'])assert.deepEqual(fs.readFileSync(path.join(root,file)),cp.execFileSync('git',['show','a556a100c95afbf9b5fffc6334d7f099e09922b1:'+file],{cwd:root,maxBuffer:2e6}),file+' stays byte-identical');
- const main=fs.readFileSync(path.join(root,'js/main.js'),'utf8'),gate=main.slice(main.indexOf('const layaDrainReady ='),main.indexOf('// porta laterale',main.indexOf('const layaDrainReady =')));
+ const approved=cp.execFileSync('git',['show','2a9caaac99d1d8f1bbe1b51f2046d5056bf7ca02:js/events/drain-presence-laya.js'],{cwd:root,encoding:'utf8'}),current=fs.readFileSync(path.join(root,'js/events/drain-presence-laya.js'),'utf8');
+ const code=s=>s.replace(/^\/\/.*\n/gm,'');assert.equal(code(current),code(approved),'shader and animation code remain identical to the approved Laya version');
+ const main=fs.readFileSync(path.join(root,'js/main.js'),'utf8'),gate=main.slice(main.indexOf('const drainFlowReady ='),main.indexOf('// porta laterale',main.indexOf('const drainFlowReady =')));
  const profiles=['','?per=laya','?per=Laya','?per=yana','?per=elisa','?per=alice','?per=rebecca','?per=steve','?per=mati','?per=matilde','?per=tommy','?per=gabriele','?per=Anna'];
  for(const query of profiles){
   const pc=vm.createContext({console,location:{search:query},URLSearchParams}),personal=new vm.SourceTextModule(fs.readFileSync(path.join(root,'js/personal.js'),'utf8'),{context:pc});await personal.link(()=>{throw Error('unexpected personal import');});await personal.evaluate();
-  let imports=0,refinements=0;const promise=new Function('PKEY','drainPresence','load',gate.replace('import(','load(')+';return layaDrainReady;')(personal.namespace.PKEY,{},async name=>{imports++;assert.equal(name,'./events/drain-presence-laya.js');return{refineLayaDrain(){refinements++;}};});await promise;
-  const expected=personal.namespace.PKEY==='laya'?1:0;assert.equal(imports,expected,query);assert.equal(refinements,expected,query);
+  let imports=0,refinements=0;const promise=new Function('PKEY','drainPresence','load',gate.replace('import(','load(')+';return drainFlowReady;')(personal.namespace.PKEY,{},async name=>{imports++;assert.equal(name,'./events/drain-presence-laya.js');return{refineLayaDrain(){refinements++;}};});await promise;
+  assert.equal(imports,1,query);assert.equal(refinements,1,query);
  }
- console.log(JSON.stringify({result:'PASS',profiles:profiles.length,traces,instances:128,draws:next.d.metrics.maxDrawCalls,eyesAnchored:true,legacyByteIdentical:true,reducedMotion:true,unchangedTiming:true,gate:'Laya only'}));
+ console.log(JSON.stringify({result:'PASS',profiles:profiles.length,traces,instances:128,draws:next.d.metrics.maxDrawCalls,eyesAnchored:true,legacyByteIdentical:true,reducedMotion:true,unchangedTiming:true,approvedCodeIdentical:true,activation:'all profiles'}));
 })().catch(error=>{console.error(error);process.exitCode=1;});
