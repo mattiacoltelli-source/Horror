@@ -1,10 +1,10 @@
 {
   "status": "validated-original-art-integrated",
   "scope": "generic version only; personalized routes, room list and ward door appearance preserved",
-  "sourceBase": "7cea2db44692d9f05b2dc3e5699d85c0d1d6e911",
-  "captureCommit": "6d6e9128942fbd62897c11648a6bb54f2ff7e86f",
+  "sourceBase": "831672df93193ccc7045723e765bde7eb65269c7",
+  "captureCommit": "831672df93193ccc7045723e765bde7eb65269c7",
   "captureDirty": true,
-  "shell": "3392364465",
+  "shell": "631b800dbd",
   "assets": "0fa9f5eebf",
   "artwork": {
     "files": 4,
@@ -146,17 +146,35 @@
   },
   "visual": {
     "result": "PASS",
-    "frames": 14,
+    "frames": 19,
     "reviewed": true,
     "residentTriangles": 11048,
-    "meshes": 14,
+    "meshes": 15,
     "points": 3500,
     "errors": [],
-    "captures": "tools/visual-qa/output/chapel-art-2 (ignored) in the execution workspace"
+    "captures": "tools/visual-qa/output/ancient-after-2 (ignored) in the execution workspace"
   },
   "limitations": [
     "No Android physical-device performance measurement.",
     "Reliefs are 2.5D; carved depth/part of shading are authored in the images.",
     "No claim that controlled inspection recordings are a full native gameplay review."
-  ]
+  ],
+  "columnRevision": {
+    "openEnded": true,
+    "height": 480,
+    "fadeEndsBeforeExistingFarPlane": true,
+    "staticWear": true,
+    "trianglesBefore": 11048,
+    "trianglesAfter": 11048,
+    "extraVisibleDrawCalls": 1,
+    "newTextures": 0,
+    "unitChecks": [
+      "RGBA bounds",
+      "opaque seam",
+      "invisible upper end",
+      "no horizontal caps",
+      "shared stone texture"
+    ],
+    "measurementFile": "docs/chapel-columns-sky-measurements.json"
+  }
 }

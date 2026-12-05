@@ -4,11 +4,12 @@ import { sharedSpaceSky, spaceSkyMaterial } from './shared-space-sky.js';
 import { createCosmicStars } from './cosmic-stars.js';
 import { CHAPEL_ART } from './chapel-art.js';
 
-export const CHAPEL = { z0:-800, width:44, length:72, columnHeight:96, altar:[-12,12,-865,-853], entry:[0,1.05,-800.12] };
+export const CHAPEL = { z0:-800, width:44, length:72, columnHeight:480, altar:[-12,12,-865,-853], entry:[0,1.05,-800.12] };
 
 export function createChapelView({mats,reduced=false,lowQuality=false}) {
   const group=new THREE.Group();group.name='cappella-impossibile';group.visible=false;
-  const batches={stone:[],floor:[],metal:[],wax:[],cloth:[]},columns=[];
+  const batches={stone:[],spire:[],floor:[],metal:[],wax:[],cloth:[]},columns=[];
+  group.userData.columns={height:CHAPEL.columnHeight,opaqueTop:74,fadeStart:96,fadeEnd:190,openEnded:true,staticWeathering:true};
   const artLayout=[
     ['relief',26,26*720/1456,0,23,-867.7,0,false],
     ['altar',13.7,13.7*720/1456,0,3.7,-854.43,0,false],
@@ -16,24 +17,58 @@ export function createChapelView({mats,reduced=false,lowQuality=false}) {
   ];
   for(const side of[-1,1])for(const z of[-823,-849])artLayout.push(['niche',8,8*1264/848,side*21.97,18,z,-side*Math.PI/2,false]);
   let seed=1717;const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  const grain=(x,y,z)=>{const n=Math.sin(x*12.9898+y*7.151+z*37.719)*43758.5453;return n-Math.floor(n);};
+  const weather=(g)=>{
+    const p=g.attributes.position;
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+      p.setXYZ(i,x+(grain(x,y,z)-.5)*.045,y+(grain(y,z,x)-.5)*.035,z+(grain(z,x,y)-.5)*.045);
+    }
+    g.computeVertexNormals();g.userData.ancientStone=true;return g;
+  };
   const add=(kind,g,x,y,z,shade=1,ry=0)=>{
     g.rotateY(ry);g.translate(x,y,z);const p=g.attributes.position,c=[];
     for(let i=0;i<p.count;i++){
-      const height=p.getY(i),fade=1-.86*THREE.MathUtils.smoothstep(height,18,96);
-      c.push(shade*fade,shade*fade*.98,shade*fade*.96);
+      const height=p.getY(i),aged=g.userData.ancientStone;
+      const fade=1-(aged ? .62 : .86)*THREE.MathUtils.smoothstep(height,18,aged?140:96);
+      const speck=aged ? .78+.22*grain(p.getX(i)*.8,height*.07,p.getZ(i)*.8) : 1;
+      const damp=aged?(1-THREE.MathUtils.smoothstep(height,.5,4.2))*(.15+.16*grain(p.getX(i),0,p.getZ(i))):0;
+      c.push(shade*fade*speck*(1-damp),shade*fade*speck*(aged ? .95 : .98)*(1-damp*.6),shade*fade*speck*(aged ? .86 : .96)*(1-damp*.9));
+      if(kind==='spire')c.push(1-THREE.MathUtils.smoothstep(height,96,190));
     }
-    g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));
-    if(g.attributes.uv&&(kind==='stone'||kind==='floor')){
+    g.setAttribute('color',new THREE.Float32BufferAttribute(c,kind==='spire'?4:3));
+    if(g.attributes.uv&&(kind==='stone'||kind==='spire'||kind==='floor')){
       const uv=g.attributes.uv,n=g.attributes.normal;
       for(let i=0;i<uv.count;i++){
         const horizontal=Math.abs(n.getY(i))>.7;
-        const u=g.type==='CylinderGeometry'?uv.getX(i)*3.2:(horizontal||Math.abs(n.getZ(i))>.7?p.getX(i):p.getZ(i))/2.5;
+        const u=g.userData.shaft?uv.getX(i):g.type==='CylinderGeometry'?uv.getX(i)*3.2:(horizontal||Math.abs(n.getZ(i))>.7?p.getX(i):p.getZ(i))/2.5;
         uv.setXY(i,u,horizontal?-p.getZ(i)/2.5:p.getY(i)/2.5);
       }
     }
     const baked=g.index?g.toNonIndexed():g;if(baked!==g)g.dispose();batches[kind].push(baked);
   };
-  const box=(kind,x,y,z,w,h,d,shade=1)=>{const g=new THREE.BoxGeometry(w,h,d);g.computeBoundingBox();add(kind,g,x,y,z,shade);};
+  const box=(kind,x,y,z,w,h,d,shade=1,aged=false)=>{const g=new THREE.BoxGeometry(w,h,d);if(aged)weather(g);g.computeBoundingBox();add(kind,g,x,y,z,shade);};
+  // Open stone drums: irregular bevelled joints replace the old pipe-like rings.
+  // The upper section is a single merged alpha batch, fully faded before the
+  // existing camera far plane. No cap, moving vertex, new texture or frame loop.
+  const profile=[1.45];
+  for(const h of[7.2,16.3,29.8,48.5])profile.push(h-.09,h,h+.11);
+  profile.push(74,108,148,190,CHAPEL.columnHeight);
+  const shaft=(x,z,minY,maxY)=>{
+    const levels=profile.filter(h=>h>=minY&&h<=maxY),p=[],uv=[],indices=[],sides=12;
+    for(let i=0;i<levels.length;i++)for(let j=0;j<=sides;j++){
+      const h=levels[i],q=j%sides,a=q/sides*Math.PI*2;
+      const joint=[7.2,16.3,29.8,48.5].includes(h),r=(1.12-.13*THREE.MathUtils.smoothstep(h,1.45,108))*(joint ? .961 : 1);
+      const scallop=1+.075*Math.cos(a*6)+.025*Math.sin(q*7.3+x*.9+z*.5);
+      const rough=i===0||i===levels.length-1?0:.025*Math.sin(q*3.1+h*.22+x);
+      p.push(Math.sin(a)*r*scallop+.025*Math.sin(h*.05+x),h+rough,Math.cos(a)*r*scallop+.025*Math.sin(h*.04+z));uv.push(j/sides*3.2,(h+rough)/2.5);
+      if(i<levels.length-1&&j<sides){const a=i*(sides+1)+j,b=a+sides+1;indices.push(a,a+1,b,a+1,b+1,b);}
+    }
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();
+    const n=g.attributes.normal,v=new THREE.Vector3();
+    for(let i=0;i<levels.length;i++){const a=i*(sides+1),b=a+sides;v.set(n.getX(a)+n.getX(b),n.getY(a)+n.getY(b),n.getZ(a)+n.getZ(b)).normalize();n.setXYZ(a,v.x,v.y,v.z);n.setXYZ(b,v.x,v.y,v.z);}
+    g.userData.shaft=true;g.userData.ancientStone=true;return g;
+  };
   // Flat playable surface; large individual slabs communicate the giant scale.
   box('floor',0,-.17,-836,44,.3,72,.25);
   for(let ix=0;ix<8;ix++)for(let iz=0;iz<16;iz++){
@@ -48,9 +83,9 @@ export function createChapelView({mats,reduced=false,lowQuality=false}) {
   for(const x of[-21.9,21.9])for(const y of[1.1,10.5,26.5,39.8])box('stone',x,y,-836,.34,y===1.1?1.8:.38,72,.73);
   for(const x of[-12.5,12.5])for(const z of[-810,-823,-836,-849,-864]){
     const radius=1.12;columns.push([x,z,radius+ .38]);
-    box('stone',x,.55,z,3.15,1.1,3.15,.85);box('stone',x,1.28,z,2.7,.35,2.7,.77);
-    const shaft=new THREE.CylinderGeometry(.70,radius,94.5,12,8);shaft.computeBoundingBox();add('stone',shaft,x,48.5,z,.76);
-    for(const y of[2.0,12.5,27,46,71,91]){const ring=new THREE.CylinderGeometry(y>70?.91:1.26,y>70?.91:1.26,.28,12);add('stone',ring,x,y,z,.77);}
+    box('stone',x,.55,z,3.15,1.1,3.15,.85,true);box('stone',x,1.28,z,2.7,.35,2.7,.77,true);
+    add('stone',shaft(x,z,1.45,74),x,0,z,.79);add('spire',shaft(x,z,74,CHAPEL.columnHeight),x,0,z,.79);
+    for(const y of[1.6,2.15]){const ring=weather(new THREE.CylinderGeometry(1.27,1.32,.18,12));add('stone',ring,x,y,z,.70);}
   }
   // The actual altar table is eight metres high, not only its backdrop.
   box('stone',0,.22,-859,24,.44,12,.73);
@@ -93,6 +128,7 @@ export function createChapelView({mats,reduced=false,lowQuality=false}) {
   }
   const surface=(source,color)=>new THREE.MeshLambertMaterial({map:source.map,color,vertexColors:true});
   const materials={stone:surface(mats.stone,0xc2bdb8),floor:surface(mats.floorB,0x9d9389),metal:surface(mats.rust,0x51433a),wax:new THREE.MeshLambertMaterial({color:0xc2b295,vertexColors:true}),cloth:new THREE.MeshLambertMaterial({color:0x582128,vertexColors:true,side:THREE.DoubleSide})};
+  materials.spire=surface(mats.stone,0xc2bdb8);materials.spire.transparent=true;materials.spire.depthWrite=false;
   for(const[k,pieces]of Object.entries(batches)){const geo=mergeGeometries(pieces);for(const g of pieces)g.dispose();geo.computeBoundingSphere();const mesh=new THREE.Mesh(geo,materials[k]);mesh.name='cappella-'+k;group.add(mesh);}
   const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
   const ctx=canvas.getContext('2d'),gradient=ctx.createRadialGradient(32,34,0,32,34,29);

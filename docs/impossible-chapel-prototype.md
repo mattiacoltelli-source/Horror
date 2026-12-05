@@ -13,7 +13,8 @@ esplorabile. Il giocatore la guarda e usa APRI o E. Una breve dissolvenza nascon
 il passaggio impossibile. La stessa porta, di dimensioni umane, permette il ritorno.
 Non occorre risolvere un enigma o completare la visita per proseguire nell'ospedale.
 
-Il pavimento misura 44 × 72 m, le dieci colonne raggiungono 96 m, le pareti
+Il pavimento misura 44 × 72 m, le dieci colonne continuano geometricamente fino
+a 480 m e si perdono nel cielo senza estremità visibili, le pareti
 laterali 40 m. La mensa dell'altare arriva a 8,6 m, con un fondale di circa 35 m.
 Il cielo riprende la stessa texture già decodificata del pianeta/portale; non
 introduce una seconda copia GPU. Il tetto è assente, ma le pareti definiscono il
@@ -40,7 +41,8 @@ spostamenti sotto il nero sono esclusi dal campionamento della qualità dinamica
 l'algoritmo della qualità rimane quello esistente.
 
 I materiali/texture del pavimento e della pietra sono riutilizzati. Cinque batch
-statici, un'istanza per le fiammelle e un fondale sferico; stelle in un solo Points.
+opachi, un batch per la parte alta delle colonne, un'istanza per le fiammelle e
+un fondale sferico; stelle in un solo Points.
 Non ci sono simulazioni fisiche, nuovi modelli, post-processing o luci aggiuntive.
 Le fiammelle non pulsano in modalità a movimento ridotto. La scena è preparata
 insieme al reparto, prima di consentire l'ingresso.
@@ -82,7 +84,7 @@ apparivano come immagini applicate; nella seconda cornici in rilievo e pietra pi
 scura li collegano all'architettura. Il sigillo lascia visibile il pavimento.
 
 Output locale ignorato da Git:
-`tools/visual-qa/output/chapel-art-2/` — quattordici fotogrammi e tre contact sheet.
+`tools/visual-qa/output/ancient-after-2/` — diciannove fotogrammi e tre contact sheet.
 Le pose sono salvate nel manifest e ripetibili con:
 
 ```sh
@@ -98,7 +100,7 @@ attraverso un filmato in tempo reale.
 
 ## Budget e verifiche
 
-Geometria residente della cappella: **11.048 triangoli, quattordici mesh e un Points**
+Geometria residente della cappella: **11.048 triangoli, quindici mesh e un Points**
 (3.500 stelle in alta/media; 1.400 in bassa). Artwork e cornici aggiungono 590
 triangoli rispetto al prototipo. Le dodici pose interne della seconda acquisizione
 con artwork rilevano 7–14 draw e 9.724–11.094 triangoli totali renderizzati, includendo i pass
@@ -131,7 +133,7 @@ I test esistenti verificano checkpoint e struttura dei finali in tutti i profili
 Lo script offline include i tre nuovi moduli e un vero ingresso nella cappella
 con la rete disconnessa.
 
-Cache PWA: shell `3392364465`, asset `0fa9f5eebf`. I quattro WebP sono inclusi nel
+Cache PWA: shell `631b800dbd`, asset `0fa9f5eebf`. I quattro WebP sono inclusi nel
 precaricamento offline. La distribuzione PWA resta condivisa; il nuovo ambiente
 è attivo soltanto nella generica, come richiesto. Yana, Laya, Matilde e gli altri
 profili conservano il percorso e l'aspetto precedente della porta del reparto.
@@ -139,3 +141,5 @@ profili conservano il percorso e l'aspetto precedente della porta del reparto.
 Su Android reale restano da misurare fluidità, memoria, temperatura, resa delle
 zone scure e comodità del tragitto di circa 70 m. Nessuna garanzia di FPS viene
 dedotta dai test desktop. I media e i report non entrano nella PWA o nel deploy.
+
+La revisione delle colonne è descritta in [Colonne verso il cielo](chapel-columns-sky.md).
