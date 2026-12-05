@@ -1,0 +1,162 @@
+{
+  "status": "validated-original-art-integrated",
+  "scope": "generic version only; personalized routes, room list and ward door appearance preserved",
+  "sourceBase": "7cea2db44692d9f05b2dc3e5699d85c0d1d6e911",
+  "captureCommit": "6d6e9128942fbd62897c11648a6bb54f2ff7e86f",
+  "captureDirty": true,
+  "shell": "3392364465",
+  "assets": "0fa9f5eebf",
+  "artwork": {
+    "files": 4,
+    "loaded": 4,
+    "totalBytes": 312304,
+    "estimatedRgbaBytesWithMipmaps": 9008469
+  },
+  "cpuChecks": [
+    "chapel geometry/collision/controller lifecycle",
+    "actual catalog, shared niche texture, failed image fallback",
+    "generic eight-entry selector / personalized original seven entries",
+    "narrative state/checkpoints/endings across profiles",
+    "performance monitor",
+    "scene preparation",
+    "story preparation",
+    "cosmic dialogue"
+  ],
+  "browser": {
+    "result": "PASS",
+    "checks": [
+      "URL direct entry",
+      "360 px",
+      "generic profile",
+      "low quality / reduced motion",
+      "visibility pause / resume",
+      "touch return",
+      "keyboard door entry",
+      "event monitor context",
+      "ward checkpoint reload",
+      "monitor opt-in preserved",
+      "personalized chapter URL rejected / no artwork requests"
+    ],
+    "errors": []
+  },
+  "menu": {
+    "result": "PASS",
+    "profiles": [
+      {
+        "query": "?base=1&debug=1",
+        "keys": [
+          "",
+          "hall",
+          "cellar",
+          "ward",
+          "morgue",
+          "warehouse",
+          "tower",
+          "chapel"
+        ]
+      },
+      {
+        "query": "?per=yana&debug=1",
+        "keys": [
+          "",
+          "hall",
+          "cellar",
+          "ward",
+          "morgue",
+          "warehouse",
+          "tower"
+        ]
+      },
+      {
+        "query": "?per=mati&debug=1",
+        "keys": [
+          "",
+          "hall",
+          "cellar",
+          "ward",
+          "morgue",
+          "warehouse",
+          "tower"
+        ]
+      },
+      {
+        "query": "?per=steve&debug=1",
+        "keys": [
+          "",
+          "hall",
+          "cellar",
+          "ward",
+          "morgue",
+          "warehouse",
+          "tower"
+        ]
+      }
+    ],
+    "layout": {
+      "top": 37.34375,
+      "bottom": 298.609375,
+      "height": 261.265625,
+      "scroll": 308,
+      "client": 259,
+      "viewport": 568
+    },
+    "checkpointRestored": {
+      "room": "tower",
+      "turned": true,
+      "door": "breath",
+      "weapon": "axe",
+      "notes": [
+        1
+      ]
+    },
+    "errors": [],
+    "httpErrors": []
+  },
+  "offline": {
+    "result": "PASS",
+    "legacyProfile": "yana",
+    "chapelProfile": "base",
+    "chapelCache": [
+      {
+        "name": "events/chapel",
+        "cached": true
+      },
+      {
+        "name": "world/impossible-chapel",
+        "cached": true
+      },
+      {
+        "name": "world/chapel-art",
+        "cached": true
+      }
+    ],
+    "chapel": {
+      "state": "inside",
+      "visible": true,
+      "wardVisible": false,
+      "checkpoint": "ward",
+      "art": {
+        "loaded": 4,
+        "expected": 4,
+        "missing": [],
+        "errors": []
+      }
+    },
+    "errors": []
+  },
+  "visual": {
+    "result": "PASS",
+    "frames": 14,
+    "reviewed": true,
+    "residentTriangles": 11048,
+    "meshes": 14,
+    "points": 3500,
+    "errors": [],
+    "captures": "tools/visual-qa/output/chapel-art-2 (ignored) in the execution workspace"
+  },
+  "limitations": [
+    "No Android physical-device performance measurement.",
+    "Reliefs are 2.5D; carved depth/part of shading are authored in the images.",
+    "No claim that controlled inspection recordings are a full native gameplay review."
+  ]
+}

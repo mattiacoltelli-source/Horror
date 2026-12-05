@@ -1,0 +1,70 @@
+{
+  "source": "1796498043595.zip",
+  "processing": "EXIF orientation, aspect-preserving downscale, WebP encoding; no cropping or artwork generation",
+  "textures": {
+    "relief": {
+      "source": "1796497810074.jpg",
+      "sha256": "88462b5cf0375ddda11fd51bfb0b47e47a4842887699137a90b19d6e850406d1",
+      "originalSize": [
+        1456,
+        720
+      ],
+      "size": [
+        1024,
+        506
+      ],
+      "url": "assets/tex/chapel/relief.webp",
+      "bytes": 101820,
+      "rgbaBytes": 2072576
+    },
+    "altar": {
+      "source": "1796498019289.jpg",
+      "sha256": "eb901bf2f1386d0cc509a8e5af3f26fe06bacd076e910b340cac8314262609e7",
+      "originalSize": [
+        1456,
+        720
+      ],
+      "size": [
+        1024,
+        506
+      ],
+      "url": "assets/tex/chapel/altar.webp",
+      "bytes": 104292,
+      "rgbaBytes": 2072576
+    },
+    "sigil": {
+      "source": "1796497991596.jpg",
+      "sha256": "e1932fd77dd2b8c4483fc3dc3654cbba4c5868aec628f89074cac70edef4edf5",
+      "originalSize": [
+        1024,
+        1024
+      ],
+      "size": [
+        512,
+        512
+      ],
+      "url": "assets/tex/chapel/sigil.webp",
+      "bytes": 39440,
+      "rgbaBytes": 1048576
+    },
+    "niche": {
+      "source": "1796498043595.jpg",
+      "sha256": "303308cb492eadbae57ffd1ed499c6e07dc972d77eedb4d68672675ba22b76cb",
+      "originalSize": [
+        848,
+        1264
+      ],
+      "size": [
+        512,
+        763
+      ],
+      "url": "assets/tex/chapel/niche.webp",
+      "bytes": 66752,
+      "rgbaBytes": 1562624
+    }
+  },
+  "referenceOnly": "1796497785959.jpg",
+  "totalBytes": 312304,
+  "rgbaBytes": 6756352,
+  "estimatedRgbaBytesWithMipmaps": 9008469
+}

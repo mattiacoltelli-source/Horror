@@ -189,3 +189,19 @@ at native resolution, then inspect representative frames from the native video.
 Do not claim to have watched a video when only sheets were observed. Rate the
 visual design separately from recording stutter, and mark unseen elements N/V.
 No suggested aesthetic intervention is applied by these commands.
+
+## Cappella impossibile
+
+Ambiente riservato alla versione generica; questa acquisizione usa `base=1`.
+
+```sh
+node tools/visual-qa/chapel.cjs --out tools/visual-qa/output/chapel-review
+```
+
+Acquisizione mirata di quattordici pose del vero controller della deviazione:
+porta del reparto, ingresso, cielo, colonne, altare, dettagli delle impronte,
+bassorilievo, nicchie, sigillo, retro, porta umana e ritorno.
+Controlla anche la sospensione/ripresa dello stato del reparto. Non sostituisce
+il tour completo né una prova FPS Android. I quattro artwork originali Gemini
+sono caricati come texture locali ottimizzate, con cornici statiche in rilievo.
+Vedere `docs/impossible-chapel-prototype.md`.
