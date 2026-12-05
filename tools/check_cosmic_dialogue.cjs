@@ -34,20 +34,6 @@ function harness(){
 {
  const h=harness();h.room('tower');h.state.tower={opened:false};h.block(false);h.step(23);assert.deepEqual(h.spoken.map(x=>x[0]),copy.agnese);h.state.tower.opened=true;h.state.scare={active:true};h.step(.1);assert.equal(h.live,0);
 }
-// The Laya trial reuses the sister voice, with a window that closes before
-// she notices something behind the player. Other profiles have no new cue.
-{
- const h=harness();h.room('warehouse');h.state.wh={state:'walk',sorella:{state:'show',t:1.2,recognizedAt:.4,presence:{variant:'laya-sister-1',phase:'recognize'}}};
- h.step(.1);assert.deepEqual(h.spoken,[[copy.sister[0],'sister']]);
- h.state.wh.sorella.presence.phase='behind';h.step(.1);assert.equal(h.live,0,'visual turn retains silence');
- h.state.wh.sorella.presence.phase='reach';h.step(1);assert.equal(h.spoken.length,1,'no replay after cancelled cue');
-}
-{
- const h=harness();h.room('warehouse');h.state.wh={state:'walk',sorella:{state:'show',t:1.2,recognizedAt:.4}};
- h.step(8);assert.equal(h.spoken.length,0,'default sister keeps existing sound direction');
- h.state.wh.sorella.presence={variant:'laya-sister-1',phase:'reach'};h.say('nota attiva',60000,'urgent');h.step(1);
- h.state.wh.sorella.state='gap';h.say.reset();h.step(5);assert.equal(h.spoken.length,0,'missed voice expires, no late backlog');
-}
 // The outer director must not retry a musical cue after its spoken replacement.
 {
  const createDirector=new Function('createCosmicDialogue',source('js/narrative-director.js')+';return createNarrativeDirector;')(factory);

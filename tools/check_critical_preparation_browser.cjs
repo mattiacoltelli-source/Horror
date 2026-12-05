@@ -7,7 +7,7 @@ const base=process.env.PREP_BASE_URL||'http://127.0.0.1:8242/',baseline=!!proces
  try{
  const context=await browser.newContext({viewport:{width:360,height:800},isMobile:true,hasTouch:true,serviceWorkers:'block'}),page=await context.newPage(),errors=[],bad=[];
  await context.addInitScript(()=>localStorage.setItem('ng_quality','mid'));page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400)bad.push([r.status(),r.url()]);});
- await page.goto(base+'?debug=1&per='+encodeURIComponent(process.env.PREP_PROFILE||'mati')+'&start=cantina&perf=1',{waitUntil:'networkidle',timeout:120000});await page.waitForFunction(()=>window.__g&&window.__horrorPerf,null,{timeout:180000});
+ await page.goto(base+'?debug=1&per=mati&start=cantina&perf=1',{waitUntil:'networkidle',timeout:120000});await page.waitForFunction(()=>window.__g&&window.__horrorPerf,null,{timeout:180000});
  await page.evaluate(()=>{
   __g.hold=true;window.__prepStats={uploads:0,uploadMs:0,maxUploadMs:0,compiles:0};
   const renderer=__g.renderer,upload=renderer.initTexture,compile=renderer.compile;

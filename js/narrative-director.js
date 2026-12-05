@@ -82,7 +82,7 @@ export function createNarrativeDirector({ read, audio, say, speak }) {
       if (room === 'warehouse') {
         const bridge = s.wh?.bridge, sister = s.wh?.sorella;
         if (bridge?.state === 'open' && (bridge.group?.userData.presence?.age || 0) > 4) cue('bridge');
-        if (sister?.state === 'show' && sister.t > .4 && !sister.presence) cue('sister');
+        if (sister?.state === 'show' && sister.t > .4) cue('sister');
       }
       if (room === 'tower' && !s.flags?.bladeEnding && roomTime > 2 && roomTime < 12) cue('agnese');
     },
