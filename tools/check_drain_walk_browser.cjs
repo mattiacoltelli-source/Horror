@@ -2,7 +2,7 @@
 // Real touch controller and real glass event, without pauses in movement.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 let chromium;try{({chromium}=require('playwright'));}catch{({chromium}=require('/opt/codex/runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'));}
-const base=process.env.DRAIN_WALK_BASE_URL||'http://127.0.0.1:8218/',out='/tmp/horror-drain-continuous-walk';fs.mkdirSync(out,{recursive:true});
+const base=process.env.DRAIN_WALK_BASE_URL||'http://127.0.0.1:8218/',out=process.env.DRAIN_WALK_OUT||'/tmp/horror-drain-continuous-walk';fs.mkdirSync(out,{recursive:true});
 (async()=>{
   const browser=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   try{
@@ -11,7 +11,8 @@ const base=process.env.DRAIN_WALK_BASE_URL||'http://127.0.0.1:8218/',out='/tmp/h
     const page=await context.newPage(),errors=[],bad=[];
     page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
     page.on('response',r=>{if(r.status()>=400)bad.push([r.status(),r.url()]);});
-    await page.goto(base+'?base=1&debug=1',{waitUntil:'networkidle',timeout:90000});
+    const profile=process.env.DRAIN_WALK_PROFILE;
+    await page.goto(base+'?debug=1&'+(profile?'per='+encodeURIComponent(profile):'base=1'),{waitUntil:'networkidle',timeout:90000});
     await page.evaluate(()=>__g.hold=true);await page.locator('#enter').click();
     await page.waitForFunction(()=>__g.glassEvent.ready&&__g.drainPresence.ready&&document.getElementById('intro').classList.contains('hidden'),null,{timeout:120000});
     await page.evaluate(()=>{
