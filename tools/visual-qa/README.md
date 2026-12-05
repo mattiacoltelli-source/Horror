@@ -1,5 +1,21 @@
 # Horror Visual Director
 
+Character inspection for Suor Agnese (same portrait projection and real room
+lights; no public debug hooks or additional downloads):
+
+```sh
+node tools/visual-qa/agnese.cjs --details
+node tools/visual-qa/agnese.cjs --feet
+node tools/visual-qa/agnese.cjs --anatomy --root /path/to/other/checkout
+```
+
+`--details` captures anatomy, gaze/blink, approach and the jumpscare. `--feet`
+uses a downward player view to compare planted steps. The default records
+anatomy and the combat route. Supports `--out`, `--profile` and `--reduced`.
+The character manifest records the asset SHA256 as well as the source commit.
+Read [the character revision](../../docs/agnese-character-direction.md) for
+observations, successive reviews, budgets and limits.
+
 Latest room comparison: [art consistency review](reviews/room-art-consistency.md)
 — reference environment, evidence IDs, conservative corrections and repeatable checks.
 

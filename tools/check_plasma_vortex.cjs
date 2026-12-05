@@ -13,7 +13,7 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
       addEventListener:(type,fn)=>keys.add(fn),removeEventListener:(type,fn)=>keys.delete(fn)});
     const namespace=values=>new vm.SyntheticModule(Object.keys(values),function(){for(const[k,v]of Object.entries(values))this.setExport(k,v);},{context});
     const module=new vm.SourceTextModule(fs.readFileSync(path.join(root,'js/events/lightblade.js'),'utf8'),{context});
-    await module.link(name=>name==='three'?namespace(THREE):namespace({GLTFLoader:class{}}));await module.evaluate();
+    await module.link(name=>name==='three'?namespace(THREE):name.endsWith('agnese-presence.js')?namespace({loadAgnese:async()=>{},createAgnesePresence(){}}):namespace({GLTFLoader:class{}}));await module.evaluate();
     const group=new THREE.Group(),camera=new THREE.PerspectiveCamera(),player={pos:new THREE.Vector3(0,1.62,-302),yaw:0,pitch:0},warm=new THREE.PointLight(0xdd8844,12);
     camera.position.copy(player.pos);
     const blade=module.namespace.createLightBlade({group,camera,player,warm,audio:{},say(){},finish:()=>finished++,z0:-300,text:'ending'});

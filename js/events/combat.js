@@ -3,6 +3,7 @@
 // fanno arretrare; finiti i 4 colpi (o dopo ~20 s di teletrasporti) scatta il jump scare finale e il combattimento è perso: è scritto così, ma non si capisce subito.
 import * as THREE from 'three';
 import { grimeNun } from '../world/nun.js';
+import { loadAgnese, createAgnesePresence } from '../world/agnese-presence.js';
 import { P, whisperTurn } from '../personal.js';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
 
@@ -33,11 +34,11 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
   K.giveAxe = () => { K.armed = true; K.weapon = 'axe'; axeG.visible = true; gun.visible = false; };
   // il mostro
   const mon = new THREE.Group(); mon.visible = false; scene.add(mon); let monModel = null;
-  let monsterLoading = null, monsterMixer = null;
+  let monsterLoading = null, actor = null, beginGeneration = 0;
   K.setMonster = (kind) => monsterLoading ||= (async () => {
     const loader = new GLTFLoader();
     let g, legacy = false;
-    try { g = await loader.loadAsync('assets/models/agnese/suor-agnese.glb'); }
+    try { g = await loadAgnese(); }
     catch (error) {
       console.warn('Agnese combat asset could not load; using fallback', error);
       legacy = true;
@@ -56,10 +57,9 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
     const scale = 1.95 / Math.max(0.001, b.max.y - b.min.y);
     m.scale.setScalar(scale);
     m.position.set(-c.x * scale, -b.min.y * scale, -c.z * scale);
-    monsterMixer = new THREE.AnimationMixer(m);
-    const idle = g.animations.find((clip) => clip.name === 'Idle');
-    if (idle) monsterMixer.clipAction(idle).play();
     mon.add(m); monModel = m;
+    actor = K.actor = createAgnesePresence({root:m,animations:g.animations,container:mon,view:camera,audio});
+    actor.stop();
   })().catch((error) => { monsterLoading = null; console.error('Agnese combat fallback failed', error); });
 
   const poses = {   // posizioni dell'arma (relative alla camera)
@@ -78,17 +78,23 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
 
   K.mon = mon;
   K.prepare = async () => {
-    await Promise.all([gunReady, axeReady]);
+    await Promise.all([gunReady, axeReady, scare?.loading]);
     try { await K.setMonster('nurse'); } catch (e) { console.warn('combat preparation', e); }
-    return [gun, axeG, mon, muzzle];
+    return [gun, axeG, mon, muzzle, scare?.ent].filter(Boolean);
   };
   K.begin = async (kind, text, from, limit = 20, calm = null, unarmed = false) => {
-    K.limit = limit; K.calm = calm; K.unarmed = unarmed; K.gi = 0;   // unarmed: niente pistola, e dopo 1-2 teletrasporti scatta il jump scare K.canLower = false; K.lowered = false;   // secondi di teletrasporti prima del jump scare (dipende dalle scelte)
+    if (K.active || K.starting) return;
+    const generation = ++beginGeneration; K.starting = true;
+    await K.setMonster(kind);
+    if (generation !== beginGeneration || !K.starting) return;
+    K.starting = false;
+    K.limit = limit; K.calm = calm; K.unarmed = unarmed; K.gi = 0; K.canLower = false; K.lowered = false;
     K.kind = kind; K.text = text; K.active = true; K.state = 'fight'; K.t = 0; K.hits = 0; K.shots = 0; K.cool = 0; K.hide = 0; K.lat = 0; K.ammo = K.weapon === 'axe' ? 2 : 4; K.D = 13; K.stepT = 1.5; K.said = false; K.turnedOnce = false;
     if (!K.armed && !unarmed) K.give();
-    await K.setMonster(kind); K.from = from.clone(); K.M = { x: from.x, z: from.z }; K.Dt = null; K.wi = 1; K.cornerDone = false; K.sched = 0; K.walked = false; K.fin = false; K.finT = 0; K.side = 1;
+    K.from = from.clone(); K.M = { x: from.x, z: from.z }; K.Dt = null; K.wi = 1; K.cornerDone = false; K.sched = 0; K.walked = false; K.fin = false; K.finT = 0; K.side = 1;
     // PERCORSO PRESTABILITO, nel mondo (non dipende da dove sei né da dove guardi): zig-zag dall'ingresso verso il fondo della stanza
     K.W = [[0, 0], [Math.random() < 0.5 ? -5.9 : 5.9, -1.4], [3.5, -5], [-3, -8], [2, -10.5], [-1, -12.5]].map(([dx, dz]) => ({ x: from.x + dx, z: from.z + dz }));           // punto da cui il mostro si avvicina (verso il giocatore)
+    monPlace(); mon.rotation.set(0, Math.atan2(player.pos.x-K.M.x,player.pos.z-K.M.z), 0); actor?.reset('watch');
     mon.visible = true; pose = 'ready'; player.speedMul = unarmed ? 1 : 0.55; player.lookMul = unarmed ? 1 : 0.8; if (!unarmed) { ui.show(true); ui.label?.(K.weapon === 'axe' ? 'COLPISCI' : 'SPARA'); }   // puoi camminare piano; per sparare devi fermarti instab.set(0.9, 60);
     audio.duck(0.3, 0.5);
   };
@@ -109,10 +115,11 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
     cands.sort((u, v) => u.diff - v.diff); const pool = cands.filter((c) => c.diff < 0.8).slice(0, 3), use = pool.length ? pool : cands.slice(0, 3);
     const c = use[Math.floor(Math.random() * use.length)] ?? { px: K.M.x, pz: K.M.z }; K.M.x = c.px; K.M.z = c.pz; K.Dt = null;
   };
+  const axis = new THREE.Vector3();
   const monPlace = () => {
     if (!K.M) return; const dx = player.pos.x - K.M.x, dz = player.pos.z - K.M.z; K.D = Math.hypot(dx, dz);
-    mon.position.set(K.M.x, 0, K.M.z); mon.rotation.y = Math.atan2(dx, dz);                     // ti guarda sempre; se esce dallo schermo non importa
-    K.axis = new THREE.Vector3(-dx, 0, -dz).normalize();
+    mon.position.set(K.M.x, 0, K.M.z);
+    K.axis = axis.set(-dx, 0, -dz).normalize();
   };
   const HIDE = 0.6;   // durata del farfallio che copre il teletrasporto
   const SHOT_D = [9.8, 6.6, 3.9, 1.3];   // distanza dopo ogni colpo: sempre più vicina, qualunque cosa tu faccia
@@ -160,7 +167,7 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
     if (K.actBtn) K.actBtn.classList.add('hidden'); audio.duck(0.25, 1.2); K.cd0 = Math.max(1.5, K.D); K.stp = 0;
   };
   K.setAim = (on) => { K.aiming = on; };
-  K.hideAll = () => { gun.visible = false; axeG.visible = false; K.active = false; K.armed = false; mon.visible = false; muzzle.material.opacity = 0; ui.show(false); ui.aimAll?.(false); };
+  K.hideAll = () => { ++beginGeneration; K.starting = false; gun.visible = false; axeG.visible = false; K.active = false; K.armed = false; mon.visible = false; actor?.stop(); player.speedMul = player.lookMul = 1; lights.override = null; muzzle.material.opacity = 0; flash.intensity = 0; ui.show(false); ui.aimAll?.(false); if(K.canLower)K.actBtn?.classList.add('hidden'); K.canLower = false; };
 
   K.update = (dt, time) => {
     // viewmodel (anche fuori dal combattimento: arma bassa)
@@ -188,7 +195,6 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
     // recupero del rinculo
     if (K.recoil > 0) { const r = Math.min(K.recoil, dt * 0.25); K.recoil -= r; player.pitch -= r * 0.8; }
     if (!K.active) return;
-    monsterMixer?.update(dt);
     K.t += dt;
     if (K.state === 'fight' && K.calm && !K.fin && K.hide <= 0 && K.t > 3.5) { if (!K.canLower) { K.canLower = true; if (K.actBtn) { K.actBtn.textContent = 'ABBASSA LA PISTOLA'; K.actBtn.classList.remove('hidden'); } } }
     if (K.fin && K.canLower) { K.canLower = false; K.actBtn?.classList.add('hidden'); }
@@ -197,6 +203,7 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
       monPlace(); const dx = player.pos.x - K.M.x, dz = player.pos.z - K.M.z, dd = Math.max(0.01, Math.hypot(dx, dz)), prog = 1 - Math.min(1, dd / K.cd0);
       K.M.x += dx / dd * Math.min(dd, 0.75 * dt); K.M.z += dz / dd * Math.min(dd, 0.75 * dt); K.stp += dt; if (K.stp > 1.15) { K.stp = 0; audio.heavyStep(mon.position, 0.7); }
       lights.override = 34 * (1 - 0.82 * prog); mon.visible = true; monPlace();
+      if (mon.visible) actor?.update(dt,'approach');
       if (K.D <= 1.3) { K.state = 'over'; K.hideAll(); lights.override = null; player.speedMul = 1; player.lookMul = 1; K.calm?.end?.(); }
       return;
     }
@@ -209,6 +216,7 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
         K.hide -= dt; const el = HIDE - K.hide;
         if (el >= 0.26 && !K.moved) {
           K.moved = true; K.idle = 0; K.M.x = K.tgt.x; K.M.z = K.tgt.z; clampM(); K.walked = false; K.tx = null; K.sched = 0; audio.heavyStep(mon.position, 0.9);
+          monPlace(); mon.rotation.set(0,Math.atan2(player.pos.x-K.M.x,player.pos.z-K.M.z),0); actor?.reset(K.fin?'rush':'watch',false);
         }
         monPlace();
         const dark = el > 0.2 && el < 0.34, strobe = Math.sin(el * 83) + Math.sin(el * 47 + 1) > -0.6;
@@ -239,8 +247,9 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
     } else if (K.state === 'disarm') {
       // ti afferra la mano e ti strappa la pistola: l'arma vola via
       if (K.t < 0.02 && !K.knock) { K.knock = true; knocked = 0.0001; kv.set(0.5, 0.5, 0.3); audio.heavyStep(mon.position, 1.2); audio.clatter(); player.addShake(1.1); player.yaw += 0.35; player.pitch -= 0.25; pose = 'low'; lights.torchStutter(0.3); ui.show(false); try { navigator.vibrate?.([80, 30, 120]); } catch (_) {} }
-      if (K.t > 1.0) { K.state = 'over'; K.active = false; mon.visible = false; player.speedMul = 1; player.lookMul = 1; lights.override = null; scare.trigger(K.kind, K.text); }
+      if (K.t > 1.0) { K.state = 'over'; K.active = false; mon.visible = false; actor?.stop(); player.speedMul = 1; player.lookMul = 1; lights.override = null; scare.trigger(K.kind, K.text); }
     }
+    if (K.active && mon.visible) actor?.update(dt,K.fin?'rush':'watch');
   };
   return K;
 }

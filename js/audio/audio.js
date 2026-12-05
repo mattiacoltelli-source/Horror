@@ -14,6 +14,18 @@ export function createAudio() {
   const A = {
     get ready() { return ok; },
     get ambienceAllowed() { return ok && duckLevel > 0.5; },
+    // A single short cloth movement, reserved for Agnese's acknowledgement.
+    // Remains silent during protected/ducked scenes and never loops.
+    agneseCloth(position) {
+      if (!A.ambienceAllowed || silenced || paused) return null;
+      const t=ctx.currentTime,s=ctx.createBufferSource(),bp=ctx.createBiquadFilter(),g=ctx.createGain(),pan=ctx.createPanner();
+      s.buffer=noiseBuf;s.playbackRate.value=.68;bp.type='bandpass';bp.frequency.value=740;bp.Q.value=.55;
+      pan.panningModel='equalpower';pan.refDistance=1.5;pan.rolloffFactor=1.4;pan.positionX.value=position.x;pan.positionY.value=1.2;pan.positionZ.value=position.z;
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.035,t+.09);g.gain.exponentialRampToValueAtTime(.0001,t+.43);
+      s.connect(bp);bp.connect(g);g.connect(pan);pan.connect(accents);
+      let live=true;s.onended=()=>{live=false;for(const node of[s,bp,g,pan])node.disconnect();};s.start(t,.3,.45);
+      return {stop(){if(!live)return;live=false;try{s.stop();}catch(_){}}};
+    },
     ambientCue(kind, position) { return A.ambienceAllowed ? createAmbientCue(ctx, noiseBuf, accents, kind, position) : null; },
     hallPressure() { return ok ? createHallPressure(ctx, noiseBuf, master, verbSend, () => steps) : null; },
     // Cellula narrativa a tre note: portal/fracture/bridge/sister/agnese.

@@ -3,7 +3,7 @@
 // Dove passa, la suora evapora come un'ombra (fumo nero che sale, figura che si allunga e si assottiglia). Poi il finale.
 // Nessuna luce in piu' nella scena: il nucleo e l'onda illuminano usando la luce "warm" della torre (numero di luci invariato, nessuna ricompilazione).
 import * as THREE from 'three';
-import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
+import { loadAgnese, createAgnesePresence } from '../world/agnese-presence.js';
 
 const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 2, 64, 64, 62);
   r.addColorStop(0, 'rgba(230,233,229,1)'); r.addColorStop(0.25, 'rgba(128,149,164,.55)'); r.addColorStop(1, 'rgba(89,103,116,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128);
@@ -105,15 +105,16 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
     mt.customProgramCacheKey = () => 'nun-dissolve';
   };
   // ---- la suora ----
-  const nun = new THREE.Group(); nun.visible = false; group.add(nun); let mixer = null, clips = {}, model = null, mats = [];
-  B.load = () => B.loading ||= new GLTFLoader().loadAsync('assets/models/agnese/suor-agnese.glb').then((g) => {
+  const nun = new THREE.Group(); nun.visible = false; group.add(nun); B.nun = nun; let actor = null, model = null, mats = [], startGeneration = 0;
+  const matColors = [];
+  B.load = () => B.loading ||= loadAgnese().then((g) => {
     const m = g.scene; m.traverse((o) => { if (!o.isMesh) return; o.frustumCulled = false; for (const mt of [].concat(o.material)) mt.envMapIntensity = 0.15; });
     m.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(m), c = b.getCenter(new THREE.Vector3()), sc = 1.95 / Math.max(0.001, b.max.y - b.min.y);
-    m.scale.setScalar(sc); m.position.set(-c.x * sc, -b.min.y * sc, -c.z * sc); mixer = new THREE.AnimationMixer(m);
-    for (const a of g.animations) clips[a.name] = mixer.clipAction(a);
-    m.traverse((o) => { if (o.isMesh) { o.material = [].concat(o.material).map((mt) => { const k = mt.clone(); k.transparent = true; patchDissolve(k); mats.push(k); return k; }); if (o.material.length === 1) o.material = o.material[0]; } });
-    nun.add(m); model = m; B.ready = true;
+    m.scale.setScalar(sc); m.position.set(-c.x * sc, -b.min.y * sc, -c.z * sc);
+    m.traverse((o) => { if (o.isMesh) { o.material = [].concat(o.material).map((mt) => { const k = mt.clone(); k.transparent = true; patchDissolve(k); mats.push(k); matColors.push(k.color.clone()); return k; }); if (o.material.length === 1) o.material = o.material[0]; } });
+    nun.add(m); model = m; actor = B.actor = createAgnesePresence({root:m,animations:g.animations,container:nun,view:camera,audio}); actor.stop(); B.ready = true;
   }).catch((e) => { console.warn('onda di plasma: modello della suora non disponibile', e); B.failed = true; });
+  B.prepare = async () => { await B.load(); return [nun,hand,bolt,wave,ring,burst,bursts,flash,smoke.pts]; };
   // ---- fumo d'ombra ----
   const N = 70, smoke = { pos: new Float32Array(N * 3), vel: [], life: new Float32Array(N), pts: null };
   { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(smoke.pos, 3));
@@ -123,19 +124,21 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
   const dir = new THREE.Vector3(), btn = () => document.getElementById('fire');
   let onKey = null, saved = null, waveO = new THREE.Vector3(), nunDist = 99, dis = -1, away = new THREE.Vector3();
   const release = () => {
+    if (document.getElementById('pause')?.classList?.contains?.('hidden') === false) return;
     if (B.state !== 'wait') return;
     B.state = 'charge'; B.t = 0; audio.swell?.(1.4, 0.5); showBtn(false);
   };
   const showBtn = (on) => { const b = btn(); if (!b) return; b.textContent = 'ONDA'; b.classList.toggle('hidden', !on); };
   B.start = async () => {
-    if (B.active) return; B.active = true; B.state = 'loading'; B.t = 0; charge = 0; hand.visible = true; setPose(0);
+    if (B.active) return; const generation = ++startGeneration; B.active = true; B.state = 'loading'; B.t = 0; tAll = 0; dis = -1; B.hit = B.said = false; charge = 0; hand.visible = true; halo.material.opacity = .25; setPose(0);
     saved = { c: warm.color.getHex(), i: warm.intensity }; warm.color.setHex(0x9ca9b0);
     onKey = (e) => { if (e.code === 'Space') release(); }; addEventListener('keydown', onKey);
     const b = btn(); if (b) { B.onBtn = (e) => { e.preventDefault(); release(); }; b.addEventListener('pointerdown', B.onBtn); }
     await B.load();
+    if (!B.active || generation !== startGeneration) return;
     if (B.failed) { B.state = 'end'; B.t = 2.5; return; }
-    nun.position.set(0, 0, player.pos.z - 9.5); nun.rotation.y = 0; nun.visible = true; for (const m of mats) { m.opacity = 1; m.color.setScalar(1); } DIS.uDis.value = 0;
-    nun.scale.set(1, 1, 1); clips.Idle?.stop(); clips.Apparition?.reset().setLoop(THREE.LoopOnce, 1).play(); if (clips.Apparition) clips.Apparition.clampWhenFinished = true;
+    nun.position.set(0, 0, player.pos.z - 9.5); nun.rotation.set(0, Math.atan2(player.pos.x-nun.position.x,player.pos.z-nun.position.z), 0); nun.visible = true; for (let i=0;i<mats.length;i++) { mats[i].opacity = 1; mats[i].color.copy(matColors[i]); } DIS.uDis.value = 0;
+    nun.scale.set(1, 1, 1); actor?.reset('approach');
     audio.swell?.(3, 0.5); B.state = 'come'; B.t = 0;
   };
   B.lightUp = (k) => { lightPose.set(.1,-.1,-.5); camera.localToWorld(lightPose); warm.position.copy(lightPose); warm.intensity = 9.5 * k * (1 + Math.sin(performance.now() * 0.02) * 0.05); };
@@ -150,17 +153,18 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
       smoke.vel[i].set((Math.random() - 0.5) * 0.35 + away.x * 0.4, 0.5 + Math.random() * 0.9, (Math.random() - 0.5) * 0.35 + away.z * 0.4); }
   };
   B.update = (dt) => {
-    if (!B.active) return; tAll += dt; B.t += dt; mixer?.update(dt);
+    if (!B.active) return; tAll += dt; B.t += dt;
     B.nunX = nun.position.x; B.nunZ = nun.position.z; const st = B.state;
     setPose(tAll);
     if (st === 'loading') { B.lightUp(0.7); return; }
     if (st === 'come' || st === 'wait') {
       dir.set(player.pos.x - nun.position.x, 0, player.pos.z - nun.position.z); const d = dir.length(); dir.normalize(); nunDist = d;
-      nun.rotation.y = Math.atan2(dir.x, dir.z);
       if (d > 2.4 && B.t > 1.2) { const sp = Math.min(0.95, (d - 2.4) * 0.6 + 0.35); nun.position.addScaledVector(dir, sp * dt); }
-      if (st === 'come' && B.t > 2.2) { B.state = 'wait'; if (clips.Idle) { clips.Idle.reset().play(); clips.Apparition?.crossFadeTo?.(clips.Idle, 0.5, false); } }
+      if (nun.visible) actor?.update(dt,d>2.4&&B.t>1.2?'approach':'watch');
+      if (st === 'come' && B.t > 2.2) B.state = 'wait';
       showBtn(B.state === 'wait'); B.lightUp(0.8); return;
     }
+    if (nun.visible) actor?.update(dt,dis>=0?'dissolve':'watch');
     if (st === 'charge') {
       charge = Math.min(1, B.t / 0.55); B.lightUp(0.8 + charge * 2.4);
       flash.material.opacity = Math.max(0, (charge - 0.7) / 0.3) * 0.25;
@@ -198,11 +202,11 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
     }
     if (dis >= 0) {   // la suora si scioglie: spirale di fumo dai piedi alla testa, bordo di plasma, particelle nere che salgono
       dis += dt; const k = Math.min(1, dis / 2.9); DIS.uDis.value = k * k * (3 - 2 * k) * 0.35 + k * 0.65; DIS.uC.value.set(nun.position.x, 0, nun.position.z); DIS.uImp.value.copy(waveO);
-      const h = Math.max(0, 1 - dis / 0.35); for (const m of mats) m.color.setScalar(1 + 0.2 * h);
+      const h = Math.max(0, 1 - dis / 0.35); for (let i=0;i<mats.length;i++) mats[i].color.copy(matColors[i]).multiplyScalar(1 + 0.2 * h);
       nun.position.addScaledVector(away, dt * 0.15 * (1 - k)); nun.rotation.y += dt * (0.3 + k * 0.6);
       for (let i = 0; i < N; i++) { smoke.pos[i * 3] += smoke.vel[i].x * dt; smoke.pos[i * 3 + 1] += smoke.vel[i].y * dt; smoke.pos[i * 3 + 2] += smoke.vel[i].z * dt; }
       smoke.pts.geometry.attributes.position.needsUpdate = true; smoke.pts.material.opacity = 0.8 * (1 - Math.max(0, (k - 0.6) / 0.4));
-      if (dis >= 3.2) { nun.visible = false; smoke.pts.visible = false; dis = -2; DIS.uDis.value = 0; }
+      if (dis >= 3.2) { nun.visible = false; actor?.stop(); smoke.pts.visible = false; dis = -2; DIS.uDis.value = 0; }
     }
     if (st === 'wave' || st === 'after' || st === 'end') hand.visible = false;
     if (st === 'after') { flash.material.opacity = Math.max(0, flash.material.opacity - dt * 2); charge = Math.max(0, charge - dt * 1.5); B.lightUp(0.6);
@@ -213,8 +217,8 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
       if (B.t >= 3.2) B.finish();
     }
   };
-  const cleanup = () => { hand.visible = false; showBtn(false); wave.visible = ring.visible = bolt.visible = burst.visible = bursts.visible = false; flash.material.opacity = 0; if (onKey) removeEventListener('keydown', onKey); const b = btn(); if (b && B.onBtn) b.removeEventListener('pointerdown', B.onBtn); if (saved) { warm.color.setHex(saved.c); warm.intensity = saved.i; } };
-  B.finish = () => { if (!B.active) return; B.active = false; B.state = 'done'; cleanup(); finish?.(text); };
-  B.abort = () => { if (!B.active) return; B.active = false; nun.visible = false; smoke.pts.visible = false; dis = -1; cleanup(); };
+  const cleanup = () => { actor?.stop(); nun.visible = false; smoke.pts.visible = false; hand.visible = false; showBtn(false); wave.visible = ring.visible = bolt.visible = burst.visible = bursts.visible = false; flash.material.opacity = 0; if (onKey) removeEventListener('keydown', onKey); const b = btn(); if (b && B.onBtn) b.removeEventListener('pointerdown', B.onBtn); if (saved) { warm.color.setHex(saved.c); warm.intensity = saved.i; } };
+  B.finish = () => { if (!B.active) return; ++startGeneration; B.active = false; B.state = 'done'; cleanup(); finish?.(text); };
+  B.abort = () => { ++startGeneration; if (!B.active) return; B.active = false; B.state = 'idle'; dis = -1; cleanup(); };
   return B;
 }
