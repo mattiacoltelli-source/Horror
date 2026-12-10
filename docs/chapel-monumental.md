@@ -50,6 +50,9 @@ python3 tools/prepare_chapel_monumental.py \
   --hands /path/bassorilievo.jpg --figure /path/statua-intera.jpg --rose /path/rosoni.png
 ```
 
+La sagoma è stata disegnata per l'originale 832×1248 di `zik.zip`: un'immagine
+diversa richiede l'adattamento dei contorni, non il semplice cambio del file.
+
 Tutte le risorse sono attese dalla preparazione già esistente delle scene.
 Nessun caricamento parte all'avvicinarsi alla statua, alle pareti o all'acqua.
 Il rilievo frontale della figura ha due LOD; quello inutilizzato viene rimosso prima
@@ -110,3 +113,54 @@ controlla menu e isolamento delle risorse; non ripete dieci partite complete.
 I report/video generati sono ignorati da Git e non entrano nella PWA. La shell
 e l'elenco degli asset vengono aggiornati con `bash tools/bump.sh` prima del
 commit, così anche la versione installata può ricevere la modifica.
+
+
+## Esito della revisione del 10 dicembre 2026
+
+Il runtime verificato è `9fdcead67eb35394bb5db993b665f3f9d8f38b5d`;
+la base pubblica del confronto è `30ae7f6`. Le successive modifiche di report
+non cambiano il runtime. [Risultati, dati misurati e file modificati](chapel-monumental-validation.json)
+e [valutazione artistica con hash delle evidenze](../tools/visual-qa/reviews/chapel-monumental.json).
+
+Sono stati acquisiti e confrontati 47 fotogrammi equivalenti. Osservate tutte
+le sei contact sheet e selezionati originali, comprese viste frontali e oblique
+della figura intera e la sequenza campionata delle candele. Voto soggettivo della
+sola cappella: **74/100**. Il limite visivo principale è il riflesso semplificato
+dei basamenti; le raffigurazioni dei rosoni rimangono molto scure.
+
+Superati: geometrie/collisioni/lifecycle, preparazione scene e storia, foto dei
+profili, lifecycle Agnese, 8 test HVD, browser bassa/media/alta, pausa/ripresa,
+ingresso/ritorno/checkpoint, reset e spegnimento, isolamento dei dieci preset e
+PWA con 250 asset e nuova cappella/cantina interamente offline. Nessun errore
+JavaScript rilevato nelle prove. Il report HTML è stato aperto e verificato
+anche a 390 px, senza overflow orizzontale.
+
+### Rendering: confronto sequenziale, qualità bassa
+
+Viewport 360×800, buffer 288×640, Chromium/SwiftShader, narrazione ferma,
+21 frame di preparazione e 80 intervalli misurati per posa. Questi sono FPS del
+ciclo di render software desktop, **non FPS di gameplay Android**.
+
+| Posa | Frame medio prima → dopo | FPS prima → dopo | Draw call prima → dopo | Triangoli renderizzati prima → dopo |
+| --- | --- | --- | --- | --- |
+| Navata | 58,75 → 60,00 ms | 17,02 → 16,67 | 18 → 26 | 11.474 → 23.592 |
+| Altare | 59,17 → 61,67 ms | 16,90 → 16,22 | 16 → 21 | 11.470 → 22.680 |
+| Acqua | 64,58 → 60,83 ms | 15,48 → 16,44 | 14 → 18 | 9.710 → 14.990 |
+
+Geometria residente della cappella in bassa: **11.444 → 25.686 triangoli**;
+mesh 22 → 38. Nello stesso fixture i contatori del renderer passano da 194 a
+200 texture e da 211–213 a 220–224 geometrie; sono contatori dell'intera scena,
+non byte di memoria GPU. Gli undici nuovi asset occupano **1.126.470 byte** su
+disco. La statua usa 13.056 triangoli in alta e 5.568 in bassa.
+
+L'invio CPU mediano del render è 0,5–0,7 ms. Gli outlier sono conservati: nel
+confronto accoppiato il massimo è 39 ms prima e 33 ms dopo. Una precedente
+misura dello stesso candidato aveva frame medi 64,79/72,29/62,71 ms; il nuovo
+confronto sequenziale è stato eseguito per questa variabilità, senza scartare
+la prima misura. I dati non dimostrano un miglioramento prestazionale né
+assenza di regressioni su Android. Il costo grafico aggiuntivo è reale;
+servono i dispositivi fisici per verificare fluidità e throttling.
+
+La prima prova del modello mostrava maniche artificiali e un raccordo incoerente
+con il ritratto. Il JPG della figura intera ha corretto entrambi, riducendo anche
+geometria e dimensione del modello. Tutti i media pesanti restano ignorati da Git.

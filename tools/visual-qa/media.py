@@ -84,7 +84,7 @@ def report(root,manifest,review):
     parts.append(f'<p>NON GIRARTI · revisione visiva · commit <code>{esc(manifest["commit"][:12])}</code></p><nav><a href="#review">Valutazione</a><a href="#findings">Problemi e priorità</a><a href="#media">Evidenze</a><a href="#method">Metodo e limiti</a></nav>')
     parts.append(f'<section id="review"><div class="score">{score if score else "—"}<small>/100</small></div><p>{esc(review.get("summary","Acquisizione disponibile. Valutazione artistica ancora da compilare dopo osservazione delle immagini."))}</p><p class="tag">{esc(review.get("reviewStatus","NON ANCORA OSSERVATO — nessun voto automatico"))}</p>')
     parts.append('<style>.hero{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.hero img{width:100%;height:220px;object-fit:contain;background:#10151a}.hero figure{margin:0}.hero figcaption{font-size:12px;overflow-wrap:anywhere}@media(min-width:850px){.hero{grid-template-columns:repeat(4,minmax(0,1fr))}}</style><div class="hero">')
-    for fid in ['art-tunnel-arco','cine-mirror-12','cine-bend-08','cine-melt-wide-settled']:
+    for fid in review.get('heroFrames',['art-tunnel-arco','cine-mirror-12','cine-bend-08','cine-melt-wide-settled']):
         if fid in frames:
             f=frames[fid];parts.append(f'<figure><a href="#{fid}"><img src="{thumbnail_url(root/f["file"])}" alt="{esc(f["label"])}"></a><figcaption>{esc(fid)}</figcaption></figure>')
     parts.append('</div>')
@@ -100,9 +100,11 @@ def report(root,manifest,review):
         for fid in f.get('evidence',[]):
             frame=frames[fid];environment=frame.get('environment') or {'space':'spazio cosmico','planet':'pianeta','crowd':'sala della folla','dawn':'epilogo'}.get(frame.get('event'),frame['room']);parts.append(f'<p><a href="#{esc(fid)}">{esc(fid)}</a> · {esc(environment)} · giocatore {esc([round(v,2) for v in frame["position"]])} · camera {esc([round(v,2) for v in frame["camera"]["position"]])} · evento {esc(frame.get("eventTime","—"))} s</p>')
         parts.append('</article>')
-    parts.append('<h2>Dieci interventi con il miglior rapporto resa / costo</h2><ol>')
-    for item in review.get('top10',[]):parts.append(f'<li>{esc(item)}</li>')
-    parts.append('</ol></section><section id="media"><h2>Contact sheet e panoramiche</h2><p>Immagini senza correzioni di luminosità. Le panoramiche sono mosaici di viste, non stitching continuo a 360°. Apri gli originali per giudicare materiali e contorni. I filmati Playwright sono muti.</p>')
+    if review.get('top10'):
+        parts.append('<h2>Dieci interventi con il miglior rapporto resa / costo</h2><ol>')
+        for item in review['top10']:parts.append(f'<li>{esc(item)}</li>')
+        parts.append('</ol>')
+    parts.append('</section><section id="media"><h2>Contact sheet e panoramiche</h2><p>Immagini senza correzioni di luminosità. Le panoramiche sono mosaici di viste, non stitching continuo a 360°. Apri gli originali per giudicare materiali e contorni. I filmati Playwright sono muti.</p>')
     for group,items in groups.items():
         parts.append(f'<details><summary>{esc(group)} · {sum(len(s["frames"]) for s in items)} fotogrammi</summary>')
         for sheet in items:parts.append(f'<figure><a href="{esc(sheet["file"])}"><img loading="lazy" src="{data_url(root/sheet["file"])}" alt="{esc(group)}"></a><figcaption>{esc(sheet["file"])}</figcaption></figure>')

@@ -1,0 +1,893 @@
+{
+  "date": "2026-12-10",
+  "baselineCommit": "30ae7f67c23b8940a6d63353683f745cba30b5c7",
+  "runtimeCommit": "9fdcead67eb35394bb5db993b665f3f9d8f38b5d",
+  "scope": "Generic chapel and generic cellar relief only",
+  "result": "PASS for automated checks; physical Android performance not verified",
+  "visual": {
+    "frames": 47,
+    "sheets": 6,
+    "pairedComparable": 47,
+    "overallSubjectiveScore": 74,
+    "review": "tools/visual-qa/reviews/chapel-monumental.json",
+    "observation": "Six contact sheets and selected original frames actually viewed; sampled candle sequence, not a claim of watching all continuous videos."
+  },
+  "tests": {
+    "cpuGeometryLifecycle": "PASS",
+    "scenePreparation": "PASS",
+    "storyPreparation": "PASS",
+    "personalPhotos": "PASS",
+    "agneseLifecycle": "PASS",
+    "hvdTests": {
+      "passed": 8,
+      "failed": 0
+    },
+    "highCapture": {
+      "result": "PASS",
+      "before": {
+        "time": 0,
+        "state": "walk",
+        "bend": 0,
+        "far": 40,
+        "fov": 68
+      },
+      "suspended": {
+        "time": 0,
+        "state": "walk",
+        "bend": 0,
+        "wardVisible": false,
+        "chapelVisible": true,
+        "art": {
+          "loaded": 9,
+          "expected": 9,
+          "missing": [],
+          "errors": []
+        },
+        "surfaces": {
+          "loaded": 3,
+          "expected": 3,
+          "missing": [],
+          "errors": []
+        }
+      },
+      "restored": {
+        "active": false,
+        "wardVisible": true,
+        "time": 0,
+        "state": "walk",
+        "bend": 0,
+        "far": 40,
+        "fov": 68,
+        "pos": [
+          -0.6,
+          1.62,
+          -487.5
+        ],
+        "checkpoint": "ward"
+      }
+    },
+    "lowBrowser": {
+      "result": "PASS",
+      "entry": {
+        "room": "ward",
+        "state": "inside",
+        "name": null,
+        "quality": "low",
+        "reduced": true,
+        "checkpoint": "ward",
+        "art": {
+          "loaded": 9,
+          "expected": 9,
+          "missing": [],
+          "errors": []
+        },
+        "surfaces": {
+          "loaded": 3,
+          "expected": 3,
+          "missing": [],
+          "errors": []
+        }
+      },
+      "sky": {
+        "sharedAtlas": true,
+        "sharedPlates": false,
+        "sharedStars": true,
+        "independentMaterial": true,
+        "atlas": [
+          1024,
+          512
+        ],
+        "depthTest": true,
+        "planets": 0,
+        "nebulae": 3,
+        "nebulaTriangles": 6,
+        "outsidePlanets": 4,
+        "outsideComplete": true
+      },
+      "practicals": {
+        "residentPointLights": 4,
+        "activePointLights": 2,
+        "changed": 41861,
+        "warm": 41860
+      },
+      "occlusion": {
+        "changed": 0,
+        "negativeControl": 3744
+      },
+      "perf": {
+        "room": "chapel",
+        "events": [
+          "chapel"
+        ]
+      },
+      "checks": [
+        "URL direct entry",
+        "360 px",
+        "generic profile",
+        "low quality / reduced motion",
+        "two warm candle pools visible with torch off",
+        "planet-free chapel sky / outside planets preserved",
+        "sky wall occlusion with negative control",
+        "visibility pause / resume",
+        "touch return",
+        "keyboard door entry",
+        "event monitor context",
+        "ward checkpoint reload",
+        "monitor opt-in preserved",
+        "personalized chapter URL rejected / no artwork requests"
+      ],
+      "errors": [],
+      "environment": "Desktop Chromium + SwiftShader; no Android performance claim"
+    },
+    "midComponents": {
+      "result": "PASS",
+      "initial": {
+        "quality": "mid",
+        "statue": {
+          "loaded": true,
+          "error": false,
+          "animated": false
+        },
+        "statueHeight": 31.800000000000004,
+        "candles": 283,
+        "live": 283,
+        "roses": {
+          "loaded": true,
+          "error": false
+        },
+        "reliefs": [
+          {
+            "loaded": true,
+            "error": false
+          },
+          {
+            "loaded": true,
+            "error": false
+          },
+          {
+            "loaded": true,
+            "error": false
+          }
+        ],
+        "water": [
+          {
+            "method": "shared panorama + bounded analytic columns",
+            "columns": 4,
+            "impossiblePresence": false
+          },
+          {
+            "method": "shared panorama + bounded analytic columns",
+            "columns": 4,
+            "impossiblePresence": false
+          },
+          {
+            "method": "shared panorama + bounded analytic columns",
+            "columns": 4,
+            "impossiblePresence": true
+          }
+        ],
+        "lights": 2
+      },
+      "pixels": {
+        "reflection": 257966,
+        "ghost": 8016,
+        "columns": 111886,
+        "buffer": [
+          621,
+          1386
+        ]
+      },
+      "trimmed": {
+        "candles": 200,
+        "water": [
+          2,
+          2,
+          2
+        ],
+        "extinction": false
+      },
+      "profiles": [
+        "alice",
+        "elisa",
+        "gabriele",
+        "laya",
+        "matilde",
+        "mati",
+        "rebecca",
+        "steve",
+        "tommy",
+        "yana"
+      ],
+      "checks": [
+        "mid quality",
+        "real reflected pixels",
+        "reflection-only presence",
+        "statue stays completely still",
+        "candle matrices unchanged",
+        "progressive extinction",
+        "adaptive instance/ray budget trim without compile",
+        "generic cellar relief ready before play",
+        "all preset chapter menus"
+      ],
+      "errors": [],
+      "limitations": [
+        "Desktop Chromium SwiftShader; no physical Android claim.",
+        "Profile sweep checks menus, not ten full playthroughs."
+      ]
+    },
+    "offline": {
+      "result": "PASS",
+      "offline": true,
+      "offlineCellar": {
+        "relief": {
+          "loaded": true,
+          "error": false
+        },
+        "room": "cellar"
+      },
+      "profile": "yana",
+      "smokeFlow": {
+        "cached": true,
+        "variant": "laya-flow-1"
+      },
+      "cache": {
+        "names": [
+          "ng-shell-8a3831edc1",
+          "ng-assets-28edd17133"
+        ],
+        "expectedShell": "ng-shell-8a3831edc1",
+        "modules": [
+          {
+            "id": "catalog",
+            "cached": true
+          },
+          {
+            "id": "core",
+            "cached": true
+          },
+          {
+            "id": "instruments",
+            "cached": true
+          },
+          {
+            "id": "monitor",
+            "cached": true
+          },
+          {
+            "id": "ui",
+            "cached": true
+          }
+        ],
+        "skyModules": [
+          {
+            "id": "cosmic-sky-plates",
+            "cached": true
+          },
+          {
+            "id": "cosmic-sky-image",
+            "cached": true
+          }
+        ],
+        "assets": 250
+      },
+      "chapelCache": [
+        {
+          "name": "events/chapel",
+          "cached": true
+        },
+        {
+          "name": "world/impossible-chapel",
+          "cached": true
+        },
+        {
+          "name": "world/chapel-art",
+          "cached": true
+        }
+      ],
+      "offlineChapel": {
+        "state": "inside",
+        "visible": true,
+        "wardVisible": false,
+        "checkpoint": "ward",
+        "art": {
+          "loaded": 9,
+          "expected": 9,
+          "missing": [],
+          "errors": []
+        },
+        "surfaces": {
+          "loaded": 3,
+          "expected": 3,
+          "missing": [],
+          "errors": []
+        },
+        "monument": {
+          "statue": {
+            "loaded": true,
+            "error": false,
+            "animated": false
+          },
+          "roses": {
+            "loaded": true,
+            "error": false
+          },
+          "reliefs": [
+            {
+              "loaded": true,
+              "error": false
+            },
+            {
+              "loaded": true,
+              "error": false
+            },
+            {
+              "loaded": true,
+              "error": false
+            }
+          ]
+        }
+      },
+      "bakedCache": {
+        "count": 23,
+        "cached": true
+      },
+      "offlineBakes": 20,
+      "diagnostic": {
+        "schema": 1,
+        "monitorVersion": "1.1.0",
+        "frames": 84,
+        "reducedMotion": true,
+        "room": "morgue",
+        "overlay": true,
+        "skyReady": true,
+        "skyAtlas": [
+          1024,
+          512
+        ]
+      },
+      "directTower": {
+        "room": "tower",
+        "checkpoint": "tower",
+        "agneseReady": true,
+        "agneseVisible": false,
+        "combatActive": false
+      },
+      "normalOfflineInactive": true,
+      "offlineMenuActivation": true,
+      "errors": [],
+      "environment": "Desktop Chromium + SwiftShader; PWA functionality, not Android performance"
+    },
+    "responsiveReport": {
+      "result": "PASS",
+      "state": {
+        "width": 390,
+        "content": 390,
+        "images": [
+          {
+            "loaded": true,
+            "width": 179
+          },
+          {
+            "loaded": true,
+            "width": 179
+          },
+          {
+            "loaded": true,
+            "width": 179
+          },
+          {
+            "loaded": true,
+            "width": 179
+          }
+        ],
+        "title": "Horror Visual Director",
+        "score": "74/100"
+      },
+      "errors": []
+    }
+  },
+  "benchmarks": {
+    "protocol": [
+      "Desktop Chromium SwiftShader; not Android FPS.",
+      "Fixed ratio, static camera, held narrative. 80 measured rAF intervals after 21 warmup frames per pose.",
+      "CPU submission includes no synchronous GPU completion call. renderer.info.memory counts objects, not GPU bytes."
+    ],
+    "beforePaired": {
+      "quality": "low",
+      "viewport": [
+        360,
+        800
+      ],
+      "root": "/tmp/horror-monumental-baseline",
+      "measurements": [
+        {
+          "name": "nave",
+          "position": [
+            0.1,
+            1.62,
+            -803
+          ],
+          "yaw": 0,
+          "pitch": 0.22,
+          "frames": 80,
+          "fps": 17.022000936210055,
+          "frameMs": {
+            "mean": 58.74749999999999,
+            "p50": 66.59999999999854,
+            "p95": 100.09999999999854,
+            "max": 150
+          },
+          "cpuSubmissionMs": {
+            "mean": 2.0675000002607704,
+            "p50": 0.6000000014901161,
+            "p95": 5.100000001490116,
+            "max": 39
+          },
+          "draw": 18,
+          "renderedTriangles": 11474,
+          "residentTriangles": 11444,
+          "meshes": 22,
+          "memory": {
+            "geometries": 211,
+            "textures": 194
+          },
+          "programs": 84,
+          "buffer": [
+            288,
+            640
+          ],
+          "ratio": 0.8
+        },
+        {
+          "name": "altar",
+          "position": [
+            0,
+            1.62,
+            -831
+          ],
+          "yaw": 0,
+          "pitch": 0.55,
+          "frames": 80,
+          "fps": 16.90188456012845,
+          "frameMs": {
+            "mean": 59.165000000000006,
+            "p50": 66.59999999999854,
+            "p95": 100,
+            "max": 150
+          },
+          "cpuSubmissionMs": {
+            "mean": 0.7137500002980233,
+            "p50": 0.6000000014901161,
+            "p95": 1.3999999985098839,
+            "max": 5
+          },
+          "draw": 16,
+          "renderedTriangles": 11470,
+          "residentTriangles": 11444,
+          "meshes": 22,
+          "memory": {
+            "geometries": 211,
+            "textures": 194
+          },
+          "programs": 84,
+          "buffer": [
+            288,
+            640
+          ],
+          "ratio": 0.8
+        },
+        {
+          "name": "water",
+          "position": [
+            8,
+            1.62,
+            -827
+          ],
+          "yaw": -0.5,
+          "pitch": -0.6,
+          "frames": 80,
+          "fps": 15.48437046356334,
+          "frameMs": {
+            "mean": 64.58125,
+            "p50": 66.60000000000582,
+            "p95": 116.70000000000437,
+            "max": 150.09999999999854
+          },
+          "cpuSubmissionMs": {
+            "mean": 0.6912500003352762,
+            "p50": 0.5999999940395355,
+            "p95": 1.8999999985098839,
+            "max": 4.600000001490116
+          },
+          "draw": 14,
+          "renderedTriangles": 9710,
+          "residentTriangles": 11444,
+          "meshes": 22,
+          "memory": {
+            "geometries": 213,
+            "textures": 194
+          },
+          "programs": 84,
+          "buffer": [
+            288,
+            640
+          ],
+          "ratio": 0.8
+        }
+      ],
+      "errors": [],
+      "limitations": [
+        "Desktop Chromium SwiftShader; not Android FPS.",
+        "Fixed ratio, static camera, held narrative. 80 measured rAF intervals after 21 warmup frames per pose.",
+        "CPU submission includes no synchronous GPU completion call. renderer.info.memory counts objects, not GPU bytes."
+      ]
+    },
+    "afterPaired": {
+      "quality": "low",
+      "viewport": [
+        360,
+        800
+      ],
+      "root": "/workspace/horror-chapel-aged-art",
+      "measurements": [
+        {
+          "name": "nave",
+          "position": [
+            0.1,
+            1.62,
+            -803
+          ],
+          "yaw": 0,
+          "pitch": 0.22,
+          "frames": 80,
+          "fps": 16.667361140047504,
+          "frameMs": {
+            "mean": 59.99749999999999,
+            "p50": 66.59999999999854,
+            "p95": 100,
+            "max": 100.10000000000218
+          },
+          "cpuSubmissionMs": {
+            "mean": 1.6687499999068678,
+            "p50": 0.7000000029802322,
+            "p95": 4.799999997019768,
+            "max": 33
+          },
+          "draw": 26,
+          "renderedTriangles": 23592,
+          "residentTriangles": 25686,
+          "meshes": 38,
+          "memory": {
+            "geometries": 220,
+            "textures": 200
+          },
+          "programs": 90,
+          "buffer": [
+            288,
+            640
+          ],
+          "ratio": 0.8
+        },
+        {
+          "name": "altar",
+          "position": [
+            0,
+            1.62,
+            -831
+          ],
+          "yaw": 0,
+          "pitch": 0.55,
+          "frames": 80,
+          "fps": 16.216654504175786,
+          "frameMs": {
+            "mean": 61.665000000000006,
+            "p50": 66.59999999999854,
+            "p95": 100,
+            "max": 133.1999999999971
+          },
+          "cpuSubmissionMs": {
+            "mean": 0.6162500004284084,
+            "p50": 0.5,
+            "p95": 0.8999999985098839,
+            "max": 3
+          },
+          "draw": 21,
+          "renderedTriangles": 22680,
+          "residentTriangles": 25686,
+          "meshes": 38,
+          "memory": {
+            "geometries": 220,
+            "textures": 200
+          },
+          "programs": 90,
+          "buffer": [
+            288,
+            640
+          ],
+          "ratio": 0.8
+        },
+        {
+          "name": "water",
+          "position": [
+            8,
+            1.62,
+            -827
+          ],
+          "yaw": -0.5,
+          "pitch": -0.6,
+          "frames": 80,
+          "fps": 16.438919141066474,
+          "frameMs": {
+            "mean": 60.83125,
+            "p50": 66.59999999999854,
+            "p95": 100.09999999999854,
+            "max": 133.40000000000146
+          },
+          "cpuSubmissionMs": {
+            "mean": 0.6662500000558793,
+            "p50": 0.5999999940395355,
+            "p95": 1.1000000014901161,
+            "max": 4.200000002980232
+          },
+          "draw": 18,
+          "renderedTriangles": 14990,
+          "residentTriangles": 25686,
+          "meshes": 38,
+          "memory": {
+            "geometries": 224,
+            "textures": 200
+          },
+          "programs": 90,
+          "buffer": [
+            288,
+            640
+          ],
+          "ratio": 0.8
+        }
+      ],
+      "errors": [],
+      "limitations": [
+        "Desktop Chromium SwiftShader; not Android FPS.",
+        "Fixed ratio, static camera, held narrative. 80 measured rAF intervals after 21 warmup frames per pose.",
+        "CPU submission includes no synchronous GPU completion call. renderer.info.memory counts objects, not GPU bytes."
+      ]
+    },
+    "afterFirstMeasurement": {
+      "quality": "low",
+      "viewport": [
+        360,
+        800
+      ],
+      "root": "/workspace/horror-chapel-aged-art",
+      "measurements": [
+        {
+          "name": "nave",
+          "position": [
+            0.1,
+            1.62,
+            -803
+          ],
+          "yaw": 0,
+          "pitch": 0.22,
+          "frames": 80,
+          "fps": 15.434480629726808,
+          "frameMs": {
+            "mean": 64.79,
+            "p50": 66.60000000000218,
+            "p95": 116.70000000000073,
+            "max": 166.70000000000073
+          },
+          "cpuSubmissionMs": {
+            "mean": 0.6712500002235174,
+            "p50": 0.6000000014901161,
+            "p95": 0.8999999985098839,
+            "max": 4.199999995529652
+          },
+          "draw": 26,
+          "renderedTriangles": 23592,
+          "residentTriangles": 25686,
+          "meshes": 38,
+          "memory": {
+            "geometries": 220,
+            "textures": 200
+          },
+          "programs": 90,
+          "buffer": [
+            288,
+            640
+          ],
+          "ratio": 0.8
+        },
+        {
+          "name": "altar",
+          "position": [
+            0,
+            1.62,
+            -831
+          ],
+          "yaw": 0,
+          "pitch": 0.55,
+          "frames": 80,
+          "fps": 13.833411146271027,
+          "frameMs": {
+            "mean": 72.28875000000002,
+            "p50": 83.29999999999563,
+            "p95": 116.70000000000437,
+            "max": 150
+          },
+          "cpuSubmissionMs": {
+            "mean": 1.4737499999813735,
+            "p50": 0.6000000014901161,
+            "p95": 3.899999998509884,
+            "max": 39.600000001490116
+          },
+          "draw": 21,
+          "renderedTriangles": 22680,
+          "residentTriangles": 25686,
+          "meshes": 38,
+          "memory": {
+            "geometries": 220,
+            "textures": 200
+          },
+          "programs": 90,
+          "buffer": [
+            288,
+            640
+          ],
+          "ratio": 0.8
+        },
+        {
+          "name": "water",
+          "position": [
+            8,
+            1.62,
+            -827
+          ],
+          "yaw": -0.5,
+          "pitch": -0.6,
+          "frames": 80,
+          "fps": 15.947691571644999,
+          "frameMs": {
+            "mean": 62.70500000000002,
+            "p50": 66.69999999999709,
+            "p95": 133.39999999999418,
+            "max": 183.3000000000029
+          },
+          "cpuSubmissionMs": {
+            "mean": 0.6449999998323619,
+            "p50": 0.5,
+            "p95": 1.7000000029802322,
+            "max": 3
+          },
+          "draw": 18,
+          "renderedTriangles": 14990,
+          "residentTriangles": 25686,
+          "meshes": 38,
+          "memory": {
+            "geometries": 224,
+            "textures": 200
+          },
+          "programs": 90,
+          "buffer": [
+            288,
+            640
+          ],
+          "ratio": 0.8
+        }
+      ],
+      "errors": [],
+      "limitations": [
+        "Desktop Chromium SwiftShader; not Android FPS.",
+        "Fixed ratio, static camera, held narrative. 80 measured rAF intervals after 21 warmup frames per pose.",
+        "CPU submission includes no synchronous GPU completion call. renderer.info.memory counts objects, not GPU bytes."
+      ]
+    },
+    "interpretation": "Final sequential paired run: mean frame +1.25 ms nave, +2.50 ms altar, -3.75 ms water. The earlier candidate run was slower (64.79/72.29/62.71 ms), demonstrating substantial software-renderer variance. No claim of zero regression or Android FPS. 80 intervals per pose do not establish statistical significance. CPU render submission does not measure GPU completion. Outliers remain in the data (paired CPU max before 39 ms, after 33 ms)."
+  },
+  "resources": {
+    "newAssetBytes": 1126470,
+    "newAssetFiles": 11,
+    "statueTriangles": {
+      "highTriangles": 13056,
+      "lowTriangles": 5568,
+      "figureSourceSha256": "999f0ef46eabefc9606d37c225fb667a31cd8195e7a743a330a60c2f7ac7840d",
+      "technique": "full supplied figure on curved front relief with closed rear mantle; static 2.5D"
+    },
+    "highChapel": {
+      "triangles": 60204,
+      "meshes": 38,
+      "points": 3500,
+      "memory": {
+        "geometries": 92,
+        "textures": 165
+      },
+      "programs": 85,
+      "art": {
+        "loaded": 9,
+        "expected": 9,
+        "missing": [],
+        "errors": []
+      },
+      "surfaces": {
+        "loaded": 3,
+        "expected": 3,
+        "missing": [],
+        "errors": []
+      }
+    },
+    "memoryUnits": "renderer.info.memory is object counts across the scene, not measured VRAM bytes",
+    "shell": "8a3831edc1",
+    "assets": "28edd17133",
+    "pwaAssetCount": 250
+  },
+  "resolved": [
+    "Replaced mismatched primitive body with original full supplied stone figure on curved closed volume.",
+    "Moved rose windows away from column occlusion and cut actual wall apertures.",
+    "Feathered pool shores; bounded analytic reflection work and lower quality detail.",
+    "Preserved lit candle clusters corresponding to the two real warm lights during extinction.",
+    "Used instancing, immutable instance matrices, lower LODs and baked low statue shading to bound cost.",
+    "Responsive HTML served over HTTP after Cloud Chrome blocked file URLs; browser verification passed."
+  ],
+  "limitations": [
+    "No physical Android test, thermal/autonomy measurement or measured VRAM bytes.",
+    "Profile sweep validates menus and resource isolation, not ten full playthroughs. Existing ending/lifecycle tests were run; all endings were not replayed manually.",
+    "No claim that approximated reflections match every architecture element.",
+    "Statue is static 2.5D with a simplified solid back, not an anatomically complete scan.",
+    "All recorded inspection video is staged and silent; only images and sampled temporal states were reviewed."
+  ],
+  "filesModified": [
+    "assets/models/chapel/custodian.glb",
+    "assets/models/chapel/sculpted-wailing.glb",
+    "assets/models/chapel/sealed-hands.glb",
+    "assets/tex/chapel/custodian-face.webp",
+    "assets/tex/chapel/rose-atlas.webp",
+    "assets/tex/chapel/sculpted-wailing-ao.webp",
+    "assets/tex/chapel/sculpted-wailing-normal.webp",
+    "assets/tex/chapel/sculpted-wailing.webp",
+    "assets/tex/chapel/sealed-hands-ao.webp",
+    "assets/tex/chapel/sealed-hands-normal.webp",
+    "assets/tex/chapel/sealed-hands.webp",
+    "docs/chapel-monumental-assets.json",
+    "docs/chapel-monumental-validation.json",
+    "docs/chapel-monumental.md",
+    "js/events/cellar.js",
+    "js/events/chapel.js",
+    "js/world/chapel-candles.js",
+    "js/world/chapel-roses.js",
+    "js/world/chapel-statue.js",
+    "js/world/chapel-water.js",
+    "js/world/impossible-chapel.js",
+    "js/world/sculpted-relief.js",
+    "sw.js",
+    "tools/check_chapel.cjs",
+    "tools/check_chapel_monumental_browser.cjs",
+    "tools/check_horror_perf_offline.cjs",
+    "tools/prepare_chapel_monumental.py",
+    "tools/visual-qa/README.md",
+    "tools/visual-qa/chapel-benchmark.cjs",
+    "tools/visual-qa/chapel.cjs",
+    "tools/visual-qa/compare.py",
+    "tools/visual-qa/media.py",
+    "tools/visual-qa/reviews/chapel-monumental.json"
+  ]
+}
