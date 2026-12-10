@@ -21,13 +21,16 @@ const {serve,launch}=require('./visual-qa/browser.cjs');
   // All pixel readbacks and temporary light overrides are confined to this test.
   const practicals=await page.evaluate(()=>{
     const g=__g,r=g.renderer,gl=r.getContext(),w=r.domElement.width,h=r.domElement.height,allPoints=g.scene.children.filter(o=>o.isPointLight);
-    g.player.pos.set(0,1.62,-831);g.player.yaw=0;g.player.pitch=.22;g.player.update(0,0);g.chapel.updateView(0,0,g.camera);g.lights.update(0,0,-831,0);g.scene.updateMatrixWorld(true);
+    g.player.pos.set(0,1.62,-831);g.player.yaw=0;g.player.pitch=.22;g.player.update(0,0);g.chapel.updateView(0,0,g.camera);
+    // Isolate illumination from the normal random filament flicker: an instant
+    // with intensity zero is valid gameplay, not a missing practical source.
+    const lampStates=g.lights.lamps.map(l=>({l,mode:l.mode,modeT:l.modeT,modeT0:l.modeT0,level:l.level}));g.lights.lamps.forEach(l=>l.mode='on');g.lights.update(0,0,-831,0);g.scene.updateMatrixWorld(true);
     // The global shot/ending lights also exist, with intensity zero. They are
     // not part of the two active practical sources and must remain untouched.
     const points=allPoints.filter(l=>l.visible&&l.intensity>0);
     const levels=points.map(l=>l.intensity),torch=g.lights.torch.intensity,target=r.getRenderTarget();
     const draw=()=>{r.render(g.scene,g.camera);const pixels=new Uint8Array(w*h*4);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);return pixels;};
-    let lit,dark;try{r.setRenderTarget(null);g.lights.torch.intensity=0;lit=draw();points.forEach(l=>l.intensity=0);dark=draw();}finally{g.lights.torch.intensity=torch;points.forEach((l,i)=>l.intensity=levels[i]);r.setRenderTarget(target);}
+    let lit,dark;try{r.setRenderTarget(null);g.lights.torch.intensity=0;lit=draw();points.forEach(l=>l.intensity=0);dark=draw();}finally{g.lights.torch.intensity=torch;points.forEach((l,i)=>l.intensity=levels[i]);for(const{l,...state}of lampStates)Object.assign(l,state);r.setRenderTarget(target);}
     let changed=0,warm=0;for(let i=0;i<lit.length;i+=4){const red=lit[i]-dark[i],green=lit[i+1]-dark[i+1],blue=lit[i+2]-dark[i+2];if(Math.abs(red)+Math.abs(green)+Math.abs(blue)>3){changed++;if(red>blue)warm++;}}
     return{residentPointLights:allPoints.length,activePointLights:points.length,changed,warm};
   });

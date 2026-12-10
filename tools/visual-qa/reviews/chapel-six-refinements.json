@@ -1,0 +1,262 @@
+{
+  "sourceCommit": "1ffd54f2d4f222cb736bc1d904806c14d2c9cfb2",
+  "overall": 77,
+  "reviewStatus": "OSSERVATO — sei rifiniture della Cappella Impossibile",
+  "summary": "Statua e basamento formano ora un unico punto focale. Gli accenti freddi sul volto e caldi sulle mani restano locali; l’oscurità generale è conservata. I bordi dei rilievi si raccordano alla muratura, l’acqua include i basamenti, il vetro si rompe in modo irregolare e la cera ha profili più consumati. Restano i limiti di una scena mobile con riflessi analitici e statua 2,5D.",
+  "observationMethod": "Osservate tutte le sei contact sheet del candidato, con 47 fotogrammi, e originali selezionati delle sei modifiche. Confrontati pannelli prima/dopo a identica posa. Due revisioni intermedie hanno incluso alta e bassa; il basamento inizialmente troppo scuro è stato corretto. Osservate fasi campionate delle candele; non dichiarata una visione integrale dei video continui.",
+  "reviewedFrames": [
+    "chapel-hospital-door",
+    "chapel-entrance",
+    "chapel-sky",
+    "chapel-left-columns",
+    "chapel-altar",
+    "chapel-altar-close",
+    "chapel-behind-altar",
+    "chapel-relief",
+    "chapel-altar-hands",
+    "chapel-left-niche",
+    "chapel-right-niche",
+    "chapel-sigil",
+    "chapel-sky-near",
+    "chapel-sky-middle",
+    "chapel-sky-altar",
+    "chapel-stone-foot",
+    "chapel-stone-shaft",
+    "chapel-procession",
+    "chapel-procession-close",
+    "chapel-saint",
+    "chapel-floor-aged",
+    "chapel-soot",
+    "chapel-cosmic-fresco",
+    "chapel-wailing-relief",
+    "chapel-rose-left",
+    "chapel-rose-right",
+    "chapel-statue-face",
+    "chapel-statue-profile",
+    "chapel-statue-whole",
+    "chapel-statue-hands",
+    "chapel-water-reflection",
+    "chapel-water-columns",
+    "chapel-water-impossible",
+    "chapel-sculpted-wall",
+    "chapel-sculpted-column",
+    "chapel-altar-sculpted",
+    "chapel-candles-near",
+    "chapel-gothic-door",
+    "chapel-sky-blue",
+    "chapel-sky-gas",
+    "chapel-human-door",
+    "chapel-candles-before-wave",
+    "chapel-candles-wave-two",
+    "chapel-candles-wave-five",
+    "chapel-candles-after-wave",
+    "chapel-returned",
+    "cellar-sealed-relief"
+  ],
+  "heroFrames": [
+    "chapel-altar",
+    "chapel-sculpted-wall",
+    "chapel-water-columns",
+    "chapel-rose-right"
+  ],
+  "ratings": [
+    {
+      "name": "Statua e peso visivo",
+      "score": 80,
+      "reason": "Appoggio leggibile, piedi visibili sopra il nuovo basamento e testa con inclinazione fissa.",
+      "evidence": [
+        "chapel-altar",
+        "chapel-statue-face"
+      ]
+    },
+    {
+      "name": "Illuminazione selettiva",
+      "score": 78,
+      "reason": "Volto/maniche e base emergono; muri, cielo e fonti calde conservano la regia precedente.",
+      "evidence": [
+        "chapel-altar",
+        "chapel-entrance"
+      ]
+    },
+    {
+      "name": "Integrazione dei bassorilievi",
+      "score": 78,
+      "reason": "La cornice nera è sostituita da pietra coerente e da un raccordo irregolare del bordo.",
+      "evidence": [
+        "chapel-sculpted-wall",
+        "chapel-altar-sculpted"
+      ]
+    },
+    {
+      "name": "Acqua",
+      "score": 71,
+      "reason": "Il riflesso include la sagoma a gradini; increspature e torbidità interrompono la regolarità. Resta una simulazione limitata.",
+      "evidence": [
+        "chapel-water-columns",
+        "chapel-water-impossible"
+      ]
+    },
+    {
+      "name": "Vetro spezzato",
+      "score": 75,
+      "reason": "Contorni frastagliati, schegge residue e bordi debolmente leggibili; la palette rimane spenta.",
+      "evidence": [
+        "chapel-rose-right",
+        "chapel-rose-left"
+      ]
+    },
+    {
+      "name": "Cera e fiamme",
+      "score": 73,
+      "reason": "Bordi consumati, base allargata e colori più sporchi. La silhouette resta economica in bassa.",
+      "evidence": [
+        "chapel-candles-near",
+        "chapel-candles-after-wave"
+      ]
+    }
+  ],
+  "environments": [
+    {
+      "name": "Cappella Impossibile — versione generica",
+      "score": 77,
+      "reason": "Maggiore integrazione del punto focale e dei dettagli senza cambiare la progressione.",
+      "evidence": [
+        "chapel-altar",
+        "chapel-sculpted-wall",
+        "chapel-rose-right"
+      ]
+    }
+  ],
+  "effects": [],
+  "positives": [
+    "Statua completamente immobile; nessun controllo o orientamento imposto alla telecamera.",
+    "Cielo, pavimento, due luci calde e percorso conservati. Il basamento è dentro la collisione esistente dell’altare.",
+    "347/283/226 candele, istanze statiche e stessa onda di spegnimento/reset.",
+    "Rilievi della cappella raccordati alla pietra senza modificare il trattamento precedente della cantina.",
+    "Nessuna nuova texture, modello aggiuntivo o luce dinamica. Aggiornato soltanto il modello esistente della statua."
+  ],
+  "findings": [
+    {
+      "basis": "observed",
+      "priority": "P3 — limite di qualità mobile",
+      "title": "Cera ancora semplificata negli scorci ravvicinati",
+      "description": "I corpi hanno colature e orli irregolari, ma il profilo condiviso rimane geometrico. La luce molto vicina fa apparire alcune candele più chiare delle altre.",
+      "proposal": "Conservare il compromesso mobile; eventuali ulteriori dettagli devono essere confrontati con lo stesso budget prima di aggiungerli.",
+      "difficulty": "Media per ottenere più dettaglio a parità di costo",
+      "performance": "Nuove suddivisioni si moltiplicherebbero per centinaia di istanze.",
+      "evidence": [
+        "chapel-candles-near"
+      ]
+    },
+    {
+      "basis": "observed",
+      "priority": "P3 — limite della frattura economica",
+      "title": "Le schegge del vetro conservano tratti rettilinei",
+      "description": "Le rotture non sono più spicchi regolari, ma le singole schegge restano triangoli e alcuni bordi sono sottili alla distanza del giocatore.",
+      "proposal": "Mantenere gli spigoli di vetro e verificare soprattutto la leggibilità sui display fisici, senza aumentare indiscriminatamente il numero di frammenti.",
+      "difficulty": "Bassa per la verifica; media per nuova modellazione",
+      "performance": "Nessuna simulazione dei frammenti necessaria.",
+      "evidence": [
+        "chapel-rose-right"
+      ]
+    },
+    {
+      "basis": "code hypothesis",
+      "priority": "Verifica residua",
+      "title": "Riflessi e prestazioni richiedono una lettura corretta dei limiti",
+      "description": "Lo shader riflette cielo, colonne e basamenti selezionati, non una seconda scena completa. Il benchmark desktop software non dimostra FPS o throttling Android.",
+      "proposal": "Per la verifica su telefono usare lo stesso percorso con perf=1; non interpretare i tempi SwiftShader come prestazioni Android.",
+      "difficulty": "Bassa con i dispositivi disponibili",
+      "performance": "Misure fisiche ancora mancanti."
+    }
+  ],
+  "top10": [],
+  "limitations": [
+    "Valutazione della sola cappella e dei collegamenti ispezionati, non di tutto il gioco.",
+    "Fotogrammi senza correzioni di esposizione; DIFFERENCE usa contrasto amplificato solo per analisi.",
+    "Statua in 2,5D con volume posteriore semplificato, non una scansione 3D completa.",
+    "Nessun test su Android fisico, VRAM in byte, autonomia o temperatura.",
+    "Sweep dei preset e test lifecycle non equivalgono a dieci partite complete con tutti i finali."
+  ],
+  "evidenceHashes": {
+    "chapel-hospital-door": "a255a82b730dc81374a49a0d79890fe27e8384000cca2b2dd7df2e9c18b9ffeb",
+    "chapel-entrance": "9fafe83e6cc4306f8e53d1a00e77a1cc48d562ebe623594433a66e742074e769",
+    "chapel-sky": "5317757711d76261c121e2f0b51a30609412d8d6e7946d77f5e7919819b6e0fc",
+    "chapel-left-columns": "60c899b5dff8a54ea930d6ef20e63e9cbe032ca8a006836d4100525e0a0b1a35",
+    "chapel-altar": "2af8a8f8c9bcd2eb26ddad102447c222519d01283850c5041353828d96084b0f",
+    "chapel-altar-close": "f4d19a897fd8b588f728c6a9e9ab9ec7ec61f857b84393c3621231facb1f4545",
+    "chapel-behind-altar": "0bf8259bfaaf4a230cbc4bda37585e5b124c5db11e9cf63c64f967d125b00eff",
+    "chapel-relief": "8a427395453499eb78c514423d0ddbeccc383257e890a68b496da641c319f977",
+    "chapel-altar-hands": "f916714a5c26b800556c1b53ac8616054e0967569c8039d5693124359a8c8ae3",
+    "chapel-left-niche": "d6b04f815d0dc23c8179a266dda43a6e3e9015341f1557f0c9f4ca68c5f264d4",
+    "chapel-right-niche": "64af8a7823dc7aac511b798830e68dca745e3883b4d7484e9653bad69fe3f2a0",
+    "chapel-sigil": "3b77eac70a47509f5eea505e1ccea1bbf9a341dca376d8c23034396c5c7d45f9",
+    "chapel-sky-near": "c32e1a53595c1d4a4346ad16e94e26289ba748eff30ac7b7b63ac7b3012a81a2",
+    "chapel-sky-middle": "a0671cecd876d6514c71696a9fe13cc889017bd805e929d12738385e9627630f",
+    "chapel-sky-altar": "8a7de544574dab5925c8ec18c6929ed3f4d2af3784bf989356c35ba1090fc068",
+    "chapel-stone-foot": "f4d42103fdd280c6d974e533c3e999dd13c4171080d2c60ec5c1c56a2e8bf22d",
+    "chapel-stone-shaft": "2e5e4aceab2b423afcdf296c7ae204a80fe927a130570ab1204a8026bccc8ade",
+    "chapel-procession": "ab1a587b77d35b8b5b06471beb40ba27ad3168c89c09edb38ef9d5c7858a24eb",
+    "chapel-procession-close": "691f1a4a618e9022b3f28d3bf46fe653e2d45f937c56d664d9d4c45593ac04a1",
+    "chapel-saint": "78c10661bcfecccaa8db786c93691f5eba7f5000a337dcfd53b3f20b4c692122",
+    "chapel-floor-aged": "0adbbc709c82030ba0c772a4112e2d6f5dd41f232c09f3fdef0973a35c3c7610",
+    "chapel-soot": "1382c44e60887f6973ddf78fdf9f92774622a629eb251b9a3c5703d035b7cb88",
+    "chapel-cosmic-fresco": "d01347ccc80639ebe4c42bfff633211472a35c896d569def59813f45da7351e9",
+    "chapel-wailing-relief": "fc5001f43c9a1914ae0a3deaf83b64e05af9ac63b6b93a62f6284dde7d4f5eb6",
+    "chapel-rose-left": "9616039120bcb99b505a1541e51908bfef9819a34a495feeed4144656882bd87",
+    "chapel-rose-right": "ad889e6e03f173c1953009d1d1a9ee1068da958e473ebc10a5c051a5c83e2745",
+    "chapel-statue-face": "105b9d72ac66a5ed4027dd2e71e3885d8188c64d26bfdee04f55d04bcb529e38",
+    "chapel-statue-profile": "1be1c446f2795812f2b12dfa6e7e385386797514a0d7d09366ab63c46ae75ee4",
+    "chapel-statue-whole": "58eb0197779e3d065e0391c325f1cf461f49ab11a829d39b8ace17ef8d807e24",
+    "chapel-statue-hands": "6413e11992f3b8e033b6991ad3da6cd54307003eb6d2b7e49ac42809aa656dfe",
+    "chapel-water-reflection": "1c7430a1b59218d4919fb1caf118163303cb03e6fedc1a9705206cfa2500a040",
+    "chapel-water-columns": "e6c32dd7e3d6d4474806bf1f1a580631cc2503fffff0d9f623afdcdce1fcc94e",
+    "chapel-water-impossible": "0223d3c08d79ee404b34026d4d9be57395cad4bc16cf32478173dd130420c140",
+    "chapel-sculpted-wall": "ed819c81bb7aba29698409fce4f2f9afb2b1d88c8386fe2c633aefbf751d792f",
+    "chapel-sculpted-column": "06cb19e9868cc5fa55eec62def526687de4d968172c34f86b6b90dc73d26b7fe",
+    "chapel-altar-sculpted": "1e53ff04b1d815cd3dbba7dfdf41b0b7ab4c2fe0c49269aa9d8930d53c625ab6",
+    "chapel-candles-near": "aebfa5842213ebc8036f569b14a5de3e11783345c0b6be04cfd34298bfcd8ba9",
+    "chapel-gothic-door": "b1b936a2773a250adfa97a9a3f8094ec86bcbff41b698b0a16f871d2fa658c84",
+    "chapel-sky-blue": "fb47e48f391eb7f6b877ca9499a5ffb989e4a7ba33e49545413681d8e025264e",
+    "chapel-sky-gas": "e6071f0107c5581832313d25e008d44f6ef82ae49977639c606c6c8d11e57476",
+    "chapel-human-door": "c2e3877911103f1ca30f599742e5b5eb2f3f069a376f8cf89c23a9616d0a9134",
+    "chapel-candles-before-wave": "c01cfdb39dff4414cbef4f445f900cbe82880fcb457d1ccd08ff3fbd84f0b5dd",
+    "chapel-candles-wave-two": "72502f9bfaeb25b29a27bfe7953f5b0a31b38d02640589c75847eb9d3cb23b7a",
+    "chapel-candles-wave-five": "9b87d164f55791a4bca79bfbdb71cdb9bd7677a56e52f79f57e016991546ef27",
+    "chapel-candles-after-wave": "2a008466040e24edd8f976c0b348311b8c8d3949d8a01810cdc4c50559167f60",
+    "chapel-returned": "b9d938a631a55aad6688e1c87d0e04d8a3353a634adeb3fc769b2426e094bf2d",
+    "cellar-sealed-relief": "7024a13b7207cd76185068c80a2708fbc5c8bdfd61e7f9e6c665808478f7903d"
+  },
+  "supplementaryEvidence": [
+    {
+      "file": "comparison/chapel-altar.jpg",
+      "sha256": "5d3ebab22b729efc46de67fbd98304e061207607851a412415ce838e4077d684",
+      "title": "Statua, luce e appoggio",
+      "caption": "Sinistra: produzione 76e53e0. Centro: candidato 1ffd54f. Destra: sola differenza con contrasto amplificato. Identiche posa, risoluzione e condizioni narrative; le immagini del gioco non sono corrette."
+    },
+    {
+      "file": "comparison/chapel-sculpted-wall.jpg",
+      "sha256": "33b7df4690101f1cd8a71e57e02519922504546514fca2d3eb7a566afd724cc4",
+      "title": "Raccordo dei bassorilievi",
+      "caption": "Sinistra: produzione 76e53e0. Centro: candidato 1ffd54f. Destra: sola differenza con contrasto amplificato. Identiche posa, risoluzione e condizioni narrative; le immagini del gioco non sono corrette."
+    },
+    {
+      "file": "comparison/chapel-water-columns.jpg",
+      "sha256": "458ff3e1c7c387578f2a8ff407e7a6b01fbd695e791c94dbc8419a07140060d4",
+      "title": "Sagoma dei riflessi",
+      "caption": "Sinistra: produzione 76e53e0. Centro: candidato 1ffd54f. Destra: sola differenza con contrasto amplificato. Identiche posa, risoluzione e condizioni narrative; le immagini del gioco non sono corrette."
+    },
+    {
+      "file": "comparison/chapel-rose-right.jpg",
+      "sha256": "114afac7b967dab71640f55a3f78fcdcf5c4b65f066c2cba2be95e9588e01712",
+      "title": "Vetro danneggiato",
+      "caption": "Sinistra: produzione 76e53e0. Centro: candidato 1ffd54f. Destra: sola differenza con contrasto amplificato. Identiche posa, risoluzione e condizioni narrative; le immagini del gioco non sono corrette."
+    },
+    {
+      "file": "comparison/chapel-candles-near.jpg",
+      "sha256": "7601192036ff177287626e0dc8207272bf6620855a97bfaafaa3cd78baf07229",
+      "title": "Cera consumata",
+      "caption": "Sinistra: produzione 76e53e0. Centro: candidato 1ffd54f. Destra: sola differenza con contrasto amplificato. Identiche posa, risoluzione e condizioni narrative; le immagini del gioco non sono corrette."
+    }
+  ]
+}
