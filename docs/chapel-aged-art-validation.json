@@ -1,0 +1,593 @@
+{
+  "status": "validated-aged-art-and-shared-planet-sky",
+  "scope": "generic only",
+  "sourceBase": "e0f1d3b55370c7824eb2e3363f3b613d9863b3ae",
+  "captureDirty": true,
+  "shell": "6612bbf034",
+  "assets": "375038ea51",
+  "artwork": {
+    "sources": [
+      "1796508012739.zip",
+      "zip H..zip"
+    ],
+    "processing": "EXIF orientation, aspect-preserving downscale, WebP encoding; grayscale wear mask. No generated replacement artwork.",
+    "textures": {
+      "fresco-saint": {
+        "archive": "1796508012739.zip",
+        "source": "1796507845594.jpg",
+        "sha256": "240307c36c5aea1b920d1ddaf24ba0540b9a31bfe1be5c0a98507e955d336adf",
+        "originalSize": [
+          848,
+          1264
+        ],
+        "size": [
+          512,
+          763
+        ],
+        "url": "assets/tex/chapel/fresco-saint.webp",
+        "bytes": 115768,
+        "rgbaBytes": 1562624
+      },
+      "aged-stone": {
+        "archive": "1796508012739.zip",
+        "source": "1796507864410.jpg",
+        "sha256": "c65627488474915c46ad73caba622d1abb9f9c0e84f509fb5fa34ab0828fbba3",
+        "originalSize": [
+          1024,
+          1024
+        ],
+        "size": [
+          512,
+          512
+        ],
+        "url": "assets/tex/chapel/aged-stone.webp",
+        "bytes": 96110,
+        "rgbaBytes": 1048576
+      },
+      "wear-mask": {
+        "archive": "1796508012739.zip",
+        "source": "1796507898136.jpg",
+        "sha256": "6c106ef018295cc7a00a9df38933e8b4f67308ddae621bb859414178c68c04db",
+        "originalSize": [
+          720,
+          1456
+        ],
+        "size": [
+          253,
+          512
+        ],
+        "url": "assets/tex/chapel/wear-mask.webp",
+        "bytes": 30190,
+        "rgbaBytes": 518144
+      },
+      "aged-floor": {
+        "archive": "1796508012739.zip",
+        "source": "1796507915505.jpg",
+        "sha256": "b9ee23e7efd1755ba5e57cce7b0eb768315009d998571620fa9397078ad32617",
+        "originalSize": [
+          1024,
+          1024
+        ],
+        "size": [
+          1024,
+          1024
+        ],
+        "url": "assets/tex/chapel/aged-floor.webp",
+        "bytes": 216694,
+        "rgbaBytes": 4194304
+      },
+      "fresco-procession": {
+        "archive": "1796508012739.zip",
+        "source": "1796508012739.jpg",
+        "sha256": "abb369dbe0738f47e225cfe635b00739b31aa0245965152935a4f1eb1ba16652",
+        "originalSize": [
+          1456,
+          720
+        ],
+        "size": [
+          1024,
+          506
+        ],
+        "url": "assets/tex/chapel/fresco-procession.webp",
+        "bytes": 195274,
+        "rgbaBytes": 2072576
+      },
+      "gothic-door": {
+        "archive": "zip H..zip",
+        "source": "1796664934821.jpg",
+        "sha256": "f1b9ca069e6a5ba71e053de39209e2b97221e28a53e761cd86db7f4c9857caaf",
+        "originalSize": [
+          848,
+          1264
+        ],
+        "size": [
+          512,
+          763
+        ],
+        "url": "assets/tex/chapel/gothic-door.webp",
+        "bytes": 96978,
+        "rgbaBytes": 1562624
+      },
+      "wailing-relief": {
+        "archive": "zip H..zip",
+        "source": "1796665094952.jpg",
+        "sha256": "938d88a266cba892795063376126940745bc0dfdc24676e99941cf78a2371547",
+        "originalSize": [
+          720,
+          1456
+        ],
+        "size": [
+          380,
+          768
+        ],
+        "url": "assets/tex/chapel/wailing-relief.webp",
+        "bytes": 74970,
+        "rgbaBytes": 1167360
+      },
+      "fresco-cosmic": {
+        "archive": "zip H..zip",
+        "source": "1796665118501.jpg",
+        "sha256": "8080915941b8a12a2bc2ee82021f90146ad23f70b074f0cfd3470ecfb6de85b2",
+        "originalSize": [
+          1264,
+          848
+        ],
+        "size": [
+          763,
+          512
+        ],
+        "url": "assets/tex/chapel/fresco-cosmic.webp",
+        "bytes": 112600,
+        "rgbaBytes": 1562624
+      }
+    },
+    "totalBytes": 938584,
+    "rgbaBytes": 13688832,
+    "estimatedRgbaBytesWithMipmaps": 18251776
+  },
+  "budgetBefore": {
+    "triangles": 11048,
+    "meshes": 15,
+    "points": 3500,
+    "memory": {
+      "geometries": 71,
+      "textures": 148
+    },
+    "programs": 77,
+    "art": {
+      "loaded": 4,
+      "expected": 4,
+      "missing": [],
+      "errors": []
+    }
+  },
+  "budgetAfter": {
+    "triangles": 11462,
+    "meshes": 22,
+    "points": 3500,
+    "memory": {
+      "geometries": 76,
+      "textures": 157
+    },
+    "programs": 79,
+    "art": {
+      "loaded": 9,
+      "expected": 9,
+      "missing": [],
+      "errors": []
+    },
+    "surfaces": {
+      "loaded": 3,
+      "expected": 3,
+      "missing": [],
+      "errors": []
+    }
+  },
+  "poseComparison": [
+    {
+      "id": "chapel-hospital-door",
+      "drawBefore": 9,
+      "drawAfter": 9,
+      "trianglesBefore": 4616,
+      "trianglesAfter": 4616
+    },
+    {
+      "id": "chapel-entrance",
+      "drawBefore": 15,
+      "drawAfter": 17,
+      "trianglesBefore": 11094,
+      "trianglesAfter": 11498
+    },
+    {
+      "id": "chapel-sky",
+      "drawBefore": 12,
+      "drawAfter": 14,
+      "trianglesBefore": 11088,
+      "trianglesAfter": 11492
+    },
+    {
+      "id": "chapel-left-columns",
+      "drawBefore": 11,
+      "drawAfter": 13,
+      "trianglesBefore": 10288,
+      "trianglesAfter": 10692
+    },
+    {
+      "id": "chapel-altar",
+      "drawBefore": 14,
+      "drawAfter": 16,
+      "trianglesBefore": 11092,
+      "trianglesAfter": 11496
+    },
+    {
+      "id": "chapel-altar-close",
+      "drawBefore": 13,
+      "drawAfter": 15,
+      "trianglesBefore": 11090,
+      "trianglesAfter": 11494
+    },
+    {
+      "id": "chapel-behind-altar",
+      "drawBefore": 8,
+      "drawAfter": 10,
+      "trianglesBefore": 9724,
+      "trianglesAfter": 10128
+    },
+    {
+      "id": "chapel-relief",
+      "drawBefore": 14,
+      "drawAfter": 16,
+      "trianglesBefore": 11092,
+      "trianglesAfter": 11496
+    },
+    {
+      "id": "chapel-altar-hands",
+      "drawBefore": 14,
+      "drawAfter": 16,
+      "trianglesBefore": 11092,
+      "trianglesAfter": 11496
+    },
+    {
+      "id": "chapel-left-niche",
+      "drawBefore": 11,
+      "drawAfter": 14,
+      "trianglesBefore": 10288,
+      "trianglesAfter": 10694
+    },
+    {
+      "id": "chapel-right-niche",
+      "drawBefore": 12,
+      "drawAfter": 15,
+      "trianglesBefore": 10290,
+      "trianglesAfter": 10696
+    },
+    {
+      "id": "chapel-sigil",
+      "drawBefore": 11,
+      "drawAfter": 13,
+      "trianglesBefore": 9330,
+      "trianglesAfter": 9734
+    },
+    {
+      "id": "chapel-sky-near",
+      "drawBefore": 12,
+      "drawAfter": 14,
+      "trianglesBefore": 11088,
+      "trianglesAfter": 11492
+    },
+    {
+      "id": "chapel-sky-middle",
+      "drawBefore": 13,
+      "drawAfter": 15,
+      "trianglesBefore": 10292,
+      "trianglesAfter": 10696
+    },
+    {
+      "id": "chapel-sky-altar",
+      "drawBefore": 13,
+      "drawAfter": 15,
+      "trianglesBefore": 11090,
+      "trianglesAfter": 11494
+    },
+    {
+      "id": "chapel-stone-foot",
+      "drawBefore": 9,
+      "drawAfter": 11,
+      "trianglesBefore": 9326,
+      "trianglesAfter": 9730
+    },
+    {
+      "id": "chapel-stone-shaft",
+      "drawBefore": 11,
+      "drawAfter": 13,
+      "trianglesBefore": 10288,
+      "trianglesAfter": 10692
+    },
+    {
+      "id": "chapel-procession",
+      "drawBefore": 11,
+      "drawAfter": 14,
+      "trianglesBefore": 10288,
+      "trianglesAfter": 10694
+    },
+    {
+      "id": "chapel-procession-close",
+      "drawBefore": 11,
+      "drawAfter": 14,
+      "trianglesBefore": 10288,
+      "trianglesAfter": 10694
+    },
+    {
+      "id": "chapel-saint",
+      "drawBefore": 11,
+      "drawAfter": 14,
+      "trianglesBefore": 10288,
+      "trianglesAfter": 10694
+    },
+    {
+      "id": "chapel-floor-aged",
+      "drawBefore": 10,
+      "drawAfter": 12,
+      "trianglesBefore": 9328,
+      "trianglesAfter": 9732
+    },
+    {
+      "id": "chapel-soot",
+      "drawBefore": 11,
+      "drawAfter": 13,
+      "trianglesBefore": 10288,
+      "trianglesAfter": 10692
+    },
+    {
+      "id": "chapel-human-door",
+      "drawBefore": 9,
+      "drawAfter": 12,
+      "trianglesBefore": 9326,
+      "trianglesAfter": 9732
+    },
+    {
+      "id": "chapel-returned",
+      "drawBefore": 9,
+      "drawAfter": 9,
+      "trianglesBefore": 4616,
+      "trianglesAfter": 4616
+    }
+  ],
+  "visual": {
+    "frames": 29,
+    "sheets": 4,
+    "path": "tools/visual-qa/output/aged-sky-final",
+    "errors": [],
+    "validation": {
+      "result": "PASS",
+      "before": {
+        "time": 0,
+        "state": "walk",
+        "bend": 0,
+        "far": 40,
+        "fov": 68
+      },
+      "suspended": {
+        "time": 0,
+        "state": "walk",
+        "bend": 0,
+        "wardVisible": false,
+        "chapelVisible": true,
+        "art": {
+          "loaded": 9,
+          "expected": 9,
+          "missing": [],
+          "errors": []
+        },
+        "surfaces": {
+          "loaded": 3,
+          "expected": 3,
+          "missing": [],
+          "errors": []
+        }
+      },
+      "restored": {
+        "active": false,
+        "wardVisible": true,
+        "time": 0,
+        "state": "walk",
+        "bend": 0,
+        "far": 40,
+        "fov": 68,
+        "pos": [
+          -0.6,
+          1.62,
+          -487.5
+        ],
+        "checkpoint": "ward"
+      }
+    },
+    "reviewed": true
+  },
+  "browser": {
+    "result": "PASS",
+    "entry": {
+      "room": "ward",
+      "state": "inside",
+      "name": null,
+      "quality": "low",
+      "reduced": true,
+      "checkpoint": "ward",
+      "art": {
+        "loaded": 9,
+        "expected": 9,
+        "missing": [],
+        "errors": []
+      },
+      "surfaces": {
+        "loaded": 3,
+        "expected": 3,
+        "missing": [],
+        "errors": []
+      }
+    },
+    "sky": {
+      "sharedAtlas": true,
+      "sharedPlates": true,
+      "sharedStars": true,
+      "independentMaterial": true,
+      "atlas": [
+        1024,
+        512
+      ],
+      "depthTest": true,
+      "planets": 4,
+      "nebulae": 3
+    },
+    "occlusion": {
+      "changed": 0,
+      "negativeControl": 3648
+    },
+    "perf": {
+      "room": "chapel",
+      "events": [
+        "chapel"
+      ]
+    },
+    "checks": [
+      "URL direct entry",
+      "360 px",
+      "generic profile",
+      "low quality / reduced motion",
+      "shared planet sky / independent materials",
+      "sky wall occlusion with negative control",
+      "visibility pause / resume",
+      "touch return",
+      "keyboard door entry",
+      "event monitor context",
+      "ward checkpoint reload",
+      "monitor opt-in preserved",
+      "personalized chapter URL rejected / no artwork requests"
+    ],
+    "errors": [],
+    "environment": "Desktop Chromium + SwiftShader; no Android performance claim"
+  },
+  "cpuChecks": [
+    "chapel",
+    "scene preparation",
+    "story preparation",
+    "start rooms",
+    "narrative state and endings",
+    "cosmic landscape",
+    "performance monitor"
+  ],
+  "limitations": [
+    "Desktop Chromium/SwiftShader, no physical Android FPS or memory measurement.",
+    "Static 2.5D authored reliefs; photographic source perspective remains."
+  ],
+  "offline": {
+    "result": "PASS",
+    "offline": true,
+    "profile": "yana",
+    "smokeFlow": {
+      "cached": true,
+      "variant": "laya-flow-1"
+    },
+    "cache": {
+      "names": [
+        "ng-shell-6612bbf034",
+        "ng-assets-375038ea51"
+      ],
+      "expectedShell": "ng-shell-6612bbf034",
+      "modules": [
+        {
+          "id": "catalog",
+          "cached": true
+        },
+        {
+          "id": "core",
+          "cached": true
+        },
+        {
+          "id": "instruments",
+          "cached": true
+        },
+        {
+          "id": "monitor",
+          "cached": true
+        },
+        {
+          "id": "ui",
+          "cached": true
+        }
+      ],
+      "skyModules": [
+        {
+          "id": "cosmic-sky-plates",
+          "cached": true
+        },
+        {
+          "id": "cosmic-sky-image",
+          "cached": true
+        }
+      ],
+      "assets": 239
+    },
+    "chapelCache": [
+      {
+        "name": "events/chapel",
+        "cached": true
+      },
+      {
+        "name": "world/impossible-chapel",
+        "cached": true
+      },
+      {
+        "name": "world/chapel-art",
+        "cached": true
+      }
+    ],
+    "offlineChapel": {
+      "state": "inside",
+      "visible": true,
+      "wardVisible": false,
+      "checkpoint": "ward",
+      "art": {
+        "loaded": 9,
+        "expected": 9,
+        "missing": [],
+        "errors": []
+      },
+      "surfaces": {
+        "loaded": 3,
+        "expected": 3,
+        "missing": [],
+        "errors": []
+      }
+    },
+    "bakedCache": {
+      "count": 23,
+      "cached": true
+    },
+    "offlineBakes": 20,
+    "diagnostic": {
+      "schema": 1,
+      "monitorVersion": "1.1.0",
+      "frames": 85,
+      "reducedMotion": true,
+      "room": "morgue",
+      "overlay": true,
+      "skyReady": true,
+      "skyAtlas": [
+        1024,
+        512
+      ]
+    },
+    "directTower": {
+      "room": "tower",
+      "checkpoint": "tower",
+      "agneseReady": true,
+      "agneseVisible": false,
+      "combatActive": false
+    },
+    "normalOfflineInactive": true,
+    "offlineMenuActivation": true,
+    "errors": [],
+    "environment": "Desktop Chromium + SwiftShader; PWA functionality, not Android performance"
+  }
+}

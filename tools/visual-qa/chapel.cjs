@@ -25,12 +25,18 @@ const {serve,launch,Session}=require('./browser.cjs'),catalog=require('./catalog
    ['sky-near',[.1,1.62,-814],0,1.15],['sky-middle',[0,1.62,-836],Math.PI/2,1.15],
    ['sky-altar',[0,1.62,-852],0,1.15],
    ['stone-foot',[-9,1.62,-810],Math.PI/2,-.20],['stone-shaft',[-9,1.62,-810],Math.PI/2,.65],
+   ['procession',[-12,1.62,-829.5],Math.PI/2,.20],['procession-close',[-18,1.62,-829.5],Math.PI/2,.35],
+   ['saint',[15,1.62,-816.5],-Math.PI/2,.35],['floor-aged',[.1,1.62,-819],0,-.8],
+   ['soot',[-16,1.62,-839],Math.PI/2,.7],
+   ['cosmic-fresco',[12,1.62,-840.5],-Math.PI/2,.24],['wailing-relief',[16,1.62,-861],-Math.PI/2,.4],
+   ['gothic-door',[.1,1.62,-802.5],Math.PI,-.12],
+   ['sky-blue',[0,1.62,-836],-.576,1.15],['sky-gas',[0,1.62,-836],-2.722,.9],
    ['human-door',[.1,1.62,-804],Math.PI,.10],
   ]){await s.pose(p,yaw,pitch);await s.advance(.05);await s.shot('chapel-'+id,'chapel-room',id,{event:'chapel',eventTime:s.simTime});}
   await s.advance(3);
-  const suspended=await s.page.evaluate(()=>({time:__g.ward.t,state:__g.ward.state,bend:__g.ward.bend.t,wardVisible:__g.ward.group.visible,chapelVisible:__g.chapel.group.visible,art:__g.chapel.artStatus}));
-  assert.equal(suspended.time,before.time);assert.equal(suspended.state,before.state);assert.equal(suspended.bend,before.bend);assert.equal(suspended.wardVisible,false);assert.equal(suspended.chapelVisible,true);
-  manifest.budget=await s.page.evaluate(()=>{let triangles=0,meshes=0,points=0;__g.chapel.group.traverse(o=>{if(o.isMesh){meshes++;triangles+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);}if(o.isPoints)points+=o.geometry.attributes.position.count;});return{triangles,meshes,points,memory:{...__g.renderer.info.memory},programs:__g.renderer.info.programs.length,art:__g.chapel.artStatus};});
+  const suspended=await s.page.evaluate(()=>({time:__g.ward.t,state:__g.ward.state,bend:__g.ward.bend.t,wardVisible:__g.ward.group.visible,chapelVisible:__g.chapel.group.visible,art:__g.chapel.artStatus,surfaces:__g.chapel.surfaceStatus}));
+  assert.equal(suspended.time,before.time);assert.equal(suspended.state,before.state);assert.equal(suspended.bend,before.bend);assert.equal(suspended.wardVisible,false);assert.equal(suspended.chapelVisible,true);assert.equal(suspended.art.loaded,suspended.art.expected);assert.equal(suspended.art.errors.length,0);if(suspended.surfaces){assert.equal(suspended.surfaces.loaded,suspended.surfaces.expected);assert.equal(suspended.surfaces.errors.length,0);}
+  manifest.budget=await s.page.evaluate(()=>{let triangles=0,meshes=0,points=0;__g.chapel.group.traverse(o=>{if(o.isMesh){meshes++;triangles+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);}if(o.isPoints)points+=o.geometry.attributes.position.count;});return{triangles,meshes,points,memory:{...__g.renderer.info.memory},programs:__g.renderer.info.programs.length,art:__g.chapel.artStatus,surfaces:__g.chapel.surfaceStatus};});
   await s.pose([0,1.62,-801.45],Math.PI,0);await s.advance(.02);assert.equal(await s.page.locator('#act').isVisible(),true);await s.page.locator('#act').click();
   // Stop on the first returned tick: the next tick legitimately resumes the ward.
   await s.page.evaluate(()=>{let n=0;while(__g.chapel.occupied&&n++<100)__g.__visualStep(1/60);});

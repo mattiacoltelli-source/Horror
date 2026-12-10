@@ -2,18 +2,33 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../../vendor/three/utils/BufferGeometryUtils.js';
 import { sharedSpaceSky, spaceSkyMaterial } from './shared-space-sky.js';
 import { createCosmicStars } from './cosmic-stars.js';
-import { CHAPEL_ART } from './chapel-art.js';
+import { CHAPEL_ART, CHAPEL_SURFACES } from './chapel-art.js';
+import { weatherMuralEdges } from './painted-mural.js';
 
 export const CHAPEL = { z0:-800, width:44, length:72, columnHeight:480, altar:[-12,12,-865,-853], entry:[0,1.05,-800.12] };
 
-export function createChapelView({mats,reduced=false,lowQuality=false}) {
+export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}) {
   const group=new THREE.Group();group.name='cappella-impossibile';group.visible=false;
   const batches={stone:[],spire:[],floor:[],metal:[],wax:[],cloth:[]},columns=[];
+  const loader=new THREE.TextureLoader(),jobs=[],surfaceStatus={loaded:0,expected:3,missing:[],errors:[]};
+  const surfaceTexture=(name,fallback,srgb=true)=>{
+    const url=CHAPEL_SURFACES[name];if(!url){surfaceStatus.missing.push(name);return fallback;}
+    let done;const job=new Promise(resolve=>done=resolve),tex=loader.load(url,()=>{surfaceStatus.loaded++;done();},undefined,()=>{surfaceStatus.errors.push(name);done();});
+    tex.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;tex.anisotropy=lowQuality?1:2;
+    if(name!=='wear')tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+    jobs.push(job);return tex;
+  };
+  const agedStone=surfaceTexture('stone',mats.stone.map),agedFloor=surfaceTexture('floor',mats.floorB.map),wearTexture=surfaceTexture('wear',null,false);
   group.userData.columns={height:CHAPEL.columnHeight,opaqueTop:74,fadeStart:96,fadeEnd:190,openEnded:true,staticWeathering:true};
   const artLayout=[
     ['relief',26,26*720/1456,0,23,-867.7,0,false],
     ['altar',13.7,13.7*720/1456,0,3.7,-854.43,0,false],
     ['sigil',16,16,0,.012,-839,0,true],
+    ['procession',11.7,11.7*720/1456,-21.96,4.2,-829.5,Math.PI/2,false,true],
+    ['saint',3.4,6.6,21.96,4.65,-816.5,-Math.PI/2,false,true],
+    ['cosmic',10,10*848/1264,21.96,4.8,-840.5,-Math.PI/2,false,true],
+    ['wailing',3.2,3.2*1456/720,21.97,4.4,-861,-Math.PI/2,false],
+    ['door',1.04,2.08,0,1.04,-800.115,Math.PI,false],
   ];
   for(const side of[-1,1])for(const z of[-823,-849])artLayout.push(['niche',8,8*1264/848,side*21.97,18,z,-side*Math.PI/2,false]);
   let seed=1717;const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -50,7 +65,7 @@ export function createChapelView({mats,reduced=false,lowQuality=false}) {
   const box=(kind,x,y,z,w,h,d,shade=1,aged=false)=>{const g=new THREE.BoxGeometry(w,h,d);if(aged)weather(g);g.computeBoundingBox();add(kind,g,x,y,z,shade);};
   // Open stone drums: irregular bevelled joints replace the old pipe-like rings.
   // The upper section is a single merged alpha batch, fully faded before the
-  // existing camera far plane. No cap, moving vertex, new texture or frame loop.
+  // existing camera far plane. No cap, moving vertex or column frame loop.
   const profile=[1.45];
   for(const h of[7.2,16.3,29.8,48.5])profile.push(h-.09,h,h+.11);
   profile.push(74,108,148,190,CHAPEL.columnHeight);
@@ -73,7 +88,7 @@ export function createChapelView({mats,reduced=false,lowQuality=false}) {
   box('floor',0,-.17,-836,44,.3,72,.25);
   for(let ix=0;ix<8;ix++)for(let iz=0;iz<16;iz++){
     const x=-19.25+ix*5.5,z=-802.25-iz*4.5;
-    box('floor',x,-.045,z,5.42,.09,4.42,.63+random()*.15);
+    box('floor',x,-.045,z,5.488,.09,4.488,.63+random()*.15);
   }
   box('stone',-22.6,20,-836,1.2,40,72,.45);box('stone',22.6,20,-836,1.2,40,72,.45);
   box('stone',0,24,-872.6,45,48,1.2,.40);
@@ -116,8 +131,8 @@ export function createChapelView({mats,reduced=false,lowQuality=false}) {
   for(let i=0;i<26;i++){const x=(i%2?1:-1)*(15+random()*5.6),z=-804-random()*64;const g=new THREE.IcosahedronGeometry(.2+random()*.38,0);g.scale(1,.24,1.2);add('stone',g,x,.025,z,.42+random()*.2,random()*6.28);}
   // Shallow stone reveals anchor the authored reliefs to the architecture.
   // Both mouldings join the existing static stone batch: no extra draw or light.
-  for(const[name,w,h,x,y,z,ry,floor]of artLayout){
-    if(floor||!CHAPEL_ART[name])continue;
+  for(const[name,w,h,x,y,z,ry,floor,painted]of artLayout){
+    if(floor||painted||name==='door'||!CHAPEL_ART[name])continue;
     const rim=Math.min(.32,w*.022);
     for(const[inset,t,depth,shade]of[[0,rim,.14,.36],[rim*.7,rim*.35,.23,.65]]){
       const local=(lx,ly,bw,bh)=>{const g=new THREE.BoxGeometry(bw,bh,depth);g.translate(lx,ly,depth/2);add('stone',g,x,y,z,shade,ry);};
@@ -127,9 +142,20 @@ export function createChapelView({mats,reduced=false,lowQuality=false}) {
     }
   }
   const surface=(source,color)=>new THREE.MeshLambertMaterial({map:source.map,color,vertexColors:true});
-  const materials={stone:surface(mats.stone,0xc2bdb8),floor:surface(mats.floorB,0x9d9389),metal:surface(mats.rust,0x51433a),wax:new THREE.MeshLambertMaterial({color:0xc2b295,vertexColors:true}),cloth:new THREE.MeshLambertMaterial({color:0x582128,vertexColors:true,side:THREE.DoubleSide})};
-  materials.spire=surface(mats.stone,0xc2bdb8);materials.spire.transparent=true;materials.spire.depthWrite=false;
+  const materials={stone:surface({map:agedStone},0xaaa593),floor:surface({map:agedFloor},0xd0c8b8),metal:surface(mats.rust,0x51433a),wax:new THREE.MeshLambertMaterial({color:0xc2b295,vertexColors:true}),cloth:new THREE.MeshLambertMaterial({color:0x582128,vertexColors:true,side:THREE.DoubleSide})};
+  materials.spire=surface({map:agedStone},0xaaa593);materials.spire.transparent=true;materials.spire.depthWrite=false;
   for(const[k,pieces]of Object.entries(batches)){const geo=mergeGeometries(pieces);for(const g of pieces)g.dispose();geo.computeBoundingSphere();const mesh=new THREE.Mesh(geo,materials[k]);mesh.name='cappella-'+k;group.add(mesh);}
+  let wearMesh=null;
+  if(wearTexture){
+    const pieces=[];
+    for(const side of[-1,1])for(const[z,w,h]of[[-808,6.5,9.7],[-839,7.2,6.6],[-861,5.7,8.8]]){
+      const g=new THREE.PlaneGeometry(w,h,4,6),uv=g.attributes.uv,colours=[];
+      for(let i=0;i<uv.count;i++){const u=uv.getX(i),v=uv.getY(i),edge=Math.min(u,1-u)*2;uv.setXY(i,side<0?u:1-u,.28+v*.72);colours.push(1,1,1,Math.min(1,edge*8)*THREE.MathUtils.smoothstep(v,0,.18));}
+      g.setAttribute('color',new THREE.Float32BufferAttribute(colours,4));g.rotateY(-side*Math.PI/2);g.translate(side*21.95,10.43-h/2,z);pieces.push(g.index?g.toNonIndexed():g);if(g.index)g.dispose();
+    }
+    const geo=mergeGeometries(pieces);for(const g of pieces)g.dispose();geo.computeBoundingSphere();
+    wearMesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({alphaMap:wearTexture,color:0x100b06,vertexColors:true,transparent:true,opacity:.27,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));wearMesh.name='cappella-fuliggine';group.add(wearMesh);
+  }
   const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
   const ctx=canvas.getContext('2d'),gradient=ctx.createRadialGradient(32,34,0,32,34,29);
   gradient.addColorStop(0,'rgba(255,244,206,1)');gradient.addColorStop(.12,'rgba(255,207,128,.95)');gradient.addColorStop(.38,'rgba(255,116,29,.33)');gradient.addColorStop(1,'rgba(255,70,10,0)');ctx.fillStyle=gradient;ctx.fillRect(0,0,64,64);
@@ -137,22 +163,41 @@ export function createChapelView({mats,reduced=false,lowQuality=false}) {
   const flameMesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(.12,.22),flameMat,flames.length),matrix=new THREE.Matrix4(),q=new THREE.Quaternion(),scale=new THREE.Vector3(),pos=new THREE.Vector3();
   for(let i=0;i<flames.length;i++){pos.fromArray(flames[i]);matrix.compose(pos,q,scale.set(1,1,1));flameMesh.setMatrixAt(i,matrix);}flameMesh.instanceMatrix.needsUpdate=true;flameMesh.name='cappella-fiammelle';group.add(flameMesh);
   const skyGroup=new THREE.Group();skyGroup.name='cappella-cielo';group.add(skyGroup);
-  const panorama=sharedSpaceSky(),skyMat=spaceSkyMaterial(panorama.target.texture);skyMat.uniforms.uBrightness.value=.62;
+  // Lift the shared constellation into the opening above the forty-metre walls.
+  // A fixed orientation only: the sky never follows the player's look rotation.
+  skyGroup.rotation.z=.7;
+  const panorama=sharedSpaceSky(),skyMat=spaceSkyMaterial(panorama.target.texture);skyMat.uniforms.uBrightness.value=.85;
   const sky=new THREE.Mesh(new THREE.SphereGeometry(205,24,16),skyMat);sky.name='cappella-cielo-condiviso';sky.renderOrder=-13;sky.frustumCulled=false;sky.rotation.y=-.6;skyGroup.add(sky);
-  const stars=createCosmicStars({lowQuality});stars.scale.setScalar(4.35);skyGroup.add(stars);
-  const artStatus={loaded:0,expected:4,missing:[],errors:[]},loader=new THREE.TextureLoader(),artMaterials=new Map(),jobs=[panorama.ready.then(ok=>{sky.visible=ok;})];
-  const panel=(name,w,h,x,y,z,ry=0,floor=false)=>{
+  // Same orientation, stars and 2.5D planets/nebulae as the first tunnel's planet.
+  // Share its existing atlas and immutable geometry, with instance-local colours.
+  // Push sky detail beyond the walls/columns: it must never paint over masonry.
+  const sourceStars=planetSky?.group.getObjectByName('cosmo-stelle'),sourcePlates=planetSky?.group.getObjectByName('cosmo-pianeti-nebulose'),sourceDome=planetSky?.group.getObjectByName('cosmo-cielo-portale');
+  const stars=sourceStars?sourceStars.clone(false):createCosmicStars({lowQuality});
+  if(sourceStars){stars.material=sourceStars.material.clone();stars.material.onBeforeCompile=sourceStars.material.onBeforeCompile;stars.material.customProgramCacheKey=sourceStars.material.customProgramCacheKey;}
+  stars.material.color.setScalar(.85);stars.scale.setScalar(4.35);skyGroup.add(stars);
+  if(sourceDome)sky.quaternion.copy(sourceDome.quaternion);
+  if(sourcePlates){const plates=sourcePlates.clone(false);plates.material=sourcePlates.material.clone();plates.material.color.setScalar(.85);plates.scale.setScalar(4.35);skyGroup.add(plates);jobs.push(planetSky.ready.then(()=>{plates.visible=sourcePlates.visible;}));}
+  const artStatus={loaded:0,expected:9,missing:[],errors:[]},artMaterials=new Map();jobs.push(panorama.ready.then(ok=>{sky.visible=ok;}));
+  const panel=(name,w,h,x,y,z,ry=0,floor=false,painted=false)=>{
     const url=CHAPEL_ART[name];if(!url){if(!artStatus.missing.includes(name))artStatus.missing.push(name);return;}
     let mat=artMaterials.get(name);
     if(!mat){
       let done;const job=new Promise(resolve=>done=resolve),tex=loader.load(url,()=>{artStatus.loaded++;done();},undefined,()=>{artStatus.errors.push(name);const failed=artMaterials.get(name);if(failed)failed.visible=false;done();});tex.colorSpace=floor?THREE.NoColorSpace:THREE.SRGBColorSpace;tex.anisotropy=lowQuality?1:2;
-      mat=floor?new THREE.MeshBasicMaterial({map:tex,color:0x461912,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}):new THREE.MeshLambertMaterial({map:tex,color:0xffffff});
+      if(name==='saint'){tex.repeat.set(.58,.75);tex.offset.set(.22,.12);}
+      if(name==='door'){tex.repeat.set(.8,1);tex.offset.set(.1,0);}
+      mat=floor?new THREE.MeshBasicMaterial({map:tex,color:0x461912,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}):new THREE.MeshLambertMaterial({map:tex,color:0xffffff,transparent:painted,opacity:painted ? .91 : 1,depthWrite:!painted});
       artMaterials.set(name,mat);jobs.push(job);
     }
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);mesh.position.set(x,y,z);mesh.rotation.set(floor?-Math.PI/2:0,ry,0);mesh.name='cappella-arte-'+name;group.add(mesh);
+    if(painted)weatherMuralEdges(mesh);
   };
   for(const placement of artLayout)panel(...placement);
-  const result={group,ready:Promise.all(jobs),artStatus,columns,bounds:[-21.6,21.6,-871.6,-801],altar:CHAPEL.altar,prepared:false,
+  const ready=Promise.all(jobs).then(()=>{
+    if(surfaceStatus.errors.includes('stone'))materials.stone.map=materials.spire.map=mats.stone.map;
+    if(surfaceStatus.errors.includes('floor'))materials.floor.map=mats.floorB.map;
+    if(surfaceStatus.errors.includes('wear')&&wearMesh)wearMesh.visible=false;
+  });
+  const result={group,ready,artStatus,surfaceStatus,columns,bounds:[-21.6,21.6,-871.6,-801],altar:CHAPEL.altar,prepared:false,
     update(dt,time,camera){
       if(!group.visible)return;skyGroup.position.copy(camera.position);
       // Billboard only candle flames; the sky keeps its world orientation.
