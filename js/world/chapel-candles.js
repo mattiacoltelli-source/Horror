@@ -21,7 +21,7 @@ export function createChapelCandles({parent,quality='high',reduced=false}){
   const profile=quality==='low'?[[.047,0],[.035,.10],[.030,.99],[0,.955]]:[[.052,0],[.041,.035],[.034,.40],[.031,.85],[.030,.99],[0,.955]];
   const geo=new THREE.LatheGeometry(profile.map(p=>new THREE.Vector2(...p)),quality==='low'?6:8),p=geo.attributes.position,colors=[];
   for(let i=0;i<p.count;i++){
-    const y=p.getY(i),a=Math.atan2(p.getZ(i),p.getX(i));if(y>.8)p.setY(i,y+Math.sin(a*3+1.4)*.02+Math.sin(a*5)*.012);
+    const y=p.getY(i),radial=p.getX(i)**2+p.getZ(i)**2,a=radial>1e-8?Math.atan2(p.getZ(i),p.getX(i)):0;if(y>.8&&radial>1e-8)p.setY(i,y+Math.sin(a*3+1.4)*.02+Math.sin(a*5)*.012);
     const v=y>.95?.29:y<.10?.46:.82;colors.push(v,v*.89,v*.73);
   }
   geo.computeVertexNormals();geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
@@ -29,7 +29,7 @@ export function createChapelCandles({parent,quality='high',reduced=false}){
   waxMaterial.onBeforeCompile=shader=>{
     shader.vertexShader='attribute vec3 waxWear;\n'+shader.vertexShader;
     shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-      float wa=atan(position.z,position.x),wy=position.y;
+      float wa=dot(position.xz,position.xz)>.0000001?atan(position.z,position.x):0.,wy=position.y;
       float run=pow(max(0.,cos(wa*3.+waxWear.x)),10.)*waxWear.y;
       float drip=smoothstep(.15,.43,wy)*(1.-smoothstep(.72,.96,wy));
       transformed.xz*=1.+run*drip*.34+(1.-smoothstep(.025,.11,wy))*(.10+waxWear.z*.35);
@@ -55,7 +55,7 @@ export function createChapelCandles({parent,quality='high',reduced=false}){
   const wear=[];
   for(let i=0;i<placements.length;i++){
     const [x,y,z,h,r,phase,cluster,lit]=placements[i];rotation.setFromAxisAngle(THREE.Object3D.DEFAULT_UP,phase);position.set(x,y,z);scale.set(r,h,r);matrix.compose(position,rotation,scale);wax.setMatrixAt(i,matrix);const age=random();wax.setColorAt(i,new THREE.Color(.70+age*.25,.65+age*.27,.54+age*.29));wear.push(phase,.45+age*.55,age);
-    const fh=.065+random()*.05;matrix.makeScale(lit?.025+random()*.02:0,lit?fh:0,1);matrix.setPosition(x,y+h+.004+fh/2,z);flames.setMatrixAt(i,matrix);phases.push(phase+i*.11);ranks.push(cluster===0||cluster===3||y>0?-1:Math.max(0,(-z-810)*.12)+(random()-.5)*.7);
+    const fh=.065+random()*.05,wick=h*(.955-Math.pow(Math.max(0,Math.sin(phase)),6)*.07)+Math.min(.006,h*.02);matrix.makeScale(lit?.025+random()*.02:0,lit?fh:0,1);matrix.setPosition(x,y+wick+fh/2,z);flames.setMatrixAt(i,matrix);phases.push(phase+i*.11);ranks.push(cluster===0||cluster===3||y>0?-1:Math.max(0,(-z-810)*.12)+(random()-.5)*.7);
   }
   geo.setAttribute('waxWear',new THREE.InstancedBufferAttribute(new Float32Array(wear),3));geo.computeBoundingSphere();geo.boundingSphere.radius+=.03;
   flameGeo.setAttribute('candleSeed',new THREE.InstancedBufferAttribute(new Float32Array(phases),1));flameGeo.setAttribute('candleRank',new THREE.InstancedBufferAttribute(new Float32Array(ranks),1));wax.computeBoundingSphere();flames.computeBoundingSphere();parent.add(wax,flames);
