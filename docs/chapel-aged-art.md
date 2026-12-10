@@ -70,7 +70,8 @@ Il fondo e l'altare erano troppo scuri anche nelle immagini originali del
 renderer. Confrontati con HVD il valore precedente e due livelli di riempimento,
 in sei pose identiche, senza modifiche all'esposizione delle immagini.
 
-La revisione usa la luce emisferica esistente a intensità 12, cielo `0xc1ccdf`
+Dopo la prima correzione di leggibilità a intensità 12, il bilanciamento
+richiesto dall’utente porta la luce emisferica a intensità 6, cielo `0xc1ccdf`
 e rimbalzo inferiore `0x77705e`; foschia locale da 0,009 a 0,0065. È luce diffusa
 del cielo aperto, con un rimbalzo leggermente caldo. Il fondale, le colonne, il
 pavimento e gli affreschi si leggono oltre la portata della torcia. Restano
@@ -79,7 +80,9 @@ texture, geometria o simulazione aggiuntiva. Al ritorno si ripristinano colori,
 intensità e foschia del reparto con lo snapshot esistente.
 
 Confronti in `tools/visual-qa/output/chapel-light-study` e verifica definitiva in
-`tools/visual-qa/output/chapel-readable-light`, entrambi ignorati da Git.
+`tools/visual-qa/output/chapel-readable-light`. Il successivo equilibrio più
+buio è confrontato nelle stesse pose in
+`tools/visual-qa/output/chapel-darker-balance`. Tutti i media sono ignorati da Git.
 
 ## Budget osservato
 
@@ -155,7 +158,7 @@ intervallo di disegno locale; ispezione HVD in
 `tools/visual-qa/output/chapel-no-planets` (ignorata da Git). Il panorama, le
 stelle, gli orientamenti, i colori e le UV delle nebulose non cambiano.
 
-Cache aggiornata: shell `1829cccecf`, asset `ea7959fa77`. I media di verifica
+Cache aggiornata: shell `362ea084c8`, asset `ea7959fa77`. I media di verifica
 restano fuori da Git e dagli elenchi PWA. PWA offline verificata dopo il precache completo di 239 asset: nove immagini
 decorative e tre superfici della cappella caricate senza rete, nessun errore.
 Esito offline e contatori completi:
