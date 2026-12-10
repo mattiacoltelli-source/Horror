@@ -3,7 +3,7 @@
     "1796508012739.zip",
     "zip H..zip"
   ],
-  "processing": "EXIF orientation, aspect-preserving downscale, WebP encoding; grayscale wear mask. No generated replacement artwork.",
+  "processing": "EXIF orientation, aspect-preserving downscale, WebP encoding; grayscale wear mask. Stone is an approved offline imagegen edit of the existing CC0 masonry; all other source artwork is preserved.",
   "textures": {
     "fresco-saint": {
       "archive": "1796508012739.zip",
@@ -22,20 +22,26 @@
       "rgbaBytes": 1562624
     },
     "aged-stone": {
-      "archive": "1796508012739.zip",
-      "source": "1796507864410.jpg",
-      "sha256": "c65627488474915c46ad73caba622d1abb9f9c0e84f509fb5fa34ab0828fbba3",
+      "archive": null,
+      "source": "exec-981f1865-40a5-4938-af73-e7b743432989.png",
+      "sha256": "485730174b468ea799dd0238f967f61b9ae0756e12667bdcdefef01d438d0391",
       "originalSize": [
-        1024,
-        1024
+        1254,
+        1254
       ],
       "size": [
         512,
         512
       ],
-      "url": "assets/tex/chapel/aged-stone.webp",
-      "bytes": 96110,
-      "rgbaBytes": 1048576
+      "url": "assets/tex/chapel/ashlar-stone.webp",
+      "bytes": 32396,
+      "rgbaBytes": 1048576,
+      "provenance": {
+        "reference": "tex-lib/large_sandstone_blocks.jpg",
+        "referenceSha256": "5b1843cef8a423ed0b8591a99e7837209b149a8fbc240e397e6d0e4d87543b83",
+        "referenceLicense": "Poly Haven CC0; see tex-lib/README.md",
+        "edit": "OpenAI imagegen offline: remove repeating cornices and green mottling, preserve weathered grey ashlar blocks. No runtime image generation."
+      }
     },
     "wear-mask": {
       "archive": "1796508012739.zip",
@@ -134,7 +140,7 @@
       "rgbaBytes": 1562624
     }
   },
-  "totalBytes": 938584,
+  "totalBytes": 874870,
   "rgbaBytes": 13688832,
   "estimatedRgbaBytesWithMipmaps": 18251776
 }

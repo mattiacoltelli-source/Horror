@@ -13,7 +13,7 @@ export const CHAPEL_ART = {
 };
 
 export const CHAPEL_SURFACES = {
-  stone: 'assets/tex/chapel/aged-stone.webp',
+  stone: 'assets/tex/chapel/ashlar-stone.webp',
   floor: 'assets/tex/chapel/aged-floor.webp',
   wear: 'assets/tex/chapel/wear-mask.webp',
 };
