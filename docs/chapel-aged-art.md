@@ -70,19 +70,30 @@ Il fondo e l'altare erano troppo scuri anche nelle immagini originali del
 renderer. Confrontati con HVD il valore precedente e due livelli di riempimento,
 in sei pose identiche, senza modifiche all'esposizione delle immagini.
 
-Dopo la prima correzione di leggibilità a intensità 12, il bilanciamento
-richiesto dall’utente porta la luce emisferica a intensità 6, cielo `0xc1ccdf`
-e rimbalzo inferiore `0x77705e`; foschia locale da 0,009 a 0,0065. È luce diffusa
-del cielo aperto, con un rimbalzo leggermente caldo. Il fondale, le colonne, il
-pavimento e gli affreschi si leggono oltre la portata della torcia. Restano
-invariati torcia, candele, stelle/nebulose e luminosità del cielo. Nessuna luce,
-texture, geometria o simulazione aggiuntiva. Al ritorno si ripristinano colori,
-intensità e foschia del reparto con lo snapshot esistente.
+Il bilanciamento finale richiesto dall'utente privilegia l'ombra, con poche
+zone più illuminate. La luce emisferica scende a 0,75; restano i colori del
+rimbalzo e la foschia 0,0065. Torcia, cielo e materiali non cambiano.
 
-Confronti in `tools/visual-qa/output/chapel-light-study` e verifica definitiva in
-`tools/visual-qa/output/chapel-readable-light`. Il successivo equilibrio più
-buio è confrontato nelle stesse pose in
-`tools/visual-qa/output/chapel-darker-balance`. Tutti i media sono ignorati da Git.
+Le due luci puntiformi già disponibili restano fisse sui gruppi di candele
+all'ingresso e davanti all'altare, con tinta calda e intensità locale maggiore.
+La scelta di due sorgenti fisse evita che il chiarore dell'altare si accenda
+soltanto avvicinandosi. Cinque candele sono spostate dal lato destro a fianco del
+percorso centrale, davanti alla piattaforma dell'altare: restano **25 in totale**.
+Le posizioni dei gruppi e delle luci sono definite insieme nel modulo della
+cappella. Nessuna luce aggiunta e nessuna nuova ombra dinamica.
+
+La torcia rende leggibile la zona puntata; il resto delle grandi superfici resta
+prevalentemente nascosto. Il ritorno ripristina lo snapshot del reparto, inclusi
+colore e intensità ambiente, lampade e foschia. Lo verificano i test di ciclo di
+visita. I test verificano anche la corrispondenza tra sorgenti e candele reali,
+il limite di due luci e la presenza di luce calda sull'altare con la torcia spenta.
+Le letture GPU usate dal test non vengono eseguite nel gioco.
+
+Studi precedenti in `chapel-light-study`, `chapel-readable-light` e
+`chapel-darker-balance`; le ultime due revisioni in
+`tools/visual-qa/output/chapel-local-light` e `chapel-local-light-final`.
+Tutti i media sono ignorati da Git. Il budget residente e i programmi shader
+restano gli stessi; sono riutilizzati pool delle luci e batch delle candele.
 
 ## Budget osservato
 
@@ -158,7 +169,7 @@ intervallo di disegno locale; ispezione HVD in
 `tools/visual-qa/output/chapel-no-planets` (ignorata da Git). Il panorama, le
 stelle, gli orientamenti, i colori e le UV delle nebulose non cambiano.
 
-Cache aggiornata: shell `362ea084c8`, asset `ea7959fa77`. I media di verifica
+Cache aggiornata: shell `a7d1b98b37`, asset `ea7959fa77`. I media di verifica
 restano fuori da Git e dagli elenchi PWA. PWA offline verificata dopo il precache completo di 239 asset: nove immagini
 decorative e tre superfici della cappella caricate senza rete, nessun errore.
 Esito offline e contatori completi:

@@ -6,6 +6,10 @@ import { CHAPEL_ART, CHAPEL_SURFACES } from './chapel-art.js';
 import { weatherMuralEdges } from './painted-mural.js';
 
 export const CHAPEL = { z0:-800, width:44, length:72, columnHeight:480, altar:[-12,12,-865,-853], entry:[0,1.05,-800.12] };
+// Two of the existing candle groups anchor the fixed light pool. The altar
+// group stays beside the centre aisle, in front of the solid altar platform.
+export const CHAPEL_CANDLES=[[-4.8,-805,9],[4.2,-816,5],[-13.8,-850,6],[-3,-849.5,5]];
+export const CHAPEL_PRACTICAL_LIGHTS=[CHAPEL_CANDLES[0],CHAPEL_CANDLES[3]].map(([x,z])=>[x,1.1,z]);
 
 export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}) {
   const group=new THREE.Group();group.name='cappella-impossibile';group.visible=false;
@@ -120,7 +124,7 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   box('metal',0,2.2,-800.14,1.27,.1,.13,.8);box('metal',.34,1.04,-800.17,.08,.2,.08,.9);
   // Human-sized candles reinforce scale; all wax and stands are merged.
   const flames=[];
-  for(const [cx,cz,n]of[[-4.8,-805,9],[4.2,-816,5],[-13.8,-850,6],[13,-854,5]]){
+  for(const [cx,cz,n]of CHAPEL_CANDLES){
     for(let i=0;i<n;i++){
       const x=cx+(random()-.5)*1.3,z=cz+(random()-.5)*1.1,h=.13+random()*.27,stand=i%3===0?.55+random()*.55:0;
       if(stand){add('metal',new THREE.CylinderGeometry(.015,.021,stand,6),x,stand/2,z,.65);add('metal',new THREE.CylinderGeometry(.16,.18,.045,8),x,.022,z,.55);}
