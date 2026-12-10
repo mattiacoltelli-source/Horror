@@ -2,7 +2,8 @@
 
 Solo versione generica: `?base=1&start=cappella`. Le versioni personalizzate
 mantengono sette ambienti e non costruiscono la cappella. Trama, personaggi,
-movimento, luci, qualità dinamica e conclusioni non cambiano.
+movimento, illuminazione degli altri ambienti, qualità dinamica e conclusioni
+non cambiano.
 
 ## Materiali e composizione
 
@@ -39,6 +40,23 @@ le pareti e le colonne mantengono l'occlusione. La piccola geometria locale usa
 un intervallo di disegno che include solo le nebulose: i quattro pianeti del
 paesaggio esterno restano invariati. Nessun nuovo asset o lavoro per frame.
 Le colonne aperte e sfumate verso il cielo restano quelle della revisione #97.
+
+## Leggibilità della cappella
+
+Il fondo e l'altare erano troppo scuri anche nelle immagini originali del
+renderer. Confrontati con HVD il valore precedente e due livelli di riempimento,
+in sei pose identiche, senza modifiche all'esposizione delle immagini.
+
+La revisione usa la luce emisferica esistente a intensità 12, cielo `0xc1ccdf`
+e rimbalzo inferiore `0x77705e`; foschia locale da 0,009 a 0,0065. È luce diffusa
+del cielo aperto, con un rimbalzo leggermente caldo. Il fondale, le colonne, il
+pavimento e gli affreschi si leggono oltre la portata della torcia. Restano
+invariati torcia, candele, stelle/nebulose e luminosità del cielo. Nessuna luce,
+texture, geometria o simulazione aggiuntiva. Al ritorno si ripristinano colori,
+intensità e foschia del reparto con lo snapshot esistente.
+
+Confronti in `tools/visual-qa/output/chapel-light-study` e verifica definitiva in
+`tools/visual-qa/output/chapel-readable-light`, entrambi ignorati da Git.
 
 ## Budget osservato
 
@@ -92,8 +110,8 @@ Si tratta di ispezione controllata con la vera camera e le vere luci, non di una
 partita completa o di una registrazione valutata in tempo reale.
 
 Restano limiti propri del 2,5D: profondità dei rilievi dipinta e prospettiva
-fotografica di alcuni originali. Nel totale dalla porta principale gli affreschi
-sono volutamente scuri; i dettagli si leggono avvicinando la torcia.
+fotografica di alcuni originali. La revisione di leggibilità rende visibili anche i rilievi lontani, mantenendo
+le zone più scure e il dettaglio ravvicinato della torcia.
 
 I test coprono caricamento/fallback, condivisione delle risorse celesti senza
 modificare il pianeta, collisioni, sospensione e ripristino del reparto,
@@ -114,7 +132,7 @@ intervallo di disegno locale; ispezione HVD in
 `tools/visual-qa/output/chapel-no-planets` (ignorata da Git). Il panorama, le
 stelle, gli orientamenti, i colori e le UV delle nebulose non cambiano.
 
-Cache aggiornata: shell `1eb2849ba9`, asset `375038ea51`. I media di verifica
+Cache aggiornata: shell `9433541e20`, asset `375038ea51`. I media di verifica
 restano fuori da Git e dagli elenchi PWA. PWA offline verificata dopo il precache completo di 239 asset: nove immagini
 decorative e tre superfici della cappella caricate senza rete, nessun errore.
 Esito offline e contatori completi:
