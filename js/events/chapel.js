@@ -1,7 +1,7 @@
 // Optional annex of the ward. Its visit suspends the parent scene instead of
 // resetting its encounters, checkpoints, dialogue queue or choices.
 import * as THREE from 'three';
-import { createChapelView, CHAPEL } from '../world/impossible-chapel.js';
+import { createChapelView, CHAPEL, CHAPEL_PRACTICAL_LIGHTS } from '../world/impossible-chapel.js';
 
 export const CHAPEL_DOOR={x:-1.68,y:1.04,z:-487.5};
 export function createImpossibleChapel(options){return createChapelVisit({...options,view:createChapelView({mats:options.mats,reduced:options.reduced,planetSky:options.planetSky,lowQuality:!!globalThis.__lowQ})});}
@@ -26,10 +26,10 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
   const inside=()=>{
     for(const entry of snapshot.roots)entry.root.visible=false;
     C.group.visible=true;scene.fog=new THREE.FogExp2(0x05070c,.0065);
-    // Sky bounce must reveal the distant altar beyond the flashlight's range.
-    // Reuse the existing hemisphere light; the sky's own brightness stays fixed.
-    lights.grade({fog:0x05070c,hemi:[0xc1ccdf,0x77705e,6]});
-    lights.setLamps([[-4.8,1.1,-805],[4.2,.9,-816],[-13.8,.65,-850],[13,.65,-854]],1.65,0xffb46a);lights.override=null;lights.mapPoint=null;
+    // Keep broad surfaces in darkness; existing candles provide local warm
+    // pools at the entrance and altar. Still only the original two point lights.
+    lights.grade({fog:0x05070c,hemi:[0xc1ccdf,0x77705e,.75]});
+    lights.setLamps(CHAPEL_PRACTICAL_LIGHTS,10,0xffa45d);lights.override=null;lights.mapPoint=null;
     player.pos.set(.1,1.62,-802.8);player.yaw=0;player.pitch=.10;player.box=C.bounds;player.speedNow=0;
     player.constrainMove=(x,z)=>C.move(x,z,player.pos);camera.fov=68;camera.far=240;camera.updateProjectionMatrix();
     C.time=0;rumbleDone=false;
