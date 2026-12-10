@@ -12,18 +12,6 @@ from PIL import Image, ImageFilter
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'assets/tex/chapel'
 
-def read_glb(name):
-    raw=(ROOT/'assets/models'/name).read_bytes(); length=struct.unpack_from('<I',raw,12)[0]
-    doc=json.loads(raw[20:20+length]); offset=20+length
-    binary=raw[offset+8:offset+8+struct.unpack_from('<I',raw,offset)[0]]
-    def acc(index):
-        a=doc['accessors'][index];v=doc['bufferViews'][a['bufferView']]
-        fmt={5126:'f',5123:'H',5125:'I',5121:'B'}[a['componentType']]
-        n={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4}[a['type']]
-        start=v.get('byteOffset',0)+a.get('byteOffset',0);stride=v.get('byteStride',struct.calcsize(fmt)*n)
-        return [struct.unpack_from('<'+fmt*n,binary,start+i*stride) for i in range(a['count'])]
-    p=doc['meshes'][0]['primitives'][0];attrs=p['attributes']
-    return acc(attrs['POSITION']),acc(attrs['NORMAL']),acc(attrs['TEXCOORD_0']) if 'TEXCOORD_0' in attrs else None,[x[0] for x in acc(p['indices'])]
 
 def normals(p,indices):
     n=[[0.,0.,0.] for _ in p]
@@ -54,89 +42,61 @@ def write_glb(path,parts,nodes=None):
     data=json.dumps(doc,separators=(',',':')).encode();data+=b' '*((-len(data))%4);binary+=b'\0'*((-len(binary))%4)
     path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(struct.pack('<III',0x46546c67,2,12+8+len(data)+8+len(binary))+struct.pack('<II',len(data),0x4e4f534a)+data+struct.pack('<II',len(binary),0x004e4942)+binary)
 
-def statue(face_source):
-    # Authored solid mantle and hands, not an enlarged animated NPC. The portrait
-    # is projected onto a curved, sculpted head with a closed stone rear cowl.
-    parts=[];bp=[];bu=[];bi=[]
-    def add(p,uv,idx):
-        start=len(bp);bp.extend(p);bu.extend(uv);bi.extend(i+start for i in idx)
-    profile=[(8.58,7.6,3.9),(11,7.3,3.9),(16,6.2,3.5),(21,5.2,3.1),(26,4.8,2.85),(29,5.5,2.7),(30.4,4.4,2.5),(31,3.2,2.2),(31.5,2.7,1.8)]
-    def interp(y,column):
-        for a,b in zip(profile,profile[1:]):
+def statue(figure_source):
+    # Full supplied figure on a curved, closed volume. The authored silhouette,
+    # sleeve/hand relief and solid rear keep oblique views from becoming a card.
+    # This is deliberately a mobile 2.5D sculpture, not a photogrammetric scan.
+    source=Image.open(figure_source).convert('RGB')
+    if source.size!=(832,1248):
+        raise ValueError('Use the original 832x1248 full figure supplied in zik.zip')
+    im=source.copy();im.thumbnail((768,768));im.save(OUT/'custodian-face.webp',quality=89,method=6)
+    gray=source.convert('L').filter(ImageFilter.GaussianBlur(2));pixels=gray.load()
+    # All outline coordinates are inside the stone, never the grey backdrop.
+    contour=[(50,411,416),(58,389,439),(75,368,459),(100,351,477),
+      (150,338,491),(220,328,499),(255,323,502),(271,307,523),
+      (290,275,550),(320,257,569),(360,246,582),(400,233,597),
+      (445,221,608),(480,210,620),(510,205,624),(550,212,618),
+      (600,216,614),(650,226,607),(700,240,595),(800,245,588),
+      (900,242,586),(970,251,582),(1040,254,579),(1100,239,590),
+      (1140,233,595),(1164,221,608),(1180,218,611),(1200,219,611),(1222,222,609)]
+    depth=[(50,.02),(85,1.0),(150,1.9),(240,1.9),(280,1.5),
+      (340,2.1),(460,2.5),(560,2.7),(700,2.4),(900,2.1),(1100,2.2),(1165,2.9),(1222,3.0)]
+    def interpolate(table,y,column):
+        for a,b in zip(table,table[1:]):
             if y<=b[0]:return a[column]+(b[column]-a[column])*(y-a[0])/(b[0]-a[0])
-        return profile[-1][column]
-    p=[];uv=[];idx=[];sides=48;rows=38
-    for j in range(rows+1):
-        y=8.58+j/rows*(31.5-8.58);v=j/rows
-        for i in range(sides+1):
-            angle=i/sides*math.tau;fold=1+.095*math.sin(angle*9+v*.5)+.035*math.cos(angle*17-v*1.3)
-            p.append((math.sin(angle)*interp(y,1)*fold,y+.035*math.sin(angle*7+v),math.cos(angle)*interp(y,2)*fold));uv.append((i/sides*3,v*4))
-            if j<rows and i<sides:
-                a=j*(sides+1)+i;b=a+sides+1;idx.extend([a,a+1,b,a+1,b+1,b])
-    add(p,uv,idx)
-    def ellipsoid(center,scale,sides=12,rows=8):
-        p=[];uv=[];idx=[]
-        for j in range(rows+1):
-            t=j/rows*math.pi
-            for i in range(sides+1):
-                a=i/sides*math.tau;p.append(tuple(center[k]+scale[k]*q for k,q in enumerate((math.sin(a)*math.sin(t),-math.cos(t),math.cos(a)*math.sin(t)))));uv.append((i/sides,j/rows))
-                if j<rows and i<sides:
-                    x=j*(sides+1)+i;y=x+sides+1;idx.extend([x,x+1,y,x+1,y+1,y])
-        add(p,uv,idx)
-    def tube(points,radii,sides=12):
-        p=[];uv=[];idx=[]
-        for j,(cx,cy,cz)in enumerate(points):
-            for i in range(sides+1):
-                a=i/sides*math.tau;fold=1+.065*math.sin(a*7+j*.5);p.append((cx+math.sin(a)*radii[j]*fold,cy,cz+math.cos(a)*radii[j]*.8*fold));uv.append((i/sides,j*.25))
-                if j<len(points)-1 and i<sides:
-                    x=j*(sides+1)+i;y=x+sides+1;idx.extend([x,y,x+1,x+1,y,y+1])
-        add(p,uv,idx)
-    # Heavy sleeves fall from the shoulders and fold toward a sealed gesture.
-    tube([(-4.6,29.3,.5),(-5.5,28,1.3),(-5.6,26,2),(-4.5,24.3,3),(-2.2,23.6,4.0)],[1.8,2.0,2.1,1.8,1.2])
-    tube([(4.6,29.3,.5),(5.5,27.7,1.3),(5.6,25.5,2.2),(4.5,23,3.3),(2.6,22.1,4.1)],[1.8,2.0,2.1,1.8,1.2])
-    for side,yy in [(-1,23.35),(1,21.9)]:
-        ellipsoid((side*1.5,yy,4.3),(.78,.90,.38))
-        for f in range(4):
-            xx=side*1.5+(f-1.5)*.37;length=[1.0,1.35,1.23,.90][f]
-            ellipsoid((xx,yy-.60-length*.36,4.55),(.17,length*.48,.20),8,5)
-            ellipsoid((xx-side*.04,yy-.65-length*.84,4.43),(.16,.29,.19),8,5)
-        ellipsoid((side*2.25,yy-.48,4.25),(.28,.65,.27),8,6)
-    parts.append(('custode-corpo',bp,normals(bp,bi),bu,bi))
-    im=Image.open(face_source).convert('RGB');im.thumbnail((768,768));im.save(OUT/'custodian-face.webp',quality=89,method=6)
-    gray=im.convert('L').resize((129,193)).filter(ImageFilter.GaussianBlur(1.0));pixels=gray.load()
-    contour=[(0,.5),(.15,.465),(.35,.44),(.60,.39),(.75,.35),(.85,.28),(.91,.18),(.947,.035),(.953,.003)]
-    def width(v):
-        for a,b in zip(contour,contour[1:]):
-            if v<=b[0]:return a[1]+(b[1]-a[1])*(v-a[0])/(b[0]-a[0])
-        return contour[-1][1]
-    for label,nx,ny in [('custode-volto',48,72),('custode-volto-low',24,36)]:
+        return table[-1][column]
+    scale=31.8/(1222-50)
+    parts=[]
+    for label,nx,ny in [('custode-volto',48,104),('custode-volto-low',24,52)]:
         p=[];uv=[];idx=[]
         for j in range(ny+1):
-            v=j/ny*.953
+            v=j/ny;sy=1222-v*1172;left=interpolate(contour,sy,1);right=interpolate(contour,sy,2)
+            radius=interpolate(depth,sy,1)
             for i in range(nx+1):
-                u=.5+(i/nx*2-1)*width(v);xx=u-.5
-                dome=.10*math.sqrt(max(0,1-(xx/.43)**2))*math.sin(math.pi*max(0,min(1,(v-.12)/.86)))
-                nose=.085*math.exp(-(xx/.058)**2-((v-.52)/.13)**2)
-                eyes=-.024*math.exp(-((abs(xx)-.13)/.055)**2-((v-.625)/.043)**2)
-                micro=(pixels[round(u*128),round((1-v)*192)]/255-.5)*.009
-                yy=(v-.5)*12;zz=(dome+nose+eyes+micro)*12
-                p.append((xx*(2/3)*12,34+math.cos(.32)*yy-math.sin(.32)*zz,2.2+math.sin(.32)*yy+math.cos(.32)*zz));uv.append((u,v))
+                t=i/nx*2-1;sx=left+(right-left)*i/nx;edge=math.sqrt(max(0,1-t*t))
+                nose=.65*math.exp(-((sx-414)/22)**2-((sy-198)/30)**2)
+                hands=.85*math.exp(-((sx-402)/68)**2-((sy-485)/34)**2)+.70*math.exp(-((sx-438)/70)**2-((sy-557)/31)**2)
+                folds=(pixels[round(sx),round(sy)]/255-.4)*.26
+                p.append(((sx-416)*scale,8.58+v*31.8,(radius+nose+hands+folds)*edge))
+                uv.append((sx/832,1-sy/1248))
                 if j<ny and i<nx:
                     a=j*(nx+1)+i;b=a+nx+1;idx.extend([a,a+1,b,a+1,b+1,b])
         parts.append((label,p,normals(p,idx),uv,idx))
-    # Close the rear volume along the portrait's silhouette, following its
-    # permanent downward inclination. This is actual solid-profile geometry.
-    p=[];uv=[];idx=[];rows=30;sides=32
+    # A closed, folded rear mantle shares the exact outer edge of the portrait.
+    # No alpha blending, billboard rotation, runtime deformation or extra LOD
+    # object remains resident after scene preparation.
+    p=[];uv=[];idx=[];rows=64;sides=24
     for j in range(rows+1):
-        v=j/rows*.953;radius=width(v)*(2/3)*12;yy=(v-.5)*12
+        v=j/rows;sy=1222-v*1172;left=interpolate(contour,sy,1);right=interpolate(contour,sy,2)
+        center=((left+right)*.5-416)*scale;radius=(right-left)*.5*scale;dep=interpolate(depth,sy,1)
         for i in range(sides+1):
-            a=i/sides*math.pi;xx=-math.cos(a)*radius;zz=-math.sin(a)*3.8
-            p.append((xx,34+math.cos(.32)*yy-math.sin(.32)*zz,2.2+math.sin(.32)*yy+math.cos(.32)*zz));uv.append((i/sides,j/rows))
+            a=i/sides*math.pi;fold=1+.09*math.sin(a*9+v*.9)*math.sin(a)
+            p.append((center-math.cos(a)*radius,8.58+v*31.8,-math.sin(a)*dep*fold));uv.append((i/sides*3,v*6))
             if j<rows and i<sides:
                 x=j*(sides+1)+i;y=x+sides+1;idx.extend([x,y,x+1,x+1,y,y+1])
     parts.append(('custode-cappuccio',p,normals(p,idx),uv,idx))
     write_glb(ROOT/'assets/models/chapel/custodian.glb',parts)
-    return {'highTriangles':sum(len(parts[i][4])//3 for i in [0,1,3]),'lowTriangles':sum(len(parts[i][4])//3 for i in [0,2,3]),'faceSourceSha256':hashlib.sha256(Path(face_source).read_bytes()).hexdigest()}
+    return {'highTriangles':sum(len(parts[i][4])//3 for i in [0,2]),'lowTriangles':sum(len(parts[i][4])//3 for i in [1,2]),'figureSourceSha256':hashlib.sha256(Path(figure_source).read_bytes()).hexdigest(),'technique':'full supplied figure on curved front relief with closed rear mantle; static 2.5D'}
 
 def relief(image,name):
     src=Image.open(image).convert('RGB');src.thumbnail((768,768));src.save(OUT/(name+'.webp'),quality=85,method=6)
@@ -161,8 +121,8 @@ def relief(image,name):
     return {'aspect':aspect,'sourceSha256':hashlib.sha256(Path(image).read_bytes()).hexdigest(),'depth':'approximate luminance, max 0.058 image-height units'}
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser();parser.add_argument('--hands',type=Path,required=True);parser.add_argument('--rose',type=Path);parser.add_argument('--face',type=Path,required=True);args=parser.parse_args();OUT.mkdir(parents=True,exist_ok=True)
-    manifest={'statue':statue(args.face),'statueSources':['authored solid geometry','user supplied Gemini portrait'],'reliefs':{}}
+    parser=argparse.ArgumentParser();parser.add_argument('--hands',type=Path,required=True);parser.add_argument('--rose',type=Path);parser.add_argument('--figure',type=Path,required=True);args=parser.parse_args();OUT.mkdir(parents=True,exist_ok=True)
+    manifest={'statue':statue(args.figure),'statueSources':['authored curved front and closed rear geometry','user supplied full Gemini figure from zik.zip'],'reliefs':{}}
     for name,source in [('sealed-hands',args.hands),('sculpted-wailing',OUT/'wailing-relief.webp')]:manifest['reliefs'][name]=relief(source,name)
     if args.rose:
         im=Image.open(args.rose).convert('RGB');im.resize((1024,512),Image.Resampling.LANCZOS).save(OUT/'rose-atlas.webp',quality=87,method=6)

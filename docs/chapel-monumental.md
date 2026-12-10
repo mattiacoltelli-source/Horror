@@ -7,10 +7,11 @@ facoltativo del reparto: nessun cambiamento alla progressione narrativa.
 
 ## Composizione
 
-- Custode in pietra alto circa 31 m sopra l'altare, con mantello, maniche,
-  mani e volume posteriore del cappuccio in geometria reale. Il volto fornito
-  nello ZIP è proiettato su un rilievo curvo con profondità del naso e delle
-  orbite. L'inclinazione verso la navata è fissa. Su richiesta dell'utente la
+- Custode in pietra alto 31,8 m sopra l'altare. La figura intera fornita in
+  `zik.zip` conserva volto, mani e drappeggio su un rilievo curvo con sagoma
+  ritagliata in geometria, profondità delle mani e del naso, e mantello
+  posteriore chiuso. È una scultura 2,5D, con proporzioni umane e volume
+  laterale; non è una scansione anatomica. Su richiesta dell'utente la
   statua non si muove: nessun controllo dello sguardo, mixer, timer o animazione.
 - Due rosoni diversi, tra le colonne. Il guscio dei muri contiene aperture
   reali; alcuni settori della vetrata sono assenti e lasciano vedere il cielo.
@@ -36,8 +37,9 @@ di post-processing, motore o dipendenza del gioco.
 ## Risorse e qualità
 
 [`prepare_chapel_monumental.py`](../tools/prepare_chapel_monumental.py) prepara
-offline geometrie, LOD, WebP e mappe tecniche. I due JPG originali dello ZIP
-`zippoo.zip` forniscono volto e mani. Il rosone è un atlante generato offline.
+offline geometrie, LOD, WebP e mappe tecniche. Il JPG originale di `zik.zip`
+fornisce l'intera statua; quello di `zippoo.zip` il rilievo con le mani. Il
+rosone è un atlante generato offline.
 Le vecchie immagini della cappella continuano a essere usate.
 [`chapel-monumental-assets.json`](chapel-monumental-assets.json) registra hash,
 dimensioni e provenienza degli asset distribuiti. Originali e prove restano
@@ -45,17 +47,16 @@ fuori dal versionamento.
 
 ```sh
 python3 tools/prepare_chapel_monumental.py \
-  --hands /path/bassorilievo.jpg --face /path/volto.jpg --rose /path/rosoni.png
+  --hands /path/bassorilievo.jpg --figure /path/statua-intera.jpg --rose /path/rosoni.png
 ```
 
 Tutte le risorse sono attese dalla preparazione già esistente delle scene.
 Nessun caricamento parte all'avvicinarsi alla statua, alle pareti o all'acqua.
-Il modello della testa ha due LOD; quello inutilizzato viene rimosso prima
+Il rilievo frontale della figura ha due LOD; quello inutilizzato viene rimosso prima
 della preparazione GPU. Geometria/materiali dei bassorilievi sono condivisi.
 La qualità bassa usa 226 candele con corpo semplificato, rosoni meno suddivisi,
 rilievi con luce diffusa e la statua con illuminazione precalcolata nei vertici.
-La testa, a oltre trenta metri di altezza, è comunque fuori dalla portata della
-torcia. In bassa anche il corpo usa questa luce fissa. La media conserva normal
+In bassa tutta la statua usa questa luce fissa. La media conserva normal
 map e luce diffusa; l'alta conserva i materiali PBR. Nell'acqua bassa bastano due
 intersezioni per le colonne riflesse, invece di quattro.
 
@@ -100,8 +101,9 @@ una misura di temperatura, autonomia, memoria GPU in byte o comportamento su
 un display OLED reale. `renderer.info.memory` conta geometrie e texture.
 
 I riflessi sono approssimati: non riproducono ogni oggetto della stanza e non
-riflettono il giocatore. La statua ha un volto in rilievo curvo, non una scansione
-anatomica completa. Le mappe di profondità/normal/AO dei bassorilievi sono stime
+riflettono il giocatore. La statua conserva la luce diffusa presente nell'immagine
+originale: le viste frontali sono più dettagliate del dorso. Le mappe di
+profondità/normal/AO dei bassorilievi sono stime
 conservative dalla luminanza, non dati fotogrammetrici. La prova dei profili
 controlla menu e isolamento delle risorse; non ripete dieci partite complete.
 

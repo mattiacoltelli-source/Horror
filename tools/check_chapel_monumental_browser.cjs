@@ -26,10 +26,10 @@ const {serve,launch,Session}=require('./visual-qa/browser.cjs');
   });
   fs.writeFileSync(path.join(out,'pixels.json'),JSON.stringify(pixels));console.log('Reflection evidence',JSON.stringify(pixels));
   assert.ok(pixels.reflection>100,'the shared star panorama contributes actual reflected pixels');assert.ok(pixels.ghost>15,'a visible presence belongs to the reflection alone');assert.ok(pixels.columns>100,'nearby columns have actual reflected silhouettes');
-  const before=await s.page.evaluate(()=>{const m=__g.chapel.monument;return{matrix:m.candles.flames.instanceMatrix.version,head:m.statue.head.matrix.toArray(),quaternion:m.statue.head.quaternion.toArray(),count:m.candles.flames.count};});
+  const before=await s.page.evaluate(()=>{const m=__g.chapel.monument;return{matrix:m.candles.flames.instanceMatrix.version,front:m.statue.front.matrix.toArray(),quaternion:m.statue.front.quaternion.toArray(),count:m.candles.flames.count};});
   await s.advance(12);
-  const after=await s.page.evaluate(()=>{const m=__g.chapel.monument;return{matrix:m.candles.flames.instanceMatrix.version,head:m.statue.head.matrix.toArray(),quaternion:m.statue.head.quaternion.toArray(),extinction:m.candles.flames.material.uniforms.uE.value};});
-  assert.equal(after.matrix,before.matrix);assert.deepEqual(after.head,before.head);assert.deepEqual(after.quaternion,before.quaternion);assert.ok(after.extinction>10);
+  const after=await s.page.evaluate(()=>{const m=__g.chapel.monument;return{matrix:m.candles.flames.instanceMatrix.version,front:m.statue.front.matrix.toArray(),quaternion:m.statue.front.quaternion.toArray(),extinction:m.candles.flames.material.uniforms.uE.value};});
+  assert.equal(after.matrix,before.matrix);assert.deepEqual(after.front,before.front);assert.deepEqual(after.quaternion,before.quaternion);assert.ok(after.extinction>10);
   await s.page.evaluate(()=>{__g.chapel.resetArt();globalThis.__lowQ=true;});await s.advance(.02);
   const trimmed=await s.page.evaluate(()=>{const m=__g.chapel.monument;return{candles:m.candles.flames.count,water:m.water.meshes.map(o=>o.material.uniforms.uColumnCount.value),extinction:m.candles.extinguishing};});assert.ok(trimmed.candles>=200&&trimmed.candles<before.count);assert.ok(trimmed.water.every(n=>n===2));
   // Return, then inspect the generic cellar wall with its actual lights.

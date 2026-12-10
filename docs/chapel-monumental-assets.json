@@ -1,12 +1,13 @@
 {
   "statue": {
-    "highTriangles": 14528,
-    "lowTriangles": 9344,
-    "faceSourceSha256": "769864995f55bf80bc054d034bddb74bdc2e86cf1b054efa8dc1fc490160d19d"
+    "highTriangles": 13056,
+    "lowTriangles": 5568,
+    "figureSourceSha256": "999f0ef46eabefc9606d37c225fb667a31cd8195e7a743a330a60c2f7ac7840d",
+    "technique": "full supplied figure on curved front relief with closed rear mantle; static 2.5D"
   },
   "statueSources": [
-    "authored solid geometry",
-    "user supplied Gemini portrait"
+    "authored curved front and closed rear geometry",
+    "user supplied full Gemini figure from zik.zip"
   ],
   "reliefs": {
     "sealed-hands": {
@@ -23,8 +24,8 @@
   "files": [
     {
       "path": "assets/models/chapel/custodian.glb",
-      "bytes": 479940,
-      "sha256": "fcb6185bb57b1327185103cd04a90384bdc16555afe1e44195b5869c6d68ba80"
+      "bytes": 448412,
+      "sha256": "60c9a46fb3590041623e9118bfa28c7d74e0236efbd406086056467ec0ac60cc"
     },
     {
       "path": "assets/models/chapel/sculpted-wailing.glb",
@@ -38,8 +39,8 @@
     },
     {
       "path": "assets/tex/chapel/custodian-face.webp",
-      "bytes": 77080,
-      "sha256": "21df6e6c40a6065494554c10140310ccf34d7956ad9c603f99e0d69dc0d5dc3b"
+      "bytes": 35378,
+      "sha256": "c858648e0ca91d86e9b79d5b8b712ea470429b2abb8665ce3a6e7781d65c35b7"
     },
     {
       "path": "assets/tex/chapel/rose-atlas.webp",

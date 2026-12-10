@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
 
-// Authored stone mantle and curved portrait relief, built offline from the
-// supplied Gemini reference. No skeleton, animation mixer or runtime sculpting.
+// Full supplied figure on a curved relief with a closed rear mantle, built
+// offline. No skeleton, animation mixer, transparency or runtime sculpting.
 export function createChapelStatue({parent,low=false}){
   const group=new THREE.Group();group.name='custode-colossale';group.position.set(0,0,-867.5);parent.add(group);
-  let head=null;
+  let front=null;
   const status={loaded:false,error:false,animated:false};
   const size=64,bytes=new Uint8Array(size*size*4);
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
@@ -14,9 +14,9 @@ export function createChapelStatue({parent,low=false}){
   }
   const stone=new THREE.DataTexture(bytes,size,size);stone.wrapS=stone.wrapT=THREE.RepeatWrapping;stone.minFilter=stone.magFilter=THREE.LinearFilter;stone.repeat.set(3,3);stone.needsUpdate=true;
   const physical=!low&&globalThis.__quality!=='mid',Material=low?THREE.MeshBasicMaterial:physical?THREE.MeshStandardMaterial:THREE.MeshLambertMaterial;
-  // The head is over thirty metres above the player and outside torch range.
-  // Low uses its baked fill directly; mid keeps diffuse light without the PBR
-  // specular path. The high material retains the close stone bump detail.
+  // Low uses the authored fill directly; mid keeps diffuse light without the
+  // PBR specular path. High retains the close stone bump detail. The portrait
+  // surface covers the entire figure, including hands and worn stone folds.
   const material=new Material(low?{map:stone,color:0x3c403b,vertexColors:true}:{map:stone,color:0x76776e,vertexColors:true,...(physical?{roughness:1}:{}),bumpMap:stone,bumpScale:.012,emissive:0x373a35,emissiveMap:stone,emissiveIntensity:.48});
   if(!low)material.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance *= vColor.rgb;');};
   material.customProgramCacheKey=()=> 'chapel-sculpture-baked-fill-1';
@@ -24,13 +24,13 @@ export function createChapelStatue({parent,low=false}){
   const ready=Promise.all([new GLTFLoader().loadAsync('assets/models/chapel/custodian.glb'),new THREE.TextureLoader().loadAsync('assets/tex/chapel/custodian-face.webp')]).then(([gltf,map])=>{
     map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=low?1:2;faceMaterial.map=map;if(!low)faceMaterial.emissiveMap=map;
     const unused=gltf.scene.getObjectByName(low?'custode-volto':'custode-volto-low');unused.parent.remove(unused);unused.geometry.dispose();
-    head=gltf.scene.getObjectByName(low?'custode-volto-low':'custode-volto');
+    front=gltf.scene.getObjectByName(low?'custode-volto-low':'custode-volto');
     gltf.scene.traverse(o=>{if(o.isMesh){
-      o.material=o===head?faceMaterial:material;o.castShadow=o.receiveShadow=false;
+      o.material=o===front?faceMaterial:material;o.castShadow=o.receiveShadow=false;
       const p=o.geometry.attributes.position,n=o.geometry.attributes.normal,colors=new Float32Array(p.count*3);
       for(let i=0;i<p.count;i++){
         const key=Math.max(0,n.getX(i)*-.58+n.getY(i)*.35+n.getZ(i)*.74),a=Math.atan2(p.getX(i),p.getZ(i));
-        const crease=o===head?1:.80+.20*Math.sin(a*9+p.getY(i)*.021),v=(.12+.88*key)*crease;
+        const crease=o===front?1:.80+.20*Math.sin(a*9+p.getY(i)*.021),v=(.12+.88*key)*crease;
         colors[i*3]=v*.94;colors[i*3+1]=v;colors[i*3+2]=v*.97;
       }
       o.geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
@@ -38,5 +38,5 @@ export function createChapelStatue({parent,low=false}){
     group.add(gltf.scene);status.loaded=true;
   }).catch(error=>{status.error=true;group.visible=false;console.warn('Custode non disponibile',error);});
   // User direction: presence is entirely static. No gaze probe, timer or tick.
-  return{group,ready,status,get head(){return head;}};
+  return{group,ready,status,get front(){return front;}};
 }
