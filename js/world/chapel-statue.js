@@ -13,12 +13,16 @@ export function createChapelStatue({parent,low=false}){
     bytes[i]=bytes[i+1]=bytes[i+2]=Math.round(165+n*50);bytes[i+3]=255;
   }
   const stone=new THREE.DataTexture(bytes,size,size);stone.wrapS=stone.wrapT=THREE.RepeatWrapping;stone.minFilter=stone.magFilter=THREE.LinearFilter;stone.repeat.set(3,3);stone.needsUpdate=true;
-  const material=new THREE.MeshStandardMaterial({map:stone,color:0x76776e,vertexColors:true,roughness:1,bumpMap:low?null:stone,bumpScale:.012,emissive:0x373a35,emissiveMap:stone,emissiveIntensity:.48});
-  material.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance *= vColor.rgb;');};
+  const physical=!low&&globalThis.__quality!=='mid',Material=low?THREE.MeshBasicMaterial:physical?THREE.MeshStandardMaterial:THREE.MeshLambertMaterial;
+  // The head is over thirty metres above the player and outside torch range.
+  // Low uses its baked fill directly; mid keeps diffuse light without the PBR
+  // specular path. The high material retains the close stone bump detail.
+  const material=new Material(low?{map:stone,color:0x3c403b,vertexColors:true}:{map:stone,color:0x76776e,vertexColors:true,...(physical?{roughness:1}:{}),bumpMap:stone,bumpScale:.012,emissive:0x373a35,emissiveMap:stone,emissiveIntensity:.48});
+  if(!low)material.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance *= vColor.rgb;');};
   material.customProgramCacheKey=()=> 'chapel-sculpture-baked-fill-1';
-  const faceMaterial=material.clone();faceMaterial.color.setHex(0xaaaaa4);faceMaterial.emissive.setHex(0x777977);faceMaterial.emissiveIntensity=.16;faceMaterial.bumpScale=.008;
+  const faceMaterial=material.clone();faceMaterial.color.setHex(low?0x838981:0xaaaaa4);if(!low){faceMaterial.emissive.setHex(0x777977);faceMaterial.emissiveIntensity=.38;faceMaterial.bumpScale=.008;}
   const ready=Promise.all([new GLTFLoader().loadAsync('assets/models/chapel/custodian.glb'),new THREE.TextureLoader().loadAsync('assets/tex/chapel/custodian-face.webp')]).then(([gltf,map])=>{
-    map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=low?1:2;faceMaterial.map=faceMaterial.emissiveMap=map;
+    map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=low?1:2;faceMaterial.map=map;if(!low)faceMaterial.emissiveMap=map;
     const unused=gltf.scene.getObjectByName(low?'custode-volto':'custode-volto-low');unused.parent.remove(unused);unused.geometry.dispose();
     head=gltf.scene.getObjectByName(low?'custode-volto-low':'custode-volto');
     gltf.scene.traverse(o=>{if(o.isMesh){

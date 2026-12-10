@@ -52,7 +52,11 @@ Tutte le risorse sono attese dalla preparazione già esistente delle scene.
 Nessun caricamento parte all'avvicinarsi alla statua, alle pareti o all'acqua.
 Il modello della testa ha due LOD; quello inutilizzato viene rimosso prima
 della preparazione GPU. Geometria/materiali dei bassorilievi sono condivisi.
-La qualità bassa evita normal/bump map sui dettagli più costosi e usa due
+La qualità bassa usa 226 candele con corpo semplificato, rosoni meno suddivisi,
+rilievi con luce diffusa e la statua con illuminazione precalcolata nei vertici.
+La testa, a oltre trenta metri di altezza, è comunque fuori dalla portata della
+torcia. In bassa anche il corpo usa questa luce fissa. La media conserva normal
+map e luce diffusa; l'alta conserva i materiali PBR. Nell'acqua bassa bastano due
 intersezioni per le colonne riflesse, invece di quattro.
 
 Il controller dinamico esistente non cambia. Quando attiva il suo taglio del
@@ -69,6 +73,7 @@ node --experimental-vm-modules tools/check_chapel.cjs
 node tools/check_chapel_browser.cjs
 node tools/check_chapel_monumental_browser.cjs
 node tools/visual-qa/chapel.cjs --out tools/visual-qa/output/chapel-review
+node tools/visual-qa/chapel.cjs --quality low --shot chapel-altar --out /tmp/chapel-low-view
 node tools/visual-qa/chapel-benchmark.cjs --quality low --out /tmp/chapel-low.json
 ```
 
@@ -85,6 +90,8 @@ rilievi, acqua e fasi dello spegnimento. Le prove intermedie sono conservate
 separatamente: il primo modello combinato è stato scartato, il raccordo del
 cappuccio è stato corretto, le finestre spostate fuori dall'asse delle colonne
 e le rive dell'acqua sfumate. Le immagini non ricevono correzioni di esposizione.
+Il driver registra profilo, qualità, risoluzione e hash del codice di
+acquisizione: `tools/visual-qa/compare.py` rifiuta confronti non equivalenti.
 
 ## Limiti diagnostici e visivi
 

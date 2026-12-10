@@ -18,7 +18,8 @@ export function createChapelCandles({parent,quality='high',reduced=false}){
   // Keep every cluster represented when the existing adaptive controller asks
   // to trim detail. Changing instance counts needs no shader compilation/upload.
   placements.sort((a,b)=>a[8]-b[8]);
-  const geo=new THREE.LatheGeometry([[.055,0],[.04,.018],[.032,.85],[.030,1],[0,.965]].map(p=>new THREE.Vector2(...p)),quality==='low'?6:8),p=geo.attributes.position,colors=[];
+  const profile=quality==='low'?[[.045,0],[.030,.97],[0,.955]]:[[.055,0],[.04,.018],[.032,.85],[.030,1],[0,.965]];
+  const geo=new THREE.LatheGeometry(profile.map(p=>new THREE.Vector2(...p)),quality==='low'?5:8),p=geo.attributes.position,colors=[];
   for(let i=0;i<p.count;i++){
     const y=p.getY(i),a=Math.atan2(p.getZ(i),p.getX(i));if(y>.8)p.setY(i,y+Math.sin(a*3+1.4)*.02+Math.sin(a*5)*.012);
     const v=y>.98?.27:y<.03?.65:.92;colors.push(v,v*.91,v*.76);

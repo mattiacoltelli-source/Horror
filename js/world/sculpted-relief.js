@@ -15,7 +15,8 @@ function resource(name,low){
     ]);
     map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=low?1:2;
     const geometry=model.scene.getObjectByName(low?'low':'high').geometry;
-    const material=new THREE.MeshStandardMaterial({map,aoMap,aoMapIntensity:.7,normalMap,normalScale:new THREE.Vector2(.36,.36),roughness:.98,metalness:0,color:0xa4a3a0});
+    const physical=!low&&globalThis.__quality!=='mid',Material=physical?THREE.MeshStandardMaterial:THREE.MeshLambertMaterial;
+    const material=new Material({map,aoMap,aoMapIntensity:.7,normalMap,normalScale:new THREE.Vector2(.36,.36),...(physical?{roughness:.98,metalness:0}:{}),color:0xa4a3a0});
     return{geometry,material};
   })();cache.set(key,job);return job;
 }

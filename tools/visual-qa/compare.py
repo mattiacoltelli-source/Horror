@@ -9,6 +9,7 @@ def compatible(a,b,ma,mb):
     if any(ma.get(k)!=mb.get(k) for k in keys):return False,'catalog or seed differs'
     if ma.get('driverHashes')!=mb.get('driverHashes'):return False,'acquisition driver differs'
     if ma['options'].get('profile')!=mb['options'].get('profile'):return False,'profile differs'
+    if ma['options'].get('inspectionQuality')!=mb['options'].get('inspectionQuality'):return False,'inspection quality differs'
     if bool(ma['options'].get('reduced'))!=bool(mb['options'].get('reduced')):return False,'motion preference differs'
     if a.get('provenance')=='native-input' or b.get('provenance')=='native-input':return False,'uncontrolled gameplay footage'
     for k in ['buffer','viewport','eventTime','effects','storyFlags']:
