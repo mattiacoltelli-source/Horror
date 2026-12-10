@@ -21,8 +21,8 @@ const {serve,launch,Session}=require('./browser.cjs'),catalog=require('./catalog
   assert.equal(await s.page.evaluate(()=>__g.chapel.state),'inside');
   for(const[id,p,yaw,pitch]of[
    ['entrance',[.1,1.62,-803],0,.12],['sky',[.1,1.62,-803],0,.92],
-   ['left-columns',[.1,1.62,-814],Math.PI/2,.55],['altar',[0,1.62,-831],0,.4],
-   ['altar-close',[0,1.62,-852.3],0,.63],['behind-altar',[14,1.62,-866],.7,.3],
+   ['left-columns',[.1,1.62,-814],Math.PI/2,.55],['altar',[0,1.62,-831],0,.5],
+   ['altar-close',[0,1.62,-852.3],0,.63],['behind-altar',[14,1.62,-870],2.09,.75],
    ['relief',[0,1.62,-831],0,.55],['altar-hands',[0,1.62,-847],0,.23],
    ['left-niche',[-5,1.62,-817],1.23,.74],['right-niche',[5,1.62,-843],-1.23,.74],
    ['sigil',[.1,1.62,-828],0,-.48],
@@ -34,7 +34,7 @@ const {serve,launch,Session}=require('./browser.cjs'),catalog=require('./catalog
    ['soot',[-16,1.62,-839],Math.PI/2,.7],
    ['cosmic-fresco',[12,1.62,-840.5],-Math.PI/2,.24],['wailing-relief',[16,1.62,-861],-Math.PI/2,.4],
    ['rose-left',[0,1.62,-829.5],Math.PI/2,.88],['rose-right',[0,1.62,-841.5],-Math.PI/2,.90],
-   ['statue-face',[0,1.62,-850],0,1.05],['statue-profile',[16,1.62,-848],.687,.85],['statue-whole',[0,1.62,-817],0,.45],['statue-hands',[0,1.62,-850],0,.95],
+   ['statue-face',[0,1.62,-839],0,1.0],['statue-profile',[16,1.62,-848],.687,.85],['statue-whole',[0,1.62,-817],0,.45],['statue-hands',[0,1.62,-837],0,.8],
    ['water-reflection',[8,1.62,-817],-.98,-.28],['water-columns',[19,1.62,-815],.695,-.25],['water-impossible',[15,1.62,-839],0,-.28],
    ['sculpted-wall',[-17,1.62,-813.7],Math.PI/2,.1],['sculpted-column',[12.5,1.62,-831],0,0],
    ['altar-sculpted',[-9.3,1.62,-849],0,.38],

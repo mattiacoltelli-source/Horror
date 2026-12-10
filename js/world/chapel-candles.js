@@ -18,14 +18,25 @@ export function createChapelCandles({parent,quality='high',reduced=false}){
   // Keep every cluster represented when the existing adaptive controller asks
   // to trim detail. Changing instance counts needs no shader compilation/upload.
   placements.sort((a,b)=>a[8]-b[8]);
-  const profile=quality==='low'?[[.045,0],[.030,.97],[0,.955]]:[[.055,0],[.04,.018],[.032,.85],[.030,1],[0,.965]];
-  const geo=new THREE.LatheGeometry(profile.map(p=>new THREE.Vector2(...p)),quality==='low'?5:8),p=geo.attributes.position,colors=[];
+  const profile=quality==='low'?[[.047,0],[.035,.10],[.030,.99],[0,.955]]:[[.052,0],[.041,.035],[.034,.40],[.031,.85],[.030,.99],[0,.955]];
+  const geo=new THREE.LatheGeometry(profile.map(p=>new THREE.Vector2(...p)),quality==='low'?6:8),p=geo.attributes.position,colors=[];
   for(let i=0;i<p.count;i++){
     const y=p.getY(i),a=Math.atan2(p.getZ(i),p.getX(i));if(y>.8)p.setY(i,y+Math.sin(a*3+1.4)*.02+Math.sin(a*5)*.012);
-    const v=y>.98?.27:y<.03?.65:.92;colors.push(v,v*.91,v*.76);
+    const v=y>.95?.29:y<.10?.46:.82;colors.push(v,v*.89,v*.73);
   }
   geo.computeVertexNormals();geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-  const wax=new THREE.InstancedMesh(geo,new THREE.MeshLambertMaterial({color:0xb8a385,vertexColors:true}),placements.length);wax.name='cappella-cera-rituale';
+  const waxMaterial=new THREE.MeshLambertMaterial({color:0x9b896d,vertexColors:true});
+  waxMaterial.onBeforeCompile=shader=>{
+    shader.vertexShader='attribute vec3 waxWear;\n'+shader.vertexShader;
+    shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      float wa=atan(position.z,position.x),wy=position.y;
+      float run=pow(max(0.,cos(wa*3.+waxWear.x)),10.)*waxWear.y;
+      float drip=smoothstep(.15,.43,wy)*(1.-smoothstep(.72,.96,wy));
+      transformed.xz*=1.+run*drip*.34+(1.-smoothstep(.025,.11,wy))*(.10+waxWear.z*.35);
+      if(wy>.84)transformed.y-=pow(max(0.,sin(wa*2.+waxWear.x)),6.)*.07;
+    `);
+  };waxMaterial.customProgramCacheKey=()=> 'chapel-weathered-wax-1';
+  const wax=new THREE.InstancedMesh(geo,waxMaterial,placements.length);wax.name='cappella-cera-rituale';
   const time={value:0},extinction={value:-1},flameGeo=new THREE.PlaneGeometry(1,1),phases=[],ranks=[],matrix=new THREE.Matrix4(),rotation=new THREE.Quaternion(),position=new THREE.Vector3(),scale=new THREE.Vector3();
   const flameMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,toneMapped:false,
     uniforms:{uT:time,uE:extinction,uMinimum:{value:new THREE.Vector2(...(quality==='low'?[.0019,.0042]:quality==='mid'?[.0014,.0032]:[.0011,.0026]))}},
@@ -41,10 +52,12 @@ export function createChapelCandles({parent,quality='high',reduced=false}){
         #include <colorspace_fragment>
       }`});
   const flames=new THREE.InstancedMesh(flameGeo,flameMat,placements.length);flames.name='cappella-fiammelle';
+  const wear=[];
   for(let i=0;i<placements.length;i++){
-    const [x,y,z,h,r,phase,cluster,lit]=placements[i];rotation.setFromAxisAngle(THREE.Object3D.DEFAULT_UP,phase);position.set(x,y,z);scale.set(r,h,r);matrix.compose(position,rotation,scale);wax.setMatrixAt(i,matrix);wax.setColorAt(i,new THREE.Color().setScalar(.65+random()*.35));
+    const [x,y,z,h,r,phase,cluster,lit]=placements[i];rotation.setFromAxisAngle(THREE.Object3D.DEFAULT_UP,phase);position.set(x,y,z);scale.set(r,h,r);matrix.compose(position,rotation,scale);wax.setMatrixAt(i,matrix);const age=random();wax.setColorAt(i,new THREE.Color(.70+age*.25,.65+age*.27,.54+age*.29));wear.push(phase,.45+age*.55,age);
     const fh=.065+random()*.05;matrix.makeScale(lit?.025+random()*.02:0,lit?fh:0,1);matrix.setPosition(x,y+h+.004+fh/2,z);flames.setMatrixAt(i,matrix);phases.push(phase+i*.11);ranks.push(cluster===0||cluster===3||y>0?-1:Math.max(0,(-z-810)*.12)+(random()-.5)*.7);
   }
+  geo.setAttribute('waxWear',new THREE.InstancedBufferAttribute(new Float32Array(wear),3));geo.computeBoundingSphere();geo.boundingSphere.radius+=.03;
   flameGeo.setAttribute('candleSeed',new THREE.InstancedBufferAttribute(new Float32Array(phases),1));flameGeo.setAttribute('candleRank',new THREE.InstancedBufferAttribute(new Float32Array(ranks),1));wax.computeBoundingSphere();flames.computeBoundingSphere();parent.add(wax,flames);
   // Small, floor-bound light pools. No camera-facing glow planes or point lights.
   const glowGeo=new THREE.PlaneGeometry(1,1),glowRanks=[];

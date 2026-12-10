@@ -14,7 +14,7 @@ export { CHAPEL_CANDLES, CHAPEL_PRACTICAL_LIGHTS } from './chapel-candles.js';
 export const CHAPEL = { z0:-800, width:44, length:72, columnHeight:480, altar:[-12,12,-865,-853], entry:[0,1.05,-800.12] };
 export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}) {
   const group=new THREE.Group();group.name='cappella-impossibile';group.visible=false;
-  const batches={stone:[],spire:[],floor:[],metal:[],cloth:[]},columns=[];
+  const batches={stone:[],spire:[],floor:[],metal:[],cloth:[],plinth:[]},columns=[];
   const loader=new THREE.TextureLoader(),jobs=[],surfaceStatus={loaded:0,expected:3,missing:[],errors:[]};
   const surfaceTexture=(name,fallback,srgb=true)=>{
     const url=CHAPEL_SURFACES[name];if(!url){surfaceStatus.missing.push(name);return fallback;}
@@ -53,11 +53,12 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
       const fade=1-(aged ? .62 : .86)*THREE.MathUtils.smoothstep(height,18,aged?140:96);
       const speck=aged ? .78+.22*grain(p.getX(i)*.8,height*.07,p.getZ(i)*.8) : 1;
       const damp=aged?(1-THREE.MathUtils.smoothstep(height,.5,4.2))*(.15+.16*grain(p.getX(i),0,p.getZ(i))):0;
-      c.push(shade*fade*speck*(1-damp),shade*fade*speck*(aged ? .95 : .98)*(1-damp*.6),shade*fade*speck*(aged ? .86 : .96)*(1-damp*.9));
+      const contact=g.userData.custodianContact&&g.attributes.normal.getY(i)>.7?1-.76*Math.exp(-((p.getX(i)/5.8)**2+((p.getZ(i)+861.5)/2.4)**2)*1.8):1;
+      c.push(shade*fade*speck*(1-damp)*contact,shade*fade*speck*(aged ? .95 : .98)*(1-damp*.6)*contact,shade*fade*speck*(aged ? .86 : .96)*(1-damp*.9)*contact);
       if(kind==='spire')c.push(1-THREE.MathUtils.smoothstep(height,96,190));
     }
     g.setAttribute('color',new THREE.Float32BufferAttribute(c,kind==='spire'?4:3));
-    if(g.attributes.uv&&(kind==='stone'||kind==='spire'||kind==='floor')){
+    if(g.attributes.uv&&(kind==='stone'||kind==='spire'||kind==='floor'||kind==='plinth')){
       const uv=g.attributes.uv,n=g.attributes.normal,repeatMetres=kind==='floor'?2.5:6;
       for(let i=0;i<uv.count;i++){
         const horizontal=Math.abs(n.getY(i))>.7;
@@ -114,6 +115,13 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   box('stone',0,10.0,-869,28,1.0,2,.61);
   for(const x of[-13.5,13.5])box('stone',x,18,-869,1.8,34,2.5,.70);
   box('stone',0,34.6,-869,29,1.6,3,.70);
+  // The new plinth stays entirely inside the original altar collision box.
+  // A subdivided top carries a baked contact shadow, merged into the stone batch.
+  for(const[y,w,h,d,shade]of[[9,15.4,.8,6.6,.68],[10.3,14.4,1.8,6,.58],[11.75,15,1.1,6.6,.73]]){
+    const g=weather(new THREE.BoxGeometry(w,h,d,lowQuality?4:8,1,4));
+    g.userData.custodianContact=y>11;add('plinth',g,0,y,-861.6,shade);
+  }
+  group.userData.custodianPlinth={bounds:[-7.7,7.7,-864.9,-858.3],bottom:8.6,top:12.3,contactBaked:true};
   // Heavy, static drapery: no cloth simulation and no per-frame vertices.
   const cloth=new THREE.PlaneGeometry(2.8,23,20,20),cp=cloth.attributes.position;
   for(let i=0;i<cp.count;i++){const x=cp.getX(i),y=cp.getY(i),fall=(11.5-y)/23;cp.setXYZ(i,x,y-Math.pow(fall,6)*(.35+.4*Math.sin(x*5+.6)),.27*Math.sin(x*5.1)+.08*Math.sin(x*10.4+fall));}
@@ -139,6 +147,9 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   }
   const surface=(source,color)=>new THREE.MeshLambertMaterial({map:source.map,color,vertexColors:true});
   const materials={stone:surface({map:agedStone},0xb3b6b9),floor:surface({map:agedFloor},0xd0c8b8),metal:surface(mats.rust,0x51433a),wax:new THREE.MeshLambertMaterial({color:0xc2b295,vertexColors:true}),cloth:new THREE.MeshLambertMaterial({color:0x582128,vertexColors:true,side:THREE.DoubleSide})};
+  materials.plinth=new THREE.MeshLambertMaterial({map:agedStone,color:0x9b9386,vertexColors:true,emissive:0x6a5237,emissiveMap:agedStone,emissiveIntensity:.55});
+  materials.plinth.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance *= vColor.rgb;');};
+  materials.plinth.customProgramCacheKey=()=> 'chapel-plinth-static-bounce-1';
   materials.spire=surface({map:agedStone},0xb3b6b9);materials.spire.transparent=true;materials.spire.depthWrite=false;
   for(const[k,pieces]of Object.entries(batches)){const geo=mergeGeometries(pieces);for(const g of pieces)g.dispose();geo.computeBoundingSphere();const mesh=new THREE.Mesh(geo,materials[k]);mesh.name='cappella-'+k;group.add(mesh);}
   let wearMesh=null;
@@ -192,9 +203,9 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   const roses=createChapelRoses({parent:group,stoneMaterial:materials.stone,low:lowQuality});
   const statue=createChapelStatue({parent:group,low:lowQuality});
   const reliefs=[
-    createSculptedRelief({parent:group,name:'sealed-hands',x:-9.3,y:3.7,z:-854.24,height:4.7,frameMaterial:materials.stone,low:lowQuality}),
-    createSculptedRelief({parent:group,name:'sculpted-wailing',x:-21.94,y:2,z:-813.7,height:3.2,rotation:Math.PI/2,frameMaterial:materials.stone,low:lowQuality}),
-    createSculptedRelief({parent:group,name:'sculpted-wailing',x:12.5,y:1.75,z:-834.79,height:2.4,frameMaterial:materials.stone,low:lowQuality}),
+    createSculptedRelief({parent:group,name:'sealed-hands',x:-9.3,y:3.7,z:-854.24,height:4.7,frameMaterial:materials.stone,integrated:true,low:lowQuality}),
+    createSculptedRelief({parent:group,name:'sculpted-wailing',x:-21.94,y:2,z:-813.7,height:3.2,rotation:Math.PI/2,frameMaterial:materials.stone,integrated:true,low:lowQuality}),
+    createSculptedRelief({parent:group,name:'sculpted-wailing',x:12.5,y:1.75,z:-834.79,height:2.4,frameMaterial:materials.stone,integrated:true,low:lowQuality}),
   ];
   const skyQuaternion=skyGroup.quaternion.clone().multiply(sky.quaternion).invert();
   const skyRotation=new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(skyQuaternion));
@@ -202,7 +213,7 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   let detailTrimmed=lowQuality;
   jobs.push(roses.ready,statue.ready,...reliefs.map(r=>r.ready));
   const ready=Promise.all(jobs).then(()=>{
-    if(surfaceStatus.errors.includes('stone'))materials.stone.map=materials.spire.map=mats.stone.map;
+    if(surfaceStatus.errors.includes('stone'))materials.stone.map=materials.spire.map=materials.plinth.map=materials.plinth.emissiveMap=mats.stone.map;
     if(surfaceStatus.errors.includes('floor'))materials.floor.map=mats.floorB.map;
     if(surfaceStatus.errors.includes('wear')&&wearMesh)wearMesh.visible=false;
   });

@@ -66,6 +66,12 @@ def statue(figure_source):
             if y<=b[0]:return a[column]+(b[column]-a[column])*(y-a[0])/(b[0]-a[0])
         return table[-1][column]
     scale=31.8/(1222-50)
+    def pose(point):
+        # A permanent downward head inclination, blended through the cowl.
+        # Applied identically to front and back before normals are authored.
+        x,y,z=point;t=max(0,min(1,(y-31)/3));angle=.28*t*t*(3-2*t)
+        yy=y-34
+        return(x,34+math.cos(angle)*yy-math.sin(angle)*z,math.sin(angle)*yy+math.cos(angle)*z)
     parts=[]
     for label,nx,ny in [('custode-volto',48,104),('custode-volto-low',24,52)]:
         p=[];uv=[];idx=[]
@@ -77,7 +83,7 @@ def statue(figure_source):
                 nose=.65*math.exp(-((sx-414)/22)**2-((sy-198)/30)**2)
                 hands=.85*math.exp(-((sx-402)/68)**2-((sy-485)/34)**2)+.70*math.exp(-((sx-438)/70)**2-((sy-557)/31)**2)
                 folds=(pixels[round(sx),round(sy)]/255-.4)*.26
-                p.append(((sx-416)*scale,8.58+v*31.8,(radius+nose+hands+folds)*edge))
+                p.append(pose(((sx-416)*scale,8.58+v*31.8,(radius+nose+hands+folds)*edge)))
                 uv.append((sx/832,1-sy/1248))
                 if j<ny and i<nx:
                     a=j*(nx+1)+i;b=a+nx+1;idx.extend([a,a+1,b,a+1,b+1,b])
@@ -91,12 +97,12 @@ def statue(figure_source):
         center=((left+right)*.5-416)*scale;radius=(right-left)*.5*scale;dep=interpolate(depth,sy,1)
         for i in range(sides+1):
             a=i/sides*math.pi;fold=1+.09*math.sin(a*9+v*.9)*math.sin(a)
-            p.append((center-math.cos(a)*radius,8.58+v*31.8,-math.sin(a)*dep*fold));uv.append((i/sides*3,v*6))
+            p.append(pose((center-math.cos(a)*radius,8.58+v*31.8,-math.sin(a)*dep*fold)));uv.append((i/sides*3,v*6))
             if j<rows and i<sides:
                 x=j*(sides+1)+i;y=x+sides+1;idx.extend([x,y,x+1,x+1,y,y+1])
     parts.append(('custode-cappuccio',p,normals(p,idx),uv,idx))
     write_glb(ROOT/'assets/models/chapel/custodian.glb',parts)
-    return {'highTriangles':sum(len(parts[i][4])//3 for i in [0,2]),'lowTriangles':sum(len(parts[i][4])//3 for i in [1,2]),'figureSourceSha256':hashlib.sha256(Path(figure_source).read_bytes()).hexdigest(),'technique':'full supplied figure on curved front relief with closed rear mantle; static 2.5D'}
+    return {'highTriangles':sum(len(parts[i][4])//3 for i in [0,2]),'lowTriangles':sum(len(parts[i][4])//3 for i in [1,2]),'figureSourceSha256':hashlib.sha256(Path(figure_source).read_bytes()).hexdigest(),'headInclinationRadians':.28,'technique':'full supplied figure on curved front relief with closed rear mantle; fixed downward head inclination; static 2.5D'}
 
 def relief(image,name):
     src=Image.open(image).convert('RGB');src.thumbnail((768,768));src.save(OUT/(name+'.webp'),quality=85,method=6)
