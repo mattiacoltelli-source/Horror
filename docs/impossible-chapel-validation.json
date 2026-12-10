@@ -176,5 +176,6 @@
       "shared stone texture"
     ],
     "measurementFile": "docs/chapel-columns-sky-measurements.json"
-  }
+  },
+  "latestRevision": "docs/chapel-aged-art-validation.json"
 }

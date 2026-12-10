@@ -1,0 +1,113 @@
+# Cappella: affreschi, superfici antiche e cielo del pianeta
+
+Solo versione generica: `?base=1&start=cappella`. Le versioni personalizzate
+mantengono sette ambienti e non costruiscono la cappella. Trama, personaggi,
+movimento, luci, qualità dinamica e conclusioni non cambiano.
+
+## Materiali e composizione
+
+Dagli ZIP forniti sono stati preparati otto WebP: pavimento a lastre consumate,
+pietra corrosa, maschera di fuliggine, affresco del santo, processione, affresco
+cosmico, rilievo dei volti e porta scolpita. Gli originali sono conservati nel
+loro contenuto; l'elaborazione offline cambia dimensioni/formato e converte la
+maschera in grigio. SHA256, provenienza, dimensioni e byte sono nel manifest.
+
+Gli affreschi laterali usano il bordo consumato già disponibile nel gioco.
+Il santo viene inquadrato tramite UV per limitare la porzione fotografica del
+pilastro; la processione rimane un dipinto, compreso l'altare raffigurato.
+Il rilievo dei volti ha una cornice bassa in pietra unita al batch esistente.
+La nuova immagine decora la porta umana già funzionante: nessun nuovo passaggio.
+La maschera bianca alimenta l'alfa di sporco **scuro**, con opacità 0,27, in sei
+zone irregolari riunite in una mesh statica. Non produce fulmini o luci bianche.
+
+Del secondo ZIP sono tenuti in riserva il fregio stretto e l'altra pietra, per
+non sovraccaricare la composizione. Lo stendardo JPEG contiene uno sfondo a
+scacchi incorporato: non è un'immagine con trasparenza e non viene pubblicato.
+
+## Cielo condiviso
+
+La cappella riusa il panorama, l'atlante 1024×512, la geometria dei pianeti,
+delle nebulose e delle stelle del pianeta esterno raggiunto dal tunnel.
+Nessun nuovo download o duplicato GPU dell'atlante celeste. I materiali hanno
+colori indipendenti: lo sfarfallio/blackout del pianeta non spegne la cappella.
+
+Una rotazione fissa porta i corpi celesti sopra i muri di 40 m. La sfera resta
+alla distanza già prevista per la cappella e i dettagli sono scalati insieme
+oltre la muratura. Il cielo trasla con la camera ma non ruota con lo sguardo;
+le pareti e le colonne mantengono l'occlusione. Quattro pianeti e sei nebulose
+in alta/media; tre nebulose in bassa, secondo la funzione originale del pianeta.
+Le colonne aperte e sfumate verso il cielo restano quelle della revisione #97.
+
+## Budget osservato
+
+Horror Visual Director, pose equivalenti, Chromium desktop/SwiftShader:
+
+| Metrica | Produzione precedente | Aggiornamento |
+| --- | ---: | ---: |
+| Triangoli residenti nella cappella | 11.048 | 11.462 |
+| Mesh della cappella | 15 | 22 |
+| Punti stellari | 3.500 | 3.500 |
+| Geometrie nel renderer completo | 71 | 76 |
+| Texture nel renderer completo | 148 | 157 |
+| Programmi shader nel renderer completo | 77 | 79 |
+| Draw call nelle 22 pose interne comuni | riferimento | +2 / +3 |
+| Draw call nel reparto prima e dopo la visita | 9 | 9 |
+
+Gli otto nuovi file occupano **938.584 byte**; la decodifica RGBA con mipmap
+è stimata in **18.251.776 byte** (17,41 MiB). È una stima del contenuto delle
+immagini, non una lettura della memoria GPU. Il contatore delle texture include
+anche la maschera dei bordi già presente, ora preparata per questi affreschi.
+
+Nessuna nuova simulazione o operazione nel tick: superfici, usura e dipinti sono
+statici. Una sola mesh per la fuliggine e una per i dettagli celesti. Le risorse
+vengono attese e preparate prima dell'ingresso. Un'immagine decorativa mancante
+si nasconde; una superficie mancante riprende la mappa originale. Non sono stati
+misurati FPS, temperatura o stabilità della memoria su Android fisico.
+
+## Verifica ripetibile
+
+```sh
+node --experimental-vm-modules tools/check_chapel.cjs
+node tools/check_chapel_browser.cjs
+node --experimental-vm-modules tools/check_cosmic_landscape.cjs
+node tools/visual-qa/chapel.cjs --out tools/visual-qa/output/chapel-review
+# Con un server locale della repository già attivo:
+HPM_BASE_URL=http://127.0.0.1:8242/ node tools/check_horror_perf_offline.cjs
+```
+
+Per rigenerare gli asset con Pillow già disponibile:
+
+```sh
+python3 tools/prepare_chapel_aged_art.py /percorso/1796508012739.zip '/percorso/zip H..zip'
+bash tools/bump.sh
+```
+
+Acquisizioni ignorate da Git in `tools/visual-qa/output/aged-before`,
+`aged-after-1`, `aged-final` e `aged-sky-final`. La verifica finale contiene 29
+pose e quattro contact sheet, osservate senza correzioni di luminosità.
+Si tratta di ispezione controllata con la vera camera e le vere luci, non di una
+partita completa o di una registrazione valutata in tempo reale.
+
+Restano limiti propri del 2,5D: profondità dei rilievi dipinta e prospettiva
+fotografica di alcuni originali. Nel totale dalla porta principale gli affreschi
+sono volutamente scuri; i dettagli si leggono avvicinando la torcia.
+
+I test coprono caricamento/fallback, condivisione delle risorse celesti senza
+modificare il pianeta, collisioni, sospensione e ripristino del reparto,
+checkpoint, pausa, touch/tastiera e la generica a 360 px in qualità bassa con
+movimento ridotto. Il controllo GPU presente **solo nel test** conferma che la
+parete nasconde il cielo: zero pixel modificati contro 3.648 nel controllo
+negativo che disabilita temporaneamente la profondità. Nessuna lettura GPU è
+stata aggiunta al gioco.
+
+I test di preparazione, menu, stato narrativo/finali nei profili e performance
+monitor passano. Il test del pianeta aveva una vecchia asserzione sull'intera
+cartella asset, precedente agli aggiornamenti approvati di Agnese e cappella:
+sono esclusi soltanto quei due percorsi; rimane il confronto originale su tutti
+gli altri asset, controlli, renderer, terreno e lava.
+
+Cache aggiornata: shell `6612bbf034`, asset `375038ea51`. I media di verifica
+restano fuori da Git e dagli elenchi PWA. PWA offline verificata dopo il precache completo di 239 asset: nove immagini
+decorative e tre superfici della cappella caricate senza rete, nessun errore.
+Esito offline e contatori completi:
+`chapel-aged-art-validation.json`.

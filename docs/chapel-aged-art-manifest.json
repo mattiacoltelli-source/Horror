@@ -1,0 +1,140 @@
+{
+  "sources": [
+    "1796508012739.zip",
+    "zip H..zip"
+  ],
+  "processing": "EXIF orientation, aspect-preserving downscale, WebP encoding; grayscale wear mask. No generated replacement artwork.",
+  "textures": {
+    "fresco-saint": {
+      "archive": "1796508012739.zip",
+      "source": "1796507845594.jpg",
+      "sha256": "240307c36c5aea1b920d1ddaf24ba0540b9a31bfe1be5c0a98507e955d336adf",
+      "originalSize": [
+        848,
+        1264
+      ],
+      "size": [
+        512,
+        763
+      ],
+      "url": "assets/tex/chapel/fresco-saint.webp",
+      "bytes": 115768,
+      "rgbaBytes": 1562624
+    },
+    "aged-stone": {
+      "archive": "1796508012739.zip",
+      "source": "1796507864410.jpg",
+      "sha256": "c65627488474915c46ad73caba622d1abb9f9c0e84f509fb5fa34ab0828fbba3",
+      "originalSize": [
+        1024,
+        1024
+      ],
+      "size": [
+        512,
+        512
+      ],
+      "url": "assets/tex/chapel/aged-stone.webp",
+      "bytes": 96110,
+      "rgbaBytes": 1048576
+    },
+    "wear-mask": {
+      "archive": "1796508012739.zip",
+      "source": "1796507898136.jpg",
+      "sha256": "6c106ef018295cc7a00a9df38933e8b4f67308ddae621bb859414178c68c04db",
+      "originalSize": [
+        720,
+        1456
+      ],
+      "size": [
+        253,
+        512
+      ],
+      "url": "assets/tex/chapel/wear-mask.webp",
+      "bytes": 30190,
+      "rgbaBytes": 518144
+    },
+    "aged-floor": {
+      "archive": "1796508012739.zip",
+      "source": "1796507915505.jpg",
+      "sha256": "b9ee23e7efd1755ba5e57cce7b0eb768315009d998571620fa9397078ad32617",
+      "originalSize": [
+        1024,
+        1024
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "url": "assets/tex/chapel/aged-floor.webp",
+      "bytes": 216694,
+      "rgbaBytes": 4194304
+    },
+    "fresco-procession": {
+      "archive": "1796508012739.zip",
+      "source": "1796508012739.jpg",
+      "sha256": "abb369dbe0738f47e225cfe635b00739b31aa0245965152935a4f1eb1ba16652",
+      "originalSize": [
+        1456,
+        720
+      ],
+      "size": [
+        1024,
+        506
+      ],
+      "url": "assets/tex/chapel/fresco-procession.webp",
+      "bytes": 195274,
+      "rgbaBytes": 2072576
+    },
+    "gothic-door": {
+      "archive": "zip H..zip",
+      "source": "1796664934821.jpg",
+      "sha256": "f1b9ca069e6a5ba71e053de39209e2b97221e28a53e761cd86db7f4c9857caaf",
+      "originalSize": [
+        848,
+        1264
+      ],
+      "size": [
+        512,
+        763
+      ],
+      "url": "assets/tex/chapel/gothic-door.webp",
+      "bytes": 96978,
+      "rgbaBytes": 1562624
+    },
+    "wailing-relief": {
+      "archive": "zip H..zip",
+      "source": "1796665094952.jpg",
+      "sha256": "938d88a266cba892795063376126940745bc0dfdc24676e99941cf78a2371547",
+      "originalSize": [
+        720,
+        1456
+      ],
+      "size": [
+        380,
+        768
+      ],
+      "url": "assets/tex/chapel/wailing-relief.webp",
+      "bytes": 74970,
+      "rgbaBytes": 1167360
+    },
+    "fresco-cosmic": {
+      "archive": "zip H..zip",
+      "source": "1796665118501.jpg",
+      "sha256": "8080915941b8a12a2bc2ee82021f90146ad23f70b074f0cfd3470ecfb6de85b2",
+      "originalSize": [
+        1264,
+        848
+      ],
+      "size": [
+        763,
+        512
+      ],
+      "url": "assets/tex/chapel/fresco-cosmic.webp",
+      "bytes": 112600,
+      "rgbaBytes": 1562624
+    }
+  },
+  "totalBytes": 938584,
+  "rgbaBytes": 13688832,
+  "estimatedRgbaBytesWithMipmaps": 18251776
+}

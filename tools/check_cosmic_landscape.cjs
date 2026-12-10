@@ -181,10 +181,10 @@ const root=path.resolve(__dirname,'..');
   const old=cp.execFileSync('git',['show',baseline+':js/world/cosmic-details.js'],{cwd:root,encoding:'utf8'});
   const current=fs.readFileSync(path.join(root,'js/world/cosmic-details.js'),'utf8');
   assert.equal(current.slice(0,current.indexOf('export function createCosmicSkyAccent')),old.slice(0,old.indexOf('export function createCosmicSkyAccent')),'deadwood and ground details are unchanged');
-  // Later approved images: tunnel mural and charred morgue atlas. The shared
-  // flame factory preserves the planet settings checked above.
+  // Later approved images: tunnel/morgue artwork, Agnese and the separate chapel.
+  // The planet's assets, controls, renderer and lava stay on their original guard.
   const normalizedSide=side.replace("  const surface = (v) => landscape.setSurfaceBrightness(v);\n  surface(.85); // Lava and campfire keep the former mean, independent of sky pulses.\n",'');
   assert.equal(normalizedSide,cp.execFileSync('git',['show','651c6bb:js/events/side-fold.js'],{cwd:root,encoding:'utf8'}),'only independent surface brightness hooks change in the event');
-  assert.equal(cp.execFileSync('git',['diff','3a11b3e','--','assets/','js/player/','js/render/','js/world/cosmic-lava.js'],{cwd:root,encoding:'utf8'}),'','shipped assets, controls, renderer and lava remain unchanged');
+  assert.equal(cp.execFileSync('git',['diff','3a11b3e','--','assets/','js/player/','js/render/','js/world/cosmic-lava.js',':!assets/models/agnese/suor-agnese.glb',':!assets/tex/chapel/'],{cwd:root,encoding:'utf8'}),'','planet assets, controls, renderer and lava remain unchanged');
   console.log(JSON.stringify({result:'PASS',triangles,draws,boulders:models.length,assets:requested,embeddedImages,sky:'one shared portal panorama plus existing fine stars and 2.5D planets/clouds',walkingLane:'flat and clear',rocks:'closed volumes, embedded bases, face-projected texture',lava:'fitted to terrain, outside walking strip, follows blackout',panorama:'2048x1024, shared texture object, fixed world orientation',preparation:'four uploads, one compilation',stateMachine:'unchanged'}));
 })().catch(e=>{console.error(e);process.exitCode=1;});

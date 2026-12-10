@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createChapelView, CHAPEL } from '../world/impossible-chapel.js';
 
 export const CHAPEL_DOOR={x:-1.68,y:1.04,z:-487.5};
-export function createImpossibleChapel(options){return createChapelVisit({...options,view:createChapelView({mats:options.mats,reduced:options.reduced,lowQuality:!!globalThis.__lowQ})});}
+export function createImpossibleChapel(options){return createChapelVisit({...options,view:createChapelView({mats:options.mats,reduced:options.reduced,planetSky:options.planetSky,lowQuality:!!globalThis.__lowQ})});}
 
 export function createChapelVisit({view,scene,camera,player,lights,audio,story,prepare,actBtn,fade,subtitle,stopVoices=()=>{},getCellar=()=>null}){
   const C={...view,state:'idle',near:false,occupied:false,requestStart:false,time:0},direction=new THREE.Vector3(),position=new THREE.Vector3(),baseFov=camera.fov;
