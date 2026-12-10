@@ -15,7 +15,7 @@ import { addExtras, pedestal, turnToward } from '../world/extra.js';
 import { unseenMover } from './ambient.js';
 import { addAtmosphere } from '../world/atmos.js';
 import { WARD } from './ward.js';
-import { P as PROF, whisperName } from '../personal.js';
+import { P as PROF, PKEY, whisperName } from '../personal.js';
 import { createFingerWriter } from '../world/fingerwrite.js';
 import { rgbPulse } from '../ui/rgbshift.js';
 import { createTorch } from './torch.js';
@@ -30,6 +30,7 @@ import { createReflectionSubstitute } from '../world/reflection-substitute.js';
 import { createScenePreparation } from '../render/scene.js';
 import { createCryptFissures } from '../world/crypt-fissures.js';
 import { addObjectContactShadow } from '../world/contact-shadows.js';
+import { createSculptedRelief } from '../world/sculpted-relief.js';
 
 export const CELLAR = { z0: -200, w: 8, l: 24, h: 4.4 };
 const MIRROR = new THREE.Vector3(-3.98, 1.45, -210);
@@ -40,6 +41,7 @@ export function createCellar({ scene, mats, player, camera, renderer, audio, lig
   C.group.visible = false; scene.add(C.group);
   const room = buildRoom(mats, { z0: CELLAR.z0, w: CELLAR.w, l: CELLAR.l, h: CELLAR.h, wall: 'brick', floor: 'floorA', ceil: 'stone', pillarEvery: 5, dark: 0.85, seed: 23, exit: { w: 2, h: 2.5 }, sideDoors: [{ side: 1, z: CELLAR.z0 - 15.5, w: 2.0, h: 3.1, reflectionPanel: 'chapel' }, FILM_DOOR] });
   C.group.add(room.group); decorCellar(C.group, CELLAR.z0); const chapel = createChapel({ group: C.group, mats, zc: CELLAR.z0 - 15.5, P: PROF }); C.bounds = [room.bounds[0], room.bounds[1], CELLAR.z0 - CELLAR.l + 1.4, CELLAR.z0 - 0.6];
+  const sealedRelief=C.sealedRelief=!PKEY?createSculptedRelief({parent:C.group,x:3.935,y:1.75,z:-204.8,height:2.1,rotation:-Math.PI/2,frameMaterial:mats.stone}):null;
   const chapelWall = room.sidePanels.chapel; chapelWall.name = 'muro-cripta-solo-specchio';
   const cryptFissures=C.cryptFissures=createCryptFissures({group:C.group,x:CELLAR.w/2,z:CELLAR.z0-15.5});
   chapelWall.visible = false; C.group.add(chapelWall);
@@ -336,6 +338,7 @@ export function createCellar({ scene, mats, player, camera, renderer, audio, lig
     if (C.exitStarted && P.z < CELLAR.z0 - CELLAR.l - 0.7 && C.state === 'play') { C.state = 'leaving'; story.cross('cellar', 'ward', (CELLAR.z0 - CELLAR.l) - WARD.z0); }
   };
   C.prepare = async () => {
+    await sealedRelief?.ready;
     if (space) {
       await space.preview.prepare();
       if (new URLSearchParams(location.search).get('spazio') !== '0') await space.preload();

@@ -1,0 +1,56 @@
+import * as THREE from 'three';
+
+// Hand-composed clusters, not rows. [x,z,count,base height]. Existing practical
+// lamps stay at clusters 0 and 3, which intentionally survive the extinguishing.
+export const CHAPEL_CANDLES=[[-4.8,-805,18],[4.2,-816,15],[-13.8,-850,24],[-3,-849.5,42],[-10.4,-810,14],[14.9,-811.1,12],[-14.8,-823.8,20],[10.4,-823,15],[-10.4,-837,18],[14.9,-835.5,17],[-14.9,-849.2,25],[10.6,-848.7,23],[-15.1,-864.2,20],[14.9,-863.5,16],[-6.3,-859,16,8.6],[7.2,-860,12,8.6],[0,-863,9,8.6],[-8,-850,17],[9,-851,14]];
+export const CHAPEL_PRACTICAL_LIGHTS=[CHAPEL_CANDLES[0],CHAPEL_CANDLES[3]].map(([x,z])=>[x,1.1,z]);
+
+export function createChapelCandles({parent,quality='high',reduced=false}){
+  const factor=quality==='low'?.65:quality==='mid'?.82:1,placements=[];let seed=5817;
+  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  for(let group=0;group<CHAPEL_CANDLES.length;group++){
+    const [cx,cz,n,base=0]=CHAPEL_CANDLES[group];
+    for(let i=0;i<Math.round(n*factor);i++){
+      const angle=random()*6.283,dist=Math.sqrt(random()),spread=group===3?1.65:.82;
+      placements.push([cx+Math.cos(angle)*dist*spread,base,cz+Math.sin(angle)*dist*(group===3?.9:.7),.11+Math.pow(random(),1.7)*.53,.65+random()*.9,random()*6.283,group,random()>.14,i/Math.round(n*factor)]);
+    }
+  }
+  // Keep every cluster represented when the existing adaptive controller asks
+  // to trim detail. Changing instance counts needs no shader compilation/upload.
+  placements.sort((a,b)=>a[8]-b[8]);
+  const geo=new THREE.LatheGeometry([[.055,0],[.04,.018],[.032,.85],[.030,1],[0,.965]].map(p=>new THREE.Vector2(...p)),quality==='low'?6:8),p=geo.attributes.position,colors=[];
+  for(let i=0;i<p.count;i++){
+    const y=p.getY(i),a=Math.atan2(p.getZ(i),p.getX(i));if(y>.8)p.setY(i,y+Math.sin(a*3+1.4)*.02+Math.sin(a*5)*.012);
+    const v=y>.98?.27:y<.03?.65:.92;colors.push(v,v*.91,v*.76);
+  }
+  geo.computeVertexNormals();geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  const wax=new THREE.InstancedMesh(geo,new THREE.MeshLambertMaterial({color:0xb8a385,vertexColors:true}),placements.length);wax.name='cappella-cera-rituale';
+  const time={value:0},extinction={value:-1},flameGeo=new THREE.PlaneGeometry(1,1),phases=[],ranks=[],matrix=new THREE.Matrix4(),rotation=new THREE.Quaternion(),position=new THREE.Vector3(),scale=new THREE.Vector3();
+  const flameMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,toneMapped:false,
+    uniforms:{uT:time,uE:extinction,uMinimum:{value:new THREE.Vector2(...(quality==='low'?[.0019,.0042]:quality==='mid'?[.0014,.0032]:[.0011,.0026]))}},
+    vertexShader:`attribute float candleSeed,candleRank;uniform float uT,uE;uniform vec2 uMinimum;varying vec2 vUv;varying float vLive,vSeed;
+      void main(){vUv=uv;vSeed=candleSeed;vLive=candleRank<0.||uE<0.?1.:1.-smoothstep(candleRank,candleRank+1.2,uE);
+        vec4 c=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);vec2 size=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));if(size.y>0.)size=max(size,abs(c.z)*uMinimum);
+        vec2 p=position.xy*size;float t=uT*(3.1+sin(candleSeed)*.35)+candleSeed;p.y*=.94+.045*sin(t*2.7)+.025*sin(t*5.13);p.x+=sin(t+uv.y*2.1)*size.x*.12*uv.y*uv.y;
+        gl_Position=projectionMatrix*(c+vec4(p,0.,0.));}`,
+    fragmentShader:`varying vec2 vUv;varying float vLive,vSeed;
+      void main(){float h=vUv.y,w=.40*pow(max(0.,1.-h),.72)*smoothstep(0.,.20,h)+.008,edge=abs(vUv.x-.5)/w;
+        float a=(1.-smoothstep(.48,1.,edge))*smoothstep(0.,.06,h)*(1.-smoothstep(.93,1.,h))*vLive;if(a<.018)discard;
+        float core=(1.-smoothstep(.10,.73,edge))*(1.-smoothstep(.35,.8,h));gl_FragColor=vec4(mix(vec3(.94,.24,.028),vec3(1.,.84,.49),core),a*(.80+.14*sin(vSeed)));
+        #include <colorspace_fragment>
+      }`});
+  const flames=new THREE.InstancedMesh(flameGeo,flameMat,placements.length);flames.name='cappella-fiammelle';
+  for(let i=0;i<placements.length;i++){
+    const [x,y,z,h,r,phase,cluster,lit]=placements[i];rotation.setFromAxisAngle(THREE.Object3D.DEFAULT_UP,phase);position.set(x,y,z);scale.set(r,h,r);matrix.compose(position,rotation,scale);wax.setMatrixAt(i,matrix);wax.setColorAt(i,new THREE.Color().setScalar(.65+random()*.35));
+    const fh=.065+random()*.05;matrix.makeScale(lit?.025+random()*.02:0,lit?fh:0,1);matrix.setPosition(x,y+h+.004+fh/2,z);flames.setMatrixAt(i,matrix);phases.push(phase+i*.11);ranks.push(cluster===0||cluster===3||y>0?-1:Math.max(0,(-z-810)*.12)+(random()-.5)*.7);
+  }
+  flameGeo.setAttribute('candleSeed',new THREE.InstancedBufferAttribute(new Float32Array(phases),1));flameGeo.setAttribute('candleRank',new THREE.InstancedBufferAttribute(new Float32Array(ranks),1));wax.computeBoundingSphere();flames.computeBoundingSphere();parent.add(wax,flames);
+  // Small, floor-bound light pools. No camera-facing glow planes or point lights.
+  const glowGeo=new THREE.PlaneGeometry(1,1),glowRanks=[];
+  const glowMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uE:extinction},vertexShader:`attribute float candleRank;uniform float uE;varying vec2 vUv;varying float vLive;void main(){vUv=uv;vLive=candleRank<0.||uE<0.?1.:1.-smoothstep(candleRank,candleRank+1.2,uE);gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,fragmentShader:`varying vec2 vUv;varying float vLive;void main(){float d=length((vUv-.5)*2.);if(d>1.)discard;gl_FragColor=vec4(vec3(.34,.10,.018),pow(1.-d,2.)*.23*vLive);}`});
+  const glows=new THREE.InstancedMesh(glowGeo,glowMat,CHAPEL_CANDLES.length);glows.name='cappella-bagliori-cera';rotation.setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2);
+  CHAPEL_CANDLES.forEach(([x,z,n,y=0],i)=>{matrix.compose(position.set(x,y+.008,z),rotation,scale.set(2.5+n*.03,2.5+n*.03,1));glows.setMatrixAt(i,matrix);glowRanks.push(i===0||i===3||y>0?-1:Math.max(0,(-z-810)*.12));});glowGeo.setAttribute('candleRank',new THREE.InstancedBufferAttribute(new Float32Array(glowRanks),1));glows.computeBoundingSphere();parent.add(glows);
+  let age=0,started=-1;
+  return{count:placements.length,wax,flames,glows,trim(){if(quality!=='low')wax.count=flames.count=Math.max(200,Math.round(placements.length*.65));},reset(){age=0;started=-1;extinction.value=-1;time.value=0;},extinguish(){if(started<0)started=age;},
+    update(dt){if(!(dt>0)||!parent.visible)return;age+=dt;time.value=reduced?0:age;extinction.value=started<0?-1:age-started;},get extinguishing(){return started>=0;}};
+}

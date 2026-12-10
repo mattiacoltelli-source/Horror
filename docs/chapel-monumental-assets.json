@@ -1,0 +1,80 @@
+{
+  "statue": {
+    "highTriangles": 14528,
+    "lowTriangles": 9344,
+    "faceSourceSha256": "769864995f55bf80bc054d034bddb74bdc2e86cf1b054efa8dc1fc490160d19d"
+  },
+  "statueSources": [
+    "authored solid geometry",
+    "user supplied Gemini portrait"
+  ],
+  "reliefs": {
+    "sealed-hands": {
+      "aspect": 0.6666666666666666,
+      "sourceSha256": "fcfae3021eddbe63554ec3e4ba19fae4dff896b5b1bdaf2a99e39b03375f03e9",
+      "depth": "approximate luminance, max 0.058 image-height units"
+    },
+    "sculpted-wailing": {
+      "aspect": 0.4947916666666667,
+      "sourceSha256": "20e95b6764299574619d83a9a78438229208ca185ea6e3483640cc59b0239165",
+      "depth": "approximate luminance, max 0.058 image-height units"
+    }
+  },
+  "files": [
+    {
+      "path": "assets/models/chapel/custodian.glb",
+      "bytes": 479940,
+      "sha256": "fcb6185bb57b1327185103cd04a90384bdc16555afe1e44195b5869c6d68ba80"
+    },
+    {
+      "path": "assets/models/chapel/sculpted-wailing.glb",
+      "bytes": 113244,
+      "sha256": "8ccf3910259976a80d7bacfa1e0ac131130e739afca7217d90785812caadfa95"
+    },
+    {
+      "path": "assets/models/chapel/sealed-hands.glb",
+      "bytes": 113240,
+      "sha256": "64cae5a37c4a7af2f64f580614b397b27c76ff3f2dd880f3a29b8f8c579f9c66"
+    },
+    {
+      "path": "assets/tex/chapel/custodian-face.webp",
+      "bytes": 77080,
+      "sha256": "21df6e6c40a6065494554c10140310ccf34d7956ad9c603f99e0d69dc0d5dc3b"
+    },
+    {
+      "path": "assets/tex/chapel/rose-atlas.webp",
+      "bytes": 149976,
+      "sha256": "cf7a382c75739576e3d7e576e8596fde2ee3c21fc7741302de1b80c0cd0e5353"
+    },
+    {
+      "path": "assets/tex/chapel/sculpted-wailing-ao.webp",
+      "bytes": 8468,
+      "sha256": "793da151bb6639fb616d4ad79a28a6c4504b33639fc1ce6ec0262e6ac231ebde"
+    },
+    {
+      "path": "assets/tex/chapel/sculpted-wailing-normal.webp",
+      "bytes": 35572,
+      "sha256": "300bc07d74022423150e361c78b083938f8262aea4a20779b3ad928722e7a8e5"
+    },
+    {
+      "path": "assets/tex/chapel/sculpted-wailing.webp",
+      "bytes": 71274,
+      "sha256": "a9097a1c952658c641d345b53051466d2986b41ac06bc77e99e4556b3bedea2e"
+    },
+    {
+      "path": "assets/tex/chapel/sealed-hands-ao.webp",
+      "bytes": 8098,
+      "sha256": "d55c0df636950171642fa096a65c42930b0a6b77227d30ecef9d8b69b5cb8c48"
+    },
+    {
+      "path": "assets/tex/chapel/sealed-hands-normal.webp",
+      "bytes": 34462,
+      "sha256": "d05b0ca50b4166267706bdd892f2f5418be26354e6502e281afbc050419aac25"
+    },
+    {
+      "path": "assets/tex/chapel/sealed-hands.webp",
+      "bytes": 108346,
+      "sha256": "055521673636d20025bb88e7bed14fc8270ecaa09a0273a03d267947474b839e"
+    }
+  ]
+}

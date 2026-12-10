@@ -4,16 +4,17 @@ import { sharedSpaceSky, spaceSkyMaterial } from './shared-space-sky.js';
 import { createCosmicStars } from './cosmic-stars.js';
 import { CHAPEL_ART, CHAPEL_SURFACES } from './chapel-art.js';
 import { weatherMuralEdges } from './painted-mural.js';
+import { createChapelCandles } from './chapel-candles.js';
+import { chapelWindowWall, createChapelRoses } from './chapel-roses.js';
+import { createChapelWater } from './chapel-water.js';
+import { createChapelStatue } from './chapel-statue.js';
+import { createSculptedRelief } from './sculpted-relief.js';
+export { CHAPEL_CANDLES, CHAPEL_PRACTICAL_LIGHTS } from './chapel-candles.js';
 
 export const CHAPEL = { z0:-800, width:44, length:72, columnHeight:480, altar:[-12,12,-865,-853], entry:[0,1.05,-800.12] };
-// Two of the existing candle groups anchor the fixed light pool. The altar
-// group stays beside the centre aisle, in front of the solid altar platform.
-export const CHAPEL_CANDLES=[[-4.8,-805,9],[4.2,-816,5],[-13.8,-850,6],[-3,-849.5,5]];
-export const CHAPEL_PRACTICAL_LIGHTS=[CHAPEL_CANDLES[0],CHAPEL_CANDLES[3]].map(([x,z])=>[x,1.1,z]);
-
 export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}) {
   const group=new THREE.Group();group.name='cappella-impossibile';group.visible=false;
-  const batches={stone:[],spire:[],floor:[],metal:[],wax:[],cloth:[]},columns=[];
+  const batches={stone:[],spire:[],floor:[],metal:[],cloth:[]},columns=[];
   const loader=new THREE.TextureLoader(),jobs=[],surfaceStatus={loaded:0,expected:3,missing:[],errors:[]};
   const surfaceTexture=(name,fallback,srgb=true)=>{
     const url=CHAPEL_SURFACES[name];if(!url){surfaceStatus.missing.push(name);return fallback;}
@@ -25,7 +26,7 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   const agedStone=surfaceTexture('stone',mats.stone.map),agedFloor=surfaceTexture('floor',mats.floorB.map),wearTexture=surfaceTexture('wear',null,false);
   group.userData.columns={height:CHAPEL.columnHeight,opaqueTop:74,fadeStart:96,fadeEnd:190,openEnded:true,staticWeathering:true};
   const artLayout=[
-    ['relief',26,26*720/1456,0,23,-867.7,0,false],
+    ['relief',26,26*720/1456,0,23,-871.85,0,false],
     ['altar',13.7,13.7*720/1456,0,3.7,-854.43,0,false],
     ['sigil',16,16,0,.012,-839,0,true],
     ['procession',11.7,11.7*720/1456,-21.96,4.2,-829.5,Math.PI/2,false,true],
@@ -94,7 +95,7 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
     const x=-19.25+ix*5.5,z=-802.25-iz*4.5;
     box('floor',x,-.045,z,5.488,.09,4.488,.63+random()*.15);
   }
-  box('stone',-22.6,20,-836,1.2,40,72,.45);box('stone',22.6,20,-836,1.2,40,72,.45);
+  add('stone',chapelWindowWall(-1),-23.2,0,-836,.45);add('stone',chapelWindowWall(1),23.2,0,-836,.45);
   box('stone',0,24,-872.6,45,48,1.2,.40);
   // A normal hospital doorway in a monumental entrance wall is the scale anchor.
   box('stone',-11.78,20,-799.4,22.44,40,1.2,.52);box('stone',11.78,20,-799.4,22.44,40,1.2,.52);
@@ -122,15 +123,6 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   box('metal',0,1.04,-800.04,1.04,2.08,.12,.55);
   for(const x of[-.58,.58])box('metal',x,1.08,-800.14,.11,2.2,.13,.8);
   box('metal',0,2.2,-800.14,1.27,.1,.13,.8);
-  // Human-sized candles reinforce scale; all wax and stands are merged.
-  const flames=[];
-  for(const [cx,cz,n]of CHAPEL_CANDLES){
-    for(let i=0;i<n;i++){
-      const x=cx+(random()-.5)*1.3,z=cz+(random()-.5)*1.1,h=.13+random()*.27,stand=i%3===0?.55+random()*.55:0;
-      if(stand){add('metal',new THREE.CylinderGeometry(.015,.021,stand,6),x,stand/2,z,.65);add('metal',new THREE.CylinderGeometry(.16,.18,.045,8),x,.022,z,.55);}
-      add('wax',new THREE.CylinderGeometry(.036,.043,h,7),x,stand+h/2,z,.75+random()*.2);flames.push([x,stand+h+.055,z]);
-    }
-  }
   // A few uneven chips, beyond the centre of the walking path.
   for(let i=0;i<26;i++){const x=(i%2?1:-1)*(15+random()*5.6),z=-804-random()*64;const g=new THREE.IcosahedronGeometry(.2+random()*.38,0);g.scale(1,.24,1.2);add('stone',g,x,.025,z,.42+random()*.2,random()*6.28);}
   // Shallow stone reveals anchor the authored reliefs to the architecture.
@@ -160,12 +152,6 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
     const geo=mergeGeometries(pieces);for(const g of pieces)g.dispose();geo.computeBoundingSphere();
     wearMesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({alphaMap:wearTexture,color:0x100b06,vertexColors:true,transparent:true,opacity:.27,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));wearMesh.name='cappella-fuliggine';group.add(wearMesh);
   }
-  const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
-  const ctx=canvas.getContext('2d'),gradient=ctx.createRadialGradient(32,34,0,32,34,29);
-  gradient.addColorStop(0,'rgba(255,244,206,1)');gradient.addColorStop(.12,'rgba(255,207,128,.95)');gradient.addColorStop(.38,'rgba(255,116,29,.33)');gradient.addColorStop(1,'rgba(255,70,10,0)');ctx.fillStyle=gradient;ctx.fillRect(0,0,64,64);
-  const flameMat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas),color:0xffe6bc,transparent:true,depthWrite:false,side:THREE.DoubleSide,toneMapped:false});
-  const flameMesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(.12,.22),flameMat,flames.length),matrix=new THREE.Matrix4(),q=new THREE.Quaternion(),scale=new THREE.Vector3(),pos=new THREE.Vector3();
-  for(let i=0;i<flames.length;i++){pos.fromArray(flames[i]);matrix.compose(pos,q,scale.set(1,1,1));flameMesh.setMatrixAt(i,matrix);}flameMesh.instanceMatrix.needsUpdate=true;flameMesh.name='cappella-fiammelle';group.add(flameMesh);
   const skyGroup=new THREE.Group();skyGroup.name='cappella-cielo';group.add(skyGroup);
   // Lift the shared constellation into the opening above the forty-metre walls.
   // A fixed orientation only: the sky never follows the player's look rotation.
@@ -201,16 +187,32 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
     if(painted)weatherMuralEdges(mesh);
   };
   for(const placement of artLayout)panel(...placement);
+  const quality=lowQuality?'low':globalThis.__quality==='mid'?'mid':'high';
+  const candles=createChapelCandles({parent:group,quality,reduced});
+  const roses=createChapelRoses({parent:group,stoneMaterial:materials.stone,low:lowQuality});
+  const statue=createChapelStatue({parent:group,low:lowQuality});
+  const reliefs=[
+    createSculptedRelief({parent:group,name:'sealed-hands',x:-9.3,y:3.7,z:-854.24,height:4.7,frameMaterial:materials.stone,low:lowQuality}),
+    createSculptedRelief({parent:group,name:'sculpted-wailing',x:-21.94,y:2,z:-813.7,height:3.2,rotation:Math.PI/2,frameMaterial:materials.stone,low:lowQuality}),
+    createSculptedRelief({parent:group,name:'sculpted-wailing',x:12.5,y:1.75,z:-834.79,height:2.4,frameMaterial:materials.stone,low:lowQuality}),
+  ];
+  const skyQuaternion=skyGroup.quaternion.clone().multiply(sky.quaternion).invert();
+  const skyRotation=new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(skyQuaternion));
+  const water=createChapelWater({parent:group,texture:panorama.target.texture,skyRotation,low:lowQuality,reduced});
+  let detailTrimmed=lowQuality;
+  jobs.push(roses.ready,statue.ready,...reliefs.map(r=>r.ready));
   const ready=Promise.all(jobs).then(()=>{
     if(surfaceStatus.errors.includes('stone'))materials.stone.map=materials.spire.map=mats.stone.map;
     if(surfaceStatus.errors.includes('floor'))materials.floor.map=mats.floorB.map;
     if(surfaceStatus.errors.includes('wear')&&wearMesh)wearMesh.visible=false;
   });
-  const result={group,ready,artStatus,surfaceStatus,columns,bounds:[-21.6,21.6,-871.6,-801],altar:CHAPEL.altar,prepared:false,
+  const result={group,ready,artStatus,surfaceStatus,columns,bounds:[-21.6,21.6,-871.6,-801],altar:CHAPEL.altar,prepared:false,monument:{statue,roses,candles,water,reliefs},
+    resetArt(){candles.reset();water.reset();},
     update(dt,time,camera){
       if(!group.visible)return;skyGroup.position.copy(camera.position);
-      // Billboard only candle flames; the sky keeps its world orientation.
-      for(let i=0;i<flames.length;i++){pos.fromArray(flames[i]);const pulse=reduced?1:1+.09*Math.sin(time*(3.3+i*.071)+i*2.7);q.copy(camera.quaternion);matrix.compose(pos,q,scale.set(1,pulse,1));flameMesh.setMatrixAt(i,matrix);}flameMesh.instanceMatrix.needsUpdate=true;
+      if(globalThis.__lowQ&&!detailTrimmed){candles.trim();water.trim();detailTrimmed=true;}
+      candles.update(dt);water.update(dt);
+      if(camera.position.z<-838)candles.extinguish();
     },
     move:null,
   };

@@ -206,3 +206,14 @@ Controlla anche la sospensione/ripresa dello stato del reparto. Non sostituisce
 il tour completo né una prova FPS Android. I quattro artwork originali Gemini
 sono caricati come texture locali ottimizzate, con cornici statiche in rilievo.
 Vedere `docs/impossible-chapel-prototype.md`.
+
+Revisione monumentale: [architettura, asset, qualità e limiti](../../docs/chapel-monumental.md).
+Per confrontare il costo del rendering con tre pose fisse:
+
+```sh
+node tools/visual-qa/chapel-benchmark.cjs --root /path/to/checkout --quality low --out /tmp/chapel.json
+node tools/check_chapel_monumental_browser.cjs
+```
+
+Il benchmark misura Chromium desktop: non rappresenta FPS Android. La prova del
+capitolo acquisisce anche il bassorilievo della cantina e lo spegnimento a fasi.

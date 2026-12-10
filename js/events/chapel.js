@@ -32,7 +32,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
     lights.setLamps(CHAPEL_PRACTICAL_LIGHTS,10,0xffa45d);lights.override=null;lights.mapPoint=null;
     player.pos.set(.1,1.62,-802.8);player.yaw=0;player.pitch=.10;player.box=C.bounds;player.speedNow=0;
     player.constrainMove=(x,z)=>C.move(x,z,player.pos);camera.fov=68;camera.far=240;camera.updateProjectionMatrix();
-    C.time=0;rumbleDone=false;
+    C.time=0;rumbleDone=false;C.resetArt?.();
   };
   const restore=()=>{
     C.group.visible=false;
