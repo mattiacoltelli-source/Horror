@@ -1,5 +1,9 @@
 # Cappella Impossibile: revisione monumentale
 
+Aggiornamento successivo: [sei rifiniture di statua, luce, rilievi, acqua, vetri e cera](chapel-six-refinements.md).
+Le misure sotto documentano la prima pubblicazione monumentale; la nuova
+validazione è separata per mantenere confrontabili i risultati storici.
+
 Solo versione generica: `?base=1&start=cappella`. Anche il nuovo bassorilievo
 della cantina è riservato alla generica. Le personalizzate conservano gli
 ambienti precedenti, le foto, i dialoghi e i finali. La cappella resta un annesso

@@ -4,7 +4,7 @@ import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
 // Full supplied figure on a curved relief with a closed rear mantle, built
 // offline. No skeleton, animation mixer, transparency or runtime sculpting.
 export function createChapelStatue({parent,low=false}){
-  const group=new THREE.Group();group.name='custode-colossale';group.position.set(0,0,-867.5);parent.add(group);
+  const group=new THREE.Group();group.name='custode-colossale';group.position.set(0,3.72,-861.5);parent.add(group);
   let front=null;
   const status={loaded:false,error:false,animated:false};
   const size=64,bytes=new Uint8Array(size*size*4);
@@ -20,7 +20,7 @@ export function createChapelStatue({parent,low=false}){
   const material=new Material(low?{map:stone,color:0x3c403b,vertexColors:true}:{map:stone,color:0x76776e,vertexColors:true,...(physical?{roughness:1}:{}),bumpMap:stone,bumpScale:.012,emissive:0x373a35,emissiveMap:stone,emissiveIntensity:.48});
   if(!low)material.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance *= vColor.rgb;');};
   material.customProgramCacheKey=()=> 'chapel-sculpture-baked-fill-1';
-  const faceMaterial=material.clone();faceMaterial.color.setHex(low?0x838981:0xaaaaa4);if(!low){faceMaterial.emissive.setHex(0x777977);faceMaterial.emissiveIntensity=.38;faceMaterial.bumpScale=.008;}
+  const faceMaterial=material.clone();faceMaterial.color.setHex(low?0x8c918f:0xaaaeb0);if(!low){faceMaterial.emissive.setHex(0x777977);faceMaterial.emissiveIntensity=.5;faceMaterial.bumpScale=.008;faceMaterial.onBeforeCompile=material.onBeforeCompile;}
   const ready=Promise.all([new GLTFLoader().loadAsync('assets/models/chapel/custodian.glb'),new THREE.TextureLoader().loadAsync('assets/tex/chapel/custodian-face.webp')]).then(([gltf,map])=>{
     map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=low?1:2;faceMaterial.map=map;if(!low)faceMaterial.emissiveMap=map;
     const unused=gltf.scene.getObjectByName(low?'custode-volto':'custode-volto-low');unused.parent.remove(unused);unused.geometry.dispose();
@@ -30,8 +30,11 @@ export function createChapelStatue({parent,low=false}){
       const p=o.geometry.attributes.position,n=o.geometry.attributes.normal,colors=new Float32Array(p.count*3);
       for(let i=0;i<p.count;i++){
         const key=Math.max(0,n.getX(i)*-.58+n.getY(i)*.35+n.getZ(i)*.74),a=Math.atan2(p.getX(i),p.getZ(i));
-        const crease=o===front?1:.80+.20*Math.sin(a*9+p.getY(i)*.021),v=(.12+.88*key)*crease;
-        colors[i*3]=v*.94;colors[i*3+1]=v;colors[i*3+2]=v*.97;
+        const x=p.getX(i),y=p.getY(i),z=p.getZ(i),crease=o===front?1:.80+.20*Math.sin(a*9+y*.021),v=(.12+.88*key)*crease;
+        // Local, static sky/candle accents. No extra light, shadow or tick.
+        const face=z>0?Math.exp(-(((x+.7)/3.2)**2+((y-35.9)/3.4)**2)):0;
+        const hands=z>0?Math.exp(-(((x+.3)/2.5)**2+((y-27.7)/2.3)**2)):0;
+        colors[i*3]=v*.94+face*.20+hands*.13;colors[i*3+1]=v+face*.29+hands*.07;colors[i*3+2]=v*.97+face*.39+hands*.025;
       }
       o.geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
     }});

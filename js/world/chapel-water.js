@@ -16,19 +16,34 @@ export function createChapelWater({parent,texture,skyRotation,low=false,reduced=
     for(let i=0;i<p.count;i++)uv.setXY(i,p.getX(i)/(w*2)+.5,p.getY(i)/(h*2)+.5);
     geometry.rotateX(-Math.PI/2);
     const nearest=columns.slice().sort((a,b)=>Math.hypot(a[0]-x,a[1]-z)-Math.hypot(b[0]-x,b[1]-z)).slice(0,4).map(([cx,cz])=>new THREE.Vector3(cx,cz,1.12));
-    const material=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uColumnCount:{value:low?2:4},uT:time,uSeed:{value:index},uSky:{value:texture},uSkyInv:{value:skyRotation},uColumns:{value:nearest},uGhost:{value:index===2?1:0}},
+    const material=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uColumnCount:{value:low?2:4},uFootSteps:{value:low?1:2},uBaseReflection:{value:1},uT:time,uSeed:{value:index},uSky:{value:texture},uSkyInv:{value:skyRotation},uColumns:{value:nearest},uGhost:{value:index===2?1:0}},
       vertexShader:`varying vec3 vWorld;varying vec2 vUv;void main(){vUv=uv;vec4 p=modelMatrix*vec4(position,1.);vWorld=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
-      fragmentShader:`precision highp float;varying vec3 vWorld;varying vec2 vUv;uniform float uT,uGhost,uSeed;uniform int uColumnCount;uniform sampler2D uSky;uniform mat3 uSkyInv;uniform vec3 uColumns[4];
+      fragmentShader:`precision highp float;varying vec3 vWorld;varying vec2 vUv;uniform float uT,uGhost,uSeed,uBaseReflection;uniform int uColumnCount,uFootSteps;uniform sampler2D uSky;uniform mat3 uSkyInv;uniform vec3 uColumns[4];
         float noise(vec2 p){return fract(sin(dot(floor(p),vec2(127.1,311.7)))*43758.5453);}
+        float baseHit(vec3 origin,vec3 ray,vec3 center,vec3 halfSize){
+          vec3 inv=(step(vec3(0.),ray)*2.-1.)/max(abs(ray),vec3(.00001));
+          vec3 a=(center-halfSize-origin)*inv,b=(center+halfSize-origin)*inv,lo=min(a,b),hi=max(a,b);
+          float near=max(max(lo.x,lo.y),lo.z),far=min(min(hi.x,hi.y),hi.z);
+          return far>max(near,.03)?max(near,.03):1000.;
+        }
         void main(){
-          vec2 ripple=vec2(sin(vWorld.x*3.1+vWorld.z*.8+uT*.71),cos(vWorld.z*2.7-vWorld.x*.5+uT*.43))*.003;
+          vec2 ripple=vec2(sin(vWorld.x*3.1+vWorld.z*.8+uT*.71),cos(vWorld.z*2.7-vWorld.x*.5+uT*.43))*.004;
+          ripple+=vec2(cos(vWorld.z*.69+vWorld.x*1.3-uT*.27),sin(vWorld.x*.83-vWorld.z*.59+uT*.31))*.003;
           vec3 n=normalize(vec3(ripple.x,1.,ripple.y)),eye=normalize(vWorld-cameraPosition),ray=reflect(eye,n),s=normalize(uSkyInv*ray);
           vec2 uv=vec2(atan(s.z,-s.x)/6.2831853,1.-acos(clamp(s.y,-1.,1.))/3.14159265);uv.x=fract(uv.x);
-          vec3 reflected=texture2D(uSky,uv).rgb*.25;float nearest=1000.;
+          vec3 reflected=texture2D(uSky,uv).rgb;
+          ${low?'':'reflected=mix(reflected,texture2D(uSky,uv+vec2(.0013,-.0011)).rgb,.38);'}
+          reflected*=.23;float nearest=1000.;
           for(int i=0;i<4;i++){
             if(i>=uColumnCount)break;
             vec3 c=uColumns[i];vec2 o=vWorld.xz-c.xy,d=ray.xz;float a=dot(d,d),b=dot(o,d),disc=b*b-a*(dot(o,o)-c.z*c.z);
             if(a>.00001&&disc>0.){float t=(-b-sqrt(disc))/a,y=vWorld.y+ray.y*t;if(t>.03&&t<nearest&&y>0.&&y<190.){nearest=t;float side=.45+.55*abs((o.x+d.x*t)/c.z);reflected=mix(vec3(.006,.007,.008)*side,reflected,smoothstep(74.,190.,y));}}
+            float approach=max(.03,(-b-2.23*sqrt(a))/max(a,.00001));
+            if(uBaseReflection>.5&&vWorld.y+ray.y*approach<1.46){
+              float foot=baseHit(vWorld,ray,vec3(c.x,.55,c.y),vec3(1.575,.55,1.575));
+              if(uFootSteps>1)foot=min(foot,baseHit(vWorld,ray,vec3(c.x,1.275,c.y),vec3(1.35,.175,1.35)));
+              if(foot<nearest){nearest=foot;vec3 q=vWorld+ray*foot;reflected=vec3(.007,.008,.009)*(1.+.13*sin(q.y*32.+q.x));}
+            }
           }
           vec3 l0=vec3(-4.8,1.1,-805.),l1=vec3(-3.,1.1,-849.5);
           float light=pow(max(0.,dot(ray,normalize(l0-vWorld))),220.)+pow(max(0.,dot(ray,normalize(l1-vWorld))),220.);
@@ -39,14 +54,15 @@ export function createChapelWater({parent,texture,skyRotation,low=false,reduced=
             float body=(1.-smoothstep(.48,.78,abs(p.x)))*(1.-smoothstep(.55,1.,abs(p.y)));float head=1.-smoothstep(.19,.28,length((p-vec2(0.,1.05))*vec2(1.,.55)));if(t>0.)reflected*=1.-max(body,head)*.94;
           }
           float fresnel=.14+.72*pow(1.-max(0.,dot(-eye,n)),4.);
-          float dirt=noise(vWorld.xz*35.)*.08;vec3 color=mix(vec3(.006,.007,.007),reflected,clamp(fresnel+dirt,0.,.9));
+          float sediment=.5+.5*sin(vWorld.x*.83+sin(vWorld.z*.67))*cos(vWorld.z*.73-vWorld.x*.31);
+          float dirt=noise(vWorld.xz*35.)*.06;vec3 color=mix(vec3(.008,.008,.006),reflected,clamp(fresnel+dirt-sediment*.10,0.,.9));
           vec2 shoreUv=(vUv-.5)*2.;float a=atan(shoreUv.y,shoreUv.x),border=1.+.09*sin(a*3.+uSeed)+.055*cos(a*7.-uSeed*2.);
           float shore=smoothstep(0.,.14,1.-length(shoreUv)/border);if(shore<.005)discard;
-          gl_FragColor=vec4(color,shore*(.30+fresnel*.65));
+          gl_FragColor=vec4(color,shore*(.30+fresnel*.65)*(.82+.18*sediment));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`});
-    const mesh=new THREE.Mesh(geometry,material);mesh.name='cappella-acqua-'+index;mesh.position.set(x,.016,z);mesh.userData.reflection={method:'shared panorama + bounded analytic columns',columns:low?2:4,impossiblePresence:index===2};parent.add(mesh);meshes.push(mesh);
+    const mesh=new THREE.Mesh(geometry,material);mesh.name='cappella-acqua-'+index;mesh.position.set(x,.016,z);mesh.userData.reflection={method:'shared panorama + bounded analytic columns and stepped bases',columns:low?2:4,baseSteps:low?1:2,impossiblePresence:index===2};parent.add(mesh);meshes.push(mesh);
   }
-  return{meshes,trim(){for(const mesh of meshes){mesh.material.uniforms.uColumnCount.value=2;mesh.userData.reflection.columns=2;}},reset(){age=0;time.value=0;},update(dt){if(!(dt>0)||!parent.visible)return;age+=dt;time.value=reduced?0:age;},get time(){return time.value;}};
+  return{meshes,trim(){for(const mesh of meshes){mesh.material.uniforms.uColumnCount.value=2;mesh.material.uniforms.uFootSteps.value=1;mesh.userData.reflection.columns=2;mesh.userData.reflection.baseSteps=1;}},reset(){age=0;time.value=0;},update(dt){if(!(dt>0)||!parent.visible)return;age+=dt;time.value=reduced?0:age;},get time(){return time.value;}};
 }

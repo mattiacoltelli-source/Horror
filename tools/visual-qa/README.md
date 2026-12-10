@@ -221,3 +221,9 @@ La [revisione artistica curata](reviews/chapel-monumental.json) è legata al com
 e agli hash delle immagini osservate: non può assegnare voti alle acquisizioni
 future senza una nuova osservazione. Report, video e confronti generati restano
 fuori da Git, dal sito pubblico e dalla cache PWA.
+
+Per la rifinitura successiva della cappella vedere le
+[sei modifiche e relative verifiche](../../docs/chapel-six-refinements.md) e la
+[revisione visiva con hash delle nuove immagini](reviews/chapel-six-refinements.json).
+Le versioni delle recensioni rimangono separate: non riutilizzare i voti di una
+recensione precedente per immagini generate da un altro commit.
