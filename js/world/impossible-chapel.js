@@ -121,7 +121,7 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   const door=new THREE.Group();door.name='porta-umana-cappella';group.add(door);
   box('metal',0,1.04,-800.04,1.04,2.08,.12,.55);
   for(const x of[-.58,.58])box('metal',x,1.08,-800.14,.11,2.2,.13,.8);
-  box('metal',0,2.2,-800.14,1.27,.1,.13,.8);box('metal',.34,1.04,-800.17,.08,.2,.08,.9);
+  box('metal',0,2.2,-800.14,1.27,.1,.13,.8);
   // Human-sized candles reinforce scale; all wax and stands are merged.
   const flames=[];
   for(const [cx,cz,n]of CHAPEL_CANDLES){
