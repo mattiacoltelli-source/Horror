@@ -7,11 +7,11 @@ non cambiano.
 
 ## Materiali e composizione
 
-Dagli ZIP forniti sono stati preparati otto WebP: pavimento a lastre consumate,
-pietra corrosa, maschera di fuliggine, affresco del santo, processione, affresco
-cosmico, rilievo dei volti e porta scolpita. Gli originali sono conservati nel
-loro contenuto; l'elaborazione offline cambia dimensioni/formato e converte la
-maschera in grigio. SHA256, provenienza, dimensioni e byte sono nel manifest.
+Dagli ZIP forniti sono stati preparati pavimento a lastre consumate, maschera
+di fuliggine, affresco del santo, processione, affresco cosmico, rilievo dei volti
+e porta scolpita. La pietra è stata successivamente sostituita come descritto
+sotto. Gli affreschi conservano il contenuto originale; l'elaborazione offline
+cambia dimensioni/formato e converte la maschera in grigio. SHA256, provenienza, dimensioni e byte sono nel manifest.
 
 Gli affreschi laterali usano il bordo consumato già disponibile nel gioco.
 Il santo viene inquadrato tramite UV per limitare la porzione fotografica del
@@ -24,6 +24,29 @@ zone irregolari riunite in una mesh statica. Non produce fulmini o luci bianche.
 Del secondo ZIP sono tenuti in riserva il fregio stretto e l'altra pietra, per
 non sovraccaricare la composizione. Lo stendardo JPEG contiene uno sfondo a
 scacchi incorporato: non è un'immagine con trasparenza e non viene pubblicato.
+
+## Pietra di muri e colonne
+
+La precedente superficie verde maculata è sostituita da blocchi grigi consumati,
+con giunti sottili, bordi erosi e patina discreta. Fonte: la texture CC0 già nella
+libreria `tex-lib/large_sandstone_blocks.jpg` (Poly Haven), rielaborata offline
+con imagegen per rimuovere cornici ripetute e maculature. Nessun servizio usato
+dal gioco. Il PNG approvato rimane fuori dal versionamento; si distribuisce solo
+il WebP 512×512 ottimizzato, con provenienza e hash nel manifest.
+
+Una sola texture condivisa, `ashlar-stone.webp`, 32.396 byte invece di 96.110.
+Il nome nuovo evita che la cache HTTP riutilizzi la superficie rifiutata. Scala di ripetizione
+sulla pietra a 6 m; un giro completo di UV sui fusti evita il salto alla chiusura
+delle colonne. I colori sono neutri, senza il precedente riflesso verdastro.
+Il pavimento mantiene scala 2,5 m, stessa immagine, geometria, normali, UV,
+colori dei vertici e colore del materiale, verificati con un hash prima/dopo.
+Cielo, illuminazione, murales, movimenti e personalizzate non cambiano.
+
+Confrontati due materiali disponibili e l'originale in 15 viste, quindi corretta
+la fascia decorativa ripetitiva del candidato migliore. Verifica definitiva in
+`tools/visual-qa/output/chapel-ashlar-final`, ignorata da Git: 29 pose, stesso
+budget e stesse draw call del riferimento illuminato. Nessuna nuova mappa,
+luce, geometria, variante shader o operazione nel tick.
 
 ## Cielo condiviso
 
@@ -74,7 +97,7 @@ Horror Visual Director, pose equivalenti, Chromium desktop/SwiftShader:
 | Draw call nelle 22 pose interne comuni | riferimento | +2 / +3 |
 | Draw call nel reparto prima e dopo la visita | 9 | 9 |
 
-Gli otto nuovi file occupano **938.584 byte**; la decodifica RGBA con mipmap
+Gli otto nuovi file occupano **874.870 byte**; la decodifica RGBA con mipmap
 è stimata in **18.251.776 byte** (17,41 MiB). È una stima del contenuto delle
 immagini, non una lettura della memoria GPU. Il contatore delle texture include
 anche la maschera dei bordi già presente, ora preparata per questi affreschi.
@@ -99,7 +122,7 @@ HPM_BASE_URL=http://127.0.0.1:8242/ node tools/check_horror_perf_offline.cjs
 Per rigenerare gli asset con Pillow già disponibile:
 
 ```sh
-python3 tools/prepare_chapel_aged_art.py /percorso/1796508012739.zip '/percorso/zip H..zip'
+python3 tools/prepare_chapel_aged_art.py /percorso/1796508012739.zip '/percorso/zip H..zip' --stone-source /percorso/pietra-approvata.png
 bash tools/bump.sh
 ```
 
@@ -132,7 +155,7 @@ intervallo di disegno locale; ispezione HVD in
 `tools/visual-qa/output/chapel-no-planets` (ignorata da Git). Il panorama, le
 stelle, gli orientamenti, i colori e le UV delle nebulose non cambiano.
 
-Cache aggiornata: shell `9433541e20`, asset `375038ea51`. I media di verifica
+Cache aggiornata: shell `1829cccecf`, asset `ea7959fa77`. I media di verifica
 restano fuori da Git e dagli elenchi PWA. PWA offline verificata dopo il precache completo di 239 asset: nove immagini
 decorative e tre superfici della cappella caricate senza rete, nessun errore.
 Esito offline e contatori completi:

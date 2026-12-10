@@ -53,11 +53,11 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
     }
     g.setAttribute('color',new THREE.Float32BufferAttribute(c,kind==='spire'?4:3));
     if(g.attributes.uv&&(kind==='stone'||kind==='spire'||kind==='floor')){
-      const uv=g.attributes.uv,n=g.attributes.normal;
+      const uv=g.attributes.uv,n=g.attributes.normal,repeatMetres=kind==='floor'?2.5:6;
       for(let i=0;i<uv.count;i++){
         const horizontal=Math.abs(n.getY(i))>.7;
-        const u=g.userData.shaft?uv.getX(i):g.type==='CylinderGeometry'?uv.getX(i)*3.2:(horizontal||Math.abs(n.getZ(i))>.7?p.getX(i):p.getZ(i))/2.5;
-        uv.setXY(i,u,horizontal?-p.getZ(i)/2.5:p.getY(i)/2.5);
+        const u=g.userData.shaft?uv.getX(i):g.type==='CylinderGeometry'&&!horizontal?uv.getX(i):(horizontal||Math.abs(n.getZ(i))>.7?p.getX(i):p.getZ(i))/repeatMetres;
+        uv.setXY(i,u,horizontal?-p.getZ(i)/repeatMetres:p.getY(i)/repeatMetres);
       }
     }
     const baked=g.index?g.toNonIndexed():g;if(baked!==g)g.dispose();batches[kind].push(baked);
@@ -76,7 +76,7 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
       const joint=[7.2,16.3,29.8,48.5].includes(h),r=(1.12-.13*THREE.MathUtils.smoothstep(h,1.45,108))*(joint ? .961 : 1);
       const scallop=1+.075*Math.cos(a*6)+.025*Math.sin(q*7.3+x*.9+z*.5);
       const rough=i===0||i===levels.length-1?0:.025*Math.sin(q*3.1+h*.22+x);
-      p.push(Math.sin(a)*r*scallop+.025*Math.sin(h*.05+x),h+rough,Math.cos(a)*r*scallop+.025*Math.sin(h*.04+z));uv.push(j/sides*3.2,(h+rough)/2.5);
+      p.push(Math.sin(a)*r*scallop+.025*Math.sin(h*.05+x),h+rough,Math.cos(a)*r*scallop+.025*Math.sin(h*.04+z));uv.push(j/sides,(h+rough)/6);
       if(i<levels.length-1&&j<sides){const a=i*(sides+1)+j,b=a+sides+1;indices.push(a,a+1,b,a+1,b+1,b);}
     }
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();
@@ -142,8 +142,8 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
     }
   }
   const surface=(source,color)=>new THREE.MeshLambertMaterial({map:source.map,color,vertexColors:true});
-  const materials={stone:surface({map:agedStone},0xaaa593),floor:surface({map:agedFloor},0xd0c8b8),metal:surface(mats.rust,0x51433a),wax:new THREE.MeshLambertMaterial({color:0xc2b295,vertexColors:true}),cloth:new THREE.MeshLambertMaterial({color:0x582128,vertexColors:true,side:THREE.DoubleSide})};
-  materials.spire=surface({map:agedStone},0xaaa593);materials.spire.transparent=true;materials.spire.depthWrite=false;
+  const materials={stone:surface({map:agedStone},0xb3b6b9),floor:surface({map:agedFloor},0xd0c8b8),metal:surface(mats.rust,0x51433a),wax:new THREE.MeshLambertMaterial({color:0xc2b295,vertexColors:true}),cloth:new THREE.MeshLambertMaterial({color:0x582128,vertexColors:true,side:THREE.DoubleSide})};
+  materials.spire=surface({map:agedStone},0xb3b6b9);materials.spire.transparent=true;materials.spire.depthWrite=false;
   for(const[k,pieces]of Object.entries(batches)){const geo=mergeGeometries(pieces);for(const g of pieces)g.dispose();geo.computeBoundingSphere();const mesh=new THREE.Mesh(geo,materials[k]);mesh.name='cappella-'+k;group.add(mesh);}
   let wearMesh=null;
   if(wearTexture){
