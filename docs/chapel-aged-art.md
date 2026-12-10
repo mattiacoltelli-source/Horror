@@ -26,20 +26,23 @@ scacchi incorporato: non è un'immagine con trasparenza e non viene pubblicato.
 
 ## Cielo condiviso
 
-La cappella riusa il panorama, l'atlante 1024×512, la geometria dei pianeti,
-delle nebulose e delle stelle del pianeta esterno raggiunto dal tunnel.
+La cappella riusa il panorama, l'atlante 1024×512 e le stelle del pianeta
+esterno raggiunto dal tunnel. Su richiesta dell'utente, i dischi planetari sono
+esclusi dalla cappella; restano sei nebulose in alta/media e tre in bassa.
 Nessun nuovo download o duplicato GPU dell'atlante celeste. I materiali hanno
 colori indipendenti: lo sfarfallio/blackout del pianeta non spegne la cappella.
 
 Una rotazione fissa porta i corpi celesti sopra i muri di 40 m. La sfera resta
 alla distanza già prevista per la cappella e i dettagli sono scalati insieme
 oltre la muratura. Il cielo trasla con la camera ma non ruota con lo sguardo;
-le pareti e le colonne mantengono l'occlusione. Quattro pianeti e sei nebulose
-in alta/media; tre nebulose in bassa, secondo la funzione originale del pianeta.
+le pareti e le colonne mantengono l'occlusione. La piccola geometria locale usa
+un intervallo di disegno che include solo le nebulose: i quattro pianeti del
+paesaggio esterno restano invariati. Nessun nuovo asset o lavoro per frame.
 Le colonne aperte e sfumate verso il cielo restano quelle della revisione #97.
 
 ## Budget osservato
 
+Budget della revisione #98, prima dell’esclusione dei dischi planetari,
 Horror Visual Director, pose equivalenti, Chromium desktop/SwiftShader:
 
 | Metrica | Produzione precedente | Aggiornamento |
@@ -106,7 +109,12 @@ cartella asset, precedente agli aggiornamenti approvati di Agnese e cappella:
 sono esclusi soltanto quei due percorsi; rimane il confronto originale su tutti
 gli altri asset, controlli, renderer, terreno e lava.
 
-Cache aggiornata: shell `6612bbf034`, asset `375038ea51`. I media di verifica
+Esclusione dei pianeti: test CPU in alta/bassa sul batch originale e sul suo
+intervallo di disegno locale; ispezione HVD in
+`tools/visual-qa/output/chapel-no-planets` (ignorata da Git). Il panorama, le
+stelle, gli orientamenti, i colori e le UV delle nebulose non cambiano.
+
+Cache aggiornata: shell `1eb2849ba9`, asset `375038ea51`. I media di verifica
 restano fuori da Git e dagli elenchi PWA. PWA offline verificata dopo il precache completo di 239 asset: nove immagini
 decorative e tre superfici della cappella caricate senza rete, nessun errore.
 Esito offline e contatori completi:

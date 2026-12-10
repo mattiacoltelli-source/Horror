@@ -168,15 +168,20 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   skyGroup.rotation.z=.7;
   const panorama=sharedSpaceSky(),skyMat=spaceSkyMaterial(panorama.target.texture);skyMat.uniforms.uBrightness.value=.85;
   const sky=new THREE.Mesh(new THREE.SphereGeometry(205,24,16),skyMat);sky.name='cappella-cielo-condiviso';sky.renderOrder=-13;sky.frustumCulled=false;sky.rotation.y=-.6;skyGroup.add(sky);
-  // Same orientation, stars and 2.5D planets/nebulae as the first tunnel's planet.
-  // Share its existing atlas and immutable geometry, with instance-local colours.
+  // Same panorama, stars and nebulae as the first tunnel's planet, without discs.
+  // Keep the atlas shared; a local draw range must not hide the outside planets.
   // Push sky detail beyond the walls/columns: it must never paint over masonry.
   const sourceStars=planetSky?.group.getObjectByName('cosmo-stelle'),sourcePlates=planetSky?.group.getObjectByName('cosmo-pianeti-nebulose'),sourceDome=planetSky?.group.getObjectByName('cosmo-cielo-portale');
   const stars=sourceStars?sourceStars.clone(false):createCosmicStars({lowQuality});
   if(sourceStars){stars.material=sourceStars.material.clone();stars.material.onBeforeCompile=sourceStars.material.onBeforeCompile;stars.material.customProgramCacheKey=sourceStars.material.customProgramCacheKey;}
   stars.material.color.setScalar(.85);stars.scale.setScalar(4.35);skyGroup.add(stars);
   if(sourceDome)sky.quaternion.copy(sourceDome.quaternion);
-  if(sourcePlates){const plates=sourcePlates.clone(false);plates.material=sourcePlates.material.clone();plates.material.color.setScalar(.85);plates.scale.setScalar(4.35);skyGroup.add(plates);jobs.push(planetSky.ready.then(()=>{plates.visible=sourcePlates.visible;}));}
+  if(sourcePlates){
+    const plates=sourcePlates.clone(false);plates.geometry=sourcePlates.geometry.clone();
+    // The existing batch stores nebulae first and the four planets last.
+    plates.geometry.setDrawRange(0,sourcePlates.userData.celestial.nebulae*6);plates.userData.celestial.planets=0;
+    plates.material=sourcePlates.material.clone();plates.material.color.setScalar(.85);plates.scale.setScalar(4.35);skyGroup.add(plates);jobs.push(planetSky.ready.then(()=>{plates.visible=sourcePlates.visible;}));
+  }
   const artStatus={loaded:0,expected:9,missing:[],errors:[]},artMaterials=new Map();jobs.push(panorama.ready.then(ok=>{sky.visible=ok;}));
   const panel=(name,w,h,x,y,z,ry=0,floor=false,painted=false)=>{
     const url=CHAPEL_ART[name];if(!url){if(!artStatus.missing.includes(name))artStatus.missing.push(name);return;}
