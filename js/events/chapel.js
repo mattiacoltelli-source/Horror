@@ -28,7 +28,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
     C.group.visible=true;scene.fog=new THREE.FogExp2(0x05070c,.0065);
     // Sky bounce must reveal the distant altar beyond the flashlight's range.
     // Reuse the existing hemisphere light; the sky's own brightness stays fixed.
-    lights.grade({fog:0x05070c,hemi:[0xc1ccdf,0x77705e,12]});
+    lights.grade({fog:0x05070c,hemi:[0xc1ccdf,0x77705e,6]});
     lights.setLamps([[-4.8,1.1,-805],[4.2,.9,-816],[-13.8,.65,-850],[13,.65,-854]],1.65,0xffb46a);lights.override=null;lights.mapPoint=null;
     player.pos.set(.1,1.62,-802.8);player.yaw=0;player.pitch=.10;player.box=C.bounds;player.speedNow=0;
     player.constrainMove=(x,z)=>C.move(x,z,player.pos);camera.fov=68;camera.far=240;camera.updateProjectionMatrix();
