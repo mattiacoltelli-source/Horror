@@ -198,11 +198,26 @@ Ambiente riservato alla versione generica; questa acquisizione usa `base=1`.
 node tools/visual-qa/chapel.cjs --out tools/visual-qa/output/chapel-review
 ```
 
-Acquisizione mirata di diciannove pose del vero controller della deviazione:
-porta del reparto, ingresso, cielo, colonne, altare, dettagli delle impronte,
-bassorilievo, nicchie, sigillo, retro, porta umana e ritorno, oltre a tre viste
-verso il cielo e due dettagli della pietra per confrontare le colonne.
-Controlla anche la sospensione/ripresa dello stato del reparto. Non sostituisce
-il tour completo né una prova FPS Android. I quattro artwork originali Gemini
-sono caricati come texture locali ottimizzate, con cornici statiche in rilievo.
-Vedere `docs/impossible-chapel-prototype.md`.
+Acquisizione mirata di 47 fotogrammi del vero controller della deviazione:
+porta del reparto, navata, cielo, colonne, altare, statua, rosoni, acqua,
+bassorilievi, nicchie, sigillo, porta umana, ritorno e nuovo dettaglio della
+cantina. Include quattro fasi dello spegnimento delle candele e controlla la
+sospensione/ripresa dello stato del reparto. Non sostituisce il tour completo
+del gioco né una prova FPS Android. `--quality low` seleziona la qualità e
+`--shot chapel-altar,chapel-rose-right` limita i fotogrammi salvati.
+La documentazione del primo prototipo resta in `docs/impossible-chapel-prototype.md`.
+
+Revisione monumentale: [architettura, asset, qualità e limiti](../../docs/chapel-monumental.md).
+Per confrontare il costo del rendering con tre pose fisse:
+
+```sh
+node tools/visual-qa/chapel-benchmark.cjs --root /path/to/checkout --quality low --out /tmp/chapel.json
+node tools/check_chapel_monumental_browser.cjs
+```
+
+Il benchmark misura Chromium desktop: non rappresenta FPS Android. La prova del
+capitolo acquisisce anche il bassorilievo della cantina e lo spegnimento a fasi.
+La [revisione artistica curata](reviews/chapel-monumental.json) è legata al commit
+e agli hash delle immagini osservate: non può assegnare voti alle acquisizioni
+future senza una nuova osservazione. Report, video e confronti generati restano
+fuori da Git, dal sito pubblico e dalla cache PWA.

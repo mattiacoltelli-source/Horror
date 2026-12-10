@@ -81,10 +81,10 @@ def report(root,manifest,review):
     cited={fid for finding in review.get('findings',[]) for fid in finding.get('evidence',[])}
     for sheet in manifest['sheets']:groups[sheet['group']].append(sheet)
     score=review.get('overall');parts=['<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Horror Visual Director</title><style>body{margin:0;background:#0b0e11;color:#e3e7e9;font:16px/1.55 system-ui}main{max-width:1100px;margin:auto;padding:20px}h1{font-size:clamp(28px,6vw,48px)}h2{margin-top:42px}a{color:#9bc6e0;overflow-wrap:anywhere}img{max-width:100%;height:auto}figure{margin:12px 0;background:#151b20;padding:10px;border-radius:8px}table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:9px;text-align:left;border-bottom:1px solid #384049}small,.muted{color:#a7b3bd}summary,button{cursor:pointer}details{margin:15px 0;border:1px solid #39454c;padding:12px;border-radius:8px}.score{font-size:60px;color:#c9c1a8}.card{padding:18px;background:#171d22;border-left:3px solid #d09163;margin:15px 0}code{overflow-wrap:anywhere}nav{display:flex;gap:15px;flex-wrap:wrap}.scroll{overflow-x:auto}.tag{font-size:12px;border:1px solid #6b7479;padding:3px 6px}video{max-width:100%;max-height:70vh}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}@media(max-width:500px){main{padding:12px}td,th{padding:6px;font-size:12px}}</style><main><h1>Horror Visual Director</h1>']
-    parts.append(f'<p>NON GIRARTI · prima revisione estetica · commit <code>{esc(manifest["commit"][:12])}</code></p><nav><a href="#review">Valutazione</a><a href="#findings">Problemi e priorità</a><a href="#media">Evidenze</a><a href="#method">Metodo e limiti</a></nav>')
+    parts.append(f'<p>NON GIRARTI · revisione visiva · commit <code>{esc(manifest["commit"][:12])}</code></p><nav><a href="#review">Valutazione</a><a href="#findings">Problemi e priorità</a><a href="#media">Evidenze</a><a href="#method">Metodo e limiti</a></nav>')
     parts.append(f'<section id="review"><div class="score">{score if score else "—"}<small>/100</small></div><p>{esc(review.get("summary","Acquisizione disponibile. Valutazione artistica ancora da compilare dopo osservazione delle immagini."))}</p><p class="tag">{esc(review.get("reviewStatus","NON ANCORA OSSERVATO — nessun voto automatico"))}</p>')
     parts.append('<style>.hero{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.hero img{width:100%;height:220px;object-fit:contain;background:#10151a}.hero figure{margin:0}.hero figcaption{font-size:12px;overflow-wrap:anywhere}@media(min-width:850px){.hero{grid-template-columns:repeat(4,minmax(0,1fr))}}</style><div class="hero">')
-    for fid in ['art-tunnel-arco','cine-mirror-12','cine-bend-08','cine-melt-wide-settled']:
+    for fid in review.get('heroFrames',['art-tunnel-arco','cine-mirror-12','cine-bend-08','cine-melt-wide-settled']):
         if fid in frames:
             f=frames[fid];parts.append(f'<figure><a href="#{fid}"><img src="{thumbnail_url(root/f["file"])}" alt="{esc(f["label"])}"></a><figcaption>{esc(fid)}</figcaption></figure>')
     parts.append('</div>')
@@ -100,9 +100,11 @@ def report(root,manifest,review):
         for fid in f.get('evidence',[]):
             frame=frames[fid];environment=frame.get('environment') or {'space':'spazio cosmico','planet':'pianeta','crowd':'sala della folla','dawn':'epilogo'}.get(frame.get('event'),frame['room']);parts.append(f'<p><a href="#{esc(fid)}">{esc(fid)}</a> · {esc(environment)} · giocatore {esc([round(v,2) for v in frame["position"]])} · camera {esc([round(v,2) for v in frame["camera"]["position"]])} · evento {esc(frame.get("eventTime","—"))} s</p>')
         parts.append('</article>')
-    parts.append('<h2>Dieci interventi con il miglior rapporto resa / costo</h2><ol>')
-    for item in review.get('top10',[]):parts.append(f'<li>{esc(item)}</li>')
-    parts.append('</ol></section><section id="media"><h2>Contact sheet e panoramiche</h2><p>Immagini senza correzioni di luminosità. Le panoramiche sono mosaici di viste, non stitching continuo a 360°. Apri gli originali per giudicare materiali e contorni. I filmati Playwright sono muti.</p>')
+    if review.get('top10'):
+        parts.append('<h2>Dieci interventi con il miglior rapporto resa / costo</h2><ol>')
+        for item in review['top10']:parts.append(f'<li>{esc(item)}</li>')
+        parts.append('</ol>')
+    parts.append('</section><section id="media"><h2>Contact sheet e panoramiche</h2><p>Immagini senza correzioni di luminosità. Le panoramiche sono mosaici di viste, non stitching continuo a 360°. Apri gli originali per giudicare materiali e contorni. I filmati Playwright sono muti.</p>')
     for group,items in groups.items():
         parts.append(f'<details><summary>{esc(group)} · {sum(len(s["frames"]) for s in items)} fotogrammi</summary>')
         for sheet in items:parts.append(f'<figure><a href="{esc(sheet["file"])}"><img loading="lazy" src="{data_url(root/sheet["file"])}" alt="{esc(group)}"></a><figcaption>{esc(sheet["file"])}</figcaption></figure>')
