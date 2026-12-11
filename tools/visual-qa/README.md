@@ -237,8 +237,13 @@ Luce ricevuta da pavimento e basamenti a tutte le candele:
 `--no-torch` esclude la torcia nell'acquisizione; quattro pose aggiuntive osservano
 candele isolate, basamenti, gruppi posteriori e candele rialzate sull'altare.
 `node tools/check_chapel_candle_light_browser.cjs` verifica i pixel illuminati
-nei 24 gruppi con fiamme, cera, aloni e luci vere nascosti.
+nei 29 gruppi attuali con fiamme, cera, aloni e luci vere nascosti.
 
 L'aggiornamento [acqua discreta, rosoni e candele rialzate](../../docs/chapel-subtle-water-high-candles.md)
 aggiunge sei pose e porta il controllo della luce a 24 gruppi. Le vecchie
 acquisizioni e recensioni restano legate alle rispettive versioni.
+
+La [correzione delle candele presso le opere](../../docs/chapel-candles-clear-art.md)
+rimuove le mensole davanti alle immagini: piccole staffe laterali, candele sul
+basamento della colonna e gruppi bassi a terra. Il controllo CPU verifica anche
+che cera, staffe e anelli della colonna lascino libere le sculture.

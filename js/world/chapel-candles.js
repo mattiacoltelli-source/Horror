@@ -3,14 +3,22 @@ import { createCandleBounce } from './candle-bounce.js';
 
 // Hand-composed clusters. All candles stay lit. Altar groups occupy exposed
 // ledges; their old positions would be buried inside the raised statue plinth.
-export const CHAPEL_SCONCES=[
-  {x:-21.35,z:-813.7,base:3.85,side:-1},
-  {x:-21.35,z:-829.5,base:3.45,side:-1},
-  {x:21.35,z:-861,base:4.1,side:1},
-  {x:12.5,z:-834.5,base:3.45,side:0},
-  {x:-10.5,z:-871.1,base:16.3,side:0},
+// Small lateral brackets or candles BELOW the artwork; no shelf crosses a panel.
+export const CHAPEL_CANDLE_FIXTURES=[
+  {id:'left-relief-a',x:-21.75,z:-814.98,base:1.95,side:-1,mount:'bracket',n:1},
+  {id:'left-relief-b',x:-21.75,z:-812.42,base:1.95,side:-1,mount:'bracket',n:1},
+  {id:'right-relief-a',x:21.75,z:-863.2,base:1.95,side:1,mount:'bracket',n:1},
+  {id:'right-relief-b',x:21.75,z:-858.8,base:1.95,side:1,mount:'bracket',n:1},
+  {id:'high-relief-base',x:-10.5,z:-871.7,base:14.65,side:0,mount:'bracket',n:2,spreadX:.055,spreadZ:.02},
+  {id:'column-base-a',x:11.43,z:-834.95,base:1.485,mount:'plinth',n:1},
+  {id:'column-base-b',x:13.57,z:-834.95,base:1.485,mount:'plinth',n:1},
+  {id:'procession-floor',x:-21.45,z:-829.5,base:0,mount:'floor',n:2,spreadX:.05,spreadZ:.23},
+  {id:'saint-floor',x:21.45,z:-816.5,base:0,mount:'floor',n:2,spreadX:.05,spreadZ:.23},
+  {id:'cosmic-floor',x:21.45,z:-840.5,base:0,mount:'floor',n:2,spreadX:.05,spreadZ:.23},
 ];
-export const CHAPEL_CANDLES=[[-4.8,-805,18],[4.2,-816,15],[-13.8,-850,24],[-3,-849.5,42],[-10.4,-810,14],[14.9,-811.1,12],[-14.8,-823.8,20],[10.4,-823,15],[-10.4,-837,18],[14.9,-835.5,17],[-14.9,-849.2,25],[10.6,-848.7,23],[-15.1,-864.2,20],[14.9,-863.5,16],[-6.3,-856.5,16,8.6],[7.2,-856.3,12,8.6],[9.7,-861.4,9,8.6],[-8,-850,17],[9,-851,14],...CHAPEL_SCONCES.map(s=>[s.x,s.z,5,s.base,s.side?.13:.72,s.side?.72:.13])];
+export const CHAPEL_SCONCES=CHAPEL_CANDLE_FIXTURES.filter(f=>f.mount==='bracket');
+const ORIGINAL_CANDLES=[[-4.8,-805,18],[4.2,-816,15],[-13.8,-850,24],[-3,-849.5,42],[-10.4,-810,14],[14.9,-811.1,12],[-14.8,-823.8,20],[10.4,-823,15],[-10.4,-837,18],[14.9,-835.5,17],[-14.9,-849.2,25],[10.6,-848.7,23],[-15.1,-864.2,20],[14.9,-863.5,16],[-6.3,-856.5,16,8.6],[7.2,-856.3,12,8.6],[9.7,-861.4,9,8.6],[-8,-850,17],[9,-851,14]];
+export const CHAPEL_CANDLES=[...ORIGINAL_CANDLES,...CHAPEL_CANDLE_FIXTURES.map(f=>[f.x,f.z,f.n,f.base,f.spreadX||0,f.spreadZ||0])];
 export const CHAPEL_PRACTICAL_LIGHTS=[CHAPEL_CANDLES[0],CHAPEL_CANDLES[3]].map(([x,z])=>[x,1.1,z]);
 
 export function createChapelCandles({parent,quality='high',columnBases=[],baseHalf=1.575}){
@@ -18,12 +26,13 @@ export function createChapelCandles({parent,quality='high',columnBases=[],baseHa
   const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   for(let group=0;group<CHAPEL_CANDLES.length;group++){
     const [cx,cz,n,base=0,spreadX=group===3?1.65:.82,spreadZ=group===3?.9:.7]=CHAPEL_CANDLES[group];
+    const fixture=CHAPEL_CANDLE_FIXTURES[group-ORIGINAL_CANDLES.length],votive=fixture?.mount==='floor';
     for(let i=0;i<Math.round(n*factor);i++){
       const angle=random()*6.283,dist=Math.sqrt(random());
       let x=cx+Math.cos(angle)*dist*spreadX,z=cz+Math.sin(angle)*dist*spreadZ;
       if(base===0)for(const[bx,bz]of columnBases){const dx=x-bx,dz=z-bz,reach=baseHalf+.16;if(Math.abs(dx)<reach&&Math.abs(dz)<reach){if(Math.abs(dx)>Math.abs(dz))x=bx+(dx>=0?reach:-reach);else z=bz+(dz>=0?reach:-reach);}}
-      const height=(group>=19?.36:.11)+Math.pow(random(),1.7)*(group>=19?.40:.53),width=.65+random()*.9,phase=random()*6.283;random(); // preserve the authored scatter sequence
-      placements.push([x,base,z,height,width,phase,group,true,i/Math.round(n*factor)]);
+      const height=(votive?.18:fixture?.30:.11)+Math.pow(random(),1.7)*(votive?.25:fixture?.30:.53),width=.65+random()*.9,phase=random()*6.283;random(); // preserve the authored scatter sequence
+      placements.push([x,base,z,height,width,phase,group,true,i/Math.round(n*factor),fixture?1.4:1]);
     }
   }
   // Keep every cluster represented when the existing adaptive controller asks

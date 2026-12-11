@@ -4,12 +4,12 @@ import { sharedSpaceSky, spaceSkyMaterial } from './shared-space-sky.js';
 import { createCosmicStars } from './cosmic-stars.js';
 import { CHAPEL_ART, CHAPEL_SURFACES } from './chapel-art.js';
 import { weatherMuralEdges } from './painted-mural.js';
-import { createChapelCandles, CHAPEL_SCONCES } from './chapel-candles.js';
+import { createChapelCandles, CHAPEL_CANDLE_FIXTURES } from './chapel-candles.js';
 import { chapelWindowWall, createChapelRoses } from './chapel-roses.js';
 import { createChapelWater } from './chapel-water.js';
 import { createChapelStatue } from './chapel-statue.js';
 import { createSculptedRelief } from './sculpted-relief.js';
-export { CHAPEL_CANDLES, CHAPEL_PRACTICAL_LIGHTS } from './chapel-candles.js';
+export { CHAPEL_CANDLES, CHAPEL_PRACTICAL_LIGHTS, CHAPEL_CANDLE_FIXTURES } from './chapel-candles.js';
 
 export const CHAPEL = { z0:-800, width:44, length:72, columnHeight:480, altar:[-12,12,-865,-853], entry:[0,1.05,-800.12] };
 export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}) {
@@ -109,10 +109,19 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
     for(const y of[1.6,2.15]){const ring=weather(new THREE.CylinderGeometry(1.27,1.32,.18,12));add('stone',ring,x,y,z,.70);}
   }
   // The actual altar table is eight metres high, not only its backdrop.
-  for(const s of CHAPEL_SCONCES){
-    const x=s.side?s.side*21.55:s.x,z=s.side?s.z:s.z-(s.base>12?.4:.25);
-    box('stone',x,s.base-.06,z,s.side?1.05:2.15,.12,s.side?2.15:s.base>12?1.35:1.05,.48);
-    for(const offset of[-.62,.62])box('stone',s.side?s.side*21.86:x+offset,s.base-.38,s.side?z+offset:z-.32,s.side?.28:.24,.58,s.side?.24:.28,.45,true);
+  for(const f of CHAPEL_CANDLE_FIXTURES){
+    if(f.mount==='floor')continue;
+    if(f.mount==='bracket'){
+      if(f.side){
+        box('metal',f.side*21.99,f.base-.18,f.z,.05,.36,.15,.65);
+        box('metal',f.side*21.87,f.base-.07,f.z,.26,.07,.07,.65);
+      }else{
+        box('metal',f.x,f.base-.18,-871.99,.15,.36,.05,.65);
+        box('metal',f.x,f.base-.07,(f.z-871.99)/2,.07,.07,f.z+871.99,.65);
+      }
+    }
+    const radius=f.mount==='plinth'?.14:f.n>1?.23:.18,depth=f.mount==='plinth'?.045:.07;
+    add('metal',new THREE.CylinderGeometry(radius,radius*.7,depth,lowQuality?6:8),f.x,f.base-depth/2,f.z,.65);
   }
   box('stone',0,.22,-859,24,.44,12,.73);
   box('stone',0,3.7,-859,21,6.8,9,.50);box('stone',0,7.85,-859,23.5,1.5,11,.83);
@@ -210,7 +219,9 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   const reliefs=[
     createSculptedRelief({parent:group,name:'sealed-hands',x:-9.3,y:3.7,z:-854.24,height:4.7,frameMaterial:materials.stone,integrated:true,low:lowQuality}),
     createSculptedRelief({parent:group,name:'sculpted-wailing',x:-21.94,y:2,z:-813.7,height:3.2,rotation:Math.PI/2,frameMaterial:materials.stone,integrated:true,low:lowQuality}),
-    createSculptedRelief({parent:group,name:'sculpted-wailing',x:12.5,y:1.75,z:-834.79,height:2.4,frameMaterial:materials.stone,integrated:true,low:lowQuality}),
+    // Above the base and ahead of the column rings, which used to cut through
+    // the sculpture. The two votives remain on the existing plinth below it.
+    createSculptedRelief({parent:group,name:'sculpted-wailing',x:12.5,y:2.75,z:-834.54,height:2.4,frameMaterial:materials.stone,integrated:true,low:lowQuality}),
   ];
   const skyQuaternion=skyGroup.quaternion.clone().multiply(sky.quaternion).invert();
   const skyRotation=new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(skyQuaternion));
