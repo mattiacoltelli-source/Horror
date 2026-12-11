@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../../vendor/three/utils/BufferGeometryUtils.js';
 
 export const DRAIN_SLOTS = Object.freeze([-.27, -.16, -.05, .05, .16, .27]);
-export const DRAIN_ROTATION = -.7;
+export const DRAIN_ROTATION = 0;
 
 export function createDrainGrate() {
   const pieces = [], iron = new THREE.Color(0x454947), rust = new THREE.Color(0x70462c), colour = new THREE.Color();
