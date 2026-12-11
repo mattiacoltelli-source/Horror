@@ -27,7 +27,7 @@ function setup(query = '', saved = {}) {
 }
 for (const query of ['', '?base=1', '?per=yana', '?per=mati', '?per=elisa', '?per=Steve', '?per=Anna']) {
   const h = setup(query);
-  assert.deepEqual(h.keys(), query.includes('per=')?expected.slice(0,-1):expected, query || 'normal'); assert.equal(h.ckpt.disabled, false); assert.equal(h.ckpt.classList.hidden, false);
+  assert.deepEqual(h.keys(), expected, query || 'normal'); assert.equal(h.ckpt.disabled, false); assert.equal(h.ckpt.classList.hidden, false);
   assert.ok(h.ckpt.textContent.includes('tunnel (inizio)')); assert.equal(h.current().startOverride, undefined);
   for (const item of h.cmenu.children) {
     h.ckpt.click(); item.click(); const selected = h.current(), room = item.dataset.room;
@@ -42,15 +42,15 @@ for (const query of ['', '?base=1', '?per=yana', '?per=mati', '?per=elisa', '?pe
   h.cmenu.children[0].click(); assert.equal(h.current().startOverride, null);
   h.ckpt.click(); assert.equal(h.ckpt.attributes['aria-expanded'], 'true');
   const key = name => h.cmenu.listeners.keydown[0]({ key: name, preventDefault() {} });
-  key('End'); assert.equal(h.document.activeElement.dataset.room, 'tower'); key('Home'); assert.equal(h.document.activeElement.dataset.room, '');
+  key('End'); assert.equal(h.document.activeElement.dataset.room, 'chapel'); key('Home'); assert.equal(h.document.activeElement.dataset.room, '');
   h.document.listeners.keydown[0]({ key: 'Escape' }); assert.equal(h.ckpt.attributes['aria-expanded'], 'false');
 }
 {
   const snap = { room: 'tower', turned: true, weapon: 'axe', notes: [0, 3] }, h = setup('?per=yana', { tower: snap });
-  assert.deepEqual(h.keys(), expected.slice(0,-1)); const tower=h.cmenu.children.find(b=>b.dataset.room==='tower');assert.ok(tower.textContent.includes('salvato'));
+  assert.deepEqual(h.keys(), expected); const tower=h.cmenu.children.find(b=>b.dataset.room==='tower');assert.ok(tower.textContent.includes('salvato'));
   tower.click(); assert.deepEqual(h.current(), { restoreCk: true, restoreRoom: 'tower', startOverride: 'torre' });
   h.ckpt.click(); h.quality.click(); assert.equal(h.ckpt.attributes['aria-expanded'], 'false');
 }
 {const h=setup('?base=1&start=cappella');assert.ok(h.ckpt.textContent.includes('cappella'));h.cmenu.children.find(b=>b.dataset.room==='chapel').click();assert.equal(h.current().startOverride,'cappella');assert.equal(h.current().restoreCk,false);}
-{const h=setup('?per=laya&start=cappella');assert.ok(h.ckpt.textContent.includes('tunnel'));assert.ok(!h.keys().includes('chapel'));}
-console.log('Start rooms PASS: eight generic entries, original seven personalized entries, URL override, saved rooms and keyboard navigation.');
+{const h=setup('?per=laya&start=cappella');assert.ok(h.ckpt.textContent.includes('cappella'));assert.ok(h.keys().includes('chapel'));}
+console.log('Start rooms PASS: eight entries in every version, URL override, saved rooms and keyboard navigation.');

@@ -19,7 +19,6 @@ import { createGlassEvent } from './events/glass.js';
 import { createDoorEvent } from './events/door.js';
 import { createScare } from './events/scare.js';
 import { createHall } from './events/hall.js';
-import { createDawn } from './events/dawn.js';
 import { createChapelEpilogue } from './events/chapel-epilogue.js';
 import { createCellar } from './events/cellar.js';
 import { createTower } from './events/tower.js';
@@ -179,7 +178,7 @@ let restoreCk = false, restoreRoom = null, startOverride;
     const rooms = loadRooms(); if (last?.room && !rooms[last.room]) rooms[last.room] = last;
     const options = [{ room: null, label: 'tunnel (inizio)', start: null }, { room: 'hall', label: 'sala della folla', start: 'porta' },
       ...CK_ORDER.map(room => ({ room, label: room === 'cellar' ? 'cantina e cripta' : CK_ST[room], start: CK_ST[room] })),
-      ...(!PKEY?[{room:'chapel',label:'cappella impossibile',start:'cappella'}]:[])];
+      {room:'chapel',label:'cappella impossibile',start:'cappella'}];
     const initial = options.find(option => option.start === q.get('start')) || options[0];
     const setOpen = (v) => {
       menu.classList.toggle('hidden', !v); b.setAttribute('aria-expanded', String(v));
@@ -238,7 +237,7 @@ async function enter() {
   whisperLine.prepare();
   if (entering || started) return; entering = true;
   const desiredStart = startOverride === undefined ? q.get('start') : startOverride;
-  const requestedStart = PKEY&&desiredStart==='cappella'?null:desiredStart;
+  const requestedStart = desiredStart;
   $('ckpt').disabled = true;
   scare ??= createScare({ scene, camera, player, audio, lights, instab, finish: (m, f) => (dawn ? dawn.start(m) : finish(m, f)) });
   hall ??= createHall({ scene, mats, lights });
@@ -252,9 +251,7 @@ async function enter() {
   cellar ??= createCellar({ scene, mats, player, camera, renderer, audio, lights, instab, say, hall, flags, story, flash, warm, space, gaze, actBtn: $('act'), onSave: () => saveCkpt('cellar') });
   tower ??= createTower({ scene, mats, player, camera, audio, lights, instab, say, flags, scare, finish: (m, f, l) => (dawn ? dawn.start(m) : finish(m, f, l)), warm, actBtn: $('act'), combat });
   const endingStart=()=>{combat?.hideAll();tower?.leave();say.reset();audio.stopMotif?.();stopWhispers();$('act').classList.add('hidden');$('stick').style.opacity='';};
-  dawn ??= ward.chapel
-    ? createChapelEpilogue({chapel:ward.chapel,story,camera,player,audio,lights,instab,finish,onStart:endingStart})
-    : createDawn({scene,camera,player,audio,lights,instab,say,finish,onStart:()=>{combat?.hideAll();say.reset();audio.stopMotif?.();stopWhispers();},hall});
+  dawn ??= createChapelEpilogue({chapel:ward.chapel,story,camera,player,audio,lights,instab,finish,onStart:endingStart});
   // topi: vicino ai muri e alle cose, scappano di scatto quando ti avvicini (una volta sola ciascuno)
   if (!window.__ratsDone) { window.__ratsDone = true;
     rats.add(scene, { x: 1.0, z: -9.5, ry: 0.4, hide: [[1.12, -10.4], [1.2, -18.3]] });                                                  // tunnel, lungo il muro destro

@@ -21,7 +21,7 @@ const expected = ['', 'hall', 'cellar', 'ward', 'morgue', 'warehouse', 'tower', 
       await open(query);
       assert.equal(await page.locator('#ckpt').isVisible(), true);
       const keys = await page.locator('#cmenu button').evaluateAll(nodes => nodes.map(n => n.dataset.room));
-      assert.deepEqual(keys, query.includes('per=')?expected.slice(0,-1):expected); assert.equal(await page.evaluate(() => localStorage.getItem('ng_ckpt')), null);
+      assert.deepEqual(keys, expected); assert.equal(await page.evaluate(() => localStorage.getItem('ng_ckpt')), null);
       const style=await page.locator('#ckpt').evaluate(el=>{const s=getComputedStyle(el);return {border:s.borderTopWidth,background:s.backgroundColor,decoration:s.textDecorationLine};});
       assert.equal(style.border,'0px');assert.equal(style.background,'rgba(0, 0, 0, 0)');assert.ok(style.decoration.includes('underline'));
       await page.locator('#ckpt').click();
@@ -29,7 +29,7 @@ const expected = ['', 'hall', 'cellar', 'ward', 'morgue', 'warehouse', 'tower', 
       await page.locator('#cmenu button[data-room="cellar"]').click();
       assert.ok((await page.locator('#ckpt').textContent()).includes('cantina e cripta'));
       await page.locator('#ckpt').click(); await page.keyboard.press('End');
-      assert.equal(await page.evaluate(() => document.activeElement.dataset.room), query.includes('per=')?'tower':'chapel');
+      assert.equal(await page.evaluate(() => document.activeElement.dataset.room), 'chapel');
       await page.keyboard.press('Escape'); assert.equal(await page.locator('#cmenu').isVisible(), false);
       profiles.push({ query, keys });
     }
@@ -46,7 +46,7 @@ const expected = ['', 'hall', 'cellar', 'ward', 'morgue', 'warehouse', 'tower', 
     await open('?per=yana&debug=1'); await page.locator('#ckpt').click(); await page.locator('#cmenu button[data-room="ward"]').click();
     const url = page.url(); await page.locator('#enter').click({ timeout: 90000 });
     await page.waitForFunction(() => __g.story?.current() === 'ward' && !__g.story.busy(), null, { timeout: 300000 });
-    assert.equal(page.url(), url);assert.equal(await page.evaluate(()=>__g.chapel===undefined),true,'personalized ward has no chapel geometry or controller');
+    assert.equal(page.url(), url);assert.equal(await page.evaluate(()=>__g.chapel.prepared),true,'personalized versions prepare the same final chapel');
     const yana = await page.evaluate(async () => {
       const p = await import('/js/personal.js'), copy = await import('/js/narrative-copy.js');
       return { room: __g.story.current(), name: p.P.name, photo: p.PHOTO, lang: p.P.lang,
@@ -59,7 +59,7 @@ const expected = ['', 'hall', 'cellar', 'ward', 'morgue', 'warehouse', 'tower', 
     const snap = { room: 'tower', turned: true, door: 'breath', weapon: 'axe', noGun: false, notes: [0, 1, 3] };
     await page.evaluate(snap => { localStorage.setItem('ng_ckpt', JSON.stringify(snap)); localStorage.setItem('ng_rooms', JSON.stringify({ tower: snap })); }, snap);
     await open('?per=mati&debug=1');
-    assert.deepEqual(await page.locator('#cmenu button').evaluateAll(nodes => nodes.map(n => n.dataset.room)), expected.slice(0,-1));
+    assert.deepEqual(await page.locator('#cmenu button').evaluateAll(nodes => nodes.map(n => n.dataset.room)), expected);
     assert.ok((await page.locator('#cmenu button[data-room="tower"]').textContent()).includes('salvato'));
     await page.locator('#ckpt').click(); await page.locator('#cmenu button[data-room="tower"]').click(); await page.locator('#enter').click({ timeout: 90000 });
     await page.waitForFunction(() => __g.story?.current() === 'tower' && !__g.story.busy(), null, { timeout: 300000 });

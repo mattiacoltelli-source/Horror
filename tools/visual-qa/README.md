@@ -192,7 +192,7 @@ No suggested aesthetic intervention is applied by these commands.
 
 ## Cappella impossibile
 
-Ambiente riservato alla versione generica; questa acquisizione usa `base=1`.
+Ambiente disponibile in tutte le versioni; questa acquisizione usa `base=1`.
 Nel gioco la cappella è ora la [destinazione dopo Agnese](../../docs/chapel-afterlife.md).
 Questo tour usa ancora l'accesso reversibile di ispezione per confrontare le
 immagini; non rappresenta una porta percorribile dal reparto. Il nuovo test

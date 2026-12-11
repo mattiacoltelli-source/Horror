@@ -1,5 +1,6 @@
 // node tools/check_epilogue.cjs
-// Actual tunnel updater and dawn/player code, with DOM/audio services simulated.
+// Archived outdoor controller fixture, retained for history. Current gameplay
+// ending coverage lives in check_chapel_versions_browser.cjs.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
 (async()=>{

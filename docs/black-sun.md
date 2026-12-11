@@ -1,13 +1,13 @@
 # Sole Nero: versione essenziale
 
-Nella Cappella Impossibile generica rimane una sfera nera, un alone sottile e
-un disco di gas inclinato. La revisione sostituisce la precedente versione
+Nella Cappella Impossibile di tutte le versioni rimane una sfera nera, un alone
+sottile e un disco di gas inclinato. La revisione sostituisce la precedente versione
 spettacolare: nessun anello rituale, fulmine, detrito, particella, onda,
 scuotimento, battito luminoso o spegnimento delle candele. La cappella resta la
 [destinazione dopo Agnese](chapel-afterlife.md), esplorabile liberamente fino
 all'attivazione volontaria di **ASCENDI** sul simbolo rosso, seguita dal
-[passaggio cosmico finale](chapel-ascent.md). Le versioni
-personalizzate conservano il loro epilogo.
+[passaggio cosmico finale](chapel-ascent.md). Nomi, genere e testi delle versioni
+personalizzate restano quelli del rispettivo profilo.
 
 ## Forma, luce e riflesso
 
