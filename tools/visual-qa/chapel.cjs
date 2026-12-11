@@ -8,10 +8,10 @@ const {serve,launch,Session}=require('./browser.cjs'),catalog=require('./catalog
  if(arg('--profile','base')!=='base')throw Error('La cappella impossibile è riservata alla versione generica: usa --profile base.');
  if(fs.existsSync(path.join(out,'manifest.json')))throw Error('Acquisition exists');for(const d of['frames','videos'])fs.mkdirSync(path.join(out,d),{recursive:true});
  const manifest={schemaVersion:1,tool:'Horror Visual Director',catalogVersion:catalog.version,created:new Date().toISOString(),commit:cp.execFileSync('git',['-C',root,'rev-parse','HEAD'],{encoding:'utf8'}).trim(),dirty:!!cp.execFileSync('git',['-C',root,'status','--porcelain'],{encoding:'utf8'}).trim(),seed:catalog.seed,frames:[],videos:[],errors:[],tours:[],limitations:['Inspection poses in actual game lights. Desktop software WebGL, not Android FPS.','Static 2.5D reliefs: authored shading is part of the original images.'],observedByHumanOrAgent:false};
- manifest.options={profile:'base',reduced:args.includes('--reduced'),inspectionQuality:arg('--quality','high')};
+ manifest.options={profile:'base',reduced:args.includes('--reduced'),inspectionQuality:arg('--quality','high'),torch:!args.includes('--no-torch')};
  manifest.driverHashes=Object.fromEntries(['chapel.cjs','browser.cjs','catalog.cjs'].map(file=>[file,crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname,file))).digest('hex')]));
  const wanted=arg('--shot','').split(',').filter(Boolean),selected=new Set(wanted);
- const server=await serve(root),browser=await launch(),s=new Session(browser,server.base,out,manifest,{maxFrames:50,profile:arg('--profile','base'),reduced:args.includes('--reduced'),inspectionQuality:arg('--quality','high')});
+ const server=await serve(root),browser=await launch(),s=new Session(browser,server.base,out,manifest,{maxFrames:54,profile:arg('--profile','base'),reduced:args.includes('--reduced'),inspectionQuality:arg('--quality','high')});
  const capture=s.shot.bind(s);if(selected.size)s.shot=(id,...args)=>selected.has(id)?capture(id,...args):Promise.resolve(null);
  try{
   await s.open('cinematic','reparto');await s.pose([-.6,1.62,-487.5],Math.PI/2,0);
@@ -19,6 +19,7 @@ const {serve,launch,Session}=require('./browser.cjs'),catalog=require('./catalog
   const before=await s.page.evaluate(()=>{const R=__g.ward;return{time:R.t,state:R.state,bend:R.bend.t,far:__g.camera.far,fov:__g.camera.fov};});
   assert.equal(await s.page.evaluate(()=>__g.chapel.enter()),true);await s.advance(1.3);
   assert.equal(await s.page.evaluate(()=>__g.chapel.state),'inside');
+  if(args.includes('--no-torch'))await s.page.evaluate(()=>{__g.lights.override=0;__g.lights.torch.intensity=0;});
   for(const[id,p,yaw,pitch]of[
    ['entrance',[.1,1.62,-803],0,.12],['sky',[.1,1.62,-803],0,.92],
    ['left-columns',[.1,1.62,-814],Math.PI/2,.55],['altar',[0,1.62,-831],0,.5],
@@ -39,6 +40,10 @@ const {serve,launch,Session}=require('./browser.cjs'),catalog=require('./catalog
    ['sculpted-wall',[-17,1.62,-813.7],Math.PI/2,.1],['sculpted-column',[12.5,1.62,-831],0,0],
    ['altar-sculpted',[-9.3,1.62,-849],0,.38],
    ['candles-near',[-2,1.62,-847.3],.38,-.50],
+   ['candle-separated',[4.2,1.62,-812.6],0,-.55],
+   ['candle-base',[17,1.62,-835.5],Math.PI/2,-.4],
+   ['candle-altar',[6.7,10.22,-853.1],0,-.5],
+   ['candle-rear',[-15.1,1.62,-861.2],0,-.48],
    ['gothic-door',[.1,1.62,-802.5],Math.PI,-.12],
    ['sky-blue',[0,1.62,-836],-.576,1.15],['sky-gas',[0,1.62,-836],-2.722,.9],
    ['human-door',[.1,1.62,-804],Math.PI,.10],

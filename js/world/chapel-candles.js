@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createCandleBounce } from './candle-bounce.js';
 
 // Hand-composed clusters. All candles stay lit. Altar groups occupy exposed
 // ledges; their old positions would be buried inside the raised statue plinth.
@@ -75,5 +76,6 @@ export function createChapelCandles({parent,quality='high',columnBases=[],baseHa
     }`});
   const glows=new THREE.InstancedMesh(glowGeo,glowMat,placements.length);glows.name='cappella-bagliori-cera';glows.renderOrder=-2;rotation.setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2);
   placements.forEach(([x,y,z,h],i)=>{const size=.55+.23*Math.sqrt(h/.64);matrix.compose(position.set(x,y+.008,z),rotation,scale.set(size,size,1));glows.setMatrixAt(i,matrix);powers.push(.72+.28*h/.64);});glowGeo.setAttribute('glowPower',new THREE.InstancedBufferAttribute(new Float32Array(powers),1));glows.computeBoundingSphere();parent.add(glows);
-  return{count:placements.length,wax,flames,glows,steady:true,trim(){if(quality!=='low')wax.count=flames.count=glows.count=Math.max(200,Math.round(placements.length*.65));}};
+  const bounce=createCandleBounce(placements,quality);
+  return{count:placements.length,wax,flames,glows,bounce,steady:true,trim(){if(quality!=='low')wax.count=flames.count=glows.count=Math.max(200,Math.round(placements.length*.65));}};
 }
