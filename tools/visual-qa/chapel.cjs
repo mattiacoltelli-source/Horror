@@ -11,7 +11,7 @@ const {serve,launch,Session}=require('./browser.cjs'),catalog=require('./catalog
  manifest.options={profile:'base',reduced:args.includes('--reduced'),inspectionQuality:arg('--quality','high'),torch:!args.includes('--no-torch')};
  manifest.driverHashes=Object.fromEntries(['chapel.cjs','browser.cjs','catalog.cjs'].map(file=>[file,crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname,file))).digest('hex')]));
  const wanted=arg('--shot','').split(',').filter(Boolean),selected=new Set(wanted);
- const server=await serve(root),browser=await launch(),s=new Session(browser,server.base,out,manifest,{maxFrames:54,profile:arg('--profile','base'),reduced:args.includes('--reduced'),inspectionQuality:arg('--quality','high')});
+ const server=await serve(root),browser=await launch(),s=new Session(browser,server.base,out,manifest,{maxFrames:60,profile:arg('--profile','base'),reduced:args.includes('--reduced'),inspectionQuality:arg('--quality','high')});
  const capture=s.shot.bind(s);if(selected.size)s.shot=(id,...args)=>selected.has(id)?capture(id,...args):Promise.resolve(null);
  try{
   await s.open('cinematic','reparto');await s.pose([-.6,1.62,-487.5],Math.PI/2,0);
@@ -37,6 +37,9 @@ const {serve,launch,Session}=require('./browser.cjs'),catalog=require('./catalog
    ['rose-left',[0,1.62,-829.5],Math.PI/2,.88],['rose-right',[0,1.62,-841.5],-Math.PI/2,.90],
    ['statue-face',[0,1.62,-839],0,1.0],['statue-profile',[16,1.62,-848],.687,.85],['statue-whole',[0,1.62,-817],0,.45],['statue-hands',[0,1.62,-837],0,.8],
    ['water-reflection',[8,1.62,-817],-.98,-.28],['water-columns',[19,1.62,-815],.695,-.25],['water-impossible',[15,1.62,-839],0,-.28],
+   ['water-horizon',[0,1.62,-803],0,.04],['rose-close',[14,1.62,-834],-.83,1.1],
+   ['high-left',[-17,1.62,-811.8],1.16,.45],['high-procession',[-17,1.62,-829.5],Math.PI/2,.45],
+   ['high-right',[17,1.62,-858.8],-1.10,.48],['high-rear',[-18,1.62,-860],-.594,.84],
    ['sculpted-wall',[-17,1.62,-813.7],Math.PI/2,.1],['sculpted-column',[12.5,1.62,-831],0,0],
    ['altar-sculpted',[-9.3,1.62,-849],0,.38],
    ['candles-near',[-2,1.62,-847.3],.38,-.50],

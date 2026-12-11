@@ -33,7 +33,18 @@ export function createChapelWater({parent,texture,skyRotation,bounce,low=false,r
           vec2 uv=vec2(atan(s.z,-s.x)/6.2831853,1.-acos(clamp(s.y,-1.,1.))/3.14159265);uv.x=fract(uv.x);
           vec3 reflected=texture2D(uSky,uv).rgb;
           ${low?'':'reflected=mix(reflected,texture2D(uSky,uv+vec2(.0013,-.0011)).rgb,.38);'}
-          reflected*=.23;float nearest=1000.;
+          // A shallow puddle cannot see the open sky through the forty-metre
+          // walls. Bound the cheap reflection before testing nearby columns.
+          vec2 wallInv=(step(vec2(0.),ray.xz)*2.-1.)/max(abs(ray.xz),vec2(.00001));
+          vec2 wallExit=(mix(vec2(-22.,-872.),vec2(22.,-800.),step(vec2(0.),ray.xz))-vWorld.xz)*wallInv;
+          float wallDistance=max(.03,min(wallExit.x,wallExit.y));
+          float wallTop=wallExit.y<wallExit.x&&ray.z<0.?48.:40.;
+          float skyVisible=smoothstep(wallTop-.6,wallTop+1.4,vWorld.y+ray.y*wallDistance);
+          reflected=mix(vec3(.006,.0055,.0048),reflected*.085,skyVisible);
+          float nearest=skyVisible<.5?wallDistance:1000.;
+          float altarHit=baseHit(vWorld,ray,vec3(0.,4.3,-859.),vec3(12.,4.3,6.));
+          altarHit=min(altarHit,baseHit(vWorld,ray,vec3(0.,10.45,-861.6),vec3(7.7,1.85,3.3)));
+          if(altarHit<nearest){nearest=altarHit;reflected=vec3(.006,.005,.004);}
           for(int i=0;i<4;i++){
             if(i>=uColumnCount)break;
             vec3 c=uColumns[i];vec2 o=vWorld.xz-c.xy,d=ray.xz;float a=dot(d,d),b=dot(o,d),disc=b*b-a*(dot(o,o)-c.z*c.z);
@@ -53,13 +64,13 @@ export function createChapelWater({parent,texture,skyRotation,bounce,low=false,r
           if(uGhost>.5&&abs(ray.z)>.001){float t=(-851.-vWorld.z)/ray.z;vec3 q=vWorld+ray*t;vec2 p=(q.xy-vec2(15.,1.3))/vec2(.34,1.3);
             float body=(1.-smoothstep(.48,.78,abs(p.x)))*(1.-smoothstep(.55,1.,abs(p.y)));float head=1.-smoothstep(.19,.28,length((p-vec2(0.,1.05))*vec2(1.,.55)));if(t>0.)reflected*=1.-max(body,head)*.94;
           }
-          float fresnel=.14+.72*pow(1.-max(0.,dot(-eye,n)),4.);
+          float fresnel=.10+.32*pow(1.-max(0.,dot(-eye,n)),4.);
           float sediment=.5+.5*sin(vWorld.x*.83+sin(vWorld.z*.67))*cos(vWorld.z*.73-vWorld.x*.31);
           float dirt=noise(vWorld.xz*35.)*.06;vec3 color=mix(vec3(.008,.008,.006),reflected,clamp(fresnel+dirt-sediment*.10,0.,.9));
           color+=vec3(.040,.017,.004)*texture2D(uCandleBounce,clamp((vWorld.xz-uCandleBounds.xy)*uCandleBounds.zw,0.,1.)).r*uCandleBounceGain;
           vec2 shoreUv=(vUv-.5)*2.;float a=atan(shoreUv.y,shoreUv.x),border=1.+.09*sin(a*3.+uSeed)+.055*cos(a*7.-uSeed*2.);
           float shore=smoothstep(0.,.14,1.-length(shoreUv)/border);if(shore<.005)discard;
-          gl_FragColor=vec4(color,shore*(.30+fresnel*.65)*(.82+.18*sediment));
+          gl_FragColor=vec4(color,shore*(.16+fresnel*.36)*(.82+.18*sediment));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`});
