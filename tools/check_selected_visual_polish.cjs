@@ -37,10 +37,25 @@ const root = path.resolve(__dirname, '..');
   const tunnel = module.namespace.addInfernalMural(new THREE.Group());
   const mural = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshStandardMaterial());
   module.namespace.weatherMuralEdges(mural);
-  assert.equal(mural.material.alphaMap, tunnel.material.alphaMap, 'tower reuses the existing 128px edge mask');
-  const alpha = (x,y) => pixels[(y*128+x)*4];
-  assert.equal(alpha(0,64),0); assert.equal(alpha(64,64),255);
-  assert.ok(new Set(Array.from({ length: 128 },(_,y) => alpha(8,y))).size > 10, 'the border is chipped rather than a uniform rectangle');
-  assert.equal(mural.geometry.attributes.position.count,4, 'weathering adds no geometry');
-  console.log('Selected visual polish PASS: masked metal tint preserves handles/maps and shared instances; one existing mural mask, detailed centre and no extra geometry.');
+  assert.equal(mural.material.alphaMap,tunnel.material.alphaMap,'all painted plaster shares one atlas');
+  const alpha=(x,y)=>pixels[(y*256+x)*4+1];
+  for(let tile=0;tile<4;tile++){
+    const ox=tile%2*128,oy=Math.floor(tile/2)*128;
+    assert.equal(alpha(ox,oy+64),0);assert.equal(alpha(ox+127,oy+64),0);
+    assert.equal(alpha(ox+64,oy+64),255,'central artwork stays opaque');
+    assert.ok(new Set(Array.from({length:128},(_,y)=>alpha(ox+8,oy+y))).size>10,'asymmetric plaster losses');
+  }
+  assert.equal(mural.material.alphaMap.channel,1,'artwork UVs remain independent of mask atlas');
+  const geo=mural.geometry,maskUv=geo.attributes.uv1;
+  assert.equal(maskUv.count,geo.attributes.uv.count);
+  assert.ok(geo.attributes.position.count<=289,'bounded static plaster detail');
+  for(let i=0;i<maskUv.count;i++){
+    assert.ok(Number.isFinite(maskUv.getX(i))&&Number.isFinite(maskUv.getY(i)));
+    assert.ok(Math.abs(geo.attributes.position.getZ(i))<=.0031,'surface stays within existing wall offset');
+  }
+  const shaderM={fragmentShader:'#include <alphamap_fragment>\n#include <emissivemap_fragment>'};
+  mural.material.onBeforeCompile(shaderM);
+  assert.equal((shaderM.fragmentShader.match(/texture2D/g)||[]).length,1,'pigment wear reuses alpha sample');
+  const geometry=mural.geometry;module.namespace.weatherMuralEdges(mural);assert.equal(mural.geometry,geometry,'idempotent preparation');
+  console.log('Selected visual polish PASS: preserved metal maps and handles; shared plaster atlas, independent art UVs, detailed centres, bounded static geometry and one existing alpha lookup.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

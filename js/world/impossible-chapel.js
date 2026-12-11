@@ -162,7 +162,7 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   }
   const surface=(source,color)=>new THREE.MeshLambertMaterial({map:source.map,color,vertexColors:true});
   const materials={stone:surface({map:agedStone},0xb3b6b9),floor:surface({map:agedFloor},0xd0c8b8),metal:surface(mats.rust,0x51433a),wax:new THREE.MeshLambertMaterial({color:0xc2b295,vertexColors:true}),cloth:new THREE.MeshLambertMaterial({color:0x582128,vertexColors:true,side:THREE.DoubleSide})};
-  materials.plinth=new THREE.MeshLambertMaterial({map:agedStone,color:0x9b9386,vertexColors:true,emissive:0x6a5237,emissiveMap:agedStone,emissiveIntensity:.55});
+  materials.plinth=new THREE.MeshLambertMaterial({map:agedStone,color:0x9b9386,vertexColors:true,emissive:0x6a5237,emissiveMap:agedStone,emissiveIntensity:.62});
   materials.plinth.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance *= vColor.rgb;');};
   materials.plinth.customProgramCacheKey=()=> 'chapel-plinth-static-bounce-1';
   materials.spire=surface({map:agedStone},0xb3b6b9);materials.spire.transparent=true;materials.spire.depthWrite=false;
@@ -207,9 +207,32 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
       if(name==='saint'){tex.repeat.set(.58,.75);tex.offset.set(.22,.12);}
       if(name==='door'){tex.repeat.set(.8,1);tex.offset.set(.1,0);}
       mat=floor?new THREE.MeshBasicMaterial({map:tex,color:0x461912,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}):new THREE.MeshLambertMaterial({map:tex,color:0xffffff,transparent:painted,opacity:painted ? .91 : 1,depthWrite:!painted});
+      if(name==='altar'){
+        // Static candle bounce on the carved front. A sparse vertex field
+        // confines the warmth to the lip and two sides, leaving the central
+        // recess dark. Uses the existing artwork lookup, no extra sampler.
+        mat.emissive.setHex(0x88502a);mat.emissiveIntensity=.30;
+        mat.onBeforeCompile=shader=>{
+          shader.vertexShader='attribute float altarAccent;varying float vAltarAccent;\n'+shader.vertexShader;
+          shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vAltarAccent=altarAccent;');
+          shader.fragmentShader='varying float vAltarAccent;\n'+shader.fragmentShader;
+          shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+            totalEmissiveRadiance*=sampledDiffuseColor.rgb*vAltarAccent;`);
+        };
+        mat.customProgramCacheKey=()=> 'chapel-altar-votive-accent-1';
+      }
       artMaterials.set(name,mat);jobs.push(job);
     }
-    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);mesh.position.set(x,y,z);mesh.rotation.set(floor?-Math.PI/2:0,ry,0);mesh.name='cappella-arte-'+name;group.add(mesh);
+    const geometry=new THREE.PlaneGeometry(w,h,name==='altar'?10:1,name==='altar'?6:1);
+    if(name==='altar'){
+      const uv=geometry.attributes.uv,accents=[];
+      for(let i=0;i<uv.count;i++){
+        const u=uv.getX(i),v=uv.getY(i),edge=Math.exp(-(((u-.16)/.20)**2))+Math.exp(-(((u-.84)/.20)**2)),lip=Math.exp(-(((v-.93)/.16)**2));
+        accents.push(.18+.48*Math.min(1,edge)+.24*lip);
+      }
+      geometry.setAttribute('altarAccent',new THREE.Float32BufferAttribute(accents,1));
+    }
+    const mesh=new THREE.Mesh(geometry,mat);mesh.position.set(x,y,z);mesh.rotation.set(floor?-Math.PI/2:0,ry,0);mesh.name='cappella-arte-'+name;group.add(mesh);
     if(painted)weatherMuralEdges(mesh);
   };
   for(const placement of artLayout)panel(...placement);

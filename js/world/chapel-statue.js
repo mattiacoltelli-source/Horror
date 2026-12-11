@@ -32,9 +32,15 @@ export function createChapelStatue({parent,low=false}){
         const key=Math.max(0,n.getX(i)*-.58+n.getY(i)*.35+n.getZ(i)*.74),a=Math.atan2(p.getX(i),p.getZ(i));
         const x=p.getX(i),y=p.getY(i),z=p.getZ(i),crease=o===front?1:.80+.20*Math.sin(a*9+y*.021),v=(.12+.88*key)*crease;
         // Local, static sky/candle accents. No extra light, shadow or tick.
-        const face=z>0?Math.exp(-(((x+.7)/3.2)**2+((y-35.9)/3.4)**2)):0;
-        const hands=z>0?Math.exp(-(((x+.3)/2.5)**2+((y-27.7)/2.3)**2)):0;
-        colors[i*3]=v*.94+face*.20+hands*.13;colors[i*3+1]=v+face*.29+hands*.07;colors[i*3+2]=v*.97+face*.39+hands*.025;
+        // A broad, cool grazing accent catches one cheek and the hood edge;
+        // the lower, warm accent picks out the hands above the altar candles.
+        // Normals keep the folds and opposite side dark rather than filling
+        // the entire portrait. These values are baked into the existing VBO.
+        const skyFacing=.3+.7*Math.max(0,n.getX(i)*-.68+n.getY(i)*.45+n.getZ(i)*.57);
+        const votiveFacing=.4+.6*Math.max(0,n.getX(i)*.35-n.getY(i)*.65+n.getZ(i)*.67);
+        const face=z>0?Math.exp(-(((x+1.1)/3.4)**2+((y-35.9)/3.6)**2))*skyFacing:0;
+        const hands=z>0?Math.exp(-(((x+.3)/2.9)**2+((y-27.7)/2.5)**2))*votiveFacing:0;
+        colors[i*3]=v*.94+face*.65+hands*.60;colors[i*3+1]=v+face*.83+hands*.32;colors[i*3+2]=v*.97+face*1.05+hands*.12;
       }
       o.geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
     }});

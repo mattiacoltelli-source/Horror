@@ -1,0 +1,217 @@
+{
+  "baselineCommit": "025aaf92d76376fb8cbde12712b0ab0edc90c35a",
+  "viewport": [
+    360,
+    804
+  ],
+  "quality": "mid",
+  "beforeFrames": 21,
+  "afterFrames": 21,
+  "errorsBefore": [],
+  "errorsAfter": [],
+  "drawCallsUnchanged": true,
+  "resourcesBefore": {
+    "memory": {
+      "geometries": 181,
+      "textures": 414
+    },
+    "programs": 161,
+    "lights": [
+      "HemisphereLight",
+      "PointLight",
+      "PointLight",
+      "PointLight",
+      "PointLight"
+    ]
+  },
+  "resourcesAfter": {
+    "memory": {
+      "geometries": 181,
+      "textures": 414
+    },
+    "programs": 161,
+    "lights": [
+      "HemisphereLight",
+      "PointLight",
+      "PointLight",
+      "PointLight",
+      "PointLight"
+    ]
+  },
+  "measurements": [
+    {
+      "id": "tunnel-arco",
+      "drawCallsBefore": 25,
+      "drawCallsAfter": 25,
+      "trianglesBefore": 20462,
+      "trianglesAfter": 20462
+    },
+    {
+      "id": "tunnel-murales-fumo",
+      "drawCallsBefore": 26,
+      "drawCallsAfter": 26,
+      "trianglesBefore": 21678,
+      "trianglesAfter": 21724
+    },
+    {
+      "id": "tunnel-porta",
+      "drawCallsBefore": 24,
+      "drawCallsAfter": 24,
+      "trianglesBefore": 26878,
+      "trianglesAfter": 26878
+    },
+    {
+      "id": "ward-orizzonte-1",
+      "drawCallsBefore": 11,
+      "drawCallsAfter": 11,
+      "trianglesBefore": 8280,
+      "trianglesAfter": 8280
+    },
+    {
+      "id": "ward-letto",
+      "drawCallsBefore": 30,
+      "drawCallsAfter": 30,
+      "trianglesBefore": 39976,
+      "trianglesAfter": 39976
+    },
+    {
+      "id": "ward-near-tiles",
+      "drawCallsBefore": 11,
+      "drawCallsAfter": 11,
+      "trianglesBefore": 8280,
+      "trianglesAfter": 8280
+    },
+    {
+      "id": "warehouse-murale-corridoio",
+      "drawCallsBefore": 15,
+      "drawCallsAfter": 15,
+      "trianglesBefore": 8508,
+      "trianglesAfter": 8618
+    },
+    {
+      "id": "warehouse-murale-demone",
+      "drawCallsBefore": 15,
+      "drawCallsAfter": 15,
+      "trianglesBefore": 6268,
+      "trianglesAfter": 6378
+    },
+    {
+      "id": "tower-murale-occhi",
+      "drawCallsBefore": 11,
+      "drawCallsAfter": 11,
+      "trianglesBefore": 16442,
+      "trianglesAfter": 16504
+    },
+    {
+      "id": "tower-murale-volti",
+      "drawCallsBefore": 17,
+      "drawCallsAfter": 17,
+      "trianglesBefore": 8214,
+      "trianglesAfter": 8296
+    },
+    {
+      "id": "tower-murale-suora",
+      "drawCallsBefore": 12,
+      "drawCallsAfter": 12,
+      "trianglesBefore": 10658,
+      "trianglesAfter": 10728
+    },
+    {
+      "id": "tower-trono",
+      "drawCallsBefore": 14,
+      "drawCallsAfter": 14,
+      "trianglesBefore": 17000,
+      "trianglesAfter": 17048
+    },
+    {
+      "id": "tower-angelo",
+      "drawCallsBefore": 10,
+      "drawCallsAfter": 10,
+      "trianglesBefore": 10654,
+      "trianglesAfter": 10700
+    },
+    {
+      "id": "chapel-entry",
+      "drawCallsBefore": 31,
+      "drawCallsAfter": 31,
+      "trianglesBefore": 59352,
+      "trianglesAfter": 59470
+    },
+    {
+      "id": "chapel-altar",
+      "drawCallsBefore": 26,
+      "drawCallsAfter": 26,
+      "trianglesBefore": 56136,
+      "trianglesAfter": 56254
+    },
+    {
+      "id": "chapel-face",
+      "drawCallsBefore": 25,
+      "drawCallsAfter": 25,
+      "trianglesBefore": 56072,
+      "trianglesAfter": 56190
+    },
+    {
+      "id": "chapel-hands",
+      "drawCallsBefore": 25,
+      "drawCallsAfter": 25,
+      "trianglesBefore": 56072,
+      "trianglesAfter": 56190
+    },
+    {
+      "id": "chapel-altar-close",
+      "drawCallsBefore": 20,
+      "drawCallsAfter": 20,
+      "trianglesBefore": 52496,
+      "trianglesAfter": 52614
+    },
+    {
+      "id": "chapel-procession",
+      "drawCallsBefore": 16,
+      "drawCallsAfter": 16,
+      "trianglesBefore": 35382,
+      "trianglesAfter": 35700
+    },
+    {
+      "id": "chapel-saint",
+      "drawCallsBefore": 16,
+      "drawCallsAfter": 16,
+      "trianglesBefore": 35382,
+      "trianglesAfter": 35512
+    },
+    {
+      "id": "chapel-sigil",
+      "drawCallsBefore": 16,
+      "drawCallsAfter": 16,
+      "trianglesBefore": 37222,
+      "trianglesAfter": 37340
+    }
+  ],
+  "sourceSha256": {
+    "js/world/lights.js": "421115c61e306a45ebaa1845a43d266129f4c054bdae19e1d8ef1caa3a546f6f",
+    "js/world/painted-mural.js": "f421e119f26008f662e065165f0d0731c3032b8e09eb316e970ca402bd086008",
+    "js/main.js": "8c4dac784eb81c0252f6a3404e4feebf8184772c0f7db3d6c7cd6079f399b94c",
+    "js/world/chapel-statue.js": "c6bb3c70feecfb7dc39d1670b1cb0565163ace1dbd4a1ce59325700d0a3b8b9d",
+    "js/world/impossible-chapel.js": "8546f1961c2b35fc30930ddb17159e22673a2b80d6277a3da1f8477c07bdd47d"
+  },
+  "limitations": [
+    "Fixed desktop Chromium SwiftShader inspection, no native Android FPS measurement.",
+    "Resource counters are objects, not GPU bytes. Atlas storage grows from 128x128 to 256x256 RGBA (estimated +256 KiB with mipmaps), no extra decoded image object.",
+    "Frame-time sample in the ascent test is software rendering and is not a controlled before/after performance comparison."
+  ],
+  "additionalVisualCheck": {
+    "quality": "high",
+    "profile": "mati",
+    "frames": 7,
+    "errors": [],
+    "poses": [
+      "ward-near-tiles",
+      "tower-murale-occhi",
+      "chapel-altar",
+      "chapel-face",
+      "chapel-hands",
+      "chapel-procession",
+      "chapel-sigil"
+    ]
+  }
+}
