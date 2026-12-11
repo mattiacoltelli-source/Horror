@@ -198,7 +198,7 @@ Ambiente riservato alla versione generica; questa acquisizione usa `base=1`.
 node tools/visual-qa/chapel.cjs --out tools/visual-qa/output/chapel-review
 ```
 
-Acquisizione mirata di 51 fotogrammi del vero controller della deviazione:
+Acquisizione mirata di 57 fotogrammi del vero controller della deviazione:
 porta del reparto, navata, cielo, colonne, altare, statua, rosoni, acqua,
 bassorilievi, nicchie, sigillo, porta umana, ritorno e nuovo dettaglio della
 cantina. Include quattro istanti delle candele sempre accese e controlla la
@@ -237,4 +237,8 @@ Luce ricevuta da pavimento e basamenti a tutte le candele:
 `--no-torch` esclude la torcia nell'acquisizione; quattro pose aggiuntive osservano
 candele isolate, basamenti, gruppi posteriori e candele rialzate sull'altare.
 `node tools/check_chapel_candle_light_browser.cjs` verifica i pixel illuminati
-nei 19 gruppi con fiamme, cera, aloni e luci vere nascosti.
+nei 24 gruppi con fiamme, cera, aloni e luci vere nascosti.
+
+L'aggiornamento [acqua discreta, rosoni e candele rialzate](../../docs/chapel-subtle-water-high-candles.md)
+aggiunge sei pose e porta il controllo della luce a 24 gruppi. Le vecchie
+acquisizioni e recensioni restano legate alle rispettive versioni.

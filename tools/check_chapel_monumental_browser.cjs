@@ -14,20 +14,24 @@ const {serve,launch,Session}=require('./visual-qa/browser.cjs');
     const black=new g.THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1);black.needsUpdate=true;
     const draw=()=>{g.scene.updateMatrixWorld(true);r.render(g.scene,g.camera);const pixels=new Uint8Array(w*h*4);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);return pixels;};
     const different=(a,b)=>{let n=0;for(let i=0;i<a.length;i+=4)if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>2)n++;return n;};
-    let reflection,ghost,columns,bases;const tex=water.map(m=>m.material.uniforms.uSky.value),columnPositions=water.map(m=>m.material.uniforms.uColumns.value.map(v=>v.clone()));
+    let reflection,ghost,columns,bases,horizonSky,horizonBlue;const tex=water.map(m=>m.material.uniforms.uSky.value),columnPositions=water.map(m=>m.material.uniforms.uColumns.value.map(v=>v.clone()));
     try{
       r.setRenderTarget(null);const normal=draw();water[2].material.uniforms.uGhost.value=0;ghost=different(normal,draw());water[2].material.uniforms.uGhost.value=1;
-      water.forEach(m=>m.material.uniforms.uSky.value=black);reflection=different(normal,draw());
+      water.forEach(m=>m.material.uniforms.uSky.value=black);horizonSky=different(normal,draw());
       water.forEach((m,i)=>m.material.uniforms.uSky.value=tex[i]);
+      g.player.pos.set(15,1.62,-845);g.player.yaw=0;g.player.pitch=-1.25;g.player.update(0,0);const down=draw();
+      water.forEach(m=>m.material.uniforms.uSky.value=black);reflection=different(down,draw());water.forEach((m,i)=>m.material.uniforms.uSky.value=tex[i]);
+      g.player.pos.set(0,1.62,-803);g.player.yaw=0;g.player.pitch=.04;g.player.update(0,0);const wet=draw();water.forEach(m=>m.visible=false);const dry=draw();water.forEach(m=>m.visible=true);horizonBlue=0;for(let i=2;i<wet.length;i+=4)horizonBlue=Math.max(horizonBlue,wet[i]-dry[i]);
       g.player.pos.set(19,1.62,-815);g.player.yaw=.695;g.player.pitch=-.25;g.player.update(0,0);const withColumns=draw();
       water.forEach(m=>m.material.uniforms.uBaseReflection.value=0);bases=different(withColumns,draw());water.forEach(m=>m.material.uniforms.uBaseReflection.value=1);
       water.forEach(m=>m.material.uniforms.uColumns.value.forEach(v=>v.set(500,500,.01)));columns=different(withColumns,draw());
     }finally{water.forEach((m,i)=>{m.material.uniforms.uBaseReflection.value=1;m.material.uniforms.uSky.value=tex[i];m.material.uniforms.uColumns.value.forEach((v,j)=>v.copy(columnPositions[i][j]));});water[2].material.uniforms.uGhost.value=1;r.setRenderTarget(target);black.dispose();}
-    return{reflection,ghost,columns,bases,buffer:[w,h]};
+    return{reflection,ghost,columns,bases,horizonSky,horizonBlue,buffer:[w,h]};
   });
   fs.writeFileSync(path.join(out,'pixels.json'),JSON.stringify(pixels));console.log('Reflection evidence',JSON.stringify(pixels));
   assert.ok(pixels.reflection>100,'the shared star panorama contributes actual reflected pixels');assert.ok(pixels.ghost>15,'a visible presence belongs to the reflection alone');assert.ok(pixels.columns>100,'nearby columns have actual reflected silhouettes');
   assert.ok(pixels.bases>100,'stepped bases contribute real reflected pixels');
+  assert.equal(pixels.horizonSky,0,'opaque walls block sky at the grazing angle');assert.ok(pixels.horizonBlue<=12,'no bright blue reflection bands at the entrance');
   await s.pose([14.9,1.62,-839],Math.PI,-.35);
   const haloPixels=await s.page.evaluate(()=>{
     const g=__g,r=g.renderer,gl=r.getContext(),water=g.chapel.monument.water.meshes,sky=g.chapel.group.getObjectByName('cappella-cielo');

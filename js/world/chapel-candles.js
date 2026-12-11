@@ -3,19 +3,26 @@ import { createCandleBounce } from './candle-bounce.js';
 
 // Hand-composed clusters. All candles stay lit. Altar groups occupy exposed
 // ledges; their old positions would be buried inside the raised statue plinth.
-export const CHAPEL_CANDLES=[[-4.8,-805,18],[4.2,-816,15],[-13.8,-850,24],[-3,-849.5,42],[-10.4,-810,14],[14.9,-811.1,12],[-14.8,-823.8,20],[10.4,-823,15],[-10.4,-837,18],[14.9,-835.5,17],[-14.9,-849.2,25],[10.6,-848.7,23],[-15.1,-864.2,20],[14.9,-863.5,16],[-6.3,-856.5,16,8.6],[7.2,-856.3,12,8.6],[9.7,-861.4,9,8.6],[-8,-850,17],[9,-851,14]];
+export const CHAPEL_SCONCES=[
+  {x:-21.35,z:-813.7,base:3.85,side:-1},
+  {x:-21.35,z:-829.5,base:3.45,side:-1},
+  {x:21.35,z:-861,base:4.1,side:1},
+  {x:12.5,z:-834.5,base:3.45,side:0},
+  {x:-10.5,z:-871.1,base:16.3,side:0},
+];
+export const CHAPEL_CANDLES=[[-4.8,-805,18],[4.2,-816,15],[-13.8,-850,24],[-3,-849.5,42],[-10.4,-810,14],[14.9,-811.1,12],[-14.8,-823.8,20],[10.4,-823,15],[-10.4,-837,18],[14.9,-835.5,17],[-14.9,-849.2,25],[10.6,-848.7,23],[-15.1,-864.2,20],[14.9,-863.5,16],[-6.3,-856.5,16,8.6],[7.2,-856.3,12,8.6],[9.7,-861.4,9,8.6],[-8,-850,17],[9,-851,14],...CHAPEL_SCONCES.map(s=>[s.x,s.z,5,s.base,s.side?.13:.72,s.side?.72:.13])];
 export const CHAPEL_PRACTICAL_LIGHTS=[CHAPEL_CANDLES[0],CHAPEL_CANDLES[3]].map(([x,z])=>[x,1.1,z]);
 
 export function createChapelCandles({parent,quality='high',columnBases=[],baseHalf=1.575}){
   const factor=quality==='low'?.65:quality==='mid'?.82:1,placements=[];let seed=5817;
   const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   for(let group=0;group<CHAPEL_CANDLES.length;group++){
-    const [cx,cz,n,base=0]=CHAPEL_CANDLES[group];
+    const [cx,cz,n,base=0,spreadX=group===3?1.65:.82,spreadZ=group===3?.9:.7]=CHAPEL_CANDLES[group];
     for(let i=0;i<Math.round(n*factor);i++){
-      const angle=random()*6.283,dist=Math.sqrt(random()),spread=group===3?1.65:.82;
-      let x=cx+Math.cos(angle)*dist*spread,z=cz+Math.sin(angle)*dist*(group===3?.9:.7);
+      const angle=random()*6.283,dist=Math.sqrt(random());
+      let x=cx+Math.cos(angle)*dist*spreadX,z=cz+Math.sin(angle)*dist*spreadZ;
       if(base===0)for(const[bx,bz]of columnBases){const dx=x-bx,dz=z-bz,reach=baseHalf+.16;if(Math.abs(dx)<reach&&Math.abs(dz)<reach){if(Math.abs(dx)>Math.abs(dz))x=bx+(dx>=0?reach:-reach);else z=bz+(dz>=0?reach:-reach);}}
-      const height=.11+Math.pow(random(),1.7)*.53,width=.65+random()*.9,phase=random()*6.283;random(); // preserve the authored scatter sequence
+      const height=(group>=19?.36:.11)+Math.pow(random(),1.7)*(group>=19?.40:.53),width=.65+random()*.9,phase=random()*6.283;random(); // preserve the authored scatter sequence
       placements.push([x,base,z,height,width,phase,group,true,i/Math.round(n*factor)]);
     }
   }

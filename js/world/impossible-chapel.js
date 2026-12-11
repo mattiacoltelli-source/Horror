@@ -4,7 +4,7 @@ import { sharedSpaceSky, spaceSkyMaterial } from './shared-space-sky.js';
 import { createCosmicStars } from './cosmic-stars.js';
 import { CHAPEL_ART, CHAPEL_SURFACES } from './chapel-art.js';
 import { weatherMuralEdges } from './painted-mural.js';
-import { createChapelCandles } from './chapel-candles.js';
+import { createChapelCandles, CHAPEL_SCONCES } from './chapel-candles.js';
 import { chapelWindowWall, createChapelRoses } from './chapel-roses.js';
 import { createChapelWater } from './chapel-water.js';
 import { createChapelStatue } from './chapel-statue.js';
@@ -109,6 +109,11 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
     for(const y of[1.6,2.15]){const ring=weather(new THREE.CylinderGeometry(1.27,1.32,.18,12));add('stone',ring,x,y,z,.70);}
   }
   // The actual altar table is eight metres high, not only its backdrop.
+  for(const s of CHAPEL_SCONCES){
+    const x=s.side?s.side*21.55:s.x,z=s.side?s.z:s.z-(s.base>12?.4:.25);
+    box('stone',x,s.base-.06,z,s.side?1.05:2.15,.12,s.side?2.15:s.base>12?1.35:1.05,.48);
+    for(const offset of[-.62,.62])box('stone',s.side?s.side*21.86:x+offset,s.base-.38,s.side?z+offset:z-.32,s.side?.28:.24,.58,s.side?.24:.28,.45,true);
+  }
   box('stone',0,.22,-859,24,.44,12,.73);
   box('stone',0,3.7,-859,21,6.8,9,.50);box('stone',0,7.85,-859,23.5,1.5,11,.83);
   for(const x of[-10.6,10.6])box('stone',x,4,-853.98,1.15,7.2,.36,.83);

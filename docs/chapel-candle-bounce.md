@@ -1,5 +1,8 @@
 # Luce ambientale per tutte le candele della cappella
 
+Versione successiva: [cinque gruppi rialzati e mappa RGBA a quattro quote](chapel-subtle-water-high-candles.md).
+Le misure sotto documentano l'intervento precedente con 19 gruppi.
+
 Gli aloni piccoli della versione precedente lasciavano alcuni gruppi leggibili
 quasi soltanto attraverso la fiamma. Il nuovo intervento fa ricevere luce calda
 anche alle superfici vicine: pavimento, basamenti, pietra, cera, rilievi e acqua.
