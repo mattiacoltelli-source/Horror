@@ -209,13 +209,17 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   ];
   const skyQuaternion=skyGroup.quaternion.clone().multiply(sky.quaternion).invert();
   const skyRotation=new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(skyQuaternion));
-  const water=createChapelWater({parent:group,texture:panorama.target.texture,skyRotation,low:lowQuality,reduced});
+  const water=createChapelWater({parent:group,texture:panorama.target.texture,skyRotation,bounce:candles.bounce,low:lowQuality,reduced});
   let detailTrimmed=lowQuality;
   jobs.push(roses.ready,statue.ready,...reliefs.map(r=>r.ready));
   const ready=Promise.all(jobs).then(()=>{
     if(surfaceStatus.errors.includes('stone'))materials.stone.map=materials.spire.map=materials.plinth.map=materials.plinth.emissiveMap=mats.stone.map;
     if(surfaceStatus.errors.includes('floor'))materials.floor.map=mats.floorB.map;
     if(surfaceStatus.errors.includes('wear')&&wearMesh)wearMesh.visible=false;
+    // These are chapel-owned materials. Shared cellar relief resources remain
+    // untouched: integrated chapel reliefs already use their own joined copy.
+    for(const material of [materials.stone,materials.floor,materials.plinth,materials.metal,materials.cloth,candles.wax.material,...artMaterials.values()])candles.bounce.install(material);
+    for(const relief of reliefs)relief.group.traverse(o=>{if(o.isMesh)candles.bounce.install(o.material);});
   });
   const result={group,ready,artStatus,surfaceStatus,columns,bounds:[-21.6,21.6,-871.6,-801],altar:CHAPEL.altar,prepared:false,monument:{statue,roses,candles,water,reliefs},
     resetArt(){water.reset();},

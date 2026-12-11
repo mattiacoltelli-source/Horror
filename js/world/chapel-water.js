@@ -3,7 +3,7 @@ import * as THREE from 'three';
 export const CHAPEL_POOLS=[[14,-821,5.3,9],[-8.3,-835,4.8,8.5],[15,-845,4.3,6.2]];
 // Analytic reflections, evaluated only on three small puddles. No render target,
 // reflector scene, depth copy, pixel readback, screen-space pass or GPU query.
-export function createChapelWater({parent,texture,skyRotation,low=false,reduced=false}){
+export function createChapelWater({parent,texture,skyRotation,bounce,low=false,reduced=false}){
   const time={value:0},meshes=[];let age=0;
   const columns=[[-12.5,-810],[-12.5,-823],[-12.5,-836],[-12.5,-849],[-12.5,-864],[12.5,-810],[12.5,-823],[12.5,-836],[12.5,-849],[12.5,-864]];
   for(let index=0;index<CHAPEL_POOLS.length;index++){
@@ -56,12 +56,15 @@ export function createChapelWater({parent,texture,skyRotation,low=false,reduced=
           float fresnel=.14+.72*pow(1.-max(0.,dot(-eye,n)),4.);
           float sediment=.5+.5*sin(vWorld.x*.83+sin(vWorld.z*.67))*cos(vWorld.z*.73-vWorld.x*.31);
           float dirt=noise(vWorld.xz*35.)*.06;vec3 color=mix(vec3(.008,.008,.006),reflected,clamp(fresnel+dirt-sediment*.10,0.,.9));
+          color+=vec3(.040,.017,.004)*texture2D(uCandleBounce,clamp((vWorld.xz-uCandleBounds.xy)*uCandleBounds.zw,0.,1.)).r*uCandleBounceGain;
           vec2 shoreUv=(vUv-.5)*2.;float a=atan(shoreUv.y,shoreUv.x),border=1.+.09*sin(a*3.+uSeed)+.055*cos(a*7.-uSeed*2.);
           float shore=smoothstep(0.,.14,1.-length(shoreUv)/border);if(shore<.005)discard;
           gl_FragColor=vec4(color,shore*(.30+fresnel*.65)*(.82+.18*sediment));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`});
+    material.uniforms.uCandleBounce={value:bounce.texture};material.uniforms.uCandleBounds=bounce.uvBounds;material.uniforms.uCandleBounceGain=bounce.enabled;
+    material.fragmentShader='uniform sampler2D uCandleBounce;uniform vec4 uCandleBounds;uniform float uCandleBounceGain;\n'+material.fragmentShader;
     const mesh=new THREE.Mesh(geometry,material);mesh.name='cappella-acqua-'+index;mesh.position.set(x,.016,z);mesh.userData.reflection={method:'shared panorama + bounded analytic columns and stepped bases',columns:low?2:4,baseSteps:low?1:2,impossiblePresence:index===2};parent.add(mesh);meshes.push(mesh);
   }
   return{meshes,trim(){for(const mesh of meshes){mesh.material.uniforms.uColumnCount.value=2;mesh.material.uniforms.uFootSteps.value=1;mesh.userData.reflection.columns=2;mesh.userData.reflection.baseSteps=1;}},reset(){age=0;time.value=0;},update(dt){if(!(dt>0)||!parent.visible)return;age+=dt;time.value=reduced?0:age;},get time(){return time.value;}};
