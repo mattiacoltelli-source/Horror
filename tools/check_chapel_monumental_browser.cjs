@@ -5,7 +5,7 @@ const {serve,launch,Session}=require('./visual-qa/browser.cjs');
  const manifest={frames:[],videos:[],errors:[]},server=await serve(root),browser=await launch(),s=new Session(browser,server.base,out,manifest,{maxFrames:5,profile:'base',inspectionQuality:'mid'});
  try{
   await s.open('cinematic','reparto');assert.equal(await s.page.evaluate(()=>__g.chapel.enter()),true);await s.advance(1.3);
-  // Isolate steady candles from the explicitly requested judgement blackout.
+  // Isolate candle lighting from the separate black-hole accent light.
   await s.page.evaluate(()=>{__g.chapel.monument.sun.state.enabled=false;__g.sim(.05,1/60);});
   const initial=await s.page.evaluate(()=>{const g=__g,m=g.chapel.monument,box=new g.THREE.Box3().setFromObject(m.statue.group);return{quality:globalThis.__quality,statue:m.statue.status,statueHeight:box.max.y-box.min.y,candles:m.candles.count,live:m.candles.flames.count,roses:m.roses.status,reliefs:m.reliefs.map(r=>r.status),water:m.water.meshes.map(o=>o.userData.reflection),lights:g.scene.children.filter(o=>o.isPointLight&&o.visible&&o.intensity>0).length};});
   assert.equal(initial.quality,'mid');assert.equal(initial.statue.loaded,true);assert.equal(initial.statue.animated,false);assert.ok(initial.statueHeight>30);assert.ok(initial.candles>250&&initial.candles<350);assert.equal(initial.roses.loaded,true);assert.ok(initial.reliefs.every(r=>r.loaded));assert.equal(initial.lights,2);

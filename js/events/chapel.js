@@ -12,11 +12,11 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
   const hemi=scene.children.find(o=>o.isHemisphereLight),lookTarget=new THREE.Vector3(CHAPEL_DOOR.x,CHAPEL_DOOR.y,CHAPEL_DOOR.z);
   const cuePosition=[0,24,-861];
   let age=0,cooldown=0,snapshot=null,committed=false,prepared=null,rumble=null,rumbleDone=false,conclude=null;
-  let solarAudio=null,solarLight=null,waveSerial=0,arcSerial=0;
+  let solarAudio=null,solarLight=null;
   const stopSun=()=>{solarAudio?.stop();solarAudio=null;C.monument?.candles.setLevel(1);if(soleLight&&solarLight){soleLight.position.copy(solarLight.position);soleLight.color.copy(solarLight.color);soleLight.intensity=solarLight.intensity;soleLight.distance=solarLight.distance;soleLight.decay=solarLight.decay;solarLight=null;}};
   scene.add(C.group);
   const prompt=value=>{if(value===C.near)return;const owned=C.near;C.near=value;if(value){actBtn.textContent=C.finale?'OLTRE':'APRI';actBtn.classList.remove('hidden');}else if(owned)actBtn.classList.add('hidden');};
-  C.prepare=()=>prepared??=(async()=>{await C.ready;await prepare?.({roots:[C.group,...(C.monument?.sun?[C.monument.sun.wave]:[])]});C.prepared=true;})();
+  C.prepare=()=>prepared??=(async()=>{await C.ready;await prepare?.({roots:[C.group]});C.prepared=true;})();
   const facing=(target,range,dot)=>{direction.copy(target).sub(player.pos);const distance=direction.length();return distance<range&&distance>.03&&direction.multiplyScalar(1/distance).dot(player.forward)>dot;};
   const hideCaption=()=>{subtitle.style.opacity=0;};
   const save=()=>({
@@ -37,7 +37,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
     player.pos.set(.1,1.62,-802.8);player.yaw=0;player.pitch=C.finale?.28:.10;player.box=C.bounds;player.speedNow=0;
     player.constrainMove=(x,z)=>C.move(x,z,player.pos);camera.fov=68;camera.far=240;camera.updateProjectionMatrix();
     C.time=0;rumbleDone=false;C.resetArt?.();
-    const sun=C.monument?.sun;if(sun){waveSerial=arcSerial=0;solarAudio=audio.blackSun?.(sun.group.position.toArray());if(soleLight){solarLight={position:soleLight.position.clone(),color:soleLight.color.clone(),intensity:soleLight.intensity,distance:soleLight.distance,decay:soleLight.decay};soleLight.position.copy(sun.group.position);soleLight.color.setHex(0xff2909);soleLight.distance=105;soleLight.decay=1.6;}}
+    const sun=C.monument?.sun;if(sun){solarAudio=audio.blackSun?.(sun.group.position.toArray());if(soleLight){solarLight={position:soleLight.position.clone(),color:soleLight.color.clone(),intensity:soleLight.intensity,distance:soleLight.distance,decay:soleLight.decay};soleLight.position.copy(sun.group.position);soleLight.color.setHex(0xffcf9a);soleLight.intensity=65;soleLight.distance=95;soleLight.decay=2;}}
   };
   const restore=()=>{
     stopSun();
@@ -105,12 +105,8 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
     if(C.group.visible){
       C.updateView?.(C.state==='inside'?dt:0,time,camera);
       const sun=C.monument?.sun;if(sun&&C.state==='inside'){
-        const s=sun.state;if(soleLight&&solarLight)soleLight.intensity=430*s.radiance;
-        for(const lamp of lights.lamps)lamp.base=s.level;
-        solarAudio?.update(s.proximity,sun.uniforms.uBeat.value,s.judgement,s.age);
-        if(s.waveSerial>waveSerial){waveSerial=s.waveSerial;solarAudio?.judgement();}
-        if(s.arcSerial>arcSerial){arcSerial=s.arcSerial;solarAudio?.discharge();}
-        if(!reduced&&s.phase==='judgement')player.shake=Math.max(player.shake||0,s.judgement*.22);
+        if(soleLight&&solarLight)soleLight.intensity=65*sun.state.radiance;
+        solarAudio?.update();
       }
     }
   };

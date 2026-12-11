@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import { BLACK_HOLE_DISC_GLSL } from './black-sun.js';
 
 export const CHAPEL_POOLS=[[14,-821,5.3,9],[-8.3,-835,4.8,8.5],[15,-845,4.3,6.2]];
 // Analytic reflections, evaluated only on three small puddles. No render target,
 // reflector scene, depth copy, pixel readback, screen-space pass or GPU query.
-export function createChapelWater({parent,texture,skyRotation,bounce,low=false,reduced=false}){
+export function createChapelWater({parent,texture,skyRotation,bounce,blackHole,low=false,reduced=false}){
   const time={value:0},meshes=[];let age=0;
   const columns=[[-12.5,-810],[-12.5,-823],[-12.5,-836],[-12.5,-849],[-12.5,-864],[12.5,-810],[12.5,-823],[12.5,-836],[12.5,-849],[12.5,-864]];
   for(let index=0;index<CHAPEL_POOLS.length;index++){
@@ -19,6 +20,8 @@ export function createChapelWater({parent,texture,skyRotation,bounce,low=false,r
     const material=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uColumnCount:{value:low?2:4},uFootSteps:{value:low?1:2},uBaseReflection:{value:1},uT:time,uSeed:{value:index},uSky:{value:texture},uSkyInv:{value:skyRotation},uColumns:{value:nearest},uGhost:{value:index===2?1:0}},
       vertexShader:`varying vec3 vWorld;varying vec2 vUv;void main(){vUv=uv;vec4 p=modelMatrix*vec4(position,1.);vWorld=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
       fragmentShader:`precision highp float;varying vec3 vWorld;varying vec2 vUv;uniform float uT,uGhost,uSeed,uBaseReflection;uniform int uColumnCount,uFootSteps;uniform sampler2D uSky;uniform mat3 uSkyInv;uniform vec3 uColumns[4];
+        uniform vec3 uHolePosition;uniform float uHoleRadius,uHoleStrength,uHoleGain;uniform mat3 uHoleDiscInv;
+        ${BLACK_HOLE_DISC_GLSL}
         float noise(vec2 p){return fract(sin(dot(floor(p),vec2(127.1,311.7)))*43758.5453);}
         float baseHit(vec3 origin,vec3 ray,vec3 center,vec3 halfSize){
           vec3 inv=(step(vec3(0.),ray)*2.-1.)/max(abs(ray),vec3(.00001));
@@ -56,6 +59,18 @@ export function createChapelWater({parent,texture,skyRotation,bounce,low=false,r
               if(foot<nearest){nearest=foot;vec3 q=vWorld+ray*foot;reflected=vec3(.007,.008,.009)*(1.+.13*sin(q.y*32.+q.x));}
             }
           }
+          // A bounded mirror-ray hit, not a screen-aligned glow. Existing walls,
+          // pillars and altar hide it; the statue also blocks this small detail.
+          if(uHoleGain*uHoleStrength>.001){
+            float blocked=min(nearest,baseHit(vWorld,ray,vec3(0.,28.1,-861.),vec3(5.7,15.8,3.8)));
+            vec3 o=vWorld-uHolePosition;float b=dot(o,ray),h=b*b-dot(o,o)+uHoleRadius*uHoleRadius;
+            float coreT=h>0.?-b-sqrt(max(0.,h)):1000.;if(coreT<.03)coreT=1000.;
+            if(coreT<blocked)reflected*=.08;
+            vec3 local=uHoleDiscInv*o,dir=uHoleDiscInv*ray;
+            if(abs(dir.z)>.0001){float t=-local.z/dir.z;if(t>.03&&t<min(blocked,coreT)){vec4 gas=blackHoleGas((local+dir*t).xy,uHoleRadius,uT);reflected=mix(reflected,gas.rgb*.38,gas.a*uHoleGain*uHoleStrength);}}
+            float closest=-b,impact=length(o+ray*closest)/uHoleRadius;
+            if(closest>.03&&closest<blocked&&impact>1.){float halo=exp(-pow((impact-1.018)/.022,2.));reflected+=vec3(.17,.115,.055)*halo*uHoleGain*uHoleStrength;}
+          }
           vec3 l0=vec3(-4.8,1.1,-805.),l1=vec3(-3.,1.1,-849.5);
           float light=pow(max(0.,dot(ray,normalize(l0-vWorld))),220.)+pow(max(0.,dot(ray,normalize(l1-vWorld))),220.);
           reflected+=vec3(.30,.105,.018)*light;
@@ -75,6 +90,7 @@ export function createChapelWater({parent,texture,skyRotation,bounce,low=false,r
           #include <colorspace_fragment>
         }`});
     material.uniforms.uCandleBounce={value:bounce.texture};material.uniforms.uCandleBounds=bounce.uvBounds;material.uniforms.uCandleBounceGain=bounce.enabled;
+    material.uniforms.uHolePosition=blackHole?.position||{value:new THREE.Vector3(0,55.8,-859)};material.uniforms.uHoleRadius=blackHole?.radius||{value:3.58};material.uniforms.uHoleDiscInv=blackHole?.inverse||{value:new THREE.Matrix3()};material.uniforms.uHoleStrength=blackHole?.strength||{value:0};material.uniforms.uHoleGain={value:1};
     material.fragmentShader='uniform sampler2D uCandleBounce;uniform vec4 uCandleBounds;uniform float uCandleBounceGain;\n'+material.fragmentShader;
     const mesh=new THREE.Mesh(geometry,material);mesh.name='cappella-acqua-'+index;mesh.position.set(x,.016,z);mesh.userData.reflection={method:'shared panorama + bounded analytic columns and stepped bases',columns:low?2:4,baseSteps:low?1:2,impossiblePresence:index===2};parent.add(mesh);meshes.push(mesh);
   }
