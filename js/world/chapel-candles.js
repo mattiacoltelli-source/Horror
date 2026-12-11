@@ -1,18 +1,21 @@
 import * as THREE from 'three';
 
-// Hand-composed clusters, not rows. [x,z,count,base height]. Existing practical
-// lamps stay at clusters 0 and 3, which intentionally survive the extinguishing.
-export const CHAPEL_CANDLES=[[-4.8,-805,18],[4.2,-816,15],[-13.8,-850,24],[-3,-849.5,42],[-10.4,-810,14],[14.9,-811.1,12],[-14.8,-823.8,20],[10.4,-823,15],[-10.4,-837,18],[14.9,-835.5,17],[-14.9,-849.2,25],[10.6,-848.7,23],[-15.1,-864.2,20],[14.9,-863.5,16],[-6.3,-859,16,8.6],[7.2,-860,12,8.6],[0,-863,9,8.6],[-8,-850,17],[9,-851,14]];
+// Hand-composed clusters. All candles stay lit. Altar groups occupy exposed
+// ledges; their old positions would be buried inside the raised statue plinth.
+export const CHAPEL_CANDLES=[[-4.8,-805,18],[4.2,-816,15],[-13.8,-850,24],[-3,-849.5,42],[-10.4,-810,14],[14.9,-811.1,12],[-14.8,-823.8,20],[10.4,-823,15],[-10.4,-837,18],[14.9,-835.5,17],[-14.9,-849.2,25],[10.6,-848.7,23],[-15.1,-864.2,20],[14.9,-863.5,16],[-6.3,-856.5,16,8.6],[7.2,-856.3,12,8.6],[9.7,-861.4,9,8.6],[-8,-850,17],[9,-851,14]];
 export const CHAPEL_PRACTICAL_LIGHTS=[CHAPEL_CANDLES[0],CHAPEL_CANDLES[3]].map(([x,z])=>[x,1.1,z]);
 
-export function createChapelCandles({parent,quality='high',reduced=false}){
+export function createChapelCandles({parent,quality='high',columnBases=[],baseHalf=1.575}){
   const factor=quality==='low'?.65:quality==='mid'?.82:1,placements=[];let seed=5817;
   const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   for(let group=0;group<CHAPEL_CANDLES.length;group++){
     const [cx,cz,n,base=0]=CHAPEL_CANDLES[group];
     for(let i=0;i<Math.round(n*factor);i++){
       const angle=random()*6.283,dist=Math.sqrt(random()),spread=group===3?1.65:.82;
-      placements.push([cx+Math.cos(angle)*dist*spread,base,cz+Math.sin(angle)*dist*(group===3?.9:.7),.11+Math.pow(random(),1.7)*.53,.65+random()*.9,random()*6.283,group,random()>.14,i/Math.round(n*factor)]);
+      let x=cx+Math.cos(angle)*dist*spread,z=cz+Math.sin(angle)*dist*(group===3?.9:.7);
+      if(base===0)for(const[bx,bz]of columnBases){const dx=x-bx,dz=z-bz,reach=baseHalf+.16;if(Math.abs(dx)<reach&&Math.abs(dz)<reach){if(Math.abs(dx)>Math.abs(dz))x=bx+(dx>=0?reach:-reach);else z=bz+(dz>=0?reach:-reach);}}
+      const height=.11+Math.pow(random(),1.7)*.53,width=.65+random()*.9,phase=random()*6.283;random(); // preserve the authored scatter sequence
+      placements.push([x,base,z,height,width,phase,group,true,i/Math.round(n*factor)]);
     }
   }
   // Keep every cluster represented when the existing adaptive controller asks
@@ -25,46 +28,52 @@ export function createChapelCandles({parent,quality='high',reduced=false}){
     const v=y>.95?.29:y<.10?.46:.82;colors.push(v,v*.89,v*.73);
   }
   geo.computeVertexNormals();geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-  const waxMaterial=new THREE.MeshLambertMaterial({color:0x9b896d,vertexColors:true});
+  const waxMaterial=new THREE.MeshLambertMaterial({color:0x9b896d,vertexColors:true,emissive:0x6a3819,emissiveIntensity:.42});
   waxMaterial.onBeforeCompile=shader=>{
-    shader.vertexShader='attribute vec3 waxWear;\n'+shader.vertexShader;
+    shader.vertexShader='attribute vec3 waxWear;varying float vWaxGlow;\n'+shader.vertexShader;
     shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
       float wa=dot(position.xz,position.xz)>.0000001?atan(position.z,position.x):0.,wy=position.y;
+      vWaxGlow=.10+.90*wy*wy;
       float run=pow(max(0.,cos(wa*3.+waxWear.x)),10.)*waxWear.y;
       float drip=smoothstep(.15,.43,wy)*(1.-smoothstep(.72,.96,wy));
       transformed.xz*=1.+run*drip*.34+(1.-smoothstep(.025,.11,wy))*(.10+waxWear.z*.35);
       if(wy>.84)transformed.y-=pow(max(0.,sin(wa*2.+waxWear.x)),6.)*.07;
     `);
-  };waxMaterial.customProgramCacheKey=()=> 'chapel-weathered-wax-1';
+    shader.fragmentShader='varying float vWaxGlow;\n'+shader.fragmentShader;
+    shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance *= vWaxGlow * vColor.rgb;');
+  };waxMaterial.customProgramCacheKey=()=> 'chapel-steady-wax-2';
   const wax=new THREE.InstancedMesh(geo,waxMaterial,placements.length);wax.name='cappella-cera-rituale';
-  const time={value:0},extinction={value:-1},flameGeo=new THREE.PlaneGeometry(1,1),phases=[],ranks=[],matrix=new THREE.Matrix4(),rotation=new THREE.Quaternion(),position=new THREE.Vector3(),scale=new THREE.Vector3();
+  const flameGeo=new THREE.PlaneGeometry(1,1),brightness=[],matrix=new THREE.Matrix4(),rotation=new THREE.Quaternion(),position=new THREE.Vector3(),scale=new THREE.Vector3();
   const flameMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,toneMapped:false,
-    uniforms:{uT:time,uE:extinction,uMinimum:{value:new THREE.Vector2(...(quality==='low'?[.0019,.0042]:quality==='mid'?[.0014,.0032]:[.0011,.0026]))}},
-    vertexShader:`attribute float candleSeed,candleRank;uniform float uT,uE;uniform vec2 uMinimum;varying vec2 vUv;varying float vLive,vSeed;
-      void main(){vUv=uv;vSeed=candleSeed;vLive=candleRank<0.||uE<0.?1.:1.-smoothstep(candleRank,candleRank+1.2,uE);
+    uniforms:{uMinimum:{value:new THREE.Vector2(...(quality==='low'?[.0019,.0042]:quality==='mid'?[.0014,.0032]:[.0011,.0026]))}},
+    vertexShader:`attribute float candleLight;uniform vec2 uMinimum;varying vec2 vUv;varying float vLight;
+      void main(){vUv=uv;vLight=candleLight;
         vec4 c=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);vec2 size=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));if(size.y>0.)size=max(size,abs(c.z)*uMinimum);
-        vec2 p=position.xy*size;float t=uT*(3.1+sin(candleSeed)*.35)+candleSeed;p.y*=.94+.045*sin(t*2.7)+.025*sin(t*5.13);p.x+=sin(t+uv.y*2.1)*size.x*.12*uv.y*uv.y;
+        vec2 p=position.xy*size;
         gl_Position=projectionMatrix*(c+vec4(p,0.,0.));}`,
-    fragmentShader:`varying vec2 vUv;varying float vLive,vSeed;
+    fragmentShader:`varying vec2 vUv;varying float vLight;
       void main(){float h=vUv.y,w=.40*pow(max(0.,1.-h),.72)*smoothstep(0.,.20,h)+.008,edge=abs(vUv.x-.5)/w;
-        float a=(1.-smoothstep(.48,1.,edge))*smoothstep(0.,.06,h)*(1.-smoothstep(.93,1.,h))*vLive;if(a<.018)discard;
-        float core=(1.-smoothstep(.10,.73,edge))*(1.-smoothstep(.35,.8,h));gl_FragColor=vec4(mix(vec3(.94,.24,.028),vec3(1.,.84,.49),core),a*(.80+.14*sin(vSeed)));
+        float a=(1.-smoothstep(.48,1.,edge))*smoothstep(0.,.06,h)*(1.-smoothstep(.93,1.,h));if(a<.018)discard;
+        float core=(1.-smoothstep(.10,.73,edge))*(1.-smoothstep(.35,.8,h));gl_FragColor=vec4(mix(vec3(.94,.24,.028),vec3(1.,.84,.49),core),a*vLight);
         #include <colorspace_fragment>
       }`});
   const flames=new THREE.InstancedMesh(flameGeo,flameMat,placements.length);flames.name='cappella-fiammelle';
   const wear=[];
   for(let i=0;i<placements.length;i++){
     const [x,y,z,h,r,phase,cluster,lit]=placements[i];rotation.setFromAxisAngle(THREE.Object3D.DEFAULT_UP,phase);position.set(x,y,z);scale.set(r,h,r);matrix.compose(position,rotation,scale);wax.setMatrixAt(i,matrix);const age=random();wax.setColorAt(i,new THREE.Color(.70+age*.25,.65+age*.27,.54+age*.29));wear.push(phase,.45+age*.55,age);
-    const fh=.065+random()*.05,wick=h*(.955-Math.pow(Math.max(0,Math.sin(phase)),6)*.07)+Math.min(.006,h*.02);matrix.makeScale(lit?.025+random()*.02:0,lit?fh:0,1);matrix.setPosition(x,y+wick+fh/2,z);flames.setMatrixAt(i,matrix);phases.push(phase+i*.11);ranks.push(cluster===0||cluster===3||y>0?-1:Math.max(0,(-z-810)*.12)+(random()-.5)*.7);
+    const fh=.065+random()*.05,wick=h*(.955-Math.pow(Math.max(0,Math.sin(phase)),6)*.07)+Math.min(.006,h*.02);matrix.makeScale(.025+random()*.02,fh,1);matrix.setPosition(x,y+wick+fh/2,z);flames.setMatrixAt(i,matrix);brightness.push(.80+.14*Math.sin(phase+i*.11));random();
   }
   geo.setAttribute('waxWear',new THREE.InstancedBufferAttribute(new Float32Array(wear),3));geo.computeBoundingSphere();geo.boundingSphere.radius+=.03;
-  flameGeo.setAttribute('candleSeed',new THREE.InstancedBufferAttribute(new Float32Array(phases),1));flameGeo.setAttribute('candleRank',new THREE.InstancedBufferAttribute(new Float32Array(ranks),1));wax.computeBoundingSphere();flames.computeBoundingSphere();parent.add(wax,flames);
-  // Small, floor-bound light pools. No camera-facing glow planes or point lights.
-  const glowGeo=new THREE.PlaneGeometry(1,1),glowRanks=[];
-  const glowMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uE:extinction},vertexShader:`attribute float candleRank;uniform float uE;varying vec2 vUv;varying float vLive;void main(){vUv=uv;vLive=candleRank<0.||uE<0.?1.:1.-smoothstep(candleRank,candleRank+1.2,uE);gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,fragmentShader:`varying vec2 vUv;varying float vLive;void main(){float d=length((vUv-.5)*2.);if(d>1.)discard;gl_FragColor=vec4(vec3(.34,.10,.018),pow(1.-d,2.)*.23*vLive);}`});
-  const glows=new THREE.InstancedMesh(glowGeo,glowMat,CHAPEL_CANDLES.length);glows.name='cappella-bagliori-cera';rotation.setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2);
-  CHAPEL_CANDLES.forEach(([x,z,n,y=0],i)=>{matrix.compose(position.set(x,y+.008,z),rotation,scale.set(2.5+n*.03,2.5+n*.03,1));glows.setMatrixAt(i,matrix);glowRanks.push(i===0||i===3||y>0?-1:Math.max(0,(-z-810)*.12));});glowGeo.setAttribute('candleRank',new THREE.InstancedBufferAttribute(new Float32Array(glowRanks),1));glows.computeBoundingSphere();parent.add(glows);
-  let age=0,started=-1;
-  return{count:placements.length,wax,flames,glows,trim(){if(quality!=='low')wax.count=flames.count=Math.max(200,Math.round(placements.length*.65));},reset(){age=0;started=-1;extinction.value=-1;time.value=0;},extinguish(){if(started<0)started=age;},
-    update(dt){if(!(dt>0)||!parent.visible)return;age+=dt;time.value=reduced?0:age;extinction.value=started<0?-1:age-started;},get extinguishing(){return started>=0;}};
+  flameGeo.setAttribute('candleLight',new THREE.InstancedBufferAttribute(new Float32Array(brightness),1));wax.computeBoundingSphere();flames.computeBoundingSphere();parent.add(wax,flames);
+  // One small floor halo per candle, still a single instanced draw. No texture,
+  // new light, timer or per-frame update. Draw before water to keep it submerged.
+  const glowGeo=new THREE.PlaneGeometry(1,1),powers=[];
+  const glowMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    vertexShader:`attribute float glowPower;varying vec2 vUv;varying float vPower;void main(){vUv=uv;vPower=glowPower;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 vUv;varying float vPower;void main(){float d=length((vUv-.5)*2.);if(d>1.)discard;gl_FragColor=vec4(vec3(.24,.09,.019),pow(1.-d,1.65)*.20*vPower);
+      #include <colorspace_fragment>
+    }`});
+  const glows=new THREE.InstancedMesh(glowGeo,glowMat,placements.length);glows.name='cappella-bagliori-cera';glows.renderOrder=-2;rotation.setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2);
+  placements.forEach(([x,y,z,h],i)=>{const size=.55+.23*Math.sqrt(h/.64);matrix.compose(position.set(x,y+.008,z),rotation,scale.set(size,size,1));glows.setMatrixAt(i,matrix);powers.push(.72+.28*h/.64);});glowGeo.setAttribute('glowPower',new THREE.InstancedBufferAttribute(new Float32Array(powers),1));glows.computeBoundingSphere();parent.add(glows);
+  return{count:placements.length,wax,flames,glows,steady:true,trim(){if(quality!=='low')wax.count=flames.count=glows.count=Math.max(200,Math.round(placements.length*.65));}};
 }
