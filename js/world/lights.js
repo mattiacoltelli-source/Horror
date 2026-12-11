@@ -6,8 +6,10 @@ import { LAMPS } from './tunnel.js';
 export function createLights(scene, camera) {
   const hemi = new THREE.HemisphereLight(0x1a2230, 0x0a0806, 0.35); scene.add(hemi);
 
-  const torch = new THREE.SpotLight(0xfff1d6, 34, 26, 0.5, 0.9, 1.8);
-  torch.position.set(0.12, -0.1, 0);
+  const torch = new THREE.SpotLight(0xfff1d6, 32, 26, 0.55, 1, 1.8);
+  // Recess the virtual source: near walls no longer sit in the singular,
+  // overbright end of the falloff. Keep the existing light/shadow budget.
+  torch.position.set(0.12, -0.1, 0.55);
   torch.target.position.set(0, 0, -4);
   camera.add(torch, torch.target);
   scene.add(camera);
@@ -52,7 +54,7 @@ export function createLights(scene, camera) {
       torchLevel += (live - torchLevel) * Math.min(1, dt * (live < torchLevel ? 22 : 9));
       // lieve instabilità della torcia
       const jit = 1 + Math.sin(t * 37) * 0.012 + (Math.random() - 0.5) * 0.015;
-      torch.intensity = api.override != null ? api.override : 34 * torchLevel * jit;
+      torch.intensity = api.override != null ? api.override : 32 * torchLevel * jit;
 
       for (const L of lamps) {
         L.t += dt;

@@ -190,6 +190,20 @@ Do not claim to have watched a video when only sheets were observed. Rate the
 visual design separately from recording stutter, and mark unseen elements N/V.
 No suggested aesthetic intervention is applied by these commands.
 
+## Torcia, affreschi e accenti nella cappella
+
+Confronto mirato su 21 pose verticali, con qualità fissata ed esposizione originale:
+
+```sh
+node tools/visual-qa/selected-art.cjs --quality mid --out /tmp/selected-art
+```
+
+`--root CHECKOUT` permette di acquisire lo stesso percorso su un'altra revisione;
+`--shot` seleziona ID separati da virgola, conservando il percorso di preparazione.
+`--profile mati` verifica una personalizzazione. Il report riporta draw call,
+triangoli e conteggi delle risorse; non misura gli FPS Android.
+[Implementazione e verifiche](../../docs/selected-art-polish.md).
+
 ## Cappella impossibile
 
 Ambiente disponibile in tutte le versioni; questa acquisizione usa `base=1`.
