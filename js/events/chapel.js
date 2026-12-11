@@ -1,18 +1,19 @@
-// Optional annex of the ward. Its visit suspends the parent scene instead of
-// resetting its encounters, checkpoints, dialogue queue or choices.
+// The generic game's final destination. The reversible visit is retained for
+// inspection tools; normal gameplay enters once, after Agnese's final attack.
 import * as THREE from 'three';
 import { createChapelView, CHAPEL, CHAPEL_PRACTICAL_LIGHTS } from '../world/impossible-chapel.js';
 
 export const CHAPEL_DOOR={x:-1.68,y:1.04,z:-487.5};
+export const CHAPEL_FINAL_ALTAR=[0,1.62,-853.1];
 export function createImpossibleChapel(options){return createChapelVisit({...options,view:createChapelView({mats:options.mats,reduced:options.reduced,planetSky:options.planetSky,lowQuality:!!globalThis.__lowQ})});}
 
 export function createChapelVisit({view,scene,camera,player,lights,audio,story,prepare,actBtn,fade,subtitle,stopVoices=()=>{},getCellar=()=>null}){
-  const C={...view,state:'idle',near:false,occupied:false,requestStart:false,time:0},direction=new THREE.Vector3(),position=new THREE.Vector3(),baseFov=camera.fov;
+  const C={...view,state:'idle',near:false,occupied:false,requestStart:false,time:0,finale:false},direction=new THREE.Vector3(),position=new THREE.Vector3(),baseFov=camera.fov;
   const hemi=scene.children.find(o=>o.isHemisphereLight),lookTarget=new THREE.Vector3(CHAPEL_DOOR.x,CHAPEL_DOOR.y,CHAPEL_DOOR.z);
   const cuePosition=[0,24,-861];
-  let age=0,cooldown=0,snapshot=null,committed=false,prepared=null,rumble=null,rumbleDone=false;
+  let age=0,cooldown=0,snapshot=null,committed=false,prepared=null,rumble=null,rumbleDone=false,conclude=null;
   scene.add(C.group);
-  const prompt=value=>{if(value===C.near)return;const owned=C.near;C.near=value;if(value){actBtn.textContent='APRI';actBtn.classList.remove('hidden');}else if(owned)actBtn.classList.add('hidden');};
+  const prompt=value=>{if(value===C.near)return;const owned=C.near;C.near=value;if(value){actBtn.textContent=C.finale?'OLTRE':'APRI';actBtn.classList.remove('hidden');}else if(owned)actBtn.classList.add('hidden');};
   C.prepare=()=>prepared??=(async()=>{await C.ready;await prepare?.({roots:[C.group]});C.prepared=true;})();
   const facing=(target,range,dot)=>{direction.copy(target).sub(player.pos);const distance=direction.length();return distance<range&&distance>.03&&direction.multiplyScalar(1/distance).dot(player.forward)>dot;};
   const hideCaption=()=>{subtitle.style.opacity=0;};
@@ -54,13 +55,17 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
     prompt(false);C.state='entering';C.occupied=true;age=direct?.45:0;committed=false;player.frozen=true;
     audio.stopMotif?.();stopVoices();audio.duck?.(.32,.5);hideCaption();fade.style.transition='none';fade.style.opacity=direct?1:0;return true;
   };
+  C.enterFinale=onConclude=>{
+    if(!C.enter(true))return false;
+    C.finale=true;conclude=onConclude;return true;
+  };
   C.exit=()=>{
-    if(C.state!=='inside')return false;
+    if(C.state!=='inside'||C.finale)return false;
     prompt(false);C.state='leaving';age=0;committed=false;player.frozen=true;rumble?.stop?.();rumble=null;audio.duck?.(.2,.4);return true;
   };
   C.cancel=()=>{
     if(C.occupied){C.group.visible=false;player.constrainMove=snapshot?.move;player.frozen=false;camera.fov=baseFov;camera.updateProjectionMatrix();hideCaption();}
-    rumble?.stop?.();rumble=null;prompt(false);C.state='idle';C.occupied=false;C.requestStart=false;snapshot=null;
+    rumble?.stop?.();rumble=null;prompt(false);C.state='idle';C.occupied=false;C.requestStart=false;C.finale=false;conclude=null;snapshot=null;
   };
   C.watchParent=(dt,enabled)=>{
     if(C.occupied)return;
@@ -69,7 +74,14 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
     prompt(enabled&&!story?.busy()&&cooldown===0&&!player.frozen&&facing(lookTarget,2.1,.55));
   };
   C.act=()=>{
-    if(C.occupied){if(C.state==='inside'&&facing(position.set(...CHAPEL.entry),2.1,.5))C.exit();}
+    if(C.occupied){
+      if(C.state!=='inside')return;
+      if(C.finale){
+        if(C.near&&!player.frozen&&facing(position.set(...CHAPEL_FINAL_ALTAR),2.6,.45)){
+          prompt(false);C.state='complete';player.frozen=true;rumble?.stop?.();rumble=null;conclude?.();
+        }
+      }else if(facing(position.set(...CHAPEL.entry),2.1,.5))C.exit();
+    }
     else if(C.near&&cooldown===0&&facing(lookTarget,2.1,.55))C.enter();
   };
   C.update=(dt,time)=>{
@@ -80,8 +92,8 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
       hideCaption();fade.style.opacity=age<.45?Math.min(1,age/.45):age<.60?1:Math.max(0,1-(age-.60)/.65);
       if(age>=.45&&!committed){committed=true;if(C.state==='entering')inside();else restore();}
       if(age>=1.25){const returning=C.state==='leaving';player.frozen=returning?snapshot.frozen:false;fade.style.opacity=0;C.state=returning?'idle':'inside';if(returning){subtitle.style.opacity=snapshot.caption;C.occupied=false;snapshot=null;cooldown=.8;}else audio.duck?.(.68,1.2);}
-    }else{
-      C.time+=dt;prompt(!player.frozen&&facing(position.set(...CHAPEL.entry),2.1,.5));
+    }else if(C.state==='inside'){
+      C.time+=dt;prompt(!player.frozen&&(C.finale?facing(position.set(...CHAPEL_FINAL_ALTAR),2.6,.45):facing(position.set(...CHAPEL.entry),2.1,.5)));
       // One quiet positional cue; never a loop or a delayed room callback.
       if(!rumbleDone&&C.time>12&&player.pos.z<-838){rumbleDone=true;rumble=audio.ambientCue?.('vent',cuePosition);}
     }

@@ -11,10 +11,11 @@ const {serve,launch}=require('./visual-qa/browser.cjs');
   await page.goto(server.base+'?debug=1&base=1&start=cappella&perf=1',{waitUntil:'networkidle',timeout:180000});
   await page.waitForFunction(()=>window.__g&&window.__horrorPerf,null,{timeout:180000});
   assert.ok((await page.locator('#ckpt').textContent()).includes('cappella'));
+  await page.evaluate(()=>localStorage.setItem('ng_ckpt',JSON.stringify({room:'tower',turned:false,door:null,weapon:null,noGun:false,notes:[]})));
   await page.locator('#enter').click({timeout:300000});
   await page.waitForFunction(()=>__g.chapel?.state==='inside',null,{timeout:180000});
   const entry=await page.evaluate(async()=>{__g.hold=true;const p=await import('/js/personal.js');return{room:__g.story.current(),state:__g.chapel.state,name:p.P?.name??null,quality:globalThis.__quality,lampModes:__g.lights.lamps.map(l=>l.mode),reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,checkpoint:JSON.parse(localStorage.getItem('ng_ckpt')).room,art:__g.chapel.artStatus,surfaces:__g.chapel.surfaceStatus};});
-  assert.equal(entry.room,'ward');assert.equal(entry.name,null);assert.equal(entry.quality,'low');assert.deepEqual(entry.lampModes,['steady','steady']);assert.equal(entry.reduced,true);assert.equal(entry.checkpoint,'ward');assert.equal(entry.art.loaded,9);assert.equal(entry.surfaces.loaded,3);assert.equal(entry.surfaces.errors.length,0);assert.equal(entry.art.missing.length,0);assert.equal(entry.art.errors.length,0);
+  assert.equal(entry.room,'chapel');assert.equal(entry.name,null);assert.equal(entry.quality,'low');assert.deepEqual(entry.lampModes,['steady','steady']);assert.equal(entry.reduced,true);assert.equal(entry.checkpoint,'tower');assert.equal(entry.art.loaded,9);assert.equal(entry.surfaces.loaded,3);assert.equal(entry.surfaces.errors.length,0);assert.equal(entry.art.missing.length,0);assert.equal(entry.art.errors.length,0);
   const sky=await page.evaluate(()=>{const chapel=__g.chapel.group,planet=__g.sideFold.landscape.group,copy=chapel.getObjectByName('cosmo-pianeti-nebulose'),source=planet.getObjectByName('cosmo-pianeti-nebulose'),stars=chapel.getObjectByName('cosmo-stelle');return{sharedAtlas:copy.material.map===source.material.map,sharedPlates:copy.geometry===source.geometry,sharedStars:stars.geometry===planet.getObjectByName('cosmo-stelle').geometry,independentMaterial:copy.material!==source.material,atlas:[copy.material.map.image.width,copy.material.map.image.height],depthTest:copy.material.depthTest,planets:copy.userData.celestial.planets,nebulae:copy.userData.celestial.nebulae,nebulaTriangles:copy.geometry.drawRange.count/3,outsidePlanets:source.userData.celestial.planets,outsideComplete:source.geometry.drawRange.count===Infinity};});
   assert.equal(sky.sharedAtlas,true);assert.equal(sky.sharedPlates,false);assert.equal(sky.sharedStars,true);assert.equal(sky.independentMaterial,true);assert.deepEqual(sky.atlas,[1024,512]);assert.equal(sky.depthTest,true);assert.equal(sky.planets,0);assert.equal(sky.nebulae,3);assert.equal(sky.nebulaTriangles,6);assert.equal(sky.outsidePlanets,4);assert.equal(sky.outsideComplete,true);
   // The warm pools must light the altar independently of the player's torch.
@@ -44,20 +45,21 @@ const {serve,launch}=require('./visual-qa/browser.cjs');
   const clock=await page.evaluate(()=>__g.chapel.time);await page.waitForTimeout(650);assert.equal(await page.evaluate(()=>__g.chapel.time),clock);
   await page.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));});
   await page.locator('#resume').click();await page.waitForFunction(clock=>__g.chapel.time>clock,clock);await page.evaluate(()=>__g.hold=true);
-  // Return using the actual touch action; movement is staged only to avoid
-  // spending a minute walking across the entire chapel.
+  // The door behind cannot return to the living world. Proximity to the altar
+  // never completes the ending; leaving it and exploring for a minute is safe.
   await page.evaluate(()=>{const g=__g;g.player.pos.set(0,1.62,-801.45);g.player.yaw=Math.PI;g.player.pitch=0;g.player.update(0,0);g.chapel.update(1/60,0);});
-  await page.locator('#act').click();await page.evaluate(()=>{let n=0;while(__g.chapel.occupied&&n++<100)__g.sim(1/60,1/60);});
-  assert.equal(await page.evaluate(()=>__g.chapel.occupied),false);assert.equal(await page.evaluate(()=>__g.ward.group.visible),true);
-  // Re-enter through the hospital door using native keyboard interaction.
-  await page.evaluate(()=>{const g=__g;g.player.pos.set(-.6,1.62,-487.5);g.player.yaw=Math.PI/2;g.player.update(0,0);g.chapel.watchParent(1,true);});
-  await page.keyboard.press('KeyE');assert.equal(await page.evaluate(()=>__g.chapel.state),'entering');await page.evaluate(()=>__g.sim(1.3,1/60));assert.equal(await page.evaluate(()=>__g.chapel.state),'inside');
+  assert.equal(await page.evaluate(()=>document.getElementById('act').classList.contains('hidden')),true);assert.equal(await page.evaluate(()=>getComputedStyle(document.getElementById('act')).pointerEvents),'none');assert.equal(await page.evaluate(()=>__g.chapel.exit()),false);
+  await page.evaluate(()=>{const g=__g;g.player.pos.set(0,1.62,-851.5);g.player.yaw=0;g.player.pitch=0;g.sim(65,1/60);});
+  assert.equal(await page.locator('#act').textContent(),'OLTRE');assert.equal(await page.evaluate(()=>__g.dawn.ended),false);
+  await page.screenshot({path:'/tmp/chapel-afterlife-altar.png'});
   // Read-only performance adapter labels the annex, not a simultaneous ward effect.
   const perf=await page.evaluate(async()=>{const {readContext,eventNames,ROOMS}=await import('/js/perf/catalog.js'),g=__g,out={};readContext({story:g.story,ward:g.ward,morgue:g.morgue,cellar:g.cellar,wh:g.wh,tower:g.tower,player:g.player},out);return{room:ROOMS[out.room],events:eventNames(out.mask)};});
   assert.equal(perf.room,'chapel');assert.ok(perf.events.includes('chapel'));assert.ok(!perf.events.includes('bend'));
-  // Reload preserves the normal ward checkpoint; chapel is optional, not an ending.
+  await page.locator('#act').click();await page.waitForFunction(()=>!document.getElementById('end').classList.contains('hidden'),null,{timeout:10000});
+  assert.equal(await page.evaluate(()=>__g.dawn.ended),true);assert.ok((await page.locator('#endtext').textContent()).startsWith('non ti sei girat'));
+  // The final destination preserves the last living checkpoint.
   await page.goto(server.base+'?debug=1&base=1',{waitUntil:'networkidle',timeout:180000});await page.waitForFunction(()=>window.__g&&!document.getElementById('ckpt').disabled,null,{timeout:180000});
-  assert.ok((await page.locator('#cmenu [data-room="ward"]').textContent()).includes('salvato'));assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('ng_ckpt')).room),'ward');assert.equal(await page.evaluate(()=>window.__horrorPerf===undefined),true);
+  assert.ok((await page.locator('#cmenu [data-room="tower"]').textContent()).includes('salvato'));assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('ng_ckpt')).room),'tower');assert.equal(await page.evaluate(()=>window.__horrorPerf===undefined),true);
   // A personalized URL cannot opt into the generic-only chapter. It retains
   // the original menu and starts normally, without loading the chapel art files.
   chapelRequests.length=0;
@@ -65,7 +67,7 @@ const {serve,launch}=require('./visual-qa/browser.cjs');
   assert.equal(await page.locator('#cmenu [data-room="chapel"]').count(),0);await page.locator('#enter').click({timeout:300000});await page.waitForFunction(()=>document.getElementById('intro').classList.contains('hidden'),null,{timeout:180000});
   assert.equal(await page.evaluate(()=>__g.chapel===undefined),true);assert.equal(await page.evaluate(()=>__g.story.current()),'tunnel');assert.deepEqual(chapelRequests,[]);
   assert.deepEqual(errors,[]);
-  const result={result:'PASS',entry,sky,practicals,occlusion,perf,checks:['URL direct entry','360 px','generic profile','low quality / reduced motion','two warm candle pools visible with torch off','planet-free chapel sky / outside planets preserved','sky wall occlusion with negative control','visibility pause / resume','touch return','keyboard door entry','event monitor context','ward checkpoint reload','monitor opt-in preserved','personalized chapter URL rejected / no artwork requests'],errors,environment:'Desktop Chromium + SwiftShader; no Android performance claim'};
+  const result={result:'PASS',entry,sky,practicals,occlusion,perf,checks:['URL direct entry','360 px','generic profile','low quality / reduced motion','two warm candle pools visible with torch off','planet-free chapel sky / outside planets preserved','sky wall occlusion with negative control','visibility pause / resume','no return to hospital','no proximity or timed ending','touch altar conclusion','event monitor context','living checkpoint preserved','monitor opt-in preserved','personalized chapter URL rejected / no artwork requests'],errors,environment:'Desktop Chromium + SwiftShader; no Android performance claim'};
   fs.writeFileSync('/tmp/horror-chapel-browser.json',JSON.stringify(result,null,2));console.log(JSON.stringify(result));await context.close();
  }finally{await browser.close();await server.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

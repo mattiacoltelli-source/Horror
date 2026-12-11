@@ -20,6 +20,7 @@ import { createDoorEvent } from './events/door.js';
 import { createScare } from './events/scare.js';
 import { createHall } from './events/hall.js';
 import { createDawn } from './events/dawn.js';
+import { createChapelEpilogue } from './events/chapel-epilogue.js';
 import { createCellar } from './events/cellar.js';
 import { createTower } from './events/tower.js';
 import { createDrainPresence } from './events/drain-presence.js';
@@ -241,7 +242,6 @@ async function enter() {
   $('ckpt').disabled = true;
   scare ??= createScare({ scene, camera, player, audio, lights, instab, finish: (m, f) => (dawn ? dawn.start(m) : finish(m, f)) });
   hall ??= createHall({ scene, mats, lights });
-  dawn ??= createDawn({ scene, camera, player, audio, lights, instab, say, finish, onStart: () => { combat?.hideAll(); say.reset(); audio.stopMotif?.(); stopWhispers(); }, hall });
   story ??= createStory({ scene, camera, controls, player, audio, hall, getCellar: () => cellar, getTower: () => tower, getWh: () => wh, getMorgue: () => morgue, getWard: () => ward, say, lights, instab, prepare: prepareScene, onRoom: (name) => saveCkpt(name) });
   combat ??= createCombat({ scene, camera, player, audio, lights, instab, say, flash, scare, ui: { aimAll: (b) => { controls.aimAll = b; if (b) { controls.move.x = controls.move.y = 0; $('stick').style.opacity = 0; } }, label: (t) => ($('fire').textContent = t), cool: (b) => $('fire').classList.toggle('cool', b), show: (b) => { $('fire').classList.toggle('hidden', !b); $('dot').classList.toggle('hidden', !b); } } });
   ward ??= createWard({ scene, mats, player, camera, audio, lights, instab, say, renderer, gaze, planetSky:sideFold.landscape, prepare: prepareScene, getCellar: () => cellar, getMorgue: () => morgue, get story() { return story; },actBtn:$('act'),fade:$('fade'),subtitle:hint,stopVoices:stopWhispers });
@@ -251,6 +251,10 @@ async function enter() {
   space ??= createSpaceFall({ renderer, camera, player, audio, say });
   cellar ??= createCellar({ scene, mats, player, camera, renderer, audio, lights, instab, say, hall, flags, story, flash, warm, space, gaze, actBtn: $('act'), onSave: () => saveCkpt('cellar') });
   tower ??= createTower({ scene, mats, player, camera, audio, lights, instab, say, flags, scare, finish: (m, f, l) => (dawn ? dawn.start(m) : finish(m, f, l)), warm, actBtn: $('act'), combat });
+  const endingStart=()=>{combat?.hideAll();tower?.leave();say.reset();audio.stopMotif?.();stopWhispers();$('act').classList.add('hidden');$('stick').style.opacity='';};
+  dawn ??= ward.chapel
+    ? createChapelEpilogue({chapel:ward.chapel,story,camera,player,audio,lights,instab,finish,onStart:endingStart})
+    : createDawn({scene,camera,player,audio,lights,instab,say,finish,onStart:()=>{combat?.hideAll();say.reset();audio.stopMotif?.();stopWhispers();},hall});
   // topi: vicino ai muri e alle cose, scappano di scatto quando ti avvicini (una volta sola ciascuno)
   if (!window.__ratsDone) { window.__ratsDone = true;
     rats.add(scene, { x: 1.0, z: -9.5, ry: 0.4, hide: [[1.12, -10.4], [1.2, -18.3]] });                                                  // tunnel, lungo il muro destro
@@ -362,6 +366,9 @@ async function enter() {
   if (sideFold.enabled) await sideFold.prepare(renderer);   // texture GPU e shader del paesaggio pronti prima di lasciare il menu
   await drainFlowReady;
   await drainPresence.prepare(renderer, camera);
+  // Every entry route, including a direct tower/checkpoint start, has the final
+  // chapel decoded and warmed before play. Death never starts a loading phase.
+  await ward.chapel?.prepare();
   await hall.prepare(renderer, camera, [dust.pts]);
   if (!restoreCk && (!requestedStart || requestedStart === 'porta')) await prepareScene();
   $('intro').classList.add('hidden');
@@ -375,13 +382,13 @@ async function enter() {
     // Chiave e pannello ripartono da zero a ogni visita; ignora i campi dei vecchi checkpoint.
     flags.filmKey = false; flags.filmDoorOpen = false;
     if (ck) notes.restore(ck.notes);
-    if (st === 'epilogo') { glassEvent.state = 'done'; glassEvent.done = true; doorEvent.state = 'over'; dawn.start(q.get('turned') === '1' ? ENDINGS.B : ENDINGS.A); }
-    if (st === 'reparto'||st==='cappella') { glassEvent.state = 'done'; glassEvent.done = true; doorEvent.state = 'over'; if(st==='cappella')ward.chapel.requestStart=true;story.goto('ward'); }
+    if (st === 'epilogo'||st==='cappella') { glassEvent.state = 'done'; glassEvent.done = true; doorEvent.state = 'over'; dawn.start(q.get('turned') === '1' ? ENDINGS.B : ENDINGS.A); }
+    if (st === 'reparto') { glassEvent.state = 'done'; glassEvent.done = true; doorEvent.state = 'over';story.goto('ward'); }
     if (st === 'cantina' || st === 'torre' || st === 'magazzino' || st === 'obitorio') { glassEvent.state = 'done'; glassEvent.done = true; doorEvent.state = 'over'; if (st === 'torre' && flags.weapon === 'axe') combat.giveAxe(); story.goto(st === 'cantina' ? 'cellar' : st === 'obitorio' ? 'morgue' : st === 'magazzino' ? 'warehouse' : 'tower'); if (st === 'cantina' && q.get('specchio')) setTimeout(() => { player.pos.set(-1.3, 1.62, -210); player.yaw = Math.PI / 2; player.pitch = 0.02; }, 4500); } }   // ?start=cantina&specchio=1: direttamente davanti allo specchio
 
   controls.enabled = !story.busy(); started = true; state = 'play';
   if (!story.busy()) $('fade').style.opacity = 0;
-  setTimeout(() => instab.show(), 4000);
+  setTimeout(() => {if(!ward?.chapel?.finale)instab.show();}, 4000);
   if (!requestedStart && !restoreCk) setTimeout(showHowto, 1800);
   if (!requestedStart && !restoreCk) {
     story.schedule(13.5, () => story.tell('tunnel'));
@@ -437,7 +444,7 @@ addEventListener('keydown', (e) => { if (e.code === 'Space' && !paused && state 
 function tick(dt, hallDt = dt) {
   const chapel=ward?.chapel;
   if(chapel?.occupied){
-    chapel.update(dt,time);time+=dt;player.update(dt,time);audio.setListener(camera);lights.update(dt,time,player.pos.z,player.pos.x);instab.update(dt);return;
+    chapel.update(dt,time);time+=dt;player.update(dt,time);audio.setListener(camera);lights.update(dt,time,player.pos.z,player.pos.x);if(chapel.finale)instab.hide();else instab.update(dt);return;
   }
   doorEvent?.update(hallDt);
   scare?.update(dt);

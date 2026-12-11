@@ -115,6 +115,15 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
  // A debug/direct room switch owns the destination: cancellation may not
  // resurrect the old ward or restore its caption/lights over the new room.
  parent.visible=false;other.visible=true;busy=true;C.update(.02,0);assert.equal(C.occupied,false);assert.equal(parent.visible,false);assert.equal(other.visible,true);assert.equal(C.group.visible,false);assert.equal(player.constrainMove,move);
+ // The final destination shares the scene, but never returns to its parent or
+ // ends on proximity/time alone. Only a deliberate, facing altar action ends it.
+ const epilogue=new vm.SourceTextModule(fs.readFileSync(path.join(root,'js/events/chapel-epilogue.js'),'utf8'),{context});await epilogue.link(()=>{});await epilogue.evaluate();
+ let finalRoom=null,finished=0,stopped=0,torch=true;busy=false;lights.setTorch=v=>{torch=v;};
+ const D=epilogue.namespace.createChapelEpilogue({chapel:C,story:{silence(){},seamless:r=>{finalRoom=r;}},camera,player,audio,lights,instab:{hide(){}},onStart:()=>{stopped++;},finish:(text,fast)=>{assert.equal(text,'test ending');assert.equal(fast,true);finished++;}});
+ assert.equal(D.start('test ending'),true);assert.equal(D.start('duplicate'),false);assert.equal(finalRoom,'chapel');assert.equal(stopped,1);assert.equal(torch,false);assert.equal(D.kind,'chapel');step(1.3);assert.equal(C.finale,true);assert.equal(C.state,'inside');assert.equal(player.frozen,false);
+ player.pos.set(0,1.62,-801.45);player.forward.set(0,0,1);step(.1);C.act();assert.equal(C.exit(),false);assert.equal(C.occupied,true);assert.equal(parent.visible,false);assert.equal(other.visible,false);
+ player.pos.set(0,1.62,-851.5);step(120);assert.equal(finished,0);assert.equal(C.near,false,'looking away cannot finish');player.forward.set(0,0,-1);step(.1);assert.equal(C.near,true);assert.equal(actBtn.textContent,'OLTRE');assert.equal(finished,0,'arrival alone never ends the game');
+ player.pos.set(0,1.62,-830);C.act();assert.equal(finished,0,'a stale prompt outside the altar cannot finish');player.pos.z=-851.5;C.act();C.act();step(10);assert.equal(finished,1);assert.equal(D.ended,true);assert.equal(C.state,'complete');assert.equal(player.frozen,true);assert.equal(C.group.visible,true);C.cancel();D.update();assert.equal(D.active,false);
  // Force the random source to zero: normal lamp filaments still black out,
  // while the chapel's explicit steady mode must remain constant for a minute.
  const lc=vm.createContext({console,Math:Object.assign(Object.create(Math),{random:()=>0})});
