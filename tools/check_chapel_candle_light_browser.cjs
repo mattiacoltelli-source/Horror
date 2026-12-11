@@ -21,7 +21,7 @@ const {serve,launch,Session}=require('./visual-qa/browser.cjs');
    return{groups:rows,upperUnchanged:high.changed,field:{sources:f.count,size:f.size,bytes:f.bytes,textureVersion:f.texture.version},pointLights:g.scene.children.filter(o=>o.isPointLight&&o.visible&&o.intensity>0).length,buffer:[w,h]};
   });
   for(const row of result.groups){assert.ok(row.changed>150,JSON.stringify(row));assert.ok(row.warm>row.changed*.8,JSON.stringify(row));assert.ok(row.meanRedIncrease>3,JSON.stringify(row));}
-  assert.equal(result.groups.length,24);assert.equal(result.pointLights,0);assert.equal(result.upperUnchanged,0);assert.deepEqual(manifest.errors,[]);
+  assert.equal(result.groups.length,29);assert.equal(result.pointLights,0);assert.equal(result.upperUnchanged,0);assert.deepEqual(manifest.errors,[]);
   const output={result:'PASS',...result,errors:manifest.errors,limitations:['Desktop Chromium SwiftShader; no physical Android FPS.','Only the baked contribution is toggled; flame/wax/halo meshes, real lights, sky and water are hidden to prove surface lighting.']};fs.writeFileSync('/tmp/horror-candle-light-check.json',JSON.stringify(output,null,2));console.log(JSON.stringify(output));
  }finally{await s.close();await browser.close();await server.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

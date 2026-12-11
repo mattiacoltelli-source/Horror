@@ -64,8 +64,27 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
  let lightsAdded=0;art.group.traverse(o=>{if(o.isLight)lightsAdded++;});assert.equal(lightsAdded,0,'all new candle and window illumination is simulated');
  art.group.updateMatrixWorld(true);const wall=art.group.getObjectByName('cappella-stone'),ray=new THREE.Raycaster(new THREE.Vector3(-18,28,-829.5),new THREE.Vector3(-1,0,0),0,8);assert.equal(ray.intersectObject(wall).length,0,'rose is cut through the wall');ray.ray.origin.y=15;assert.ok(ray.intersectObject(wall).length>0,'wall below window remains solid');
  let raised=0;const waxScale=new THREE.Vector3(),supportRay=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,-1,0),0,.1);
- for(let i=0;i<art.monument.candles.wax.count;i++){art.monument.candles.wax.getMatrixAt(i,flameMatrix);flamePosition.setFromMatrixPosition(flameMatrix);if(flamePosition.y>1&&Math.abs(flamePosition.y-8.6)>.01){raised++;waxScale.setFromMatrixScale(flameMatrix);assert.ok(waxScale.y>=.36,'raised candles remain visible above the ledge');supportRay.ray.origin.copy(flamePosition).y+=.05;assert.ok(supportRay.intersectObject(wall).some(hit=>Math.abs(hit.distance-.05)<.002),'raised candle has actual stone support below it');}}
- assert.equal(raised,25);
+ const metal=art.group.getObjectByName('cappella-metal'),fixtures=world.namespace.CHAPEL_CANDLE_FIXTURES,newWax=[];
+ for(let i=0;i<art.monument.candles.wax.count;i++){art.monument.candles.wax.getMatrixAt(i,flameMatrix);flamePosition.setFromMatrixPosition(flameMatrix);if(fixtures.some(f=>Math.abs(f.base-flamePosition.y)<.003&&Math.hypot(f.x-flamePosition.x,f.z-flamePosition.z)<.4)){const proxy=new THREE.Mesh(art.monument.candles.wax.geometry,art.monument.candles.wax.material);proxy.matrixAutoUpdate=false;proxy.matrixWorld.copy(flameMatrix);newWax.push(proxy);}if(flamePosition.y>1&&Math.abs(flamePosition.y-8.6)>.01){raised++;waxScale.setFromMatrixScale(flameMatrix);assert.ok(waxScale.y>=.3,'small raised candles stay above their cups');supportRay.ray.origin.copy(flamePosition).y+=.05;assert.ok(supportRay.intersectObjects([wall,metal]).some(hit=>Math.abs(hit.distance-.05)<.002),'raised candle has actual stone/iron support below it');}}
+ assert.equal(raised,8);assert.equal(newWax.length,14);
+ // Real geometry rays, not a check of the authored coordinate constants. A
+ // centre shelf would fail even if the candle counts and light map were valid.
+ const artworks=[
+  [art.monument.reliefs[1].group.getObjectByName('pietra-scolpita-sculpted-wailing'),'x',1,[[-17,1.62,-813.7],[-17,1.62,-816],[-17,1.62,-811.5]]],
+  [art.monument.reliefs[2].group.getObjectByName('pietra-scolpita-sculpted-wailing'),'z',1,[[12.5,1.62,-831],[10.5,1.62,-831],[14.5,1.62,-831]]],
+  ...[['wailing',-861],['saint',-816.5],['cosmic',-840.5]].map(([name,z])=>[art.group.getObjectByName('cappella-arte-'+name),'x',-1,[[16,1.62,z],[16,1.62,z-3],[16,1.62,z+3]]]),
+  [art.group.getObjectByName('cappella-arte-procession'),'x',1,[[-16,1.62,-829.5],[-16,1.62,-834],[-16,1.62,-825]]],
+  [art.group.getObjectByName('cappella-arte-relief'),'z',1,[[-18,1.62,-860],[-11,1.62,-850],[-14,1.62,-854]]],
+ ];
+ const artRay=new THREE.Raycaster(),aim=new THREE.Vector3();
+ const occlusions=(object,axis,side,origins,obstacles)=>{const box=new THREE.Box3().setFromObject(object);let blocked=0;for(const origin of origins)for(let iy=0;iy<7;iy++)for(let ix=0;ix<9;ix++){
+  const u=.04+.92*ix/8,v=.04+.92*iy/6,y=THREE.MathUtils.lerp(box.min.y,box.max.y,v);if(axis==='x')aim.set(side>0?box.max.x:box.min.x,y,THREE.MathUtils.lerp(box.min.z,box.max.z,u));else aim.set(THREE.MathUtils.lerp(box.min.x,box.max.x,u),y,side>0?box.max.z:box.min.z);
+  artRay.ray.origin.fromArray(origin);artRay.ray.direction.copy(aim).sub(artRay.ray.origin);artRay.far=artRay.ray.direction.length()-.02;artRay.ray.direction.normalize();if(artRay.intersectObjects(obstacles).length)blocked++;
+ }return blocked;};
+ for(const [object,axis,side,origins]of artworks)assert.equal(occlusions(object,axis,side,origins,[metal,...newWax]),0,'candles/brackets must not cover '+object.name);
+ const columnArt=artworks[1],artBox=new THREE.Box3().setFromObject(columnArt[0]),badShelf=new THREE.Mesh(new THREE.BoxGeometry(.9,.2,.5),new THREE.MeshBasicMaterial());badShelf.position.set(12.5,artBox.getCenter(new THREE.Vector3()).y,artBox.max.z+.25);badShelf.updateMatrixWorld();assert.ok(occlusions(...columnArt,[badShelf])>0,'negative control detects a shelf across the artwork');badShelf.geometry.dispose();badShelf.material.dispose();
+ assert.equal(occlusions(...columnArt,[wall]),0,'column rings and base must not cut through the sculpture');
+ const columnGroup=art.monument.reliefs[2].group,columnPose=columnGroup.position.clone();columnGroup.position.set(12.5,1.75,-834.79);art.group.updateMatrixWorld(true);assert.ok(occlusions(...columnArt,[wall])>0,'negative control detects the old column/ring intersection');columnGroup.position.copy(columnPose);art.group.updateMatrixWorld(true);
  const platesModule=new vm.SourceTextModule(fs.readFileSync(path.join(root,'js/world/cosmic-sky-plates.js'),'utf8'),{context});await platesModule.link(()=>three);await platesModule.evaluate();
  const planet=new THREE.Group(),planetStars=stars.namespace.createCosmicStars({}),planetMap=new THREE.Texture(),planetPlates=platesModule.namespace.createCosmicSkyPlates(planetMap),planetDome=new THREE.Mesh();planetDome.name='cosmo-cielo-portale';planetDome.rotation.x=.4;planet.add(planetStars,planetPlates,planetDome);
  const shared=await artView(false,{planetSky:{group:planet,ready:Promise.resolve(true)}}),copy=shared.group.getObjectByName('cosmo-pianeti-nebulose'),starCopy=shared.group.getObjectByName('cosmo-stelle');

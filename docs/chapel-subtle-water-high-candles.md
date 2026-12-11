@@ -1,5 +1,8 @@
 # Acqua discreta, rosoni e candele rialzate
 
+La disposizione delle mensole descritta qui è stata sostituita da
+[candele alla base e ai lati delle opere](chapel-candles-clear-art.md).
+
 Solo Cappella Impossibile della versione generica. Le foto dell'utente
 mostravano fasce blu nel riflesso e tratti chiari sulle fratture delle vetrate.
 
