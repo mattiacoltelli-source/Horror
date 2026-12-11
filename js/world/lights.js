@@ -38,7 +38,8 @@ export function createLights(scene, camera) {
     // la torcia si spegne per `dur` secondi (poi torna, un po' più debole)
     torchKill(dur, drain = 0.12) { killT = dur; battery = Math.max(0.45, battery - drain); },
     torchStutter(dur = 0.4) { stutterT = dur; },
-    // sfarfallio/spegnimento di una lampada: mode 'off' | 'flicker' | 'on' | 'pulse'
+    // steady is reserved for sources that must never flicker (chapel candles).
+    // Other lamp modes retain their existing random filament behaviour.
     lamp(i, mode, dur = 1) { const L = lamps[i]; if (!L) return; L.mode = mode; L.modeT = dur; L.modeT0 = dur; },
     update(dt, t, playerZ, px = 0) {
       // batteria: cala lentamente (mai sotto 0.45: non si resta al buio per sempre) e dà rari singhiozzi
@@ -57,6 +58,7 @@ export function createLights(scene, camera) {
         L.t += dt;
         let k = 1;
         if (L.mode === 'off') k = 0;
+        else if (L.mode === 'steady') k = 1;
         else if (L.mode === 'flicker') {
           L.modeT -= dt;
           k = (Math.sin(L.t * 60) > 0.2 ? 1 : 0.05) * (Math.random() > 0.15 ? 1 : 0);

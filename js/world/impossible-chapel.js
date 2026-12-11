@@ -199,7 +199,7 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   };
   for(const placement of artLayout)panel(...placement);
   const quality=lowQuality?'low':globalThis.__quality==='mid'?'mid':'high';
-  const candles=createChapelCandles({parent:group,quality,reduced});
+  const candles=createChapelCandles({parent:group,quality,columnBases:columns,baseHalf:1.575});
   const roses=createChapelRoses({parent:group,stoneMaterial:materials.stone,low:lowQuality});
   const statue=createChapelStatue({parent:group,low:lowQuality});
   const reliefs=[
@@ -218,12 +218,11 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
     if(surfaceStatus.errors.includes('wear')&&wearMesh)wearMesh.visible=false;
   });
   const result={group,ready,artStatus,surfaceStatus,columns,bounds:[-21.6,21.6,-871.6,-801],altar:CHAPEL.altar,prepared:false,monument:{statue,roses,candles,water,reliefs},
-    resetArt(){candles.reset();water.reset();},
+    resetArt(){water.reset();},
     update(dt,time,camera){
       if(!group.visible)return;skyGroup.position.copy(camera.position);
       if(globalThis.__lowQ&&!detailTrimmed){candles.trim();water.trim();detailTrimmed=true;}
-      candles.update(dt);water.update(dt);
-      if(camera.position.z<-838)candles.extinguish();
+      water.update(dt);
     },
     move:null,
   };

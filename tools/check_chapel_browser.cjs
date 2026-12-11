@@ -13,8 +13,8 @@ const {serve,launch}=require('./visual-qa/browser.cjs');
   assert.ok((await page.locator('#ckpt').textContent()).includes('cappella'));
   await page.locator('#enter').click({timeout:300000});
   await page.waitForFunction(()=>__g.chapel?.state==='inside',null,{timeout:180000});
-  const entry=await page.evaluate(async()=>{__g.hold=true;const p=await import('/js/personal.js');return{room:__g.story.current(),state:__g.chapel.state,name:p.P?.name??null,quality:globalThis.__quality,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,checkpoint:JSON.parse(localStorage.getItem('ng_ckpt')).room,art:__g.chapel.artStatus,surfaces:__g.chapel.surfaceStatus};});
-  assert.equal(entry.room,'ward');assert.equal(entry.name,null);assert.equal(entry.quality,'low');assert.equal(entry.reduced,true);assert.equal(entry.checkpoint,'ward');assert.equal(entry.art.loaded,9);assert.equal(entry.surfaces.loaded,3);assert.equal(entry.surfaces.errors.length,0);assert.equal(entry.art.missing.length,0);assert.equal(entry.art.errors.length,0);
+  const entry=await page.evaluate(async()=>{__g.hold=true;const p=await import('/js/personal.js');return{room:__g.story.current(),state:__g.chapel.state,name:p.P?.name??null,quality:globalThis.__quality,lampModes:__g.lights.lamps.map(l=>l.mode),reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,checkpoint:JSON.parse(localStorage.getItem('ng_ckpt')).room,art:__g.chapel.artStatus,surfaces:__g.chapel.surfaceStatus};});
+  assert.equal(entry.room,'ward');assert.equal(entry.name,null);assert.equal(entry.quality,'low');assert.deepEqual(entry.lampModes,['steady','steady']);assert.equal(entry.reduced,true);assert.equal(entry.checkpoint,'ward');assert.equal(entry.art.loaded,9);assert.equal(entry.surfaces.loaded,3);assert.equal(entry.surfaces.errors.length,0);assert.equal(entry.art.missing.length,0);assert.equal(entry.art.errors.length,0);
   const sky=await page.evaluate(()=>{const chapel=__g.chapel.group,planet=__g.sideFold.landscape.group,copy=chapel.getObjectByName('cosmo-pianeti-nebulose'),source=planet.getObjectByName('cosmo-pianeti-nebulose'),stars=chapel.getObjectByName('cosmo-stelle');return{sharedAtlas:copy.material.map===source.material.map,sharedPlates:copy.geometry===source.geometry,sharedStars:stars.geometry===planet.getObjectByName('cosmo-stelle').geometry,independentMaterial:copy.material!==source.material,atlas:[copy.material.map.image.width,copy.material.map.image.height],depthTest:copy.material.depthTest,planets:copy.userData.celestial.planets,nebulae:copy.userData.celestial.nebulae,nebulaTriangles:copy.geometry.drawRange.count/3,outsidePlanets:source.userData.celestial.planets,outsideComplete:source.geometry.drawRange.count===Infinity};});
   assert.equal(sky.sharedAtlas,true);assert.equal(sky.sharedPlates,false);assert.equal(sky.sharedStars,true);assert.equal(sky.independentMaterial,true);assert.deepEqual(sky.atlas,[1024,512]);assert.equal(sky.depthTest,true);assert.equal(sky.planets,0);assert.equal(sky.nebulae,3);assert.equal(sky.nebulaTriangles,6);assert.equal(sky.outsidePlanets,4);assert.equal(sky.outsideComplete,true);
   // The warm pools must light the altar independently of the player's torch.
@@ -22,9 +22,8 @@ const {serve,launch}=require('./visual-qa/browser.cjs');
   const practicals=await page.evaluate(()=>{
     const g=__g,r=g.renderer,gl=r.getContext(),w=r.domElement.width,h=r.domElement.height,allPoints=g.scene.children.filter(o=>o.isPointLight);
     g.player.pos.set(0,1.62,-831);g.player.yaw=0;g.player.pitch=.22;g.player.update(0,0);g.chapel.updateView(0,0,g.camera);
-    // Isolate illumination from the normal random filament flicker: an instant
-    // with intensity zero is valid gameplay, not a missing practical source.
-    const lampStates=g.lights.lamps.map(l=>({l,mode:l.mode,modeT:l.modeT,modeT0:l.modeT0,level:l.level}));g.lights.lamps.forEach(l=>l.mode='on');g.lights.update(0,0,-831,0);g.scene.updateMatrixWorld(true);
+    // Preserve the actual steady candle mode while isolating practical light.
+    const lampStates=g.lights.lamps.map(l=>({l,mode:l.mode,modeT:l.modeT,modeT0:l.modeT0,level:l.level}));g.lights.update(0,0,-831,0);g.scene.updateMatrixWorld(true);
     // The global shot/ending lights also exist, with intensity zero. They are
     // not part of the two active practical sources and must remain untouched.
     const points=allPoints.filter(l=>l.visible&&l.intensity>0);

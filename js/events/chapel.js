@@ -30,6 +30,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
     // pools at the entrance and altar. Still only the original two point lights.
     lights.grade({fog:0x05070c,hemi:[0xc1ccdf,0x77705e,.75]});
     lights.setLamps(CHAPEL_PRACTICAL_LIGHTS,10,0xffa45d);lights.override=null;lights.mapPoint=null;
+    for(const lamp of lights.lamps){lamp.mode='steady';lamp.dip=0;}
     player.pos.set(.1,1.62,-802.8);player.yaw=0;player.pitch=.10;player.box=C.bounds;player.speedNow=0;
     player.constrainMove=(x,z)=>C.move(x,z,player.pos);camera.fov=68;camera.far=240;camera.updateProjectionMatrix();
     C.time=0;rumbleDone=false;C.resetArt?.();

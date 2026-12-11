@@ -201,7 +201,7 @@ node tools/visual-qa/chapel.cjs --out tools/visual-qa/output/chapel-review
 Acquisizione mirata di 47 fotogrammi del vero controller della deviazione:
 porta del reparto, navata, cielo, colonne, altare, statua, rosoni, acqua,
 bassorilievi, nicchie, sigillo, porta umana, ritorno e nuovo dettaglio della
-cantina. Include quattro fasi dello spegnimento delle candele e controlla la
+cantina. Include quattro istanti delle candele sempre accese e controlla la
 sospensione/ripresa dello stato del reparto. Non sostituisce il tour completo
 del gioco né una prova FPS Android. `--quality low` seleziona la qualità e
 `--shot chapel-altar,chapel-rose-right` limita i fotogrammi salvati.
@@ -216,7 +216,7 @@ node tools/check_chapel_monumental_browser.cjs
 ```
 
 Il benchmark misura Chromium desktop: non rappresenta FPS Android. La prova del
-capitolo acquisisce anche il bassorilievo della cantina e lo spegnimento a fasi.
+capitolo acquisisce anche il bassorilievo della cantina e verifica la stabilità delle candele.
 La [revisione artistica curata](reviews/chapel-monumental.json) è legata al commit
 e agli hash delle immagini osservate: non può assegnare voti alle acquisizioni
 future senza una nuova osservazione. Report, video e confronti generati restano
@@ -227,3 +227,7 @@ Per la rifinitura successiva della cappella vedere le
 [revisione visiva con hash delle nuove immagini](reviews/chapel-six-refinements.json).
 Le versioni delle recensioni rimangono separate: non riutilizzare i voti di una
 recensione precedente per immagini generate da un altro commit.
+
+Candele sempre accese: [modifica e verifiche](../../docs/chapel-steady-candles.md).
+I quattro istanti del tour ora verificano la persistenza delle fiamme, senza
+attivare lo spegnimento automatico rimosso.
