@@ -67,6 +67,7 @@ for (const ids of [undefined, null, [0, 3, 4], ['1']]) {
 assert.deepEqual(route('start=porta').calls.find(c => c[0] === 'position'), ['position', .1, 1.62, -40]);
 assert.deepEqual(route('start=piega').calls.find(c => c[0] === 'position'), ['position', .1, 1.62, .5]);
 assert.deepEqual(route('start=epilogo').calls.find(c => c[0] === 'dawn'), ['dawn', 'ending-A']);
+assert.deepEqual(route('start=cappella').calls.find(c => c[0] === 'dawn'), ['dawn', 'ending-A']);
 assert.deepEqual(route('start=epilogo&turned=1').calls.find(c => c[0] === 'dawn'), ['dawn', 'ending-B']);
 assert.deepEqual(route('start=torre', null, 'cantina').calls.find(c => c[0] === 'goto'), ['goto', 'cellar'], 'an explicit room choice overrides a shortcut URL');
 assert.equal(route('start=torre', null, null).calls.some(c => c[0] === 'goto'), false, 'choosing the beginning clears a shortcut URL');

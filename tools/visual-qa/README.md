@@ -193,6 +193,13 @@ No suggested aesthetic intervention is applied by these commands.
 ## Cappella impossibile
 
 Ambiente riservato alla versione generica; questa acquisizione usa `base=1`.
+Nel gioco la cappella è ora la [destinazione dopo Agnese](../../docs/chapel-afterlife.md).
+Questo tour usa ancora l'accesso reversibile di ispezione per confrontare le
+immagini; non rappresenta una porta percorribile dal reparto. Il nuovo test
+`tools/check_chapel_epilogue_browser.cjs` percorre il collegamento effettivo.
+Il [Sole Nero](../../docs/black-sun.md) ha una prova dedicata in
+`tools/check_black_sun_browser.cjs`, con sei viste e le fasi dell'onda. Il
+benchmark accetta `--judgement` per misurare anche il fronte di energia.
 
 ```sh
 node tools/visual-qa/chapel.cjs --out tools/visual-qa/output/chapel-review

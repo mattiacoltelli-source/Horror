@@ -1,0 +1,30 @@
+{
+  "result": "PASS",
+  "source": "Supplied Black Sun image, isolated RGBA corona; real 3D core is separate",
+  "textures": [
+    {
+      "file": "assets/tex/chapel/black-sun-corona-low.webp",
+      "size": [
+        512,
+        512
+      ],
+      "bytes": 92424,
+      "sha256": "8e8a39b7e95e0ffac2627720355d7ded68a4f1fe13aa9f7a41ad9efbddc07b2f",
+      "visiblePixels": 109857,
+      "grayPixels": 0,
+      "alphaCornersAndCentre": 0
+    },
+    {
+      "file": "assets/tex/chapel/black-sun-corona.webp",
+      "size": [
+        1024,
+        1024
+      ],
+      "bytes": 297200,
+      "sha256": "0f9ba62c379072f69bbdec272e30c097fee751f6563d286aa6322e5249140fd2",
+      "visiblePixels": 438842,
+      "grayPixels": 1,
+      "alphaCornersAndCentre": 0
+    }
+  ]
+}
