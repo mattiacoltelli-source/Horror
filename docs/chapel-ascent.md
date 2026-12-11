@@ -1,6 +1,6 @@
 # Dal simbolo al Sole Nero
 
-Solo nella versione generica: dopo Agnese si esplora ancora liberamente la
+In tutte le versioni, anche con nome personalizzato: dopo Agnese si esplora ancora liberamente la
 Cappella Impossibile. Al centro del simbolo rosso, raggio 1,45 m intorno a
 `(0, 1.62, -839)`, compare **ASCENDI**. Non serve guardare una direzione precisa:
 il rito è sotto i piedi. Il vecchio comando all'altare è stato rimosso.

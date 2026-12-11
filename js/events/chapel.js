@@ -1,4 +1,4 @@
-// The generic game's final destination. The reversible visit is retained for
+// Every version's final destination. The reversible visit is retained for
 // inspection tools; normal gameplay enters once, after Agnese's final attack.
 import * as THREE from 'three';
 import { createChapelAscent } from './chapel-ascent.js';

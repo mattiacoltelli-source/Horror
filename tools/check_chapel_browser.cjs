@@ -60,14 +60,13 @@ const {serve,launch}=require('./visual-qa/browser.cjs');
   // The final destination preserves the last living checkpoint.
   await page.goto(server.base+'?debug=1&base=1',{waitUntil:'networkidle',timeout:180000});await page.waitForFunction(()=>window.__g&&!document.getElementById('ckpt').disabled,null,{timeout:180000});
   assert.ok((await page.locator('#cmenu [data-room="tower"]').textContent()).includes('salvato'));assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('ng_ckpt')).room),'tower');assert.equal(await page.evaluate(()=>window.__horrorPerf===undefined),true);
-  // A personalized URL cannot opt into the generic-only chapter. It retains
-  // the original menu and starts normally, without loading the chapel art files.
+  // Personalized direct access now reaches the same prepared destination.
   chapelRequests.length=0;
   await page.goto(server.base+'?debug=1&per=laya&start=cappella',{waitUntil:'networkidle',timeout:180000});await page.waitForFunction(()=>window.__g,null,{timeout:180000});
-  assert.equal(await page.locator('#cmenu [data-room="chapel"]').count(),0);await page.locator('#enter').click({timeout:300000});await page.waitForFunction(()=>document.getElementById('intro').classList.contains('hidden'),null,{timeout:180000});
-  assert.equal(await page.evaluate(()=>__g.chapel===undefined),true);assert.equal(await page.evaluate(()=>__g.story.current()),'tunnel');assert.deepEqual(chapelRequests,[]);
+  assert.equal(await page.locator('#cmenu [data-room="chapel"]').count(),1);await page.locator('#enter').click({timeout:300000});await page.waitForFunction(()=>__g.chapel?.state==='inside',null,{timeout:180000});
+  assert.equal(await page.evaluate(()=>__g.chapel.prepared),true);assert.equal(await page.evaluate(()=>__g.story.current()),'chapel');assert.ok(chapelRequests.length>0);
   assert.deepEqual(errors,[]);
-  const result={result:'PASS',entry,sky,practicals,occlusion,perf,checks:['URL direct entry','360 px','generic profile','low quality / reduced motion','two warm candle pools visible with torch off','planet-free chapel sky / outside planets preserved','sky wall occlusion with negative control','visibility pause / resume','no return to hospital','no proximity or timed ending','touch sigil / ascent / cosmic conclusion','event monitor context','living checkpoint preserved','monitor opt-in preserved','personalized chapter URL rejected / no artwork requests'],errors,environment:'Desktop Chromium + SwiftShader; no Android performance claim'};
+  const result={result:'PASS',entry,sky,practicals,occlusion,perf,checks:['URL direct entry','360 px','generic profile','low quality / reduced motion','two warm candle pools visible with torch off','planet-free chapel sky / outside planets preserved','sky wall occlusion with negative control','visibility pause / resume','no return to hospital','no proximity or timed ending','touch sigil / ascent / cosmic conclusion','event monitor context','living checkpoint preserved','monitor opt-in preserved','personalized chapter URL reaches the prepared chapel'],errors,environment:'Desktop Chromium + SwiftShader; no Android performance claim'};
   fs.writeFileSync('/tmp/horror-chapel-browser.json',JSON.stringify(result,null,2));console.log(JSON.stringify(result));await context.close();
  }finally{await browser.close();await server.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

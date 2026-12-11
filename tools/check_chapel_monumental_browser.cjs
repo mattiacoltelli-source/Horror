@@ -53,10 +53,10 @@ const {serve,launch,Session}=require('./visual-qa/browser.cjs');
   await s.pose([0,1.62,-801.45],Math.PI,0);await s.advance(.02);await s.page.locator('#act').click();await s.page.evaluate(()=>{let n=0;while(__g.chapel.occupied&&n++<100)__g.__visualStep(1/60);});
   await s.goto('cellar');assert.equal(await s.page.evaluate(()=>__g.cellar.sealedRelief.status.loaded),true);await s.pose([2,1.62,-204.8],-Math.PI/2,.04);await s.advance(.05);await s.shot('cellar-sealed-relief','monument-test','Bassorilievo nella cantina');
   assert.deepEqual(manifest.errors,[]);
-  // Every public preset remains excluded from the generic-only chapter. Only
+  // Every public preset has the same final chapter. Only
   // menu initialization is swept here; it does not pretend to replay nine games.
   const profiles=['alice','elisa','gabriele','laya','matilde','mati','rebecca','steve','tommy','yana'],page=s.page;
-  for(const key of profiles){await page.goto(server.base+'?per='+key+'&debug=1',{waitUntil:'networkidle',timeout:180000});await page.waitForFunction(()=>window.__g,null,{timeout:180000});assert.equal(await page.locator('#cmenu [data-room="chapel"]').count(),0,key);}
+  for(const key of profiles){await page.goto(server.base+'?per='+key+'&debug=1',{waitUntil:'networkidle',timeout:180000});await page.waitForFunction(()=>window.__g,null,{timeout:180000});assert.equal(await page.locator('#cmenu [data-room="chapel"]').count(),1,key);}
   const result={result:'PASS',initial,pixels,haloPixels,temporal,trimmed,profiles,checks:['mid quality','real reflected pixels','reflection-only presence','statue stays completely still','candle matrices unchanged','steady flames / every candle has a halo / stable practical lamps','adaptive instance/ray budget trim without compile','generic cellar relief ready before play','all preset chapter menus'],errors:manifest.errors,limitations:['Desktop Chromium SwiftShader; no physical Android claim.','Profile sweep checks menus, not ten full playthroughs.']};fs.writeFileSync('/tmp/horror-chapel-monumental-check.json',JSON.stringify(result,null,2));console.log(JSON.stringify(result));
  }finally{await s.close();await browser.close();await server.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
