@@ -7,14 +7,16 @@ export const CHAPEL_DOOR={x:-1.68,y:1.04,z:-487.5};
 export const CHAPEL_FINAL_ALTAR=[0,1.62,-853.1];
 export function createImpossibleChapel(options){return createChapelVisit({...options,view:createChapelView({mats:options.mats,reduced:options.reduced,planetSky:options.planetSky,lowQuality:!!globalThis.__lowQ})});}
 
-export function createChapelVisit({view,scene,camera,player,lights,audio,story,prepare,actBtn,fade,subtitle,stopVoices=()=>{},getCellar=()=>null}){
+export function createChapelVisit({view,scene,camera,player,lights,audio,story,prepare,actBtn,fade,subtitle,stopVoices=()=>{},getCellar=()=>null,soleLight,reduced=false}){
   const C={...view,state:'idle',near:false,occupied:false,requestStart:false,time:0,finale:false},direction=new THREE.Vector3(),position=new THREE.Vector3(),baseFov=camera.fov;
   const hemi=scene.children.find(o=>o.isHemisphereLight),lookTarget=new THREE.Vector3(CHAPEL_DOOR.x,CHAPEL_DOOR.y,CHAPEL_DOOR.z);
   const cuePosition=[0,24,-861];
   let age=0,cooldown=0,snapshot=null,committed=false,prepared=null,rumble=null,rumbleDone=false,conclude=null;
+  let solarAudio=null,solarLight=null,waveSerial=0,arcSerial=0;
+  const stopSun=()=>{solarAudio?.stop();solarAudio=null;C.monument?.candles.setLevel(1);if(soleLight&&solarLight){soleLight.position.copy(solarLight.position);soleLight.color.copy(solarLight.color);soleLight.intensity=solarLight.intensity;soleLight.distance=solarLight.distance;soleLight.decay=solarLight.decay;solarLight=null;}};
   scene.add(C.group);
   const prompt=value=>{if(value===C.near)return;const owned=C.near;C.near=value;if(value){actBtn.textContent=C.finale?'OLTRE':'APRI';actBtn.classList.remove('hidden');}else if(owned)actBtn.classList.add('hidden');};
-  C.prepare=()=>prepared??=(async()=>{await C.ready;await prepare?.({roots:[C.group]});C.prepared=true;})();
+  C.prepare=()=>prepared??=(async()=>{await C.ready;await prepare?.({roots:[C.group,...(C.monument?.sun?[C.monument.sun.wave]:[])]});C.prepared=true;})();
   const facing=(target,range,dot)=>{direction.copy(target).sub(player.pos);const distance=direction.length();return distance<range&&distance>.03&&direction.multiplyScalar(1/distance).dot(player.forward)>dot;};
   const hideCaption=()=>{subtitle.style.opacity=0;};
   const save=()=>({
@@ -32,11 +34,13 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
     lights.grade({fog:0x05070c,hemi:[0xc1ccdf,0x77705e,.75]});
     lights.setLamps(CHAPEL_PRACTICAL_LIGHTS,10,0xffa45d);lights.override=null;lights.mapPoint=null;
     for(const lamp of lights.lamps){lamp.mode='steady';lamp.dip=0;}
-    player.pos.set(.1,1.62,-802.8);player.yaw=0;player.pitch=.10;player.box=C.bounds;player.speedNow=0;
+    player.pos.set(.1,1.62,-802.8);player.yaw=0;player.pitch=C.finale?.28:.10;player.box=C.bounds;player.speedNow=0;
     player.constrainMove=(x,z)=>C.move(x,z,player.pos);camera.fov=68;camera.far=240;camera.updateProjectionMatrix();
     C.time=0;rumbleDone=false;C.resetArt?.();
+    const sun=C.monument?.sun;if(sun){waveSerial=arcSerial=0;solarAudio=audio.blackSun?.(sun.group.position.toArray());if(soleLight){solarLight={position:soleLight.position.clone(),color:soleLight.color.clone(),intensity:soleLight.intensity,distance:soleLight.distance,decay:soleLight.decay};soleLight.position.copy(sun.group.position);soleLight.color.setHex(0xff2909);soleLight.distance=105;soleLight.decay=1.6;}}
   };
   const restore=()=>{
+    stopSun();
     C.group.visible=false;
     // The seamless cellar exit retires its preview on a wall-clock timer.
     // Returning from the annex must never resurrect that departed room.
@@ -61,9 +65,10 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
   };
   C.exit=()=>{
     if(C.state!=='inside'||C.finale)return false;
-    prompt(false);C.state='leaving';age=0;committed=false;player.frozen=true;rumble?.stop?.();rumble=null;audio.duck?.(.2,.4);return true;
+    prompt(false);C.state='leaving';age=0;committed=false;player.frozen=true;rumble?.stop?.();rumble=null;stopSun();audio.duck?.(.2,.4);return true;
   };
   C.cancel=()=>{
+    stopSun();
     if(C.occupied){C.group.visible=false;player.constrainMove=snapshot?.move;player.frozen=false;camera.fov=baseFov;camera.updateProjectionMatrix();hideCaption();}
     rumble?.stop?.();rumble=null;prompt(false);C.state='idle';C.occupied=false;C.requestStart=false;C.finale=false;conclude=null;snapshot=null;
   };
@@ -78,7 +83,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
       if(C.state!=='inside')return;
       if(C.finale){
         if(C.near&&!player.frozen&&facing(position.set(...CHAPEL_FINAL_ALTAR),2.6,.45)){
-          prompt(false);C.state='complete';player.frozen=true;rumble?.stop?.();rumble=null;conclude?.();
+          prompt(false);C.state='complete';player.frozen=true;rumble?.stop?.();rumble=null;stopSun();conclude?.();
         }
       }else if(facing(position.set(...CHAPEL.entry),2.1,.5))C.exit();
     }
@@ -97,7 +102,17 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
       // One quiet positional cue; never a loop or a delayed room callback.
       if(!rumbleDone&&C.time>12&&player.pos.z<-838){rumbleDone=true;rumble=audio.ambientCue?.('vent',cuePosition);}
     }
-    if(C.group.visible)C.updateView?.(dt,time,camera);
+    if(C.group.visible){
+      C.updateView?.(C.state==='inside'?dt:0,time,camera);
+      const sun=C.monument?.sun;if(sun&&C.state==='inside'){
+        const s=sun.state;if(soleLight&&solarLight)soleLight.intensity=430*s.radiance;
+        for(const lamp of lights.lamps)lamp.base=s.level;
+        solarAudio?.update(s.proximity,sun.uniforms.uBeat.value,s.judgement,s.age);
+        if(s.waveSerial>waveSerial){waveSerial=s.waveSerial;solarAudio?.judgement();}
+        if(s.arcSerial>arcSerial){arcSerial=s.arcSerial;solarAudio?.discharge();}
+        if(!reduced&&s.phase==='judgement')player.shake=Math.max(player.shake||0,s.judgement*.22);
+      }
+    }
   };
   // Keep the geometry's update separate from the visit state machine.
   C.updateView=view.update;

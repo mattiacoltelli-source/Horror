@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createAmbientCue } from './ambience.js';
 import { createHallPressure } from './hall.js';
 import { createMemoryMotif } from './motif.js';
+import { createBlackSunAudio } from './black-sun.js';
 
 const vib = (p) => { try { navigator.vibrate?.(p); } catch (_) {} };   // solo Android; altrove non fa nulla
 
@@ -14,6 +15,7 @@ export function createAudio() {
   const A = {
     get ready() { return ok; },
     get ambienceAllowed() { return ok && duckLevel > 0.5; },
+    blackSun(position){return ok?createBlackSunAudio(ctx,noiseBuf,master,verbSend,position):null;},
     // A single short cloth movement, reserved for Agnese's acknowledgement.
     // Remains silent during protected/ducked scenes and never loops.
     agneseCloth(position) {

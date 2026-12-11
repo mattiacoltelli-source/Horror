@@ -18,10 +18,10 @@ const get = (n) => cache[n] ??= new Promise((res) => loader.load(n.startsWith('.
 // toglie colore dalla texture (il blu acceso della sedia e del materasso stonerebbe con il resto): grigio-bruno sporco
 const desat = (mat, k = 0.8) => { mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
   { float gy = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(gy) * vec3(1.0, 0.95, 0.85), ${k.toFixed(2)}); }`); }; mat.needsUpdate = true; };
-export function createWard({ scene, mats, player, camera, audio, lights, instab, say, getMorgue, getCellar, story, renderer, prepare, gaze, actBtn, fade, subtitle, stopVoices, planetSky }) {
+export function createWard({ scene, mats, player, camera, audio, lights, instab, say, getMorgue, getCellar, story, renderer, prepare, gaze, actBtn, fade, subtitle, stopVoices, planetSky, soleLight }) {
   const R = { group: new THREE.Group(), state: 'idle', t: 0 };
   R.group.visible = false; scene.add(R.group);
-  if(actBtn&&!PKEY)R.chapel=createImpossibleChapel({scene,mats,player,camera,audio,lights,story,prepare,actBtn,fade,subtitle,stopVoices,getCellar,planetSky,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
+  if(actBtn&&!PKEY)R.chapel=createImpossibleChapel({scene,mats,player,camera,audio,lights,story,prepare,actBtn,fade,subtitle,stopVoices,getCellar,planetSky,soleLight,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
   const { z0, w, l, h } = WARD, zFar = z0 - l, hw = w / 2;
   const elevator = { side: 1, z: z0 - 16.75, w: 2.15, h: 2.25 };
   let atlas = null;

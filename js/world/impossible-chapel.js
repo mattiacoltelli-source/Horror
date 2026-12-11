@@ -9,6 +9,7 @@ import { chapelWindowWall, createChapelRoses } from './chapel-roses.js';
 import { createChapelWater } from './chapel-water.js';
 import { createChapelStatue } from './chapel-statue.js';
 import { createSculptedRelief } from './sculpted-relief.js';
+import { createBlackSun } from './black-sun.js';
 export { CHAPEL_CANDLES, CHAPEL_PRACTICAL_LIGHTS, CHAPEL_CANDLE_FIXTURES } from './chapel-candles.js';
 
 export const CHAPEL = { z0:-800, width:44, length:72, columnHeight:480, altar:[-12,12,-865,-853], entry:[0,1.05,-800.12] };
@@ -216,6 +217,7 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   const candles=createChapelCandles({parent:group,quality,columnBases:columns,baseHalf:1.575});
   const roses=createChapelRoses({parent:group,stoneMaterial:materials.stone,low:lowQuality});
   const statue=createChapelStatue({parent:group,low:lowQuality});
+  const sun=createBlackSun({parent:group,quality,reduced});
   const reliefs=[
     createSculptedRelief({parent:group,name:'sealed-hands',x:-9.3,y:3.7,z:-854.24,height:4.7,frameMaterial:materials.stone,integrated:true,low:lowQuality}),
     createSculptedRelief({parent:group,name:'sculpted-wailing',x:-21.94,y:2,z:-813.7,height:3.2,rotation:Math.PI/2,frameMaterial:materials.stone,integrated:true,low:lowQuality}),
@@ -227,7 +229,7 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   const skyRotation=new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(skyQuaternion));
   const water=createChapelWater({parent:group,texture:panorama.target.texture,skyRotation,bounce:candles.bounce,low:lowQuality,reduced});
   let detailTrimmed=lowQuality;
-  jobs.push(roses.ready,statue.ready,...reliefs.map(r=>r.ready));
+  jobs.push(roses.ready,statue.ready,sun.ready,...reliefs.map(r=>r.ready));
   const ready=Promise.all(jobs).then(()=>{
     if(surfaceStatus.errors.includes('stone'))materials.stone.map=materials.spire.map=materials.plinth.map=materials.plinth.emissiveMap=mats.stone.map;
     if(surfaceStatus.errors.includes('floor'))materials.floor.map=mats.floorB.map;
@@ -237,11 +239,12 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
     for(const material of [materials.stone,materials.floor,materials.plinth,materials.metal,materials.cloth,candles.wax.material,...artMaterials.values()])candles.bounce.install(material);
     for(const relief of reliefs)relief.group.traverse(o=>{if(o.isMesh)candles.bounce.install(o.material);});
   });
-  const result={group,ready,artStatus,surfaceStatus,columns,bounds:[-21.6,21.6,-871.6,-801],altar:CHAPEL.altar,prepared:false,monument:{statue,roses,candles,water,reliefs},
-    resetArt(){water.reset();},
+  const result={group,ready,artStatus,surfaceStatus,columns,bounds:[-21.6,21.6,-871.6,-801],altar:CHAPEL.altar,prepared:false,monument:{statue,roses,candles,water,reliefs,sun},
+    resetArt(){water.reset();sun.reset();candles.setLevel(1);},
     update(dt,time,camera){
       if(!group.visible)return;skyGroup.position.copy(camera.position);
-      if(globalThis.__lowQ&&!detailTrimmed){candles.trim();water.trim();detailTrimmed=true;}
+      if(globalThis.__lowQ&&!detailTrimmed){candles.trim();water.trim();sun.trim();detailTrimmed=true;}
+      sun.update(dt,camera);candles.setLevel(sun.state.level);
       water.update(dt);
     },
     move:null,
