@@ -106,7 +106,8 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
  assert.ok(shared.group.getObjectByName('cappella-cielo-condiviso').quaternion.angleTo(planetDome.quaternion)<1e-7);planetPlates.material.color.setScalar(.1);assert.equal(copy.material.color.r,.85,'planet blackout cannot extinguish the chapel sky');
  const old={x:0,z:-852.5},blocked=view.move(0,-853.2,old);assert.equal(blocked[1],old.z,'altar platform is solid');assert.equal(view.move(13,-855,{x:13,z:-852.5})[1],-855,'side aisle remains open');assert.equal(view.move(0,-900,{x:0,z:-870})[1],view.bounds[2]);
  const c=view.columns[0];assert.equal(view.move(c[0],c[1],{x:c[0]+3,z:c[1]})[0],c[0]+3,'column has collision');
- const event=new vm.SourceTextModule(fs.readFileSync(path.join(root,'js/events/chapel.js'),'utf8'),{context});await event.link(n=>n==='three'?three:world);await event.evaluate();
+ const ascentModule=new vm.SourceTextModule(fs.readFileSync(path.join(root,'js/events/chapel-ascent.js'),'utf8'),{context});await ascentModule.link(()=>three);await ascentModule.evaluate();
+ const event=new vm.SourceTextModule(fs.readFileSync(path.join(root,'js/events/chapel.js'),'utf8'),{context});await event.link(n=>n==='three'?three:n.includes('chapel-ascent')?ascentModule:world);await event.evaluate();
  const scene=new THREE.Scene(),parent=new THREE.Group(),other=new THREE.Group(),retired={group:new THREE.Group(),gone:true},hemi=new THREE.HemisphereLight(0x2c4a44,0x08100e,.4),camera=new THREE.PerspectiveCamera(73,.5,.05,40);scene.add(parent,other,hemi,camera,retired.group);other.visible=false;scene.fog=new THREE.FogExp2(0x050a08,.05);scene.background=new THREE.Color(0x050a08);const fog=scene.fog;
  const box=[-1.55,1.55,-514,-480.6],move=()=>null,player={pos:new THREE.Vector3(-.6,1.62,-487.5),yaw:Math.PI/2,pitch:.1,box,constrainMove:move,forward:new THREE.Vector3(-1,0,0),frozen:false,speedNow:0};
  const actBtn={textContent:'',classList:{hidden:true,add(){this.hidden=true;},remove(){this.hidden=false;}}},fade={style:{opacity:'0'}},subtitle={style:{opacity:'1'}},audio={stopMotif(){},duck(){},ambientCue(kind,p){assert.equal(kind,'vent');assert.equal(p.length,3);sounds++;return{stop(){stops++;}};}};let busy=false,prepares=0,sounds=0,stops=0;
@@ -122,15 +123,23 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
  // A debug/direct room switch owns the destination: cancellation may not
  // resurrect the old ward or restore its caption/lights over the new room.
  parent.visible=false;other.visible=true;busy=true;C.update(.02,0);assert.equal(C.occupied,false);assert.equal(parent.visible,false);assert.equal(other.visible,true);assert.equal(C.group.visible,false);assert.equal(player.constrainMove,move);
- // The final destination shares the scene, but never returns to its parent or
- // ends on proximity/time alone. Only a deliberate, facing altar action ends it.
+ // The final action belongs to the centre of the actual floor sigil. A
+ // deliberate action starts a passage; neither proximity nor time ends it.
  const epilogue=new vm.SourceTextModule(fs.readFileSync(path.join(root,'js/events/chapel-epilogue.js'),'utf8'),{context});await epilogue.link(()=>{});await epilogue.evaluate();
- let finalRoom=null,finished=0,stopped=0,torch=true;busy=false;lights.setTorch=v=>{torch=v;};
+ let finalRoom=null,finished=0,stopped=0,torch=true,rises=0,releases=0;busy=false;lights.setTorch=v=>{torch=v;};
+ let liveBeds=0;audio.blackSun=()=>{liveBeds++;let live=true;return{update(){},stop(){if(live){live=false;liveBeds--;}}};};audio.space=()=>{rises++;return{stop(){releases++;}};};
  const D=epilogue.namespace.createChapelEpilogue({chapel:C,story:{silence(){},seamless:r=>{finalRoom=r;}},camera,player,audio,lights,instab:{hide(){}},onStart:()=>{stopped++;},finish:(text,fast)=>{assert.equal(text,'test ending');assert.equal(fast,true);finished++;}});
  assert.equal(D.start('test ending'),true);assert.equal(D.start('duplicate'),false);assert.equal(finalRoom,'chapel');assert.equal(stopped,1);assert.equal(torch,false);assert.equal(D.kind,'chapel');step(1.3);assert.equal(C.finale,true);assert.equal(C.state,'inside');assert.equal(player.frozen,false);
  player.pos.set(0,1.62,-801.45);player.forward.set(0,0,1);step(.1);C.act();assert.equal(C.exit(),false);assert.equal(C.occupied,true);assert.equal(parent.visible,false);assert.equal(other.visible,false);
- player.pos.set(0,1.62,-851.5);step(120);assert.equal(finished,0);assert.equal(C.near,false,'looking away cannot finish');player.forward.set(0,0,-1);step(.1);assert.equal(C.near,true);assert.equal(actBtn.textContent,'OLTRE');assert.equal(finished,0,'arrival alone never ends the game');
- player.pos.set(0,1.62,-830);C.act();assert.equal(finished,0,'a stale prompt outside the altar cannot finish');player.pos.z=-851.5;C.act();C.act();step(10);assert.equal(finished,1);assert.equal(D.ended,true);assert.equal(C.state,'complete');assert.equal(player.frozen,true);assert.equal(C.group.visible,true);C.cancel();D.update();assert.equal(D.active,false);
+ player.pos.set(0,1.62,-851.5);player.forward.set(0,0,-1);step(120);assert.equal(finished,0);assert.equal(C.near,false,'altar no longer ends the game');
+ player.pos.set(0,1.62,-839);player.forward.set(0,0,1);step(.1);assert.equal(C.near,true,'a sigil underfoot needs no look direction');assert.equal(actBtn.textContent,'ASCENDI');assert.equal(finished,0);
+ player.pos.set(0,1.62,-830);C.act();assert.equal(C.state,'inside','stale prompt outside the sigil cannot activate');player.pos.z=-839;C.act();C.act();assert.equal(C.state,'ascending');assert.equal(rises,1);assert.equal(finished,0);assert.equal(player.frozen,true);
+ step(2);assert.ok(player.pos.y>3,'actual upward movement, not an instant teleport');const liftAge=C.ascent.state.age,liftPos=player.pos.clone();C.update(0,0);assert.equal(C.ascent.state.age,liftAge);assert.ok(player.pos.equals(liftPos));
+ step(4.1);assert.equal(C.ascent.state.phase,'realm');assert.equal(C.group.visible,false);assert.equal(C.ascent.realm.visible,true);assert.equal(player.frozen,false);assert.equal(player.speedMul,0);assert.equal(finished,0);assert.equal(releases,1);
+ step(9.4);assert.equal(finished,1);assert.equal(D.ended,true);assert.equal(C.state,'complete');assert.equal(player.frozen,true);C.act();step(20);assert.equal(finished,1,'finish is called exactly once');C.cancel();D.update();assert.equal(D.active,false);assert.equal(C.ascent.realm.visible,false);assert.equal(liveBeds,0);
+ // Cancelling in either phase must release the owned rise and discard the
+ // pending ending callback. A new room owns its scene and caption afterwards.
+ for(const until of [2,6.2]){busy=false;assert.equal(D.start('test ending'),true);step(1.3);player.pos.set(0,1.62,-839);step(.05);C.act();step(until);busy=true;C.update(.02,0);assert.equal(C.ascent.realm.visible,false);assert.equal(C.ascent.state.phase,'idle');assert.equal(liveBeds,0,'all owned beds are released');assert.equal(player.speedMul,1);step(30);assert.equal(finished,1);D.update();assert.equal(D.active,false);}busy=false;
  // Force the random source to zero: normal lamp filaments still black out,
  // while the chapel's explicit steady mode must remain constant for a minute.
  const lc=vm.createContext({console,Math:Object.assign(Object.create(Math),{random:()=>0})});

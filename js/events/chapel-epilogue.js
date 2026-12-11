@@ -1,5 +1,5 @@
-// Same ending interface as the legacy outdoor epilogue, with no second sky,
-// resources or timers. The already prepared chapel owns movement and the fade.
+// Same ending interface as the legacy outdoor epilogue. The prepared chapel
+// owns the sigil interaction, ascent and final vision; no delayed room timers.
 export function createChapelEpilogue({chapel,story,camera,player,audio,lights,instab,onStart,finish}){
   const D={active:false,ended:false,text:'',kind:'chapel',get t(){return chapel.time;}};
   D.start=text=>{
