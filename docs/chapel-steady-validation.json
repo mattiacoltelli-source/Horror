@@ -1,0 +1,155 @@
+{
+  "runtimeCommit": "0b41e0bbe419dd84dd7ec97420a70639752ab4af",
+  "baseCommit": "e9e4dcb98a5d01ffa995d331798c1e4a5374dee9",
+  "scope": "Generic chapel only",
+  "capture": {
+    "frames": 5,
+    "comparable": 5,
+    "errors": [],
+    "evidence": {
+      "chapel-candles-near": "6d56e7b6160a388f70066c09e47ecf648d0429f6ef986f77d89e34febbd5c33e",
+      "chapel-candles-steady-0": "4cba19a2ecb5fbbc943e1a32ed29fb6b68a1de85853e2ff46d52021865d3d028",
+      "chapel-candles-steady-2": "ec319ae2e5cc559b92607fee5d4157994ce4657f4f149a987bd71ceb103993b2",
+      "chapel-candles-steady-5": "19cb7e27c72225b52a66ef2f4cf9859a55bcbf56e50b3404ae6eb532bc6f2238",
+      "chapel-candles-steady-9": "eb9d25e2911398d816fc122fcdea7d2cf4bfc6dcd5e344a9cc092eb66873ebae"
+    }
+  },
+  "webgl": {
+    "result": "PASS",
+    "haloPixels": {
+      "changed": 46837,
+      "warm": 46836
+    },
+    "temporal": {
+      "changed": 0
+    },
+    "midCandles": 283,
+    "live": 283,
+    "trimmed": {
+      "candles": 200,
+      "water": [
+        2,
+        2,
+        2
+      ],
+      "glows": 200
+    },
+    "errors": []
+  },
+  "nativeBrowser": {
+    "result": "PASS",
+    "lampModes": [
+      "steady",
+      "steady"
+    ],
+    "activePracticalLights": 2,
+    "errors": []
+  },
+  "offline": {
+    "result": "PASS",
+    "shell": "ng-shell-f5a342a601",
+    "assetCount": 250,
+    "chapel": "inside",
+    "errors": []
+  },
+  "otherChecks": {
+    "cpu": "PASS",
+    "scenePreparation": "PASS",
+    "storyPreparation": "PASS",
+    "visualDirectorTests": "8/8 PASS"
+  },
+  "limitations": [
+    "Desktop Chromium with SwiftShader, no physical Android FPS.",
+    "Temporal readback isolates candles from sky, water and player torch.",
+    "Ten profile menus checked, not ten full playthroughs."
+  ],
+  "renderBudget": {
+    "quality": "low",
+    "viewport": [
+      360,
+      800
+    ],
+    "buffer": [
+      288,
+      640
+    ],
+    "rows": [
+      {
+        "pose": "nave",
+        "drawBefore": 28,
+        "drawAfter": 28,
+        "residentTrianglesBefore": 29810,
+        "residentTrianglesAfter": 30224,
+        "geometriesBefore": 222,
+        "geometriesAfter": 222,
+        "texturesBefore": 200,
+        "texturesAfter": 200
+      },
+      {
+        "pose": "altar",
+        "drawBefore": 23,
+        "drawAfter": 23,
+        "residentTrianglesBefore": 29810,
+        "residentTrianglesAfter": 30224,
+        "geometriesBefore": 222,
+        "geometriesAfter": 222,
+        "texturesBefore": 200,
+        "texturesAfter": 200
+      },
+      {
+        "pose": "water",
+        "drawBefore": 18,
+        "drawAfter": 18,
+        "residentTrianglesBefore": 29810,
+        "residentTrianglesAfter": 30224,
+        "geometriesBefore": 226,
+        "geometriesAfter": 226,
+        "texturesBefore": 200,
+        "texturesAfter": 200
+      }
+    ],
+    "extraTrianglePercent": 1.389,
+    "firstTimingPairComparable": false,
+    "firstTimingPairLimitation": "Baseline overlapped another browser verification; discard its timing inference. Draw and resident resource counters remain usable."
+  },
+  "isolatedDesktopTiming": {
+    "quality": "low",
+    "framesPerPose": 80,
+    "warmupFramesPerPose": 21,
+    "rows": [
+      {
+        "pose": "nave",
+        "frameMeanMsBefore": 65.206,
+        "frameMeanMsAfter": 70.83,
+        "frameP95MsBefore": 133.4,
+        "frameP95MsAfter": 133.4,
+        "cpuSubmissionMeanMsBefore": 1.033,
+        "cpuSubmissionMeanMsAfter": 1.53
+      },
+      {
+        "pose": "altar",
+        "frameMeanMsBefore": 67.706,
+        "frameMeanMsAfter": 80.412,
+        "frameP95MsBefore": 116.6,
+        "frameP95MsAfter": 166.7,
+        "cpuSubmissionMeanMsBefore": 1.059,
+        "cpuSubmissionMeanMsAfter": 1.245
+      },
+      {
+        "pose": "water",
+        "frameMeanMsBefore": 63.33,
+        "frameMeanMsAfter": 66.246,
+        "frameP95MsBefore": 116.6,
+        "frameP95MsAfter": 116.6,
+        "cpuSubmissionMeanMsBefore": 0.57,
+        "cpuSubmissionMeanMsAfter": 0.626
+      }
+    ],
+    "limitations": [
+      "Desktop Chromium SwiftShader; not Android FPS.",
+      "Fixed ratio, static camera, held narrative. 80 measured rAF intervals after 21 warmup frames per pose.",
+      "CPU submission includes no synchronous GPU completion call. renderer.info.memory counts objects, not GPU bytes."
+    ],
+    "order": "Candidate, then isolated baseline. Original concurrent baseline discarded."
+  }
+}

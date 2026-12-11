@@ -22,9 +22,8 @@ const {serve,launch}=require('./visual-qa/browser.cjs');
   const practicals=await page.evaluate(()=>{
     const g=__g,r=g.renderer,gl=r.getContext(),w=r.domElement.width,h=r.domElement.height,allPoints=g.scene.children.filter(o=>o.isPointLight);
     g.player.pos.set(0,1.62,-831);g.player.yaw=0;g.player.pitch=.22;g.player.update(0,0);g.chapel.updateView(0,0,g.camera);
-    // Isolate illumination from the normal random filament flicker: an instant
-    // with intensity zero is valid gameplay, not a missing practical source.
-    const lampStates=g.lights.lamps.map(l=>({l,mode:l.mode,modeT:l.modeT,modeT0:l.modeT0,level:l.level}));g.lights.lamps.forEach(l=>l.mode='on');g.lights.update(0,0,-831,0);g.scene.updateMatrixWorld(true);
+    // Preserve the actual steady candle mode while isolating practical light.
+    const lampStates=g.lights.lamps.map(l=>({l,mode:l.mode,modeT:l.modeT,modeT0:l.modeT0,level:l.level}));g.lights.update(0,0,-831,0);g.scene.updateMatrixWorld(true);
     // The global shot/ending lights also exist, with intensity zero. They are
     // not part of the two active practical sources and must remain untouched.
     const points=allPoints.filter(l=>l.visible&&l.intensity>0);
