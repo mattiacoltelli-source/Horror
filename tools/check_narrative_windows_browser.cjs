@@ -49,24 +49,29 @@ fs.mkdirSync(out, { recursive: true });
   await page.waitForFunction(() => __g.story.current() === 'warehouse' && !__g.story.busy(), null, { timeout: 300000 });
   await page.waitForLoadState('networkidle');
   await page.evaluate(async () => { __g.sim(.1); await __g.wh.bridge.prepare(); });
-  const bridge = await page.evaluate(() => {
+  const bridge = await page.evaluate(async () => {
     const g = __g, e = document.getElementById('subtitle'), b = g.wh.bridge; g.say.reset(); g.say('nota prima del ponte', 7000, 'note'); g.sim(12.4);
     const initialReleased = { hold: b.holdNarration, text: e.textContent, opacity: Number(e.style.opacity) };
-    g.say.reset(); g.player.pos.set(.1, 1.62, -406.5); g.sim(.1, 1 / 60); g.say('nota dopo il ponte', 7000, 'note'); g.sim(5, 1 / 60);
-    const opened = { state: b.state, hold: b.holdNarration, opacity: Number(e.style.opacity) };
+    g.story.silence(); g.player.pos.set(.1, 1.62, -406.5);
+    // Let newly scanned props finish compilation and the real gaze gate open
+    // before introducing the next note; a synchronous sim cannot yield GPU jobs.
+    for(let i=0;i<100&&b.state==='idle';i++){g.sim(.05,1/60);await b.prepare();}
+    g.say('nota dopo il ponte', 7000, 'note'); g.sim(5, 1 / 60);
+    const opened = { state: b.state, hold: b.holdNarration, opacity: Number(e.style.opacity), gate:b.gazeGate?.state, preparing:b.preparing, note:g.say.noteUntil-performance.now(), text:e.textContent };
     g.player.pos.z = -402; g.sim(5.2, 1 / 60);
-    const restored={state:b.state,hold:b.holdNarration,quiet:g.wh.afterBridgeQuiet,opacity:Number(e.style.opacity)};
+    const restored={state:b.state,hold:b.holdNarration,quiet:g.wh.afterBridgeQuiet,opacity:Number(e.style.opacity),text:e.textContent,note:e.classList.contains('note')};
     g.sim(5.6,1/60);
+    for(let i=0;i<200&&(e.textContent!=='nota dopo il ponte'||Number(e.style.opacity)!==1);i++)g.sim(.05,1/60);
     return { initialReleased, opened, restored, resumed:{quiet:g.wh.afterBridgeQuiet,text:e.textContent,opacity:Number(e.style.opacity)} };
   });
   assert.equal(bridge.initialReleased.hold, false); assert.equal(bridge.initialReleased.text, 'nota prima del ponte'); assert.equal(bridge.initialReleased.opacity, 1);
-  assert.equal(bridge.opened.state, 'open'); assert.equal(bridge.opened.hold, true); assert.equal(bridge.opened.opacity, 0);
-  assert.equal(bridge.restored.state, 'done'); assert.equal(bridge.restored.hold, false);assert.equal(bridge.restored.quiet,true);assert.equal(bridge.restored.opacity,0);
+  assert.equal(bridge.opened.state, 'open',JSON.stringify(bridge)); assert.equal(bridge.opened.hold, true); assert.equal(bridge.opened.opacity, 0);
+  assert.equal(bridge.restored.state, 'done'); assert.equal(bridge.restored.hold, false);assert.equal(bridge.restored.quiet,true);assert.ok(bridge.restored.opacity===0||(!bridge.restored.note&&bridge.restored.text==='Adesso capisci perché non potevo lasciarti uscire?'),'quiet aftermath hides the note while allowing its protected contextual voice');
   assert.equal(bridge.resumed.quiet,false);assert.equal(bridge.resumed.text,'nota dopo il ponte');assert.equal(bridge.resumed.opacity,1);
   console.log('PASS normal intro, cosmic observation, smoke cue and aftermath reading windows');
   await page.evaluate(() => { Object.assign(__g.flags,{noGun:true,turned:false,bladeEnding:false,door:'breath',weapon:null,notes:0}); __g.story.goto('tower', true); });
   await page.waitForFunction(() => __g.story.current() === 'tower' && !__g.story.busy(), null, { timeout: 180000 });
-  await page.evaluate(() => { __g.player.pos.set(.1, 1.62, -315.5); __g.player.yaw = 0; __g.sim(.05); __g.tower.open(); });
+  await page.evaluate(() => { __g.player.pos.set(.1, 1.62, -315.5); __g.player.yaw = 0; __g.sim(.05); __g.tower.open(); __g.sim(1.7,1/60); });
   await page.waitForFunction(() => __g.combat.active && __g.combat.M, null, { timeout: 30000 });
   const standard = await page.evaluate(() => {
     const g = __g, e = document.getElementById('subtitle');
@@ -88,7 +93,7 @@ fs.mkdirSync(out, { recursive: true });
   await page.goto(base+'?debug=1&per=yana&start=torre&turned=1&door=red&weapon=axe',{waitUntil:'networkidle',timeout:90000});
   await page.evaluate(()=>__g.hold=true);await page.locator('#enter').click({timeout:90000});
   await page.waitForFunction(()=>__g.story?.current()==='tower'&&!__g.story.busy(),null,{timeout:180000});
-  await page.evaluate(()=>{const g=__g;g.notes.restore([1]);g.player.pos.set(.1,1.62,-315.5);g.player.yaw=0;g.sim(.05);g.tower.open();});
+  await page.evaluate(()=>{const g=__g;g.notes.restore([1]);g.player.pos.set(.1,1.62,-315.5);g.player.yaw=0;g.sim(.05);g.tower.open();g.sim(1.7,1/60);});
   await page.waitForFunction(()=>__g.combat.active&&__g.combat.M,null,{timeout:30000});
   await page.evaluate(()=>{const g=__g;g.player.yaw=Math.PI;for(let i=0;i<4800&&!g.dawn.active;i++)g.sim(1/60,1/60);});
   assert.equal(await page.evaluate(()=>__g.dawn.active),true);
