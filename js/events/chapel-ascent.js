@@ -1,0 +1,57 @@
+import * as THREE from 'three';
+
+// A final passage, owned by the chapel visit. Reuse its decoded sky, atlas,
+// stellar buffers and sculpture. No new image, light, shader or render target.
+export function createChapelAscent({view,scene,camera,player,audio,fade,reduced=false,onCross=()=>{}}){
+ const realm=new THREE.Group();realm.name='cappella-oltre-il-sole';realm.visible=false;scene.add(realm);
+ const locked=new Float64Array(2),holdPosition=()=>{locked[0]=player.pos.x;locked[1]=player.pos.z;return locked;};
+ const state={phase:'idle',age:0},liftDuration=reduced?2.4:6,realmDuration=9.4;
+ const start=new THREE.Vector3(),target=new THREE.Vector3(),delta=new THREE.Vector3(),q0=new THREE.Quaternion(),q1=new THREE.Quaternion(),q=new THREE.Quaternion(),euler=new THREE.Euler(0,0,0,'YXZ');
+ const sigil=view.group.getObjectByName('cappella-arte-sigil'),sigilColor=sigil?.material.color.clone(),glowColor=new THREE.Color(0xc25436);
+ let sky=null,vision=null,rise=null,bed=null,done=null,original=null;
+ const ready=view.ready.then(()=>{
+  const source=view.group.getObjectByName('cappella-cielo');
+  if(source){sky=source.clone(true);sky.name='oltre-cielo-condiviso';sky.traverse(o=>{if(o.material){const old=o.material;o.material=old.clone();for(const [name,uniform]of Object.entries(old.uniforms||{}))if(uniform.value?.isTexture)o.material.uniforms[name].value=uniform.value;o.material.onBeforeCompile=old.onBeforeCompile;o.material.customProgramCacheKey=old.customProgramCacheKey;if(o.material.uniforms?.uBrightness)o.material.uniforms.uBrightness.value=1.12;}});sky.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-.5));realm.add(sky);}
+  const statue=view.monument?.statue;
+  if(statue?.status.loaded){
+   vision=statue.group.clone(true);vision.name='oltre-custode';vision.position.set(0,0,0);vision.scale.multiplyScalar(1.65);vision.updateMatrixWorld(true);
+   const box=new THREE.Box3().setFromObject(vision),center=box.getCenter(new THREE.Vector3());
+   vision.position.set(-center.x,-16-box.min.y,-1278-center.z);realm.add(vision);
+  }
+ });
+ const stop=()=>{rise?.stop?.(.15);rise=null;bed?.stop?.(.3);bed=null;};
+ const restore=()=>{if(sigilColor)sigil.material.color.copy(sigilColor);if(original){player.speedMul=original.speed;player.lookMul=original.look;player.constrainMove=original.move;camera.fov=original.fov;camera.updateProjectionMatrix();original=null;}};
+ const cross=()=>{
+  state.phase='realm';state.age=0;view.group.visible=false;realm.visible=true;onCross();
+  scene.fog.density=0;scene.background?.setHex?.(0x000004);
+  player.pos.set(0,2,-1200);player.yaw=0;player.pitch=.13;player.speedMul=0;player.constrainMove=holdPosition;player.lookMul=.65;player.frozen=false;player.speedNow=0;
+  camera.fov=68;camera.updateProjectionMatrix();rise?.stop?.(.3);rise=null;bed=audio.blackSun?.([0,7,-1240]);
+ };
+ return{realm,state,ready,get vision(){return vision;},liftDuration,realmDuration,
+  start(onDone){
+   if(state.phase!=='idle')return false;
+   original={speed:player.speedMul,look:player.lookMul,fov:camera.fov,move:player.constrainMove};done=onDone;state.phase='lift';state.age=0;
+   start.copy(player.pos);target.copy(view.monument?.sun.group.position||new THREE.Vector3(0,55.8,-859));
+   q0.setFromEuler(euler.set(player.pitch,player.yaw,0));delta.copy(target).sub(start);q1.setFromEuler(euler.set(Math.atan2(delta.y,Math.hypot(delta.x,delta.z)),Math.atan2(-delta.x,-delta.z),0));
+   player.frozen=true;player.speedNow=0;player.shake=0;fade.style.background='#000';fade.style.transition='none';fade.style.opacity=0;
+   rise=audio.space?.(liftDuration,.28);return true;
+  },
+  cancel(){stop();restore();realm.visible=false;state.phase='idle';state.age=0;done=null;},
+  update(dt){
+   if(!(dt>0)||!Number.isFinite(dt)||state.phase==='idle'||state.phase==='done')return;
+   state.age+=dt;const t=state.age;
+   if(state.phase==='lift'){
+    const u=THREE.MathUtils.clamp((t-.65)/(liftDuration-.65),0,1),e=u*u*(3-2*u);
+    if(sigilColor)sigil.material.color.copy(sigilColor).lerp(glowColor,Math.min(1,t/1.1)*.8);
+    if(!reduced){player.pos.lerpVectors(start,target,Math.pow(u,2.25));q.slerpQuaternions(q0,q1,THREE.MathUtils.smoothstep(t,.12,2));euler.setFromQuaternion(q,'YXZ');player.pitch=euler.x;player.yaw=euler.y;camera.fov=68+12*e;camera.updateProjectionMatrix();}
+    fade.style.opacity=THREE.MathUtils.smoothstep(t,liftDuration-(reduced?1.2:.7),liftDuration);
+    if(t>=liftDuration){fade.style.opacity=1;cross();}
+   }else{
+    fade.style.opacity=1-THREE.MathUtils.smoothstep(t,0,1.5)+THREE.MathUtils.smoothstep(t,realmDuration-1.6,realmDuration);
+    if(!reduced){const u=Math.min(1,t/realmDuration);player.pos.z=-1200-10*(1-Math.pow(1-u,2));player.pos.y=2+2*u;}
+    if(sky)sky.position.copy(player.pos);
+    if(t>=realmDuration){fade.style.opacity=1;state.phase='done';stop();restore();player.frozen=true;const callback=done;done=null;callback?.();}
+   }
+  }
+ };
+}

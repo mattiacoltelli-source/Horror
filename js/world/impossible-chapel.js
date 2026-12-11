@@ -12,7 +12,7 @@ import { createSculptedRelief } from './sculpted-relief.js';
 import { createBlackSun } from './black-sun.js';
 export { CHAPEL_CANDLES, CHAPEL_PRACTICAL_LIGHTS, CHAPEL_CANDLE_FIXTURES } from './chapel-candles.js';
 
-export const CHAPEL = { z0:-800, width:44, length:72, columnHeight:480, altar:[-12,12,-865,-853], entry:[0,1.05,-800.12] };
+export const CHAPEL = { z0:-800, width:44, length:72, columnHeight:480, altar:[-12,12,-865,-853], sigil:[0,1.62,-839], entry:[0,1.05,-800.12] };
 export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}) {
   const group=new THREE.Group();group.name='cappella-impossibile';group.visible=false;
   const batches={stone:[],spire:[],floor:[],metal:[],cloth:[],plinth:[]},columns=[];
@@ -29,7 +29,7 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   const artLayout=[
     ['relief',26,26*720/1456,0,23,-871.85,0,false],
     ['altar',13.7,13.7*720/1456,0,3.7,-854.43,0,false],
-    ['sigil',16,16,0,.012,-839,0,true],
+    ['sigil',16,16,CHAPEL.sigil[0],.012,CHAPEL.sigil[2],0,true],
     ['procession',11.7,11.7*720/1456,-21.96,4.2,-829.5,Math.PI/2,false,true],
     ['saint',3.4,6.6,21.96,4.65,-816.5,-Math.PI/2,false,true],
     ['cosmic',10,10*848/1264,21.96,4.8,-840.5,-Math.PI/2,false,true],

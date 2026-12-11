@@ -197,6 +197,8 @@ Nel gioco la cappella è ora la [destinazione dopo Agnese](../../docs/chapel-aft
 Questo tour usa ancora l'accesso reversibile di ispezione per confrontare le
 immagini; non rappresenta una porta percorribile dal reparto. Il nuovo test
 `tools/check_chapel_epilogue_browser.cjs` percorre il collegamento effettivo.
+Il [passaggio dal simbolo](../../docs/chapel-ascent.md) viene verificato da
+`tools/check_chapel_ascent_browser.cjs`, con ascesa, pausa, visione cosmica e finale.
 Il [Sole Nero](../../docs/black-sun.md) ha una prova dedicata in
 `tools/check_black_sun_browser.cjs`, con quattro viste della versione essenziale e candele stabili. Il
 benchmark misura tre viste fisse; non ci sono più onde o eventi periodici.

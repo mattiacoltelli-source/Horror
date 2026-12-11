@@ -484,7 +484,7 @@ function frame(now) {
   rgbShift.update(dt); rgbShift.render(scene, camera);
 
   // Le attese di caricamento/dissolvenza non misurano la fluidita' della partita.
-  if (story?.busy() || ended || (ward?.chapel?.occupied&&ward.chapel.state!=='inside')) { adaptiveResolution.reset(); return; }
+  if (story?.busy() || ended || (ward?.chapel?.occupied&&ward.chapel.state!=='inside'&&ward.chapel.state!=='ascending')) { adaptiveResolution.reset(); return; }
   const adjustment = adaptiveResolution.sample(elapsed);
   // setPixelRatio ridimensiona gia' il buffer: non riallocarlo una seconda volta.
   if (adjustment?.ratio) { pr = adjustment.ratio; renderer.setPixelRatio(pr); }

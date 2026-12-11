@@ -25,12 +25,13 @@ const {serve,launch}=require('./visual-qa/browser.cjs');
     // The mobile movement control remains usable after combat aim mode ends.
     const z=await page.evaluate(()=>{__g.player.pos.set(0,1.62,-821);return __g.player.pos.z;});await page.keyboard.down('KeyW');await page.waitForTimeout(500);await page.keyboard.up('KeyW');assert.ok(await page.evaluate(()=>__g.player.pos.z)<z-.1);
    }
-   await page.evaluate(()=>{const g=__g;g.player.pos.set(0,1.62,-851.5);g.player.yaw=0;g.player.pitch=0;g.sim(120,1/60);});
-   assert.equal(await page.evaluate(()=>__g.dawn.ended),false,'no timed or proximity ending');assert.equal(await page.locator('#act').textContent(),'OLTRE');
-   if(id==='pistol')await page.screenshot({path:path.join(out,'altar-action.png')});
+   await page.evaluate(()=>{const g=__g;g.player.pos.set(0,1.62,-839);g.player.yaw=0;g.player.pitch=0;g.sim(120,1/60);});
+   assert.equal(await page.evaluate(()=>__g.dawn.ended),false,'no timed or proximity ending');assert.equal(await page.locator('#act').textContent(),'ASCENDI');
+   if(id==='pistol')await page.screenshot({path:path.join(out,'sigil-action.png')});
    if(id==='unarmed')await page.keyboard.press('KeyE');else await page.locator('#act').click();
+   assert.equal(await page.evaluate(()=>__g.chapel.state),'ascending');await page.evaluate(()=>__g.sim(17,1/60));
    await page.waitForFunction(()=>!document.getElementById('end').classList.contains('hidden'),null,{timeout:10000});assert.ok((await page.locator('#endtext').textContent()).startsWith(prefix));assert.equal(await page.evaluate(()=>__g.dawn.ended),true);
-   results.push({id,prepared,death,state,altar:'manual',chapelDownloadsOnDeath:requests.length});
+   results.push({id,prepared,death,state,sigil:'manual ascent',chapelDownloadsOnDeath:requests.length});
   }
   // The ward no longer offers the chapel before the final encounter.
   await page.goto(server.base+'?base=1&debug=1&start=reparto',{waitUntil:'networkidle',timeout:180000});await page.waitForFunction(()=>window.__g,null,{timeout:180000});await page.locator('#enter').click({timeout:300000});await page.waitForFunction(()=>__g.story.current()==='ward'&&!__g.story.busy(),null,{timeout:180000});await page.evaluate(()=>{const g=__g;g.player.pos.set(-.6,1.62,-487.5);g.player.yaw=Math.PI/2;g.sim(.1,1/60);});assert.equal(await page.evaluate(()=>__g.chapel.near),false);await page.keyboard.press('KeyE');assert.equal(await page.evaluate(()=>__g.chapel.occupied),false);

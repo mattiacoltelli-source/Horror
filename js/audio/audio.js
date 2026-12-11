@@ -360,14 +360,17 @@ export function createAudio() {
     keypadOk() { if (!ok) return; const t = ctx.currentTime; [[880, 0], [1320, 0.11], [1760, 0.22]].forEach(([f, dt]) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(0, t + dt); g.gain.linearRampToValueAtTime(0.035, t + dt + 0.004); g.gain.linearRampToValueAtTime(0, t + dt + 0.09); o.connect(g); g.connect(master); o.start(t + dt); o.stop(t + dt + 0.1); }); },
     keypadBad() { if (!ok) return; const t = ctx.currentTime; [0, 0.17].forEach((dt) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'square'; o.frequency.value = 196; g.gain.setValueAtTime(0, t + dt); g.gain.linearRampToValueAtTime(0.045, t + dt + 0.004); g.gain.setValueAtTime(0.045, t + dt + 0.1); g.gain.linearRampToValueAtTime(0, t + dt + 0.13); o.connect(g); g.connect(master); o.start(t + dt); o.stop(t + dt + 0.14); }); },
     // CADUTA NELLO SPAZIO (durata dur): fruscio sordo che si apre, due toni bassi che salgono piano e, alla fine, un risucchio che cresce
-    space(dur = 10) {
+    space(dur = 10, level = 1) {
       if (!ok) return; const t = ctx.currentTime;
       motifScore?.block(dur + .6);
+      const out=ctx.createGain(),sources=[],nodes=[out];out.gain.value=Math.max(0,Math.min(1,level));out.connect(master);
       const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(140, t); lp.frequency.linearRampToValueAtTime(520, t + dur * 0.85); lp.frequency.linearRampToValueAtTime(2400, t + dur);
-      const ng = ctx.createGain(); ng.gain.setValueAtTime(0, t); ng.gain.linearRampToValueAtTime(0.18, t + 2.5); ng.gain.linearRampToValueAtTime(0.3, t + dur * 0.9); ng.gain.linearRampToValueAtTime(0, t + dur + 0.5);
-      s.connect(lp); lp.connect(ng); ng.connect(master); s.start(t); s.stop(t + dur + 0.6);
+      const ng = ctx.createGain(); ng.gain.setValueAtTime(0, t); ng.gain.linearRampToValueAtTime(0.18, t + Math.min(2.5,dur*.45)); ng.gain.linearRampToValueAtTime(0.3, t + dur * 0.9); ng.gain.linearRampToValueAtTime(0, t + dur + 0.5);
+      s.connect(lp); lp.connect(ng); ng.connect(out);sources.push(s);nodes.push(s,lp,ng); s.start(t); s.stop(t + dur + 0.6);
       for (const [f0, f1, v] of [[46, 82, 0.2], [46.9, 83.5, 0.16], [92, 220, 0.05]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
-        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 3); g.gain.linearRampToValueAtTime(v * 1.6, t + dur * 0.9); g.gain.linearRampToValueAtTime(0, t + dur + 0.5); o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.6); }
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + Math.min(3,dur*.5)); g.gain.linearRampToValueAtTime(v * 1.6, t + dur * 0.9); g.gain.linearRampToValueAtTime(0, t + dur + 0.5); o.connect(g); g.connect(out);sources.push(o);nodes.push(o,g); o.start(t); o.stop(t + dur + 0.6); }
+      let live=true;s.onended=()=>{live=false;for(const node of nodes)node.disconnect();};
+      return {stop(fade=.2){if(!live)return;live=false;const n=ctx.currentTime;out.gain.cancelScheduledValues(n);out.gain.setTargetAtTime(0,n,Math.max(.01,fade/3));for(const source of sources)source.stop(n+fade+.02);}};
     },
     // oggetto piccolo di metallo che cade su piastrelle: 3 tintinnii acuti, sempre piu' brevi e deboli
     tinkle() {

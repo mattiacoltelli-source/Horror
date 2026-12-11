@@ -5,7 +5,8 @@ un disco di gas inclinato. La revisione sostituisce la precedente versione
 spettacolare: nessun anello rituale, fulmine, detrito, particella, onda,
 scuotimento, battito luminoso o spegnimento delle candele. La cappella resta la
 [destinazione dopo Agnese](chapel-afterlife.md), esplorabile liberamente fino
-alla conclusione volontaria con **OLTRE** all'altare. Le versioni
+all'attivazione volontaria di **ASCENDI** sul simbolo rosso, seguita dal
+[passaggio cosmico finale](chapel-ascent.md). Le versioni
 personalizzate conservano il loro epilogo.
 
 ## Forma, luce e riflesso

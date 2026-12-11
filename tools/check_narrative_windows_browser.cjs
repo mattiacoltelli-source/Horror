@@ -82,7 +82,7 @@ fs.mkdirSync(out, { recursive: true });
   assert.equal(standard.entered, true); assert.equal(standard.scareActive, false); assert.equal(standard.scareDone, true);
   assert.equal(standard.kind,'chapel');assert.equal(standard.room,'chapel');assert.equal(standard.opacity,0,'previous hospital captions remain hidden after death');
   await page.evaluate(()=>__g.sim(32,1/60));assert.equal(await page.evaluate(()=>__g.dawn.ended),false);
-  await page.evaluate(()=>{const g=__g;g.player.pos.set(0,1.62,-851.5);g.player.yaw=0;g.player.pitch=0;g.player.update(0,0);g.chapel.update(1/60,0);});await page.locator('#act').click();
+  await page.evaluate(()=>{const g=__g;g.player.pos.set(0,1.62,-839);g.player.yaw=0;g.player.pitch=0;g.player.update(0,0);g.chapel.update(1/60,0);});await page.locator('#act').click();await page.evaluate(()=>__g.sim(17,1/60));
   await page.waitForFunction(()=>!document.getElementById('end').classList.contains('hidden'),null,{timeout:10000});
   await page.waitForFunction(()=>Number(getComputedStyle(document.getElementById('end')).opacity)>.98);
   const endingA=await page.evaluate(()=>({text:document.getElementById('endtext').textContent,label:document.getElementById('endsub').textContent}));
