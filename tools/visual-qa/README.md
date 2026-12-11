@@ -198,8 +198,8 @@ Questo tour usa ancora l'accesso reversibile di ispezione per confrontare le
 immagini; non rappresenta una porta percorribile dal reparto. Il nuovo test
 `tools/check_chapel_epilogue_browser.cjs` percorre il collegamento effettivo.
 Il [Sole Nero](../../docs/black-sun.md) ha una prova dedicata in
-`tools/check_black_sun_browser.cjs`, con sei viste e le fasi dell'onda. Il
-benchmark accetta `--judgement` per misurare anche il fronte di energia.
+`tools/check_black_sun_browser.cjs`, con quattro viste della versione essenziale e candele stabili. Il
+benchmark misura tre viste fisse; non ci sono più onde o eventi periodici.
 
 ```sh
 node tools/visual-qa/chapel.cjs --out tools/visual-qa/output/chapel-review

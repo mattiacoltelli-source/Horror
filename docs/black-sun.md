@@ -1,94 +1,90 @@
-# SOLE NERO
+# Sole Nero: versione essenziale
 
-Entità della Cappella Impossibile generica, che ora segue l'attacco finale di
-Agnese. Restano esplorazione libera e conclusione volontaria con **OLTRE**
-all'altare; nessun ritorno al reparto. Le personalizzazioni conservano il loro
-epilogo. [Collegamento narrativo](chapel-afterlife.md).
+Nella Cappella Impossibile generica rimane una sfera nera, un alone sottile e
+un disco di gas inclinato. La revisione sostituisce la precedente versione
+spettacolare: nessun anello rituale, fulmine, detrito, particella, onda,
+scuotimento, battito luminoso o spegnimento delle candele. La cappella resta la
+[destinazione dopo Agnese](chapel-afterlife.md), esplorabile liberamente fino
+alla conclusione volontaria con **OLTRE** all'altare. Le versioni
+personalizzate conservano il loro epilogo.
 
-Il centro è a `(0, 55.8, -859)`: la corona misura circa 15,2 m. Il nucleo è una
-sfera opaca di diametro 7,16 m, nero RGB zero senza fog o tone mapping. La sua
-base è a 52,22 m, sopra la sommità della statua (43,86 m). La prima composizione
-copriva il volto: la revisione alza l'entità e inclina la corona verso la navata.
-Le immagini finali comprendono ingresso, centro, vista laterale, carica, onda e
-ripristino, in verticale a 360×800.
+## Forma, luce e riflesso
 
-La corona deriva dall'immagine fornita, isolata con alpha reale, compreso il
-foro per il nucleo. Le versioni WebP sono 512² (92.424 byte) e 1024² (297.200).
-Angoli e centro trasparenti, nessun fondo rettangolare: il controllo numerico
-trova zero pixel grigi visibili in bassa e uno in alta. Un'ulteriore maschera
-cromatica nello shader elimina eventuali residui neutri.
-[Manifest degli asset](black-sun-assets.json).
+Il centro è a `(0, 55.8, -859)`. Il nucleo è una vera sfera opaca, diametro
+7,16 m, RGB zero senza nebbia o tone mapping. La base a 52,22 m lascia libero
+il volto della statua, la cui sommità è a 43,86 m.
 
-## Rendering e comportamento
+L'alone segue la direzione dello sguardo; il disco, diametro esterno 13,25 m,
+è una superficie anulare
+nello spazio, inclinata quasi orizzontalmente. Bande irregolari, poco contrasto
+e colore caldo desaturato suggeriscono gas illuminato, senza riprendere i
+simboli dell'immagine originale. Il disco cambia prospettiva e viene nascosto
+dal nucleo dove serve. Solo tre mesh e due piccoli shader, nessuna texture
+aggiuntiva. La lenta deriva del gas si ferma con movimento ridotto; intensità
+della luce e delle candele restano costanti anche dopo minuti di esplorazione.
 
-- Corona su annuli deformati in 3D: uno in bassa, due in media/alta. Anelli
-  rituali con tacche, frammenti e particelle sono raggruppati: gli anelli e le
-  rocce usano InstancedMesh, le particelle Points, i fulmini LineSegments.
-- Movimento dei filamenti, orbite, attrazione delle particelle e fulmini
-  irregolari sono calcolati nei vertex shader. Non si caricano matrici o
-  posizioni per frame. Il battito luminoso e il suono crescono avvicinandosi
-  all'altare.
-- La luce rossastra riusa il PointLight della stufa, ripristinato all'uscita:
-  quattro luci residenti come prima, tre attive nella cappella. Nessuna ombra
-  dinamica, copia dello schermo, render target o post-processing nuovo. La
-  distorsione resta locale alla corona: non è una refrazione dello sfondo.
-- Ogni 20–30 secondi parte una carica di 3,2 s. Gli anelli accelerano, il
-  bagliore cresce e un fronte circolare alto circa due metri attraversa il
-  pavimento. Le fiamme, gli aloni, la luce precalcolata e i due punti delle
-  candele si attenuano insieme, restano spenti brevemente e tornano gradualmente.
-  Tra gli eventi le candele restano stabili. Questa è l'eccezione richiesta
-  alla [precedente luce sempre accesa](chapel-steady-candles.md).
-- Il fronte di energia riunisce pavimento e bordo verticale in una sola mesh.
-  Il suo shader è preparato anche quando la mesh è nascosta: il primo evento
-  non aumenta il numero di programmi compilati (66 prima e durante la prova).
-- Qualità adattiva: seconda corona rimossa, due anelli, al massimo 12 rocce,
-  64 particelle e due fulmini. Nessun cambio di shader. Movimento ridotto
-  rallenta l'energia, evita lo scuotimento e attenua l'onda.
+Il PointLight della stufa viene riutilizzato per un accenno caldo e fisso
+sulla pietra (intensità 65, distanza 95, decadimento 2). Resta il medesimo
+numero di luci: quattro residenti, tre attive nella cappella. Nessuna ombra
+dinamica o nuova sorgente per candela.
 
-L'audio usa il Web Audio già presente: tre oscillatori, il buffer di rumore
-condiviso, filtri, panner e riverbero. Rombo, fruscii simili a sussurri lontani,
-scariche e onda non richiedono file aggiuntivi. L'uscita spegne e disconnette
-le sorgenti; la pausa sospende il contesto e l'orologio dell'entità. Un rendering
-audio offline ha misurato picco 0,103 e segnale nullo dopo il rilascio, senza
-valutazioni sull'ascolto o sui bassi riprodotti da uno smartphone reale.
+Nelle tre pozze esistenti, un raggio riflesso interseca analiticamente la
+sfera e il piano del disco, riusando la stessa funzione GLSL del gas. Il
+contributo è attenuato e delimitato da pareti, colonne, gradini dell'altare e
+un volume conservativo della statua. Non è un bagliore incollato allo schermo.
+Nessun render target, scena specchiata, copia del framebuffer o post-processing.
+Questa è una rappresentazione economica, non una simulazione relativistica:
+non include lenti gravitazionali dello sfondo o riflessi dell'intera scena.
 
-## Misure
+L'audio è ora un fondo quieto e costante: un oscillatore a 48 Hz, il rumore
+condiviso filtrato e un panner. Non ci sono più sussurri, colpi o eventi sonori
+periodici. Pausa e conclusione conservano sospensione e rilascio delle sorgenti.
 
-Chromium desktop **SwiftShader**, stessa viewport verticale, buffer 288×640,
-rapporto 0,8, tre pose fisse. 80 intervalli rAF dopo 21 frame di riscaldamento.
-Il riferimento è `29ebfe1`, prima del Sole Nero. Non sono FPS Android e la
-variabilità del rendering software non dimostra un miglioramento prestazionale.
+Le vecchie immagini WebP restano archiviate ma non sono caricate dalla scena.
+Il loro [manifest](black-sun-assets.json) documenta la precedente preparazione.
+La revisione non aggiunge asset al cache offline e non introduce caricamenti
+nell'esplorazione.
 
-| Vista | Prima FPS / ms | Sole Nero FPS / ms | Onda FPS / ms | Draw call prima / normale / onda |
-| --- | --- | --- | --- | --- |
-| Navata | 13,4 / 74,6 | 14,3 / 70,0 | 15,2 / 65,8 | 28 / 34 / 35 |
-| Altare | 12,8 / 78,1 | 13,2 / 76,0 | 11,9 / 84,0 | 23 / 29 / 30 |
-| Acqua | 13,5 / 74,0 | 14,3 / 69,8 | 14,6 / 68,5 | 19 / 19 / 20 |
-
-Il picco dell'onda costa circa il 7,5% in più rispetto al riferimento nella vista
-dell'altare. Le altre misure restano nella variabilità osservata. Il costo
-aggiuntivo normale massimo è sei draw call in bassa; l'onda ne aggiunge una.
-I contatori del renderer passano da 103 geometrie/121 texture a 109/122 in
-navata, più una geometria quando l'onda viene disegnata. Sono oggetti residenti,
-non byte GPU. La texture RGBA con mipmap richiede teoricamente circa 1,33 MiB
-in bassa/media e 5,33 MiB in alta; non è una misura della memoria del driver.
-
-Geometria residente completa: 33.872 triangoli in bassa, 75.455 in alta
-(75.475 con le lastre del cielo condiviso). I controlli CPU limitano la scena a
-76.000 triangoli e verificano intervalli degli eventi, ripristino delle candele,
-assenza di aggiornamenti dei buffer e riduzione adattiva.
+## Verifica riproducibile
 
 ```sh
-python3 tools/prepare_black_sun.py --check
 node --experimental-vm-modules tools/check_chapel.cjs
 node tools/check_black_sun_browser.cjs
 SUN_QUALITY=high node tools/check_black_sun_browser.cjs
 SUN_REDUCED=1 node tools/check_black_sun_browser.cjs
+node tools/check_chapel_browser.cjs
 node tools/visual-qa/chapel-benchmark.cjs --quality low --out /tmp/sole.json
-node tools/visual-qa/chapel-benchmark.cjs --quality low --judgement --out /tmp/onda.json
 ```
 
-I test browser misurano il contributo rosso sulle superfici escludendo la mesh
-dell'entità, la prossimità, pausa/ripresa, ripristino e conclusione manuale.
-I controlli esistenti di candele stabili isolano l'onda intenzionale, verificata
-separatamente. Screenshot e report generati restano esclusi dal sito e da Git.
+Il test dedicato acquisisce quattro viste verticali a 360×800: ingresso,
+frontale, laterale e acqua. Controlla la sfera opaca, l'assenza degli effetti
+rimossi, 120 secondi di candele e luce stabili, pausa/ripresa, riduzione di
+qualità, contributo del riflesso nei pixel GPU e conclusione manuale. Un
+rendering Web Audio offline controlla segnale, margine e rilascio; non valuta
+l'ascolto su uno smartphone. I file generati restano fuori da Git e dal sito.
+
+I benchmark usano Chromium desktop SwiftShader, con tre pose fisse e buffer
+288×640: non sono misure di FPS su Android. Il contatore di memoria del
+renderer conta oggetti, non byte GPU. I risultati seguenti provengono dalle esecuzioni di questa revisione.
+
+### Confronto misurato
+
+Riferimento: `b287f49`, precedente versione con effetti. Prove sequenziali,
+80 intervalli rAF dopo 21 frame di riscaldamento per vista, rapporto 0,8.
+Una sola coppia di esecuzioni: le differenze di tempo restano nella
+variabilità di SwiftShader; non dimostrano un guadagno di FPS su Android.
+
+| Vista | Prima FPS / ms | Ora FPS / ms | Draw call prima → ora |
+| --- | --- | --- | --- |
+| Navata | 15.1 / 66.0 | 14.5 / 69.0 | 34 → 31 |
+| Altare | 13.6 / 73.3 | 13.8 / 72.7 | 29 → 26 |
+| Acqua | 15.0 / 66.5 | 15.0 / 66.7 | 19 → 19 |
+
+I triangoli residenti in bassa scendono da 33.872 a 32.800. Nella vista
+navata, il renderer conta 106 geometrie e 121 texture, contro 109 e 122;
+i programmi compilati passano da 66 a 62. Nessuna crescita di programmi
+durante la visita o il passaggio alla qualità ridotta.
+Il rendering Web Audio offline misura picco 0,00242, RMS 0,00152 e coda nulla.
+Nella vista acqua mirata, il contributo aggiuntivo cambia soltanto 8 pixel
+su 184.320, con differenza massima di 2 livelli RGB sommati: il riflesso è
+intenzionalmente quasi impercettibile. Non è stato misurato su Android.

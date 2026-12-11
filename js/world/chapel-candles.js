@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createCandleBounce } from './candle-bounce.js';
 
-// Hand-composed clusters. Steady except during the Black Sun's judgement.
+// Hand-composed clusters. Steady throughout the visit.
 // Altar groups occupy exposed
 // ledges; their old positions would be buried inside the raised statue plinth.
 // Small lateral brackets or candles BELOW the artwork; no shelf crosses a panel.

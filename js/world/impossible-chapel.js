@@ -227,7 +227,7 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   ];
   const skyQuaternion=skyGroup.quaternion.clone().multiply(sky.quaternion).invert();
   const skyRotation=new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(skyQuaternion));
-  const water=createChapelWater({parent:group,texture:panorama.target.texture,skyRotation,bounce:candles.bounce,low:lowQuality,reduced});
+  const water=createChapelWater({parent:group,texture:panorama.target.texture,skyRotation,bounce:candles.bounce,blackHole:sun.reflection,low:lowQuality,reduced});
   let detailTrimmed=lowQuality;
   jobs.push(roses.ready,statue.ready,sun.ready,...reliefs.map(r=>r.ready));
   const ready=Promise.all(jobs).then(()=>{
