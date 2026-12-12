@@ -7,6 +7,7 @@ import { createNarration } from './narration.js';
 import { createNarrativeDirector } from './narrative-director.js';
 import { GLTFLoader } from '../vendor/three/loaders/GLTFLoader.js';
 import { makeMaterials, setAnisotropy, materialsReady } from './world/materials.js';
+import { createVotiveNiche } from './world/architectural-reliquaries.js';
 import { buildTunnel, LAMPS, W, Z_END, H0 } from './world/tunnel.js';
 import { createSideFold } from './events/side-fold.js';
 import { createLights } from './world/lights.js';
@@ -83,6 +84,7 @@ addEventListener('resize', resize); resize();
 // ---------- mondo ----------
 const mats = makeMaterials();
 const tunnelG = buildTunnel(mats); scene.add(tunnelG); decorTunnel(tunnelG);
+const votiveNiche=createVotiveNiche({parent:tunnelG,low:QUAL==='low'});
 
 // riflessi: panorama scurito come environment (leggero, solo per metallo/umido)
 const environmentReady = new Promise(resolve => new THREE.TextureLoader().load('assets/tex/bath_bg.jpg', (t) => {
@@ -300,7 +302,7 @@ async function enter() {
   try { await screen.orientation?.lock?.('portrait'); } catch (_) {}
   if (q.get('allunga') === '1') { breath = createBreath({ scene, audio, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches }); breath.refresh(); setTimeout(() => breath?.refresh(), 3000); }   // allungamento del tunnel: spento di default, solo con ?allunga=1 (provato e scartato)
   // Finish existing startup resources before taking shader/light snapshots.
-  await Promise.all([environmentReady, materialsReady(), decorReady(tunnelG), doorEvent.ready, tunnelBake.ready, ...initialResources]);
+  await Promise.all([environmentReady, materialsReady(), decorReady(tunnelG), votiveNiche.ready, doorEvent.ready, tunnelBake.ready, ...initialResources]);
   if (sideFold.enabled) await sideFold.prepare(renderer);   // texture GPU e shader del paesaggio pronti prima di lasciare il menu
   await drainFlowReady;
   await drainPresence.prepare(renderer, camera);

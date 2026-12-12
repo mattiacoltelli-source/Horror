@@ -1,0 +1,102 @@
+[
+  {
+    "source": "1797108369596.png",
+    "sourceSHA256": "6e5c0b5fbbb05a4fe97b546f3d0464b25d82f56b522ca9221f1575d567a86280",
+    "crop": [
+      88,
+      70,
+      779,
+      1087
+    ],
+    "size": [
+      522,
+      768
+    ],
+    "file": "assets/tex/reliquary/votive-niche.webp",
+    "bytes": 158536,
+    "rgba8MipEstimateBytes": 2138112,
+    "sha256": "9d36f86277f476ee13ec9390a994fcdf06e19fcdf8b1eaabc417afa47f13f463",
+    "cornersAlpha": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "alphaThreshold": 0.5
+  },
+  {
+    "source": "1797108279512.png",
+    "sourceSHA256": "de7d2d099d34bc45922348ebcfecdca496cd64c74c4ad5e6484fbc9f455e6b80",
+    "crop": [
+      52,
+      28,
+      716,
+      1263
+    ],
+    "size": [
+      551,
+      1024
+    ],
+    "file": "assets/tex/reliquary/sealed-confessional.webp",
+    "bytes": 165246,
+    "rgba8MipEstimateBytes": 3009195,
+    "sha256": "d72749b983904c6ba46d8b0833befe4d11e0f657b9ce8a3cdf91cba9dab56339",
+    "cornersAlpha": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "alphaThreshold": 0.5
+  },
+  {
+    "source": "1797108083025.png",
+    "sourceSHA256": "8024aaee984eb002137f30121cdb9afa328a73b37faee8e73b4b8d5acf9fe262",
+    "crop": [
+      33,
+      36,
+      607,
+      1563
+    ],
+    "size": [
+      385,
+      1024
+    ],
+    "file": "assets/tex/reliquary/procession-glass.webp",
+    "bytes": 157408,
+    "rgba8MipEstimateBytes": 2102613,
+    "sha256": "e7c6ee65482d8c8bdb527255b9a753d86f8f401a984a52597c1edce3b30874d9",
+    "cornersAlpha": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "alphaThreshold": 0.5
+  },
+  {
+    "source": "1797108025072.png",
+    "sourceSHA256": "78ff35f1e434df9b79d47effa83bca9369fe4c73df2db2f942008a75cc06d1d2",
+    "crop": [
+      33,
+      36,
+      607,
+      1564
+    ],
+    "size": [
+      385,
+      1024
+    ],
+    "file": "assets/tex/reliquary/chained-angel-glass.webp",
+    "bytes": 158182,
+    "rgba8MipEstimateBytes": 2102613,
+    "sha256": "f0eae2fc2fbed602db331a1e1430167818c3b8f4742d28ce60101093b65e1afd",
+    "cornersAlpha": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "alphaThreshold": 0.5
+  }
+]

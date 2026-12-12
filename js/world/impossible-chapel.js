@@ -13,6 +13,7 @@ import { createRitualLectern } from './ritual-lectern.js';
 import { createColumnSouls } from './column-souls.js';
 import { CHAPEL_SIDE_WINDOWS,chapelGlassCourseCut } from './chapel-window-layout.js';
 import { createCursedWindow } from './cursed-window.js';
+import { createSealedConfessional } from './architectural-reliquaries.js';
 import { artifactTexture } from './artifact-textures.js';
 import { sculpturalBacking, reliefGeometry, installRitualIncisions } from './architectural-art.js';
 import { createBlackSun } from './black-sun.js';
@@ -272,6 +273,7 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
     createSculptedRelief({parent:group,name:'sculpted-wailing',x:12.5,y:2.75,z:-834.54,height:2.4,frameMaterial:materials.stone,integrated:true,low:lowQuality}),
   ];
   const lectern=createRitualLectern({parent:group,stoneMap:agedStone});
+  const confessional=createSealedConfessional({parent:group,low:lowQuality});
   const souls=createColumnSouls({parent:group,stoneMap:agedStone,low:lowQuality});
   const stainedWindows=CHAPEL_SIDE_WINDOWS.map(spec=>createCursedWindow({parent:group,spec,stoneMaterial:materials.stone}));
   const stainedWindow=stainedWindows[0];
@@ -279,17 +281,17 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   const skyRotation=new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(skyQuaternion));
   const water=createChapelWater({parent:group,texture:panorama.target.texture,skyRotation,bounce:candles.bounce,blackHole:sun.reflection,low:lowQuality,reduced});
   let detailTrimmed=lowQuality;
-  jobs.push(roses.ready,statue.ready,sun.ready,lectern.ready,souls.ready,...stainedWindows.map(w=>w.ready),...reliefs.map(r=>r.ready));
+  jobs.push(roses.ready,statue.ready,sun.ready,lectern.ready,confessional.ready,souls.ready,...stainedWindows.map(w=>w.ready),...reliefs.map(r=>r.ready));
   const ready=Promise.all(jobs).then(()=>{
     if(surfaceStatus.errors.includes('stone'))materials.stone.map=materials.spire.map=materials.plinth.map=materials.plinth.emissiveMap=mats.stone.map;
     if(surfaceStatus.errors.includes('floor'))materials.floor.map=mats.floorB.map;
     if(surfaceStatus.errors.includes('wear')&&wearMesh)wearMesh.visible=false;
     // These are chapel-owned materials. Shared cellar relief resources remain
     // untouched: integrated chapel reliefs already use their own joined copy.
-    for(const material of [materials.stone,materials.floor,materials.plinth,materials.metal,materials.cloth,artifactStone,candles.wax.material,...lectern.materials,...souls.materials,...artMaterials.values()])candles.bounce.install(material);
+    for(const material of [materials.stone,materials.floor,materials.plinth,materials.metal,materials.cloth,artifactStone,candles.wax.material,...lectern.materials,...confessional.materials,...souls.materials,...artMaterials.values()])candles.bounce.install(material);
     for(const relief of reliefs)relief.group.traverse(o=>{if(o.isMesh)candles.bounce.install(o.material);});
   });
-  const result={group,ready,artStatus,surfaceStatus,columns,bounds:[-21.6,21.6,-871.6,-801],altar:CHAPEL.altar,prepared:false,monument:{statue,roses,candles,water,reliefs,sun,lectern,souls,stainedWindow,stainedWindows},
+  const result={group,ready,artStatus,surfaceStatus,columns,bounds:[-21.6,21.6,-871.6,-801],altar:CHAPEL.altar,prepared:false,monument:{statue,roses,candles,water,reliefs,sun,lectern,confessional,souls,stainedWindow,stainedWindows},
     resetArt(){water.reset();sun.reset();candles.setLevel(1);},
     update(dt,time,camera){
       if(!group.visible)return;skyGroup.position.copy(camera.position);
@@ -301,7 +303,7 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   };
   const resolved=new Float64Array(2),radius=.34;
   const valid=(xx,zz)=>{
-    if(lectern.blocks(xx,zz))return false;
+    if(lectern.blocks(xx,zz)||confessional.blocks(xx,zz))return false;
     if(xx>21.53&&Math.abs(zz+861)<2.30)return false; // raised stone relief at the right apse wall
     for(const[cx,cz,r]of columns)if(Math.hypot(xx-cx,zz-cz)<r+radius)return false;
     const a=CHAPEL.altar;return !(xx>a[0]-radius&&xx<a[1]+radius&&zz>a[2]-radius&&zz<a[3]+radius);

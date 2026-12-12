@@ -2,10 +2,12 @@ import * as THREE from 'three';
 import { WINDOW_PROFILES } from './chapel-window-profiles.js';
 
 // Matching silhouettes are used by the glazing, deep reveals and wall shell.
-// Both bays sit beyond the existing niches/roses, above the low wall reliefs.
+// Rear bays flank the apse. Two distinct front bays sit above the low reliefs.
 export const CHAPEL_SIDE_WINDOWS=[
  {id:'cursed',texture:'cursed-glass',side:-1,x:-22.28,y:10.8,z:-859,width:20/3,height:20,energy:.54},
  {id:'angel',texture:'angel-glass',side:1,x:22.28,y:10.8,z:-859,width:20*465/1024,height:20,energy:.32},
+ {id:'chained',texture:'chained-angel-glass',side:-1,x:-22.28,y:10.8,z:-811.5,width:20*385/1024,height:20,energy:.36},
+ {id:'procession',texture:'procession-glass',side:1,x:22.28,y:10.8,z:-811.5,width:20*385/1024,height:20,energy:.36},
 ];
 export function chapelGlassShape(spec,inset=0,wall=false){
  const points=WINDOW_PROFILES[spec.id],shape=new THREE.Shape(),w=spec.width-2*inset,h=spec.height-2*inset;
