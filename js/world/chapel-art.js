@@ -2,13 +2,13 @@
 // Repeated niches share one material and one decoded texture.
 export const CHAPEL_ART = {
   relief: 'assets/tex/chapel/relief.webp',
-  altar: 'assets/tex/chapel/altar.webp',
+  altar: 'assets/tex/reliquary/faceless-altar.webp',
   niche: 'assets/tex/chapel/niche.webp',
-  sigil: 'assets/tex/chapel/sigil.webp',
+  sigil: 'assets/tex/reliquary/ritual-seal.webp',
   procession: 'assets/tex/chapel/fresco-procession.webp',
   saint: 'assets/tex/chapel/fresco-saint.webp',
   cosmic: 'assets/tex/chapel/fresco-cosmic.webp',
-  wailing: 'assets/tex/chapel/wailing-relief.webp',
+  wailing: 'assets/tex/reliquary/tormented-souls.webp',
   door: 'assets/tex/chapel/gothic-door.webp',
 };
 

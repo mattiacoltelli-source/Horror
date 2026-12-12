@@ -1,3 +1,4 @@
+import { createBakedLighting } from '../world/baked-lighting.js';
 import { addRoundLamps } from '../world/round-lamps.js';
 // STANZA 2 — LA CANTINA: lo specchio impossibile (EVENTO 2) e l'apparizione improvvisa (EVENTO 3, primo spavento).
 // Specchio: planare reale (Reflector) a bassa risoluzione, renderizzato solo se in vista. La figura "dietro di te" esiste
@@ -167,6 +168,7 @@ export function createCellar({ scene, mats, player, camera, renderer, audio, lig
 
   // lampade, oggetti di scena
   const loader = new GLTFLoader(), lampPos = [[0, 3.75, CELLAR.z0 - 6], [0, 3.75, CELLAR.z0 - 18]];
+  C.baked=createBakedLighting({root:C.group,bounds:[-CELLAR.w/2,CELLAR.w/2,CELLAR.z0-CELLAR.l,CELLAR.z0],height:CELLAR.h,lamps:lampPos,color:0x9db8ff,occluders:room.pillars.map(([x,z])=>[x-.45,0,z-.45,x+.45,CELLAR.h,z+.45])});C.baked.install(room.group);lights.registerBaked?.(C.baked);
   addRoundLamps(C.group, lampPos, CELLAR.h);
   const prop = (url, h, x, z, ry) => loader.load(url, (g) => { const o = g.scene; const b = new THREE.Box3().setFromObject(o); o.scale.multiplyScalar(h / (b.max.y - b.min.y)); b.setFromObject(o); const c = b.getCenter(new THREE.Vector3()); o.position.sub(new THREE.Vector3(c.x - x, b.min.y, c.z - z)); o.rotation.y = ry; if (/cabinet|stool/.test(url)) aged(o, 0.6); C.group.add(o); addObjectContactShadow(C.group,o,{strength:h<.2?.16:.23}); });
   prop('assets/models/can.glb', 0.12, -2.6, CELLAR.z0 - 3, 0.5); prop('assets/models/tank.glb', 0.55, 3.1, CELLAR.z0 - 12.5, 0.4); prop('assets/models/rim.glb', 0.5, 2.4, CELLAR.z0 - 4.2, 1.2);
@@ -339,6 +341,8 @@ export function createCellar({ scene, mats, player, camera, renderer, audio, lig
     if (C.exitStarted && P.z < CELLAR.z0 - CELLAR.l - 0.7 && C.state === 'play') { C.state = 'leaving'; story.cross('cellar', 'ward', (CELLAR.z0 - CELLAR.l) - WARD.z0); }
   };
   C.prepare = async () => {
+    await C.baked.ready;
+    await frame.ready;
     await sealedRelief?.ready;
     if (space) {
       await space.preview.prepare();

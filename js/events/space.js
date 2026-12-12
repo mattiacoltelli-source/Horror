@@ -1,3 +1,4 @@
+import { createAdaptiveResolution } from '../render/quality.js';
 // CADUTA NELLO SPAZIO (10 s): dopo ENTRA nel portale della cantina si cade tra le stelle. Non ci si muove, ma ci si guarda intorno (stessa visuale del gioco).
 // Si vedono la Via Lattea, galassie lontane, un pianeta roccioso, un mondo con oceani e nuvole, un gigante gassoso con gli anelli, il Sole, un buco nero con il disco
 // di accrescimento e, in fondo, un altro portale come quello della cantina. Entrandoci (ultimo istante, lampo bianco) si arriva nella torre.
@@ -297,17 +298,17 @@ export function createSpaceFall({ renderer, camera, player, audio, say, isBusy }
     makeEye(); core(0, 0); renderer.compile(scene, sc); S.compiled = S.prepared = true;
   };   // fallback per un avvio diretto della caduta, fuori dal percorso normale
   // qualita' adattiva durante la caduta: scala la risoluzione se i fotogrammi sono lenti
-  S.perf = (elapsed) => { if (!S.active) return; S.pf = (S.pf ?? 0) * 0.9 + elapsed * 0.1; S.pn = (S.pn || 0) + 1;
-    if (S.pn > 10 && S.pf > 0.034 && S.pr > 0.55) { S.pr = Math.max(0.55, S.pr * 0.88); renderer.setPixelRatio(S.pr); S.pn = 0; } };
+  let adaptive;
+  S.perf=elapsed=>{if(!S.active)return;const change=adaptive?.sample(elapsed);if(change?.ratio){S.pr=change.ratio;renderer.setPixelRatio(S.pr);}};
   S.start = (onDone, seam = null) => {
     if (S.phase !== 'idle') return;
     if (seam) {   // CADUTA DAL PORTALE: nessun nero, nessun caricamento; si e' gia' dentro l'immagine del buco
-      S.finish(); S.onDone = onDone; S.pr0 = renderer.getPixelRatio(); S.pr = Math.min(S.pr0, 0.9); S.pf = 0; S.pn = 0; renderer.setPixelRatio(S.pr);
+      S.finish(); S.onDone = onDone; S.pr0 = renderer.getPixelRatio(); S.pr = Math.min(S.pr0, 0.9); adaptive=createAdaptiveResolution(S.pr,.55); renderer.setPixelRatio(S.pr);
       const pose = mapPose(seam.camPos, seam.camQuat, seam.portalC, { pos: new THREE.Vector3(), quat: new THREE.Quaternion() }); S.seam = { off: pose.pos.clone(), q: pose.quat.clone() };
       S.active = true; S.phase = 'fall'; S.t = 0; clock.t = 0; player.speedMul = 0; player.frozen = false; vig().style.opacity = 1; audio.space?.(DUR); say('Puoi ancora guardare.', 2000, 'urgent'); return;
     } S.phase = 'in'; S.onDone = onDone; S.t = 0; const o = ov(); o.style.background = '#000'; o.style.transition = 'opacity .5s'; o.style.opacity = '1';
     setTimeout(() => {
-      S.finish(); S.pr0 = renderer.getPixelRatio(); S.pr = Math.min(S.pr0, 0.9); S.pf = 0; S.pn = 0; renderer.setPixelRatio(S.pr);   // risoluzione un po' piu' bassa: la scena e' morbida e va fluida
+      S.finish(); S.pr0 = renderer.getPixelRatio(); S.pr = Math.min(S.pr0, 0.9); adaptive=createAdaptiveResolution(S.pr,.55); renderer.setPixelRatio(S.pr);   // risoluzione un po' piu' bassa: la scena e' morbida e va fluida
       S.active = true; S.phase = 'fall'; S.t = 0; clock.t = 0; player.speedMul = 0; player.yaw = 0; player.pitch = 0;   // da fermo, guardando in avanti
       o.style.transition = 'opacity .9s'; o.style.opacity = '0'; vig().style.opacity = 1; audio.space?.(DUR); say('Puoi ancora guardare.', 2000, 'urgent');
     }, 600);

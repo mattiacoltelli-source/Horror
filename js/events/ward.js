@@ -1,3 +1,4 @@
+import { createBakedLighting } from '../world/baked-lighting.js';
 // STANZA PROVA — IL REPARTO: corridoio d'ospedale (kit modulare "Modular Hospital Environment", texture PBR ridotte), sporcato e al buio, con luci al neon che sfarfallano.
 // Si accede solo con ?start=reparto (non e' ancora nel percorso). Evento: a meta' corridoio le luci si spengono per ~1 s; la sedia a rotelle, nel buio, si e' avvicinata.
 import * as THREE from 'three';
@@ -8,6 +9,8 @@ import { PKEY, P } from '../personal.js';
 import { bloodText } from '../world/bloodfont.js';
 import { createElevator } from '../world/elevator.js';
 import { createElectricalPanel } from '../world/electrical-panel.js';
+import { createRustedDoorFrame } from '../world/rusted-door-frame.js';
+import { hospitalServiceDoor } from '../world/hospital-service-door.js';
 import { addObjectContactShadow } from '../world/contact-shadows.js';
 
 export const WARD = { z0: -480, w: 4, l: 20, h: 2.5 };   // la fine del corridoio coincide con l'ingresso dell'obitorio (z0 -500): un unico ambiente
@@ -23,16 +26,18 @@ export function createWard({ scene, mats, player, camera, audio, lights, instab,
   Object.defineProperty(R,'chapel',{get:getChapel});
   const { z0, w, l, h } = WARD, zFar = z0 - l, hw = w / 2;
   const elevator = { side: 1, z: z0 - 16.75, w: 2.15, h: 2.25 };
+  const serviceDoors=[{side:-1,z:z0-7.5,w:1.04,h:2.05},{side:1,z:z0-13,w:1.04,h:2.05}];
   let atlas = null;
-  const lampPos = [[0, h - 0.12, z0 - 10]];   // una sola lampada, a meta' corridoio
+  const lampPos = [[0, h - 0.12, z0 - 10]];
+  R.baked=createBakedLighting({root:R.group,bounds:[-hw,hw,zFar,z0],height:h,lamps:lampPos,color:0xcfeadc,strength:.32});lights.registerBaked?.(R.baked);   // una sola lampada, a meta' corridoio
   // un pezzo del kit: base a terra, centrato; material = atlante condiviso (uno solo in memoria), scurito e sporcato
   const place = async (name, x, y, z, ry = 0, opt = {}) => {
-    const src = await get(name); if (!src) return null; const o = src.clone(true);
+    const service=name==='door_1'?hospitalServiceDoor():null;if(service)await service.ready;const src=service?.group||await get(name); if (!src) return null; const o = src.clone(true);
     o.traverse((m) => { if (!m.isMesh) return; if (opt.atlas) m.material = atlas; else { m.material = m.material.clone(); { const c = m.material.color; c.multiplyScalar(opt.dark ?? 0.5); const gr = (c.r + c.g + c.b) / 3; c.r += (gr - c.r) * 0.55; c.g += (gr - c.g) * 0.55; c.b += (gr - c.b) * 0.55; } m.material.roughness = Math.max(0.55, m.material.roughness ?? 0.7); if (opt.desat) desat(m.material, opt.desat); } });
-    if (opt.scale) o.scale.setScalar(opt.scale); const g = new THREE.Group(); g.add(o); g.position.set(x, y, z); g.rotation.y = ry; R.group.add(g); return g;
+    if (opt.scale) o.scale.setScalar(opt.scale); const g = new THREE.Group(); g.add(o); g.position.set(x, y, z); g.rotation.y = ry; R.group.add(g); if(service)R.baked.install(g); return g;
   };
   // guscio: pavimento e pareti piastrellate come l'obitorio (le texture di pareti e pavimento del kit non erano nel pacchetto ricevuto); soffitto e arredo: pezzi del kit
-  const room = buildRoom(mats, { z0, w, l, h, wall: 'stone', floor: 'mfloor', ceil: 'stone', dark: 0.5, seed: 61, openEnd: true, door: { w: 2, h: 2.5 }, sideDoor: elevator }); R.group.add(room.group);
+  const room = buildRoom(mats, { z0, w, l, h, wall: 'stone', floor: 'mfloor', ceil: 'stone', dark: 0.5, seed: 61, openEnd: true, door: { w: 2, h: 2.5 }, sideDoors: [elevator,...serviceDoors] }); R.group.add(room.group);R.baked.install(room.group);
   const focus=new THREE.Vector3(0,1.3,z0-12),bendLook=gaze?.probe({target:focus,maxDistance:20,radius:.3,occluders:[R.group]});
   const bendGate=R.gazeGate=bendLook?gaze.gate({probe:bendLook,maxWait:1.6,cue:()=>audio.squeak?.(.4,focus)}):null;
   createElevator({ group: R.group, mats, x: hw - 0.26, z: elevator.z });
@@ -70,20 +75,20 @@ export function createWard({ scene, mats, player, camera, audio, lights, instab,
         const mesh = new THREE.Mesh(clipped, m.material); mesh.name = 'parete-verde-sopra-montacarichi'; upper.add(mesh);
         geo.dispose(); if (geo !== baked) baked.dispose();
       });
-      const put = (x, z, ry, width = sz.x, source = mg) => { const o = source.clone(true), g = new THREE.Group(); o.position.set(-c0.x, -b0.min.y, -c0.z); g.add(o); g.scale.set(width / sz.x, 1, 1); g.position.set(x, 0, z); g.rotation.y = ry; R.group.add(g); };
+      const put = (x, z, ry, width = sz.x, source = mg) => { const o = source.clone(true), g = new THREE.Group(); o.position.set(-c0.x, -b0.min.y, -c0.z); g.add(o); g.scale.set(width / sz.x, 1, 1); g.position.set(x, 0, z); g.rotation.y = ry; R.group.add(g); R.baked.install(g); return g; };
       const t = sz.z / 2 - 0.02;
-      for (let i = 0; i < 7; i++) {
-        const z = z0 - 1.5 - i * 3; put(-hw + t, z, Math.PI / 2);
-        // Anche il rivestimento piastrellato deve lasciare aperto il vano della cabina.
-        const lo = z - sz.x / 2, hi = z + sz.x / 2, a = elevator.z - elevator.w / 2, b = elevator.z + elevator.w / 2;
-        if (hi <= a || lo >= b) put(hw - t, z, -Math.PI / 2);
-        else {
-          if (lo < a) put(hw - t, (lo + a) / 2, -Math.PI / 2, a - lo);
-          if (hi > b) put(hw - t, (b + hi) / 2, -Math.PI / 2, hi - b);
-          const left = Math.max(lo, a), right = Math.min(hi, b);
-          put(hw - t, (left + right) / 2, -Math.PI / 2, right - left, upper);
+      const tiledSide=(side,z)=>{
+        const lo=z-sz.x/2,hi=z+sz.x/2,holes=[elevator,...serviceDoors].filter(d=>d.side===side&&d.z+d.w/2>lo&&d.z-d.w/2<hi).sort((a,b)=>a.z-b.z);
+        let cursor=lo;
+        for(const door of holes){
+          const left=Math.max(lo,door.z-door.w/2),right=Math.min(hi,door.z+door.w/2);
+          if(left>cursor)put(side*(hw-t),(cursor+left)/2,-side*Math.PI/2,left-cursor);
+          const header=put(side*(hw-t),(left+right)/2,-side*Math.PI/2,right-left,upper),scale=(h-door.h)/(h-elevator.h);
+          header.scale.y=scale;header.position.y=door.h-elevator.h*scale;cursor=right;
         }
-      }
+        if(cursor<hi)put(side*(hw-t),(cursor+hi)/2,-side*Math.PI/2,hi-cursor);
+      };
+      for(let i=0;i<7;i++){const z=z0-1.5-i*3;tiledSide(-1,z);tiledSide(1,z);}
       for (const sx of [-1, 1]) put(sx * 2.45, zFar + t + 0.01, 0);   // parete di fondo lato corridoio (con la faccia piastrellata verso di te), lasciando il varco dell'obitorio
     }
     // soffitto: le stesse piastrelle bianche delle pareti (ritaglio pulito della loro texture), ripetute
@@ -91,12 +96,13 @@ export function createWard({ scene, mats, player, camera, audio, lights, instab,
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), new THREE.MeshStandardMaterial({ map: t, roughness: 0.85, metalness: 0, color: new THREE.Color(0.38, 0.39, 0.38) })); m.rotation.x = Math.PI / 2; m.position.set(0, h - 0.02, z0 - l / 2); m.name='soffitto-reparto'; R.group.add(m); }
     const A = { atlas: true };
     // due porte sulle pareti: un'apertura nera sul muro e la porta (una chiusa, una socchiusa)
-    const hole = (x, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 2.05), new THREE.MeshBasicMaterial({ color: 0x000000, fog: false })); m.position.set(x, 1.02, z); m.rotation.y = ry; R.group.add(m); };
+    const hole = (x,z,ry,depth=0)=>{const geo=depth?new THREE.BoxGeometry(1.04,2.05,depth).translate(0,0,-depth/2):new THREE.PlaneGeometry(1.0,2.05),m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x000000,fog:false,side:depth?THREE.BackSide:THREE.FrontSide}));m.name=depth?'vano-servizio-in-ombra':'fondo-porta-servizio';m.position.set(x,1.02,z);m.rotation.y=ry;R.group.add(m);};
     // The closed service door must sit in front of the tiled wall's inner
     // face (-1.75 m), rather than being completely buried behind that module.
-    hole(-hw + 0.12, z0 - 7.5, Math.PI / 2); hole(hw - 0.12, z0 - 13, -Math.PI / 2);
+    hole(-hw + 0.12, z0 - 7.5, Math.PI / 2); hole(hw - 0.12, z0 - 13, -Math.PI / 2,1.25);
     await place('door_1', -hw + 0.13, 0, z0 - 7.0, Math.PI / 2, { dark: 0.6 });
-    const open = await place('door_1', hw - 0.13, 0, z0 - 12.5, -Math.PI / 2 + 1.1, { dark: 0.6 });
+    const open = await place('door_1', hw - 0.13, 0, z0 - 13.5, -Math.PI / 2 + 1.1, { dark: 0.6 });
+    for(const door of serviceDoors){const surround=createRustedDoorFrame({width:door.w,height:door.h,depth:.14,lip:.012,material:mats.rust});surround.position.set(door.side*(hw-.245),0,door.z);surround.rotation.y=-door.side*Math.PI/2;surround.name='stipite-servizio-incassato';R.group.add(surround);}
     // (nessun cartello EXIT: restava visibile e luminoso anche dall'obitorio)
     { const lp = await get('../wlamp'); if (lp) for (const [x, , z] of lampPos) { const o = lp.clone(true), b = new THREE.Box3().setFromObject(o), g = new THREE.Group(); const sc = 0.5 / Math.max(b.max.x - b.min.x, b.max.y - b.min.y); o.scale.setScalar(sc); o.rotation.x = Math.PI / 2; o.updateMatrixWorld(true); b.setFromObject(o); const c = b.getCenter(new THREE.Vector3()); o.position.set(-c.x, -b.max.y, -c.z); g.add(o); g.position.set(x, h - 0.02, z); R.group.add(g); } }
     R.chair = await place('wheel_chair', 0.9, 0.43 * 0.68, z0 - 11, 2.6, { dark: 0.7, desat: 0.85, scale: 0.68 });
@@ -156,7 +162,7 @@ export function createWard({ scene, mats, player, camera, audio, lights, instab,
     if (R.loaded) R.bend.prepare();   // se i pezzi del reparto ci sono gia', si prepara subito (a fette, con il reparto nascosto)
   });
   R.bounds = [-hw + 0.45, hw - 0.45, zFar - 14, z0 - 0.6];   // il limite in fondo (l'obitorio) e' aggiornato a ogni fotogramma
-  R.prepare = async () => { await R.ready; await R.bendReady; await R.bend?.prepare(); bendLook?.prepare(); };
+  R.prepare = async () => { await R.baked.ready; await R.ready; await R.bendReady; await R.bend?.prepare(); bendLook?.prepare(); };
   R.enter = (seamless = false) => {
     bendGate?.reset();
     R.pl = null; R.group.visible = true; R.state = 'walk'; R.t = 0; R.hit = false; R.crossed = false; { const m = getMorgue(); m.group.visible = true; if (m.back) m.back.visible = false; if (m.entry) m.entry.visible = false; m.cones.forEach((c) => (c.visible = false)); m.puddles.forEach((c) => (c.visible = false)); }

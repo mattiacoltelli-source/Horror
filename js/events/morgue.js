@@ -1,3 +1,4 @@
+import { createBakedLighting } from '../world/baked-lighting.js';
 // STANZA — L'OBITORIO: sala piastrellata con una sedia da visita con cinghie e un tavolo di strumenti.
 // Nessuna meccanica nuova: atmosfera. Quando ti avvicini alla sedia la luce sfarfalla e, tra un guizzo e l'altro, qualcuno è in fondo alla sala.
 import * as THREE from 'three';
@@ -23,7 +24,7 @@ export function createMorgue({ scene, mats, player, camera, audio, lights, insta
   const { z0, w, l, h } = MORGUE, zFar = z0 - l;
   const seepLook=gaze?.probe({target:new THREE.Vector3(-4.205,1.95,z0-6.6),maxDistance:7.2,radius:.2,occluders:[M.group]});
   M.seep = new URLSearchParams(location.search).get('colature') === '0' ? null : createMorgueSeep({group:M.group,z:z0-6.6,wallNear:z0-.16,wallFar:zFar+.16,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
-  M.prepare = () => Promise.all([M.seep?.ready, M.lampReady]).then(ready=>{seepLook?.prepare();return ready;});
+  M.prepare = () => Promise.all([M.seep?.ready, M.lampReady, M.baked?.ready]).then(ready=>{seepLook?.prepare();return ready;});
   const room = buildRoom(mats, { z0, w, l, h, wall: 'stone', floor: 'mfloor', ceil: 'stone', ceilingShade:.15, dark: 0.5, seed: 57, door: { w: 2, h: 2.6 } });   // vano d'ingresso aperto (si arriva dal reparto senza dissolvenza)
   M.group.add(room.group); patchDecals(M.group, [{ img: 'assets/tex/pt_plaster.webp', p: [-4.21, 2.0, z0 - 12.3], wall: '+x', w: 2.0, h: 1.4 }, { img: 'assets/tex/pt_stain.webp', p: [4.21, 2.0, z0 - 11.8], wall: '-x', w: 1.9, h: 1.4, rot: 0.03 }]);   // pareti verdi sopra le piastrelle: intonaco caduto e macchie
  burnDecals(M.group, [{ k: 'wall', p: [-4.21, 1.1, z0 - 2.2], wall: '+x', w: 2.4, h: 2.0, a: 0.32 }, { k: 'wall', p: [4.21, 1.0, z0 - 0.9], wall: '-x', w: 1.6, h: 1.8, a: 0.28, flip: true }]);   // poche bruciature vicino all'ingresso (il fuoco e' partito piu' lontano)
@@ -36,7 +37,7 @@ export function createMorgue({ scene, mats, player, camera, audio, lights, insta
     const src = await load('assets/models/mg_wall.glb'); if (!src) return;
     const b0 = new THREE.Box3().setFromObject(src), sz = b0.getSize(new THREE.Vector3()), c0 = b0.getCenter(new THREE.Vector3());
     src.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.color.setScalar(0.5); } });   // piu' cupo
-    const put = (x, z, ry) => { const o = src.clone(true), g = new THREE.Group(); o.position.set(-c0.x, -b0.min.y, -c0.z); g.add(o); g.position.set(x, 0, z); g.rotation.y = ry; M.group.add(g); if(x<0&&ry===Math.PI/2)M.seep?.attachWall(g); };
+    const put = (x, z, ry) => { const o = src.clone(true), g = new THREE.Group(); o.position.set(-c0.x, -b0.min.y, -c0.z); g.add(o); g.position.set(x, 0, z); g.rotation.y = ry; M.group.add(g); if(x<0&&ry===Math.PI/2)M.seep?.attachWall(g); M.baked.install(g); };
     const t = sz.z / 2 - 0.02;
     for (let i = 0; i < 5; i++) { const z = z0 - 1.5 - i * 3; put(-w / 2 + t, z, Math.PI / 2); put(w / 2 - t, z, -Math.PI / 2); }
     for (let i = -1; i <= 1; i++) put(i * 3, zFar + t, 0);   // parete di testa piena: le due porte sono montate sopra
@@ -60,7 +61,8 @@ export function createMorgue({ scene, mats, player, camera, audio, lights, insta
   const toolSpots = [[-0.17, 0.015, 0.48], [0.22, 0.065, -0.62], [0.025, -0.32, 1.30]];
   ['mg_tool1', 'mg_tool3', 'mg_tool4'].forEach((n, i) => load(`assets/models/${n}.glb`).then((o) => { if (!o) return; const b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()); o.position.sub(new THREE.Vector3(c.x, b.min.y, c.z)); const g = new THREE.Group(); g.name = 'utensile-tavolo-' + n; g.add(o); const [tx, tz, ry] = toolSpots[i]; g.position.set(tx, 0.92, tz); g.rotation.y = ry; tbl.add(g); if (i === 1) M.tool = g; else { const size=b.getSize(new THREE.Vector3()); addContactShadow(tbl,{x:tx,y:.92,z:tz,w:Math.max(.025,size.x*.8),d:Math.max(.025,size.z*.8),angle:ry,strength:.22}); } }));
   // lampada sospesa sopra la sedia
-  const lampPos = [[0, 2.8, chairZ]];   // una sola lampada, sopra la sedia: gli angoli restano bui
+  const lampPos = [[0, 2.8, chairZ]];
+  M.baked=createBakedLighting({root:M.group,bounds:[-w/2,w/2,zFar,z0],height:h,lamps:lampPos,color:0xb8e8c8,strength:.36,occluders:[[.2-.45,0,chairZ-.5,.2+.45,1.25,chairZ+.5],[w/2-1.25,0,z0-5.8,w/2-.55,.9,z0-4.2]]});M.baked.install(room.group);lights.registerBaked?.(M.baked);   // una sola lampada, sopra la sedia: gli angoli restano bui
   M.lampReady = load('assets/models/hlamp.glb').then((o) => {
     if (!o) return;
     sealLampDiffuser(o);

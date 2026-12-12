@@ -9,7 +9,13 @@ import { chapelWindowWall, createChapelRoses } from './chapel-roses.js';
 import { createChapelWater } from './chapel-water.js';
 import { createChapelStatue } from './chapel-statue.js';
 import { createSculptedRelief } from './sculpted-relief.js';
+import { createRitualLectern } from './ritual-lectern.js';
+import { createColumnSouls } from './column-souls.js';
+import { createCursedWindow } from './cursed-window.js';
+import { artifactTexture } from './artifact-textures.js';
+import { sculpturalBacking, reliefGeometry, installRitualIncisions } from './architectural-art.js';
 import { createBlackSun } from './black-sun.js';
+import { installLocalLensing } from './local-lensing.js';
 export { CHAPEL_CANDLES, CHAPEL_PRACTICAL_LIGHTS, CHAPEL_CANDLE_FIXTURES } from './chapel-candles.js';
 
 export const CHAPEL = { z0:-800, width:44, length:72, columnHeight:480, altar:[-12,12,-865,-853], sigil:[0,1.62,-839], entry:[0,1.05,-800.12] };
@@ -28,12 +34,12 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   group.userData.columns={height:CHAPEL.columnHeight,opaqueTop:74,fadeStart:96,fadeEnd:190,openEnded:true,staticWeathering:true};
   const artLayout=[
     ['relief',26,26*720/1456,0,23,-871.85,0,false],
-    ['altar',13.7,13.7*720/1456,0,3.7,-854.43,0,false],
+    ['altar',13.7,13.7*832/1248,0,4.6,-854.43,0,false],
     ['sigil',16,16,CHAPEL.sigil[0],.012,CHAPEL.sigil[2],0,true],
     ['procession',11.7,11.7*720/1456,-21.96,4.2,-829.5,Math.PI/2,false,true],
     ['saint',3.4,6.6,21.96,4.65,-816.5,-Math.PI/2,false,true],
     ['cosmic',10,10*848/1264,21.96,4.8,-840.5,-Math.PI/2,false,true],
-    ['wailing',3.2,3.2*1456/720,21.97,4.4,-861,-Math.PI/2,false],
+    ['wailing',4.3,4.3*1248/832,21.97,4.4,-861,-Math.PI/2,false],
     ['door',1.04,2.08,0,1.04,-800.115,Math.PI,false],
   ];
   for(const side of[-1,1])for(const z of[-823,-849])artLayout.push(['niche',8,8*1264/848,side*21.97,18,z,-side*Math.PI/2,false]);
@@ -198,15 +204,24 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
     plates.geometry.setDrawRange(0,sourcePlates.userData.celestial.nebulae*6);plates.userData.celestial.planets=0;
     plates.material=sourcePlates.material.clone();plates.material.color.setScalar(.85);plates.scale.setScalar(4.35);skyGroup.add(plates);jobs.push(planetSky.ready.then(()=>{plates.visible=sourcePlates.visible;}));
   }
+  const artifactStone=new THREE.MeshStandardMaterial({map:agedStone,color:0x777b79,roughness:.98,metalness:0});
   const artStatus={loaded:0,expected:9,missing:[],errors:[]},artMaterials=new Map();jobs.push(panorama.ready.then(ok=>{sky.visible=ok;}));
   const panel=(name,w,h,x,y,z,ry=0,floor=false,painted=false)=>{
     const url=CHAPEL_ART[name];if(!url){if(!artStatus.missing.includes(name))artStatus.missing.push(name);return;}
     let mat=artMaterials.get(name);
     if(!mat){
-      let done;const job=new Promise(resolve=>done=resolve),tex=loader.load(url,()=>{artStatus.loaded++;done();},undefined,()=>{artStatus.errors.push(name);const failed=artMaterials.get(name);if(failed)failed.visible=false;done();});tex.colorSpace=floor?THREE.NoColorSpace:THREE.SRGBColorSpace;tex.anisotropy=lowQuality?1:2;
+      let done;const job=new Promise(resolve=>done=resolve),tex=loader.load(url,()=>{artStatus.loaded++;done();},undefined,()=>{artStatus.errors.push(name);const failed=artMaterials.get(name);if(failed)failed.visible=false;done();});tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=lowQuality?1:2;
       if(name==='saint'){tex.repeat.set(.58,.75);tex.offset.set(.22,.12);}
       if(name==='door'){tex.repeat.set(.8,1);tex.offset.set(.1,0);}
-      mat=floor?new THREE.MeshBasicMaterial({map:tex,color:0x461912,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}):new THREE.MeshLambertMaterial({map:tex,color:0xffffff,transparent:painted,opacity:painted ? .91 : 1,depthWrite:!painted});
+      if(floor){
+        mat=new THREE.MeshLambertMaterial({map:tex,color:0xa7a29a,bumpMap:lowQuality?null:tex,bumpScale:.018,emissive:0x67615a,emissiveIntensity:.9,alphaTest:.42,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+        installRitualIncisions(mat);
+      }else if(name==='altar'||name==='wailing'){
+        const bump=artifactTexture(name==='altar'?'altar-bump':'souls-bump',false);
+        mat=new THREE.MeshStandardMaterial({map:tex,bumpMap:bump.texture,bumpScale:name==='altar'?.022:.025,color:0xc2c4bd,roughness:.97,metalness:0});
+        if(name==='wailing'){mat.emissive.setRGB(.035,.032,.027);mat.emissiveIntensity=.75;mat.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance*=sampledDiffuseColor.rgb;');};mat.customProgramCacheKey=()=> 'relief-starlight-1';}
+        jobs.push(bump.ready.then(ok=>{if(!ok){mat.bumpMap=null;mat.needsUpdate=true;}}));
+      }else mat=new THREE.MeshLambertMaterial({map:tex,color:0xffffff,transparent:painted,opacity:painted ? .91 : 1,depthWrite:!painted});
       if(name==='altar'){
         // Static candle bounce on the carved front. A sparse vertex field
         // confines the warmth to the lip and two sides, leaving the central
@@ -223,16 +238,18 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
       }
       artMaterials.set(name,mat);jobs.push(job);
     }
-    const geometry=new THREE.PlaneGeometry(w,h,name==='altar'?10:1,name==='altar'?6:1);
+    const geometry=(name==='altar'||name==='wailing')?reliefGeometry(w,h,name==='altar'):new THREE.PlaneGeometry(w,h);
     if(name==='altar'){
       const uv=geometry.attributes.uv,accents=[];
       for(let i=0;i<uv.count;i++){
         const u=uv.getX(i),v=uv.getY(i),edge=Math.exp(-(((u-.16)/.20)**2))+Math.exp(-(((u-.84)/.20)**2)),lip=Math.exp(-(((v-.93)/.16)**2));
-        accents.push(.18+.48*Math.min(1,edge)+.24*lip);
+        const figure=Math.exp(-(((u-.5)/.20)**2+((v-.52)/.32)**2));accents.push(.18+.48*Math.min(1,edge)+.24*lip+.16*figure);
       }
       geometry.setAttribute('altarAccent',new THREE.Float32BufferAttribute(accents,1));
     }
     const mesh=new THREE.Mesh(geometry,mat);mesh.position.set(x,y,z);mesh.rotation.set(floor?-Math.PI/2:0,ry,0);mesh.name='cappella-arte-'+name;group.add(mesh);
+    if(name==='altar'||name==='wailing')sculpturalBacking({parent:group,mesh,w,h,material:artifactStone,altar:name==='altar'});
+    if(name==='sigil'){const rim=new THREE.Mesh(new THREE.CylinderGeometry(7.60,7.64,.025,64,1,true),artifactStone);rim.position.set(x,-.004,z);rim.name='bordo-sigillo-incassato';group.add(rim);mesh.userData.setRitualActivity=level=>{mat.userData.ritualActivity.value=level;};}
     if(painted)weatherMuralEdges(mesh);
   };
   for(const placement of artLayout)panel(...placement);
@@ -241,6 +258,8 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   const roses=createChapelRoses({parent:group,stoneMaterial:materials.stone,low:lowQuality});
   const statue=createChapelStatue({parent:group,low:lowQuality});
   const sun=createBlackSun({parent:group,quality,reduced});
+  const inverseSky=new THREE.Quaternion().multiplyQuaternions(skyGroup.quaternion,sky.quaternion).invert();
+  const lensing=sun.lensing=installLocalLensing({material:skyMat,position:sun.group.position,radius:sun.core.geometry.parameters.radius,inverseSky,low:lowQuality});sun.trim=()=>lensing.trim();
   const reliefs=[
     createSculptedRelief({parent:group,name:'sealed-hands',x:-9.3,y:3.7,z:-854.24,height:4.7,frameMaterial:materials.stone,integrated:true,low:lowQuality}),
     createSculptedRelief({parent:group,name:'sculpted-wailing',x:-21.94,y:2,z:-813.7,height:3.2,rotation:Math.PI/2,frameMaterial:materials.stone,integrated:true,low:lowQuality}),
@@ -248,32 +267,37 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
     // the sculpture. The two votives remain on the existing plinth below it.
     createSculptedRelief({parent:group,name:'sculpted-wailing',x:12.5,y:2.75,z:-834.54,height:2.4,frameMaterial:materials.stone,integrated:true,low:lowQuality}),
   ];
+  const lectern=createRitualLectern({parent:group,stoneMap:agedStone});
+  const souls=createColumnSouls({parent:group,stoneMap:agedStone,low:lowQuality});
+  const stainedWindow=createCursedWindow({parent:group});
   const skyQuaternion=skyGroup.quaternion.clone().multiply(sky.quaternion).invert();
   const skyRotation=new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(skyQuaternion));
   const water=createChapelWater({parent:group,texture:panorama.target.texture,skyRotation,bounce:candles.bounce,blackHole:sun.reflection,low:lowQuality,reduced});
   let detailTrimmed=lowQuality;
-  jobs.push(roses.ready,statue.ready,sun.ready,...reliefs.map(r=>r.ready));
+  jobs.push(roses.ready,statue.ready,sun.ready,lectern.ready,souls.ready,stainedWindow.ready,...reliefs.map(r=>r.ready));
   const ready=Promise.all(jobs).then(()=>{
     if(surfaceStatus.errors.includes('stone'))materials.stone.map=materials.spire.map=materials.plinth.map=materials.plinth.emissiveMap=mats.stone.map;
     if(surfaceStatus.errors.includes('floor'))materials.floor.map=mats.floorB.map;
     if(surfaceStatus.errors.includes('wear')&&wearMesh)wearMesh.visible=false;
     // These are chapel-owned materials. Shared cellar relief resources remain
     // untouched: integrated chapel reliefs already use their own joined copy.
-    for(const material of [materials.stone,materials.floor,materials.plinth,materials.metal,materials.cloth,candles.wax.material,...artMaterials.values()])candles.bounce.install(material);
+    for(const material of [materials.stone,materials.floor,materials.plinth,materials.metal,materials.cloth,artifactStone,candles.wax.material,...lectern.materials,...souls.materials,...artMaterials.values()])candles.bounce.install(material);
     for(const relief of reliefs)relief.group.traverse(o=>{if(o.isMesh)candles.bounce.install(o.material);});
   });
-  const result={group,ready,artStatus,surfaceStatus,columns,bounds:[-21.6,21.6,-871.6,-801],altar:CHAPEL.altar,prepared:false,monument:{statue,roses,candles,water,reliefs,sun},
+  const result={group,ready,artStatus,surfaceStatus,columns,bounds:[-21.6,21.6,-871.6,-801],altar:CHAPEL.altar,prepared:false,monument:{statue,roses,candles,water,reliefs,sun,lectern,souls,stainedWindow},
     resetArt(){water.reset();sun.reset();candles.setLevel(1);},
     update(dt,time,camera){
       if(!group.visible)return;skyGroup.position.copy(camera.position);
       if(globalThis.__lowQ&&!detailTrimmed){candles.trim();water.trim();sun.trim();detailTrimmed=true;}
-      sun.update(dt,camera);candles.setLevel(sun.state.level);
+      lensing.update(camera);sun.update(dt,camera);candles.setLevel(sun.state.level);stainedWindow.update(time);
       water.update(dt);
     },
     move:null,
   };
   const resolved=new Float64Array(2),radius=.34;
   const valid=(xx,zz)=>{
+    if(lectern.blocks(xx,zz))return false;
+    if(xx>21.53&&Math.abs(zz+861)<2.30)return false; // raised stone relief at the right apse wall
     for(const[cx,cz,r]of columns)if(Math.hypot(xx-cx,zz-cz)<r+radius)return false;
     const a=CHAPEL.altar;return !(xx>a[0]-radius&&xx<a[1]+radius&&zz>a[2]-radius&&zz<a[3]+radius);
   };

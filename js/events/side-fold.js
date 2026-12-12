@@ -104,7 +104,8 @@ export function createSideFold({ scene, tunnel, mats, player, camera, audio, lig
   // Arco a conci sagomati e smussati, giunti incassati, chiave sporgente e
   // pietra piu' scura verso la base. Un solo batch statico per ogni cornice.
   const runeMats = [], dustSets = [];
-  const frame = (side, zc, seed) => createWornArch({ stone: mats.stone, side, wallX: W, centerZ: zc, radius: PW, spring: SPR, seed });
+  const archPreparations=[];
+  const frame = (side,zc,seed)=>{const a=createWornArch({stone:mats.stone,side,wallX:W,centerZ:zc,radius:PW,spring:SPR,seed,reference:side===1&&zc===ZR&&new URLSearchParams(location.search).get('porta')!=='0'});archPreparations.push(a.ready);return a;};
   // RIVESTIMENTO DI SOSTEGNO dietro i conci: un guscio continuo di pietra (arco, pareti e pavimento) lungo la profondita' dell'arco; chiude ogni fessura tra un concio e l'altro (da li' non si vede mai il vuoto o l'universo)
   let lin; { const linM = mats.stone.clone(); linM.color.setRGB(0.35, 0.34, 0.33);
     lin = (zc, side, parent) => { const rad = PW - 0.004, xa = side > 0 ? XD - 0.09 : -(XD + LIN + 0.01), xb = side > 0 ? XD + LIN + 0.01 : -(XD - 0.09), nxl = 6; const [pl, nr] = arcPoly(zc, rad);
@@ -213,7 +214,7 @@ export function createSideFold({ scene, tunnel, mats, player, camera, audio, lig
   F.landscape = landscape;
   const collapseLook=gaze?.probe({target:new THREE.Vector3(XD+12,4,ZR),maxDistance:30,radius:1,occluders:[nearWalls,farWalls,tunnel]});
   const collapseGate=F.gazeGate=collapseLook?gaze.gate({probe:collapseLook,maxWait:1.8}):null;
-  F.prepare = (renderer) => landscape.prepare(renderer, scene, camera);
+  F.prepare = async renderer => {await Promise.all(archPreparations);return landscape.prepare(renderer,scene,camera);};
   // movimento: dal tunnel si passa dal varco (fascia stretta) e poi si cammina in una piccola area; il limite non si raggiunge mai (il collasso parte prima)
   const cmP = (x, z) => { const st = F.state; const back = st === 'dark' || st === 'exit' || st === 'done', xm = back ? PEND - 0.7 : PXMAX; const lim = W - RADIUS;
     // Appena il corpo rientra nel tunnel decide il controller normale: nessuna

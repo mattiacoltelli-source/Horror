@@ -1,0 +1,918 @@
+{
+  "reference": "ec0b2d4ecd4da4e3400d9d57435c96315bd1f72e",
+  "result": "PASS",
+  "viewport": [
+    360,
+    804
+  ],
+  "environment": "Desktop Chromium SwiftShader; no physical Android test",
+  "artComparisonViews": 29,
+  "artPassErrors": [],
+  "finalControlledViews": [
+    {
+      "view": "sigil-lateral",
+      "before": {
+        "memory": {
+          "geometries": 30,
+          "textures": 29
+        },
+        "draw": {
+          "frame": 108,
+          "calls": 19,
+          "triangles": 53412,
+          "points": 3500,
+          "lines": 0
+        },
+        "cadence": {
+          "samples": 32,
+          "fps": 6.443169233866908,
+          "p50Ms": 150.10000000000218,
+          "p95Ms": 333.2999999999993
+        }
+      },
+      "after": {
+        "memory": {
+          "geometries": 41,
+          "textures": 36
+        },
+        "draw": {
+          "frame": 86,
+          "calls": 28,
+          "triangles": 54676,
+          "points": 3500,
+          "lines": 0
+        },
+        "cadence": {
+          "samples": 32,
+          "fps": 6.3368846290942225,
+          "p50Ms": 149.90000000000146,
+          "p95Ms": 300
+        }
+      }
+    },
+    {
+      "view": "window-player",
+      "before": {
+        "memory": {
+          "geometries": 34,
+          "textures": 29
+        },
+        "draw": {
+          "frame": 242,
+          "calls": 27,
+          "triangles": 59326,
+          "points": 3500,
+          "lines": 0
+        },
+        "cadence": {
+          "samples": 32,
+          "fps": 8.687861428610207,
+          "p50Ms": 116.5,
+          "p95Ms": 200
+        }
+      },
+      "after": {
+        "memory": {
+          "geometries": 41,
+          "textures": 36
+        },
+        "draw": {
+          "frame": 127,
+          "calls": 37,
+          "triangles": 61166,
+          "points": 3500,
+          "lines": 0
+        },
+        "cadence": {
+          "samples": 32,
+          "fps": 6.379076628658,
+          "p50Ms": 150,
+          "p95Ms": 300
+        }
+      }
+    },
+    {
+      "view": "mirror-player",
+      "before": {
+        "memory": {
+          "geometries": 157,
+          "textures": 249
+        },
+        "draw": {
+          "frame": 92,
+          "calls": 65,
+          "triangles": 56168,
+          "points": 330,
+          "lines": 0
+        },
+        "cadence": {
+          "samples": 32,
+          "fps": 3.5038158744757957,
+          "p50Ms": 283.40000000000146,
+          "p95Ms": 583.2999999999993
+        }
+      },
+      "after": {
+        "memory": {
+          "geometries": 143,
+          "textures": 252
+        },
+        "draw": {
+          "frame": 66,
+          "calls": 55,
+          "triangles": 2556,
+          "points": 330,
+          "lines": 0
+        },
+        "cadence": {
+          "samples": 32,
+          "fps": 4.174058228112283,
+          "p50Ms": 233.29999999999927,
+          "p95Ms": 433.40000000000146
+        }
+      }
+    },
+    {
+      "view": "door-player",
+      "before": {
+        "memory": {
+          "geometries": 120,
+          "textures": 95
+        },
+        "draw": {
+          "frame": 68,
+          "calls": 51,
+          "triangles": 80328,
+          "points": 110,
+          "lines": 0
+        },
+        "cadence": {
+          "samples": 32,
+          "fps": 2.5982039914908817,
+          "p50Ms": 383.2999999999993,
+          "p95Ms": 516.6000000000058
+        }
+      },
+      "after": {
+        "memory": {
+          "geometries": 125,
+          "textures": 96
+        },
+        "draw": {
+          "frame": 56,
+          "calls": 57,
+          "triangles": 79940,
+          "points": 110,
+          "lines": 0
+        },
+        "cadence": {
+          "samples": 32,
+          "fps": 2.6630715201145128,
+          "p50Ms": 366.5,
+          "p95Ms": 1049.8999999999978
+        }
+      }
+    },
+    {
+      "view": "portal-arch-player",
+      "before": {
+        "memory": {
+          "geometries": 84,
+          "textures": 103
+        },
+        "draw": {
+          "frame": 62,
+          "calls": 87,
+          "triangles": 102283,
+          "points": 3610,
+          "lines": 0
+        },
+        "cadence": {
+          "samples": 32,
+          "fps": 4.324499641877373,
+          "p50Ms": 233.20000000000073,
+          "p95Ms": 433.3000000000029
+        }
+      },
+      "after": {
+        "memory": {
+          "geometries": 83,
+          "textures": 106
+        },
+        "draw": {
+          "frame": 44,
+          "calls": 87,
+          "triangles": 102283,
+          "points": 3610,
+          "lines": 0
+        },
+        "cadence": {
+          "samples": 32,
+          "fps": 4.257357245489862,
+          "p50Ms": 233.29999999999927,
+          "p95Ms": 283.40000000000146
+        }
+      }
+    }
+  ],
+  "lightingBefore": {
+    "stage": "before",
+    "viewport": [
+      360,
+      804
+    ],
+    "quality": "mid",
+    "rows": [
+      {
+        "id": "tunnel",
+        "enterToReadyMs": 14585,
+        "status": {
+          "prepared": true,
+          "bytes": 24576,
+          "size": [
+            32,
+            192
+          ],
+          "surfaces": 6,
+          "fixtures": 4,
+          "occluders": 0,
+          "bakeMs": 4391.5,
+          "maxSliceMs": 3.599999997764826
+        },
+        "levels": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "memory": {
+          "geometries": 83,
+          "textures": 105
+        },
+        "draw": {
+          "frame": 58,
+          "calls": 80,
+          "triangles": 91885,
+          "points": 3610,
+          "lines": 0
+        },
+        "programs": 43,
+        "lights": 5,
+        "cadence": {
+          "samples": 48,
+          "fps": 4.5643429723381805,
+          "p50Ms": 216.60000000000218,
+          "p95Ms": 383.2000000000007
+        }
+      },
+      {
+        "id": "cellar",
+        "enterToReadyMs": 15732,
+        "status": {
+          "prepared": true,
+          "bytes": 24576,
+          "size": [
+            32,
+            192
+          ],
+          "surfaces": 6,
+          "fixtures": 2,
+          "occluders": 8,
+          "bakeMs": 106.69999999925494,
+          "maxSliceMs": 3.199999999254942
+        },
+        "levels": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "memory": {
+          "geometries": 117,
+          "textures": 249
+        },
+        "draw": {
+          "frame": 61,
+          "calls": 86,
+          "triangles": 68359,
+          "points": 110,
+          "lines": 48
+        },
+        "programs": 158,
+        "lights": 5,
+        "cadence": {
+          "samples": 48,
+          "fps": 4.254263126174354,
+          "p50Ms": 216.70000000000073,
+          "p95Ms": 399.90000000000146
+        }
+      },
+      {
+        "id": "ward",
+        "enterToReadyMs": 10752,
+        "status": {
+          "prepared": true,
+          "bytes": 24576,
+          "size": [
+            32,
+            192
+          ],
+          "surfaces": 6,
+          "fixtures": 1,
+          "occluders": 0,
+          "bakeMs": 2.899999998509884,
+          "maxSliceMs": 2.899999998509884
+        },
+        "levels": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "memory": {
+          "geometries": 125,
+          "textures": 94
+        },
+        "draw": {
+          "frame": 50,
+          "calls": 148,
+          "triangles": 168152,
+          "points": 110,
+          "lines": 0
+        },
+        "programs": 48,
+        "lights": 5,
+        "cadence": {
+          "samples": 48,
+          "fps": 2.291256945372616,
+          "p50Ms": 449.8999999999978,
+          "p95Ms": 966.5999999999985
+        }
+      },
+      {
+        "id": "morgue",
+        "enterToReadyMs": 7832,
+        "status": {
+          "prepared": true,
+          "bytes": 24576,
+          "size": [
+            32,
+            192
+          ],
+          "surfaces": 6,
+          "fixtures": 1,
+          "occluders": 2,
+          "bakeMs": 34.30000000074506,
+          "maxSliceMs": 9.300000000745058
+        },
+        "levels": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "memory": {
+          "geometries": 36,
+          "textures": 72
+        },
+        "draw": {
+          "frame": 59,
+          "calls": 38,
+          "triangles": 60223,
+          "points": 110,
+          "lines": 0
+        },
+        "programs": 32,
+        "lights": 5,
+        "cadence": {
+          "samples": 48,
+          "fps": 4.528515496013963,
+          "p50Ms": 200,
+          "p95Ms": 400
+        }
+      },
+      {
+        "id": "warehouse",
+        "enterToReadyMs": 16338,
+        "status": {
+          "prepared": true,
+          "bytes": 24576,
+          "size": [
+            32,
+            192
+          ],
+          "surfaces": 6,
+          "fixtures": 4,
+          "occluders": 12,
+          "bakeMs": 105.19999999925494,
+          "maxSliceMs": 6.300000000745058
+        },
+        "levels": [
+          1,
+          1,
+          1,
+          0
+        ],
+        "memory": {
+          "geometries": 116,
+          "textures": 326
+        },
+        "draw": {
+          "frame": 57,
+          "calls": 128,
+          "triangles": 213160,
+          "points": 810,
+          "lines": 0
+        },
+        "programs": 120,
+        "lights": 5,
+        "cadence": {
+          "samples": 48,
+          "fps": 3.8197704954560656,
+          "p50Ms": 266.5,
+          "p95Ms": 383.3000000000029
+        }
+      },
+      {
+        "id": "tower",
+        "enterToReadyMs": 9638,
+        "status": {
+          "prepared": true,
+          "bytes": 24576,
+          "size": [
+            32,
+            192
+          ],
+          "surfaces": 6,
+          "fixtures": 2,
+          "occluders": 6,
+          "bakeMs": 63.79999999701977,
+          "maxSliceMs": 5.899999998509884
+        },
+        "levels": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "memory": {
+          "geometries": 35,
+          "textures": 151
+        },
+        "draw": {
+          "frame": 66,
+          "calls": 32,
+          "triangles": 34691,
+          "points": 110,
+          "lines": 0
+        },
+        "programs": 63,
+        "lights": 5,
+        "cadence": {
+          "samples": 48,
+          "fps": 5.236515971373712,
+          "p50Ms": 200,
+          "p95Ms": 283.2999999999993
+        }
+      }
+    ],
+    "errors": [],
+    "limitations": [
+      "Static camera, same fixture levels, SwiftShader software rendering. No physical Android performance claim.",
+      "Before disables atlas installation in the test response only; current artwork is identical."
+    ]
+  },
+  "lightingAfter": {
+    "stage": "after",
+    "viewport": [
+      360,
+      804
+    ],
+    "quality": "mid",
+    "rows": [
+      {
+        "id": "tunnel",
+        "enterToReadyMs": 11601,
+        "status": {
+          "prepared": true,
+          "bytes": 24576,
+          "size": [
+            32,
+            192
+          ],
+          "surfaces": 6,
+          "fixtures": 4,
+          "occluders": 0,
+          "bakeMs": 4187.599999997765,
+          "maxSliceMs": 4.699999999254942
+        },
+        "levels": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "memory": {
+          "geometries": 83,
+          "textures": 106
+        },
+        "draw": {
+          "frame": 51,
+          "calls": 80,
+          "triangles": 91885,
+          "points": 3610,
+          "lines": 0
+        },
+        "programs": 47,
+        "lights": 5,
+        "cadence": {
+          "samples": 48,
+          "fps": 4.557192769254139,
+          "p50Ms": 216.60000000000218,
+          "p95Ms": 400
+        }
+      },
+      {
+        "id": "cellar",
+        "enterToReadyMs": 16492,
+        "status": {
+          "prepared": true,
+          "bytes": 24576,
+          "size": [
+            32,
+            192
+          ],
+          "surfaces": 6,
+          "fixtures": 2,
+          "occluders": 8,
+          "bakeMs": 175.5,
+          "maxSliceMs": 36.100000001490116
+        },
+        "levels": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "memory": {
+          "geometries": 117,
+          "textures": 252
+        },
+        "draw": {
+          "frame": 62,
+          "calls": 86,
+          "triangles": 68359,
+          "points": 110,
+          "lines": 48
+        },
+        "programs": 169,
+        "lights": 5,
+        "cadence": {
+          "samples": 48,
+          "fps": 4.305087178015354,
+          "p50Ms": 216.8000000000029,
+          "p95Ms": 450
+        }
+      },
+      {
+        "id": "ward",
+        "enterToReadyMs": 11768,
+        "status": {
+          "prepared": true,
+          "bytes": 24576,
+          "size": [
+            32,
+            192
+          ],
+          "surfaces": 6,
+          "fixtures": 1,
+          "occluders": 0,
+          "bakeMs": 28.399999998509884,
+          "maxSliceMs": 4.899999998509884
+        },
+        "levels": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "memory": {
+          "geometries": 125,
+          "textures": 96
+        },
+        "draw": {
+          "frame": 52,
+          "calls": 148,
+          "triangles": 168152,
+          "points": 110,
+          "lines": 0
+        },
+        "programs": 52,
+        "lights": 5,
+        "cadence": {
+          "samples": 48,
+          "fps": 2.360752489856141,
+          "p50Ms": 416.6999999999971,
+          "p95Ms": 800
+        }
+      },
+      {
+        "id": "morgue",
+        "enterToReadyMs": 7327,
+        "status": {
+          "prepared": true,
+          "bytes": 24576,
+          "size": [
+            32,
+            192
+          ],
+          "surfaces": 6,
+          "fixtures": 1,
+          "occluders": 2,
+          "bakeMs": 30.199999999254942,
+          "maxSliceMs": 3.399999998509884
+        },
+        "levels": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "memory": {
+          "geometries": 36,
+          "textures": 73
+        },
+        "draw": {
+          "frame": 58,
+          "calls": 38,
+          "triangles": 60223,
+          "points": 110,
+          "lines": 0
+        },
+        "programs": 32,
+        "lights": 5,
+        "cadence": {
+          "samples": 48,
+          "fps": 4.4931619691282325,
+          "p50Ms": 216.60000000000218,
+          "p95Ms": 416.7000000000007
+        }
+      },
+      {
+        "id": "warehouse",
+        "enterToReadyMs": 17050,
+        "status": {
+          "prepared": true,
+          "bytes": 24576,
+          "size": [
+            32,
+            192
+          ],
+          "surfaces": 6,
+          "fixtures": 4,
+          "occluders": 12,
+          "bakeMs": 97.39999999850988,
+          "maxSliceMs": 9.900000002235174
+        },
+        "levels": [
+          1,
+          1,
+          1,
+          0
+        ],
+        "memory": {
+          "geometries": 116,
+          "textures": 328
+        },
+        "draw": {
+          "frame": 59,
+          "calls": 128,
+          "triangles": 213160,
+          "points": 810,
+          "lines": 0
+        },
+        "programs": 121,
+        "lights": 5,
+        "cadence": {
+          "samples": 48,
+          "fps": 3.618245000414591,
+          "p50Ms": 283.1999999999971,
+          "p95Ms": 400
+        }
+      },
+      {
+        "id": "tower",
+        "enterToReadyMs": 10667,
+        "status": {
+          "prepared": true,
+          "bytes": 24576,
+          "size": [
+            32,
+            192
+          ],
+          "surfaces": 6,
+          "fixtures": 2,
+          "occluders": 6,
+          "bakeMs": 34.80000000074506,
+          "maxSliceMs": 3.199999999254942
+        },
+        "levels": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "memory": {
+          "geometries": 35,
+          "textures": 152
+        },
+        "draw": {
+          "frame": 60,
+          "calls": 32,
+          "triangles": 34691,
+          "points": 110,
+          "lines": 0
+        },
+        "programs": 63,
+        "lights": 5,
+        "cadence": {
+          "samples": 48,
+          "fps": 4.85682485075382,
+          "p50Ms": 200,
+          "p95Ms": 433.2999999999993
+        }
+      }
+    ],
+    "errors": [],
+    "limitations": [
+      "Static camera, same fixture levels, SwiftShader software rendering. No physical Android performance claim.",
+      "Before disables atlas installation in the test response only; current artwork is identical."
+    ]
+  },
+  "lensing": {
+    "result": "PASS",
+    "viewport": [
+      360,
+      804
+    ],
+    "sample": {
+      "level": 0.085,
+      "angular": 0.07303932510142652,
+      "changed": 2810,
+      "outside": 0,
+      "maxDelta": 246,
+      "box": [
+        103,
+        325,
+        256,
+        465
+      ],
+      "core": [
+        0,
+        0,
+        0
+      ],
+      "draw": 22,
+      "triangles": 55782,
+      "memory": {
+        "geometries": 122,
+        "textures": 136
+      },
+      "passes": 0,
+      "lookups": 0,
+      "rendererRatio": 1
+    },
+    "low": 0,
+    "errors": [],
+    "limitations": [
+      "Only the existing background panorama is bent. Separate stars, architecture and water remain unchanged.",
+      "Staged close view, software Chromium; no physical Android FPS claim."
+    ]
+  },
+  "profiles": [
+    "generic",
+    "alice",
+    "elisa",
+    "gabriele",
+    "laya",
+    "matilde",
+    "rebecca",
+    "steve",
+    "tommy",
+    "yana",
+    "mati-alias",
+    "custom-male",
+    "custom-female"
+  ],
+  "combat": [
+    "yana-combat",
+    "steve-combat"
+  ],
+  "endingDownloads": 0,
+  "suite": [
+    {
+      "name": "baked-before",
+      "code": 0,
+      "wallMs": 212773,
+      "log": "/tmp/horror-final-baked-before.log"
+    },
+    {
+      "name": "art-final",
+      "code": 0,
+      "wallMs": 111755,
+      "log": "/tmp/horror-final-art-final.log"
+    },
+    {
+      "name": "lensing",
+      "code": 0,
+      "wallMs": 20970,
+      "log": "/tmp/horror-final-lensing.log"
+    },
+    {
+      "name": "cellar",
+      "code": 0,
+      "wallMs": 44211,
+      "log": "/tmp/horror-final-cellar.log"
+    },
+    {
+      "name": "ascent-low",
+      "code": 0,
+      "wallMs": 27769,
+      "log": "/tmp/horror-final-ascent-low.log"
+    },
+    {
+      "name": "ascent-mid",
+      "code": 0,
+      "wallMs": 36460,
+      "log": "/tmp/horror-final-ascent-mid.log"
+    },
+    {
+      "name": "ascent-reduced",
+      "code": 0,
+      "wallMs": 25031,
+      "log": "/tmp/horror-final-ascent-reduced.log"
+    },
+    {
+      "name": "door-final",
+      "code": 0,
+      "wallMs": 25529,
+      "log": "/tmp/horror-final-door-final.log"
+    },
+    {
+      "name": "versions",
+      "code": 0,
+      "wallMs": 279798,
+      "log": "/tmp/horror-final-versions.log"
+    },
+    {
+      "name": "streaming",
+      "code": 0,
+      "wallMs": 113763,
+      "log": "/tmp/horror-final-streaming.log"
+    },
+    {
+      "name": "narrative",
+      "code": 0,
+      "wallMs": 100215,
+      "log": "/tmp/horror-final-narrative.log"
+    },
+    {
+      "name": "cosmic",
+      "code": 0,
+      "wallMs": 30420,
+      "log": "/tmp/horror-final-cosmic.log"
+    },
+    {
+      "name": "art-benchmark",
+      "code": 0,
+      "wallMs": 123692,
+      "log": "/tmp/horror-final-art-benchmark.log"
+    },
+    {
+      "name": "pwa",
+      "code": 0,
+      "wallMs": 10717,
+      "log": "/tmp/horror-final-pwa.log"
+    }
+  ],
+  "pwa": {
+    "result": "PASS",
+    "shell": "df64b0488b",
+    "assets": "15ac87deea",
+    "newShellAndAssetMembership": true
+  },
+  "geometryCensus": {
+    "beforeHigh": 72757,
+    "afterHigh": 75983,
+    "beforeLow": 32918,
+    "afterLow": 35832,
+    "meshObjects": 54,
+    "upperTriangleLimit": 76000
+  },
+  "limitations": [
+    "Fixed-pose software RAF samples are not Android FPS measurements.",
+    "GPU object counters are allocations, not VRAM bytes.",
+    "Full art comparison preceded later lighting/lensing; final cadence covers the completed effects.",
+    "All images, room controllers and local source caches remain CPU-resident by design; streamed GPU residency is measured separately."
+  ]
+}

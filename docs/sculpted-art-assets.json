@@ -1,0 +1,172 @@
+{
+  "files": [
+    {
+      "file": "assets/tex/reliquary/altar-bump.webp",
+      "source": "derived grayscale bump",
+      "size": [
+        512,
+        341
+      ],
+      "bytes": 27714,
+      "rgba8MipEstimateBytes": 931157,
+      "sha256": "b418e04e7768303b797f19020f11176c5455598a792068f40c637cc375c085d1"
+    },
+    {
+      "file": "assets/tex/reliquary/arch-bump.webp",
+      "source": "derived grayscale bump",
+      "size": [
+        256,
+        384
+      ],
+      "bytes": 7368,
+      "rgba8MipEstimateBytes": 524288,
+      "sha256": "6043072a59a8e1c480c724a44d2d91fa90deea15fe7817ad1ee0dcfbf0021a49"
+    },
+    {
+      "file": "assets/tex/reliquary/column-soul-bump.webp",
+      "source": "derived grayscale bump",
+      "size": [
+        256,
+        384
+      ],
+      "bytes": 17162,
+      "rgba8MipEstimateBytes": 524288,
+      "sha256": "6870057232a28c944be23dfc27ae85f17927c4f1b19a39ef06c3e12a3c7373ea"
+    },
+    {
+      "file": "assets/tex/reliquary/column-soul.webp",
+      "source": "1797070913135.jpg",
+      "size": [
+        512,
+        768
+      ],
+      "bytes": 157902,
+      "rgba8MipEstimateBytes": 2097152,
+      "sha256": "a00a70d26f72eb564d1f733cf9b358fdc9099c1185f8c89e7c658573808a54b9"
+    },
+    {
+      "file": "assets/tex/reliquary/cursed-glass.webp",
+      "source": "1797070846830.png",
+      "size": [
+        512,
+        1536
+      ],
+      "bytes": 231862,
+      "rgba8MipEstimateBytes": 4194304,
+      "sha256": "e651843ac8261c04284af08d825d2c2aad79a1d1f0f7b810cc5df3b637b84fb2"
+    },
+    {
+      "file": "assets/tex/reliquary/door-bump.webp",
+      "source": "derived grayscale bump",
+      "size": [
+        256,
+        512
+      ],
+      "bytes": 18916,
+      "rgba8MipEstimateBytes": 699051,
+      "sha256": "6db578ba250d86eb86dcee082ea8dcf9ad5630ea73601c39099a99f9ce06b9d2"
+    },
+    {
+      "file": "assets/tex/reliquary/faceless-altar.webp",
+      "source": "1797069247339.jpg",
+      "size": [
+        1024,
+        683
+      ],
+      "bytes": 221552,
+      "rgba8MipEstimateBytes": 3730091,
+      "sha256": "a304110e093e7b6ab3e3eba04f3a00e341a3494c2edebd6152933740b472cae3"
+    },
+    {
+      "file": "assets/tex/reliquary/frame-bump.webp",
+      "source": "derived grayscale bump",
+      "size": [
+        384,
+        576
+      ],
+      "bytes": 14758,
+      "rgba8MipEstimateBytes": 1179648,
+      "sha256": "c1a81dc8808dd05e513c667a35c980ec5c324a402019f3f354b3ae84be072bcc"
+    },
+    {
+      "file": "assets/tex/reliquary/gothic-arch.webp",
+      "source": "1797070811150.png",
+      "size": [
+        768,
+        1152
+      ],
+      "bytes": 143532,
+      "rgba8MipEstimateBytes": 4718592,
+      "sha256": "c407a438bd2c62d8d19c0ee29e94f92809b6557ad1d7e5ebb9cdc310fb60c940"
+    },
+    {
+      "file": "assets/tex/reliquary/hospital-door.webp",
+      "source": "1797069027351.jpg",
+      "size": [
+        512,
+        1024
+      ],
+      "bytes": 167178,
+      "rgba8MipEstimateBytes": 2796203,
+      "sha256": "914d71359220141a9b8c34d76346c2b7c96937be47994daf82a50ad6bff9662c"
+    },
+    {
+      "file": "assets/tex/reliquary/mirror-frame.webp",
+      "source": "1797069055643.png",
+      "size": [
+        512,
+        768
+      ],
+      "bytes": 64922,
+      "rgba8MipEstimateBytes": 2097152,
+      "sha256": "b48c6edf1f75884e8262e9df210c0f9ac5a840ec123b7d9674f212a9ca514827"
+    },
+    {
+      "file": "assets/tex/reliquary/ritual-book.webp",
+      "source": "1797070940063.jpg",
+      "size": [
+        1024,
+        683
+      ],
+      "bytes": 212900,
+      "rgba8MipEstimateBytes": 3730091,
+      "sha256": "2cb966cae2b7bc0c326ad0794c2d99f5efcf8333c43832916f549556c391cccb"
+    },
+    {
+      "file": "assets/tex/reliquary/ritual-seal.webp",
+      "source": "1797069158184.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "bytes": 284060,
+      "rgba8MipEstimateBytes": 5592405,
+      "sha256": "9917313df56e932a599f1b9f9a88ffad157aabb43c4b005da37bb4c1b8fe292b"
+    },
+    {
+      "file": "assets/tex/reliquary/souls-bump.webp",
+      "source": "derived grayscale bump",
+      "size": [
+        416,
+        624
+      ],
+      "bytes": 48788,
+      "rgba8MipEstimateBytes": 1384448,
+      "sha256": "e84141ccde94085d35e7812da0af038a797c9f0af4f0dbb8708d662e167fbb5d"
+    },
+    {
+      "file": "assets/tex/reliquary/tormented-souls.webp",
+      "source": "1797068994622.jpg",
+      "size": [
+        640,
+        960
+      ],
+      "bytes": 221012,
+      "rgba8MipEstimateBytes": 3276800,
+      "sha256": "49fcbf7678e1acd51e0f59e46cff110714f4da95a27c0167bde3f80086c3b857"
+    }
+  ],
+  "totalTransferBytes": 1839626,
+  "rgba8MipEstimateBytes": 37475670,
+  "estimateScope": "All new maps across multiple streamed rooms; not simultaneously resident VRAM measured on a device."
+}

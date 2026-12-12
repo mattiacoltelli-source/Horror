@@ -22,6 +22,7 @@ export function createLights(scene, camera) {
 
   const mk = (x, y, z, i) => ({ x, y, z, i, base: 1, flick: 0, kill: false, level: 1, t: Math.random() * 10 });
   let lamps = LAMPS.map((z, i) => mk(0, 2.95, z, i));
+  const bakedFields=new Set();
   const dummy = new THREE.Vector3();
   let curColor = 0xaec8ff, poolGain = 1, flashlightOn = true, torchLevel = 1, battery = 1, killT = 0, stutterT = 0, nextStutter = 25 + Math.random() * 25;
 
@@ -29,6 +30,7 @@ export function createLights(scene, camera) {
     override: null,
     torch,
     lamps,
+    registerBaked(field) { bakedFields.add(field); return field; },
     setTorch(v) { flashlightOn = v; },
     // tinta della stanza: colore di nebbia/fondo e luce ambiente (ogni stanza ha il suo colore)
     grade({ fog, hemi: h }) { if (fog != null) { scene.fog.color.setHex(fog); if (scene.background?.isColor) scene.background.setHex(fog); } if (h) { hemi.color.setHex(h[0]); hemi.groundColor.setHex(h[1]); hemi.intensity = h[2]; } },
@@ -93,6 +95,7 @@ export function createLights(scene, camera) {
         } else pool[i].intensity = 0;
       }
       for (const L of lamps) if (L.mesh) { L.mesh.userData.setGlow?.(L.level); }
+      for (const field of bakedFields) field.sync(lamps,curColor);
     },
   };
   return api;

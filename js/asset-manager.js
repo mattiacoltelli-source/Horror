@@ -54,6 +54,7 @@ export function createAssetManager({ scene, loadingManager, idle = () => new Pro
     },
     async load(id,fromPrefetch=false) { const value=api.get(id);if(!fromPrefetch)await rooms.get(id).prefetch;await value.ready;await api.settled();return value; },
     async protect(work) { locks++; epoch++; try { return await work(); } finally { locks--; epoch++; } },
+    isPreparing() { return locks>0; },
     keep(ids) { epoch++; wanted.clear(); ids.forEach(id=>{wanted.add(id);if(rooms.get(id)?.value)api.get(id);}); },
     // Only one look-ahead job at a time; it yields before constructing a room.
     // Callers choose a meaningful exploration threshold, never preload all rooms.

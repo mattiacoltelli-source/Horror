@@ -1,3 +1,4 @@
+import { createBakedLighting } from '../world/baked-lighting.js';
 // STANZA 3 — LA TORRE: calma apparente (stufa, mobili, sedia a rotelle) e la porta d'uscita. Qui si decide il finale:
 //   ti sei girato nella sala → B; altrimenti A. Il portale della cripta
 //   conserva il percorso alternativo della lama, con lo stesso epilogo.
@@ -28,6 +29,7 @@ export function createTower({ scene, mats, player, camera, audio, lights, instab
   T.group.add(room.group); const bedroom = createBedroom({ group: T.group, mats, zc: TOWER.z0 - 6.6 }); T.entry = decorTower(T.group, TOWER.z0); T.bounds = [room.bounds[0], room.bounds[1], TOWER.z0 - TOWER.l + 1.6, TOWER.z0 - 0.6];
   const zFar = TOWER.z0 - TOWER.l, loader = new GLTFLoader(), pending = [];
   const lampPos = [[0, 5.4, TOWER.z0 - 7], [0, 5.4, TOWER.z0 - 13]];
+  T.baked=createBakedLighting({root:T.group,bounds:[-TOWER.w/2,TOWER.w/2,TOWER.z0-TOWER.l,TOWER.z0],height:TOWER.h,lamps:lampPos,color:0xffd4a0,occluders:room.pillars.map(([x,z])=>[x-.45,0,z-.45,x+.45,TOWER.h,z+.45])});T.baked.install(room.group);lights.registerBaked?.(T.baked);
   const fixtures = addRoundLamps(T.group, lampPos, TOWER.h);
   const stovePos = new THREE.Vector3(-2.4, 0, TOWER.z0 - 6.5);
 
@@ -51,7 +53,7 @@ export function createTower({ scene, mats, player, camera, audio, lights, instab
   let L = null, R = null;
   pending.push(new Promise(resolve => loader.load('assets/models/door.glb', (g) => { const m = g.scene; L = m.getObjectByName('large_castle_door_left'); R = m.getObjectByName('large_castle_door_right'); L?.rotation.set(0, 0, 0); R?.rotation.set(0, 0, 0); m.rotation.y = Math.PI; door.add(m); resolve(); }, undefined, () => resolve())));
   T.ready = Promise.all(pending);
-  T.prepare = async () => { await T.ready; return flags.bladeEnding ? blade.prepare() : combat?.prepare?.(); };
+  T.prepare = async () => { await T.baked.ready; await T.ready; return flags.bladeEnding ? blade.prepare() : combat?.prepare?.(); };
   { // l'oltre-porta è buio: sagoma ad arco nera davanti al muro, dietro i battenti (si vede solo oscurità, mai il muro)
     const sh = new THREE.Shape(); sh.moveTo(-0.95, 0); sh.lineTo(0.95, 0); sh.lineTo(0.95, 1.92); sh.absarc(0, 1.92, 0.95, 0, Math.PI, false); sh.lineTo(-0.95, 0);
     const cap = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: 0x000000, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));

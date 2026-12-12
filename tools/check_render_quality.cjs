@@ -18,4 +18,9 @@ assert.ok(slow.find(x=>x.trim).time>=floor.time+3,'Prima del ripiego aspetta alt
 const medium=simulate(createAdaptiveResolution(1.15),30,10);assert.ok(medium.length&&medium.every(x=>!x.trim),'A 30 fps riduce solo i pixel, conserva gli arredi');
 const paused=createAdaptiveResolution(1.15);simulate(paused,10,.8);paused.reset();assert.deepEqual(simulate(paused,60,3),[],'La pausa non conta come un rallentamento');
 assert.equal(paused.sample(30),null,'Ignora il salto dopo una scheda sospesa');
+const recovery=createAdaptiveResolution(1.15);simulate(recovery,30,3);const reduced=recovery.stats.ratio;
+assert.ok(reduced<1.15);assert.deepEqual(simulate(recovery,60,8),[],'No immediate rebound after a reduction');
+const gains=simulate(recovery,60,90);assert.ok(gains.some(e=>e.reason==='stable-recovery'));assert.ok(gains.every(e=>e.ratio<=1.15));assert.equal(recovery.stats.ratio,1.15,'recovers only to the initial preset');
+const border=createAdaptiveResolution(1.15);simulate(border,30,3);const held=border.stats.ratio;assert.deepEqual(simulate(border,45,30),[]);assert.equal(border.stats.ratio,held,'hysteresis prevents oscillation at middling FPS');
+const small=createAdaptiveResolution(.6);simulate(small,5,12);assert.equal(small.stats.ratio,.6,'a low device DPR is never forced above its initial size');
 console.log(JSON.stringify({quality:'saved/default selection OK',severeSlowdown:slow,mildSlowdown:medium}));

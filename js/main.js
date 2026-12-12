@@ -1,3 +1,4 @@
+import { createBakedLighting } from './world/baked-lighting.js';
 import * as THREE from 'three';
 import { P, PKEY, stopWhispers, whisperLine } from './personal.js';
 import { createGazeDirector } from './gaze-director.js';
@@ -93,6 +94,7 @@ const environmentReady = new Promise(resolve => new THREE.TextureLoader().load('
 }, undefined, () => resolve()));
 
 const lights = createLights(scene, camera);
+const tunnelBake=lights.registerBaked(createBakedLighting({root:tunnelG,bounds:[-W,W,Z_END,3],height:H0+W,lamps:LAMPS.map(z=>[0,2.95,z]),color:0xaec8ff,strength:.34}));tunnelBake.install(tunnelG);tunnelG.userData.bakedLighting=tunnelBake.status;
 const dust = createDust(camera);
 const audio = createAudio();
 const controls = createControls();
@@ -298,7 +300,7 @@ async function enter() {
   try { await screen.orientation?.lock?.('portrait'); } catch (_) {}
   if (q.get('allunga') === '1') { breath = createBreath({ scene, audio, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches }); breath.refresh(); setTimeout(() => breath?.refresh(), 3000); }   // allungamento del tunnel: spento di default, solo con ?allunga=1 (provato e scartato)
   // Finish existing startup resources before taking shader/light snapshots.
-  await Promise.all([environmentReady, materialsReady(), decorReady(tunnelG), doorEvent.ready, ...initialResources]);
+  await Promise.all([environmentReady, materialsReady(), decorReady(tunnelG), doorEvent.ready, tunnelBake.ready, ...initialResources]);
   if (sideFold.enabled) await sideFold.prepare(renderer);   // texture GPU e shader del paesaggio pronti prima di lasciare il menu
   await drainFlowReady;
   await drainPresence.prepare(renderer, camera);
@@ -411,11 +413,11 @@ function frame(now) {
   requestAnimationFrame(frame);
   const elapsed = Math.max(0, (now - last) / 1000), dt = Math.min(0.05, elapsed); last = now;
   if (paused || state === 'loading') { if (state === 'loading') { updateVisibleWorldMatrices(scene); renderer.render(scene, camera); } return; }
-  if (story?.preparing?.()) return;   // sotto il nero, GPU dedicata alla preparazione; niente eventi o misure FPS falsate
+  if (story?.preparing?.()) { adaptiveResolution.reset(); return; }   // exclude shader preparation from FPS decisions
   // caduta nello spazio (dopo il portale): scena a parte, si guarda intorno ma non ci si muove
   if (space?.active) {
     if(!tower){assets.keep(['space','cellar','tower','combat','chapel']);void assets.prefetch('tower',async()=>{const roots=await tower.prepare();if(roots?.length)await prepareScene({roots});await prepareEnding();});}
-    time += dt; player.update(dt, time); space.update(dt); narrativeStep(dt); audio.setListener(camera); space.render(); space.perf(elapsed); return; }
+    time += dt; player.update(dt, time); space.update(dt); narrativeStep(dt); audio.setListener(camera); space.render(); adaptiveResolution.reset(); space.perf(assets.isPreparing()?0:elapsed); return; }
   // La regia della sala usa il tempo reale; movimento e collisioni mantengono il passo limitato.
   if (!(window.__g && window.__g.hold)) tick(dt, elapsed);
   updateVisibleWorldMatrices(scene);
@@ -423,7 +425,7 @@ function frame(now) {
   rgbShift.update(dt); rgbShift.render(scene, camera);
 
   // Le attese di caricamento/dissolvenza non misurano la fluidita' della partita.
-  if (story?.busy() || ended || (chapel?.occupied&&chapel.state!=='inside'&&chapel.state!=='ascending')) { adaptiveResolution.reset(); return; }
+  if (story?.busy() || assets.isPreparing() || ended || (chapel?.occupied&&chapel.state!=='inside'&&chapel.state!=='ascending')) { adaptiveResolution.reset(); return; }
   const adjustment = adaptiveResolution.sample(elapsed);
   // setPixelRatio ridimensiona gia' il buffer: non riallocarlo una seconda volta.
   if (adjustment?.ratio) { pr = adjustment.ratio; renderer.setPixelRatio(pr); }
@@ -437,6 +439,8 @@ if (q.has('debug')) {
     sim(sec, dt = 0.05) { for (let t = 0; t < sec; t += dt) tick(dt); },
     tp(z, yaw = 0) { player.pos.set(0.1, 1.62, z); player.yaw = yaw; player.pitch = 0; } };
   window.__g.gaze=gaze;
+  window.__g.bakedTunnel=tunnelBake;
+  window.__g.adaptive=adaptiveResolution;
   Object.defineProperty(window.__g,'chapel',{get:()=>chapel});
   window.__g.assets=assets;
   window.__g.prepareRoom=async id=>{if(id==='chapel'){await prepareEnding();return chapel;}return assets.load(id);};
