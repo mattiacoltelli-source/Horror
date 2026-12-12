@@ -11,6 +11,7 @@ import { createChapelStatue } from './chapel-statue.js';
 import { createSculptedRelief } from './sculpted-relief.js';
 import { createRitualLectern } from './ritual-lectern.js';
 import { createColumnSouls } from './column-souls.js';
+import { CHAPEL_SIDE_WINDOWS,chapelGlassCourseCut } from './chapel-window-layout.js';
 import { createCursedWindow } from './cursed-window.js';
 import { artifactTexture } from './artifact-textures.js';
 import { sculpturalBacking, reliefGeometry, installRitualIncisions } from './architectural-art.js';
@@ -108,7 +109,10 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   // A normal hospital doorway in a monumental entrance wall is the scale anchor.
   box('stone',-11.78,20,-799.4,22.44,40,1.2,.52);box('stone',11.78,20,-799.4,22.44,40,1.2,.52);
   box('stone',0,21.1,-799.4,1.12,37.8,1.2,.52);
-  for(const x of[-21.9,21.9])for(const y of[1.1,10.5,26.5,39.8])box('stone',x,y,-836,.34,y===1.1?1.8:.38,72,.73);
+  for(const side of[-1,1])for(const y of[1.1,10.5,26.5,39.8]){
+    const cuts=CHAPEL_SIDE_WINDOWS.filter(w=>w.side===side).map(w=>chapelGlassCourseCut(w,y)).filter(Boolean).sort((a,b)=>a[0]-b[0]);
+    let from=-872;for(const[lo,hi]of[...cuts,[-800,-800]]){if(lo>from)box('stone',side*21.9,y,(from+lo)/2,.34,y===1.1?1.8:.38,lo-from,.73);from=hi;}
+  }
   for(const x of[-12.5,12.5])for(const z of[-810,-823,-836,-849,-864]){
     const radius=1.12;columns.push([x,z,radius+ .38]);
     box('stone',x,.55,z,3.15,1.1,3.15,.85,true);box('stone',x,1.28,z,2.7,.35,2.7,.77,true);
@@ -269,12 +273,13 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   ];
   const lectern=createRitualLectern({parent:group,stoneMap:agedStone});
   const souls=createColumnSouls({parent:group,stoneMap:agedStone,low:lowQuality});
-  const stainedWindow=createCursedWindow({parent:group});
+  const stainedWindows=CHAPEL_SIDE_WINDOWS.map(spec=>createCursedWindow({parent:group,spec,stoneMaterial:materials.stone}));
+  const stainedWindow=stainedWindows[0];
   const skyQuaternion=skyGroup.quaternion.clone().multiply(sky.quaternion).invert();
   const skyRotation=new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(skyQuaternion));
   const water=createChapelWater({parent:group,texture:panorama.target.texture,skyRotation,bounce:candles.bounce,blackHole:sun.reflection,low:lowQuality,reduced});
   let detailTrimmed=lowQuality;
-  jobs.push(roses.ready,statue.ready,sun.ready,lectern.ready,souls.ready,stainedWindow.ready,...reliefs.map(r=>r.ready));
+  jobs.push(roses.ready,statue.ready,sun.ready,lectern.ready,souls.ready,...stainedWindows.map(w=>w.ready),...reliefs.map(r=>r.ready));
   const ready=Promise.all(jobs).then(()=>{
     if(surfaceStatus.errors.includes('stone'))materials.stone.map=materials.spire.map=materials.plinth.map=materials.plinth.emissiveMap=mats.stone.map;
     if(surfaceStatus.errors.includes('floor'))materials.floor.map=mats.floorB.map;
@@ -284,12 +289,12 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
     for(const material of [materials.stone,materials.floor,materials.plinth,materials.metal,materials.cloth,artifactStone,candles.wax.material,...lectern.materials,...souls.materials,...artMaterials.values()])candles.bounce.install(material);
     for(const relief of reliefs)relief.group.traverse(o=>{if(o.isMesh)candles.bounce.install(o.material);});
   });
-  const result={group,ready,artStatus,surfaceStatus,columns,bounds:[-21.6,21.6,-871.6,-801],altar:CHAPEL.altar,prepared:false,monument:{statue,roses,candles,water,reliefs,sun,lectern,souls,stainedWindow},
+  const result={group,ready,artStatus,surfaceStatus,columns,bounds:[-21.6,21.6,-871.6,-801],altar:CHAPEL.altar,prepared:false,monument:{statue,roses,candles,water,reliefs,sun,lectern,souls,stainedWindow,stainedWindows},
     resetArt(){water.reset();sun.reset();candles.setLevel(1);},
     update(dt,time,camera){
       if(!group.visible)return;skyGroup.position.copy(camera.position);
       if(globalThis.__lowQ&&!detailTrimmed){candles.trim();water.trim();sun.trim();detailTrimmed=true;}
-      lensing.update(camera);sun.update(dt,camera);candles.setLevel(sun.state.level);stainedWindow.update(time);
+      lensing.update(camera);sun.update(dt,camera);candles.setLevel(sun.state.level);stainedWindows.forEach(w=>w.update(time));
       water.update(dt);
     },
     move:null,

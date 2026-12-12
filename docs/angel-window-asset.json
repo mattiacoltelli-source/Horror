@@ -1,0 +1,28 @@
+{
+  "source": "horror-new-window.png",
+  "sourceSHA256": "b60c52817b00c7ffa527330b546044e1216ca9df92cb7efee10f09da75094a0e",
+  "crop": [
+    89,
+    35,
+    667,
+    1309
+  ],
+  "size": [
+    465,
+    1024
+  ],
+  "file": "assets/tex/reliquary/angel-glass.webp",
+  "bytes": 209800,
+  "rgba8MipEstimateBytes": 2539520,
+  "sha256": "38865394679e3616b7556894a0826fb9929cdaa1f1e30118fcfc088bbce0092d",
+  "profileVertices": {
+    "cursed": 21,
+    "angel": 22
+  },
+  "cornersAlpha": [
+    0,
+    0,
+    0,
+    0
+  ]
+}
