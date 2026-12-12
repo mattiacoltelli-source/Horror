@@ -26,7 +26,7 @@ export function createWard({ scene, mats, player, camera, audio, lights, instab,
   Object.defineProperty(R,'chapel',{get:getChapel});
   const { z0, w, l, h } = WARD, zFar = z0 - l, hw = w / 2;
   const elevator = { side: 1, z: z0 - 16.75, w: 2.15, h: 2.25 };
-  const serviceDoors=[{side:-1,z:z0-7.5,w:1.04,h:2.05},{side:1,z:z0-13,w:1.04,h:2.05}];
+  const serviceDoors=[{side:-1,z:z0-7.5,w:1.04,h:2.05}];
   let atlas = null;
   const lampPos = [[0, h - 0.12, z0 - 10]];
   R.baked=createBakedLighting({root:R.group,bounds:[-hw,hw,zFar,z0],height:h,lamps:lampPos,color:0xcfeadc,strength:.32});lights.registerBaked?.(R.baked);   // una sola lampada, a meta' corridoio
@@ -95,13 +95,12 @@ export function createWard({ scene, mats, player, camera, audio, lights, instab,
     { const t = new THREE.TextureLoader().load('assets/tex/ward_ceiling.jpg'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(w / 3, l / 0.75); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), new THREE.MeshStandardMaterial({ map: t, roughness: 0.85, metalness: 0, color: new THREE.Color(0.38, 0.39, 0.38) })); m.rotation.x = Math.PI / 2; m.position.set(0, h - 0.02, z0 - l / 2); m.name='soffitto-reparto'; R.group.add(m); }
     const A = { atlas: true };
-    // due porte sulle pareti: un'apertura nera sul muro e la porta (una chiusa, una socchiusa)
+    // Porta di servizio chiusa; la vecchia porta socchiusa a destra e il suo vano sono rimossi.
     const hole = (x,z,ry,depth=0)=>{const geo=depth?new THREE.BoxGeometry(1.04,2.05,depth).translate(0,0,-depth/2):new THREE.PlaneGeometry(1.0,2.05),m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x000000,fog:false,side:depth?THREE.BackSide:THREE.FrontSide}));m.name=depth?'vano-servizio-in-ombra':'fondo-porta-servizio';m.position.set(x,1.02,z);m.rotation.y=ry;R.group.add(m);};
     // The closed service door must sit in front of the tiled wall's inner
     // face (-1.75 m), rather than being completely buried behind that module.
-    hole(-hw + 0.12, z0 - 7.5, Math.PI / 2); hole(hw - 0.12, z0 - 13, -Math.PI / 2,1.25);
+    hole(-hw + 0.12, z0 - 7.5, Math.PI / 2);
     await place('door_1', -hw + 0.13, 0, z0 - 7.0, Math.PI / 2, { dark: 0.6 });
-    const open = await place('door_1', hw - 0.13, 0, z0 - 13.5, -Math.PI / 2 + 1.1, { dark: 0.6 });
     for(const door of serviceDoors){const surround=createRustedDoorFrame({width:door.w,height:door.h,depth:.14,lip:.012,material:mats.rust});surround.position.set(door.side*(hw-.245),0,door.z);surround.rotation.y=-door.side*Math.PI/2;surround.name='stipite-servizio-incassato';R.group.add(surround);}
     // (nessun cartello EXIT: restava visibile e luminoso anche dall'obitorio)
     { const lp = await get('../wlamp'); if (lp) for (const [x, , z] of lampPos) { const o = lp.clone(true), b = new THREE.Box3().setFromObject(o), g = new THREE.Group(); const sc = 0.5 / Math.max(b.max.x - b.min.x, b.max.y - b.min.y); o.scale.setScalar(sc); o.rotation.x = Math.PI / 2; o.updateMatrixWorld(true); b.setFromObject(o); const c = b.getCenter(new THREE.Vector3()); o.position.set(-c.x, -b.max.y, -c.z); g.add(o); g.position.set(x, h - 0.02, z); R.group.add(g); } }

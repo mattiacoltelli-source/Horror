@@ -18,20 +18,20 @@ export const ROOM_LINES = {
 // The same clues on physical walls in every version. Names and the existing
 // Ukrainian passages remain personal; the core story never changes by profile.
 const name = P?.name.toUpperCase();
-const addressWall = text => name ? text + ',\n' + name : text;
+// Restore only the original blood messages; papers/dialogue retain the revised story.
 export const WALL_TEXT = {
   t1: name ? name + ',\nMORIRAI QUI' : 'MORIRAI\nQUI',
-  t3: addressWall('L’ODORE\nÈ LO STESSO'),
+  t3: name ? 'NON È LA TUA\nFACCIA, ' + name : 'NON È LA TUA\nFACCIA',
   c2: name ? name + ',\nGIRATI' : 'DIETRO\nDI TE',
-  h: addressWall('LEI NON È\nTRA LORO'),
-  o: addressWall('QUALCUNO\nRESPIRA ANCORA'),
-  m: addressWall('CHIUSO\nDA DENTRO'),
-  w4: addressWall('NON ERA\nUN GUASTO'),
+  h: name ? 'TI STAVANO\nASPETTANDO,\n' + name : 'TI STAVANO\nASPETTANDO',
+  o: name ? name + ',\nQUI TI HANNO ' + (P.f === false ? 'LEGATO' : 'LEGATA') : 'QUI TI HANNO\nLEGATO',
+  m: name ? "NON C'È VIA\nD'USCITA, " + name : "NON C'È\nUSCITA",
+  w4: name ? 'NON SEI ' + (P.f === false ? 'SOLO' : 'SOLA') + ',\n' + name : 'NON SEI\nSOLO',
 };
 if(PKEY==='yana'){
   WALL_TEXT.c2='ОБЕРНИСЬ,\nЯНО';
-  WALL_TEXT.h='ЇЇ НЕМАЄ\nСЕРЕД НИХ,\nЯНО';
-  WALL_TEXT.m='ЗАЧИНЕНО\nЗСЕРЕДИНИ,\nЯНО';
+  WALL_TEXT.h='ТЕБЕ\nЧЕКАЛИ,\nЯНО';
+  WALL_TEXT.m='НЕМАЄ\nВИХОДУ, ЯНО';
 }
 
 // Reading stays on the existing game clock and never freezes exploration.
