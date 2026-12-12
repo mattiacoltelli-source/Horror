@@ -23,7 +23,7 @@ fs.mkdirSync(out, { recursive: true });
   assert.equal(intro.opacity, 1); assert.ok(intro.text.startsWith('registro notturno')); assert.equal(intro.breathExperiment, null, 'rejected experiment remains disabled');
   const cosmic = await page.evaluate(() => {
     const g = __g, e = document.getElementById('subtitle'); g.say.reset(); g.player.pos.set(2.2, 1.62, -4.5); g.player.yaw = -Math.PI / 2; g.sim(.05);
-    const explore = g.sideFold.state; g.say('nota dopo il cielo', 7000, 'note'); g.sim(9.2);
+    const explore = g.sideFold.state; g.say('nota dopo il cielo', 7000, 'note'); g.sim(12.4);
     const flicker = { state: g.sideFold.state, opacity: Number(e.style.opacity) };
     g.sim(4.6); return { explore, flicker, returned: { state: g.sideFold.state, text: e.textContent, opacity: Number(e.style.opacity), remaining: g.say.noteUntil - performance.now() } };
   });

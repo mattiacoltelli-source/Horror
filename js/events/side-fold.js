@@ -197,7 +197,8 @@ export function createSideFold({ scene, tunnel, mats, player, camera, audio, lig
   // Paesaggio nella scena principale: terreno e massi statici, stelle a 360 gradi e galassia separata.
   // Sei draw call, nessun secondo render. Sfarfallio, blackout e ritorno restano quelli esistenti.
   RP.visible = true; for (const o of slabs) o.visible = false; GL.visible = false; winQuad.visible = false; SKY.visible = false; spill.visible = spillSp.visible = false; for (const o of fallback) o.visible = false; frame2.visible = false; frameL.visible = false;
-  const PX0 = XD + 0.4, PXMAX = XD + 7.0, PZH = 0.5, FRONT = XD + 0.62;   // collisioni e soglie dell'evento invariate
+  // Reach the existing boulders, within the floor restored after the blackout.
+  const PX0 = XD + 0.4, PXMAX = PEND - 0.7, PZH = 0.5, FRONT = XD + 0.62;
   const landscape = createCosmicLandscape({ x: XD, z: ZR, xStart: SV, uvScale: [fu, fv] });
   const PL = landscape.group; G.add(PL);
   const gTex = landscape.groundTexture, TS = 2.2;
@@ -215,7 +216,8 @@ export function createSideFold({ scene, tunnel, mats, player, camera, audio, lig
   const collapseLook=gaze?.probe({target:new THREE.Vector3(XD+12,4,ZR),maxDistance:30,radius:1,occluders:[nearWalls,farWalls,tunnel]});
   const collapseGate=F.gazeGate=collapseLook?gaze.gate({probe:collapseLook,maxWait:1.8}):null;
   F.prepare = async renderer => {await Promise.all(archPreparations);return landscape.prepare(renderer,scene,camera);};
-  // movimento: dal tunnel si passa dal varco (fascia stretta) e poi si cammina in una piccola area; il limite non si raggiunge mai (il collasso parte prima)
+  // The same end limit before/after the blackout prevents a position snap at
+  // the boulders. Keep the existing narrow, unobstructed walking strip.
   const cmP = (x, z) => { const st = F.state; const back = st === 'dark' || st === 'exit' || st === 'done', xm = back ? PEND - 0.7 : PXMAX; const lim = W - RADIUS;
     // Appena il corpo rientra nel tunnel decide il controller normale: nessuna
     // fascia minima che rimandi indietro i passi piccoli (60/120 Hz).
@@ -239,8 +241,9 @@ export function createSideFold({ scene, tunnel, mats, player, camera, audio, lig
       if (P.x < XD - 0.05) { F.state = 'idle'; F.departurePending=false; collapseGate?.reset(); return; }
       if (P.x > XD + 3.2 || F.t > 9) F.departurePending=true;
       if(F.departurePending)collapseGate?.update(dt,true);
-      // The short voice fits before the collapse; the player remains free to leave.
-      if(F.departurePending&&(!collapseGate||(F.t>6.3&&collapseGate.state==='fired'))) { F.state = 'flicker'; F.t = 0; audio.swell?.(2.2, 0.4); instab?.push?.(0.6, 6); } return; }
+      // Allow the longer walk and a short pause at the rocks before the same
+      // collapse. The short voice still fits; the player remains free to leave.
+      if(F.departurePending&&F.t>10.5&&(!collapseGate||collapseGate.state==='fired')) { F.state = 'flicker'; F.t = 0; audio.swell?.(2.2, 0.4); instab?.push?.(0.6, 6); } return; }
     if (st === 'flicker') {   // il cielo sfarfalla come una lampadina difettosa, sempre piu' spezzato
       flickerT -= dt; if (flickerT <= 0) { flickerT = 0.04 + Math.random() * 0.11; const env = Math.min(1, F.t / 2.2); lv = Math.random() < 0.3 + 0.5 * env ? 0.02 + Math.random() * 0.2 : 0.55 + 0.45 * (1 - env); }
       sky(lv); if (F.t > 2.2) { F.state = 'dark'; F.t = 0; F.tp = false; sky(0); surface(0); ov().style.transition = 'opacity .1s'; ov().style.opacity = '1'; audio.lightOff?.(); audio.scare?.(); } return; }
