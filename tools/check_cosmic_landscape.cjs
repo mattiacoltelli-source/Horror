@@ -1,6 +1,6 @@
 // node --experimental-vm-modules tools/check_cosmic_landscape.cjs
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
-const {pathToFileURL}=require('node:url'),crypto=require('node:crypto');
+const {pathToFileURL}=require('node:url');
 const cp=require('node:child_process');
 const root=path.resolve(__dirname,'..');
 (async()=>{
@@ -82,9 +82,9 @@ const root=path.resolve(__dirname,'..');
     assert.equal(n.count,g.attributes.position.count);
     for(let i=0;i<n.count;i++)assert.ok(Math.abs(Math.hypot(n.getX(i),n.getY(i),n.getZ(i))-1)<1e-5,'valid geometric normals');
   }
-  for(let x=1.8;x<=8.4;x+=.1)for(const offset of [-.82,-.5,0,.5,.82])assert.ok(Math.abs(landscape.height(x,-4.5+offset)+.02)<1e-8,'player footprint stays flat');
+  for(let x=1.8;x<=15.52;x+=.1)for(const offset of [-.82,-.5,0,.5,.82])assert.ok(Math.abs(landscape.height(x,-4.5+offset)+.02)<1e-8,'player footprint stays flat');
   const terrainPositions=landscape.group.getObjectByName('cosmo-terreno').geometry.attributes.position;let guardVertices=0;
-  for(let i=0;i<terrainPositions.count;i++)if(terrainPositions.getX(i)<10.4&&Math.abs(terrainPositions.getZ(i)+4.5)<=.840001){
+  for(let i=0;i<terrainPositions.count;i++)if(terrainPositions.getX(i)<16.4&&Math.abs(terrainPositions.getZ(i)+4.5)<=.840001){
     assert.ok(Math.abs(terrainPositions.getY(i)+.02)<1e-6,'rendered walking strip is flat too');
     if(Math.abs(Math.abs(terrainPositions.getZ(i)+4.5)-.84)<1e-6)guardVertices++;
   }
@@ -92,11 +92,11 @@ const root=path.resolve(__dirname,'..');
   const banks=[];for(let x=3;x<9;x+=.25)banks.push(landscape.height(x,-3),landscape.height(x,-6));
   assert.ok(Math.max(...banks)-Math.min(...banks)>.03,'small real relief along the banks');
   const rocks=landscape.group.getObjectByName('cosmo-massi').geometry.attributes.position;
-  for(let i=0;i<rocks.count;i++)if(rocks.getX(i)<=8.72)assert.ok(Math.abs(rocks.getZ(i)+4.5)>.82,'keep rocks beyond the full reachable player footprint');
+  for(let i=0;i<rocks.count;i++)if(rocks.getX(i)<=15.52)assert.ok(Math.abs(rocks.getZ(i)+4.5)>.82,'keep rocks beyond the full reachable player footprint');
   const lava=landscape.group.getObjectByName('cosmo-lava-incandescente'),lavaPositions=lava.geometry.attributes.position;
   assert.ok(lava.material.isMeshBasicMaterial&&lava.material.alphaTest>0&&!lava.material.depthWrite);
   assert.ok(lavaPositions.count>0,'real terrain geometry carries the lava overlay');
-  for(let i=0;i<lavaPositions.count;i++)if(lavaPositions.getX(i)<10.4)assert.ok(Math.abs(lavaPositions.getZ(i)+4.5)>.84,'lava stays outside the playable strip');
+  for(let i=0;i<lavaPositions.count;i++)if(lavaPositions.getX(i)<15.52)assert.ok(Math.abs(lavaPositions.getZ(i)+4.5)>.84,'lava stays outside the playable strip');
   const ground=landscape.group.getObjectByName('cosmo-terreno');ground.updateMatrixWorld(true);
   const detailModule=await moduleAt(path.join(root,'js/world/cosmic-details.js'));
   const deadwood=detailModule.namespace.createCosmicDeadwood({terrainGeometry:ground.geometry,x:1.4,z:-4.5});deadwood.computeBoundingBox();
@@ -167,24 +167,21 @@ const root=path.resolve(__dirname,'..');
   const renderer={initTexture(){uploads++;},async compileAsync(group,c,s){assert.equal(group,landscape.group);assert.equal(c,camera);assert.equal(s,scene);compiles++;}};
   await Promise.all([landscape.prepare(renderer,scene,camera),landscape.prepare(renderer,scene,camera)]);
   assert.equal(uploads,4);assert.equal(compiles,1);assert.equal(landscape.status.prepared,true);
-  // Guard legacy movement/reset outside the explicit gaze/voice timing hooks;
-  // exploration look is controlled only by the player.
-  const side=require('./direction_baseline.cjs').side(fs.readFileSync(path.join(root,'js/events/side-fold.js'),'utf8')).replace('sky(0); surface(0);','sky(0);').replace('sky(0.85); surface(.85);','sky(0.85);');
-  const digest=s=>crypto.createHash('sha256').update(s).digest('hex');
-  // The only allowed change in this block is removal of the old observation
-  // caption. Its complete movement, lighting, timing and state machine remain
-  // covered by the normalized byte hash.
-  const movement=side.slice(side.indexOf('  // movimento: dal tunnel'),side.indexOf('  F.applyCamera')).replace(" say?.('Un altro mondo.', 2600);",'');
-  assert.equal(digest(movement),'b79eb19e02d8e87acbcfae28ce97fb69b70d5927bb190d589427035c3f9f2f34');
-  assert.equal(digest(side.slice(side.indexOf('  F.reset ='),side.indexOf('  // animazioni leggere'))),'8c354af9c943e4dfdca5a8079db57db18f7a4aee1211ecdf28a3121144729815');
+  // The approved walk extension changes only the endpoint, its matching flat
+  // terrain and the minimum exploration grace. Compare every other event byte
+  // against the current production baseline rather than obsolete scope hashes.
+  const side=fs.readFileSync(path.join(root,'js/events/side-fold.js'),'utf8');
+  const normalizedSide=side
+    .replace("  // Reach the existing boulders, within the floor restored after the blackout.\n",'')
+    .replace("PXMAX = PEND - 0.7, PZH = 0.5, FRONT = XD + 0.62;", "PXMAX = XD + 7.0, PZH = 0.5, FRONT = XD + 0.62;   // collisioni e soglie dell'evento invariate")
+    .replace("  // The same end limit before/after the blackout prevents a position snap at\n  // the boulders. Keep the existing narrow, unobstructed walking strip.", "  // movimento: dal tunnel si passa dal varco (fascia stretta) e poi si cammina in una piccola area; il limite non si raggiunge mai (il collasso parte prima)")
+    .replace("      // Allow the longer walk and a short pause at the rocks before the same\n      // collapse. The short voice still fits; the player remains free to leave.","      // The short voice fits before the collapse; the player remains free to leave.")
+    .replace("F.departurePending&&F.t>10.5&&(!collapseGate||collapseGate.state==='fired')","F.departurePending&&(!collapseGate||(F.t>6.3&&collapseGate.state==='fired'))");
+  assert.equal(normalizedSide,cp.execFileSync('git',['show','ca5d95e:js/events/side-fold.js'],{cwd:root,encoding:'utf8'}),'only approved walking endpoint and exploration grace change');
   const baseline='3286f8ab369e0919f2f3a4acad1474a218ea615e';
   const old=cp.execFileSync('git',['show',baseline+':js/world/cosmic-details.js'],{cwd:root,encoding:'utf8'});
   const current=fs.readFileSync(path.join(root,'js/world/cosmic-details.js'),'utf8');
   assert.equal(current.slice(0,current.indexOf('export function createCosmicSkyAccent')),old.slice(0,old.indexOf('export function createCosmicSkyAccent')),'deadwood and ground details are unchanged');
-  // Later approved images: tunnel/morgue artwork, Agnese and the separate chapel.
-  // The planet's assets, controls, renderer and lava stay on their original guard.
-  const normalizedSide=side.replace("  const surface = (v) => landscape.setSurfaceBrightness(v);\n  surface(.85); // Lava and campfire keep the former mean, independent of sky pulses.\n",'');
-  assert.equal(normalizedSide,cp.execFileSync('git',['show','651c6bb:js/events/side-fold.js'],{cwd:root,encoding:'utf8'}),'only independent surface brightness hooks change in the event');
-  assert.equal(cp.execFileSync('git',['diff','3a11b3e','--','assets/','js/player/','js/render/','js/world/cosmic-lava.js',':!assets/models/agnese/suor-agnese.glb',':!assets/tex/chapel/'],{cwd:root,encoding:'utf8'}),'','planet assets, controls, renderer and lava remain unchanged');
-  console.log(JSON.stringify({result:'PASS',triangles,draws,boulders:models.length,assets:requested,embeddedImages,sky:'one shared portal panorama plus existing fine stars and 2.5D planets/clouds',walkingLane:'flat and clear',rocks:'closed volumes, embedded bases, face-projected texture',lava:'fitted to terrain, outside walking strip, follows blackout',panorama:'2048x1024, shared texture object, fixed world orientation',preparation:'four uploads, one compilation',stateMachine:'unchanged'}));
+  assert.equal(cp.execFileSync('git',['diff','ca5d95e','--','assets/','js/player/','js/render/','js/world/cosmic-lava.js'],{cwd:root,encoding:'utf8'}),'','assets, controls, renderer and lava remain unchanged');
+  console.log(JSON.stringify({result:'PASS',triangles,draws,boulders:models.length,assets:requested,embeddedImages,sky:'one shared portal panorama plus existing fine stars and 2.5D planets/clouds',walkingLane:'flat and clear',rocks:'closed volumes, embedded bases, face-projected texture',lava:'fitted to terrain, outside walking strip, follows blackout',panorama:'2048x1024, shared texture object, fixed world orientation',preparation:'four uploads, one compilation',stateMachine:'original blackout/return with 10.5s exploration grace'}));
 })().catch(e=>{console.error(e);process.exitCode=1;});
