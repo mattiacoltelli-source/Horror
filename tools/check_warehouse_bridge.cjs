@@ -53,7 +53,10 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
  for(let i=0;i<stars.geometry.attributes.position.count;i++)assert.ok(stars.geometry.attributes.position.getY(i)<-2,'starfield stays below the real floor');
  await b.group.userData.ready;const entity=b.group.userData.presence,vertexVersion=entity.mesh.geometry.attributes.position.version,entityMaterialVersion=entity.mesh.material.version;
  b.update(.1,true);assert.ok(entity.status.loaded&&entity.mesh.visible);assert.ok(entity.age>0,'reveal advances without looking down');assert.equal(entity.mesh.parent,universe);assert.ok(entity.uniforms.uFaceShadow.value>0&&entity.uniforms.uFaceShadow.value<=.1);entity.mesh.updateMatrix();const anchoredPose=entity.mesh.matrix.toArray();
- let detailDraws=0;b.group.traverse(o=>{if(o.isMesh||o.isPoints)detailDraws++;});assert.equal(detailDraws,4,'rim/cracks, stars, instanced fragments and presence use four draws');
+ const {sharedSpaceSky}=await use('js/world/shared-space-sky.js'),sky=b.group.getObjectByName('abisso-cielo-condiviso');
+ assert.equal(sky.material.uniforms.uTex.value,sharedSpaceSky().target.texture,'bridge reuses the actual tunnel/chapel panorama');
+ assert.equal(sky.material.depthTest,true);assert.equal(sky.material.depthWrite,false);assert.equal(sky.material.fog,false);assert.equal(sky.geometry.parameters.radius,28,'dome fits the existing camera range');
+ let detailDraws=0;b.group.traverse(o=>{if(o.isMesh||o.isPoints)detailDraws++;});assert.equal(detailDraws,5,'shared panorama adds only one sky draw');
  const playerBefore=p.pos.clone();p.pitch=-.8;b.update(3,true);assert.equal(entity.uniforms.uPresenceLife.value,0,'initially only an ambiguous cloud');p.pitch=0;b.update(9,true);
  assert.ok(entity.uniforms.uPresenceLife.value>.8,'universe time advances the quiet reveal independently of gaze');assert.equal(p.pos.distanceTo(playerBefore),0);assert.equal(p.pitch,0);assert.equal(entity.mesh.geometry.attributes.position.version,vertexVersion);assert.equal(entity.mesh.material.version,entityMaterialVersion);assert.ok(entity.mesh.position.y<-17,'the immense silhouette stays far below the player');entity.mesh.updateMatrix();assert.deepEqual(entity.mesh.matrix.toArray(),anchoredPose,'local pose stays fixed while the universe moves');
  const voidRay=new THREE.Raycaster(new THREE.Vector3(-.7,1.62,-412),new THREE.Vector3(-.55,-.835,0).normalize());b.group.updateMatrixWorld(true);
@@ -70,7 +73,7 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
  let area=0;for(let i=0;i<position.count;i+=3){area+=Math.abs((position.getX(i+1)-position.getX(i))*(position.getZ(i+2)-position.getZ(i))-(position.getZ(i+1)-position.getZ(i))*(position.getX(i+2)-position.getX(i)))/2;}
  assert.ok(Math.abs(area-12*36)<1e-5,'partition neither duplicates nor loses floor area');
  for(const a of [position,uv,color])for(const v of a.array)assert.ok(Number.isFinite(v));
- assert.ok(position.count/3<300&&b.stats.pitTriangles<800,'all rim, cracks, fragments and presence stay below 800 triangles');
+ assert.ok(position.count/3<300&&b.stats.pitTriangles<1000,'including the panorama, the pit stays below 1000 triangles');
   const pitUV=b.group.children[0].geometry.attributes.uv;for(let i=0;i<pitUV.count;i+=3){const area=(pitUV.getX(i+1)-pitUV.getX(i))*(pitUV.getY(i+2)-pitUV.getY(i))-(pitUV.getY(i+1)-pitUV.getY(i))*(pitUV.getX(i+2)-pitUV.getX(i));assert.ok(Math.abs(area)>1e-8,'pit/bridge edge faces retain real texture area');}
  const late=prop(-4,-411);b.update(.01,true);assert.equal(late.position.y,-8,'late assets are anchored before their first visible frame');
  const contacts=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial());contacts.rotation.x=-Math.PI/2;contacts.position.set(3,.002,-412);group.add(contacts);b.update(.01,true);

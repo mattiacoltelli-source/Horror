@@ -1,0 +1,75 @@
+{
+  "baselineCommit": "ee76138642390cabf9254177da11b5e239bf2fb9",
+  "bridge": {
+    "result": "PASS",
+    "sharedSky": {
+      "samePanorama": true,
+      "visible": true,
+      "brightness": 0.85,
+      "depthTest": true,
+      "depthWrite": false,
+      "dimensions": [
+        2048,
+        1024
+      ]
+    },
+    "occlusion": {
+      "changedWallPixels": 0
+    },
+    "stats": {
+      "surfaces": 4,
+      "props": 7,
+      "vertices": 462,
+      "pitTriangles": 810,
+      "stars": 700
+    },
+    "noFirstUseUploads": true,
+    "noFirstUsePrograms": true,
+    "errors": [],
+    "badResponses": []
+  },
+  "story": {
+    "result": "PASS",
+    "checkpointRooms": [
+      "cellar",
+      "ward",
+      "morgue",
+      "warehouse",
+      "tower"
+    ],
+    "menu": [
+      "",
+      "hall",
+      "cellar",
+      "ward",
+      "morgue",
+      "warehouse",
+      "tower",
+      "chapel"
+    ],
+    "notesRestored": [
+      1
+    ],
+    "alternateEnding": true,
+    "errors": [],
+    "badResponses": []
+  },
+  "visual": {
+    "frames": 20,
+    "viewport": [
+      360,
+      804
+    ],
+    "profiles": [
+      "base",
+      "yana"
+    ],
+    "errors": [],
+    "presentationFixtures": 6
+  },
+  "limitations": [
+    "Desktop Chromium SwiftShader; no physical Android FPS measurement.",
+    "Held inspection poses; register/paper visual captures are text presentation fixtures, distinct from delivery tests.",
+    "Final wall sizing and tower text fill were reviewed in the final captures after the controller checks."
+  ]
+}

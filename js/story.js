@@ -1,6 +1,6 @@
 // Regia del gioco: stanze, scelte (flags) e passaggi tra una stanza e l'altra (dissolvenza nel buio).
 import { onRoom as personalRoom, stopWhispers } from './personal.js';
-import { ROOM_LINES } from './narrative-copy.js';
+import { ROOM_LINES,noteReadingMs } from './narrative-copy.js';
 export function createStory({ scene, camera, controls, player, audio, hall, getCellar, getTower, getWh, getMorgue, getWard, say, lights, instab, prepare, onRoom }) {
   let busy = false, preparing = false, current = 'tunnel';
   const fade = document.getElementById('fade');
@@ -13,7 +13,8 @@ export function createStory({ scene, camera, controls, player, audio, hall, getC
   // their original timing, coordinates, checkpoints and preparation.
   const tell = (name) => {
     const lines = ROOM_LINES[name]; if (!lines) return;
-    schedule(3, () => say?.(lines.join('\n'), 7000, 'note'));
+    const text=lines.join('\n');
+    schedule(3, () => say?.(text, noteReadingMs(text), 'note'));
   };
   const S = {
     tell, schedule, silence: resetNarration,

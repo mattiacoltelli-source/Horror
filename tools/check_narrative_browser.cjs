@@ -69,7 +69,7 @@ fs.mkdirSync(out, { recursive: true });
     for (const room of rooms) { assert.equal(saved[room].room, room); assert.equal(saved[room].turned, true); assert.equal(saved[room].door, 'breath'); assert.equal(saved[room].weapon, room === 'tower' || room === 'cellar' ? 'axe' : null); assert.equal(saved[room].noGun, false); assert.deepEqual(saved[room].notes, room === 'tower' ? [1] : []); }
     await page.goto(base + '?debug=1&per=mati', { waitUntil: 'networkidle', timeout: 90000 });
     const menu = await page.locator('#cmenu button').evaluateAll(nodes => nodes.map(n => n.dataset.room));
-    assert.deepEqual(menu, ['', 'hall', ...rooms]);
+    assert.deepEqual(menu, ['', 'hall', ...rooms,'chapel']);
     await page.locator('#ckpt').click(); await page.locator('#cmenu button[data-room="tower"]').click();
     await page.evaluate(() => __g.hold = true); await page.locator('#enter').click({ timeout: 90000 }); await ready('tower');
     const restored = await page.evaluate(() => ({ current: __g.story.current(), flags: { ...__g.flags }, notes: [...__g.notes.found] }));
@@ -92,7 +92,7 @@ fs.mkdirSync(out, { recursive: true });
     assert.equal(await page.locator('#fire').textContent(), 'ONDA'); await page.locator('#fire').dispatchEvent('pointerdown');
     await page.evaluate(() => __g.sim(10, 1 / 60));
     assert.equal(await page.evaluate(() => __g.dawn.active), true, 'existing plasma ending still reaches its epilogue');
-    await page.evaluate(() => __g.sim(30, 1 / 60));
+    await page.evaluate(()=>{const g=__g;g.sim(2,1/60);g.player.pos.set(0,1.62,-839);g.player.update(0,0);g.sim(.05,1/60);g.chapel.act();g.sim(18,1/60);});
     await page.waitForFunction(() => !document.getElementById('end').classList.contains('hidden'), null, { timeout: 10000 });
     const alternate = await page.evaluate(() => ({ ended: __g.dawn.ended, text: document.getElementById('endtext').textContent, label: document.getElementById('endsub').textContent }));
     assert.equal(alternate.ended, true); assert.ok(alternate.text.includes('Agnese è scomparsa nella luce.')); assert.equal(alternate.label, '');

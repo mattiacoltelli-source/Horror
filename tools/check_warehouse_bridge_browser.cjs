@@ -26,8 +26,11 @@ const base=process.env.BRIDGE_BASE_URL||'http://127.0.0.1:8205/',out=process.env
   const preparedPresence=await page.evaluate(()=>{const e=__g.wh.bridge.group.userData.presence;return{loaded:e.status.loaded,error:e.status.error,visible:e.mesh.visible,age:e.age};});assert.ok(preparedPresence.loaded&&!preparedPresence.error&&!preparedPresence.visible&&preparedPresence.age===0,'presence is prepared and hidden below the closed floor');
   const imageRequests=()=>requests.filter(u=>/\.(webp|jpg|png)(?:\?|$)/.test(u)).length,loadedImages=imageRequests();
   await page.keyboard.down('KeyW');await page.evaluate(()=>__g.sim(4.3,1/60));await page.keyboard.up('KeyW');
-  const beginning=await page.evaluate(()=>({z:__g.player.pos.z,state:__g.wh.bridge.state,pitch:__g.player.pitch,left:__g.wh.bridge.left}));
-  assert.equal(beginning.state,'opening');assert.ok(beginning.z<-406.2&&beginning.left>0);assert.equal(beginning.pitch,before.pitch);
+  // The existing gaze gate may still be waiting at the ledge. Stand still
+  // through its bounded fallback; do not assume a fixed-frame trigger.
+  await page.evaluate(()=>{for(let i=0;i<120&&__g.wh.bridge.state==='idle';i++)__g.sim(1/60,1/60);});
+  const beginning=await page.evaluate(()=>({z:__g.player.pos.z,state:__g.wh.bridge.state,pitch:__g.player.pitch,left:__g.wh.bridge.left,preparing:__g.wh.bridge.preparing,roomTime:__g.wh.bridge.roomTime,readUntil:__g.say.noteUntil,now:performance.now(),caption:document.getElementById('subtitle').textContent}));
+  assert.equal(beginning.state,'opening',JSON.stringify(beginning));assert.ok(beginning.z<-406.2&&beginning.left>0);assert.equal(beginning.pitch,before.pitch);
   await shot('02-pavimento-scende',-.25);
   await page.evaluate(()=>{for(let i=0;i<120&&__g.wh.bridge.left<2.7;i++)__g.sim(1/60,1/60);});await shot('02b-pavimento-si-consuma',-.65,.7);
   await page.evaluate(()=>{for(let i=0;i<120&&__g.wh.bridge.left<4;i++)__g.sim(1/60,1/60);});await shot('02c-fratture-nel-vuoto',-.65,.7);
@@ -36,11 +39,24 @@ const base=process.env.BRIDGE_BASE_URL||'http://127.0.0.1:8205/',out=process.env
   assert.equal(open.state,'open');assert.equal(open.left,8);assert.equal(open.right,8);assert.equal(open.sister,'idle','apparitions wait for the spatial event');
   const stars=await page.evaluate(()=>{const s=__g.wh.bridge.group.getObjectByName('abisso-stelle');return{count:s.geometry.attributes.position.count,opacity:s.material.opacity,map:!!s.material.map};});
   assert.ok(stars.count<=700&&stars.opacity>.8&&!stars.map,'the void uses one static starfield and no new image');
+  const sharedSky=await page.evaluate(()=>{
+    const b=__g.wh.bridge.group.getObjectByName('abisso-cielo-condiviso'),outside=__g.sideFold.landscape.group.getObjectByName('cosmo-cielo-portale'),texture=b.material.uniforms.uTex.value;
+    return{samePanorama:texture===outside.material.uniforms.uTex.value,visible:b.visible,brightness:b.material.uniforms.uBrightness.value,depthTest:b.material.depthTest,depthWrite:b.material.depthWrite,dimensions:[texture.image.width,texture.image.height]};
+  });
+  assert.ok(sharedSky.samePanorama&&sharedSky.visible&&sharedSky.depthTest&&!sharedSky.depthWrite);assert.equal(sharedSky.brightness,.85);assert.deepEqual(sharedSky.dimensions,[2048,1024]);
   const polish=await page.evaluate(()=>{const b=__g.wh.bridge,f=b.group.getObjectByName('abisso-frammenti-sospesi'),s=b.group.getObjectByName('abisso-stelle');return {...b.group.userData.detailStats,stellar:s.userData.celestial,instanceVersion:f.instanceMatrix.version,sharedMap:f.material.map===b.group.children[0].material.map,visible:f.visible};});
   assert.equal(polish.fragments,5);assert.ok(polish.sharedMap&&polish.visible&&polish.crackTriangles>0);assert.equal(polish.stellar.points,700);
   await shot('03-ponte-aperto',-.30);await shot('04-abisso-sinistro',-.80,.85);await shot('05-abisso-destro',-.75,-.85);
   await shot('05b-crepe-sulle-pareti',-.14,Math.PI/2);
   const nebula=await page.evaluate(()=>{const e=__g.wh.bridge.group.userData.presence;return{age:e.age,life:e.uniforms.uPresenceLife.value,opacity:e.mesh.material.opacity,visible:e.mesh.visible,depth:e.mesh.position.y};});assert.ok(nebula.visible&&nebula.opacity>0&&nebula.depth<-17&&nebula.life<.5,'initially a faint, distant nebula');
+  const occlusion=await page.evaluate(()=>{
+    const g=__g,sky=g.wh.bridge.group.getObjectByName('abisso-cielo-condiviso'),r=g.renderer,gl=r.getContext(),w=r.domElement.width,h=r.domElement.height,yaw=g.player.yaw,pitch=g.player.pitch;
+    const draw=()=>{r.render(g.scene,g.camera);const pixels=new Uint8Array(w*h*4);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);return pixels;};
+    g.player.yaw=Math.PI/2;g.player.pitch=0;g.player.update(0,0);g.scene.updateMatrixWorld(true);
+    const on=draw();sky.visible=false;const off=draw();sky.visible=true;
+    let changed=0;for(let y=Math.floor(h*.45);y<Math.floor(h*.9);y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;if(Math.abs(on[i]-off[i])+Math.abs(on[i+1]-off[i+1])+Math.abs(on[i+2]-off[i+2])>3)changed++;}
+    g.player.yaw=yaw;g.player.pitch=pitch;g.player.update(0,0);return{changedWallPixels:changed};
+  });assert.equal(occlusion.changedWallPixels,0,'the shared sky never paints over the warehouse wall');
   const after=await page.evaluate(()=>({programs:__g.renderer.info.programs.length,images:__g.renderer.info.memory.textures}));
   assert.equal(imageRequests(),loadedImages,'no image loading during the transformation');
   assert.equal(after.programs,before.programs,'no first-use shader compilation during the transformation');
@@ -100,7 +116,7 @@ const base=process.env.BRIDGE_BASE_URL||'http://127.0.0.1:8205/',out=process.env
   assert.equal(await page.evaluate(()=>__g.wh.bridge.group.userData.universe.rotation.y),0,'motion resets at reentry');
   assert.equal(await page.evaluate(()=>__g.wh.bridge.group.userData.presence.mesh.visible),false);assert.equal(await page.evaluate(()=>__g.wh.bridge.group.userData.presence.age),0);
   assert.equal(await page.evaluate(()=>__g.wh.bridge.group.getObjectByName('abisso-frammenti-sospesi').visible),false);
-  await page.evaluate(async()=>{const g=__g;await g.wh.bridge.prepare();g.say.reset();g.player.pos.set(.3,1.62,-406.5);g.sim(5.2,1/60);g.player.pos.z=-417.5;g.sim(4.6,1/60);});
+  await page.evaluate(async()=>{const g=__g,b=g.wh.bridge;await b.prepare();g.say.reset();g.player.pos.set(.3,1.62,-406.5);for(let i=0;i<720&&b.state!=='open';i++)g.sim(1/60,1/60);g.player.pos.z=-417.5;for(let i=0;i<600&&!b.done;i++)g.sim(1/60,1/60);});
   assert.equal(await page.evaluate(()=>__g.wh.afterBridgeQuiet),true);
   await page.evaluate(()=>{__g.player.pos.set(0,1.62,-425.2);__g.player.yaw=0;__g.sim(.05);});
   await page.locator('#pick button[data-w="axe"]').click();
@@ -109,7 +125,7 @@ const base=process.env.BRIDGE_BASE_URL||'http://127.0.0.1:8205/',out=process.env
   await enter('&ponte=0');assert.equal(await page.evaluate(()=>__g.wh.bridge),null);
   assert.equal(await page.evaluate(()=>__g.scene.getObjectByName('pozzo-sotto-il-ponte')!=null),false);assert.ok(await page.evaluate(()=>!__g.wh.bridge?.ownsController));
   assert.deepEqual(errors,[]);assert.deepEqual(bad,[]);
-  const result={result:'PASS',before,preparedPresence,beginning,open,stars,polish,nebula,after,anchoring,motion,middle,edge,restored,aftermath,actionOverride,errors,bad,checks:['real descending floor and anchored props','bevelled rim, continuous cracks and five instanced fragments','richer starfield at the same point budget','preloaded presence pinned to the stellar frame, gaze-independent reveal and subtle shadows','rotation/pulsation without vertex uploads or camera movement','no auto pitch','touch forward, stop, strafe limit and backwards','5.5-second aftermath without automatic scares or movement locks','explicit weapon action cancels quiet and deferred automatic scares','note, weapon and tower path intact','reset and feature flag'],performance:'Software Chromium; Android FPS not measured'};
+  const result={result:'PASS',before,preparedPresence,beginning,open,stars,sharedSky,occlusion,polish,nebula,after,anchoring,motion,middle,edge,restored,aftermath,actionOverride,errors,bad,checks:['real descending floor and anchored props','bevelled rim, continuous cracks and five instanced fragments','richer starfield at the same point budget','preloaded presence pinned to the stellar frame, gaze-independent reveal and subtle shadows','rotation/pulsation without vertex uploads or camera movement','no auto pitch','touch forward, stop, strafe limit and backwards','5.5-second aftermath without automatic scares or movement locks','explicit weapon action cancels quiet and deferred automatic scares','note, weapon and tower path intact','reset and feature flag'],performance:'Software Chromium; Android FPS not measured'};
   fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

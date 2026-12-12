@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { P, PKEY, stopWhispers, whisperLine } from './personal.js';
 import { createGazeDirector } from './gaze-director.js';
-import { ENDINGS } from './narrative-copy.js';
+import { ENDINGS,WALL_TEXT } from './narrative-copy.js';
 import { createNarration } from './narration.js';
 import { createNarrativeDirector } from './narrative-director.js';
 import { GLTFLoader } from '../vendor/three/loaders/GLTFLoader.js';
@@ -303,20 +303,15 @@ async function enter() {
     writingDecals(wh.group, [pic('corridor', 1.369, -5.96, 1.5, WZ - 11.4, '+x', 0.85, 0.02), pic('window', 1.233, -5.96, 1.5, WZ - 12.55, '+x', 0.85, -0.02), pic('saint', 0.789, -5.96, 1.5, WZ - 13.65, '+x', 0.62, 0.02)])
     createMorgueWall(morgue.group, mats, { x: 4.255, z: MZ - 8.4 });
   }
-  // SCRITTE DI SANGUE per le versioni personalizzate (frasi con il suo nome; per Yana anche in ucraino), grandi sui muri
-  const WRI = {}[PKEY]
-    || (P ? null : { t1: ['std_t1', 2.6, 3.1], t3: ['std_t3', 2.361, 3.3], c2: ['std_c2', 1.36, 2.4], w4: ['std_w4', 2.552, 5.0], o: ['std_o', 2.902, 4.6], h: ['std_h', 1.774, 2.65], m: ['std_m', 2.174, 3.7] });   // versione standard: immagini di sangue (Gemini), senza nome
-  // chiunque altro: stesse posizioni, frasi scritte al volo con il font di sangue (js/world/bloodfont.js); [testo, _, larghezza massima]
-  const GN = P ? P.name.toUpperCase() : '', GF = P?.f !== false;
+  // Shared narrative clues use the existing authored blood glyphs in every
+  // version, so generic images cannot retain an obsolete line of the story.
   // altezza (m) delle scritte al volo in ogni punto: le frasi nuove (la larghezza segue il testo ed e' comunque limitata allo spazio libero, vedi fit)
   const HGT = { t1: 1.2, t3: 1.3, c2: 1.8, w4: 1.5, o: 1.15, h: 1.6, m: 1.5 };   // altezza massima della scritta (lettere come quelle di Yana: ~35% piu' grandi di prima), larghezza = testo, limitata allo spazio libero
-  // versione standard: stesse scritte, senza nome (generiche); le altre: con il nome
-  const GT = P ? { t1: GN + ',\nTI HANNO VISTO', t3: 'NON È LA TUA\nFACCIA, ' + GN, c2: GN + ',\nGIRATI', w4: 'NON SEI ' + (GF ? 'SOLA' : 'SOLO') + ',\n' + GN, o: GN + ',\nQUI TI HANNO ' + (GF ? 'LEGATA' : 'LEGATO'), h: 'TI STAVANO\nASPETTANDO,\n' + GN, m: 'NON C\'È VIA\nD\'USCITA, ' + GN }
-    : { t1: 'NON\nFERMARTI', t3: 'NON È LA TUA\nFACCIA', c2: 'DIETRO\nDI TE', w4: 'NON SEI\nSOLO', o: 'QUI TI HANNO\nLEGATO', h: 'TI STAVANO\nASPETTANDO', m: 'NON C\'È\nUSCITA' };
-  if (PKEY === 'yana') { GT.c2 = 'ОБЕРНИСЬ,\nЯНО'; GT.h = 'ТЕБЕ\nЧЕКАЛИ,\nЯНО'; GT.m = 'НЕМАЄ\nВИХОДУ, ЯНО'; }   // Yana e' ucraina: alcune frasi in ucraino (lettere cirilliche vere)
-  const WR = WRI || Object.fromEntries(Object.entries(GT).map(([k, t]) => [k, [t, 0, HGT[k] * (P ? 1.35 : 1) * bloodText(t).aspect]]));   // chiunque altro (e la versione standard): stesse posizioni, frasi scritte al volo con il font di sangue (js/world/bloodfont.js)
-  { const T1 = P ? GN + ',\nMORIRAI QUI' : 'MORIRAI\nQUI'; WR.t1 = [T1, 0, HGT.t1 * (P ? 1.35 : 1.15) * bloodText(T1).aspect]; }   // prima scritta del tunnel, per tutte le versioni (nome o no): lettere vere di sangue
-  const spec = (k) => (WRI && k !== 't1') ? { img: 'assets/tex/wr_' + WR[k][0] + '.png', aspect: WR[k][1] } : { text: WR[k][0], aspect: bloodText(WR[k][0]).aspect };
+  const WR = Object.fromEntries(Object.entries(WALL_TEXT).map(([k, t]) => [k, [t, 0, HGT[k] * (P ? 1.35 : 1) * bloodText(t).aspect]]));
+  WR.t1[2] *= P ? 1 : 1.15;
+  // Fit the new clues to a reachable portrait view, including long names.
+  for(const[k,maxWidth]of Object.entries({t3:1.35,c2:2.3,o:2.0}))WR[k][2]=Math.min(WR[k][2],maxWidth);
+  const spec = k => ({text:WR[k][0],aspect:bloodText(WR[k][0]).aspect});
   if (WR && !window.__writ) { window.__writ = true;
     // CRITERIO: ogni scritta sta al CENTRO dello spazio libero tra due elementi fissi (costoloni del tunnel, pilastri della cantina) e la sua larghezza e' limitata allo spazio, cosi' niente la taglia
     const fit = (a, b, k, thick, maxW) => ({ z: (a + b) / 2, w: Math.min(maxW ?? WR[k][2], Math.abs(a - b) - thick - 0.5) });
@@ -348,7 +343,7 @@ async function enter() {
     if (PKEY === 'yana') { const T = 'Я ТЕБЕ\nБАЧУ', ta = bloodText(T).aspect; writingDecals(scene, [{ text: T, aspect: ta, p: [1.38, 1.4, -42.4], wall: '-x', w: Math.min(0.7 * ta, 1.7) }]); }   // Yana: frase ucraina piccola («io ti vedo») con le lettere vere
     const towerSpec = spec('w4');
     const towerWidth = Math.min(4.2, towerSpec.aspect * 2.4);   // grande ma intera nella vista verticale quando ci si gira; anche i nomi restano sopra la porta
-    const towerMessage = writingDecals(tower.group, [{ ...towerSpec, p: [0, 4.3, TZ - 0.05], wall: '-z', w: towerWidth }])[0];
+    const towerMessage = writingDecals(tower.group, [{ ...towerSpec, p: [0, 4.3, TZ - 0.05], wall: '-z', w: towerWidth,glow:.05 }])[0];
     towerMessage.name = 'scritta-torre-non-sei-solo';
   }
   doorEvent ??= createDoorEvent({ scene, player, audio, lights, instab, say, camera, hall, onHallDone: (turned) => { flags.turned = turned; story.goto('cellar', true); } });

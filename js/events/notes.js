@@ -1,6 +1,6 @@
 // Un solo foglio facoltativo vicino allo specchio: aggiunge un dubbio, non un pezzo indispensabile di trama.
 import * as THREE from 'three';
-import { MIRROR_NOTE_ID, NOTE_TEXT } from '../narrative-copy.js';
+import { MIRROR_NOTE_ID, NOTE_TEXT,noteReadingMs } from '../narrative-copy.js';
 export { NOTE_TEXT };
 
 let tex = null;
@@ -48,7 +48,7 @@ export function createNotes({ camera, player, audio, story, say, instab, flags, 
       n.mesh.getWorldPosition(p); d.copy(p).sub(camera.position); const dist = d.length(); d.normalize();
       { const ph = ((clock + n.ph) % 3.1) / 3.1, pulse = Math.exp(-(((ph - 0.2) / 0.09) ** 2)); n.sp.material.opacity = dist < 9 ? 0.42 * pulse * Math.min(1, (9 - dist) / 3) : 0; }
       if (dist < 5.5 && d.dot(fw) > 0.9) n.t += dt; else n.t = Math.max(0, n.t - dt * 2);
-      if (n.t > 0.35 && (!say.canRead || say.canRead())) { N.found.add(n.i); flags.notes = N.found.size; audio.rustle?.(); instab?.push?.(0.25, 3); say(NOTE_TEXT[n.i], 5000 + Math.max(0, NOTE_TEXT[n.i].split('\n').length - 4) * 900, 'note'); }
+      if (n.t > 0.35 && (!say.canRead || say.canRead())) { N.found.add(n.i); flags.notes = N.found.size; audio.rustle?.(); instab?.push?.(0.25, 3); say(NOTE_TEXT[n.i], noteReadingMs(NOTE_TEXT[n.i],5000), 'note'); }
     }
   };
   return N;
