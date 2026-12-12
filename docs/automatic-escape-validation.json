@@ -1,0 +1,932 @@
+{
+  "baseline": "2c9916add931b1ebc1068019c68578fede422abb",
+  "evidenceDirectory": "/workspace/artifacts/horror-auto-escape",
+  "nativeMid": {
+    "result": "PASS",
+    "quality": "mid",
+    "reduced": false,
+    "profile": "base",
+    "initial": {
+      "phase": "warning",
+      "index": 0,
+      "state": "idle",
+      "age": 0,
+      "elapsed": 0,
+      "marks": {},
+      "failures": 0,
+      "actions": [],
+      "pos": [
+        0.3,
+        1.62,
+        -401.6
+      ],
+      "yaw": 0,
+      "pitch": 0,
+      "fov": 68,
+      "owner": false,
+      "stick": "0",
+      "draw": {
+        "frame": 60,
+        "calls": 132,
+        "triangles": 214617,
+        "points": 810,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 118,
+        "textures": 329
+      },
+      "programs": 133,
+      "pr": 0.8,
+      "breaks": [
+        0,
+        0
+      ],
+      "weapon": null,
+      "done": false
+    },
+    "end": {
+      "phase": "landing",
+      "index": 17,
+      "state": "complete",
+      "age": 33.833333333332696,
+      "elapsed": 3.2,
+      "marks": {
+        "warning": 0,
+        "approach": 4.516666666666656,
+        "duck": 7.333333333333313,
+        "under-beam": 7.333333333333313,
+        "approach-gap": 8.483333333333334,
+        "jump": 11.300000000000141,
+        "first-flight": 11.300000000000141,
+        "revelation": 12.550000000000203,
+        "impossible-run": 18.066666666666922,
+        "avoid-right": 21.283333333333406,
+        "past-left-debris": 21.283333333333406,
+        "approach-left": 22.583333333333332,
+        "avoid-left": 24.799999999999873,
+        "past-right-debris": 24.799999999999873,
+        "last-run": 26.199999999999793,
+        "last-jump": 29.21666666666629,
+        "last-flight": 29.21666666666629,
+        "landing": 30.61666666666621
+      },
+      "failures": 0,
+      "actions": [
+        {
+          "index": 2,
+          "action": "duck",
+          "source": "button",
+          "age": 7.333333333333313
+        },
+        {
+          "index": 5,
+          "action": "jump",
+          "source": "button",
+          "age": 11.300000000000141
+        },
+        {
+          "index": 9,
+          "action": "right",
+          "source": "button",
+          "age": 21.283333333333406
+        },
+        {
+          "index": 12,
+          "action": "left",
+          "source": "button",
+          "age": 24.799999999999873
+        },
+        {
+          "index": 15,
+          "action": "jump",
+          "source": "button",
+          "age": 29.21666666666629
+        }
+      ],
+      "pos": [
+        0,
+        1.62,
+        -423
+      ],
+      "yaw": 0,
+      "pitch": -0.1,
+      "fov": 68,
+      "owner": false,
+      "stick": "0",
+      "draw": {
+        "frame": 306,
+        "calls": 53,
+        "triangles": 106831,
+        "points": 810,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 136,
+        "textures": 329
+      },
+      "programs": 133,
+      "pr": 0.8,
+      "breaks": [
+        6.635941389777978,
+        6.635941389777978
+      ],
+      "weapon": null,
+      "done": false
+    },
+    "checks": [
+      "compact touch target at 320px and 360px",
+      "both halves of screen look only",
+      "automatic forward travel",
+      "no joystick / positional cue completion",
+      "free downward and 360-degree look",
+      "view persists across stages",
+      "swipes do not trigger action pad",
+      "five native touch buttons, both automatic dodges",
+      "no new textures / shaders / downloads during escape",
+      "native proximity/gaze trigger",
+      "pause/background guard",
+      "two local retries preserve prior action and assist timing",
+      "movement keys ignored by travel",
+      "native keyboard actions",
+      "normal joystick restored",
+      "weapon choice / chapter leave cleanup"
+    ],
+    "errors": [],
+    "downloads": 0,
+    "limitations": [
+      "Staged clock and labelled inspection stills; native touch/keyboard handlers.",
+      "Desktop software Chromium; not physical Android FPS or a gameplay recording."
+    ]
+  },
+  "nativeLowReduced": {
+    "result": "PASS",
+    "quality": "low",
+    "reduced": true,
+    "profile": "yana",
+    "initial": {
+      "phase": "warning",
+      "index": 0,
+      "state": "idle",
+      "age": 0,
+      "elapsed": 0,
+      "marks": {},
+      "failures": 0,
+      "actions": [],
+      "pos": [
+        0.3,
+        1.62,
+        -401.6
+      ],
+      "yaw": 0,
+      "pitch": 0,
+      "fov": 68,
+      "owner": false,
+      "stick": "0",
+      "draw": {
+        "frame": 63,
+        "calls": 115,
+        "triangles": 176479,
+        "points": 460,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 104,
+        "textures": 324
+      },
+      "programs": 133,
+      "pr": 0.8,
+      "breaks": [
+        0,
+        0
+      ],
+      "weapon": null,
+      "done": false
+    },
+    "end": {
+      "phase": "landing",
+      "index": 17,
+      "state": "complete",
+      "age": 33.833333333332696,
+      "elapsed": 3.2,
+      "marks": {
+        "warning": 0,
+        "approach": 4.516666666666656,
+        "duck": 7.333333333333313,
+        "under-beam": 7.333333333333313,
+        "approach-gap": 8.483333333333334,
+        "jump": 11.300000000000141,
+        "first-flight": 11.300000000000141,
+        "revelation": 12.550000000000203,
+        "impossible-run": 18.066666666666922,
+        "avoid-right": 21.283333333333406,
+        "past-left-debris": 21.283333333333406,
+        "approach-left": 22.583333333333332,
+        "avoid-left": 24.799999999999873,
+        "past-right-debris": 24.799999999999873,
+        "last-run": 26.199999999999793,
+        "last-jump": 29.21666666666629,
+        "last-flight": 29.21666666666629,
+        "landing": 30.61666666666621
+      },
+      "failures": 0,
+      "actions": [
+        {
+          "index": 2,
+          "action": "duck",
+          "source": "button",
+          "age": 7.333333333333313
+        },
+        {
+          "index": 5,
+          "action": "jump",
+          "source": "button",
+          "age": 11.300000000000141
+        },
+        {
+          "index": 9,
+          "action": "right",
+          "source": "button",
+          "age": 21.283333333333406
+        },
+        {
+          "index": 12,
+          "action": "left",
+          "source": "button",
+          "age": 24.799999999999873
+        },
+        {
+          "index": 15,
+          "action": "jump",
+          "source": "button",
+          "age": 29.21666666666629
+        }
+      ],
+      "pos": [
+        0,
+        1.62,
+        -423
+      ],
+      "yaw": 0,
+      "pitch": -0.1,
+      "fov": 68,
+      "owner": false,
+      "stick": "0",
+      "draw": {
+        "frame": 173,
+        "calls": 44,
+        "triangles": 90305,
+        "points": 460,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 122,
+        "textures": 324
+      },
+      "programs": 133,
+      "pr": 0.8,
+      "breaks": [
+        7.536639999999999,
+        7.536639999999999
+      ],
+      "weapon": null,
+      "done": false
+    },
+    "checks": [
+      "compact touch target at 320px and 360px",
+      "both halves of screen look only",
+      "automatic forward travel",
+      "no joystick / positional cue completion",
+      "free downward and 360-degree look",
+      "view persists across stages",
+      "swipes do not trigger action pad",
+      "five native touch buttons, both automatic dodges",
+      "no new textures / shaders / downloads during escape"
+    ],
+    "errors": [],
+    "downloads": 0,
+    "limitations": [
+      "Staged clock and labelled inspection stills; native touch/keyboard handlers.",
+      "Desktop software Chromium; not physical Android FPS or a gameplay recording."
+    ]
+  },
+  "prompt": {
+    "result": "PASS",
+    "sizes": [
+      {
+        "viewportWidth": 360,
+        "x": 204.40625,
+        "y": 633.640625,
+        "width": 131.59375,
+        "height": 82
+      },
+      {
+        "viewportWidth": 320,
+        "x": 180.8125,
+        "y": 418.890625,
+        "width": 115.1875,
+        "height": 82
+      }
+    ],
+    "svgTap": true,
+    "keyboardButton": true,
+    "ariaLabel": true,
+    "errors": [],
+    "provenance": "Real component and controls, CSS-only UI fixture; no rendered game scene."
+  },
+  "stateGeometryAndAnimation": {
+    "result": "PASS",
+    "runs": [
+      {
+        "hz": 15,
+        "time": 36.533333333333466
+      },
+      {
+        "hz": 30,
+        "time": 36.56666666666715
+      },
+      {
+        "hz": 60,
+        "time": 36.41666666666588
+      },
+      {
+        "hz": 120,
+        "time": 36.29166666666525
+      }
+    ],
+    "fragments": 276,
+    "gapAreas": [
+      1.89280763925035,
+      2.7430079135074266
+    ],
+    "checks": [
+      "real gap geometry / jagged shared edges",
+      "surface area and UV preservation",
+      "five explicit actions at 15/30/60/120 Hz",
+      "joystick cannot complete cues",
+      "local retry / previous actions preserved",
+      "assistance",
+      "pause / wrong input / cancel",
+      "physical obstacle / player-radius clearance",
+      "true underside openings",
+      "continuous debris trajectories",
+      "world-anchored dust",
+      "continuous restoration"
+    ]
+  },
+  "passiveBridge": {
+    "result": "PASS",
+    "floorTriangles": 94,
+    "stats": {
+      "surfaces": 2,
+      "props": 4,
+      "vertices": 288,
+      "pitTriangles": 618,
+      "stars": 700
+    },
+    "physics": "flat bridge, real descending wings, diagonal/side-entry/backwards safe",
+    "lifecycle": "late surfaces, restore, reset, leave, reduced motion and narration"
+  },
+  "artComparison": {
+    "baseline": "2c9916a",
+    "viewport": [
+      360,
+      804
+    ],
+    "frames": [
+      {
+        "stage": "before",
+        "id": "beam",
+        "pos": [
+          0,
+          1.62,
+          -408
+        ],
+        "yaw": 0,
+        "pitch": -0.1,
+        "draw": {
+          "frame": 57,
+          "calls": 99,
+          "triangles": 154091,
+          "points": 862,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 125,
+          "textures": 329
+        },
+        "programs": 132,
+        "ratio": 0.8
+      },
+      {
+        "stage": "before",
+        "id": "rift-right",
+        "pos": [
+          0,
+          1.62,
+          -413.3
+        ],
+        "yaw": -1,
+        "pitch": 0.32,
+        "draw": {
+          "frame": 64,
+          "calls": 29,
+          "triangles": 12910,
+          "points": 862,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 129,
+          "textures": 329
+        },
+        "programs": 132,
+        "ratio": 0.8
+      },
+      {
+        "stage": "before",
+        "id": "rift-down-right",
+        "pos": [
+          0,
+          1.62,
+          -413.3
+        ],
+        "yaw": -0.7,
+        "pitch": -0.85,
+        "draw": {
+          "frame": 71,
+          "calls": 37,
+          "triangles": 44462,
+          "points": 862,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 130,
+          "textures": 329
+        },
+        "programs": 132,
+        "ratio": 0.8
+      },
+      {
+        "stage": "before",
+        "id": "slab-left",
+        "pos": [
+          0,
+          1.62,
+          -413.3
+        ],
+        "yaw": 0.8,
+        "pitch": 0.12,
+        "draw": {
+          "frame": 77,
+          "calls": 35,
+          "triangles": 18414,
+          "points": 862,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 134,
+          "textures": 329
+        },
+        "programs": 132,
+        "ratio": 0.8
+      },
+      {
+        "stage": "after",
+        "id": "beam",
+        "pos": [
+          0,
+          1.62,
+          -408
+        ],
+        "yaw": 0,
+        "pitch": -0.1,
+        "draw": {
+          "frame": 57,
+          "calls": 99,
+          "triangles": 154625,
+          "points": 862,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 125,
+          "textures": 329
+        },
+        "programs": 133,
+        "ratio": 0.8
+      },
+      {
+        "stage": "after",
+        "id": "rift-right",
+        "pos": [
+          0,
+          1.62,
+          -413.3
+        ],
+        "yaw": -1,
+        "pitch": 0.32,
+        "draw": {
+          "frame": 64,
+          "calls": 27,
+          "triangles": 12984,
+          "points": 810,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 128,
+          "textures": 329
+        },
+        "programs": 133,
+        "ratio": 0.8
+      },
+      {
+        "stage": "after",
+        "id": "rift-down-right",
+        "pos": [
+          0,
+          1.62,
+          -413.3
+        ],
+        "yaw": -0.7,
+        "pitch": -0.85,
+        "draw": {
+          "frame": 70,
+          "calls": 37,
+          "triangles": 44628,
+          "points": 810,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 130,
+          "textures": 329
+        },
+        "programs": 133,
+        "ratio": 0.8
+      },
+      {
+        "stage": "after",
+        "id": "slab-left",
+        "pos": [
+          0,
+          1.62,
+          -413.3
+        ],
+        "yaw": 0.8,
+        "pitch": 0.12,
+        "draw": {
+          "frame": 78,
+          "calls": 34,
+          "triangles": 18488,
+          "points": 810,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 133,
+          "textures": 329
+        },
+        "programs": 133,
+        "ratio": 0.8
+      }
+    ],
+    "errors": [],
+    "provenance": "Staged art-state comparison, not native gameplay recording or phone FPS.",
+    "result": "PASS"
+  },
+  "pwa": {
+    "legacyRecovery": {
+      "from": "ee4a40b",
+      "to": 2,
+      "queryPreserved": true,
+      "localStoragePreserved": true
+    },
+    "idleCheck": {
+      "onlinePrompt": true,
+      "activePlayCheckDeferred": true,
+      "manualActivation": true
+    },
+    "failedInstall": {
+      "previousShellRetained": true,
+      "recoveryRetry": true
+    },
+    "offlineReload": true,
+    "firstInstall": {
+      "navigations": 1,
+      "updateViaCache": "none"
+    },
+    "offlineRecoveryUI": {
+      "retryAvailable": true,
+      "existingGameLink": true,
+      "width": 320
+    },
+    "errors": [],
+    "result": "PASS",
+    "environment": "Real Chromium service workers; minimal shell fixture, not a graphics/device test."
+  },
+  "limitations": [
+    "Desktop Chromium/SwiftShader with portrait emulation; physical Android FPS/VRAM/thermal performance and speaker playback not measured.",
+    "Full renderer/native-handler tests use an inspection clock. Authored art comparison and final SVG component fixture have their separate provenance.",
+    "Historical all-profile/ending/streaming evidence is in hybrid-collapse-validation.json; those suites were not repeated for this change."
+  ],
+  "sourceSHA256": {
+    "css/style.css": "9a10d5f36c8e5fb98019c92cfc96ba737731a9b15f236305859135c2a3071d72",
+    "js/events/hybrid-escape-state.js": "5b2d11acf4f2219bb9cbee0896f632247ea68f9baa48ff1ef0e0e9c5d794168d",
+    "js/events/hybrid-escape.js": "395ea5ad0fff389dc285a5dcfdcd4b9e104253909f336fe7742b2bfb9f76dd1f",
+    "js/events/warehouse-bridge.js": "eb25738cf786dca956ffbffb57f353686736a0968de66090e7e919a8b37c4fd5",
+    "js/events/warehouse.js": "7ebc2a0035377ca431f9774c9fee4e7a6e4a30ed4fa2ffb1997bdb41dc3e6ac6",
+    "js/player/controls.js": "9f2a29c37ae912ead94240a2907b30fce223336d55bf1997e96796df69b907f7",
+    "js/world/abyss-bridge.js": "adcd6e323ef327eba90831841338409e2dfab6a937e8c5ff4a9e39f83c0c69ef",
+    "js/world/abyss-details.js": "725cb2b54a769488ef8a5cc77a2318d7caef1e6aacef8a8d04e37ff85b7e4991",
+    "js/world/hybrid-escape-art.js": "ed3e42857febc982e58fc2bb2241fdf384dfe85191426f02a3def5ccd61b7deb",
+    "sw.js": "b1584f89b1afe598ffce1a6e86231d820a38af80bf62abfcb226ff491ce18fe3"
+  },
+  "sampledMidFrames": [
+    {
+      "id": "01-warning",
+      "phase": "warning",
+      "draw": {
+        "frame": 70,
+        "calls": 102,
+        "triangles": 165540,
+        "points": 862,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 124,
+        "textures": 329
+      },
+      "programs": 133,
+      "pr": 0.8
+    },
+    {
+      "id": "02-duck-prompt",
+      "phase": "duck",
+      "draw": {
+        "frame": 93,
+        "calls": 99,
+        "triangles": 154625,
+        "points": 862,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 130,
+        "textures": 329
+      },
+      "programs": 133,
+      "pr": 0.8
+    },
+    {
+      "id": "03-under-beam",
+      "phase": "under-beam",
+      "draw": {
+        "frame": 116,
+        "calls": 95,
+        "triangles": 147625,
+        "points": 862,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 130,
+        "textures": 329
+      },
+      "programs": 133,
+      "pr": 0.8
+    },
+    {
+      "id": "04-gap-prompt",
+      "phase": "jump",
+      "draw": {
+        "frame": 125,
+        "calls": 82,
+        "triangles": 132114,
+        "points": 810,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 130,
+        "textures": 329
+      },
+      "programs": 133,
+      "pr": 0.8
+    },
+    {
+      "id": "05-first-flight",
+      "phase": "first-flight",
+      "draw": {
+        "frame": 136,
+        "calls": 84,
+        "triangles": 132246,
+        "points": 810,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 131,
+        "textures": 329
+      },
+      "programs": 133,
+      "pr": 0.8
+    },
+    {
+      "id": "06-revelation-forward",
+      "phase": "revelation",
+      "draw": {
+        "frame": 144,
+        "calls": 74,
+        "triangles": 130488,
+        "points": 810,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 131,
+        "textures": 329
+      },
+      "programs": 133,
+      "pr": 0.8
+    },
+    {
+      "id": "07-revelation-down",
+      "phase": "revelation",
+      "draw": {
+        "frame": 159,
+        "calls": 21,
+        "triangles": 37989,
+        "points": 810,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 132,
+        "textures": 329
+      },
+      "programs": 133,
+      "pr": 0.8
+    },
+    {
+      "id": "08-revelation-side",
+      "phase": "revelation",
+      "draw": {
+        "frame": 173,
+        "calls": 21,
+        "triangles": 34578,
+        "points": 810,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 134,
+        "textures": 329
+      },
+      "programs": 133,
+      "pr": 0.8
+    },
+    {
+      "id": "09-revelation-back",
+      "phase": "revelation",
+      "draw": {
+        "frame": 188,
+        "calls": 20,
+        "triangles": 13496,
+        "points": 810,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 134,
+        "textures": 329
+      },
+      "programs": 133,
+      "pr": 0.8
+    },
+    {
+      "id": "10-left-hazard-fall",
+      "phase": "impossible-run",
+      "draw": {
+        "frame": 220,
+        "calls": 71,
+        "triangles": 124588,
+        "points": 810,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 134,
+        "textures": 329
+      },
+      "programs": 133,
+      "pr": 0.8
+    },
+    {
+      "id": "11-right-button",
+      "phase": "avoid-right",
+      "draw": {
+        "frame": 230,
+        "calls": 73,
+        "triangles": 121204,
+        "points": 862,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 136,
+        "textures": 329
+      },
+      "programs": 133,
+      "pr": 0.8
+    },
+    {
+      "id": "12-right-dodge",
+      "phase": "past-left-debris",
+      "draw": {
+        "frame": 245,
+        "calls": 70,
+        "triangles": 118856,
+        "points": 862,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 136,
+        "textures": 329
+      },
+      "programs": 133,
+      "pr": 0.8
+    },
+    {
+      "id": "13-left-button",
+      "phase": "avoid-left",
+      "draw": {
+        "frame": 255,
+        "calls": 70,
+        "triangles": 116682,
+        "points": 862,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 136,
+        "textures": 329
+      },
+      "programs": 133,
+      "pr": 0.8
+    },
+    {
+      "id": "14-left-dodge",
+      "phase": "past-right-debris",
+      "draw": {
+        "frame": 270,
+        "calls": 68,
+        "triangles": 121068,
+        "points": 862,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 136,
+        "textures": 329
+      },
+      "programs": 133,
+      "pr": 0.8
+    },
+    {
+      "id": "15-last-gap",
+      "phase": "last-jump",
+      "draw": {
+        "frame": 280,
+        "calls": 58,
+        "triangles": 106884,
+        "points": 810,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 136,
+        "textures": 329
+      },
+      "programs": 133,
+      "pr": 0.8
+    },
+    {
+      "id": "16-last-flight-down",
+      "phase": "last-flight",
+      "draw": {
+        "frame": 295,
+        "calls": 45,
+        "triangles": 83104,
+        "points": 810,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 136,
+        "textures": 329
+      },
+      "programs": 133,
+      "pr": 0.8
+    },
+    {
+      "id": "17-safe",
+      "phase": "landing",
+      "draw": {
+        "frame": 305,
+        "calls": 53,
+        "triangles": 106831,
+        "points": 810,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 136,
+        "textures": 329
+      },
+      "programs": 133,
+      "pr": 0.8
+    }
+  ]
+}

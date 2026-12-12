@@ -3,7 +3,7 @@
 export function createControls(el = document.body) {
   const stick = document.getElementById('stick');
   const knob = stick.firstElementChild;
-  const st = { move: { x: 0, y: 0 }, look: { x: 0, y: 0 }, enabled: false, keys: new Set() };
+  const st = { move: { x: 0, y: 0 }, look: { x: 0, y: 0 }, enabled: false, lookOnly: false, keys: new Set() };
   let mp = null, lp = null; // pointer ids
   let mo = { x: 0, y: 0 }, ll = { x: 0, y: 0 };
   const R = 46;
@@ -11,7 +11,7 @@ export function createControls(el = document.body) {
 
   el.addEventListener('pointerdown', (e) => {
     if (!st.enabled || e.target.closest('button')) return;
-    const left = e.clientX < innerWidth * 0.5 && !st.aimAll;   // in combattimento ovunque tocchi = mira
+    const left = e.clientX < innerWidth * 0.5 && !st.aimAll && !st.lookOnly;   // in combattimento ovunque tocchi = mira
     if (left && mp === null) {
       mp = e.pointerId; mo = { x: e.clientX, y: e.clientY };
       stick.style.left = e.clientX + 'px'; stick.style.top = e.clientY + 'px'; stick.style.opacity = 1;

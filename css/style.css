@@ -196,13 +196,19 @@ html,body{overscroll-behavior:none}
 @media (max-height:700px){#intro.asking h1{font-size:clamp(38px,11vw,52px)}#ask label{margin-bottom:5px;font-size:11px}#nm{min-height:42px;padding:8px 12px;font-size:16px}#fr,#ct{min-height:38px;padding:6px 10px}#bdw input{min-height:40px;padding:6px 4px}#gen button{min-height:40px}}
 @media (max-height:700px){#intro.asking .tag{display:none}}
 
-/* The escape owns a small thumb target; the left joystick stays available. */
-.escape-hud{position:fixed;inset:0;z-index:7;pointer-events:none;color:#e3ddcf}
+/* Compact ritual prompt. Its 82px face and padded surround stay thumb sized. */
+.escape-hud{position:fixed;inset:0;z-index:7;pointer-events:none;color:#dfcdb0}
 .escape-hud.hidden,.escape-pad.hidden{display:none}
-.escape-pad{position:absolute;right:18px;bottom:calc(env(safe-area-inset-bottom,0px) + 17%);width:min(43vw,166px);padding:10px;pointer-events:auto;touch-action:none;background:radial-gradient(ellipse,rgba(8,7,5,.80),rgba(8,7,5,.10) 72%)}
-#escape-qte{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;min-height:96px;padding:12px 6px;border:1px solid rgba(224,211,179,.75);border-radius:4px;background:rgba(15,13,9,.65);color:#ede5d0;letter-spacing:.13em;font-size:12px;text-shadow:0 1px 5px #000;touch-action:none}
-.escape-symbol{font-size:30px;line-height:1}.escape-time{height:3px;margin-top:8px;background:rgba(160,150,130,.20)}
-.escape-time i{display:block;height:100%;background:#c9b991;transform-origin:left center}
-.escape-progress{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);transform:translateX(-50%);font-size:13px;letter-spacing:.3em;color:#a89c83;text-shadow:0 1px 4px #000}
-.escape-message{position:absolute;left:12px;right:12px;bottom:36%;text-align:center;letter-spacing:.10em;font-size:13px;text-shadow:0 2px 6px #000}
+.escape-pad{position:absolute;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 9%);width:min(41vw,154px);padding:8px;pointer-events:auto;touch-action:none}
+#escape-qte{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;min-height:82px;padding:12px 6px 14px;border:1px solid #8e7756;border-radius:1px;clip-path:polygon(7px 0,calc(100% - 7px) 0,100% 7px,100% calc(100% - 7px),calc(100% - 7px) 100%,7px 100%,0 calc(100% - 7px),0 7px);background:radial-gradient(ellipse at 50% 110%,rgba(86,24,17,.42),transparent 74%),linear-gradient(160deg,rgba(29,25,20,.96),rgba(8,7,6,.94));color:#dfcdb0;letter-spacing:.14em;font-family:inherit;font-size:11.5px;text-shadow:0 1px 3px #000;box-shadow:inset 0 1px 0 rgba(230,213,181,.10);touch-action:none}
+#escape-qte::before{content:'';position:absolute;inset:4px;border:1px solid rgba(148,119,78,.28);pointer-events:none}
+#escape-qte::after{content:'';position:absolute;bottom:7px;left:calc(50% - 10px);width:20px;height:1px;background:#783526;pointer-events:none}
+#escape-qte:active{transform:translateY(1px);filter:brightness(1.15)}
+#escape-qte:focus-visible{outline:1px solid #d5b77e;outline-offset:-7px}
+.escape-symbol{display:block;width:26px;height:26px;line-height:1;color:#c5a67a}.escape-symbol svg{display:block;width:100%;height:100%}.escape-word{line-height:1.3}
+.escape-time{height:2px;margin:6px 5px 0;background:rgba(127,99,66,.22)}
+.escape-time i{display:block;height:100%;background:linear-gradient(90deg,#79392a,#b59768);transform-origin:left center}
+.escape-progress{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);transform:translateX(-50%);font-size:11px;letter-spacing:.3em;color:#9b8463;text-shadow:0 1px 4px #000}
+.escape-message{position:absolute;left:12px;right:12px;bottom:36%;text-align:center;letter-spacing:.08em;font-size:12px;color:#c2b49d;text-shadow:0 2px 6px #000}
 .escape-blink{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+@media(prefers-reduced-motion:reduce){#escape-qte:active{transform:none}}

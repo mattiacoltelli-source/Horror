@@ -68,11 +68,11 @@ export function partitionBridgeSurface(source,{start,end,halfWidth,depth,breaks=
   return{geometry,tags:new Int8Array(tags),restY:new Float32Array(restY)};
 }
 
-export function createAbyssBridgeGeometry({mats,width,start,end,halfWidth,depth,reduced=false}){
+export function createAbyssBridgeGeometry({mats,width,start,end,halfWidth,depth,reduced=false,breaks=[],cosmicDebris=true}){
   const b=new Builder(),material=new THREE.MeshBasicMaterial({map:mats.floorB.map,vertexColors:true,fog:false,toneMapped:false});
   // The bevels stay below the original floor. Width, walkable surface and
   // perimeter thickness remain unchanged; cracks share the same static draw.
-  addAbyssRim(b,{width,start,end,halfWidth});
+  addAbyssRim(b,{width,start,end,halfWidth,breaks});
   const rimTriangles=b.bucket('edge').p.length/9;
   addAbyssCracks(b,{width,start,end});
   const crackTriangles=b.bucket('edge').p.length/9-rimTriangles;
@@ -94,7 +94,7 @@ export function createAbyssBridgeGeometry({mats,width,start,end,halfWidth,depth,
   group.userData.setDepth=d=>{
     const u=Math.min(1,Math.max(0,d/5.2));stars.material.opacity=.85*u*u*(3-2*u);
     openness=u*u*(3-2*u);sky.visible=skyReady&&openness>0;skyMaterial.uniforms.uBrightness.value=.85*openness;
-    fragments.visible=u>0;
+    fragments.visible=cosmicDebris&&u>0;
     if(u===0){group.userData.age=0;universe.rotation.y=0;stars.material.color.setScalar(1);}
   };
   // Only one transform and one colour uniform change. Vertex buffers stay

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../../vendor/three/utils/BufferGeometryUtils.js';
+import { escapeProgress, ESCAPE_INDEX } from '../events/hybrid-escape-state.js';
 import { abyssMaterial } from './abyss-material.js';
 
 const clamp=THREE.MathUtils.clamp,smooth=(a,b,t)=>THREE.MathUtils.smoothstep(t,a,b);
@@ -35,10 +36,17 @@ export function createHybridEscapeArt({parent,mats,bridge,z0,wallPanels=[],reduc
  const group=new THREE.Group();group.name='crollo-ibrido';group.visible=false;parent.add(group);
  const stone=mats.floorB.clone();stone.color.multiplyScalar(.45);stone.roughness=1;stone.roughnessMap=null;stone.normalScale?.set(.7,.7);
  const masonry=mats.brick.clone();masonry.roughness=1;
+ const fracture=(mats.floorA||mats.stone).clone();fracture.color.set(0x5f5a53);fracture.roughness=1;fracture.roughnessMap=null;fracture.aoMap=null;fracture.normalScale.set(.65,.65);
+ const floorSkin=mats.floorB.clone();floorSkin.roughness=1;floorSkin.roughnessMap=null;floorSkin.color.multiplyScalar(.68);
  const metal=mats.rust.clone();metal.color.set(0x29231e);metal.metalness=.12;metal.roughness=1;metal.roughnessMap=null;metal.metalnessMap=null;metal.normalScale.set(.55,.55);
- const beamParts=[];
- for(const y of[-.19,.19]){const g=new THREE.BoxGeometry(3.4,.065,.40);g.translate(0,y,0);beamParts.push(g);}
- beamParts.push(new THREE.BoxGeometry(3.4,.33,.06));
+ const beamParts=[],profile=new THREE.Shape();
+ const outline=[[-.20,-.23],[.20,-.23],[.20,-.165],[.03,-.165],[.03,.165],[.20,.165],[.20,.23],[-.20,.23],[-.20,.165],[-.03,.165],[-.03,-.165],[-.20,-.165]];
+ outline.forEach(([x,y],i)=>i?profile.lineTo(x,y):profile.moveTo(x,y));profile.closePath();
+ const rolled=new THREE.ExtrudeGeometry(profile,{depth:3.4,bevelEnabled:true,bevelSize:.008,bevelThickness:.008,bevelSegments:1,steps:1});rolled.rotateY(Math.PI/2);rolled.translate(-1.7,0,0);beamParts.push(rolled);
+ for(const x of[-1.2,0,1.2]){
+  const plate=new THREE.BoxGeometry(.36,.34,.018).toNonIndexed();plate.translate(x,0,.052);beamParts.push(plate);
+  for(const dx of[-.11,.11])for(const y of[-.11,.11]){const bolt=new THREE.CylinderGeometry(.026,.026,.018,6).toNonIndexed();bolt.rotateX(Math.PI/2);bolt.translate(x+dx,y,.073);beamParts.push(bolt);}
+ }
  const beam=new THREE.Mesh(finishGeometry(mergeGeometries(beamParts),[0,2,z0-9.15],1.2),metal);beamParts.forEach(g=>g.dispose());beam.name='trave-corrosa-cadente';group.add(beam);
  const panels=[],wallRoot=new THREE.Group();wallRoot.name='muri-che-si-separano';parent.add(wallRoot);
  const openings=escapeWallOpenings(z0,low);
@@ -46,12 +54,18 @@ export function createHybridEscapeArt({parent,mats,bridge,z0,wallPanels=[],reduc
   const panel=wallPanels[i],s=openings[i],pivot=new THREE.Group(),y=(s.bottom+s.h)/2;pivot.position.set(s.side*6,y,s.z);panel.position.set(-s.side*6,-y,-s.z);pivot.add(panel);wallRoot.add(pivot);
   const raw=new THREE.BoxGeometry(.30,s.h-s.bottom,s.w).translate(s.side*.15,0,0).toNonIndexed(),p=raw.attributes.position,n=raw.attributes.normal,uv=raw.attributes.uv,P=[],N=[],UV=[],C=[];
   for(let k=0;k<p.count;k++){if(n.getX(k)===-s.side)continue;P.push(p.getX(k),p.getY(k),p.getZ(k));N.push(n.getX(k),n.getY(k),n.getZ(k));UV.push((p.getZ(k)-s.z)/2.1,(p.getY(k)+y)/1.05);C.push(.32,.30,.27);}
-  const g=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(P,3)).setAttribute('normal',new THREE.Float32BufferAttribute(N,3)).setAttribute('uv',new THREE.Float32BufferAttribute(UV,2)).setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.computeBoundingSphere();raw.dispose();const back=new THREE.Mesh(g,masonry);back.name='muratura-fratturata-in-spessore';pivot.add(back);panels.push({pivot,base:pivot.position.clone(),side:s.side});
+  const g=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(P,3)).setAttribute('normal',new THREE.Float32BufferAttribute(N,3)).setAttribute('uv',new THREE.Float32BufferAttribute(UV,2)).setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.computeBoundingSphere();raw.dispose();finishGeometry(g,[s.side*6,y,s.z],1.2);const back=new THREE.Mesh(g,fracture);back.name='muratura-fratturata-in-spessore';pivot.add(back);panels.push({pivot,base:pivot.position.clone(),side:s.side});
  }
- const flyingSlab=new THREE.Mesh(slab(2.2,1.5,.28,19),stone);flyingSlab.name='lastra-che-risale';group.add(flyingSlab);
- const obstacle=new THREE.Mesh(slab(.82,.82,1.50,83),stone);obstacle.name='moncone-pilastro-corsia-sinistra';group.add(obstacle);
+ const flyingSlab=new THREE.Mesh(slab(2.4,1.7,.34,19),[floorSkin,fracture]);flyingSlab.name='lastra-che-risale';group.add(flyingSlab);
+ const deepSlab=new THREE.Mesh(flyingSlab.geometry,[floorSkin,fracture]);deepSlab.name='lastra-sotto-la-passerella';deepSlab.scale.set(.82,1,.76);group.add(deepSlab);
+ const columnParts=[];let y=-.75;
+ for(let i=0;i<3;i++){const h=[.46,.51,.53][i],g=slab(.70-i*.025,.70-i*.02,h-.012,83+i*7);const a=g.attributes.position;for(let j=0;j<a.count;j++){const h0=a.getY(j);a.setY(j,h0+.028*(Math.sin(a.getX(j)*15+i)+Math.cos(a.getZ(j)*13+i))*smooth(-h/2,h/2,h0));}g.computeVertexNormals();g.translate((i-1)*.025,y+h/2,0);columnParts.push(g);y+=h;}
+ const columnGeometry=mergeGeometries(columnParts);columnParts.forEach(g=>g.dispose());
+ const rebarParts=[];for(const x of[-.17,.12]){const path=new THREE.CatmullRomCurve3([new THREE.Vector3(x,.60,.05),new THREE.Vector3(x,.87,.05),new THREE.Vector3(x+.08,.99,.025)]);rebarParts.push(new THREE.TubeGeometry(path,5,.011,5,false));}const rebarGeometry=mergeGeometries(rebarParts);rebarParts.forEach(g=>g.dispose());finishGeometry(rebarGeometry);
+ const obstacle=new THREE.Group();obstacle.add(new THREE.Mesh(columnGeometry,fracture),new THREE.Mesh(rebarGeometry,metal));obstacle.name='moncone-pilastro-corsia-sinistra';group.add(obstacle);
+ const rightObstacle=new THREE.Group();rightObstacle.add(new THREE.Mesh(columnGeometry,fracture),new THREE.Mesh(rebarGeometry,metal));rightObstacle.name='moncone-pilastro-corsia-destra';group.add(rightObstacle);
  const skirts=bridge.config.breaks.map(b=>{const s=breakSkirt(b,mats.stone);group.add(s.mesh);return s;});
- const count=low?16:32,rockGeo=slab(.34,.26,.18,29),rocks=new THREE.InstancedMesh(rockGeo,stone,count);rocks.name='detriti-pietra-istanziati';rocks.frustumCulled=false;group.add(rocks);
+ const count=low?16:32,rockGeo=slab(.34,.26,.18,29),rocks=new THREE.InstancedMesh(rockGeo,fracture,count);rocks.name='detriti-pietra-istanziati';rocks.frustumCulled=false;group.add(rocks);
  const pose=new THREE.Object3D(),rockColour=new THREE.Color();
  for(let i=0;i<count;i++){pose.position.set(0,-4,z0-13);pose.updateMatrix();rocks.setMatrixAt(i,pose.matrix);rockColour.setRGB(.75+.25*noise(i),.73+.24*noise(i),.68+.20*noise(i));rocks.setColorAt(i,rockColour);}rocks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
  const dustCount=low?20:52,dustPosition=new Float32Array(dustCount*3),dustGeometry=new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(dustPosition,3).setUsage(THREE.DynamicDrawUsage));
@@ -66,34 +80,51 @@ export function createHybridEscapeArt({parent,mats,bridge,z0,wallPanels=[],reduc
  }
  const cg=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(cracks,3)).setAttribute('color',new THREE.Float32BufferAttribute(crackColour,3));cg.computeVertexNormals();cg.computeBoundingSphere();
  const crackMesh=new THREE.Mesh(cg,new THREE.MeshBasicMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));crackMesh.name='crepe-progressive';group.add(crackMesh);
- return{group,wallRoot,skirts,beam,obstacle,panels,rocks,dust,ready:Promise.resolve(),
-  update({index,elapsed,age,state,retryAge},player){
-   const reveal=index>=6?1:0,opened=index>=7?1:smooth(0,1.15,index===6?elapsed:0),fall=index<6?smooth(1.7,4.0,age):1;
-   const sideDepth=8*fall;let a=index>=5?8: index===4?8*smooth(1.1,2.4,elapsed):0,b=index>=12?8:index===11?8*smooth(2.4,4.3,elapsed):0;
-   bridge.setManual(sideDepth,sideDepth*.97,a,b);
-   bridge.setReality(opened);
+ const restoreMeshes=[flyingSlab,deepSlab,obstacle,rightObstacle],restoreY=new Float32Array(4),restoreRockY=new Float32Array(count);
+ const wallsPose=opened=>{
+  for(let i=0;i<panels.length;i++){const{pivot,base,side}=panels[i];pivot.position.copy(base);pivot.position.x-=side*opened*(1.4+i*.3);pivot.position.y+=opened*(1.2+i*.14);pivot.rotation.set(opened*.12,side*opened*.36,side*opened*.45);}
+ };
+ return{group,wallRoot,skirts,beam,obstacle,rightObstacle,flyingSlab,deepSlab,panels,rocks,dust,ready:Promise.resolve(),
+  update(state,player){
+   const {index,elapsed,age,marks={}}=state,p=id=>escapeProgress(state,id),id=state.stage?.id;
+   const gStart=marks['first-flight'],gravity=gStart===undefined?0:Math.max(0,age-gStart),opened=smooth(0,4.2,gravity),fall=smooth(1.7,4.3,age);
+   const a=8*smooth(.8,2.8,p('approach-gap')*2.8),b=8*smooth(.9,3,p('last-run')*3);
+   bridge.setManual(8*fall,8*fall*.97,a,b);bridge.setReality(smooth(0,1.25,gravity));
    for(let i=0;i<skirts.length;i++){const d=bridge.breakDepth.getComponent(i);skirts[i].mesh.position.y=-d;skirts[i].depth.value=d;}
-   const fallAway=index>4?1:index===4?smooth(0,.8,elapsed):0;beam.position.set(-2.8*fallAway,6.25-4.83*smooth(4.0,6.8,age)-4*fallAway*fallAway,z0-9.15);beam.rotation.set(.04,.04,-.10+.17*smooth(3.8,7.2,age)-fallAway*.8);beam.visible=index<7;
-   for(let i=0;i<panels.length;i++){
-    const {pivot,base,side}=panels[i];pivot.position.copy(base);pivot.position.x-=side*opened*(1.4+i*.3);pivot.position.y+=opened*(1.2+Math.sin(age*.23+i)*.3);pivot.rotation.set(opened*.12,side*opened*.36,side*opened*.45);
+   // Accelerating fall, a small damped impact, then a continuous sideways
+   // release. Nothing teleports or recycles through the camera frustum.
+   const bt=Math.max(0,age-4.1),impact=Math.sqrt((6.22-1.56)/1.62),after=Math.max(0,bt-impact),release=p('approach-gap')*2.8;
+   const beamY=bt<impact?6.22-1.62*bt*bt:1.56+.07*Math.exp(-after*7)*Math.sin(after*20);
+   beam.position.set(-1.6*release,beamY-2.1*release*release,z0-9.15);beam.rotation.set(.025,.025+release*.21,-.055+.06*smooth(0,impact,bt)-release*.40);beam.visible=release<1.6;
+   wallsPose(opened);
+   if(opened>0)for(let i=0;i<panels.length;i++){const pivot=panels[i].pivot;const drift=opened*.08*Math.sin(gravity*.6+i);pivot.position.y+=drift;pivot.rotation.z+=drift*.12;}
+   const lift=smooth(0,5.6,gravity);flyingSlab.visible=gravity>0;flyingSlab.position.set(-2.0,-.45+lift*2.8+lift*.12*Math.sin(gravity*.8),z0-15.5);flyingSlab.rotation.set(lift*.23,lift*.43,lift*.15);
+   deepSlab.visible=gravity>0;deepSlab.position.set(2.9,-4.1+lift*1.6,z0-17.8);deepSlab.rotation.set(.17*lift,-.4*lift,-.18*lift);
+   for(const [mesh,stage,x,z,rotation]of[[obstacle,'impossible-run',-.52,16.0,1],[rightObstacle,'approach-left',.52,18.75,-1]]){
+    const begin=marks[stage],t=begin===undefined?-1:Math.max(0,age-begin-.20),fallTime=1.35,hit=Math.max(0,t-fallTime);
+    mesh.visible=t>=0;mesh.position.set(x,t<fallTime?6.9-6.15*Math.pow(Math.max(0,t)/fallTime,2):.75+.035*Math.exp(-hit*8)*Math.sin(hit*23),z0-z);mesh.rotation.set(.035*rotation,.10*rotation,-.035*rotation);
    }
-   flyingSlab.visible=index>=6;flyingSlab.position.set(-2.2,opened*(2.2+Math.sin(age*.3)*.35),z0-15.5);flyingSlab.rotation.set(opened*.22,opened*.43,opened*.17);
-   obstacle.visible=index>=8;const drop=index===8?smooth(.25,2.4,elapsed):index>8?1:0;obstacle.position.set(-.63,6.8-6.05*drop,z0-16.95);obstacle.rotation.set(.05,.13,-.06);
    const live=globalThis.__lowQ?Math.min(16,count):count;rocks.count=live;
    for(let i=0;i<live;i++){
-    const cycle=(age*.48+noise(i)*2.1)%2.1,side=i%2?-1:1,x=side*(1.55+noise(i+2)*2.7),initialY=3.0+noise(i+7)*2.0;
-    pose.position.set(x+Math.sin(age*.31+i)*.16,reveal?1.0+noise(i+3)*1.4+cycle*1.5:initialY-cycle*cycle*2.3,z0-8.3-noise(i+11)*12.3);
-    pose.rotation.set(age*(reduced?.04:.13)+i*.8,i+age*.10,i*.4);const scale=.45+noise(i+17)*1.0;pose.scale.setScalar(scale);pose.updateMatrix();rocks.setMatrixAt(i,pose.matrix);
+    const side=i%2?-1:1,release=1.75+noise(i+9)*2.1,t=Math.max(0,age-release),y0=4.8+noise(i+7),startT=gStart===undefined?0:Math.max(0,gStart-release),atLift=Math.max(-6,y0-2.3*startT*startT),blend=smooth(0,6.4,gravity),target=.7+noise(i+3)*2.8;
+    pose.position.set(side*(1.6+noise(i+2)*2.3)+blend*.13*Math.sin(gravity*.6+i),gStart===undefined?Math.max(-6,y0-2.3*t*t):THREE.MathUtils.lerp(atLift,target,blend)+blend*.10*Math.sin(gravity*.8+i),z0-8.5-noise(i+11)*12.2);
+    pose.rotation.set(i*.8+age*(reduced?.025:.075),i+age*.07,i*.4+gravity*.10);pose.scale.setScalar(.45+noise(i+17)*.9);pose.updateMatrix();rocks.setMatrixAt(i,pose.matrix);
    }rocks.instanceMatrix.needsUpdate=true;rocks.visible=age>1.8;
-   const burst=index===0?smooth(.5,2.5,elapsed)*(1-smooth(3,4.5,elapsed)):index===3?1-smooth(.25,.75,elapsed):index===6?1-smooth(.3,1.15,elapsed):index===10?1-smooth(.15,.85,elapsed):0;
-   dustGeometry.setDrawRange(0,globalThis.__lowQ?Math.min(20,dustCount):dustCount);
-   dustMaterial.uniforms.uOpacity.value=(globalThis.__lowQ?.07:.15)*burst;
-   for(let i=0;i<dustCount;i++){dustPosition[i*3]=(noise(i+31)-.5)*3.2;dustPosition[i*3+1]=.45+noise(i+47)*2.8+elapsed*.18;dustPosition[i*3+2]=player.z-1.6-noise(i+79)*4.5;}dustGeometry.attributes.position.needsUpdate=true;
+   // World-anchored dust, released at actual impacts instead of following the
+   // view. One small pass, bounded lifetime, no large translucent cards.
+   let burstAge=age-1.8,originX=0,originY=3.0,originZ=z0-8.5;
+   const beamHit=4.1+Math.sqrt(4.66/1.62);if(age>=beamHit){burstAge=age-beamHit;originY=1.45;originZ=z0-9.15;}
+   if(marks['impossible-run']!==undefined){burstAge=age-marks['impossible-run']-1.55;originX=-.52;originY=.35;originZ=z0-16.0;}
+   if(marks['approach-left']!==undefined){burstAge=age-marks['approach-left']-1.55;originX=.52;originY=.35;originZ=z0-18.75;}
+   dustGeometry.setDrawRange(0,globalThis.__lowQ?Math.min(20,dustCount):dustCount);dust.visible=burstAge>=0&&burstAge<2.8;dustMaterial.uniforms.uOpacity.value=(globalThis.__lowQ?.10:.17)*smooth(0,.15,burstAge)*(1-smooth(.5,2.8,burstAge));
+   for(let i=0;i<dustCount;i++){const t=Math.max(0,burstAge-noise(i)*.15);dustPosition[i*3]=originX+(noise(i+31)-.5)*(1+t*.9);dustPosition[i*3+1]=originY+noise(i+47)*.7+t*.18;dustPosition[i*3+2]=originZ+(noise(i+79)-.5)*(1+t*.8);}dustGeometry.attributes.position.needsUpdate=true;
    cg.setDrawRange(0,Math.floor(Math.min(1,age/6)*cracks.length/9)*3);
   },
+  beginRestore(){restoreMeshes.forEach((m,i)=>restoreY[i]=m.position.y);for(let i=0;i<rocks.count;i++){rocks.getMatrixAt(i,pose.matrix);restoreRockY[i]=pose.matrix.elements[13];}},
+  restore(factor){wallsPose(factor);restoreMeshes.forEach((m,i)=>m.position.y=THREE.MathUtils.lerp(-2.2,restoreY[i],factor));for(let i=0;i<rocks.count;i++){rocks.getMatrixAt(i,pose.matrix);pose.matrix.elements[13]=restoreRockY[i]-(1-factor)*6;rocks.setMatrixAt(i,pose.matrix);}rocks.instanceMatrix.needsUpdate=true;cg.setDrawRange(0,Math.floor(factor*cracks.length/9)*3);},
   restoreSkirts(){for(let i=0;i<skirts.length;i++){const d=bridge.breakDepth.getComponent(i);skirts[i].mesh.position.y=-d;skirts[i].depth.value=d;}},
   resetWalls(){for(const p of panels){p.pivot.position.copy(p.base);p.pivot.rotation.set(0,0,0);}},
-  restoreWalls(factor){for(let i=0;i<panels.length;i++){const p=panels[i];p.pivot.position.copy(p.base);p.pivot.position.x-=p.side*factor*(1.4+i*.3);p.pivot.position.y+=factor*1.2;p.pivot.rotation.set(factor*.12,p.side*factor*.36,p.side*factor*.45);}},
+  restoreWalls(factor){wallsPose(factor);},
   hide(){group.visible=false;this.resetWalls();},
  };
 }
