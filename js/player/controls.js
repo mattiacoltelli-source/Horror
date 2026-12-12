@@ -7,6 +7,7 @@ export function createControls(el = document.body) {
   let mp = null, lp = null; // pointer ids
   let mo = { x: 0, y: 0 }, ll = { x: 0, y: 0 };
   const R = 46;
+  st.reset=()=>{st.keys.clear();mp=lp=null;st.move.x=st.move.y=st.look.x=st.look.y=0;stick.style.opacity=0;knob.style.transform='translate(0,0)';};
 
   el.addEventListener('pointerdown', (e) => {
     if (!st.enabled || e.target.closest('button')) return;

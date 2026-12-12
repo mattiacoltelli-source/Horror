@@ -1,0 +1,3007 @@
+{
+  "baseline": "e294a4d2d5fe49f33245ba676d13b4db5300a347",
+  "evidenceDirectory": "/workspace/artifacts/horror-hybrid-escape",
+  "sourceSHA256": {
+    "css/style.css": "195ae76b3848a37e8e8e03f20480d2225f75e170d37b4f787e398aac3d3ef842",
+    "js/audio/audio.js": "9649c5ebf418fcc7fdf9d6194dbc274fb2c99d47e58993705a10ca7826220d36",
+    "js/audio/collapse.js": "a5417540ee3427538e38a0c349fe69b1b245cf650ec756987d78ccb2ee16983e",
+    "js/events/hybrid-escape-state.js": "05760a13b01e7db31b3ab693fe950f9bfc7943bb93427677784da5f8ebbdd038",
+    "js/events/hybrid-escape.js": "c88815cd363eb27952f756244eb1a03f81ba87757b0693a4fe03e204df2dc3d2",
+    "js/events/ward.js": "0146dbd0941e6729c214d0508f26efe4b36a59f59506bb65aca9cd6de6946f2a",
+    "js/events/warehouse-bridge.js": "b35f75bf5800de04f4cfc1ee356de612d23bb1ddb769522cbf5c4ccf594b3ec8",
+    "js/events/warehouse.js": "0f913a250c7d8b37161ee50195d6c0be5b0512b203b288dbab8686de2c4ef786",
+    "js/main.js": "e571921fffeec71d80b56ad0675689d703b6e01ef51aac22c6cee21c426a2847",
+    "js/narrative-copy.js": "c97411905400c60918036e4661b256d5c7ad67f8b7fe3ff73d87e974979912c7",
+    "js/player/controls.js": "001e724c378be68fea02cb40676d41dce010a3ae8f8cf7f55af92e34fa60cca7",
+    "js/player/player.js": "f1df1f296a45c71a131f11e674a032fa84cdaedb556590c7db24f63c458953e5",
+    "js/world/abyss-bridge.js": "4efafc901b8aa987b6f3324d0f70fbd305917329c25aa264baa09e48d2b67f23",
+    "js/world/abyss-material.js": "0a2e9b32d1ac8c180abac2caee016f60590e00d1b153da272b9578c3919eb515",
+    "js/world/hospital-service-door.js": "85a28fc94e8e32e0d5eb0081ba032021f2aae4933cdc4e3c1baa697f5e57762b",
+    "js/world/hybrid-escape-art.js": "27fd40264d7e533932cc636f1dc7cefe21ad8a54e2e223b31ed1a3ba425eb093",
+    "js/world/room-details.js": "dd7d52d817b4607b9f6c12e83d8b2d2686563ae3d731c02b35455a526208e1af",
+    "js/world/rooms.js": "6e0d65d358a6bc9aadea1c982341f874880201856165b995a418b822f45db215",
+    "js/world/worn-arch.js": "4b6dc65435a18e2f8ba8f1387c98c1bab9d810bad0223ce771b605b5186593b3",
+    "sw.js": "b88cdb20728b33d3313b1a04cc3eff884ebb1d52a31d59f019a42bd0298b778f"
+  },
+  "checks": {
+    "nativeGameplay": {
+      "result": "PASS",
+      "quality": "mid",
+      "reduced": false,
+      "profile": "base",
+      "initial": {
+        "phase": "warning",
+        "index": 0,
+        "state": "idle",
+        "age": 0,
+        "elapsed": 0,
+        "failures": 0,
+        "actions": [],
+        "pos": [
+          0.3,
+          1.62,
+          -401.6
+        ],
+        "owner": false,
+        "draw": {
+          "frame": 47,
+          "calls": 132,
+          "triangles": 214463,
+          "points": 810,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 118,
+          "textures": 329
+        },
+        "programs": 132,
+        "pr": 0.8,
+        "breaks": [
+          0,
+          0
+        ],
+        "weapon": null,
+        "done": false
+      },
+      "end": {
+        "phase": "landing",
+        "index": 14,
+        "state": "complete",
+        "age": 27.166666666666405,
+        "elapsed": 2.5,
+        "failures": 0,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 6.833333333333314
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 10.000000000000076
+          },
+          {
+            "index": 9,
+            "action": "avoid",
+            "source": "button",
+            "age": 18.183333333333582
+          },
+          {
+            "index": 12,
+            "action": "jump",
+            "source": "button",
+            "age": 23.349999999999955
+          }
+        ],
+        "pos": [
+          0.5378487671042498,
+          1.62,
+          -423
+        ],
+        "owner": false,
+        "draw": {
+          "frame": 93,
+          "calls": 55,
+          "triangles": 106757,
+          "points": 862,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 130,
+          "textures": 329
+        },
+        "programs": 132,
+        "pr": 0.8,
+        "breaks": [
+          7.284697687844521,
+          7.284697687844521
+        ],
+        "weapon": null,
+        "done": false
+      },
+      "checks": [
+        "four native button cues, no asset requests or shader growth",
+        "native proximity/gaze trigger",
+        "real touch swipe down",
+        "real touch joystick / automatic safe-lane dodge",
+        "pause/background and keyboard guard",
+        "two local jump retries preserve duck; wider assisted window",
+        "keyboard final jump",
+        "floor, walls and movement restore",
+        "native axe choice after escape",
+        "chapter leave cancels ownership and HUD"
+      ],
+      "errors": [],
+      "downloads": 0,
+      "limitations": [
+        "Staged positions and clock; native QTE button handlers. Software Chromium, not physical Android FPS."
+      ],
+      "frames": [
+        {
+          "id": "07-dodge-prompt",
+          "phase": "avoid",
+          "draw": {
+            "frame": 70,
+            "calls": 72,
+            "triangles": 120844,
+            "points": 862,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 130,
+            "textures": 329
+          },
+          "programs": 132,
+          "pr": 0.8,
+          "softwareCadence": {
+            "samples": 16,
+            "fps": 3.333402779224566,
+            "p50Ms": 283.3000000000029,
+            "p95Ms": 616.5
+          }
+        }
+      ]
+    },
+    "latestReducedGameplay": {
+      "result": "PASS",
+      "quality": "low",
+      "reduced": true,
+      "profile": "yana",
+      "initial": {
+        "phase": "warning",
+        "index": 0,
+        "state": "idle",
+        "age": 0,
+        "elapsed": 0,
+        "failures": 0,
+        "actions": [],
+        "pos": [
+          0.3,
+          1.62,
+          -401.6
+        ],
+        "owner": false,
+        "draw": {
+          "frame": 52,
+          "calls": 115,
+          "triangles": 176325,
+          "points": 460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 104,
+          "textures": 324
+        },
+        "programs": 132,
+        "pr": 0.8,
+        "breaks": [
+          0,
+          0
+        ],
+        "weapon": null,
+        "done": false
+      },
+      "end": {
+        "phase": "landing",
+        "index": 14,
+        "state": "complete",
+        "age": 27.166666666666405,
+        "elapsed": 2.5,
+        "failures": 0,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 6.833333333333314
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 10.000000000000076
+          },
+          {
+            "index": 9,
+            "action": "avoid",
+            "source": "button",
+            "age": 18.183333333333582
+          },
+          {
+            "index": 12,
+            "action": "jump",
+            "source": "button",
+            "age": 23.349999999999955
+          }
+        ],
+        "pos": [
+          0.5378487671042498,
+          1.62,
+          -423
+        ],
+        "owner": false,
+        "draw": {
+          "frame": 96,
+          "calls": 24,
+          "triangles": 29721,
+          "points": 480,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 114,
+          "textures": 324
+        },
+        "programs": 132,
+        "pr": 0.8,
+        "breaks": [
+          7.768926617282723,
+          7.768926617282723
+        ],
+        "weapon": null,
+        "done": false
+      },
+      "checks": [
+        "reduced-motion look remains free without a forced return",
+        "four native button cues, no asset requests or shader growth"
+      ],
+      "errors": [],
+      "downloads": 0,
+      "limitations": [
+        "Staged positions and clock; native QTE button handlers. Software Chromium, not physical Android FPS."
+      ],
+      "frames": [
+        {
+          "id": "07-dodge-prompt",
+          "phase": "avoid",
+          "draw": {
+            "frame": 73,
+            "calls": 30,
+            "triangles": 23228,
+            "points": 480,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 114,
+            "textures": 324
+          },
+          "programs": 132,
+          "pr": 0.8,
+          "softwareCadence": {
+            "samples": 16,
+            "fps": 7.500117189331099,
+            "p50Ms": 116.70000000000437,
+            "p95Ms": 300
+          }
+        }
+      ]
+    },
+    "midSequence": {
+      "result": "PASS",
+      "quality": "mid",
+      "reduced": false,
+      "profile": "base",
+      "initial": {
+        "phase": "warning",
+        "index": 0,
+        "state": "idle",
+        "age": 0,
+        "elapsed": 0,
+        "failures": 0,
+        "actions": [],
+        "pos": [
+          0.3,
+          1.62,
+          -401.6
+        ],
+        "owner": false,
+        "draw": {
+          "frame": 57,
+          "calls": 132,
+          "triangles": 214463,
+          "points": 810,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 118,
+          "textures": 329
+        },
+        "programs": 132,
+        "pr": 0.8,
+        "breaks": [
+          0,
+          0
+        ],
+        "weapon": null,
+        "done": false
+      },
+      "end": {
+        "phase": "landing",
+        "index": 14,
+        "state": "complete",
+        "age": 27.166666666666405,
+        "elapsed": 2.5,
+        "failures": 0,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 6.833333333333314
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 10.000000000000076
+          },
+          {
+            "index": 9,
+            "action": "avoid",
+            "source": "button",
+            "age": 18.183333333333582
+          },
+          {
+            "index": 12,
+            "action": "jump",
+            "source": "button",
+            "age": 23.349999999999955
+          }
+        ],
+        "pos": [
+          0.5378487671042498,
+          1.62,
+          -423
+        ],
+        "owner": false,
+        "draw": {
+          "frame": 214,
+          "calls": 55,
+          "triangles": 106757,
+          "points": 862,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 131,
+          "textures": 329
+        },
+        "programs": 132,
+        "pr": 0.8,
+        "breaks": [
+          7.284697687844521,
+          7.284697687844521
+        ],
+        "weapon": null,
+        "done": false
+      },
+      "checks": [
+        "four native button cues, no asset requests or shader growth",
+        "native proximity/gaze trigger",
+        "real touch swipe down",
+        "real touch joystick / automatic safe-lane dodge",
+        "pause/background and keyboard guard",
+        "two local jump retries preserve duck; wider assisted window",
+        "keyboard final jump",
+        "floor, walls and movement restore",
+        "native axe choice after escape",
+        "chapter leave cancels ownership and HUD"
+      ],
+      "errors": [],
+      "downloads": 0,
+      "limitations": [
+        "Staged positions and clock; native QTE button handlers. Software Chromium, not physical Android FPS."
+      ],
+      "frames": [
+        {
+          "id": "01-warning",
+          "phase": "warning",
+          "draw": {
+            "frame": 66,
+            "calls": 102,
+            "triangles": 161834,
+            "points": 862,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 124,
+            "textures": 329
+          },
+          "programs": 132,
+          "pr": 0.8,
+          "softwareCadence": {
+            "samples": 16,
+            "fps": 2.546513663637377,
+            "p50Ms": 366.59999999999854,
+            "p95Ms": 900
+          }
+        },
+        {
+          "id": "02-duck-prompt",
+          "phase": "duck",
+          "draw": {
+            "frame": 92,
+            "calls": 100,
+            "triangles": 154299,
+            "points": 862,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 125,
+            "textures": 329
+          },
+          "programs": 132,
+          "pr": 0.8
+        },
+        {
+          "id": "03-under-beam",
+          "phase": "under-beam",
+          "draw": {
+            "frame": 101,
+            "calls": 98,
+            "triangles": 150331,
+            "points": 862,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 125,
+            "textures": 329
+          },
+          "programs": 132,
+          "pr": 0.8
+        },
+        {
+          "id": "04-gap-prompt",
+          "phase": "jump",
+          "draw": {
+            "frame": 109,
+            "calls": 86,
+            "triangles": 143441,
+            "points": 862,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 125,
+            "textures": 329
+          },
+          "programs": 132,
+          "pr": 0.8
+        },
+        {
+          "id": "05-first-jump",
+          "phase": "first-flight",
+          "draw": {
+            "frame": 118,
+            "calls": 86,
+            "triangles": 132530,
+            "points": 862,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 127,
+            "textures": 329
+          },
+          "programs": 132,
+          "pr": 0.8
+        },
+        {
+          "id": "06-reality",
+          "phase": "revelation",
+          "draw": {
+            "frame": 126,
+            "calls": 30,
+            "triangles": 12914,
+            "points": 862,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 130,
+            "textures": 329
+          },
+          "programs": 132,
+          "pr": 0.8,
+          "softwareCadence": {
+            "samples": 16,
+            "fps": 4.324441201113533,
+            "p50Ms": 250,
+            "p95Ms": 416.6999999999971
+          }
+        },
+        {
+          "id": "07-dodge-prompt",
+          "phase": "avoid",
+          "draw": {
+            "frame": 152,
+            "calls": 72,
+            "triangles": 120844,
+            "points": 862,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 131,
+            "textures": 329
+          },
+          "programs": 132,
+          "pr": 0.8,
+          "softwareCadence": {
+            "samples": 16,
+            "fps": 1.389335116313399,
+            "p50Ms": 616.6000000000058,
+            "p95Ms": 1366.5999999999913
+          }
+        },
+        {
+          "id": "08-last-gap",
+          "phase": "last-jump",
+          "draw": {
+            "frame": 179,
+            "calls": 62,
+            "triangles": 109360,
+            "points": 862,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 131,
+            "textures": 329
+          },
+          "programs": 132,
+          "pr": 0.8
+        },
+        {
+          "id": "09-last-jump",
+          "phase": "last-flight",
+          "draw": {
+            "frame": 189,
+            "calls": 61,
+            "triangles": 112175,
+            "points": 862,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 131,
+            "textures": 329
+          },
+          "programs": 132,
+          "pr": 0.8
+        },
+        {
+          "id": "10-safe",
+          "phase": "landing",
+          "draw": {
+            "frame": 196,
+            "calls": 55,
+            "triangles": 106757,
+            "points": 862,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 131,
+            "textures": 329
+          },
+          "programs": 132,
+          "pr": 0.8,
+          "softwareCadence": {
+            "samples": 16,
+            "fps": 2.7908112539463787,
+            "p50Ms": 350,
+            "p95Ms": 700.1000000000058
+          }
+        }
+      ]
+    },
+    "lowReducedSequence": {
+      "result": "PASS",
+      "quality": "low",
+      "reduced": true,
+      "profile": "yana",
+      "initial": {
+        "phase": "warning",
+        "index": 0,
+        "state": "idle",
+        "age": 0,
+        "elapsed": 0,
+        "failures": 0,
+        "actions": [],
+        "pos": [
+          0.3,
+          1.62,
+          -401.6
+        ],
+        "owner": false,
+        "draw": {
+          "frame": 68,
+          "calls": 115,
+          "triangles": 176325,
+          "points": 460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 104,
+          "textures": 324
+        },
+        "programs": 132,
+        "pr": 0.8,
+        "breaks": [
+          0,
+          0
+        ],
+        "weapon": null,
+        "done": false
+      },
+      "end": {
+        "phase": "landing",
+        "index": 14,
+        "state": "complete",
+        "age": 27.166666666666405,
+        "elapsed": 2.5,
+        "failures": 0,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 6.833333333333314
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 10.000000000000076
+          },
+          {
+            "index": 9,
+            "action": "avoid",
+            "source": "button",
+            "age": 18.183333333333582
+          },
+          {
+            "index": 12,
+            "action": "jump",
+            "source": "button",
+            "age": 23.349999999999955
+          }
+        ],
+        "pos": [
+          0.5378487671042498,
+          1.62,
+          -423
+        ],
+        "owner": false,
+        "draw": {
+          "frame": 223,
+          "calls": 45,
+          "triangles": 90151,
+          "points": 480,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 114,
+          "textures": 324
+        },
+        "programs": 132,
+        "pr": 0.8,
+        "breaks": [
+          7.768926617282723,
+          7.768926617282723
+        ],
+        "weapon": null,
+        "done": false
+      },
+      "checks": [
+        "four native button cues, no asset requests or shader growth"
+      ],
+      "errors": [],
+      "downloads": 0,
+      "limitations": [
+        "Staged positions and clock; native QTE button handlers. Software Chromium, not physical Android FPS."
+      ],
+      "frames": [
+        {
+          "id": "01-warning",
+          "phase": "warning",
+          "draw": {
+            "frame": 75,
+            "calls": 91,
+            "triangles": 140160,
+            "points": 480,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 110,
+            "textures": 324
+          },
+          "programs": 132,
+          "pr": 0.8,
+          "softwareCadence": {
+            "samples": 16,
+            "fps": 6.274755872779321,
+            "p50Ms": 166.60000000000218,
+            "p95Ms": 350
+          }
+        },
+        {
+          "id": "02-duck-prompt",
+          "phase": "duck",
+          "draw": {
+            "frame": 101,
+            "calls": 88,
+            "triangles": 128865,
+            "points": 480,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 111,
+            "textures": 324
+          },
+          "programs": 132,
+          "pr": 0.8
+        },
+        {
+          "id": "03-under-beam",
+          "phase": "under-beam",
+          "draw": {
+            "frame": 110,
+            "calls": 86,
+            "triangles": 126193,
+            "points": 480,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 111,
+            "textures": 324
+          },
+          "programs": 132,
+          "pr": 0.8
+        },
+        {
+          "id": "04-gap-prompt",
+          "phase": "jump",
+          "draw": {
+            "frame": 118,
+            "calls": 72,
+            "triangles": 119385,
+            "points": 480,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 111,
+            "textures": 324
+          },
+          "programs": 132,
+          "pr": 0.8
+        },
+        {
+          "id": "05-first-jump",
+          "phase": "first-flight",
+          "draw": {
+            "frame": 127,
+            "calls": 72,
+            "triangles": 111622,
+            "points": 480,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 113,
+            "textures": 324
+          },
+          "programs": 132,
+          "pr": 0.8
+        },
+        {
+          "id": "06-reality",
+          "phase": "revelation",
+          "draw": {
+            "frame": 135,
+            "calls": 65,
+            "triangles": 109292,
+            "points": 480,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 113,
+            "textures": 324
+          },
+          "programs": 132,
+          "pr": 0.8,
+          "softwareCadence": {
+            "samples": 16,
+            "fps": 7.007401567906092,
+            "p50Ms": 133.3000000000029,
+            "p95Ms": 316.59999999999854
+          }
+        },
+        {
+          "id": "07-dodge-prompt",
+          "phase": "avoid",
+          "draw": {
+            "frame": 160,
+            "calls": 61,
+            "triangles": 100396,
+            "points": 480,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 114,
+            "textures": 324
+          },
+          "programs": 132,
+          "pr": 0.8,
+          "softwareCadence": {
+            "samples": 16,
+            "fps": 5.714489803207255,
+            "p50Ms": 166.59999999999854,
+            "p95Ms": 416.6999999999971
+          }
+        },
+        {
+          "id": "08-last-gap",
+          "phase": "last-jump",
+          "draw": {
+            "frame": 187,
+            "calls": 52,
+            "triangles": 92800,
+            "points": 480,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 114,
+            "textures": 324
+          },
+          "programs": 132,
+          "pr": 0.8
+        },
+        {
+          "id": "09-last-jump",
+          "phase": "last-flight",
+          "draw": {
+            "frame": 196,
+            "calls": 50,
+            "triangles": 95565,
+            "points": 480,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 114,
+            "textures": 324
+          },
+          "programs": 132,
+          "pr": 0.8
+        },
+        {
+          "id": "10-safe",
+          "phase": "landing",
+          "draw": {
+            "frame": 205,
+            "calls": 45,
+            "triangles": 90151,
+            "points": 480,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 114,
+            "textures": 324
+          },
+          "programs": 132,
+          "pr": 0.8,
+          "softwareCadence": {
+            "samples": 16,
+            "fps": 5.246245655452811,
+            "p50Ms": 183.3000000000029,
+            "p95Ms": 333.3000000000029
+          }
+        }
+      ]
+    },
+    "fixedViewCost": {
+      "result": "PASS",
+      "view": [
+        0.1,
+        1.62,
+        -407
+      ],
+      "rows": [
+        {
+          "draw": {
+            "frame": 63,
+            "calls": 85,
+            "triangles": 138030,
+            "points": 460,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 102,
+            "textures": 323
+          },
+          "programs": 122,
+          "roomGeometryBytes": 10633424,
+          "ratio": 0.7,
+          "stage": "before",
+          "cadence": {
+            "samples": 20,
+            "fps": 8.6329693097941,
+            "p50Ms": 116.70000000000073,
+            "p95Ms": 149.90000000000146
+          }
+        },
+        {
+          "draw": {
+            "frame": 64,
+            "calls": 85,
+            "triangles": 138433,
+            "points": 460,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 104,
+            "textures": 324
+          },
+          "programs": 132,
+          "roomGeometryBytes": 10743356,
+          "ratio": 0.7,
+          "stage": "after",
+          "cadence": {
+            "samples": 20,
+            "fps": 8.759635599159072,
+            "p50Ms": 116.59999999999854,
+            "p95Ms": 150.09999999999854
+          }
+        }
+      ],
+      "limitations": [
+        "Single software Chromium process, low detail, actual DPR .7, 360x804 screenshot. Idle room comparison; active sequence costs are separately captured.",
+        "GPU byte values are not queried; geometry attribute bytes are a CPU estimate, not texture VRAM.",
+        "Software timings do not predict Android FPS."
+      ]
+    },
+    "streaming": {
+      "start": {
+        "room": "tunnel",
+        "assets": {
+          "pending": 0,
+          "preparing": 0,
+          "cached": 6,
+          "rooms": [
+            {
+              "id": "combat",
+              "created": false,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "hall",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": false
+            },
+            {
+              "id": "space",
+              "created": false,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "cellar",
+              "created": false,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "ward",
+              "created": false,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "morgue",
+              "created": false,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "warehouse",
+              "created": false,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "tower",
+              "created": false,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "chapel",
+              "created": false,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "tunnel",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": true
+            }
+          ],
+          "released": {
+            "textures": 0,
+            "geometries": 0,
+            "materials": 0,
+            "instances": 0,
+            "evictions": 0
+          }
+        },
+        "memory": {
+          "geometries": 71,
+          "textures": 85
+        },
+        "draw": {
+          "frame": 68,
+          "calls": 81,
+          "triangles": 74723,
+          "points": 1510,
+          "lines": 0
+        },
+        "programs": 49,
+        "ratio": 0.7,
+        "notes": [],
+        "created": [],
+        "requests": [
+          "assets/models/kit_ind.glb",
+          "assets/models/kit_pipes.glb",
+          "assets/models/kit_cables.glb",
+          "assets/models/kit_manhole.glb",
+          "assets/models/kit_fence.glb",
+          "assets/models/whisperer.glb",
+          "assets/tex/space-baked/00.rgba.gz",
+          "assets/tex/blood_font.png",
+          "assets/tex/blood_real.png",
+          "assets/tex/blood_digits.png",
+          "assets/tex/brick_c.jpg",
+          "assets/tex/brick_n.jpg",
+          "assets/tex/brick_orm.jpg",
+          "assets/tex/stone_c.jpg",
+          "assets/tex/stone_n.jpg",
+          "assets/tex/stone_orm.jpg",
+          "assets/tex/floorA_c.jpg",
+          "assets/tex/floorA_n.jpg",
+          "assets/tex/floorA_orm.jpg",
+          "assets/tex/floorB_c.jpg",
+          "assets/tex/floorB_n.jpg",
+          "assets/tex/floorB_orm.jpg",
+          "assets/tex/rust_c.jpg",
+          "assets/tex/rust_n.jpg",
+          "assets/tex/rust_orm.jpg",
+          "assets/tex/mg_floor.jpg",
+          "assets/tex/handM.png",
+          "assets/tex/handN.png",
+          "assets/tex/pt_gravel.webp",
+          "assets/tex/pt_layers.webp",
+          "assets/tex/bath_bg.jpg",
+          "assets/models/lamp.glb",
+          "assets/models/slamp2.glb",
+          "assets/models/can.glb",
+          "assets/models/tank.glb",
+          "assets/models/rim.glb",
+          "assets/models/cam.glb",
+          "assets/tex/handA.png",
+          "assets/tex/handC.png",
+          "assets/tex/reliquary/gothic-arch.webp",
+          "assets/tex/reliquary/arch-bump.webp",
+          "assets/tex/cosmic_ground.webp",
+          "assets/tex/cosmic_lava.webp",
+          "assets/tex/sign_in.webp",
+          "assets/tex/sign_out.webp",
+          "assets/models/m_whisperer.glb",
+          "assets/models/m_pirate.glb",
+          "assets/models/m_nurse.glb",
+          "assets/models/m_occ.glb",
+          "assets/models/m_diver.glb",
+          "assets/models/m_bell.glb",
+          "assets/models/m_varka.glb",
+          "assets/models/m_root.glb",
+          "assets/models/slamp1.glb",
+          "assets/models/door.glb",
+          "assets/models/x_rat.glb",
+          "assets/tex/pt_blocks.webp",
+          "assets/tex/pic_mural_ritual.webp",
+          "assets/tex/wr_std_h.png",
+          "assets/tex/pic_mural_infernal_smoke.webp",
+          "assets/tex/wr_std_t3.png",
+          "assets/tex/wr_sigil.png",
+          "assets/tex/sym_house.png",
+          "assets/audio/step0.mp3",
+          "assets/audio/step1.mp3",
+          "assets/audio/step2.mp3",
+          "assets/audio/step3.mp3",
+          "assets/audio/step4.mp3",
+          "assets/audio/crowd_drone.mp3",
+          "assets/audio/demon_growl.mp3",
+          "assets/audio/fire_swoosh.mp3"
+        ],
+        "assetsFetched": [
+          {
+            "name": "models/kit_ind.glb",
+            "bytes": 482000
+          },
+          {
+            "name": "models/kit_pipes.glb",
+            "bytes": 788136
+          },
+          {
+            "name": "models/kit_cables.glb",
+            "bytes": 675820
+          },
+          {
+            "name": "models/kit_manhole.glb",
+            "bytes": 106728
+          },
+          {
+            "name": "models/kit_fence.glb",
+            "bytes": 1493700
+          },
+          {
+            "name": "models/whisperer.glb",
+            "bytes": 1397188
+          },
+          {
+            "name": "tex/space-baked/00.rgba.gz",
+            "bytes": 1156308
+          },
+          {
+            "name": "tex/blood_font.png",
+            "bytes": 64908
+          },
+          {
+            "name": "tex/blood_real.png",
+            "bytes": 378680
+          },
+          {
+            "name": "tex/blood_digits.png",
+            "bytes": 143406
+          },
+          {
+            "name": "tex/brick_c.jpg",
+            "bytes": 122638
+          },
+          {
+            "name": "tex/brick_n.jpg",
+            "bytes": 114825
+          },
+          {
+            "name": "tex/brick_orm.jpg",
+            "bytes": 114328
+          },
+          {
+            "name": "tex/stone_n.jpg",
+            "bytes": 79707
+          },
+          {
+            "name": "tex/stone_c.jpg",
+            "bytes": 125409
+          },
+          {
+            "name": "tex/stone_orm.jpg",
+            "bytes": 6650
+          },
+          {
+            "name": "tex/floorA_c.jpg",
+            "bytes": 293046
+          },
+          {
+            "name": "tex/floorA_n.jpg",
+            "bytes": 126247
+          },
+          {
+            "name": "tex/floorA_orm.jpg",
+            "bytes": 97578
+          },
+          {
+            "name": "tex/floorB_c.jpg",
+            "bytes": 250677
+          },
+          {
+            "name": "tex/floorB_n.jpg",
+            "bytes": 88205
+          },
+          {
+            "name": "tex/floorB_orm.jpg",
+            "bytes": 109878
+          },
+          {
+            "name": "tex/rust_c.jpg",
+            "bytes": 263296
+          },
+          {
+            "name": "tex/rust_n.jpg",
+            "bytes": 185972
+          },
+          {
+            "name": "tex/rust_orm.jpg",
+            "bytes": 164723
+          },
+          {
+            "name": "tex/mg_floor.jpg",
+            "bytes": 30038
+          },
+          {
+            "name": "tex/handM.png",
+            "bytes": 122584
+          },
+          {
+            "name": "tex/handN.png",
+            "bytes": 122361
+          },
+          {
+            "name": "tex/pt_gravel.webp",
+            "bytes": 45746
+          },
+          {
+            "name": "tex/pt_layers.webp",
+            "bytes": 29304
+          },
+          {
+            "name": "tex/bath_bg.jpg",
+            "bytes": 45185
+          },
+          {
+            "name": "models/lamp.glb",
+            "bytes": 206736
+          },
+          {
+            "name": "models/slamp2.glb",
+            "bytes": 306548
+          },
+          {
+            "name": "models/can.glb",
+            "bytes": 126060
+          },
+          {
+            "name": "models/tank.glb",
+            "bytes": 166512
+          },
+          {
+            "name": "models/rim.glb",
+            "bytes": 154740
+          },
+          {
+            "name": "models/cam.glb",
+            "bytes": 333412
+          },
+          {
+            "name": "tex/handA.png",
+            "bytes": 33352
+          },
+          {
+            "name": "tex/handC.png",
+            "bytes": 20478
+          },
+          {
+            "name": "tex/reliquary/gothic-arch.webp",
+            "bytes": 143532
+          },
+          {
+            "name": "tex/reliquary/arch-bump.webp",
+            "bytes": 7368
+          },
+          {
+            "name": "tex/cosmic_ground.webp",
+            "bytes": 178132
+          },
+          {
+            "name": "tex/cosmic_lava.webp",
+            "bytes": 126048
+          },
+          {
+            "name": "tex/sign_in.webp",
+            "bytes": 44934
+          },
+          {
+            "name": "tex/sign_out.webp",
+            "bytes": 53892
+          },
+          {
+            "name": "models/m_whisperer.glb",
+            "bytes": 491268
+          },
+          {
+            "name": "models/m_pirate.glb",
+            "bytes": 510344
+          },
+          {
+            "name": "models/m_nurse.glb",
+            "bytes": 496372
+          },
+          {
+            "name": "models/m_occ.glb",
+            "bytes": 510032
+          },
+          {
+            "name": "models/m_diver.glb",
+            "bytes": 502184
+          },
+          {
+            "name": "models/m_bell.glb",
+            "bytes": 503300
+          },
+          {
+            "name": "models/m_varka.glb",
+            "bytes": 509832
+          },
+          {
+            "name": "models/m_root.glb",
+            "bytes": 502588
+          },
+          {
+            "name": "models/slamp1.glb",
+            "bytes": 361040
+          },
+          {
+            "name": "models/door.glb",
+            "bytes": 568360
+          },
+          {
+            "name": "models/x_rat.glb",
+            "bytes": 211360
+          },
+          {
+            "name": "tex/pt_blocks.webp",
+            "bytes": 40220
+          },
+          {
+            "name": "tex/pic_mural_ritual.webp",
+            "bytes": 133770
+          },
+          {
+            "name": "tex/wr_std_h.png",
+            "bytes": 71343
+          },
+          {
+            "name": "tex/pic_mural_infernal_smoke.webp",
+            "bytes": 205174
+          },
+          {
+            "name": "tex/wr_std_t3.png",
+            "bytes": 47349
+          },
+          {
+            "name": "tex/wr_sigil.png",
+            "bytes": 42015
+          },
+          {
+            "name": "tex/sym_house.png",
+            "bytes": 217579
+          },
+          {
+            "name": "audio/step0.mp3",
+            "bytes": 1725
+          },
+          {
+            "name": "audio/step1.mp3",
+            "bytes": 1725
+          },
+          {
+            "name": "audio/step2.mp3",
+            "bytes": 1725
+          },
+          {
+            "name": "audio/step3.mp3",
+            "bytes": 1725
+          },
+          {
+            "name": "audio/step4.mp3",
+            "bytes": 1725
+          },
+          {
+            "name": "audio/crowd_drone.mp3",
+            "bytes": 203982
+          },
+          {
+            "name": "audio/demon_growl.mp3",
+            "bytes": 104638
+          },
+          {
+            "name": "audio/fire_swoosh.mp3",
+            "bytes": 26192
+          }
+        ]
+      },
+      "lookahead": {
+        "room": "tunnel",
+        "assets": {
+          "pending": 0,
+          "preparing": 0,
+          "cached": 6,
+          "rooms": [
+            {
+              "id": "combat",
+              "created": false,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "hall",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": false
+            },
+            {
+              "id": "space",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": false
+            },
+            {
+              "id": "cellar",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": false
+            },
+            {
+              "id": "ward",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": false
+            },
+            {
+              "id": "morgue",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": false
+            },
+            {
+              "id": "warehouse",
+              "created": false,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "tower",
+              "created": false,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "chapel",
+              "created": false,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "tunnel",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": true
+            }
+          ],
+          "released": {
+            "textures": 0,
+            "geometries": 0,
+            "materials": 0,
+            "instances": 0,
+            "evictions": 0
+          }
+        },
+        "memory": {
+          "geometries": 113,
+          "textures": 297
+        },
+        "draw": {
+          "frame": 161,
+          "calls": 55,
+          "triangles": 48581,
+          "points": 1510,
+          "lines": 0
+        },
+        "programs": 209,
+        "ratio": 0.7,
+        "notes": [],
+        "created": [
+          "cellar",
+          "ward",
+          "morgue"
+        ]
+      },
+      "cellar": {
+        "room": "cellar",
+        "assets": {
+          "pending": 0,
+          "preparing": 0,
+          "cached": 6,
+          "rooms": [
+            {
+              "id": "combat",
+              "created": false,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "hall",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "space",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": false
+            },
+            {
+              "id": "cellar",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": true
+            },
+            {
+              "id": "ward",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": false
+            },
+            {
+              "id": "morgue",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": false
+            },
+            {
+              "id": "warehouse",
+              "created": false,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "tower",
+              "created": false,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "chapel",
+              "created": false,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "tunnel",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            }
+          ],
+          "released": {
+            "textures": 80,
+            "geometries": 194,
+            "materials": 148,
+            "instances": 0,
+            "evictions": 2
+          }
+        },
+        "memory": {
+          "geometries": 134,
+          "textures": 240
+        },
+        "draw": {
+          "frame": 177,
+          "calls": 96,
+          "triangles": 74377,
+          "points": 110,
+          "lines": 48
+        },
+        "programs": 174,
+        "ratio": 0.7,
+        "notes": [],
+        "created": [
+          "cellar",
+          "ward",
+          "morgue"
+        ]
+      },
+      "morgue": {
+        "room": "morgue",
+        "assets": {
+          "pending": 0,
+          "preparing": 0,
+          "cached": 6,
+          "rooms": [
+            {
+              "id": "combat",
+              "created": false,
+              "resident": false,
+              "wanted": true,
+              "visible": false
+            },
+            {
+              "id": "hall",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "space",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "cellar",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "ward",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": true
+            },
+            {
+              "id": "morgue",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": true
+            },
+            {
+              "id": "warehouse",
+              "created": false,
+              "resident": false,
+              "wanted": true,
+              "visible": false
+            },
+            {
+              "id": "tower",
+              "created": false,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "chapel",
+              "created": false,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "tunnel",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            }
+          ],
+          "released": {
+            "textures": 230,
+            "geometries": 453,
+            "materials": 408,
+            "instances": 6,
+            "evictions": 4
+          }
+        },
+        "memory": {
+          "geometries": 126,
+          "textures": 105
+        },
+        "draw": {
+          "frame": 249,
+          "calls": 53,
+          "triangles": 67078,
+          "points": 110,
+          "lines": 0
+        },
+        "programs": 110,
+        "ratio": 0.7,
+        "notes": [
+          1
+        ],
+        "created": [
+          "cellar",
+          "ward",
+          "morgue"
+        ]
+      },
+      "warehousePrefetch": {
+        "room": "morgue",
+        "assets": {
+          "pending": 0,
+          "preparing": 0,
+          "cached": 6,
+          "rooms": [
+            {
+              "id": "combat",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": false
+            },
+            {
+              "id": "hall",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "space",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "cellar",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "ward",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": true
+            },
+            {
+              "id": "morgue",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": true
+            },
+            {
+              "id": "warehouse",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": false
+            },
+            {
+              "id": "tower",
+              "created": false,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "chapel",
+              "created": false,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "tunnel",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            }
+          ],
+          "released": {
+            "textures": 230,
+            "geometries": 453,
+            "materials": 408,
+            "instances": 6,
+            "evictions": 4
+          }
+        },
+        "memory": {
+          "geometries": 126,
+          "textures": 299
+        },
+        "draw": {
+          "frame": 263,
+          "calls": 33,
+          "triangles": 57413,
+          "points": 110,
+          "lines": 0
+        },
+        "programs": 137,
+        "ratio": 0.7,
+        "notes": [
+          1
+        ],
+        "created": [
+          "cellar",
+          "ward",
+          "morgue",
+          "wh"
+        ]
+      },
+      "warehouse": {
+        "room": "warehouse",
+        "assets": {
+          "pending": 0,
+          "preparing": 0,
+          "cached": 6,
+          "rooms": [
+            {
+              "id": "combat",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": false
+            },
+            {
+              "id": "hall",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "space",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "cellar",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "ward",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "morgue",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "warehouse",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": true
+            },
+            {
+              "id": "tower",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": false
+            },
+            {
+              "id": "chapel",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": false
+            },
+            {
+              "id": "tunnel",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            }
+          ],
+          "released": {
+            "textures": 303,
+            "geometries": 592,
+            "materials": 515,
+            "instances": 6,
+            "evictions": 6
+          }
+        },
+        "memory": {
+          "geometries": 104,
+          "textures": 327
+        },
+        "draw": {
+          "frame": 316,
+          "calls": 115,
+          "triangles": 176325,
+          "points": 460,
+          "lines": 0
+        },
+        "programs": 138,
+        "ratio": 0.7,
+        "notes": [
+          1
+        ],
+        "created": [
+          "cellar",
+          "ward",
+          "morgue",
+          "wh",
+          "tower",
+          "chapel"
+        ]
+      },
+      "tower": {
+        "room": "tower",
+        "assets": {
+          "pending": 0,
+          "preparing": 0,
+          "cached": 6,
+          "rooms": [
+            {
+              "id": "combat",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": false
+            },
+            {
+              "id": "hall",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "space",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "cellar",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "ward",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "morgue",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "warehouse",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "tower",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": true
+            },
+            {
+              "id": "chapel",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": false
+            },
+            {
+              "id": "tunnel",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            }
+          ],
+          "released": {
+            "textures": 481,
+            "geometries": 788,
+            "materials": 675,
+            "instances": 8,
+            "evictions": 7
+          }
+        },
+        "memory": {
+          "geometries": 38,
+          "textures": 150
+        },
+        "draw": {
+          "frame": 378,
+          "calls": 37,
+          "triangles": 56276,
+          "points": 110,
+          "lines": 0
+        },
+        "programs": 75,
+        "ratio": 0.7,
+        "notes": [
+          1
+        ],
+        "created": [
+          "cellar",
+          "ward",
+          "morgue",
+          "wh",
+          "tower",
+          "chapel"
+        ]
+      },
+      "chapel": {
+        "room": "chapel",
+        "assets": {
+          "pending": 0,
+          "preparing": 0,
+          "cached": 6,
+          "rooms": [
+            {
+              "id": "combat",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "hall",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "space",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "cellar",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "ward",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "morgue",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "warehouse",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "tower",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "chapel",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": true
+            },
+            {
+              "id": "tunnel",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            }
+          ],
+          "released": {
+            "textures": 598,
+            "geometries": 902,
+            "materials": 782,
+            "instances": 8,
+            "evictions": 9
+          }
+        },
+        "memory": {
+          "geometries": 40,
+          "textures": 37
+        },
+        "draw": {
+          "frame": 394,
+          "calls": 38,
+          "triangles": 32314,
+          "points": 1400,
+          "lines": 0
+        },
+        "programs": 42,
+        "ratio": 0.7,
+        "notes": [
+          1
+        ],
+        "created": [
+          "cellar",
+          "ward",
+          "morgue",
+          "wh",
+          "tower",
+          "chapel"
+        ]
+      },
+      "revisit": {
+        "room": "cellar",
+        "assets": {
+          "pending": 0,
+          "preparing": 0,
+          "cached": 6,
+          "rooms": [
+            {
+              "id": "combat",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "hall",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "space",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": false
+            },
+            {
+              "id": "cellar",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": true
+            },
+            {
+              "id": "ward",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": false
+            },
+            {
+              "id": "morgue",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": false
+            },
+            {
+              "id": "warehouse",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "tower",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "chapel",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "tunnel",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            }
+          ],
+          "released": {
+            "textures": 496,
+            "geometries": 927,
+            "materials": 817,
+            "instances": 11,
+            "evictions": 10
+          }
+        },
+        "memory": {
+          "geometries": 118,
+          "textures": 221
+        },
+        "draw": {
+          "frame": 193,
+          "calls": 95,
+          "triangles": 74297,
+          "points": 110,
+          "lines": 48
+        },
+        "programs": 160,
+        "ratio": 0.7,
+        "notes": [
+          1
+        ],
+        "created": [
+          "cellar",
+          "ward",
+          "morgue",
+          "wh",
+          "tower",
+          "chapel"
+        ]
+      },
+      "secondWarehouse": {
+        "room": "warehouse",
+        "assets": {
+          "pending": 0,
+          "preparing": 0,
+          "cached": 6,
+          "rooms": [
+            {
+              "id": "combat",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": false
+            },
+            {
+              "id": "hall",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "space",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "cellar",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "ward",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "morgue",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            },
+            {
+              "id": "warehouse",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": true
+            },
+            {
+              "id": "tower",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": false
+            },
+            {
+              "id": "chapel",
+              "created": true,
+              "resident": true,
+              "wanted": true,
+              "visible": false
+            },
+            {
+              "id": "tunnel",
+              "created": true,
+              "resident": false,
+              "wanted": false,
+              "visible": false
+            }
+          ],
+          "released": {
+            "textures": 667,
+            "geometries": 1316,
+            "materials": 1180,
+            "instances": 17,
+            "evictions": 14
+          }
+        },
+        "memory": {
+          "geometries": 114,
+          "textures": 314
+        },
+        "draw": {
+          "frame": 300,
+          "calls": 115,
+          "triangles": 176325,
+          "points": 460,
+          "lines": 0
+        },
+        "programs": 137,
+        "ratio": 0.7,
+        "notes": [
+          1
+        ],
+        "created": [
+          "cellar",
+          "ward",
+          "morgue",
+          "wh",
+          "tower",
+          "chapel"
+        ]
+      },
+      "errors": [],
+      "bad": [],
+      "limitations": [
+        "Desktop Chromium SwiftShader, vertical 360x800 emulation; not physical Android measurements.",
+        "GPU object counts, not exact bytes. CPU models/state and baked shared render targets remain cached.",
+        "Room threshold/controller inspection; narrative browser suite separately covers save/menu/optional branch behavior."
+      ]
+    },
+    "allVersions": {
+      "result": "PASS",
+      "profiles": [
+        "generic",
+        "alice",
+        "elisa",
+        "gabriele",
+        "laya",
+        "matilde",
+        "rebecca",
+        "steve",
+        "tommy",
+        "yana",
+        "mati-alias",
+        "custom-male",
+        "custom-female"
+      ],
+      "combat": [
+        "yana-combat",
+        "steve-combat"
+      ],
+      "outdoorRequests": [],
+      "errors": [],
+      "limitations": [
+        "Desktop Chromium SwiftShader, vertical 360x800 emulation; no physical Android FPS claim.",
+        "All presets, alias and custom-name routes complete the actual chapel ending. Two personalized routes additionally exercise tower combat and Agnese death."
+      ]
+    },
+    "fractureAndState": {
+      "result": "PASS",
+      "runs": [
+        {
+          "hz": 15,
+          "time": 29.066666666666585
+        },
+        {
+          "hz": 30,
+          "time": 28.86666666666726
+        },
+        {
+          "hz": 60,
+          "time": 28.733333333332983
+        },
+        {
+          "hz": 120,
+          "time": 28.63333333333235
+        }
+      ],
+      "fragments": 276,
+      "gapAreas": [
+        1.89280763925035,
+        2.7430079135074266
+      ],
+      "checks": [
+        "real gap geometry / jagged shared edges",
+        "surface area and UV preservation",
+        "four actions at 15/30/60/120 Hz",
+        "automatic positional dodge",
+        "local retry / previous actions preserved",
+        "assistance",
+        "pause / wrong input / cancel",
+        "physical obstacle / player-radius clearance"
+      ]
+    },
+    "passiveBridgeCompatibility": {
+      "result": "PASS",
+      "floorTriangles": 94,
+      "stats": {
+        "surfaces": 2,
+        "props": 4,
+        "vertices": 288,
+        "pitTriangles": 618,
+        "stars": 700
+      },
+      "physics": "flat bridge, real descending wings, diagonal/side-entry/backwards safe",
+      "lifecycle": "late surfaces, restore, reset, leave, reduced motion and narration"
+    },
+    "originalBlood": {
+      "result": "PASS",
+      "profiles": [
+        {
+          "query": "base=1",
+          "morgue": "QUI TI HANNO\nLEGATO",
+          "hall": "TI STAVANO\nASPETTANDO"
+        },
+        {
+          "query": "per=elisa",
+          "morgue": "ELISA,\nQUI TI HANNO LEGATA",
+          "hall": "TI STAVANO\nASPETTANDO,\nELISA"
+        },
+        {
+          "query": "per=yana",
+          "morgue": "YANA,\nQUI TI HANNO LEGATA",
+          "hall": "ТЕБЕ\nЧЕКАЛИ,\nЯНО"
+        },
+        {
+          "query": "per=alice",
+          "morgue": "ALICE,\nQUI TI HANNO LEGATA",
+          "hall": "TI STAVANO\nASPETTANDO,\nALICE"
+        },
+        {
+          "query": "per=rebecca",
+          "morgue": "REBECCA,\nQUI TI HANNO LEGATA",
+          "hall": "TI STAVANO\nASPETTANDO,\nREBECCA"
+        },
+        {
+          "query": "per=laya",
+          "morgue": "LAYA,\nQUI TI HANNO LEGATA",
+          "hall": "TI STAVANO\nASPETTANDO,\nLAYA"
+        },
+        {
+          "query": "per=steve",
+          "morgue": "STEVE,\nQUI TI HANNO LEGATO",
+          "hall": "TI STAVANO\nASPETTANDO,\nSTEVE"
+        },
+        {
+          "query": "per=tommy",
+          "morgue": "TOMMY,\nQUI TI HANNO LEGATO",
+          "hall": "TI STAVANO\nASPETTANDO,\nTOMMY"
+        },
+        {
+          "query": "per=gabriele",
+          "morgue": "GABRIELE,\nQUI TI HANNO LEGATO",
+          "hall": "TI STAVANO\nASPETTANDO,\nGABRIELE"
+        },
+        {
+          "query": "per=matilde",
+          "morgue": "MATILDE,\nQUI TI HANNO LEGATA",
+          "hall": "TI STAVANO\nASPETTANDO,\nMATILDE"
+        },
+        {
+          "query": "per=mati",
+          "morgue": "MATILDE,\nQUI TI HANNO LEGATA",
+          "hall": "TI STAVANO\nASPETTANDO,\nMATILDE"
+        },
+        {
+          "query": "per=Marco&g=m",
+          "morgue": "MARCO,\nQUI TI HANNO LEGATO",
+          "hall": "TI STAVANO\nASPETTANDO,\nMARCO"
+        },
+        {
+          "query": "per=Giulia&g=f",
+          "morgue": "GIULIA,\nQUI TI HANNO LEGATA",
+          "hall": "TI STAVANO\nASPETTANDO,\nGIULIA"
+        }
+      ]
+    },
+    "audio": {
+      "result": "PASS",
+      "voicesAtBurst": 11,
+      "voicesAfterStop": 0,
+      "finite": true,
+      "peak": 0.1899695247411728,
+      "rms": 0.008789849075086972,
+      "sampleRate": 48000
+    },
+    "pwa": {
+      "legacyRecovery": {
+        "from": "ee4a40b",
+        "to": 2,
+        "queryPreserved": true,
+        "localStoragePreserved": true
+      },
+      "idleCheck": {
+        "onlinePrompt": true,
+        "activePlayCheckDeferred": true,
+        "manualActivation": true
+      },
+      "failedInstall": {
+        "previousShellRetained": true,
+        "recoveryRetry": true
+      },
+      "offlineReload": true,
+      "firstInstall": {
+        "navigations": 1,
+        "updateViaCache": "none"
+      },
+      "offlineRecoveryUI": {
+        "retryAvailable": true,
+        "existingGameLink": true,
+        "width": 320
+      },
+      "errors": [],
+      "result": "PASS",
+      "environment": "Real Chromium service workers; minimal shell fixture, not a graphics/device test."
+    },
+    "archBefore": {
+      "stage": "before",
+      "viewport": [
+        360,
+        804
+      ],
+      "quality": "mid",
+      "frames": [
+        {
+          "id": "portal-arch-frontal",
+          "p": [
+            -0.9,
+            1.6,
+            -4.5
+          ],
+          "target": [
+            1.4,
+            1.3,
+            -4.5
+          ],
+          "memory": {
+            "geometries": 84,
+            "textures": 106
+          },
+          "draw": {
+            "frame": 52,
+            "calls": 25,
+            "triangles": 20460,
+            "points": 3610,
+            "lines": 0
+          },
+          "programs": 47,
+          "ratio": 1,
+          "pending": 0
+        },
+        {
+          "id": "portal-arch-lateral",
+          "p": [
+            -0.3,
+            1.62,
+            -1
+          ],
+          "target": [
+            1.4,
+            1.2,
+            -4.5
+          ],
+          "memory": {
+            "geometries": 84,
+            "textures": 106
+          },
+          "draw": {
+            "frame": 60,
+            "calls": 41,
+            "triangles": 40749,
+            "points": 3610,
+            "lines": 0
+          },
+          "programs": 47,
+          "ratio": 1,
+          "pending": 0
+        },
+        {
+          "id": "portal-arch-player",
+          "p": [
+            0.1,
+            1.62,
+            0.5
+          ],
+          "target": [
+            1.4,
+            1.2,
+            -4.5
+          ],
+          "memory": {
+            "geometries": 84,
+            "textures": 106
+          },
+          "draw": {
+            "frame": 67,
+            "calls": 87,
+            "triangles": 102283,
+            "points": 3610,
+            "lines": 0
+          },
+          "programs": 47,
+          "ratio": 1,
+          "pending": 0,
+          "cadence": {
+            "samples": 32,
+            "fps": 1.6931844036551622,
+            "p50Ms": 533.4000000000015,
+            "p95Ms": 1300
+          }
+        }
+      ],
+      "preparation": [
+        {
+          "start": "piega",
+          "enterToReadyMs": 29549
+        }
+      ],
+      "validation": [],
+      "errors": [],
+      "warnings": [
+        "Service Worker registration blocked by Playwright",
+        "service worker non disponibile TypeError: Cannot read properties of undefined (reading 'addEventListener')\n    at boot (http://127.0.0.1:39367/js/pwa.js:46:11)",
+        "THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported."
+      ]
+    },
+    "archAfter": {
+      "stage": "after",
+      "viewport": [
+        360,
+        804
+      ],
+      "quality": "mid",
+      "frames": [
+        {
+          "id": "portal-arch-frontal",
+          "p": [
+            -0.9,
+            1.6,
+            -4.5
+          ],
+          "target": [
+            1.4,
+            1.3,
+            -4.5
+          ],
+          "memory": {
+            "geometries": 85,
+            "textures": 106
+          },
+          "draw": {
+            "frame": 50,
+            "calls": 26,
+            "triangles": 20460,
+            "points": 3610,
+            "lines": 0
+          },
+          "programs": 49,
+          "ratio": 1,
+          "pending": 0
+        },
+        {
+          "id": "portal-arch-lateral",
+          "p": [
+            -0.3,
+            1.62,
+            -1
+          ],
+          "target": [
+            1.4,
+            1.2,
+            -4.5
+          ],
+          "memory": {
+            "geometries": 85,
+            "textures": 106
+          },
+          "draw": {
+            "frame": 57,
+            "calls": 42,
+            "triangles": 40749,
+            "points": 3610,
+            "lines": 0
+          },
+          "programs": 49,
+          "ratio": 1,
+          "pending": 0
+        },
+        {
+          "id": "portal-arch-player",
+          "p": [
+            0.1,
+            1.62,
+            0.5
+          ],
+          "target": [
+            1.4,
+            1.2,
+            -4.5
+          ],
+          "memory": {
+            "geometries": 85,
+            "textures": 106
+          },
+          "draw": {
+            "frame": 64,
+            "calls": 88,
+            "triangles": 102283,
+            "points": 3610,
+            "lines": 0
+          },
+          "programs": 49,
+          "ratio": 1,
+          "pending": 0,
+          "cadence": {
+            "samples": 32,
+            "fps": 3.5360678925035365,
+            "p50Ms": 283.2999999999993,
+            "p95Ms": 516.7000000000007
+          }
+        }
+      ],
+      "preparation": [
+        {
+          "start": "piega",
+          "enterToReadyMs": 12135
+        }
+      ],
+      "validation": [
+        {
+          "start": "piega",
+          "arch": {
+            "openingWidth": 1.4,
+            "openingHeight": 2.08,
+            "depth": 0.535,
+            "suppliedCarvings": true
+          }
+        }
+      ],
+      "errors": [],
+      "warnings": [
+        "Service Worker registration blocked by Playwright",
+        "service worker non disponibile TypeError: Cannot read properties of undefined (reading 'addEventListener')\n    at boot (http://127.0.0.1:46593/js/pwa.js:46:11)",
+        "THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported."
+      ]
+    },
+    "wardAfter": {
+      "stage": "after",
+      "viewport": [
+        360,
+        804
+      ],
+      "quality": "mid",
+      "frames": [
+        {
+          "id": "door-frontal",
+          "p": [
+            0.1,
+            1.4,
+            -487.5
+          ],
+          "target": [
+            -1.87,
+            1.1,
+            -487.5
+          ],
+          "memory": {
+            "geometries": 120,
+            "textures": 96
+          },
+          "draw": {
+            "frame": 48,
+            "calls": 16,
+            "triangles": 6054,
+            "points": 110,
+            "lines": 0
+          },
+          "programs": 52,
+          "ratio": 1,
+          "pending": 0
+        },
+        {
+          "id": "door-lateral",
+          "p": [
+            0.1,
+            1.62,
+            -485
+          ],
+          "target": [
+            -1.87,
+            1.1,
+            -487.5
+          ],
+          "memory": {
+            "geometries": 120,
+            "textures": 96
+          },
+          "draw": {
+            "frame": 56,
+            "calls": 26,
+            "triangles": 15946,
+            "points": 110,
+            "lines": 0
+          },
+          "programs": 52,
+          "ratio": 1,
+          "pending": 0
+        },
+        {
+          "id": "door-player",
+          "p": [
+            0,
+            1.62,
+            -483
+          ],
+          "target": [
+            -1.87,
+            1.2,
+            -487.5
+          ],
+          "memory": {
+            "geometries": 120,
+            "textures": 96
+          },
+          "draw": {
+            "frame": 63,
+            "calls": 57,
+            "triangles": 79936,
+            "points": 110,
+            "lines": 0
+          },
+          "programs": 52,
+          "ratio": 1,
+          "pending": 0,
+          "cadence": {
+            "samples": 32,
+            "fps": 2.327374285423364,
+            "p50Ms": 400,
+            "p95Ms": 883.3000000000029
+          }
+        },
+        {
+          "id": "door-ajar",
+          "p": [
+            0,
+            1.62,
+            -492
+          ],
+          "target": [
+            1.87,
+            1.1,
+            -492.8
+          ],
+          "memory": {
+            "geometries": 120,
+            "textures": 96
+          },
+          "draw": {
+            "frame": 103,
+            "calls": 10,
+            "triangles": 6054,
+            "points": 110,
+            "lines": 0
+          },
+          "programs": 52,
+          "ratio": 1,
+          "pending": 0
+        }
+      ],
+      "preparation": [
+        {
+          "start": "reparto",
+          "enterToReadyMs": 37473
+        }
+      ],
+      "validation": [
+        {
+          "start": "reparto",
+          "serviceDoors": [
+            {
+              "width": 1,
+              "height": 2,
+              "depth": 0.058,
+              "windows": 1,
+              "verticalPulls": 2,
+              "horizontalHandles": 0,
+              "narrative": false
+            }
+          ],
+          "closedVisible": true
+        }
+      ],
+      "errors": [],
+      "warnings": [
+        "Service Worker registration blocked by Playwright",
+        "service worker non disponibile TypeError: Cannot read properties of undefined (reading 'addEventListener')\n    at boot (http://127.0.0.1:36459/js/pwa.js:46:11)",
+        "THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported."
+      ]
+    }
+  },
+  "limitations": [
+    "Portrait desktop Chromium / SwiftShader; no physical Android test or VRAM-byte measurement.",
+    "Staged screenshot clock is separate from native touch/keyboard/joystick handlers.",
+    "Mid/low capture cadence ran alongside other QA and is diagnostic only; fixed-view cost has a separate sequential software comparison.",
+    "Audio was synthesized offline; no physical speaker/headphone listening test."
+  ]
+}

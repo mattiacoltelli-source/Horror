@@ -49,10 +49,11 @@ export function buildRoom(mats, o) {
       for (const hole of matching) {
         const ha = Math.min(hole.z + hole.w / 2, z), hb = Math.max(hole.z - hole.w / 2, ze);
         if (ha <= hb) continue;
-        seg(cursor, ha, 0, h); seg(ha, hb, hole.h, h);
+        const bottom=hole.bottom||0;
+        seg(cursor, ha, 0, h);seg(ha,hb,0,bottom);seg(ha, hb, hole.h, h);
         // Un pannello segreto conserva UV e colori esatti del muro originale.
         const panelName = hole.panel || hole.reflectionPanel;
-        if (panelName) seg(ha, hb, 0, hole.h, panels[panelName] ??= new Builder());
+        if (panelName) seg(ha, hb, bottom, hole.h, panels[panelName] ??= new Builder());
         cursor = hb;
       }
       seg(cursor, ze, 0, h);

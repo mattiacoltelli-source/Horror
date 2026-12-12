@@ -1,16 +1,16 @@
 // A real opening in the warehouse floor; the player stays on a solid strip.
 import * as THREE from 'three';
-import { partitionBridgeSurface,createAbyssBridgeGeometry } from '../world/abyss-bridge.js';
+import { partitionBridgeSurface,createAbyssBridgeGeometry,bridgeBreaks } from '../world/abyss-bridge.js';
 import { abyssMaterial } from '../world/abyss-material.js';
 
 const smooth=v=>{const u=Math.max(0,Math.min(1,v));return u*u*u*(10+u*(-15+6*u));};
-export function createWarehouseBridge({group,room,mats,player,audio,renderer,scene,camera,z0,width,reduced=false,narrationBusy=()=>false,gaze}){
-  const config={start:z0-8.5,end:z0-15.5,halfWidth:1.05,depth:8},radius=.32,limit=config.halfWidth-radius;
+export function createWarehouseBridge({group,room,mats,player,audio,renderer,scene,camera,z0,width,reduced=false,narrationBusy=()=>false,gaze,escape=false}){
+  const config={start:z0-8.5,end:z0-(escape?22:15.5),halfWidth:1.05,depth:8,breaks:escape?bridgeBreaks(z0,1.05):[]},radius=.32,limit=config.halfWidth-radius;
   const B={state:'idle',time:0,roomTime:0,left:0,right:0,done:false,config};
   const focus=new THREE.Vector3(-1.6,.15,z0-10),look=gaze?.probe({target:focus,maxDistance:18,radius:.4,occluders:[room.group]});
   const gazeGate=B.gazeGate=look?gaze.gate({probe:look,maxWait:1.8,cue:()=>audio.squeak?.(.5,focus)}):null;
   const surfaces=new Map(),props=[],seen=new WeakSet(),box=new THREE.Box3(),inverse=new THREE.Matrix4();
-  const motion={value:reduced?1:0},wings={uAbyssLeft:{value:0},uAbyssRight:{value:0},uAbyssReduced:motion};
+  const motion={value:reduced?1:0},breakDepth=new THREE.Vector2(),wings={uAbyssLeft:{value:0},uAbyssRight:{value:0},uAbyssReduced:motion,uBridgeBreaks:{value:breakDepth}};
   const textures=new Set(),uploaded=new WeakMap();
   const compileQueue=new Set();let preparing=null;
   const queueCompile=object=>{if(renderer?.compileAsync&&scene&&camera)compileQueue.add(object);};
@@ -21,9 +21,13 @@ export function createWarehouseBridge({group,room,mats,player,audio,renderer,sce
   const pit=createAbyssBridgeGeometry({...config,mats,width,reduced});group.add(pit);
   queueCompile(pit);
   collectTextures(room.group);collectTextures(pit);
-  let previous=null,installed=false,lastLeft=-1,lastRight=-1;
+  let previous=null,installed=false,lastLeft=-1,lastRight=-1,lastBreakX=-1,lastBreakY=-1,manual=false,restoreBreaks=new THREE.Vector2();
   const active=()=>group.visible&&!B.done;
-  const valid=(x,z)=>!(B.left>.002||B.right>.002)||z>config.start+radius||z<config.end-radius||Math.abs(x)<=limit;
+  const valid=(x,z)=>{
+    if((B.left>.002||B.right>.002)&&z<=config.start+radius&&z>=config.end-radius&&Math.abs(x)>limit)return false;
+    for(let i=0;i<config.breaks.length;i++){const b=config.breaks[i];if(breakDepth.getComponent(i)>.15&&z<b.near+radius&&z>b.far-radius)return false;}
+    return true;
+  };
   const move=(x,z)=>{
     if(!active())return null;
     const bounds=player.box;if(!bounds)return null;
@@ -80,17 +84,17 @@ export function createWarehouseBridge({group,room,mats,player,audio,renderer,sce
     }
   }
   function apply(){
-    if(lastLeft===B.left&&lastRight===B.right)return;
+    if(lastLeft===B.left&&lastRight===B.right&&lastBreakX===breakDepth.x&&lastBreakY===breakDepth.y)return;
     wings.uAbyssLeft.value=B.left;wings.uAbyssRight.value=B.right;
     for(const data of surfaces.values()){
       const p=data.geometry.attributes.position;
-      for(let i=0;i<p.count;i++)p.array[i*3+1]=data.restY[i]-(data.tags[i]<0?B.left:data.tags[i]>0?B.right:0);
+      for(let i=0;i<p.count;i++)p.array[i*3+1]=data.restY[i]-(data.tags[i]===2?breakDepth.x:data.tags[i]===3?breakDepth.y:data.tags[i]<0?B.left:data.tags[i]>0?B.right:0);
       p.needsUpdate=true;
     }
     for(const p of props){const depth=p.side<0?B.left:B.right;p.depth.value=depth;p.object.position.y=p.y-depth;for(const anchor of p.anchors)anchor.value=depth?-depth:0;}
     const depth=Math.max(B.left,B.right);
     pit.userData.setDepth(depth);
-    lastLeft=B.left;lastRight=B.right;
+    lastLeft=B.left;lastRight=B.right;lastBreakX=breakDepth.x;lastBreakY=breakDepth.y;
   }
   Object.defineProperties(B,{
     busy:{get:()=>!B.done&&B.state!=='idle'},holdNarration:{get:()=>B.busy||(!B.done&&B.roomTime<12)},ownsController:{get:()=>player.constrainMove===move},
@@ -99,14 +103,24 @@ export function createWarehouseBridge({group,room,mats,player,audio,renderer,sce
   });
   B.reset=()=>{
     gazeGate?.reset();
-    release();B.state='idle';B.time=B.roomTime=B.left=B.right=0;B.done=false;scan();lastLeft=lastRight=-1;apply();
+    release();manual=false;breakDepth.set(0,0);restoreBreaks.set(0,0);B.state='idle';B.time=B.roomTime=B.left=B.right=0;B.done=false;scan();lastLeft=lastRight=-1;apply();
     previous=player.constrainMove??null;player.constrainMove=move;installed=true;
   };
-  B.leave=()=>{release();B.left=B.right=0;lastLeft=lastRight=-1;apply();B.done=true;B.state='done';};
+  B.leave=()=>{release();manual=false;breakDepth.set(0,0);B.left=B.right=0;lastLeft=lastRight=-1;apply();B.done=true;B.state='done';};
+  B.beginManual=()=>{release();manual=true;B.state='escape';B.time=0;B.done=false;};
+  B.setManual=(left,right,a=0,b=0)=>{B.left=left;B.right=right;breakDepth.set(a,b);apply();};
+  B.finishManual=()=>{manual=false;restoreBreaks.copy(breakDepth);B.state='restoring';B.time=0;previous=player.constrainMove??null;player.constrainMove=move;installed=true;};
+  B.breakDepth=breakDepth;
+  B.setReality=level=>{
+    pit.userData.setDepth(Math.max(B.left,B.right));
+    const stars=pit.getObjectByName('abisso-stelle'),sky=pit.getObjectByName('abisso-cielo-condiviso'),fragments=pit.getObjectByName('abisso-frammenti-sospesi');
+    stars.material.opacity*=level;sky.material.uniforms.uBrightness.value*=level;fragments.visible=level>.01&&Math.max(B.left,B.right)>0;
+  };
   B.update=(dt,enabled)=>{
     if(!enabled){if(installed)B.leave();return;}
     if(B.done)return;
     scan();B.roomTime+=dt;
+    if(manual){pit.userData.update(dt);return;}
     const p=player.pos;
     if(B.state==='idle'){
       if(p.z<config.end-1){B.done=true;B.state='done';release();return;}
@@ -114,6 +128,7 @@ export function createWarehouseBridge({group,room,mats,player,audio,renderer,sce
       const ready=!B.preparing&&!narrationBusy();
       if(gazeGate?.state==='waiting'&&!eligible)gazeGate.reset();
       if(eligible&&ready&&(!gazeGate||gazeGate.update(dt,true))){
+        if(B.onTrigger){B.onTrigger();return;}
         B.state='opening';B.time=0;audio.swell?.(reduced?6:4,.30);audio.squeak?.(1.8,new THREE.Vector3(-4,0,config.start-1));
       }
     }
@@ -125,7 +140,7 @@ export function createWarehouseBridge({group,room,mats,player,audio,renderer,sce
       B.time+=dt;
       if(B.time>.8&&(p.z<config.end-.7||p.z>config.start+2.9)){B.state='restoring';B.time=0;audio.swell?.(3,.16);}
     }else if(B.state==='restoring'){
-      B.time+=dt;B.left=B.right=config.depth*(1-smooth(B.time/(reduced?5.5:3.6)));
+      B.time+=dt;const factor=1-smooth(B.time/(reduced?5.5:3.6));B.left=B.right=config.depth*factor;breakDepth.copy(restoreBreaks).multiplyScalar(factor);
       if(B.time>=(reduced?5.5:3.6)){B.left=B.right=0;B.done=true;B.state='done';release();}
     }
     apply();

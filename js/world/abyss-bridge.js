@@ -5,7 +5,16 @@ import { Builder } from './tunnel.js';
 import { addAbyssRim,addAbyssCracks,createAbyssStars,createAbyssFragments } from './abyss-details.js';
 import { sharedSpaceSky,spaceSkyMaterial } from './shared-space-sky.js';
 
-export function partitionBridgeSurface(source,{start,end,halfWidth,depth},matrix=null){
+// Matching, piecewise-linear fracture profiles are shared by the floor and its
+// exposed side faces. All clipping happens during preparation, never in play.
+export function bridgeBreaks(z0,halfWidth){
+ return [[11.3,12.2],[20.5,21.8]].map(([near,far],j)=>{const points=Array.from({length:9},(_,i)=>{const x=-halfWidth+2*halfWidth*i/8;return[x,z0-near+.10*Math.sin(i*2.7+j),z0-far+.10*Math.sin(i*2.1+j+.8)];});return{points,near:Math.max(...points.map(p=>p[1])),far:Math.min(...points.map(p=>p[2]))};});
+}
+export function breakBoundary(profile,index,x){
+ const a=profile.points,n=a.length-1,t=Math.max(0,Math.min(n,(x-a[0][0])/(a[n][0]-a[0][0])*n)),i=Math.min(n-1,Math.floor(t));return a[i][index]+(a[i+1][index]-a[i][index])*(t-i);
+}
+
+export function partitionBridgeSurface(source,{start,end,halfWidth,depth,breaks=[]},matrix=null){
   const input=source.clone();if(matrix)input.applyMatrix4(matrix);
   const names=['position',...Object.keys(input.attributes).filter(n=>n!=='position')],sizes=names.map(n=>input.attributes[n].itemSize);
   const stride=sizes.reduce((a,b)=>a+b,0),arrays=names.map(()=>[]),tags=[],restY=[];
@@ -25,13 +34,29 @@ export function partitionBridgeSurface(source,{start,end,halfWidth,depth},matrix
       for(const v of tri){let offset=0;for(let n=0;n<names.length;n++){arrays[n].push(...v.slice(offset,offset+sizes[n]));offset+=sizes[n];}tags.push(tag);restY.push(v[1]);}
     }
   };
+  const clipField=(poly,field)=>{
+    const out=[];if(!poly.length)return out;let a=poly[poly.length-1],da=field(a);
+    for(const b of poly){const db=field(b);if((da>=0)!==(db>=0)){const t=da/(da-db);out.push(a.map((v,k)=>v+(b[k]-v)*t));}if(db>=0)out.push(b);a=b;da=db;}return out;
+  };
+  const centre=poly=>{
+    if(!breaks.length){emit(poly,0);return;}
+    for(let i=0;i<8;i++){
+      const x0=-halfWidth+2*halfWidth*i/8,x1=-halfWidth+2*halfWidth*(i+1)/8;
+      let remaining=clip(clip(poly,0,x0,1),0,x1,-1);
+      for(let j=0;j<breaks.length;j++){
+        const near=v=>v[2]-breakBoundary(breaks[j],1,v[0]),far=v=>v[2]-breakBoundary(breaks[j],2,v[0]);
+        emit(clipField(remaining,near),0);const below=clipField(remaining,v=>-near(v));emit(clipField(below,far),j+2);remaining=clipField(below,v=>-far(v));
+      }
+      emit(remaining,0);
+    }
+  };
   const count=input.index?.count??input.attributes.position.count;
   for(let i=0;i<count;i+=3){
     const tri=[0,1,2].map(j=>vertex(input.index?input.index.getX(i+j):i+j));
     emit(clip(tri,2,start,1),0);emit(clip(tri,2,end,-1),0);
     const middle=clip(clip(tri,2,start,-1),2,end,1);
     emit(clip(middle,0,-halfWidth,-1),-1);
-    emit(clip(clip(middle,0,-halfWidth,1),0,halfWidth,-1),0);
+    centre(clip(clip(middle,0,-halfWidth,1),0,halfWidth,-1));
     emit(clip(middle,0,halfWidth,1),1);
   }
   const geometry=new THREE.BufferGeometry();
