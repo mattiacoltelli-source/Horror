@@ -11,7 +11,7 @@ export function createChapelAscent({view,scene,camera,player,audio,fade,reduced=
  let sky=null,vision=null,rise=null,bed=null,done=null,original=null;
  const ready=view.ready.then(()=>{
   const source=view.group.getObjectByName('cappella-cielo');
-  if(source){sky=source.clone(true);sky.name='oltre-cielo-condiviso';sky.traverse(o=>{if(o.material){const old=o.material;o.material=old.clone();for(const [name,uniform]of Object.entries(old.uniforms||{}))if(uniform.value?.isTexture)o.material.uniforms[name].value=uniform.value;o.material.onBeforeCompile=old.onBeforeCompile;o.material.customProgramCacheKey=old.customProgramCacheKey;if(o.material.uniforms?.uBrightness)o.material.uniforms.uBrightness.value=1.12;}});sky.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-.5));realm.add(sky);}
+  if(source){sky=source.clone(true);sky.name='oltre-cielo-condiviso';sky.traverse(o=>{if(o.material){const old=o.material;o.material=old.clone();for(const [name,uniform]of Object.entries(old.uniforms||{}))if(uniform.value?.isTexture)o.material.uniforms[name].value=uniform.value;o.material.onBeforeCompile=old.onBeforeCompile;o.material.customProgramCacheKey=old.customProgramCacheKey;if(o.material.uniforms?.uBrightness)o.material.uniforms.uBrightness.value=1.12;if(o.material.uniforms?.uLensStrength)o.material.uniforms.uLensStrength.value=0;}});sky.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-.5));realm.add(sky);}
   const statue=view.monument?.statue;
   if(statue?.status.loaded){
    vision=statue.group.clone(true);vision.name='oltre-custode';vision.position.set(0,0,0);vision.scale.multiplyScalar(1.65);vision.updateMatrixWorld(true);
@@ -20,7 +20,7 @@ export function createChapelAscent({view,scene,camera,player,audio,fade,reduced=
   }
  });
  const stop=()=>{rise?.stop?.(.15);rise=null;bed?.stop?.(.3);bed=null;};
- const restore=()=>{if(sigilColor)sigil.material.color.copy(sigilColor);if(original){player.speedMul=original.speed;player.lookMul=original.look;player.constrainMove=original.move;camera.fov=original.fov;camera.updateProjectionMatrix();original=null;}};
+ const restore=()=>{sigil?.userData.setRitualActivity?.(0);if(sigilColor)sigil.material.color.copy(sigilColor);if(original){player.speedMul=original.speed;player.lookMul=original.look;player.constrainMove=original.move;camera.fov=original.fov;camera.updateProjectionMatrix();original=null;}};
  const cross=()=>{
   state.phase='realm';state.age=0;view.group.visible=false;realm.visible=true;onCross();
   scene.fog.density=0;scene.background?.setHex?.(0x000004);
@@ -42,7 +42,8 @@ export function createChapelAscent({view,scene,camera,player,audio,fade,reduced=
    state.age+=dt;const t=state.age;
    if(state.phase==='lift'){
     const u=THREE.MathUtils.clamp((t-.65)/(liftDuration-.65),0,1),e=u*u*(3-2*u);
-    if(sigilColor)sigil.material.color.copy(sigilColor).lerp(glowColor,Math.min(1,t/1.1)*.8);
+    if(sigil?.userData.setRitualActivity)sigil.userData.setRitualActivity(THREE.MathUtils.smoothstep(t,.12,2.4));
+    else if(sigilColor)sigil.material.color.copy(sigilColor).lerp(glowColor,Math.min(1,t/1.1)*.8);
     if(!reduced){player.pos.lerpVectors(start,target,Math.pow(u,2.25));q.slerpQuaternions(q0,q1,THREE.MathUtils.smoothstep(t,.12,2));euler.setFromQuaternion(q,'YXZ');player.pitch=euler.x;player.yaw=euler.y;camera.fov=68+12*e;camera.updateProjectionMatrix();}
     fade.style.opacity=THREE.MathUtils.smoothstep(t,liftDuration-(reduced?1.2:.7),liftDuration);
     if(t>=liftDuration){fade.style.opacity=1;cross();}

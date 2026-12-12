@@ -116,9 +116,10 @@ const evidence=process.env.COSMIC_EVIDENCE||'/tmp/horror-cosmic-evidence';fs.mkd
     assert.ok(tongues.changed>0,'distant tongues are visible from the player camera');
     // The enriched celestial layer remains fixed in world orientation when
     // the player looks to either side. Capture through the real player camera.
-    const skyDetail=await page.evaluate(()=>{
+    const skyDetail=await page.evaluate(async()=>{
+      const {sharedSpaceSky}=await import('/js/world/shared-space-sky.js');
       const land=__g.sideFold.landscape,stars=land.group.getObjectByName('cosmo-stelle'),dome=land.group.getObjectByName('cosmo-cielo-portale');
-      const plates=land.group.getObjectByName('cosmo-pianeti-nebulose');return {...stars.userData.celestial,starVersion:stars.geometry.attributes.position.version,starOrientation:stars.quaternion.toArray(),skyOrientation:dome.quaternion.toArray(),skyTriangles:dome.geometry.index.count/3,shared:dome.material.uniforms.uTex.value===__g.space.scene.getObjectByName('cielo-portale-codice').material.uniforms.uTex.value,panoramaReady:land.status.sharedSky,fallbackVisible:stars.visible,plates:{...plates.userData.celestial,triangles:plates.geometry.index.count/3,orientation:plates.quaternion.toArray(),version:plates.geometry.attributes.position.version}};
+      const plates=land.group.getObjectByName('cosmo-pianeti-nebulose');return {...stars.userData.celestial,starVersion:stars.geometry.attributes.position.version,starOrientation:stars.quaternion.toArray(),skyOrientation:dome.quaternion.toArray(),skyTriangles:dome.geometry.index.count/3,shared:dome.material.uniforms.uTex.value===sharedSpaceSky().target.texture,panoramaReady:land.status.sharedSky,fallbackVisible:stars.visible,plates:{...plates.userData.celestial,triangles:plates.geometry.index.count/3,orientation:plates.quaternion.toArray(),version:plates.geometry.attributes.position.version}};
     });
     assert.ok(skyDetail.points<=3500&&skyDetail.distantGalaxies>0);assert.ok(skyDetail.skyTriangles<=528);assert.equal(skyDetail.shared,true);assert.equal(skyDetail.panoramaReady,true);assert.equal(skyDetail.fallbackVisible,true);
     assert.equal(skyDetail.plates.planets,4);assert.ok(skyDetail.plates.triangles<=20);assert.equal(skyDetail.plates.version,0);

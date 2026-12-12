@@ -23,7 +23,7 @@ const base=process.env.CELLAR_BASE_URL||'http://127.0.0.1:8189/',out=process.env
   const fissuresPrepared=await page.evaluate(()=>{__g.sim(.1);return{...__g.cellar.cryptFissures.status,visible:__g.cellar.cryptFissures.group.visible};});
   assert.ok(fissuresPrepared.loaded&&fissuresPrepared.prepared);assert.equal(fissuresPrepared.error,null);assert.equal(fissuresPrepared.visible,false);
   const basaltRequests=requests.filter(u=>u.endsWith('/assets/tex/crypt_basalt.webp')).length;assert.equal(basaltRequests,1);
-  assert.ok(prepared.space&&prepared.ward);assert.ok(prepared.passes.loadingBakes>0);assert.equal(prepared.passes.playingBakes,0);
+  assert.ok(prepared.space&&prepared.ward);assert.ok(requests.some(u=>u.includes('/assets/tex/space-baked/00.rgba.gz'))||prepared.passes.loadingBakes>0,'cached panorama or procedural fallback prepared before play');assert.equal(prepared.passes.playingBakes,0);
   assert.equal(requests.filter(u=>u.includes('space_cross')).length,0,'cross backdrop is never loaded');
   console.log('Cellar ready',JSON.stringify(prepared));
   // Move near the crypt and then face the mirror. No procedural bakes during play.

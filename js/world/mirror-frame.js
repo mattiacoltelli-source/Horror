@@ -1,6 +1,7 @@
 // CORNICE DELLO SPECCHIO (cantina): barocca in legno scuro con foglia d'oro consumata a chiazze, modanatura a gradini, perle, ovoli, rosoni agli angoli e cimasa a cartiglio con volute.
 // Geometria leggera: una sola mesh spazzolata per il profilo + istanze per perle/ovoli/petali (circa 10 disegni in tutto). Coordinate locali: il vetro e' il rettangolo hx x hy nel piano XY, la cornice sporge verso +z.
 import * as THREE from 'three';
+import { artifactTexture } from './artifact-textures.js';
 
 const DARK = 0.9;   // la cornice e' il 10% piu' scura della prima proposta
 
@@ -13,7 +14,7 @@ function sweep(hx, hy, profile) {   // profile: [[w (verso l'esterno), z (verso 
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g;
 }
 
-export function createMirrorFrame({ hx, hy, seed = 5 }) {
+function createLegacyMirrorFrame({ hx, hy, seed = 5 }) {
   const rnd = (() => { let s = seed * 7919 + 11; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
   const G = new THREE.Group(); G.name = 'cornice-specchio';
   // ---- texture: legno scuro + foglia d'oro a chiazze (dove manca si vede il legno), graffi, sporco colato; la stessa come rilievo ----
@@ -57,4 +58,29 @@ export function createMirrorFrame({ hx, hy, seed = 5 }) {
   const knob = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.012, 8, 16), mat); knob.position.set(0, hy + 0.35, 0.06); G.add(knob);
   const flame = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.026, 0.01], [0.03, 0.05], [0.018, 0.1], [0.006, 0.16], [0, 0.19]].map(([r, y]) => new THREE.Vector2(r, y)), 12), mat); flame.position.set(0, hy + 0.395, 0.06); G.add(flame);
   return G;
+}
+
+// The aperture remains exactly hx×hy. Nine-slice rails place the supplied
+// carving around that opening; no image, gray backdrop or glass covers it.
+export function createMirrorFrame({hx,hy,seed=5}){
+ const G=new THREE.Group();G.name='cornice-specchio';
+ const map=artifactTexture('mirror-frame'),bump=artifactTexture('frame-bump',false);
+ const frontMat=new THREE.MeshStandardMaterial({map:map.texture,bumpMap:bump.texture,bumpScale:.0045,color:0xb8ab94,roughness:.78,metalness:.34,alphaTest:.55});
+ const sideMat=new THREE.MeshStandardMaterial({color:0x28251f,roughness:.85,metalness:.33});
+ const profile=[[0,0],[0,.085],[.015,.104],[.042,.125],[.075,.11],[.16,.10],[.25,.04],[.29,0]];
+ const shell=new THREE.Mesh(sweep(hx,hy,profile),sideMat);shell.name='cornice-spessore-reale';G.add(shell);
+ const xs=[-hx-.34,-hx,hx,hx+.34],ys=[-hy-.33,-hy,hy,hy+.33],us=[0,.234,.769,1],vs=[0,.162,.834,1],pos=[],uv=[];
+ for(let y=0;y<3;y++)for(let x=0;x<3;x++){
+  if(x===1&&y===1)continue;
+  const z=.126,P=[[xs[x],ys[y],z],[xs[x+1],ys[y],z],[xs[x+1],ys[y+1],z],[xs[x],ys[y+1],z]],U=[[us[x],vs[y]],[us[x+1],vs[y]],[us[x+1],vs[y+1]],[us[x],vs[y+1]]];
+  for(const i of [0,1,2,0,2,3]){pos.push(...P[i]);uv.push(...U[i]);}
+ }
+ const geo=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(pos,3)).setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.computeVertexNormals();geo.computeBoundingSphere();
+ const face=new THREE.Mesh(geo,frontMat);face.name='cornice-intagliata-senza-fondo';G.add(face);
+ G.userData.aperture={width:hx*2,height:hy*2,depth:.126,transparentInterior:true};
+ G.ready=Promise.all([map.ready,bump.ready]).then(([ok,normal])=>{
+  if(!normal){frontMat.bumpMap=null;frontMat.needsUpdate=true;}
+  if(!ok){face.visible=shell.visible=false;G.add(createLegacyMirrorFrame({hx,hy,seed}));}
+  return ok;
+ });return G;
 }

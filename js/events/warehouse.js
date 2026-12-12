@@ -1,3 +1,4 @@
+import { createBakedLighting } from '../world/baked-lighting.js';
 // STANZA 3 — IL MAGAZZINO BRUCIATO: lunga sala di scaffali e pilastri. In fondo, su un carrello, una pistola e un caricatore.
 // Prenderla cambia l'atmosfera: la luce se ne va, passi pesanti si avvicinano da dietro, poi si apre la porta d'uscita.
 import * as THREE from 'three';
@@ -33,7 +34,8 @@ export function createWarehouse({ scene, mats, player, camera, audio, lights, re
   const bridge=W.bridge=new URLSearchParams(location.search).get('ponte')==='0'?null:createWarehouseBridge({group:W.group,room,mats,player,audio,renderer,scene,camera,gaze,z0:WH.z0,width:WH.w,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,narrationBusy:()=>performance.now()<(say?.noteUntil||0)});
   const prepareHidden=createScenePreparation(renderer,scene,camera);
   W.prepare=async()=>{
-    await bridge?.prepare();
+    await W.baked.ready;
+    await bridge?.prepare();W.baked.install(room.group);
     await sorella.load();
     const combatRoots=await combat?.prepare?.()||[];
     W.preparationRoots=[sorella.model,...sorella.sp,...combatRoots];
@@ -64,6 +66,7 @@ export function createWarehouse({ scene, mats, player, camera, audio, lights, re
   loader.load('assets/models/ammo.glb', ({ scene: o }) => { placeCartDisplay(o, { height: .24, x: .13, z: cartZ - .32, yaw: .3 }); o.name = 'munizioni-carrello'; W.group.add(o); ammo = o; });
   // lampada sopra il carrello (è l'unica luce forte della sala)
   const lampPos = [[0, 5.0, WH.z0 - 6], [0, 5.0, WH.z0 - 16], [0, 5.0, cartZ], [5.5, 3.9, WH.z0 - 22]];   // l'ultima: faro con sensore di movimento
+  W.baked=createBakedLighting({root:W.group,bounds:[-WH.w/2,WH.w/2,WH.z0-WH.l,WH.z0],height:WH.h,lamps:lampPos,color:0xffc57a,occluders:room.pillars.map(([x,z])=>[x-.45,0,z-.45,x+.45,WH.h,z+.45])});lights.registerBaked?.(W.baked);
   loader.load('assets/models/hlamp.glb', (g) => { sealLampDiffuser(g.scene); for (const [x, , z] of lampPos.slice(0, 3)) { const o = g.scene.clone(true); o.name = 'lampada-magazzino'; o.position.set(x, WH.h, z); W.group.add(o); } });
   addAtmosphere(W.group, { xl: -WH.w / 2, xr: WH.w / 2, z0: WH.z0, z1: WH.z0 - WH.l, h: WH.h, seed: 21, lamps: lampPos.slice(0, 3), shaft: 0xffd9a0, shaftOpacity: 0.07, stains: 10, puddles: 6, stainColor: 0x120a04 });
   // faro di sicurezza con sensore (si accende da solo quando passi, poi si spegne)
