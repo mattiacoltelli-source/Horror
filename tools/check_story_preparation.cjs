@@ -4,12 +4,12 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 (async()=>{
  const source=fs.readFileSync(path.join(__dirname,'../js/story.js'),'utf8').replace(/^import .*;$/gm,'').replace('export function','function');
  const copy=fs.readFileSync(path.join(__dirname,'../js/narrative-copy.js'),'utf8').replace(/^import .*;$/gm,'').replace(/\bexport\s+/g,'');
- const lines=new Function('P','PKEY','CITY',copy+';return ROOM_LINES;')(null,'','');
+ const {ROOM_LINES:lines,noteReadingMs}=new Function('P','PKEY','CITY',copy+';return {ROOM_LINES,noteReadingMs};')(null,'','');
  const tasks=[],messages=[],saved=[],personal=[],controls={enabled:true},fade={style:{}},camera={updateProjectionMatrix(){}},player={},scene={children:[]};let clock=0,release,story;
  const timers=(fn,ms)=>tasks.push({fn,at:clock+ms});
  const step=ms=>{clock+=ms;story?.update(ms/1000);};
  const advance=async ms=>{const until=clock+ms;for(;;){tasks.sort((a,b)=>a.at-b.at);if(!tasks.length||tasks[0].at>until)break;const task=tasks.shift();step(task.at-clock);task.fn();await Promise.resolve();await Promise.resolve();}step(until-clock);};
- const factory=new Function('ROOM_LINES','personalRoom','stopWhispers','document','setTimeout',source+';return createStory;')(lines,n=>personal.push(n),()=>{}, {getElementById:()=>fade},timers);
+ const factory=new Function('ROOM_LINES','noteReadingMs','personalRoom','stopWhispers','document','setTimeout',source+';return createStory;')(lines,noteReadingMs,n=>personal.push(n),()=>{}, {getElementById:()=>fade},timers);
  const room=()=>{const r={group:{visible:false,position:{z:0},userData:{}},enter(){r.group.visible=true;},leave(){r.group.visible=false;}};scene.children.push(r.group);return r;};
  const cellar=room(),tower=room(),wh=room(),morgue=room(),ward=room();let releaseRoom,preparedRoots=[];
  cellar.prepare=()=>new Promise(resolve=>releaseRoom=resolve);
@@ -22,7 +22,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  release();await Promise.resolve();await Promise.resolve();assert.deepEqual(personal,['cellar']);
  assert.equal(story.preparing(),false,'Rendering resumes after preparation');
  await advance(350);assert.equal(fade.style.opacity,0);assert.equal(controls.enabled,true);assert.equal(story.busy(),false);
- await advance(3000);assert.equal(messages.length,1);assert.ok(messages[0].includes('specchio'),'Le note non si perdono durante una compilazione lenta');
+ await advance(3000);assert.equal(messages.length,1);assert.equal(messages[0],lines.cellar.join('\n'),'Le note non si perdono durante una compilazione lenta');
  for(const target of ['morgue','ward']){
   release=releaseRoom=undefined;morgue.prepare=()=>new Promise(resolve=>releaseRoom=resolve);
   const count=messages.length;story.goto(target,true);await advance(320);assert.equal(story.preparing(),true);assert.equal(release,undefined,target+': coating finishes before GPU preparation');

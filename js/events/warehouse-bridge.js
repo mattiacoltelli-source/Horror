@@ -131,6 +131,6 @@ export function createWarehouseBridge({group,room,mats,player,audio,renderer,sce
     apply();
     pit.userData.update(dt);
   };
-  B.prepare=async()=>{await pit.userData.ready;scan();while(preparing){await preparing;scan();}look?.prepare();};
+  B.prepare=async()=>{await pit.userData.ready;collectTextures(pit);scan();while(preparing){await preparing;scan();}look?.prepare();};
   B.scan=scan;B.group=pit;return B;
 }

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Builder } from './tunnel.js';
 import { createAbyssPresence } from './abyss-presence.js';
 import { addAbyssRim,addAbyssCracks,createAbyssStars,createAbyssFragments } from './abyss-details.js';
+import { sharedSpaceSky,spaceSkyMaterial } from './shared-space-sky.js';
 
 export function partitionBridgeSurface(source,{start,end,halfWidth,depth},matrix=null){
   const input=source.clone();if(matrix)input.applyMatrix4(matrix);
@@ -53,14 +54,24 @@ export function createAbyssBridgeGeometry({mats,width,start,end,halfWidth,depth,
   const crackTriangles=b.bucket('edge').p.length/9-rimTriangles;
   const group=b.build({edge:material});group.name='pozzo-sotto-il-ponte';
   const universe=new THREE.Group();universe.name='abisso-universo';universe.position.z=(start+end)/2;group.add(universe);
+  // The actual tunnel/chapel panorama, with the same decoded GPU texture.
+  // A small dome fits inside the warehouse's existing 36 m camera range;
+  // walls, the stable strip and the closing floor continue to occlude it.
+  const panorama=sharedSpaceSky(),skyMaterial=spaceSkyMaterial(panorama.target.texture);
+  const sky=new THREE.Mesh(new THREE.SphereGeometry(28,12,8),skyMaterial);
+  sky.name='abisso-cielo-condiviso';sky.renderOrder=-13;sky.visible=false;
+  sky.rotation.set(Math.PI*.65,-.6,.7);universe.add(sky);
+  let skyReady=false,openness=0;
+  const panoramaReady=panorama.ready.then(loaded=>{skyReady=loaded;sky.visible=loaded&&openness>0;return loaded;});
   const stars=createAbyssStars({lowQuality:!!globalThis.__lowQ});universe.add(stars);
   const fragments=createAbyssFragments(mats.floorB.map,{lowQuality:!!globalThis.__lowQ});universe.add(fragments);
   const presence=createAbyssPresence({z:0,reduced});universe.add(presence.mesh);
-  group.userData.ready=presence.ready;group.userData.presence=presence;group.userData.universe=universe;
+  group.userData.ready=Promise.all([presence.ready,panoramaReady]);group.userData.presence=presence;group.userData.universe=universe;
   group.userData.detailStats={rimTriangles,crackTriangles,fragments:fragments.count};
   let time=0;
   group.userData.setDepth=d=>{
     const u=Math.min(1,Math.max(0,d/5.2));stars.material.opacity=.85*u*u*(3-2*u);
+    openness=u*u*(3-2*u);sky.visible=skyReady&&openness>0;skyMaterial.uniforms.uBrightness.value=.85*openness;
     fragments.visible=u>0;
     presence.setOpenness(u*u*(3-2*u));
     if(u===0){time=0;universe.rotation.y=0;stars.material.color.setScalar(1);}

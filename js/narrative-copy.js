@@ -6,14 +6,39 @@ const o = P?.f === false || !P ? 'o' : 'a';
 const N = P?.name || 'paziente n. 17';
 const SIG = '— suor Agnese';
 export const ROOM_LINES = {
-  tunnel: ['registro notturno, 3 novembre. cartella 17.', 'nuovo ingresso: ' + N + '.', 'la strada la conosce già.', SIG],
-  hall: ['all’appello mancavano tutti.', 'continua a contarli, ogni notte.', SIG],
-  cellar: ['lo specchio è nuovo.', 'riconosce ancora quella stanza.', 'non ricorda quando c’è stat' + o + '.', SIG],
-  ward: ['incendio in casa, prima del ricovero.', 'era lì. sua sorella non è uscita.', SIG],
-  morgue: ['chiede quale porta porti fuori.', 'non chiede mai', 'che cosa c’è dall’altra parte.', SIG],
-  warehouse: ['il secondo incendio è stato appiccato qui.', 'il cancello era chiuso da dentro.', SIG],
-  tower: ['«Ti ho tirat' + o + ' fuori dal fuoco.', 'Ho scritto “guasto elettrico”. Non lo era.', 'Da allora tengo chiuse le porte.»', SIG],
+  tunnel: ['registro notturno, 3 novembre. cartella 17.', 'nuovo ingresso: ' + N + '.', 'le suole sono pulite. i vestiti sanno di fumo.', SIG],
+  hall: ['all’appello mancavano tutti.', 'ho letto ugualmente i nomi.', 'una voce rispondeva da dietro la porta.', SIG],
+  cellar: ['ho sostituito il vetro.', 'l’impronta è tornata nello stesso punto.', 'ha riconosciuto la stanza prima del proprio volto.', SIG],
+  ward: ['incendio in casa, prima del ricovero.', 'sua sorella non è uscita.', 'continua a chiedere di prepararle un letto.', SIG],
+  morgue: ['due porte. sulla pianta, una sola uscita.', 'dietro quella rossa non ho trovato il cortile.', 'dietro l’altra ho sentito il suo respiro.', SIG],
+  warehouse: ['il secondo incendio è stato appiccato qui.', 'il cancello era chiuso da dentro.', 'nel verbale ho lasciato vuoto il nome.', SIG],
+  tower: ['«Ti ho tirat' + o + ' fuori dal fuoco.', 'Ho scritto “guasto elettrico”. Non lo era.', 'Da allora tengo chiuse le porte.', 'Non so più chi sto proteggendo.»', SIG],
 };
+
+// The same clues on physical walls in every version. Names and the existing
+// Ukrainian passages remain personal; the core story never changes by profile.
+const name = P?.name.toUpperCase();
+const addressWall = text => name ? text + ',\n' + name : text;
+export const WALL_TEXT = {
+  t1: name ? name + ',\nMORIRAI QUI' : 'MORIRAI\nQUI',
+  t3: addressWall('L’ODORE\nÈ LO STESSO'),
+  c2: name ? name + ',\nGIRATI' : 'DIETRO\nDI TE',
+  h: addressWall('LEI NON È\nTRA LORO'),
+  o: addressWall('QUALCUNO\nRESPIRA ANCORA'),
+  m: addressWall('CHIUSO\nDA DENTRO'),
+  w4: addressWall('NON ERA\nUN GUASTO'),
+};
+if(PKEY==='yana'){
+  WALL_TEXT.c2='ОБЕРНИСЬ,\nЯНО';
+  WALL_TEXT.h='ЇЇ НЕМАЄ\nСЕРЕД НИХ,\nЯНО';
+  WALL_TEXT.m='ЗАЧИНЕНО\nЗСЕРЕДИНИ,\nЯНО';
+}
+
+// Reading stays on the existing game clock and never freezes exploration.
+// Longer personalized papers get enough time without an unbounded text queue.
+export function noteReadingMs(text,minimum=7000){
+  return Math.max(minimum,Math.min(18000,1200+String(text).trim().split(/\s+/).length*280));
+}
 
 // Keep the old cellar paper's ID so existing checkpoints still recognize it.
 export const MIRROR_NOTE_ID = 1;
@@ -22,8 +47,9 @@ const noteHeading = [N, nickname && '«' + nickname + '» in reparto', CITY].fil
 export const NOTE_TEXT = {
   [MIRROR_NOTE_ID]: [
     P && noteHeading,
-    'ricorda il fumo.',
+    'ricorda il fumo, ma non il primo allarme.',
     'della porta dice soltanto: «era già chiusa».',
+    'quando disegno la serratura, indica il lato della chiave.',
     'sulla pianta c’è il cortile. dalla finestra, no.',
     P?.nurse,
     SIG,
