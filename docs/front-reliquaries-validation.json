@@ -1,0 +1,1945 @@
+{
+  "baseline": "fda56daa1ecc7445f977823bf4b6ab826533a486",
+  "evidenceDirectory": "/workspace/artifacts/horror-front-reliquaries",
+  "assets": [
+    {
+      "source": "1797108369596.png",
+      "sourceSHA256": "6e5c0b5fbbb05a4fe97b546f3d0464b25d82f56b522ca9221f1575d567a86280",
+      "crop": [
+        88,
+        70,
+        779,
+        1087
+      ],
+      "size": [
+        522,
+        768
+      ],
+      "file": "assets/tex/reliquary/votive-niche.webp",
+      "bytes": 158536,
+      "rgba8MipEstimateBytes": 2138112,
+      "sha256": "9d36f86277f476ee13ec9390a994fcdf06e19fcdf8b1eaabc417afa47f13f463",
+      "cornersAlpha": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "alphaThreshold": 0.5
+    },
+    {
+      "source": "1797108279512.png",
+      "sourceSHA256": "de7d2d099d34bc45922348ebcfecdca496cd64c74c4ad5e6484fbc9f455e6b80",
+      "crop": [
+        52,
+        28,
+        716,
+        1263
+      ],
+      "size": [
+        551,
+        1024
+      ],
+      "file": "assets/tex/reliquary/sealed-confessional.webp",
+      "bytes": 165246,
+      "rgba8MipEstimateBytes": 3009195,
+      "sha256": "d72749b983904c6ba46d8b0833befe4d11e0f657b9ce8a3cdf91cba9dab56339",
+      "cornersAlpha": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "alphaThreshold": 0.5
+    },
+    {
+      "source": "1797108083025.png",
+      "sourceSHA256": "8024aaee984eb002137f30121cdb9afa328a73b37faee8e73b4b8d5acf9fe262",
+      "crop": [
+        33,
+        36,
+        607,
+        1563
+      ],
+      "size": [
+        385,
+        1024
+      ],
+      "file": "assets/tex/reliquary/procession-glass.webp",
+      "bytes": 157408,
+      "rgba8MipEstimateBytes": 2102613,
+      "sha256": "e7c6ee65482d8c8bdb527255b9a753d86f8f401a984a52597c1edce3b30874d9",
+      "cornersAlpha": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "alphaThreshold": 0.5
+    },
+    {
+      "source": "1797108025072.png",
+      "sourceSHA256": "78ff35f1e434df9b79d47effa83bca9369fe4c73df2db2f942008a75cc06d1d2",
+      "crop": [
+        33,
+        36,
+        607,
+        1564
+      ],
+      "size": [
+        385,
+        1024
+      ],
+      "file": "assets/tex/reliquary/chained-angel-glass.webp",
+      "bytes": 158182,
+      "rgba8MipEstimateBytes": 2102613,
+      "sha256": "f0eae2fc2fbed602db331a1e1430167818c3b8f4742d28ce60101093b65e1afd",
+      "cornersAlpha": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "alphaThreshold": 0.5
+    }
+  ],
+  "downloadBytes": 639372,
+  "rgba8MipEstimateBytes": 9352533,
+  "coreBefore": {
+    "result": "PASS",
+    "triangles": 74125,
+    "draws": 40,
+    "artTriangles": 76577,
+    "artMeshes": 56,
+    "artLoaded": 9,
+    "lowTriangles": 36426,
+    "lowCandles": 236,
+    "columns": 10,
+    "checks": [
+      "finite geometry",
+      "actual asset files / shared geometry and textures",
+      "static statue / steady candles / one halo per flame / shared niche texture",
+      "bounded high/low geometry / real window holes / shared reflection panorama",
+      "failed art fallback",
+      "altar/column/room collisions",
+      "warmup deduplication",
+      "entry/return",
+      "pause",
+      "parent visibility/pose/FOV/fog/lamps/caption restoration",
+      "one owned sound",
+      "debounce",
+      "stale action rejection",
+      "external transition cancellation"
+    ]
+  },
+  "coreAfter": {
+    "result": "PASS",
+    "triangles": 78131,
+    "draws": 45,
+    "artTriangles": 80583,
+    "artMeshes": 61,
+    "artLoaded": 9,
+    "lowTriangles": 38600,
+    "lowCandles": 238,
+    "columns": 10,
+    "checks": [
+      "finite geometry",
+      "actual asset files / shared geometry and textures",
+      "static statue / steady candles / one halo per flame / shared niche texture",
+      "bounded high/low geometry / real window holes / shared reflection panorama",
+      "failed art fallback",
+      "altar/column/room collisions",
+      "warmup deduplication",
+      "entry/return",
+      "pause",
+      "parent visibility/pose/FOV/fog/lamps/caption restoration",
+      "one owned sound",
+      "debounce",
+      "stale action rejection",
+      "external transition cancellation"
+    ]
+  },
+  "mid": {
+    "baseline": "fda56da",
+    "viewport": [
+      360,
+      804
+    ],
+    "quality": "mid",
+    "profile": "base",
+    "frames": [
+      {
+        "stage": "before",
+        "id": "altar",
+        "pos": [
+          0.1,
+          1.62,
+          -829
+        ],
+        "target": [
+          0,
+          19,
+          -861
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 73,
+          "calls": 31,
+          "triangles": 61010,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 43,
+          "textures": 37
+        },
+        "programs": 32,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 72051,
+          "meshes": 57
+        },
+        "chapelMaps": 33
+      },
+      {
+        "stage": "before",
+        "id": "front-left",
+        "pos": [
+          0,
+          20.8,
+          -818
+        ],
+        "target": [
+          -22.15,
+          20.8,
+          -811.5
+        ],
+        "provenance": "elevated inspection",
+        "draw": {
+          "frame": 81,
+          "calls": 13,
+          "triangles": 37364,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 44,
+          "textures": 37
+        },
+        "programs": 32,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 72051,
+          "meshes": 57
+        },
+        "chapelMaps": 33
+      },
+      {
+        "stage": "before",
+        "id": "front-right",
+        "pos": [
+          0,
+          20.8,
+          -818
+        ],
+        "target": [
+          22.15,
+          20.8,
+          -811.5
+        ],
+        "provenance": "elevated inspection",
+        "draw": {
+          "frame": 90,
+          "calls": 14,
+          "triangles": 37496,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 46,
+          "textures": 37
+        },
+        "programs": 32,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 72051,
+          "meshes": 57
+        },
+        "chapelMaps": 33
+      },
+      {
+        "stage": "before",
+        "id": "front-left-lateral",
+        "pos": [
+          -14,
+          8,
+          -818.5
+        ],
+        "target": [
+          -22.15,
+          18,
+          -811.5
+        ],
+        "provenance": "elevated inspection",
+        "draw": {
+          "frame": 98,
+          "calls": 14,
+          "triangles": 38324,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 46,
+          "textures": 37
+        },
+        "programs": 32,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 72051,
+          "meshes": 57
+        },
+        "chapelMaps": 33
+      },
+      {
+        "stage": "before",
+        "id": "front-right-lateral",
+        "pos": [
+          14,
+          8,
+          -818.5
+        ],
+        "target": [
+          22.15,
+          18,
+          -811.5
+        ],
+        "provenance": "elevated inspection",
+        "draw": {
+          "frame": 108,
+          "calls": 15,
+          "triangles": 38394,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 46,
+          "textures": 37
+        },
+        "programs": 32,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 72051,
+          "meshes": 57
+        },
+        "chapelMaps": 33
+      },
+      {
+        "stage": "before",
+        "id": "front-left-player",
+        "pos": [
+          0,
+          1.62,
+          -816.8
+        ],
+        "target": [
+          -22.15,
+          20.8,
+          -811.5
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 116,
+          "calls": 14,
+          "triangles": 38324,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 46,
+          "textures": 37
+        },
+        "programs": 32,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 72051,
+          "meshes": 57
+        },
+        "chapelMaps": 33
+      },
+      {
+        "stage": "before",
+        "id": "front-right-player",
+        "pos": [
+          0,
+          1.62,
+          -816.8
+        ],
+        "target": [
+          22.15,
+          20.8,
+          -811.5
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 125,
+          "calls": 16,
+          "triangles": 38526,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 46,
+          "textures": 37
+        },
+        "programs": 32,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 72051,
+          "meshes": 57
+        },
+        "chapelMaps": 33
+      },
+      {
+        "stage": "before",
+        "id": "confessional-front",
+        "pos": [
+          -18,
+          1.62,
+          -808.6
+        ],
+        "target": [
+          -21.45,
+          1.75,
+          -808.6
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 133,
+          "calls": 10,
+          "triangles": 34432,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 46,
+          "textures": 37
+        },
+        "programs": 32,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 72051,
+          "meshes": 57
+        },
+        "chapelMaps": 33
+      },
+      {
+        "stage": "before",
+        "id": "confessional-side",
+        "pos": [
+          -19.5,
+          1.62,
+          -806.5
+        ],
+        "target": [
+          -21.6,
+          1.7,
+          -808.6
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 141,
+          "calls": 13,
+          "triangles": 37570,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 48,
+          "textures": 37
+        },
+        "programs": 32,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 72051,
+          "meshes": 57
+        },
+        "chapelMaps": 33
+      },
+      {
+        "stage": "before",
+        "id": "niche-front",
+        "pos": [
+          -0.25,
+          1.62,
+          -16.5
+        ],
+        "target": [
+          1.34,
+          1.28,
+          -16.5
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 69,
+          "calls": 25,
+          "triangles": 19674,
+          "points": 3610,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 85,
+          "textures": 106
+        },
+        "programs": 49,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 0,
+          "meshes": 0
+        },
+        "chapelMaps": 0
+      },
+      {
+        "stage": "before",
+        "id": "niche-side",
+        "pos": [
+          0,
+          1.62,
+          -15
+        ],
+        "target": [
+          1.3,
+          1.28,
+          -16.5
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 78,
+          "calls": 27,
+          "triangles": 25076,
+          "points": 3610,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 85,
+          "textures": 106
+        },
+        "programs": 49,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 0,
+          "meshes": 0
+        },
+        "chapelMaps": 0
+      },
+      {
+        "stage": "before",
+        "id": "niche-player",
+        "pos": [
+          0,
+          1.62,
+          -14
+        ],
+        "target": [
+          1.35,
+          1.3,
+          -16.5
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 88,
+          "calls": 38,
+          "triangles": 31067,
+          "points": 3610,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 85,
+          "textures": 106
+        },
+        "programs": 49,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 0,
+          "meshes": 0
+        },
+        "chapelMaps": 0
+      },
+      {
+        "stage": "after",
+        "id": "altar",
+        "pos": [
+          0.1,
+          1.62,
+          -829
+        ],
+        "target": [
+          0,
+          19,
+          -861
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 77,
+          "calls": 31,
+          "triangles": 61494,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 43,
+          "textures": 40
+        },
+        "programs": 33,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 76057,
+          "meshes": 62
+        },
+        "chapelMaps": 36
+      },
+      {
+        "stage": "after",
+        "id": "front-left",
+        "pos": [
+          0,
+          20.8,
+          -818
+        ],
+        "target": [
+          -22.15,
+          20.8,
+          -811.5
+        ],
+        "provenance": "elevated inspection",
+        "draw": {
+          "frame": 85,
+          "calls": 15,
+          "triangles": 38154,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 46,
+          "textures": 40
+        },
+        "programs": 33,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 76057,
+          "meshes": 62
+        },
+        "chapelMaps": 36
+      },
+      {
+        "stage": "after",
+        "id": "front-right",
+        "pos": [
+          0,
+          20.8,
+          -818
+        ],
+        "target": [
+          22.15,
+          20.8,
+          -811.5
+        ],
+        "provenance": "elevated inspection",
+        "draw": {
+          "frame": 94,
+          "calls": 16,
+          "triangles": 38270,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 50,
+          "textures": 40
+        },
+        "programs": 33,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 76057,
+          "meshes": 62
+        },
+        "chapelMaps": 36
+      },
+      {
+        "stage": "after",
+        "id": "front-left-lateral",
+        "pos": [
+          -14,
+          8,
+          -818.5
+        ],
+        "target": [
+          -22.15,
+          18,
+          -811.5
+        ],
+        "provenance": "elevated inspection",
+        "draw": {
+          "frame": 103,
+          "calls": 16,
+          "triangles": 39114,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 50,
+          "textures": 40
+        },
+        "programs": 33,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 76057,
+          "meshes": 62
+        },
+        "chapelMaps": 36
+      },
+      {
+        "stage": "after",
+        "id": "front-right-lateral",
+        "pos": [
+          14,
+          8,
+          -818.5
+        ],
+        "target": [
+          22.15,
+          18,
+          -811.5
+        ],
+        "provenance": "elevated inspection",
+        "draw": {
+          "frame": 112,
+          "calls": 17,
+          "triangles": 39168,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 50,
+          "textures": 40
+        },
+        "programs": 33,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 76057,
+          "meshes": 62
+        },
+        "chapelMaps": 36
+      },
+      {
+        "stage": "after",
+        "id": "front-left-player",
+        "pos": [
+          0,
+          1.62,
+          -816.8
+        ],
+        "target": [
+          -22.15,
+          20.8,
+          -811.5
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 121,
+          "calls": 16,
+          "triangles": 39114,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 50,
+          "textures": 40
+        },
+        "programs": 33,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 76057,
+          "meshes": 62
+        },
+        "chapelMaps": 36
+      },
+      {
+        "stage": "after",
+        "id": "front-right-player",
+        "pos": [
+          0,
+          1.62,
+          -816.8
+        ],
+        "target": [
+          22.15,
+          20.8,
+          -811.5
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 129,
+          "calls": 18,
+          "triangles": 39300,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 50,
+          "textures": 40
+        },
+        "programs": 33,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 76057,
+          "meshes": 62
+        },
+        "chapelMaps": 36
+      },
+      {
+        "stage": "after",
+        "id": "confessional-player",
+        "pos": [
+          -15,
+          1.62,
+          -808.6
+        ],
+        "target": [
+          -21.45,
+          1.75,
+          -808.6
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 138,
+          "calls": 11,
+          "triangles": 37842,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 51,
+          "textures": 40
+        },
+        "programs": 33,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 76057,
+          "meshes": 62
+        },
+        "chapelMaps": 36
+      },
+      {
+        "stage": "after",
+        "id": "confessional-front",
+        "pos": [
+          -18,
+          1.62,
+          -808.6
+        ],
+        "target": [
+          -21.45,
+          1.75,
+          -808.6
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 146,
+          "calls": 11,
+          "triangles": 37842,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 51,
+          "textures": 40
+        },
+        "programs": 33,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 76057,
+          "meshes": 62
+        },
+        "chapelMaps": 36
+      },
+      {
+        "stage": "after",
+        "id": "confessional-side",
+        "pos": [
+          -19.5,
+          1.62,
+          -806.5
+        ],
+        "target": [
+          -21.6,
+          1.7,
+          -808.6
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 154,
+          "calls": 14,
+          "triangles": 40980,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 53,
+          "textures": 40
+        },
+        "programs": 33,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 76057,
+          "meshes": 62
+        },
+        "chapelMaps": 36
+      },
+      {
+        "stage": "after",
+        "id": "niche-front",
+        "pos": [
+          -0.25,
+          1.62,
+          -16.5
+        ],
+        "target": [
+          1.34,
+          1.28,
+          -16.5
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 67,
+          "calls": 26,
+          "triangles": 20712,
+          "points": 3610,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 86,
+          "textures": 107
+        },
+        "programs": 50,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 0,
+          "meshes": 0
+        },
+        "chapelMaps": 0
+      },
+      {
+        "stage": "after",
+        "id": "niche-side",
+        "pos": [
+          0,
+          1.62,
+          -15
+        ],
+        "target": [
+          1.3,
+          1.28,
+          -16.5
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 76,
+          "calls": 28,
+          "triangles": 26114,
+          "points": 3610,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 86,
+          "textures": 107
+        },
+        "programs": 50,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 0,
+          "meshes": 0
+        },
+        "chapelMaps": 0
+      },
+      {
+        "stage": "after",
+        "id": "niche-player",
+        "pos": [
+          0,
+          1.62,
+          -14
+        ],
+        "target": [
+          1.35,
+          1.3,
+          -16.5
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 85,
+          "calls": 39,
+          "triangles": 32105,
+          "points": 3610,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 86,
+          "textures": 107
+        },
+        "programs": 50,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 0,
+          "meshes": 0
+        },
+        "chapelMaps": 0
+      }
+    ],
+    "checks": [
+      {
+        "stage": "before",
+        "frameIntervalsAtConfessional": {
+          "samples": 40,
+          "medianMs": 66.70000000000073,
+          "p95Ms": 116.60000000000218
+        }
+      },
+      {
+        "stage": "after",
+        "frameIntervalsAtConfessional": {
+          "samples": 40,
+          "medianMs": 100,
+          "p95Ms": 200.09999999999854
+        }
+      },
+      {
+        "confessionalVisibilityDiagnostic": [
+          {
+            "visible": false,
+            "samples": 24,
+            "medianMs": 83.30000000000291,
+            "p95Ms": 116.69999999999709
+          },
+          {
+            "visible": true,
+            "samples": 24,
+            "medianMs": 100,
+            "p95Ms": 183.1999999999971
+          },
+          {
+            "visible": false,
+            "samples": 24,
+            "medianMs": 83.29999999999563,
+            "p95Ms": 183.29999999999563
+          },
+          {
+            "visible": true,
+            "samples": 24,
+            "medianMs": 100,
+            "p95Ms": 166.8000000000029
+          }
+        ],
+        "method": "Alternating visibility in the same scene; software-renderer frame intervals only."
+      },
+      {
+        "windows": [
+          {
+            "id": "cursed",
+            "side": -1,
+            "z": -859,
+            "wallHits": 0,
+            "corners": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "centre": 255,
+            "suspended": false,
+            "integrated": true,
+            "depth": 0.55,
+            "selectiveEmission": true,
+            "dynamicLights": 0,
+            "blackSunEmissive": false,
+            "opening": true
+          },
+          {
+            "id": "angel",
+            "side": 1,
+            "z": -859,
+            "wallHits": 0,
+            "corners": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "centre": 255,
+            "suspended": false,
+            "integrated": true,
+            "depth": 0.55,
+            "selectiveEmission": true,
+            "dynamicLights": 0,
+            "blackSunEmissive": false,
+            "opening": true
+          },
+          {
+            "id": "chained",
+            "side": -1,
+            "z": -811.5,
+            "wallHits": 0,
+            "corners": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "centre": 255,
+            "suspended": false,
+            "integrated": true,
+            "depth": 0.55,
+            "selectiveEmission": true,
+            "dynamicLights": 0,
+            "blackSunEmissive": false,
+            "opening": true
+          },
+          {
+            "id": "procession",
+            "side": 1,
+            "z": -811.5,
+            "wallHits": 0,
+            "corners": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "centre": 255,
+            "suspended": false,
+            "integrated": true,
+            "depth": 0.55,
+            "selectiveEmission": true,
+            "dynamicLights": 0,
+            "blackSunEmissive": false,
+            "opening": true
+          }
+        ]
+      },
+      {
+        "noDownloadsDuringInspection": true,
+        "confessionalCollision": true
+      },
+      {
+        "ending": true,
+        "noDownloads": true,
+        "noNewPrograms": true,
+        "prepared": {
+          "draw": {
+            "frame": 343,
+            "calls": 14,
+            "triangles": 40980,
+            "points": 3500,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 53,
+            "textures": 40
+          },
+          "programs": 33,
+          "ratio": 0.8,
+          "chapelGeometry": {
+            "triangles": 76057,
+            "meshes": 62
+          },
+          "chapelMaps": 36
+        },
+        "crossed": {
+          "draw": {
+            "frame": 347,
+            "calls": 5,
+            "triangles": 13788,
+            "points": 3500,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 53,
+            "textures": 40
+          },
+          "programs": 33,
+          "ratio": 0.8,
+          "chapelGeometry": {
+            "triangles": 76057,
+            "meshes": 62
+          },
+          "chapelMaps": 36
+        }
+      },
+      {
+        "niche": {
+          "parent": "",
+          "inTunnel": true,
+          "size": [
+            0.16000000573694706,
+            1.220000042915344,
+            0.8292187452316284
+          ],
+          "integrated": true,
+          "interactive": false,
+          "depth": 0.135,
+          "sideReturns": true,
+          "sourceArtwork": true,
+          "dynamicLights": 0
+        },
+        "noDownloadsDuringTunnelInspection": true
+      }
+    ],
+    "errors": [],
+    "limitations": [
+      "Desktop Chromium SwiftShader; frame intervals are software-renderer observations, not Android FPS or GPU frame times.",
+      "RGBA8+mipmap figures in the asset manifest are estimates, not measured VRAM.",
+      "Elevated inspection cameras are labelled separately from player-height poses."
+    ],
+    "result": "PASS"
+  },
+  "lowPersonalized": {
+    "baseline": "fda56da",
+    "viewport": [
+      360,
+      804
+    ],
+    "quality": "low",
+    "profile": "yana",
+    "frames": [
+      {
+        "stage": "after",
+        "id": "altar",
+        "pos": [
+          0.1,
+          1.62,
+          -829
+        ],
+        "target": [
+          0,
+          19,
+          -861
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 80,
+          "calls": 31,
+          "triangles": 32468,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 43,
+          "textures": 38
+        },
+        "programs": 33,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 39430,
+          "meshes": 62
+        },
+        "chapelMaps": 34
+      },
+      {
+        "stage": "after",
+        "id": "front-left",
+        "pos": [
+          0,
+          20.8,
+          -818
+        ],
+        "target": [
+          -22.15,
+          20.8,
+          -811.5
+        ],
+        "provenance": "elevated inspection",
+        "draw": {
+          "frame": 88,
+          "calls": 15,
+          "triangles": 20880,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 46,
+          "textures": 38
+        },
+        "programs": 33,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 39430,
+          "meshes": 62
+        },
+        "chapelMaps": 34
+      },
+      {
+        "stage": "after",
+        "id": "front-right",
+        "pos": [
+          0,
+          20.8,
+          -818
+        ],
+        "target": [
+          22.15,
+          20.8,
+          -811.5
+        ],
+        "provenance": "elevated inspection",
+        "draw": {
+          "frame": 98,
+          "calls": 16,
+          "triangles": 20996,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 50,
+          "textures": 38
+        },
+        "programs": 33,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 39430,
+          "meshes": 62
+        },
+        "chapelMaps": 34
+      },
+      {
+        "stage": "after",
+        "id": "front-left-lateral",
+        "pos": [
+          -14,
+          8,
+          -818.5
+        ],
+        "target": [
+          -22.15,
+          18,
+          -811.5
+        ],
+        "provenance": "elevated inspection",
+        "draw": {
+          "frame": 107,
+          "calls": 16,
+          "triangles": 21840,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 50,
+          "textures": 38
+        },
+        "programs": 33,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 39430,
+          "meshes": 62
+        },
+        "chapelMaps": 34
+      },
+      {
+        "stage": "after",
+        "id": "front-right-lateral",
+        "pos": [
+          14,
+          8,
+          -818.5
+        ],
+        "target": [
+          22.15,
+          18,
+          -811.5
+        ],
+        "provenance": "elevated inspection",
+        "draw": {
+          "frame": 116,
+          "calls": 17,
+          "triangles": 21894,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 50,
+          "textures": 38
+        },
+        "programs": 33,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 39430,
+          "meshes": 62
+        },
+        "chapelMaps": 34
+      },
+      {
+        "stage": "after",
+        "id": "front-left-player",
+        "pos": [
+          0,
+          1.62,
+          -816.8
+        ],
+        "target": [
+          -22.15,
+          20.8,
+          -811.5
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 124,
+          "calls": 16,
+          "triangles": 21840,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 50,
+          "textures": 38
+        },
+        "programs": 33,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 39430,
+          "meshes": 62
+        },
+        "chapelMaps": 34
+      },
+      {
+        "stage": "after",
+        "id": "front-right-player",
+        "pos": [
+          0,
+          1.62,
+          -816.8
+        ],
+        "target": [
+          22.15,
+          20.8,
+          -811.5
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 132,
+          "calls": 18,
+          "triangles": 22026,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 50,
+          "textures": 38
+        },
+        "programs": 33,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 39430,
+          "meshes": 62
+        },
+        "chapelMaps": 34
+      },
+      {
+        "stage": "after",
+        "id": "confessional-player",
+        "pos": [
+          -15,
+          1.62,
+          -808.6
+        ],
+        "target": [
+          -21.45,
+          1.75,
+          -808.6
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 142,
+          "calls": 11,
+          "triangles": 20440,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 51,
+          "textures": 38
+        },
+        "programs": 33,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 39430,
+          "meshes": 62
+        },
+        "chapelMaps": 34
+      },
+      {
+        "stage": "after",
+        "id": "confessional-front",
+        "pos": [
+          -18,
+          1.62,
+          -808.6
+        ],
+        "target": [
+          -21.45,
+          1.75,
+          -808.6
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 150,
+          "calls": 11,
+          "triangles": 20440,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 51,
+          "textures": 38
+        },
+        "programs": 33,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 39430,
+          "meshes": 62
+        },
+        "chapelMaps": 34
+      },
+      {
+        "stage": "after",
+        "id": "confessional-side",
+        "pos": [
+          -19.5,
+          1.62,
+          -806.5
+        ],
+        "target": [
+          -21.6,
+          1.7,
+          -808.6
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 159,
+          "calls": 14,
+          "triangles": 21274,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 53,
+          "textures": 38
+        },
+        "programs": 33,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 39430,
+          "meshes": 62
+        },
+        "chapelMaps": 34
+      },
+      {
+        "stage": "after",
+        "id": "niche-front",
+        "pos": [
+          -0.25,
+          1.62,
+          -16.5
+        ],
+        "target": [
+          1.34,
+          1.28,
+          -16.5
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 65,
+          "calls": 24,
+          "triangles": 13530,
+          "points": 1510,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 74,
+          "textures": 87
+        },
+        "programs": 50,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 0,
+          "meshes": 0
+        },
+        "chapelMaps": 0
+      },
+      {
+        "stage": "after",
+        "id": "niche-side",
+        "pos": [
+          0,
+          1.62,
+          -15
+        ],
+        "target": [
+          1.3,
+          1.28,
+          -16.5
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 74,
+          "calls": 26,
+          "triangles": 18932,
+          "points": 1510,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 74,
+          "textures": 87
+        },
+        "programs": 50,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 0,
+          "meshes": 0
+        },
+        "chapelMaps": 0
+      },
+      {
+        "stage": "after",
+        "id": "niche-player",
+        "pos": [
+          0,
+          1.62,
+          -14
+        ],
+        "target": [
+          1.35,
+          1.3,
+          -16.5
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 83,
+          "calls": 35,
+          "triangles": 19307,
+          "points": 1510,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 74,
+          "textures": 87
+        },
+        "programs": 50,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 0,
+          "meshes": 0
+        },
+        "chapelMaps": 0
+      },
+      {
+        "stage": "after",
+        "id": "niche-resident-again",
+        "pos": [
+          -0.25,
+          1.62,
+          -16.5
+        ],
+        "target": [
+          1.34,
+          1.28,
+          -16.5
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 105,
+          "calls": 7,
+          "triangles": 3578,
+          "points": 110,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 119,
+          "textures": 242
+        },
+        "programs": 171,
+        "ratio": 0.8,
+        "chapelGeometry": {
+          "triangles": 0,
+          "meshes": 0
+        },
+        "chapelMaps": 0
+      }
+    ],
+    "checks": [
+      {
+        "stage": "after",
+        "frameIntervalsAtConfessional": {
+          "samples": 40,
+          "medianMs": 100,
+          "p95Ms": 150
+        }
+      },
+      {
+        "confessionalVisibilityDiagnostic": [
+          {
+            "visible": false,
+            "samples": 24,
+            "medianMs": 83.29999999999927,
+            "p95Ms": 133.39999999999782
+          },
+          {
+            "visible": true,
+            "samples": 24,
+            "medianMs": 99.90000000000146,
+            "p95Ms": 133.40000000000146
+          },
+          {
+            "visible": false,
+            "samples": 24,
+            "medianMs": 83.20000000000437,
+            "p95Ms": 100
+          },
+          {
+            "visible": true,
+            "samples": 24,
+            "medianMs": 83.40000000000146,
+            "p95Ms": 149.90000000000146
+          }
+        ],
+        "method": "Alternating visibility in the same scene; software-renderer frame intervals only."
+      },
+      {
+        "windows": [
+          {
+            "id": "cursed",
+            "side": -1,
+            "z": -859,
+            "wallHits": 0,
+            "corners": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "centre": 255,
+            "suspended": false,
+            "integrated": true,
+            "depth": 0.55,
+            "selectiveEmission": true,
+            "dynamicLights": 0,
+            "blackSunEmissive": false,
+            "opening": true
+          },
+          {
+            "id": "angel",
+            "side": 1,
+            "z": -859,
+            "wallHits": 0,
+            "corners": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "centre": 255,
+            "suspended": false,
+            "integrated": true,
+            "depth": 0.55,
+            "selectiveEmission": true,
+            "dynamicLights": 0,
+            "blackSunEmissive": false,
+            "opening": true
+          },
+          {
+            "id": "chained",
+            "side": -1,
+            "z": -811.5,
+            "wallHits": 0,
+            "corners": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "centre": 255,
+            "suspended": false,
+            "integrated": true,
+            "depth": 0.55,
+            "selectiveEmission": true,
+            "dynamicLights": 0,
+            "blackSunEmissive": false,
+            "opening": true
+          },
+          {
+            "id": "procession",
+            "side": 1,
+            "z": -811.5,
+            "wallHits": 0,
+            "corners": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "centre": 255,
+            "suspended": false,
+            "integrated": true,
+            "depth": 0.55,
+            "selectiveEmission": true,
+            "dynamicLights": 0,
+            "blackSunEmissive": false,
+            "opening": true
+          }
+        ]
+      },
+      {
+        "noDownloadsDuringInspection": true,
+        "confessionalCollision": true
+      },
+      {
+        "ending": true,
+        "noDownloads": true,
+        "noNewPrograms": true,
+        "prepared": {
+          "draw": {
+            "frame": 347,
+            "calls": 14,
+            "triangles": 21274,
+            "points": 1400,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 53,
+            "textures": 38
+          },
+          "programs": 33,
+          "ratio": 0.8,
+          "chapelGeometry": {
+            "triangles": 39430,
+            "meshes": 62
+          },
+          "chapelMaps": 34
+        },
+        "crossed": {
+          "draw": {
+            "frame": 351,
+            "calls": 5,
+            "triangles": 6294,
+            "points": 1400,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 53,
+            "textures": 38
+          },
+          "programs": 33,
+          "ratio": 0.8,
+          "chapelGeometry": {
+            "triangles": 39430,
+            "meshes": 62
+          },
+          "chapelMaps": 34
+        }
+      },
+      {
+        "niche": {
+          "parent": "",
+          "inTunnel": true,
+          "size": [
+            0.16000000573694706,
+            1.220000042915344,
+            0.8292187452316284
+          ],
+          "integrated": true,
+          "interactive": false,
+          "depth": 0.135,
+          "sideReturns": true,
+          "sourceArtwork": true,
+          "dynamicLights": 0
+        },
+        "noDownloadsDuringTunnelInspection": true
+      },
+      {
+        "nicheRetirement": {
+          "disposed": 1,
+          "resident": false
+        },
+        "cachedTextureReused": true,
+        "noRevisitDownloads": true,
+        "method": "Native cellar transition retires tunnel; debug residency restore tests cached map reuse."
+      }
+    ],
+    "errors": [],
+    "limitations": [
+      "Desktop Chromium SwiftShader; frame intervals are software-renderer observations, not Android FPS or GPU frame times.",
+      "RGBA8+mipmap figures in the asset manifest are estimates, not measured VRAM.",
+      "Elevated inspection cameras are labelled separately from player-height poses."
+    ],
+    "result": "PASS"
+  },
+  "pwa": {
+    "legacyRecovery": {
+      "from": "ee4a40b",
+      "to": 2,
+      "queryPreserved": true,
+      "localStoragePreserved": true
+    },
+    "idleCheck": {
+      "onlinePrompt": true,
+      "activePlayCheckDeferred": true,
+      "manualActivation": true
+    },
+    "failedInstall": {
+      "previousShellRetained": true,
+      "recoveryRetry": true
+    },
+    "offlineReload": true,
+    "firstInstall": {
+      "navigations": 1,
+      "updateViaCache": "none"
+    },
+    "offlineRecoveryUI": {
+      "retryAvailable": true,
+      "existingGameLink": true,
+      "width": 320
+    },
+    "errors": [],
+    "result": "PASS",
+    "environment": "Real Chromium service workers; minimal shell fixture, not a graphics/device test."
+  },
+  "performanceInterpretation": {
+    "highRoomTrianglesDelta": 4006,
+    "highRoomMeshesDelta": 5,
+    "drawCallsMid": {
+      "altar": {
+        "before": 31,
+        "after": 31
+      },
+      "front-left-player": {
+        "before": 14,
+        "after": 16
+      },
+      "front-right-player": {
+        "before": 16,
+        "after": 18
+      },
+      "confessional-front": {
+        "before": 10,
+        "after": 11
+      },
+      "niche-front": {
+        "before": 25,
+        "after": 26
+      }
+    },
+    "initialTwoStandardMeshMedianMs": 166.7,
+    "finalMergedLambertMedianMs": 100,
+    "baselineMedianMs": 66.7,
+    "sameFinalSceneConfessionalHiddenMedianMs": 83.3,
+    "sameFinalSceneConfessionalVisibleMedianMs": 100,
+    "meaning": "Real software-renderer observations. Added close-view cost remains; these are neither Android FPS nor GPU frame times. Quality was preserved while reducing redundant material/mesh cost. Physical Android pacing, thermal behavior and exact VRAM remain unmeasured."
+  },
+  "result": "PASS"
+}

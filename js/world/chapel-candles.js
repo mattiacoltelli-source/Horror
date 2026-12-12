@@ -15,6 +15,8 @@ export const CHAPEL_CANDLE_FIXTURES=[
   {id:'column-base-b',x:13.57,z:-834.95,base:1.485,mount:'plinth',n:1},
   {id:'procession-floor',x:-21.45,z:-829.5,base:0,mount:'floor',n:2,spreadX:.05,spreadZ:.23},
   {id:'saint-floor',x:21.45,z:-816.5,base:0,mount:'floor',n:2,spreadX:.05,spreadZ:.23},
+  {id:'confessional-left',x:-21.75,z:-809.85,base:1.45,side:-1,mount:'bracket',n:1},
+  {id:'confessional-right',x:-21.75,z:-807.35,base:1.45,side:-1,mount:'bracket',n:1},
   {id:'cosmic-floor',x:21.45,z:-840.5,base:0,mount:'floor',n:2,spreadX:.05,spreadZ:.23},
 ];
 export const CHAPEL_SCONCES=CHAPEL_CANDLE_FIXTURES.filter(f=>f.mount==='bracket');
