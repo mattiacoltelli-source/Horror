@@ -18,7 +18,7 @@ export function createWarehouseBridge({group,room,mats,player,audio,renderer,sce
     for(const t of Object.values(m))if(t?.isTexture)textures.add(t);
     for(const u of Object.values(m.uniforms||{}))if(u.value?.isTexture)textures.add(u.value);
   }});
-  const pit=createAbyssBridgeGeometry({...config,mats,width,reduced});group.add(pit);
+  const pit=createAbyssBridgeGeometry({...config,mats,width,reduced,cosmicDebris:!escape});group.add(pit);
   queueCompile(pit);
   collectTextures(room.group);collectTextures(pit);
   let previous=null,installed=false,lastLeft=-1,lastRight=-1,lastBreakX=-1,lastBreakY=-1,manual=false,restoreBreaks=new THREE.Vector2();
@@ -114,7 +114,7 @@ export function createWarehouseBridge({group,room,mats,player,audio,renderer,sce
   B.setReality=level=>{
     pit.userData.setDepth(Math.max(B.left,B.right));
     const stars=pit.getObjectByName('abisso-stelle'),sky=pit.getObjectByName('abisso-cielo-condiviso'),fragments=pit.getObjectByName('abisso-frammenti-sospesi');
-    stars.material.opacity*=level;sky.material.uniforms.uBrightness.value*=level;fragments.visible=level>.01&&Math.max(B.left,B.right)>0;
+    stars.material.opacity*=level;sky.material.uniforms.uBrightness.value*=level;fragments.visible=!escape&&level>.01&&Math.max(B.left,B.right)>0;
   };
   B.update=(dt,enabled)=>{
     if(!enabled){if(installed)B.leave();return;}

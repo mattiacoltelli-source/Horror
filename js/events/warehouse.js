@@ -40,7 +40,7 @@ export function createWarehouse({ scene, mats, player, camera, controls, audio, 
   const prepareHidden=createScenePreparation(renderer,scene,camera);
   W.prepare=async()=>{
     await W.baked.ready;
-    await bridge?.prepare();W.baked.install(room.group);if(escape){W.baked.install(escape.art.wallRoot);await escape.prepare(prepareHidden);}
+    await bridge?.prepare();W.baked.install(room.group);if(escape){W.baked.install(escape.art.wallRoot);W.baked.install(escape.group);await escape.prepare(prepareHidden);}
     await sorella.load();
     const combatRoots=await combat?.prepare?.()||[];
     W.preparationRoots=[sorella.model,...sorella.sp,...combatRoots];

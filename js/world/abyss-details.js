@@ -6,7 +6,7 @@ import { createStellarMaterial } from './cosmic-stars.js';
 
 const noise=(x,z)=>{const v=Math.sin(x*12.9898+z*7.233)*43758.5453;return v-Math.floor(v);};
 
-export function addAbyssRim(builder,{width,start,end,halfWidth}){
+export function addAbyssRim(builder,{width,start,end,halfWidth,breaks=[]}){
   const thickness=.22,low=[.006,.007,.010],upper=[.062,.073,.090],middle=[.029,.033,.039];
   const face=(points,uv,colours,wanted)=>{
     const p=points.map(a=>new THREE.Vector3(...a));
@@ -31,9 +31,28 @@ export function addAbyssRim(builder,{width,start,end,halfWidth}){
   };
   for(const[x,n]of[[-width/2,1],[width/2,-1]])edge([x,start],[x,end],[n,0,0]);
   for(const[z,n]of[[start,-1],[end,1]])for(const[a,b]of[[-width/2,-halfWidth],[halfWidth,width/2]])edge([a,z],[b,z],[0,0,n]);
+  if(!breaks.length){
   for(const[x,n]of[[-halfWidth,-1],[halfWidth,1]])edge([x,start],[x,end],[n,0,0]);
   const under=[[-halfWidth,-thickness,start],[halfWidth,-thickness,start],[halfWidth,-thickness,end],[-halfWidth,-thickness,end]];
   builder.quad('edge',under,under.map(p=>[p[0]/1.6,p[2]/1.6]),under.map(()=>low),[0,-1,0]);
+  }else{
+    // The bottom of the surviving walkway must have the same real openings
+    // as its top. A single uncut underside used to span the jump gaps.
+    for(const [x,n,rowIndex]of[[-halfWidth,-1,0],[halfWidth,1,breaks[0].points.length-1]]){
+      let from=start;
+      for(const gap of breaks){const row=gap.points[rowIndex];edge([x,from],[x,row[1]],[n,0,0]);from=row[2];}
+      edge([x,from],[x,end],[n,0,0]);
+    }
+    for(const gap of breaks)for(let i=0;i<gap.points.length-1;i++){
+      const a=gap.points[i],b=gap.points[i+1];edge([a[0],a[1]],[b[0],b[1]],[0,0,-1]);edge([b[0],b[2]],[a[0],a[2]],[0,0,1]);
+    }
+    for(let i=0;i<breaks[0].points.length-1;i++){
+      const x0=breaks[0].points[i][0],x1=breaks[0].points[i+1][0];let za=start,zb=start;
+      const under=(a,b)=>{const points=[[x0,-thickness,za],[x1,-thickness,zb],[x1,-thickness,b],[x0,-thickness,a]];builder.quad('edge',points,points.map(p=>[p[0]/1.6,p[2]/1.6]),points.map(()=>low),[0,-1,0]);};
+      for(const gap of breaks){under(gap.points[i][1],gap.points[i+1][1]);za=gap.points[i][2];zb=gap.points[i+1][2];}
+      under(end,end);
+    }
+  }
 }
 
 export function addAbyssCracks(builder,{width,start,end}){
