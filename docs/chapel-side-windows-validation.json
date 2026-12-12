@@ -1,0 +1,847 @@
+{
+  "baseline": "87f07d74b6785e099ad7a40b83da252dd04b57ec",
+  "evidenceDirectory": "/workspace/artifacts/horror-side-windows",
+  "asset": {
+    "source": "horror-new-window.png",
+    "sourceSHA256": "b60c52817b00c7ffa527330b546044e1216ca9df92cb7efee10f09da75094a0e",
+    "crop": [
+      89,
+      35,
+      667,
+      1309
+    ],
+    "size": [
+      465,
+      1024
+    ],
+    "file": "assets/tex/reliquary/angel-glass.webp",
+    "bytes": 209800,
+    "rgba8MipEstimateBytes": 2539520,
+    "sha256": "38865394679e3616b7556894a0826fb9929cdaa1f1e30118fcfc088bbce0092d",
+    "profileVertices": {
+      "cursed": 21,
+      "angel": 22
+    },
+    "cornersAlpha": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "core": {
+    "result": "PASS",
+    "triangles": 74125,
+    "draws": 40,
+    "artTriangles": 76577,
+    "artMeshes": 56,
+    "artLoaded": 9,
+    "lowTriangles": 36426,
+    "lowCandles": 236,
+    "columns": 10,
+    "checks": [
+      "finite geometry",
+      "actual asset files / shared geometry and textures",
+      "static statue / steady candles / one halo per flame / shared niche texture",
+      "bounded high/low geometry / real window holes / shared reflection panorama",
+      "failed art fallback",
+      "altar/column/room collisions",
+      "warmup deduplication",
+      "entry/return",
+      "pause",
+      "parent visibility/pose/FOV/fog/lamps/caption restoration",
+      "one owned sound",
+      "debounce",
+      "stale action rejection",
+      "external transition cancellation"
+    ]
+  },
+  "mid": {
+    "baseline": "87f07d7",
+    "viewport": [
+      360,
+      804
+    ],
+    "frames": [
+      {
+        "stage": "before",
+        "id": "altar",
+        "pos": [
+          0.1,
+          1.62,
+          -829
+        ],
+        "target": [
+          0,
+          19,
+          -861
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 79,
+          "calls": 31,
+          "triangles": 60754,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 41,
+          "textures": 36
+        },
+        "programs": 33,
+        "ratio": 0.8
+      },
+      {
+        "stage": "after",
+        "id": "altar",
+        "pos": [
+          0.1,
+          1.62,
+          -829
+        ],
+        "target": [
+          0,
+          19,
+          -861
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 87,
+          "calls": 31,
+          "triangles": 61010,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 43,
+          "textures": 37
+        },
+        "programs": 32,
+        "ratio": 0.8
+      },
+      {
+        "stage": "after",
+        "id": "left-frontal",
+        "pos": [
+          -2,
+          20.8,
+          -859
+        ],
+        "target": [
+          -22.15,
+          20.8,
+          -859
+        ],
+        "provenance": "elevated inspection",
+        "draw": {
+          "frame": 97,
+          "calls": 17,
+          "triangles": 50630,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 43,
+          "textures": 37
+        },
+        "programs": 32,
+        "ratio": 0.8
+      },
+      {
+        "stage": "after",
+        "id": "right-frontal",
+        "pos": [
+          2,
+          20.8,
+          -859
+        ],
+        "target": [
+          22.15,
+          20.8,
+          -859
+        ],
+        "provenance": "elevated inspection",
+        "draw": {
+          "frame": 108,
+          "calls": 20,
+          "triangles": 52066,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 45,
+          "textures": 37
+        },
+        "programs": 32,
+        "ratio": 0.8
+      },
+      {
+        "stage": "after",
+        "id": "left-lateral",
+        "pos": [
+          -10,
+          16,
+          -850
+        ],
+        "target": [
+          -22.15,
+          20.8,
+          -859
+        ],
+        "provenance": "elevated inspection",
+        "draw": {
+          "frame": 116,
+          "calls": 18,
+          "triangles": 51718,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 45,
+          "textures": 37
+        },
+        "programs": 32,
+        "ratio": 0.8
+      },
+      {
+        "stage": "after",
+        "id": "right-lateral",
+        "pos": [
+          10,
+          16,
+          -850
+        ],
+        "target": [
+          22.15,
+          20.8,
+          -859
+        ],
+        "provenance": "elevated inspection",
+        "draw": {
+          "frame": 124,
+          "calls": 19,
+          "triangles": 52534,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 45,
+          "textures": 37
+        },
+        "programs": 32,
+        "ratio": 0.8
+      },
+      {
+        "stage": "after",
+        "id": "left-player",
+        "pos": [
+          -4,
+          1.62,
+          -840
+        ],
+        "target": [
+          -22.15,
+          20.8,
+          -859
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 133,
+          "calls": 27,
+          "triangles": 55462,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 45,
+          "textures": 37
+        },
+        "programs": 32,
+        "ratio": 0.8
+      },
+      {
+        "stage": "after",
+        "id": "right-player",
+        "pos": [
+          4,
+          1.62,
+          -840
+        ],
+        "target": [
+          22.15,
+          20.8,
+          -859
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 143,
+          "calls": 25,
+          "triangles": 54131,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 46,
+          "textures": 37
+        },
+        "programs": 32,
+        "ratio": 0.8
+      }
+    ],
+    "checks": [
+      {
+        "quality": "mid",
+        "sideBays": [
+          {
+            "id": "cursed",
+            "side": -1,
+            "x": -22.28,
+            "z": -859,
+            "rotation": 1.5707963267948966,
+            "wallHits": 0,
+            "corners": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "centre": 255,
+            "integrated": true,
+            "depth": 0.55,
+            "imageSize": [
+              512,
+              1536
+            ]
+          },
+          {
+            "id": "angel",
+            "side": 1,
+            "x": 22.28,
+            "z": -859,
+            "rotation": -1.5707963267948966,
+            "wallHits": 0,
+            "corners": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "centre": 255,
+            "integrated": true,
+            "depth": 0.55,
+            "imageSize": [
+              465,
+              1024
+            ]
+          }
+        ]
+      },
+      {
+        "ending": true,
+        "noDownloads": true,
+        "noNewPrograms": true,
+        "prepared": {
+          "draw": {
+            "frame": 148,
+            "calls": 25,
+            "triangles": 54131,
+            "points": 3500,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 46,
+            "textures": 37
+          },
+          "programs": 32,
+          "ratio": 0.8
+        },
+        "crossed": {
+          "draw": {
+            "frame": 152,
+            "calls": 5,
+            "triangles": 13788,
+            "points": 3500,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 46,
+            "textures": 37
+          },
+          "programs": 32,
+          "ratio": 0.8
+        }
+      }
+    ],
+    "errors": [],
+    "limitations": [
+      "Desktop Chromium SwiftShader; no physical Android FPS/VRAM claim.",
+      "Labelled inspection camera poses, not recorded gameplay."
+    ],
+    "quality": "mid",
+    "profile": "base",
+    "result": "PASS"
+  },
+  "lowPersonalized": {
+    "baseline": "87f07d7",
+    "viewport": [
+      360,
+      804
+    ],
+    "frames": [
+      {
+        "stage": "after",
+        "id": "altar",
+        "pos": [
+          0.1,
+          1.62,
+          -829
+        ],
+        "target": [
+          0,
+          19,
+          -861
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 87,
+          "calls": 31,
+          "triangles": 32088,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 43,
+          "textures": 35
+        },
+        "programs": 32,
+        "ratio": 0.8
+      },
+      {
+        "stage": "after",
+        "id": "left-frontal",
+        "pos": [
+          -2,
+          20.8,
+          -859
+        ],
+        "target": [
+          -22.15,
+          20.8,
+          -859
+        ],
+        "provenance": "elevated inspection",
+        "draw": {
+          "frame": 99,
+          "calls": 17,
+          "triangles": 25972,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 43,
+          "textures": 35
+        },
+        "programs": 32,
+        "ratio": 0.8
+      },
+      {
+        "stage": "after",
+        "id": "right-frontal",
+        "pos": [
+          2,
+          20.8,
+          -859
+        ],
+        "target": [
+          22.15,
+          20.8,
+          -859
+        ],
+        "provenance": "elevated inspection",
+        "draw": {
+          "frame": 109,
+          "calls": 20,
+          "triangles": 27408,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 45,
+          "textures": 35
+        },
+        "programs": 32,
+        "ratio": 0.8
+      },
+      {
+        "stage": "after",
+        "id": "left-lateral",
+        "pos": [
+          -10,
+          16,
+          -850
+        ],
+        "target": [
+          -22.15,
+          20.8,
+          -859
+        ],
+        "provenance": "elevated inspection",
+        "draw": {
+          "frame": 117,
+          "calls": 18,
+          "triangles": 27060,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 45,
+          "textures": 35
+        },
+        "programs": 32,
+        "ratio": 0.8
+      },
+      {
+        "stage": "after",
+        "id": "right-lateral",
+        "pos": [
+          10,
+          16,
+          -850
+        ],
+        "target": [
+          22.15,
+          20.8,
+          -859
+        ],
+        "provenance": "elevated inspection",
+        "draw": {
+          "frame": 126,
+          "calls": 19,
+          "triangles": 27876,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 45,
+          "textures": 35
+        },
+        "programs": 32,
+        "ratio": 0.8
+      },
+      {
+        "stage": "after",
+        "id": "left-player",
+        "pos": [
+          -4,
+          1.62,
+          -840
+        ],
+        "target": [
+          -22.15,
+          20.8,
+          -859
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 135,
+          "calls": 27,
+          "triangles": 28500,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 45,
+          "textures": 35
+        },
+        "programs": 32,
+        "ratio": 0.8
+      },
+      {
+        "stage": "after",
+        "id": "right-player",
+        "pos": [
+          4,
+          1.62,
+          -840
+        ],
+        "target": [
+          22.15,
+          20.8,
+          -859
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 144,
+          "calls": 25,
+          "triangles": 28972,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 46,
+          "textures": 35
+        },
+        "programs": 32,
+        "ratio": 0.8
+      }
+    ],
+    "checks": [
+      {
+        "quality": "low",
+        "sideBays": [
+          {
+            "id": "cursed",
+            "side": -1,
+            "x": -22.28,
+            "z": -859,
+            "rotation": 1.5707963267948966,
+            "wallHits": 0,
+            "corners": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "centre": 255,
+            "integrated": true,
+            "depth": 0.55,
+            "imageSize": [
+              512,
+              1536
+            ]
+          },
+          {
+            "id": "angel",
+            "side": 1,
+            "x": 22.28,
+            "z": -859,
+            "rotation": -1.5707963267948966,
+            "wallHits": 0,
+            "corners": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "centre": 255,
+            "integrated": true,
+            "depth": 0.55,
+            "imageSize": [
+              465,
+              1024
+            ]
+          }
+        ]
+      },
+      {
+        "ending": true,
+        "noDownloads": true,
+        "noNewPrograms": true,
+        "prepared": {
+          "draw": {
+            "frame": 149,
+            "calls": 25,
+            "triangles": 28972,
+            "points": 1400,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 46,
+            "textures": 35
+          },
+          "programs": 32,
+          "ratio": 0.8
+        },
+        "crossed": {
+          "draw": {
+            "frame": 152,
+            "calls": 5,
+            "triangles": 6294,
+            "points": 1400,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 46,
+            "textures": 35
+          },
+          "programs": 32,
+          "ratio": 0.8
+        }
+      }
+    ],
+    "errors": [],
+    "limitations": [
+      "Desktop Chromium SwiftShader; no physical Android FPS/VRAM claim.",
+      "Labelled inspection camera poses, not recorded gameplay."
+    ],
+    "quality": "low",
+    "profile": "yana",
+    "result": "PASS"
+  },
+  "clearPlayerViews": {
+    "baseline": "87f07d7",
+    "viewport": [
+      360,
+      804
+    ],
+    "frames": [
+      {
+        "stage": "after",
+        "id": "left-player",
+        "pos": [
+          0,
+          1.62,
+          -845
+        ],
+        "target": [
+          -22.15,
+          20.8,
+          -859
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 88,
+          "calls": 24,
+          "triangles": 55708,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 43,
+          "textures": 37
+        },
+        "programs": 32,
+        "ratio": 0.8
+      },
+      {
+        "stage": "after",
+        "id": "right-player",
+        "pos": [
+          0,
+          1.62,
+          -845
+        ],
+        "target": [
+          22.15,
+          20.8,
+          -859
+        ],
+        "provenance": "player-height inspection",
+        "draw": {
+          "frame": 98,
+          "calls": 27,
+          "triangles": 54855,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 46,
+          "textures": 37
+        },
+        "programs": 32,
+        "ratio": 0.8
+      }
+    ],
+    "checks": [
+      {
+        "quality": "mid",
+        "sideBays": [
+          {
+            "id": "cursed",
+            "side": -1,
+            "x": -22.28,
+            "z": -859,
+            "rotation": 1.5707963267948966,
+            "wallHits": 0,
+            "corners": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "centre": 255,
+            "integrated": true,
+            "depth": 0.55,
+            "imageSize": [
+              512,
+              1536
+            ]
+          },
+          {
+            "id": "angel",
+            "side": 1,
+            "x": 22.28,
+            "z": -859,
+            "rotation": -1.5707963267948966,
+            "wallHits": 0,
+            "corners": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "centre": 255,
+            "integrated": true,
+            "depth": 0.55,
+            "imageSize": [
+              465,
+              1024
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": [],
+    "limitations": [
+      "Desktop Chromium SwiftShader; no physical Android FPS/VRAM claim.",
+      "Labelled inspection camera poses, not recorded gameplay."
+    ],
+    "quality": "mid",
+    "profile": "base",
+    "result": "PASS"
+  },
+  "pwa": {
+    "legacyRecovery": {
+      "from": "ee4a40b",
+      "to": 2,
+      "queryPreserved": true,
+      "localStoragePreserved": true
+    },
+    "idleCheck": {
+      "onlinePrompt": true,
+      "activePlayCheckDeferred": true,
+      "manualActivation": true
+    },
+    "failedInstall": {
+      "previousShellRetained": true,
+      "recoveryRetry": true
+    },
+    "offlineReload": true,
+    "firstInstall": {
+      "navigations": 1,
+      "updateViaCache": "none"
+    },
+    "offlineRecoveryUI": {
+      "retryAvailable": true,
+      "existingGameLink": true,
+      "width": 320
+    },
+    "errors": [],
+    "result": "PASS",
+    "environment": "Real Chromium service workers; minimal shell fixture, not a graphics/device test."
+  },
+  "notes": [
+    "The mid-player capture uses the unobstructed central-aisle ground position. The original flank player views also document partial/full column occlusion.",
+    "Elevated frontal and lateral cameras inspect mounting depth and are not represented as native gameplay.",
+    "CPU memory estimate is not measured GPU memory. Physical Android FPS/thermal/speaker tests were unavailable."
+  ],
+  "sourceSHA256": {
+    "assets/tex/reliquary/angel-glass.webp": "38865394679e3616b7556894a0826fb9929cdaa1f1e30118fcfc088bbce0092d",
+    "js/world/chapel-roses.js": "fe0178dc086c3ee76aecdc0f6643a1b60a5e912cb7450219aa3330d51c3668f9",
+    "js/world/chapel-window-layout.js": "d13ca3c0960cb273ce3359a0817363dc74e390e6f9b9d7730789b8369485025b",
+    "js/world/chapel-window-profiles.js": "63ab16690e0f410fb6e85e342ec1226d7784824f34cf9fb88417f5658133f242",
+    "js/world/cursed-window.js": "b913d6dd7efca5a75643475dbb9d33a5ec152a42bfebaa9da377615beccc8cf6",
+    "js/world/impossible-chapel.js": "fae4bd8c2ee89d60195f4fe1899c83fc65f2fea57abc8615b3d56cb3fc0f78c2",
+    "sw.js": "c0d7d139d0c41b74ae675fbd8e33668bc2eb30f15c80293728004d7c30c68eaf"
+  }
+}

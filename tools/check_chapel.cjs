@@ -15,16 +15,18 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
   class LocalLoader extends ActualLoader{async loadAsync(url){urls.push(url);const buffer=fs.readFileSync(path.join(root,url));return this.parseAsync(buffer.buffer.slice(buffer.byteOffset,buffer.byteOffset+buffer.byteLength),'');}}
   const loader=synthetic({GLTFLoader:LocalLoader}),sky=synthetic({sharedSpaceSky:()=>({target:{texture:sharedTexture},ready:Promise.resolve(false)}),spaceSkyMaterial:()=>new THREE.ShaderMaterial({uniforms:{uBrightness:{value:1}}})}),mural=synthetic({weatherMuralEdges:mesh=>mesh});
   const modules=new Map();
-  async function load(file){
+  function load(file){
    if(modules.has(file))return modules.get(file);
-   const m=new vm.SourceTextModule(fs.readFileSync(file,'utf8'),{context,identifier:file});modules.set(file,m);
-   await m.link(async(name,from)=>{
-    if(name==='three')return three;if(name.includes('GLTFLoader'))return loader;if(name.includes('BufferGeometryUtils'))return utils;if(name.includes('shared-space-sky'))return sky;if(name.includes('painted-mural'))return mural;
-    if(empty&&name.includes('chapel-art'))return synthetic({CHAPEL_ART:{},CHAPEL_SURFACES:{}});
-    return load(path.resolve(path.dirname(from.identifier),name));
-   });return m;
+   const m=new vm.SourceTextModule(fs.readFileSync(file,'utf8'),{context,identifier:file});modules.set(file,m);return m;
   }
-  const world=await load(path.join(root,'js/world/impossible-chapel.js'));await world.evaluate();const view=world.namespace.createChapelView({mats,...options});await view.ready;
+  const world=load(path.join(root,'js/world/impossible-chapel.js'));
+  // Link the complete graph once; recursively starting independent link jobs
+  // races when the wall shell and glazing share their silhouette module.
+  await world.link((name,from)=>{
+   if(name==='three')return three;if(name.includes('GLTFLoader'))return loader;if(name.includes('BufferGeometryUtils'))return utils;if(name.includes('shared-space-sky'))return sky;if(name.includes('painted-mural'))return mural;
+   if(empty&&name.includes('chapel-art'))return synthetic({CHAPEL_ART:{},CHAPEL_SURFACES:{}});
+   return load(path.resolve(path.dirname(from.identifier),name));
+  });await world.evaluate();const view=world.namespace.createChapelView({mats,...options});await view.ready;
   const stars=modules.get(path.join(root,'js/world/cosmic-stars.js'));
   return{world,view,urls,context,three,utils,stars};
  }
@@ -39,13 +41,15 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
  const sample=(x,z,channel)=>{const[x0,z0,sx,sz]=field.bounds,[w,h]=field.size,ix=Math.min(w-1,Math.max(0,Math.floor((x-x0)/sx*w))),iz=Math.min(h-1,Math.max(0,Math.floor((z-z0)/sz*h)));return field.texture.image.data[(iz*w+ix)*4+channel];};
  for(let i=0;i<art.monument.candles.flames.count;i++){art.monument.candles.flames.getMatrixAt(i,flameMatrix);flamePosition.setFromMatrixPosition(flameMatrix);let layer=0;for(let j=1;j<field.levels.length;j++)if(Math.abs(flamePosition.y-field.levels[j])<Math.abs(flamePosition.y-field.levels[layer]))layer=j;assert.ok(sample(flamePosition.x,flamePosition.z,layer)>50,'every flame contributes to its height layer');}
  assert.equal(sample(0,-825,0),0,'unlit centre stays dark');assert.equal(art.group.getObjectByName('cappella-floor').material.candleBounceMap,field.texture);assert.equal(art.group.getObjectByName('cappella-stone').material.candleBounceMap,field.texture);assert.ok(art.monument.water.meshes.every(m=>m.material.uniforms.uCandleBounce.value===field.texture));assert.ok(Object.values(mats).every(m=>m.candleBounceMap===undefined),'other room materials stay untouched');
- assert.equal(art.artStatus.loaded,9);assert.equal(art.artStatus.errors.length,0);assert.equal(art.artStatus.missing.length,0);assert.equal(niches.length,4);assert.ok(niches.every(n=>n.material===niches[0].material));assert.ok(artTriangles<76000);assert.ok(artMeshes<=56);
+ assert.equal(art.artStatus.loaded,9);assert.equal(art.artStatus.errors.length,0);assert.equal(art.artStatus.missing.length,0);assert.equal(niches.length,4);assert.ok(niches.every(n=>n.material===niches[0].material));assert.ok(artTriangles<77000,'bounded side-window geometry: '+artTriangles);assert.ok(artMeshes<=56,'bounded mesh count: '+artMeshes);
  art.group.updateMatrixWorld(true);
  const book=art.monument.lectern.book,bookBox=new THREE.Box3().setFromObject(book),bookSize=bookBox.getSize(new THREE.Vector3());
  assert.ok(bookSize.x>1.6&&bookSize.z>1&&bookSize.y>.3,'curved book / covers / sloped page stack have real volume');assert.equal(book.userData.artifact.interactive,false);
  assert.equal(art.monument.lectern.blocks(-10.3,-846.3),true);assert.equal(art.monument.lectern.blocks(0,-839),false,'central sigil remains clear');assert.equal(art.move(-10.3,-846.3,{x:-8,z:-846.3})[0],-8,'lectern is solid');
  assert.equal(art.monument.souls.faces.length,3);assert.equal(art.monument.souls.variants.join(','),'closed');assert.equal(await art.monument.souls.prepareVariant('open'),false);assert.equal(art.monument.souls.setVariant(0,'open'),false,'no invented face variant');
  const faceBounds=new THREE.Box3().setFromObject(art.monument.souls.faces[0]);assert.ok(faceBounds.getSize(new THREE.Vector3()).x>.2,'face is shaped around the column');assert.equal(art.monument.stainedWindow.group.userData.artifact.dynamicLights,0);assert.equal(art.monument.stainedWindow.group.userData.artifact.selectiveEmission,true);
+ assert.equal(art.monument.stainedWindows.length,2,'two wall bays');
+ for(const w of art.monument.stainedWindows){const s=w.spec;assert.equal(w.group.userData.artifact.integrated,true);assert.equal(w.group.userData.artifact.suspended,false);assert.equal(w.group.position.x,s.side*22.28);assert.equal(w.group.rotation.y,-s.side*Math.PI/2);const ray=new THREE.Raycaster(new THREE.Vector3(s.side*16,26.5,s.z),new THREE.Vector3(s.side,0,0));assert.equal(ray.intersectObject(art.group.getObjectByName('cappella-stone')).length,0,'real wall opening and interrupted stone course');ray.ray.origin.z=s.z+s.width/2+.5;assert.ok(ray.intersectObject(art.group.getObjectByName('cappella-stone')).length>0,'masonry remains beside opening');}
  const sigilArt=art.group.getObjectByName('cappella-arte-sigil');assert.deepEqual(sigilArt.position.toArray(),[0,.012,-839]);assert.equal(typeof sigilArt.userData.setRitualActivity,'function');assert.equal(sigilArt.material.transparent,false,'cutout seal avoids another blended layer');
  const sun=art.monument.sun,sunCamera={position:new THREE.Vector3(0,1.62,-803)},solarStatueBox=new THREE.Box3().setFromObject(art.monument.statue.group),coreBox=new THREE.Box3().setFromObject(sun.core);
  assert.equal(sun.status.loaded,true);assert.equal(sun.core.geometry.type,'SphereGeometry');assert.equal(sun.core.material.color.getHex(),0);assert.equal(sun.core.material.toneMapped,false);assert.ok(coreBox.min.y>solarStatueBox.max.y+3,'the sphere never covers the statue head');

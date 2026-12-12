@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CHAPEL_SIDE_WINDOWS,chapelGlassShape } from './chapel-window-layout.js';
 import { mergeGeometries } from '../../vendor/three/utils/BufferGeometryUtils.js';
 
 export const CHAPEL_ROSES=[[-1,-829.5,28,7.2],[1,-841.5,28.5,7.2]];
@@ -7,6 +8,7 @@ export const CHAPEL_ROSES=[[-1,-829.5,28,7.2],[1,-841.5,28.5,7.2]];
 export function chapelWindowWall(side){
   const shape=new THREE.Shape();shape.moveTo(-36,0);shape.lineTo(36,0);shape.lineTo(36,40);shape.lineTo(-36,40);shape.closePath();
   for(const [s,z,y,r]of CHAPEL_ROSES)if(s===side){const hole=new THREE.Path();hole.absellipse(side*(z+836),y,r,r,0,Math.PI*2,true);shape.holes.push(hole);}
+  for(const window of CHAPEL_SIDE_WINDOWS)if(window.side===side)shape.holes.push(new THREE.Path(chapelGlassShape(window,.10,true).getPoints()));
   const g=new THREE.ExtrudeGeometry(shape,{depth:1.2,bevelEnabled:false,curveSegments:32});g.rotateY(-side*Math.PI/2);return g;
 }
 
