@@ -17,6 +17,7 @@ const {serve,launch,Session}=require('./browser.cjs'),catalog=require('./catalog
   await s.open('cinematic','reparto');await s.pose([-.6,1.62,-487.5],Math.PI/2,0);
   await s.shot('chapel-hospital-door','chapel-entry','Piccola porta nel reparto');
   const before=await s.page.evaluate(()=>{const R=__g.ward;return{time:R.t,state:R.state,bend:R.bend.t,far:__g.camera.far,fov:__g.camera.fov};});
+  await s.page.evaluate(()=>__g.prepareRoom('chapel'));
   assert.equal(await s.page.evaluate(()=>__g.chapel.enter()),true);await s.advance(1.3);
   assert.equal(await s.page.evaluate(()=>__g.chapel.state),'inside');
   if(args.includes('--no-torch'))await s.page.evaluate(()=>{__g.lights.override=0;__g.lights.torch.intensity=0;});

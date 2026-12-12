@@ -6,7 +6,7 @@ const {serve,launch,Session}=require('./visual-qa/browser.cjs');
  const out='/tmp/horror-candle-light-check';for(const dir of['frames','videos'])fs.mkdirSync(path.join(out,dir),{recursive:true});
  const server=await serve(path.resolve(__dirname,'..')),browser=await launch(),manifest={frames:[],videos:[],errors:[]},s=new Session(browser,server.base,out,manifest,{maxFrames:2,profile:'base',inspectionQuality:'low'});
  try{
-  await s.open('cinematic','reparto');assert.equal(await s.page.evaluate(()=>__g.chapel.enter()),true);await s.advance(1.3);
+  await s.open('cinematic','reparto');await s.page.evaluate(()=>__g.prepareRoom('chapel'));assert.equal(await s.page.evaluate(()=>__g.chapel.enter()),true);await s.advance(1.3);
   const result=await s.page.evaluate(async()=>{
    const g=__g,c=g.chapel.monument.candles,f=c.bounce,r=g.renderer,gl=r.getContext(),w=r.domElement.width,h=r.domElement.height,rows=[];
    const {CHAPEL_CANDLES}=await import('/js/world/chapel-candles.js');

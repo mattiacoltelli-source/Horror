@@ -21,7 +21,7 @@ export function readContext(s,out) {
  const hall=!!(s.hall?.active&&s.hall.group?.visible);
  const planet=!!(f?.enabled&&f.group?.visible&&planetStates.has(f.state));
  if(hall)room='hall';if(planet)room='planet';if(space?.active)room='space';if(s.dawn?.active)room='epilogue';
- const chapel=s.ward?.chapel;if(chapel?.occupied&&chapel.group?.visible)room='chapel';
+ const chapel=s.chapel||s.ward?.chapel;if(chapel?.occupied&&chapel.group?.visible)room='chapel';
  const cellar=!!(c?.group?.visible&&!c.gone&&!space?.active),mirrorRoom=cellar&&(s.player?.pos?.x??0)<=4.2,warehouse=!!(w?.group?.visible&&!w.gone),tower=!!(t?.group?.visible&&!t.preview);
  mask=flag(mask,0,room==='tunnel'&&s.glassEvent?.state&&!glassIdle.has(s.glassEvent.state));
  mask=flag(mask,1,smoke?.group?.visible&&!smokeIdle.has(smoke.state));mask=flag(mask,2,hall);mask=flag(mask,3,hall&&s.hall.fog?.mesh?.visible);

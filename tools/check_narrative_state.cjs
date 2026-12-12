@@ -36,14 +36,14 @@ const rooms = ['cellar', 'ward', 'morgue', 'warehouse', 'tower'];
 
 const dispatch = main.slice(main.indexOf("  if (requestedStart === 'piega')"), main.indexOf('  controls.enabled = !story.busy(); started'));
 assert.ok(dispatch.includes('restoreCk ? loadCkpt'), 'actual main-menu route dispatcher is exercised');
-const runDispatch = new Function('restoreCk', 'restoreRoom', 'loadCkpt', 'q', 'CK_ST', 'flags', 'notes', 'glassEvent', 'doorEvent', 'dawn', 'story', 'combat', 'setTimeout', 'player', 'ENDINGS', 'Z_END', 'requestedStart', dispatch);
+const runDispatch = new Function('restoreCk', 'restoreRoom', 'loadCkpt', 'q', 'CK_ST', 'flags', 'notes', 'glassEvent', 'doorEvent', 'dawn', 'story', 'combat', 'setTimeout', 'player', 'ENDINGS', 'Z_END', 'requestedStart', 'ensureCombat', dispatch);
 function route(query, saved = null, override = undefined) {
   const calls = [], flags = { filmKey: true, filmDoorOpen: true }, notes = { found: new Set() }, glass = {}, door = {}, tasks = [];
   const player = { pos: { set: (...p) => calls.push(['position', ...p]) } };
   notes.restore = ids => { if (Array.isArray(ids) && ids.includes(1)) notes.found.add(1); flags.notes = notes.found.size; };
   runDispatch(!!saved, saved?.room, () => saved, new URLSearchParams(query), checkpoint().CK_ST, flags, notes, glass, door,
     { start: t => calls.push(['dawn', t]) }, { goto: name => calls.push(['goto', name]) }, { giveAxe: () => calls.push(['axe']) },
-    (fn, ms) => tasks.push({ fn, ms }), player, { A: 'ending-A', B: 'ending-B', BLADE: 'ending-blade' }, -50, override === undefined ? new URLSearchParams(query).get('start') : override);
+    (fn, ms) => tasks.push({ fn, ms }), player, { A: 'ending-A', B: 'ending-B', BLADE: 'ending-blade' }, -50, override === undefined ? new URLSearchParams(query).get('start') : override, () => ({giveAxe:()=>calls.push(['axe'])}));
   return { calls, flags, notes, glass, door, tasks, player };
 }
 for (const [start, target] of [['cantina', 'cellar'], ['reparto', 'ward'], ['obitorio', 'morgue'], ['magazzino', 'warehouse'], ['torre', 'tower']]) {

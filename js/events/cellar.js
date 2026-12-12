@@ -63,6 +63,7 @@ export function createCellar({ scene, mats, player, camera, renderer, audio, lig
   // lo specchio mostra un ALTRO ambiente: la cantina bruciata (scena minuscola, js/world/burnt-room.js), vista con la parallasse giusta come un vero riflesso.
   // Il riflesso mantiene la parallasse, con frequenza limitata quando la camera e' ferma.
   const burnt = createBurntRoom({ z0: CELLAR.z0, w: CELLAR.w, l: CELLAR.l, h: CELLAR.h });
+  C.assetRoots=[burnt.scene];
   const mirror = new Reflector(new THREE.PlaneGeometry(mw, mh), { textureWidth: globalThis.__quality === 'low' ? 160 : 240, textureHeight: globalThis.__quality === 'low' ? 240 : 352, color: new THREE.Color(0x929490), clipBias: 0.003, multisample: 0 });
   mirror.name = 'specchio-cantina'; mirror.position.copy(MIRROR); mirror.rotation.y = Math.PI / 2; C.group.add(mirror);
   mirror.camera.userData.planarReflection = true;

@@ -38,6 +38,10 @@ const {pathToFileURL}=require('node:url');
  compiled.length=0;views.length=0;
  const third=run();active.visible=false;inactive.visible=true;const fourth=run();assert.notEqual(third,fourth,'Different object/light snapshots retain both jobs');
  await until(()=>compiled.length===2);release();await third;await until(()=>compiled.length===3);assert.equal(compiled[2],off);assert.deepEqual(views[0],[light]);assert.deepEqual(views[1],[]);release();await fourth;
+ // Evicting a texture must invalidate the warm-up cache even if its version
+ // is unchanged; revisits upload it cooperatively before the next reveal.
+ inactive.visible=false;active.visible=true;hiddenChild.visible=false;compiled.length=0;uploaded.length=0;map.dispose();
+ const revisit=run();await until(()=>compiled.length===1);release();await revisit;assert.deepEqual(uploaded,[map],'disposed texture is prepared again without a new version');
  inactive.visible=false;assert.equal(scene.children.includes(inactive),true);assert.equal(inactive.visible,false);
  console.log('Scene PASS: matrices, bounded shader submissions, light snapshots, queued variants, image versions, bounds and untouched parenting.');
 })().catch(e=>{console.error(e.message);process.exit(1);});

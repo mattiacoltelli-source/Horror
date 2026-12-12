@@ -19,7 +19,7 @@ export const yieldPreparation = () => globalThis.scheduler?.yield ? globalThis.s
 // A snapshot preserves the caller's light configuration after preview visibility
 // is restored. Only the public renderer API is used; nothing is drawn here.
 export function createScenePreparation(renderer, scene, camera) {
-  const uploaded = new WeakMap(), jobs = [];
+  const uploaded = new WeakMap(), observed = new WeakSet(), jobs = [];
   let running = false;
   const texture = (t, textures, versions) => {
     if (t?.isTexture) versions.push(t, t.version, t.image?.complete);
@@ -42,7 +42,7 @@ export function createScenePreparation(renderer, scene, camera) {
         // land in the same continuation. Shared textures retain their versions.
         for (const t of job.textures) {
           await yieldPreparation();
-          if (uploaded.get(t) !== t.version) { renderer.initTexture(t); uploaded.set(t, t.version); }
+          if (uploaded.get(t) !== t.version) { renderer.initTexture(t); uploaded.set(t, t.version); if(!observed.has(t)){observed.add(t);t.addEventListener('dispose',()=>uploaded.delete(t));} }
         }
         for (let i = 0; i < job.objects.length; i += 4) {
           await yieldPreparation();

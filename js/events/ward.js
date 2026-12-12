@@ -9,7 +9,6 @@ import { bloodText } from '../world/bloodfont.js';
 import { createElevator } from '../world/elevator.js';
 import { createElectricalPanel } from '../world/electrical-panel.js';
 import { addObjectContactShadow } from '../world/contact-shadows.js';
-import { createImpossibleChapel } from './chapel.js';
 
 export const WARD = { z0: -480, w: 4, l: 20, h: 2.5 };   // la fine del corridoio coincide con l'ingresso dell'obitorio (z0 -500): un unico ambiente
 const loader = new GLTFLoader(), cache = {};
@@ -18,10 +17,10 @@ const get = (n) => cache[n] ??= new Promise((res) => loader.load(n.startsWith('.
 // toglie colore dalla texture (il blu acceso della sedia e del materasso stonerebbe con il resto): grigio-bruno sporco
 const desat = (mat, k = 0.8) => { mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
   { float gy = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(gy) * vec3(1.0, 0.95, 0.85), ${k.toFixed(2)}); }`); }; mat.needsUpdate = true; };
-export function createWard({ scene, mats, player, camera, audio, lights, instab, say, getMorgue, getCellar, story, renderer, prepare, gaze, actBtn, fade, subtitle, stopVoices, planetSky, soleLight }) {
+export function createWard({ scene, mats, player, camera, audio, lights, instab, say, getMorgue, getCellar, story, renderer, prepare, gaze, actBtn, fade, subtitle, stopVoices, planetSky, soleLight, getChapel=()=>null }) {
   const R = { group: new THREE.Group(), state: 'idle', t: 0 };
   R.group.visible = false; scene.add(R.group);
-  if(actBtn)R.chapel=createImpossibleChapel({scene,mats,player,camera,audio,lights,story,prepare,actBtn,fade,subtitle,stopVoices,getCellar,planetSky,soleLight,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
+  Object.defineProperty(R,'chapel',{get:getChapel});
   const { z0, w, l, h } = WARD, zFar = z0 - l, hw = w / 2;
   const elevator = { side: 1, z: z0 - 16.75, w: 2.15, h: 2.25 };
   let atlas = null;
@@ -147,6 +146,7 @@ export function createWard({ scene, mats, player, camera, audio, lights, instab,
     await run({ m: true, c: true });
     R.warmed = true;
   })();
+  R.invalidate=()=>{warming=null;R.warmed=false;};
   R.onPreview = () => { R.pl = lights.addLamp(0, h - 0.12, z0 - 10 + R.pdz, 0xcfeadc); };   // la lampada vera della stanza, accesa gia' dal varco
   // PIEGA (attiva per tutti, ?piega=0 la spegne): il reparto si flette per un attimo e torna dritto prima dell'obitorio (js/world/bend.js)
   if (new URLSearchParams(location.search).get('piega') !== '0') R.bendReady = import('../world/bend.js').then(({ createBend }) => {
@@ -156,7 +156,7 @@ export function createWard({ scene, mats, player, camera, audio, lights, instab,
     if (R.loaded) R.bend.prepare();   // se i pezzi del reparto ci sono gia', si prepara subito (a fette, con il reparto nascosto)
   });
   R.bounds = [-hw + 0.45, hw - 0.45, zFar - 14, z0 - 0.6];   // il limite in fondo (l'obitorio) e' aggiornato a ogni fotogramma
-  R.prepare = async () => { await R.ready; await R.bendReady; await R.bend?.prepare(); await R.chapel?.prepare(); bendLook?.prepare(); };
+  R.prepare = async () => { await R.ready; await R.bendReady; await R.bend?.prepare(); bendLook?.prepare(); };
   R.enter = (seamless = false) => {
     bendGate?.reset();
     R.pl = null; R.group.visible = true; R.state = 'walk'; R.t = 0; R.hit = false; R.crossed = false; { const m = getMorgue(); m.group.visible = true; if (m.back) m.back.visible = false; if (m.entry) m.entry.visible = false; m.cones.forEach((c) => (c.visible = false)); m.puddles.forEach((c) => (c.visible = false)); }
