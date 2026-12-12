@@ -20,6 +20,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
   const onSigil=()=>Math.hypot(player.pos.x-CHAPEL_FINAL_SIGIL[0],player.pos.z-CHAPEL_FINAL_SIGIL[2])<1.45&&Math.abs(player.pos.y-CHAPEL_FINAL_SIGIL[1])<.5;
   const prompt=value=>{if(value===C.near)return;const owned=C.near;C.near=value;if(value){actBtn.textContent=C.finale?'ASCENDI':'APRI';actBtn.classList.remove('hidden');}else if(owned)actBtn.classList.add('hidden');};
   C.prepare=()=>prepared??=(async()=>{await Promise.all([C.ready,ascent.ready]);await prepare?.({roots:[C.group,ascent.realm]});C.prepared=true;})();
+  C.invalidate=()=>{prepared=null;C.prepared=false;};
   const facing=(target,range,dot)=>{direction.copy(target).sub(player.pos);const distance=direction.length();return distance<range&&distance>.03&&direction.multiplyScalar(1/distance).dot(player.forward)>dot;};
   const hideCaption=()=>{subtitle.style.opacity=0;};
   const save=()=>({

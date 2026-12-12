@@ -44,6 +44,7 @@ async function load(file,extra={}){const context=vm.createContext({console,...ex
   ['blade',{tower:{...visible,blade:{active:true}}}],['portal-window',{cellar:{...visible,portal:{open:true,u:.5}}}]
  ];
  for(const [id,fields] of cases){const src={started:true,story:{current:()=> 'tunnel',busy:()=>false},player:{pos:{x:0,y:1.62,z:0}},...fields},dst={};readContext(src,dst);assert.ok(dst.mask&(1<<EVENTS.findIndex(e=>e[0]===id)),'adapter observes '+id);}
+ const standalone={};readContext({...input,dawn:{active:true},chapel:{occupied:true,state:'inside',group:{visible:true}}},standalone);assert.ok(standalone.mask&(1<<28),'standalone streamed chapel is classified without a ward');assert.equal(standalone.phase,0);
  readContext({...input,ward:{...visible,crossed:true,bend:{state:'run',active:false}}},out);assert.equal(out.mask&(1<<10),0,'no bend label after entering the morgue');
  const personal=fs.readFileSync(path.join(root,'js/personal.js'),'utf8');
  for(const query of ['?base=1','?per=mati','?per=matilde','?per=yana','?per=alice','?per=laya','?per=elisa','?per=rebecca','?per=steve','?per=tommy','?per=gabriele','?per=PRIVATE_NICK&date=PRIVATE_DATE&frase=PRIVATE_PHRASE','?per=<script>']){

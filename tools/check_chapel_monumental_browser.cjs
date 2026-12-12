@@ -4,7 +4,7 @@ const {serve,launch,Session}=require('./visual-qa/browser.cjs');
  const root=path.resolve(__dirname,'..'),out='/tmp/horror-chapel-monumental-check';for(const dir of['frames','videos'])fs.mkdirSync(path.join(out,dir),{recursive:true});
  const manifest={frames:[],videos:[],errors:[]},server=await serve(root),browser=await launch(),s=new Session(browser,server.base,out,manifest,{maxFrames:5,profile:'base',inspectionQuality:'mid'});
  try{
-  await s.open('cinematic','reparto');assert.equal(await s.page.evaluate(()=>__g.chapel.enter()),true);await s.advance(1.3);
+  await s.open('cinematic','reparto');await s.page.evaluate(()=>__g.prepareRoom('chapel'));assert.equal(await s.page.evaluate(()=>__g.chapel.enter()),true);await s.advance(1.3);
   // Isolate candle lighting from the separate black-hole accent light.
   await s.page.evaluate(()=>{__g.chapel.monument.sun.state.enabled=false;__g.sim(.05,1/60);});
   const initial=await s.page.evaluate(()=>{const g=__g,m=g.chapel.monument,box=new g.THREE.Box3().setFromObject(m.statue.group);return{quality:globalThis.__quality,statue:m.statue.status,statueHeight:box.max.y-box.min.y,candles:m.candles.count,live:m.candles.flames.count,roses:m.roses.status,reliefs:m.reliefs.map(r=>r.status),water:m.water.meshes.map(o=>o.userData.reflection),lights:g.scene.children.filter(o=>o.isPointLight&&o.visible&&o.intensity>0).length};});

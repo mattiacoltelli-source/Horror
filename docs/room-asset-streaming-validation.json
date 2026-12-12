@@ -1,0 +1,177 @@
+{
+  "result": "PASS",
+  "reference": "21743736dbf7f96698ad9c6d5ec82b4b7f735a28",
+  "viewport": [
+    360,
+    800
+  ],
+  "environment": "Desktop Chromium SwiftShader; mobile portrait emulation; not physical Android measurements",
+  "functional": [
+    "lazy startup and exploration-triggered look-ahead",
+    "cellar/ward, ward/morgue and warehouse/tower thresholds",
+    "GPU retirement after previous room visibility ends",
+    "cached revisits without further asset downloads",
+    "note-state preservation before visual note construction",
+    "sigil/ascent/ending without further downloads",
+    "five checkpoint menu/restoration paths",
+    "crypt/alternate ending",
+    "all profile final destinations",
+    "two real Agnese combat callbacks",
+    "service-worker legacy recovery and new code-cache membership"
+  ],
+  "profiles": [
+    "generic",
+    "alice",
+    "elisa",
+    "gabriele",
+    "laya",
+    "matilde",
+    "rebecca",
+    "steve",
+    "tommy",
+    "yana",
+    "mati-alias",
+    "custom-male",
+    "custom-female"
+  ],
+  "combat": [
+    "yana-combat",
+    "steve-combat"
+  ],
+  "errors": [],
+  "gpuSnapshots": {
+    "start": {
+      "memory": {
+        "geometries": 69,
+        "textures": 81
+      },
+      "resident": [
+        "hall",
+        "tunnel"
+      ]
+    },
+    "cellar": {
+      "memory": {
+        "geometries": 138,
+        "textures": 237
+      },
+      "resident": [
+        "space",
+        "cellar",
+        "ward",
+        "morgue"
+      ]
+    },
+    "morgue": {
+      "memory": {
+        "geometries": 126,
+        "textures": 104
+      },
+      "resident": [
+        "ward",
+        "morgue"
+      ]
+    },
+    "warehouse": {
+      "memory": {
+        "geometries": 102,
+        "textures": 318
+      },
+      "resident": [
+        "combat",
+        "warehouse",
+        "tower",
+        "chapel"
+      ]
+    },
+    "tower": {
+      "memory": {
+        "geometries": 38,
+        "textures": 143
+      },
+      "resident": [
+        "combat",
+        "tower",
+        "chapel"
+      ]
+    },
+    "chapel": {
+      "memory": {
+        "geometries": 30,
+        "textures": 30
+      },
+      "resident": [
+        "chapel"
+      ]
+    },
+    "revisit": {
+      "memory": {
+        "geometries": 122,
+        "textures": 218
+      },
+      "resident": [
+        "space",
+        "cellar",
+        "ward",
+        "morgue"
+      ]
+    }
+  },
+  "limitations": [
+    "CPU controllers and decoded source assets remain cached.",
+    "Renderer allocation counters are counts, not exact GPU bytes.",
+    "Controller-owned render targets are not indiscriminately disposed.",
+    "No physical Android FPS, thermal or listening claim."
+  ],
+  "controlledStartupBenchmark": {
+    "reference": "2174373",
+    "environment": "Desktop Chromium / SwiftShader; sequential static-view RAF samples, not a physical Android result",
+    "viewport": [
+      360,
+      800
+    ],
+    "ratio": 0.8,
+    "samples": 120,
+    "runs": [
+      {
+        "version": "before",
+        "requests": 204,
+        "fps": 8.090233066130914,
+        "p50Ms": 116.70000000000073,
+        "p95Ms": 216.70000000000073,
+        "memory": {
+          "geometries": 78,
+          "textures": 121
+        },
+        "draw": {
+          "frame": 201,
+          "calls": 80,
+          "triangles": 74629,
+          "points": 1510,
+          "lines": 0
+        },
+        "programs": 63
+      },
+      {
+        "version": "after",
+        "requests": 67,
+        "fps": 8.511000468105028,
+        "p50Ms": 116.59999999999854,
+        "p95Ms": 216.6999999999989,
+        "memory": {
+          "geometries": 70,
+          "textures": 82
+        },
+        "draw": {
+          "frame": 181,
+          "calls": 79,
+          "triangles": 74627,
+          "points": 1510,
+          "lines": 0
+        },
+        "programs": 41
+      }
+    ],
+    "interpretation": "Fewer startup requests and GPU allocations. Static-view software RAF timings are not Android measurements or proof of a device FPS improvement."
+  }
+}

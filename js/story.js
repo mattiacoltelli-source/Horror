@@ -1,10 +1,14 @@
 // Regia del gioco: stanze, scelte (flags) e passaggi tra una stanza e l'altra (dissolvenza nel buio).
 import { onRoom as personalRoom, stopWhispers } from './personal.js';
 import { ROOM_LINES,noteReadingMs } from './narrative-copy.js';
-export function createStory({ scene, camera, controls, player, audio, hall, getCellar, getTower, getWh, getMorgue, getWard, say, lights, instab, prepare, onRoom }) {
+export function createStory({ scene, camera, controls, player, audio, hall, getCellar, getTower, getWh, getMorgue, getWard, say, lights, instab, prepare, onRoom, assets, prepareEnding }) {
   let busy = false, preparing = false, current = 'tunnel';
   const fade = document.getElementById('fade');
   const hideLegacy = (keep) => scene.children.forEach((o) => { if (!o.isLight && o !== camera && !o.userData.keep && !keep.includes(o)) o.visible = false; });
+  const getters={cellar:getCellar,ward:getWard,morgue:getMorgue,warehouse:getWh,tower:getTower};
+  const room=name=>getters[name]?.();
+  const existing=name=>assets?assets.peek(name):room(name);
+  const protect=work=>assets?assets.protect(work):work();
   let pending = [];
   const resetNarration = () => { pending = []; say.reset?.(); audio.stopMotif?.(); stopWhispers(); };
   const schedule = (delay, action) => pending.push({ left: delay, room: current, action });
@@ -29,16 +33,18 @@ export function createStory({ scene, camera, controls, player, audio, hall, getC
     quiet: () => !!say.blocked?.(),
     // PASSAGGIO SENZA STACCO tra due stanze contigue. preview: la stanza successiva si vede oltre il varco (spostata di d); cross: appena attraversi la soglia il giocatore
     // viene riportato nelle coordinate della nuova stanza (invisibile: stessa posizione relativa) e la vecchia resta visibile alle spalle, spostata di -d, finche' non sei lontano.
-    preview(to, d, gap = 0.25) { const t = ({ ward: getWard(), tower: getTower() })[to]; t.warm?.(); t.group.position.z = d - gap; t.group.visible = true; t.preview = true; t.pdz = d - gap; t.onPreview?.(); },   // gap: la stanza dopo e' spostata di 25 cm oltre il muro, cosi' le sue pareti non spuntano coplanari ai lati del varco
+    preview(to, d, gap = 0.25) { const t = room(to); t.warm?.(); t.group.position.z = d - gap; t.group.visible = true; t.preview = true; t.pdz = d - gap; t.onPreview?.(); },   // gap: la stanza dopo e' spostata di 25 cm oltre il muro, cosi' le sue pareti non spuntano coplanari ai lati del varco
     // precompila in anticipo la stanza successiva (shader nelle condizioni d'ingresso), cosi' il passaggio non si blocca
     warm(to, extraRoots = []) {
-      const t = ({ ward: getWard(), tower: getTower() })[to];
+      const t = room(to);
       if (!t) return Promise.resolve();
-      if (t?.warm) return t.warm();
-      return Promise.resolve(t.ready).then(async () => {
+      return protect(async()=>{
+        if(assets){await assets.load(to);if(to==='ward')await assets.load('morgue');}
+        if (t.warm) return t.warm();
+        await t.ready;
         // Snapshot both rooms and their real lights synchronously, then restore
         // visibility before yielding; the hidden room never reaches a frame.
-        const previous = to === 'tower' ? getWh()?.group : null;
+        const previous = to === 'tower' ? existing('warehouse')?.group : null;
         const visible = t.group.visible, previousVisible = previous?.visible;
         const run = async (showPrevious) => {
           let job;
@@ -52,10 +58,10 @@ export function createStory({ scene, camera, controls, player, audio, hall, getC
     },
     cross(from, to, d) {
       resetNarration();
-      const f = ({ cellar: getCellar(), warehouse: getWh() })[from], t = ({ ward: getWard(), tower: getTower() })[to];
+      const f = room(from), t = room(to);
       d = t.pdz ?? d; player.pos.z -= d; f.group.position.z = -d; t.group.position.z = 0; t.preview = false; f.gone = true;
       t.enter(true); current = to; camera.far = { ward: 40, tower: 46 }[to] ?? 40; camera.updateProjectionMatrix(); tell(to); onRoom?.(to); personal(to);
-      setTimeout(() => { f.leave(); f.group.position.z = 0; }, 7000);
+      setTimeout(() => { if(current!==from&&f.gone){f.leave();f.group.position.z=0;void assets?.trim();} }, 7000);
     },
     // passaggio senza dissolvenza (soglia aperta tra due stanze): cambia solo la stanza corrente e i suoi testi
     seamless(name) { resetNarration(); current = name; tell(name); onRoom?.(name); personal(name); },
@@ -65,23 +71,34 @@ export function createStory({ scene, camera, controls, player, audio, hall, getC
       fade.style.transition = quick ? 'opacity 0.25s' : 'opacity 1.3s'; fade.style.opacity = 1; audio.duck(0, quick ? 0.2 : 0.6);
       setTimeout(async () => {
         preparing = true;
-        const cellar = getCellar(), tower = getTower(), wh = getWh(), morgue = getMorgue(), ward = getWard?.();
-        if (name === 'ward') await ward?.prepare?.();
-        player.box = null; player.frozen = false;
-        if (name === 'cellar') { hideLegacy([cellar.group]); hall.group.visible = false; hall.active = false; cellar.enter(); }
-        if (name === 'morgue') { hideLegacy([morgue.group]); cellar.leave(); morgue.enter(); }
-        if (name === 'warehouse') { hideLegacy([wh.group]); cellar.leave(); morgue.leave(); wh.enter(); }
-        if (name === 'ward') { hideLegacy([ward.group, morgue.group]); cellar.leave(); ward.enter(); }
-        if (name === 'tower') { hideLegacy([tower.group]); cellar.leave(); wh.leave(); tower.enter(); }
-        camera.far = { cellar: 42, morgue: 34, warehouse: 36, tower: 46, ward: 40 }[name] ?? 60; camera.updateProjectionMatrix();   // oltre la nebbia non serve disegnare
-        current = name; lights.torchKill(0.01, 0); onRoom?.(name);
-        if (name === 'cellar') await cellar.prepare?.();
-        if (name === 'warehouse') await wh.prepare?.();
-        if (name === 'tower') { const roots = await tower.prepare?.(); if (roots?.length) await prepare?.({ roots }); }
-        if (name === 'morgue' || name === 'ward') await morgue.prepare?.();
-        await prepare?.();
-        // Prepare the tower before the warehouse is revealed, not at its exit.
-        if (name === 'warehouse') await S.warm('tower', wh.preparationRoots);
+        await protect(async()=>{
+          room(name);
+          if(assets)await assets.load(name);
+          // The medical corridor is open to the morgue: both must exist before
+          // revealing the ward, while the other room getters remain untouched.
+          if(name==='ward'){room('morgue');if(assets)await assets.load('morgue');}
+          const cellar = existing('cellar'), tower = existing('tower'), wh = existing('warehouse'), morgue = existing('morgue'), ward = existing('ward');
+          if (name === 'ward') await ward?.prepare?.();
+          player.box = null; player.frozen = false;
+          if (name === 'cellar') { hideLegacy([cellar.group]); hall.group.visible = false; hall.active = false; cellar.enter(); }
+          if (name === 'morgue') { hideLegacy([morgue.group]); cellar?.leave(); morgue.enter(); }
+          if (name === 'warehouse') { hideLegacy([wh.group]); cellar?.leave(); morgue?.leave(); wh.enter(); }
+          if (name === 'ward') { hideLegacy([ward.group, morgue.group]); cellar?.leave(); ward.enter(); }
+          if (name === 'tower') { hideLegacy([tower.group]); cellar?.leave(); wh?.leave(); tower.enter(); }
+          camera.far = { cellar: 42, morgue: 34, warehouse: 36, tower: 46, ward: 40 }[name] ?? 60; camera.updateProjectionMatrix();   // oltre la nebbia non serve disegnare
+          current = name; lights.torchKill(0.01, 0); onRoom?.(name);
+          if (name === 'cellar') await cellar.prepare?.();
+          if (name === 'warehouse') await wh.prepare?.();
+          if (name === 'tower') { const roots = await tower.prepare?.(); if (roots?.length) await prepare?.({ roots }); }
+          if (name === 'morgue' || name === 'ward') await morgue.prepare?.();
+          await prepare?.();
+          // Prepare the tower before the warehouse is revealed, not at its exit.
+          if (name === 'warehouse') await S.warm('tower', wh.preparationRoots);
+          // Finale assets are prepared with the late chapters, before Agnese can
+          // kill the player; death and ascent never wait for a download.
+          if(name==='warehouse'||name==='tower')await prepareEnding?.();
+          if(assets)await assets.settled();
+        });
         preparing = false;
         tell(name); personal(name);
         setTimeout(() => { fade.style.transition = quick ? 'opacity 0.9s' : 'opacity 2s'; fade.style.opacity = 0; controls.enabled = true; busy = false; audio.duck(1, 2); }, 350);

@@ -22,9 +22,20 @@ const glint = () => {
   glintTex = new THREE.CanvasTexture(c); glintTex.colorSpace = THREE.SRGBColorSpace; return glintTex;
 };
 
+// The checkpoint state exists before the cellar's visual note is streamed.
+export function createNoteState(flags) {
+  const state={found:new Set(),update(){}};
+  state.restore = (ids) => {
+    state.found.clear();
+    if (Array.isArray(ids) && ids.includes(MIRROR_NOTE_ID)) state.found.add(MIRROR_NOTE_ID);
+    flags.notes = state.found.size;
+  };
+  return state;
+}
+
 // def: { room, parent, p:[x,y,z], ry }
 export function createNotes({ camera, player, audio, story, say, instab, flags, def }) {
-  const N = { found: new Set(), list: [] };
+  const N = createNoteState(flags); N.list=[];
   flags.notes ??= 0;
   const fw = new THREE.Vector3(), d = new THREE.Vector3(), p = new THREE.Vector3();
   const i = MIRROR_NOTE_ID;
@@ -34,11 +45,6 @@ export function createNotes({ camera, player, audio, story, say, instab, flags, 
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glint(), color: 0xfff0d0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
   sp.scale.setScalar(0.17); m.add(sp); sp.position.set(0.06, 0.09, 0.03);   // in alto a destra del foglio, appena davanti
   N.list.push({ i, room: def.room, mesh: m, t: 0, sp, ph: i * 0.77 });
-  N.restore = (ids) => {
-    N.found.clear();
-    if (Array.isArray(ids) && ids.includes(i)) N.found.add(i);
-    flags.notes = N.found.size;
-  };
   let clock = 0;
   N.update = (dt) => {
     clock += dt;

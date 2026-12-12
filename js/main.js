@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { P, PKEY, stopWhispers, whisperLine } from './personal.js';
 import { createGazeDirector } from './gaze-director.js';
-import { ENDINGS,WALL_TEXT } from './narrative-copy.js';
+import { ENDINGS } from './narrative-copy.js';
 import { createNarration } from './narration.js';
 import { createNarrativeDirector } from './narrative-director.js';
 import { GLTFLoader } from '../vendor/three/loaders/GLTFLoader.js';
@@ -23,7 +23,6 @@ import { createChapelEpilogue } from './events/chapel-epilogue.js';
 import { createCellar } from './events/cellar.js';
 import { createTower } from './events/tower.js';
 import { createDrainPresence } from './events/drain-presence.js';
-import { addInfernalMural, weatherMuralEdges } from './world/painted-mural.js';
 import { createBreath } from './world/breath.js';
 import { createSpaceFall } from './events/space.js';
 import { createStory } from './story.js';
@@ -31,14 +30,12 @@ import { createDust } from './world/dust.js';
 import { decorTunnel, decorReady } from './world/decor.js';
 import { createWarehouse } from './events/warehouse.js';
 import { createMorgue } from './events/morgue.js';
+import { createImpossibleChapel } from './events/chapel.js';
+import { createAssetManager, cloneAssetModel } from './asset-manager.js';
+import { decorateRoom } from './world/room-details.js';
 import { createWard } from './events/ward.js';
 import { createAmbient } from './events/ambient.js';
-import { createNotes } from './events/notes.js';
-import { createMorgueWall } from './world/morgue-wall.js';
-import { writingDecals } from './world/blood.js';
-import { bloodText } from './world/bloodfont.js';
-import { RIBS } from './world/tunnel.js';
-import { W as TUNNEL_W } from './world/tunnel.js';
+import { createNotes, createNoteState } from './events/notes.js';
 import { createCombat } from './events/combat.js';
 import { QUALITY as QD, chooseQuality, createAdaptiveResolution } from './render/quality.js';
 import { updateVisibleWorldMatrices, createScenePreparation } from './render/scene.js';
@@ -69,7 +66,9 @@ scene.fog = new THREE.FogExp2(0x030405, 0.085);
 const camera = new THREE.PerspectiveCamera(68, 9 / 16, 0.05, 60);
 const gaze = createGazeDirector(camera);
 const adaptiveResolution = createAdaptiveResolution(pr);
-const prepareScene = createScenePreparation(renderer, scene, camera);
+const assets = createAssetManager({ scene, loadingManager: THREE.DefaultLoadingManager });
+const prepareRaw = createScenePreparation(renderer, scene, camera);
+const prepareScene = options => assets.protect(() => prepareRaw(options));
 
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -112,12 +111,13 @@ function normalize(obj, h) {
   const g = new THREE.Group(); g.add(obj); return g;
 }
 function place(url, h, x, y, z, ry, cb) {
-  initialResources.push(new Promise(resolve => gl.load(url, (g) => {
-    const o = normalize(g.scene, h); o.position.set(x, y, z); o.rotation.y = ry;
-    o.traverse((m) => { if (m.isMesh) { m.material.envMapIntensity = 0.6; } });
-    scene.add(o); cb?.(o);
-    resolve();
-  }, undefined, (e) => { console.warn(url, e); resolve(); })));
+  const source=assets.cached(url,()=>new Promise((resolve,reject)=>gl.load(url,g=>resolve(g.scene),undefined,reject)));
+  initialResources.push(source.then(model=>{
+    // These static props share geometry/textures. Each lamp still clones its
+    // emissive material below, so its independent animation remains intact.
+    const o=normalize(cloneAssetModel(model),h);o.position.set(x,y,z);o.rotation.y=ry;
+    o.traverse(m=>{if(m.isMesh)m.material.envMapIntensity=.6;});scene.add(o);cb?.(o);
+  }).catch(error=>console.warn(url,error)));
 }
 // lampade a gabbia appese alla volta
 LAMPS.forEach((z, i) => place('assets/models/lamp.glb', 0.32, 0, H0 + W - 0.62, z, 0, (o) => {
@@ -155,8 +155,9 @@ try {
   nx.putImageData(im, 0, 0); $('grain').style.backgroundImage = `url(${nc.toDataURL('image/png')})`;
 } catch (_) {}
 // ---------- flusso ----------
-let space = null, breath = null, dawn = null, doorEvent = null, scare = null, hall = null, cellar = null, tower = null, story = null, wh = null, morgue = null, ward = null, ambient = null, notes = null, combat = null;
+let chapel = null, space = null, breath = null, dawn = null, doorEvent = null, scare = null, hall = null, cellar = null, tower = null, story = null, wh = null, morgue = null, ward = null, ambient = null, notes = null, combat = null;
 const flags = { turned: false, mirror: false, door: null, notes: 0, filmKey: false, filmDoorOpen: false };
+notes=createNoteState(flags);
 // CHECKPOINT: a ogni stanza si salva dove sei e le scelte fatte. Dalla schermata iniziale puoi ripartire da lì.
 const CK = 'ng_ckpt', CK_ST = { cellar: 'cantina', ward: 'reparto', morgue: 'obitorio', warehouse: 'magazzino', tower: 'torre' }, CK_NAME = { cellar: 'dalla cantina', ward: 'dal reparto', morgue: "dall'obitorio", warehouse: 'dal magazzino', tower: 'dalla torre' };
 // Il salvataggio tiene anche uno snapshot per ogni stanza raggiunta (ng_rooms): dal menu iniziale riparti da una qualsiasi delle stanze gia' superate, con le scelte fatte fino a li'.
@@ -223,7 +224,7 @@ const say = createNarration({ element: hint, blocked: () => narrativeDirector?.q
 narrativeDirector = createNarrativeDirector({
   read: () => ({ story, sideFold, ward, cellar, tower, wh, morgue, space, combat, scare, dawn, doorEvent, glassEvent, drainPresence, player, flags, ended, paused }), audio, say, speak: whisperLine,
 });
-function narrativeStep(dt) { if(ward?.chapel?.occupied)return; narrativeDirector.update(dt); say.update(dt); if (!dawn?.active && !ended) story?.update(dt); }
+function narrativeStep(dt) { if(chapel?.occupied)return; narrativeDirector.update(dt); say.update(dt); if (!dawn?.active && !ended) story?.update(dt); }
 
 // COME SI GIOCA: due anelli con un puntino che si trascina, uno per metà schermo; ognuno sparisce quando tocchi quella metà (o dopo 14 s)
 function showHowto() {
@@ -233,120 +234,63 @@ function showHowto() {
   addEventListener('pointerdown', onDown); setTimeout(() => { hide('l'); hide('r'); removeEventListener('pointerdown', onDown); }, 14000);
 }
 
+const ROOM_WINDOW={tunnel:['tunnel','hall'],cellar:['cellar','space','ward','morgue'],ward:['ward','morgue'],morgue:['ward','morgue','warehouse','combat'],warehouse:['warehouse','tower','combat','chapel'],tower:['tower','combat','chapel'],chapel:['chapel']};
+function roomChanged(name){saveCkpt(name);assets.keep(ROOM_WINDOW[name]||[name]);}
+function ensureCombat(){
+  if(combat)return combat;
+  const sceneBefore=new Set(scene.children),cameraBefore=new Set(camera.children);
+  scare = createScare({ scene, camera, player, audio, lights, instab, finish: (m, f) => (dawn ? dawn.start(m) : finish(m, f)) });
+  combat = createCombat({ scene, camera, player, audio, lights, instab, say, flash, scare, ui: { aimAll: (b) => { controls.aimAll = b; if (b) { controls.move.x = controls.move.y = 0; $('stick').style.opacity = 0; } }, label: (t) => ($('fire').textContent = t), cool: (b) => $('fire').classList.toggle('cool', b), show: (b) => { $('fire').classList.toggle('hidden', !b); $('dot').classList.toggle('hidden', !b); } } });
+  combat.assetRoots=[...scene.children.filter(o=>!sceneBefore.has(o)),...camera.children.filter(o=>!cameraBefore.has(o))];
+  combat.actBtn=$('act');return combat;
+}
+function detail(id,value){decorateRoom(id,value.group,{mats,rats,room:value});return value;}
+assets.register('combat',ensureCombat);
+assets.register('hall',()=>{hall = createHall({ scene, mats, lights }); return detail('hall',hall);});
+assets.register('space',()=>{space = createSpaceFall({ renderer, camera, player, audio, say }); space.assetRoots=[space.scene];space.invalidate=()=>{space.prepared=space.compiled=false;};return space;});
+assets.register('cellar',()=>{
+  space=assets.get('space');cellar = createCellar({ scene, mats, player, camera, renderer, audio, lights, instab, say, hall, flags, story, flash, warm, space, gaze, actBtn: $('act'), onSave: () => saveCkpt('cellar') });
+  const found=[...notes.found];notes=createNotes({camera,player,audio,story,say,instab,flags,def:{room:'cellar',parent:cellar.group,p:[3.97,1.5,-207],ry:-Math.PI/2}});notes.restore(found);
+  return detail('cellar',cellar);
+});
+assets.register('ward',()=>{ward = createWard({ scene, mats, player, camera, audio, lights, instab, say, renderer, gaze, planetSky:sideFold.landscape,soleLight:warm, prepare: prepareScene, getCellar: () => cellar, getMorgue: () => assets.get('morgue'), get story() { return story; },getChapel:()=>chapel,actBtn:$('act'),fade:$('fade'),subtitle:hint,stopVoices:stopWhispers }); return ward;});
+assets.register('morgue',()=>{morgue = createMorgue({ scene, mats, player, camera, audio, lights, instab, say, hall, story, flags, gaze, actBtn: $('act') }); return detail('morgue',morgue);});
+assets.register('warehouse',()=>{assets.get('combat');wh = createWarehouse({ scene, mats, player, camera, audio, lights, renderer, instab, say, hall, combat, story, flags, gaze, actBtn: $('act') }); return detail('warehouse',wh);});
+assets.register('tower',()=>{assets.get('combat');tower = createTower({ scene, mats, player, camera, audio, lights, instab, say, flags, scare, finish: (m, f, l) => (dawn ? dawn.start(m) : finish(m, f, l)), warm, actBtn: $('act'), combat }); return detail('tower',tower);});
+assets.register('chapel',()=>{
+  chapel=createImpossibleChapel({scene,mats,player,camera,audio,lights,story,prepare:prepareScene,actBtn:$('act'),fade:$('fade'),subtitle:hint,stopVoices:stopWhispers,getCellar:()=>cellar,planetSky:sideFold.landscape,soleLight:warm,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
+  chapel.assetRoots=[chapel.ascent.realm];return chapel;
+});
+async function prepareEnding(){await assets.load('chapel');await chapel.prepare();}
+let streamClock=0;
+function streamStep(dt){
+  const current=story?.current();
+  if(!story?.busy()&&!ended){
+    if(current==='tunnel'&&player.pos.z<-18&&!cellar){assets.keep([...ROOM_WINDOW.tunnel,...ROOM_WINDOW.cellar]);void assets.prefetch('cellar',()=>cellar.prepare());}
+    if(current==='morgue'&&player.pos.z<-505&&!wh)void assets.prefetch('warehouse',()=>wh.prepare());
+  }
+  streamClock+=dt;if(streamClock>1){streamClock=0;void assets.trim();}
+}
+
 async function enter() {
   whisperLine.prepare();
   if (entering || started) return; entering = true;
   const desiredStart = startOverride === undefined ? q.get('start') : startOverride;
   const requestedStart = desiredStart;
   $('ckpt').disabled = true;
-  scare ??= createScare({ scene, camera, player, audio, lights, instab, finish: (m, f) => (dawn ? dawn.start(m) : finish(m, f)) });
-  hall ??= createHall({ scene, mats, lights });
-  story ??= createStory({ scene, camera, controls, player, audio, hall, getCellar: () => cellar, getTower: () => tower, getWh: () => wh, getMorgue: () => morgue, getWard: () => ward, say, lights, instab, prepare: prepareScene, onRoom: (name) => saveCkpt(name) });
-  combat ??= createCombat({ scene, camera, player, audio, lights, instab, say, flash, scare, ui: { aimAll: (b) => { controls.aimAll = b; if (b) { controls.move.x = controls.move.y = 0; $('stick').style.opacity = 0; } }, label: (t) => ($('fire').textContent = t), cool: (b) => $('fire').classList.toggle('cool', b), show: (b) => { $('fire').classList.toggle('hidden', !b); $('dot').classList.toggle('hidden', !b); } } });
-  ward ??= createWard({ scene, mats, player, camera, audio, lights, instab, say, renderer, gaze, planetSky:sideFold.landscape,soleLight:warm, prepare: prepareScene, getCellar: () => cellar, getMorgue: () => morgue, get story() { return story; },actBtn:$('act'),fade:$('fade'),subtitle:hint,stopVoices:stopWhispers });
-  morgue ??= createMorgue({ scene, mats, player, camera, audio, lights, instab, say, hall, story, flags, gaze, actBtn: $('act') });
-  ambient ??= createAmbient({ player, audio, story, combat });
-  wh ??= createWarehouse({ scene, mats, player, camera, audio, lights, renderer, instab, say, hall, combat, story, flags, gaze, actBtn: $('act') });
-  space ??= createSpaceFall({ renderer, camera, player, audio, say });
-  cellar ??= createCellar({ scene, mats, player, camera, renderer, audio, lights, instab, say, hall, flags, story, flash, warm, space, gaze, actBtn: $('act'), onSave: () => saveCkpt('cellar') });
-  tower ??= createTower({ scene, mats, player, camera, audio, lights, instab, say, flags, scare, finish: (m, f, l) => (dawn ? dawn.start(m) : finish(m, f, l)), warm, actBtn: $('act'), combat });
+  hall=assets.get('hall');
+  story ??= createStory({scene,camera,controls,player,audio,hall,getCellar:()=>assets.get('cellar'),getTower:()=>assets.get('tower'),getWh:()=>assets.get('warehouse'),getMorgue:()=>assets.get('morgue'),getWard:()=>assets.get('ward'),say,lights,instab,prepare:prepareScene,assets,prepareEnding,onRoom:roomChanged});
+  ambient ??= createAmbient({player,audio,story,combat:{get active(){return combat?.active;}}});
   const endingStart=()=>{combat?.hideAll();tower?.leave();say.reset();audio.stopMotif?.();stopWhispers();$('act').classList.add('hidden');$('stick').style.opacity='';};
-  dawn ??= createChapelEpilogue({chapel:ward.chapel,story,camera,player,audio,lights,instab,finish,onStart:endingStart});
-  // topi: vicino ai muri e alle cose, scappano di scatto quando ti avvicini (una volta sola ciascuno)
-  if (!window.__ratsDone) { window.__ratsDone = true;
-    rats.add(scene, { x: 1.0, z: -9.5, ry: 0.4, hide: [[1.12, -10.4], [1.2, -18.3]] });                                                  // tunnel, lungo il muro destro
-    rats.add(cellar.group, { x: 2.2, z: -204.5, ry: 2.2, hide: [[3.6, -205.6], [3.75, -208]] });                                         // cantina, vicino ai rottami
-    rats.add(cellar.group, { x: -2.4, z: -215.0, ry: 0.9, hide: [[-3.7, -218], [-3.65, -222.8]] });                                      // cantina, lato dello specchio
-    rats.add(morgue.group, { x: -3.95, z: -509.5, ry: -1.9, hide: [[-4.05, -511.6], [-4.05, -513.9]] });                                   // obitorio, contro il muro sinistro
-    rats.add(morgue.group, { x: 3.95, z: -509.8, ry: 1.9, hide: [[4.05, -511.4], [4.1, -513.2]] });                                        // obitorio, contro il muro destro
-    rats.add(wh.group, { x: -2.6, z: -416.0, ry: 5.0, hide: [[-5.0, -417.2], [-5.4, -421]] });                                           // magazzino, sotto uno scaffale
-    rats.add(wh.group, { x: 2.8, z: -420.0, ry: 1.0, hide: [[5.0, -421.5], [5.3, -424.4]] });
-    rats.add(wh.group, { x: -1.2, z: -428.0, ry: 3.3, hide: [[-4.2, -430.5], [-5.2, -431.4]] });
-    rats.add(tower.group, { x: -2.6, z: -309.0, ry: 2.6, hide: [[-6.0, -309.6], [-6.4, -312]] });                                        // torre, vicino alla stufa
-  }
-  combat.actBtn = $('act');
-  const WZ = -400, CZ = -200, MZ = -500, TZ = -300;   // z0 delle stanze (vedi i moduli)
-  notes ??= createNotes({ camera, player, audio, story, say, instab, flags,
-    def: { room: 'cellar', parent: cellar.group, p: [3.97, 1.5, CZ - 7], ry: -Math.PI / 2 },
-  });
-  // Disegno in cantina; l'obitorio aggiornato e' comune a tutte le versioni.
-  // Letto d'ospedale con le sue texture, nel magazzino contro il muro destro
-  if (!window.__bed) { window.__bed = true; gl.load('assets/models/hs_bed.glb', (g) => { const o = g.scene, b = new THREE.Box3().setFromObject(o), sz = b.getSize(new THREE.Vector3()), long = Math.max(sz.x, sz.z), k = 2.0 / long; o.scale.setScalar(k); b.setFromObject(o); const c = b.getCenter(new THREE.Vector3()); o.position.sub(new THREE.Vector3(c.x, b.min.y, c.z));
-      o.traverse((m) => { if (m.isMesh) { m.material.color?.multiplyScalar(0.42).lerp(new THREE.Color(0.3, 0.22, 0.17), 0.15); m.material.roughness = Math.max(0.6, m.material.roughness ?? 0.7); } });
-      const h = new THREE.Group(); h.add(o); h.position.set(-5.3, 0, WZ - 12.6); h.rotation.y = (sz.x > sz.z ? Math.PI / 2 : 0) + 0.03; wh.group.add(h); window.__bedObj = h; }); }
-  if (!window.__pics) { window.__pics = true;
-    writingDecals(cellar.group, [{ img: 'assets/tex/pic_drawing.jpg', aspect: 1.004, p: [3.96, 1.5, CZ - 4.5], wall: '-x', w: 0.9, rot: 0.04, a: 1, plain: true }]);
-    // quadri e foto inquietanti (Gemini), uguali in tutte le versioni: ad altezza sguardo, su tratti di muro liberi (aspect = larghezza/altezza dell'immagine)
-    const pic = (n, asp, x, y, z, wall, w, rot) => ({ img: 'assets/tex/pic_' + n + '.webp', aspect: asp, p: [x, y, z], wall, w, rot, a: 1, plain: true });
-    // GRUPPI (stesso criterio in tutte le versioni): cantina = i due disegni dei bambini vicini; obitorio parete destra = anatomia, uomo a carboncino, famiglia + murale largo;
-    // magazzino = corridoio, finestra e santo vicini, sopra il letto
-    writingDecals(cellar.group, [pic('drawing2', 1.442, 3.96, 1.5, CZ - 5.9, '-x', 1.0, -0.03)]);
-    // Le tre immagini passano vicino all'ingresso; la composizione occupa il tratto piu' avanti.
-    const morguePhotoShift = 4;
-    writingDecals(morgue.group, [pic('anatomy', 0.755, 4.22, 1.5, MZ - 5.8 + morguePhotoShift, '-x', 0.6, 0.02), pic('charcoal', 0.756, 4.22, 1.5, MZ - 7.0 + morguePhotoShift, '-x', 0.55, -0.02), pic('family', 1.287, 4.22, 1.5, MZ - 8.4 + morguePhotoShift, '-x', 0.75, 0.02)]);
-    // MURALES GIGANTI (affreschi scrostati), uno per ambiente grande, a riempire una campata intera tra due pilastri (sempre uguali in tutte le versioni)
-    addInfernalMural(scene);   // dipinto infernale: stessa campata, intero sotto l'imposta della volta
-    writingDecals(wh.group, [{ ...pic('mural_corridor', 1.2959, -5.96, 3.0, WZ - 18.6, '+x', 4.7, 0), rot: 0, a: 0.94 }]).forEach(weatherMuralEdges);              // magazzino, parete sinistra
-    writingDecals(wh.group, [{ img: 'assets/tex/pic_burn_figure.webp', aspect: 0.4879, p: [5.96, 0.93, WZ - 19.4], wall: '-x', w: 0.89, rot: 0, a: 1, plain: true }]);   // magazzino (dove e' partito il fuoco): una sagoma umana bruciata sul muro, una sola in tutto il gioco
-    writingDecals(wh.group, [{ ...pic('mural_demon', 1.1765, 5.94, 3.2, WZ - 12.6, '-x', 4.7, 0), rot: 0, a: 0.94 }]).forEach(weatherMuralEdges);              // magazzino, parete destra (di fronte al gruppo sopra il letto)
-    writingDecals(hall.group, [{ ...pic('mural_ritual', 1.8534, 5.97, 2.6, -56.95, '-x', 4.7, 0), rot: 0, a: 0.94, glow: 0.14 }]).forEach(weatherMuralEdges);              // sala della folla: un solo murale (rito, sbiadito e usurato): vedi la scritta, poi la prima colonna, poi il murale
-    // Torre: due murali ai lati della porta in fondo (gli ultimi che vedi) e tre in alto sui muri lunghi, sopra la stufa. Magazzino: due in alto (sopra scaffali e tubi).
-    writingDecals(tower.group, [{ ...pic('mural_angel', 1.808, -3.0, 3.6, TZ - 17.97, '+z', 3.6, 0), rot: 0, a: 0.94, glow: 1.0 }]).forEach(weatherMuralEdges);   // torre, in fondo: a sinistra della porta gli angeli (angelico), a destra il trono con la folla in ginocchio (malefico)
-    writingDecals(tower.group, [{ ...pic('mural_throne', 1.012, 2.5, 3.6, TZ - 17.97, '+z', 2.6, 0), rot: 0, a: 0.8, glow: 0.08 },
-      { ...pic('mural_inferno', 0.9049, -6.94, 4.9, TZ - 12.6, '+x', 3.07, 0), rot: 0, a: 0.94, glow: 0.2 }, { ...pic('mural_eyes', 2.368, -6.94, 4.6, TZ - 6.85, '+x', 4.45, 0), rot: 0, a: 0.94, glow: 0.2 }, { ...pic('mural_faces', 1.2526, 6.94, 5.2, TZ - 6.35, '-x', 3.95, 0), rot: 0, a: 0.94, glow: 0.2 }]).forEach(weatherMuralEdges);
-    writingDecals(cellar.group, [{ ...pic('mural_angels', 1.0, -3.94, 2.2, CZ - 5.5, '+x', 3.0, 0), rot: 0, a: 0.94, glow: 0.2 }]);   // cantina, parete sinistra prima dello specchio: gli angeli senza volto
-    // cantina: la parete in fondo e' un murale intero attorno alla porta d'uscita (il vano della porta e' trasparente nel disegno)
-    writingDecals(cellar.group, [{ ...pic('mural_door', 1.8018, 0, 2.22, CZ - 23.985, '+z', 8.0, 0), rot: 0, a: 0.96, glow: 0.16 }]);
-    writingDecals(wh.group, [{ ...pic('mural_fire', 1.2373, -5.94, 4.4, WZ - 24.6, '+x', 3.2, 0), rot: 0, a: 0.94, glow: 0.2 }]).forEach(weatherMuralEdges);
-    writingDecals(wh.group, [{ ...pic('mural_skull', 1.0, 5.94, 3.4, WZ - 24.6, '-x', 2.8, 0), rot: 0, a: 0.94, glow: 0.2 }]).forEach(weatherMuralEdges);              // magazzino, parete destra
-    writingDecals(tower.group, [{ ...pic('mural_nun', 0.9340, 6.94, 3.2, TZ - 12.6, '-x', 3.2, 0), rot: 0, a: 0.94 }]).forEach(weatherMuralEdges);       // torre, parete destra
-    writingDecals(wh.group, [pic('corridor', 1.369, -5.96, 1.5, WZ - 11.4, '+x', 0.85, 0.02), pic('window', 1.233, -5.96, 1.5, WZ - 12.55, '+x', 0.85, -0.02), pic('saint', 0.789, -5.96, 1.5, WZ - 13.65, '+x', 0.62, 0.02)])
-    createMorgueWall(morgue.group, mats, { x: 4.255, z: MZ - 8.4 });
-  }
-  // Shared narrative clues use the existing authored blood glyphs in every
-  // version, so generic images cannot retain an obsolete line of the story.
-  // altezza (m) delle scritte al volo in ogni punto: le frasi nuove (la larghezza segue il testo ed e' comunque limitata allo spazio libero, vedi fit)
-  const HGT = { t1: 1.2, t3: 1.3, c2: 1.8, w4: 1.5, o: 1.15, h: 1.6, m: 1.5 };   // altezza massima della scritta (lettere come quelle di Yana: ~35% piu' grandi di prima), larghezza = testo, limitata allo spazio libero
-  const WR = Object.fromEntries(Object.entries(WALL_TEXT).map(([k, t]) => [k, [t, 0, HGT[k] * (P ? 1.35 : 1) * bloodText(t).aspect]]));
-  WR.t1[2] *= P ? 1 : 1.15;
-  // Fit the new clues to a reachable portrait view, including long names.
-  for(const[k,maxWidth]of Object.entries({t3:1.35,c2:2.3,o:2.0}))WR[k][2]=Math.min(WR[k][2],maxWidth);
-  const spec = k => ({text:WR[k][0],aspect:bloodText(WR[k][0]).aspect});
-  if (WR && !window.__writ) { window.__writ = true;
-    // CRITERIO: ogni scritta sta al CENTRO dello spazio libero tra due elementi fissi (costoloni del tunnel, pilastri della cantina) e la sua larghezza e' limitata allo spazio, cosi' niente la taglia
-    const fit = (a, b, k, thick, maxW) => ({ z: (a + b) / 2, w: Math.min(maxW ?? WR[k][2], Math.abs(a - b) - thick - 0.5) });
-    const t1 = fit(RIBS[1], RIBS[2], 't1', 0.5), t3 = fit(RIBS[4], RIBS[5], 't3', 0.5), c2 = fit(CZ - 13, CZ - 18, 'c2', 0.9);   // tunnel: prima e dopo il vetro; cantina: dopo lo specchio
-    { const gem = false;   // frasi generate (standard e nomi): stessa dimensione di prima, ma piu' in basso: la cima della scritta sta sotto il tubo sottile (1,62 m) e le colature scendono fino a terra
-      const ty = (w, k) => (gem && k !== 't1' ? 1.0 : 1.5 - (w / spec(k).aspect) / 2);
-      writingDecals(scene, [{ ...spec('t1'), p: [-1.38, ty(t1.w, 't1'), t1.z], wall: '+x', w: t1.w }, { ...spec('t3'), p: [-1.38, ty(t3.w, 't3'), t3.z], wall: '+x', w: t3.w }]); }
-    writingDecals(cellar.group, [{ ...spec('c2'), p: [-3.96, 1.7, c2.z], wall: '+x', w: c2.w }]);
-    // obitorio: muro sinistro (parte verde, sopra le piastrelle), al centro della sala
-    const morgueWriting = writingDecals(morgue.group, [{ ...spec('o'), p: [-4.22, 2.1, MZ - 6.6], wall: '+x', w: Math.min(WR.o[2], 6.0) }])[0];
-    morgue.seep?.attachWriting(morgueWriting);
-    // sala dei mostri: sui due muri laterali, tra la porta chiusa e il primo pilastro (e' li' che guardi mentre ti giri); stesso centro, larghezza limitata allo spazio
-    { const hz = Z_END - 0.35, hs = fit(hz, hz - 3.15, 'h', 0, WR.h[2] + 1); writingDecals(hall.group, [{ ...spec('h'), p: [-5.99, 1.7, hs.z], wall: '+x', w: hs.w }, { ...spec('h'), p: [5.99, 1.7, hs.z], wall: '-x', w: hs.w }]); }
-    // magazzino: muro sinistro, tra due pilastri (sotto la lampada a muro, lontano dagli scaffali)
-    { const ws = fit(WZ - 21.6, WZ - 27.6, 'm', 0.9, WR.m[2]); writingDecals(wh.group, [{ ...spec('m'), p: [-5.96, 1.6, ws.z], wall: '+x', w: ws.w }]); }
-    // simbolo (occhio) a sangue, riempitivo: 3 volte lungo il percorso, in punti vuoti (tunnel muro destro, cantina muro sinistro, magazzino muro destro)
-    { const sg = 'assets/tex/wr_sigil.png', A = 0.844, tz = -36.6;   // muro destro (dopo la porta laterale, prima del costolone a -38), tra due costoloni, lontano da lampade e cavi
-      writingDecals(scene, [{ img: sg, aspect: A, p: [1.38, 1.45, tz], wall: '-x', w: 1.1 }]);
-      writingDecals(cellar.group, [{ img: sg, aspect: A, p: [-3.96, 1.6, CZ - 20.5], wall: '+x', w: 1.6 }]);
-      writingDecals(wh.group, [{ img: sg, aspect: A, p: [5.96, 1.9, WZ - 6.6], wall: '-x', w: 1.7 }]); }
-    // tre simboli di sangue (casa, occhio che piange, faccia triste): uno nel tunnel, uno nel corridoio del reparto, uno nell'obitorio
-    writingDecals(scene, [{ img: 'assets/tex/sym_house.png', aspect: 0.9042, dry: true, p: [-1.38, 1.1, -7.0], wall: '+x', w: 0.62, rot: -0.04 }]);
-    writingDecals(morgue.group, [{ img: 'assets/tex/sym_face.png', aspect: 1.0278, dry: true, p: [-4.22, 1.7, MZ - 10.5], wall: '+x', w: 0.8, rot: 0.03 }]);
-    // solo Laya: scritte in thailandese, col sangue, sulla parete destra del primo corridoio (tra due costoloni, a destra del tubo)
-    if (PKEY === 'laya') writingDecals(scene, [{ img: 'assets/tex/wr_thai.webp', aspect: 2.2928, dry: true, p: [1.375, 1.0, -42.45], wall: '-x', w: 2.7 }]);   // muro destro, tra le ultime due costole (lontano dal simbolo e dalla mano a z -34.8)
-    // solo Elisa: scherzo, sul muro destro del tunnel tra due costoloni
-    if (PKEY === 'elisa') { const pz = -42.4, T = 'PAGLIACCINA\nSEXY', ta = bloodText(T).aspect; writingDecals(scene, [{ text: T, aspect: ta, p: [1.38, 1.6, pz], wall: '-x', w: Math.min(0.75 * ta, 2.2) }]); }
-    // solo Yana: frase piccola e bassa, quasi nascosta, sul muro destro del tunnel (poco in vista)
-    if (PKEY === 'yana') { const T = 'Я ТЕБЕ\nБАЧУ', ta = bloodText(T).aspect; writingDecals(scene, [{ text: T, aspect: ta, p: [1.38, 1.4, -42.4], wall: '-x', w: Math.min(0.7 * ta, 1.7) }]); }   // Yana: frase ucraina piccola («io ti vedo») con le lettere vere
-    const towerSpec = spec('w4');
-    const towerWidth = Math.min(4.2, towerSpec.aspect * 2.4);   // grande ma intera nella vista verticale quando ci si gira; anche i nomi restano sopra la porta
-    const towerMessage = writingDecals(tower.group, [{ ...towerSpec, p: [0, 4.3, TZ - 0.05], wall: '-z', w: towerWidth,glow:.05 }])[0];
-    towerMessage.name = 'scritta-torre-non-sei-solo';
-  }
-  doorEvent ??= createDoorEvent({ scene, player, audio, lights, instab, say, camera, hall, onHallDone: (turned) => { flags.turned = turned; story.goto('cellar', true); } });
+  dawn ??= createChapelEpilogue({getChapel:()=>chapel,story,camera,player,audio,lights,instab,finish,onStart:endingStart});
+  const tunnelRoots=scene.children.filter(o=>!o.isLight&&o!==camera&&o!==hall.group);
+  doorEvent ??= createDoorEvent({scene,player,audio,lights,instab,say,camera,hall,onHallDone:turned=>{flags.turned=turned;story.goto('cellar',true);}});
+  tunnelRoots.push(...scene.children.filter(o=>!o.isLight&&o!==camera&&o!==hall.group&&!tunnelRoots.includes(o)));
+  assets.register('tunnel',()=>({group:tunnelG,assetRoots:tunnelRoots}));assets.get('tunnel');decorateRoom('tunnel',scene,{mats,rats});
+  // Tunnel artwork is added to the legacy scene root; include those exact roots
+  // in its ownership so they retire with the tunnel, not as permanent resources.
+  tunnelRoots.push(...scene.children.filter(o=>!o.isLight&&o!==camera&&o!==hall.group&&!tunnelRoots.includes(o)));
+  assets.keep(ROOM_WINDOW.tunnel);
   $('enter').disabled = true;
   endMsgs();
   try { await audio.start(); audio.heartbeat?.(); navigator.vibrate?.(30); } catch (_) {}
@@ -354,15 +298,16 @@ async function enter() {
   try { await screen.orientation?.lock?.('portrait'); } catch (_) {}
   if (q.get('allunga') === '1') { breath = createBreath({ scene, audio, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches }); breath.refresh(); setTimeout(() => breath?.refresh(), 3000); }   // allungamento del tunnel: spento di default, solo con ?allunga=1 (provato e scartato)
   // Finish existing startup resources before taking shader/light snapshots.
-  await Promise.all([environmentReady, materialsReady(), decorReady(tunnelG), doorEvent.ready, space.ready, ...initialResources]);
+  await Promise.all([environmentReady, materialsReady(), decorReady(tunnelG), doorEvent.ready, ...initialResources]);
   if (sideFold.enabled) await sideFold.prepare(renderer);   // texture GPU e shader del paesaggio pronti prima di lasciare il menu
   await drainFlowReady;
   await drainPresence.prepare(renderer, camera);
-  // Every entry route, including a direct tower/checkpoint start, has the final
-  // chapel decoded and warmed before play. Death never starts a loading phase.
-  await ward.chapel?.prepare();
+  await assets.settled();
+  // Include late GLTF attachments and the tunnel rat after their callbacks.
+  tunnelRoots.push(...scene.children.filter(o=>!o.isLight&&o!==camera&&o!==hall.group&&!tunnelRoots.includes(o)));
   await hall.prepare(renderer, camera, [dust.pts]);
   if (!restoreCk && (!requestedStart || requestedStart === 'porta')) await prepareScene();
+  if(requestedStart==='epilogo'||requestedStart==='cappella')await prepareEnding();
   $('intro').classList.add('hidden');
   // I programmi e le texture della stanza vengono preparati durante il
   // caricamento o la dissolvenza, senza accendere tutte le stanze durante il gioco.
@@ -376,11 +321,11 @@ async function enter() {
     if (ck) notes.restore(ck.notes);
     if (st === 'epilogo'||st==='cappella') { glassEvent.state = 'done'; glassEvent.done = true; doorEvent.state = 'over'; dawn.start(q.get('turned') === '1' ? ENDINGS.B : ENDINGS.A); }
     if (st === 'reparto') { glassEvent.state = 'done'; glassEvent.done = true; doorEvent.state = 'over';story.goto('ward'); }
-    if (st === 'cantina' || st === 'torre' || st === 'magazzino' || st === 'obitorio') { glassEvent.state = 'done'; glassEvent.done = true; doorEvent.state = 'over'; if (st === 'torre' && flags.weapon === 'axe') combat.giveAxe(); story.goto(st === 'cantina' ? 'cellar' : st === 'obitorio' ? 'morgue' : st === 'magazzino' ? 'warehouse' : 'tower'); if (st === 'cantina' && q.get('specchio')) setTimeout(() => { player.pos.set(-1.3, 1.62, -210); player.yaw = Math.PI / 2; player.pitch = 0.02; }, 4500); } }   // ?start=cantina&specchio=1: direttamente davanti allo specchio
+    if (st === 'cantina' || st === 'torre' || st === 'magazzino' || st === 'obitorio') { glassEvent.state = 'done'; glassEvent.done = true; doorEvent.state = 'over'; if (st === 'torre' && flags.weapon === 'axe') ensureCombat().giveAxe(); story.goto(st === 'cantina' ? 'cellar' : st === 'obitorio' ? 'morgue' : st === 'magazzino' ? 'warehouse' : 'tower'); if (st === 'cantina' && q.get('specchio')) setTimeout(() => { player.pos.set(-1.3, 1.62, -210); player.yaw = Math.PI / 2; player.pitch = 0.02; }, 4500); } }   // ?start=cantina&specchio=1: direttamente davanti allo specchio
 
   controls.enabled = !story.busy(); started = true; state = 'play';
   if (!story.busy()) $('fade').style.opacity = 0;
-  setTimeout(() => {if(!ward?.chapel?.finale)instab.show();}, 4000);
+  setTimeout(() => {if(!chapel?.finale)instab.show();}, 4000);
   if (!requestedStart && !restoreCk) setTimeout(showHowto, 1800);
   if (!requestedStart && !restoreCk) {
     story.schedule(13.5, () => story.tell('tunnel'));
@@ -428,16 +373,16 @@ function finish(msg, fast = false, light = false) {
   setTimeout(() => $('end').classList.remove('hidden'), fast ? 1800 : 3200);
 }
 $('again').addEventListener('click', () => location.reload());
-$('act').addEventListener('click', () => { if (paused || state !== 'play') return; if(ward?.chapel?.near)ward.chapel.act();else if (cellar?.shrine.near) cellar.shrine.act(); else if (cellar?.keypad?.near) cellar.keypad.act(); else if (cellar?.portalNear) cellar.enterPortal(); else if (wh && wh.nearGate) wh.openGate(); else if (wh && wh.near) wh.take(); else if (tower && tower.near) tower.open(); else if (morgue && morgue.near) morgue.open(); else if (combat && combat.canLower) combat.lower(); });
-addEventListener('keydown',e=>{if(e.code==='KeyE'&&!e.repeat&&!paused&&state==='play'&&ward?.chapel?.near)ward.chapel.act();});
+$('act').addEventListener('click', () => { if (paused || state !== 'play') return; if(chapel?.near)chapel.act();else if (cellar?.shrine.near) cellar.shrine.act(); else if (cellar?.keypad?.near) cellar.keypad.act(); else if (cellar?.portalNear) cellar.enterPortal(); else if (wh && wh.nearGate) wh.openGate(); else if (wh && wh.near) wh.take(); else if (tower && tower.near) tower.open(); else if (morgue && morgue.near) morgue.open(); else if (combat && combat.canLower) combat.lower(); });
+addEventListener('keydown',e=>{if(e.code==='KeyE'&&!e.repeat&&!paused&&state==='play'&&chapel?.near)chapel.act();});
 $('fire').addEventListener('pointerdown', (e) => { e.preventDefault(); if (!paused && state === 'play') combat?.fire(); });
 addEventListener('keydown', (e) => { if (e.code === 'Space' && !paused && state === 'play') combat?.fire(); if (e.code === 'KeyE' && !e.repeat && !paused && state === 'play' && cellar?.shrine.near) cellar.shrine.act(); if (e.code === 'KeyE' && !e.repeat && !paused && state === 'play' && cellar?.keypad?.near) cellar.keypad.act(); if (e.code === 'KeyE' && !e.repeat && !paused && state === 'play' && cellar?.portalNear) cellar.enterPortal(); });
 
 function tick(dt, hallDt = dt) {
-  const chapel=ward?.chapel;
   if(chapel?.occupied){
-    chapel.update(dt,time);time+=dt;player.update(dt,time);audio.setListener(camera);lights.update(dt,time,player.pos.z,player.pos.x);if(chapel.finale)instab.hide();else instab.update(dt);return;
+    streamStep(dt);chapel.update(dt,time);time+=dt;player.update(dt,time);audio.setListener(camera);lights.update(dt,time,player.pos.z,player.pos.x);if(chapel.finale)instab.hide();else instab.update(dt);return;
   }
+  streamStep(dt);
   doorEvent?.update(hallDt);
   scare?.update(dt);
   hall?.update(hallDt, camera);
@@ -468,15 +413,17 @@ function frame(now) {
   if (paused || state === 'loading') { if (state === 'loading') { updateVisibleWorldMatrices(scene); renderer.render(scene, camera); } return; }
   if (story?.preparing?.()) return;   // sotto il nero, GPU dedicata alla preparazione; niente eventi o misure FPS falsate
   // caduta nello spazio (dopo il portale): scena a parte, si guarda intorno ma non ci si muove
-  if (space?.active) { time += dt; player.update(dt, time); space.update(dt); narrativeStep(dt); audio.setListener(camera); space.render(); space.perf(elapsed); return; }
+  if (space?.active) {
+    if(!tower){assets.keep(['space','cellar','tower','combat','chapel']);void assets.prefetch('tower',async()=>{const roots=await tower.prepare();if(roots?.length)await prepareScene({roots});await prepareEnding();});}
+    time += dt; player.update(dt, time); space.update(dt); narrativeStep(dt); audio.setListener(camera); space.render(); space.perf(elapsed); return; }
   // La regia della sala usa il tempo reale; movimento e collisioni mantengono il passo limitato.
   if (!(window.__g && window.__g.hold)) tick(dt, elapsed);
   updateVisibleWorldMatrices(scene);
-  if(!ward?.chapel?.occupied)glassEvent.preRender();
+  if(!chapel?.occupied)glassEvent.preRender();
   rgbShift.update(dt); rgbShift.render(scene, camera);
 
   // Le attese di caricamento/dissolvenza non misurano la fluidita' della partita.
-  if (story?.busy() || ended || (ward?.chapel?.occupied&&ward.chapel.state!=='inside'&&ward.chapel.state!=='ascending')) { adaptiveResolution.reset(); return; }
+  if (story?.busy() || ended || (chapel?.occupied&&chapel.state!=='inside'&&chapel.state!=='ascending')) { adaptiveResolution.reset(); return; }
   const adjustment = adaptiveResolution.sample(elapsed);
   // setPixelRatio ridimensiona gia' il buffer: non riallocarlo una seconda volta.
   if (adjustment?.ratio) { pr = adjustment.ratio; renderer.setPixelRatio(pr); }
@@ -490,7 +437,9 @@ if (q.has('debug')) {
     sim(sec, dt = 0.05) { for (let t = 0; t < sec; t += dt) tick(dt); },
     tp(z, yaw = 0) { player.pos.set(0.1, 1.62, z); player.yaw = yaw; player.pitch = 0; } };
   window.__g.gaze=gaze;
-  Object.defineProperty(window.__g,'chapel',{get:()=>ward?.chapel});
+  Object.defineProperty(window.__g,'chapel',{get:()=>chapel});
+  window.__g.assets=assets;
+  window.__g.prepareRoom=async id=>{if(id==='chapel'){await prepareEnding();return chapel;}return assets.load(id);};
 }
 
 // Diagnostics are lazy: OFF installs only this menu listener, no monitor,
@@ -518,7 +467,7 @@ if (q.has('debug')) {
         read(out) {
           out.started=started;out.entering=entering;out.paused=paused;out.ended=ended;out.quality=QUAL;out.trimmed=!!globalThis.__lowQ&&QUAL!=='low';
           out.story=story;out.player=player;out.glassEvent=glassEvent;out.drainPresence=drainPresence;out.hall=hall;out.sideFold=sideFold;
-          out.cellar=cellar;out.ward=ward;out.morgue=morgue;out.wh=wh;out.tower=tower;out.space=space;out.combat=combat;out.scare=scare;out.dawn=dawn;
+          out.chapel=chapel;out.cellar=cellar;out.ward=ward;out.morgue=morgue;out.wh=wh;out.tower=tower;out.space=space;out.combat=combat;out.scare=scare;out.dawn=dawn;
         }
       });
       display();
