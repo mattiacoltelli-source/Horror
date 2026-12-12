@@ -1,4 +1,6 @@
 import { createBakedLighting } from '../world/baked-lighting.js';
+import { createHybridEscape } from './hybrid-escape.js';
+import { escapeWallOpenings } from '../world/hybrid-escape-art.js';
 // STANZA 3 — IL MAGAZZINO BRUCIATO: lunga sala di scaffali e pilastri. In fondo, su un carrello, una pistola e un caricatore.
 // Prenderla cambia l'atmosfera: la luce se ne va, passi pesanti si avvicinano da dietro, poi si apre la porta d'uscita.
 import * as THREE from 'three';
@@ -24,18 +26,21 @@ import { sealLampDiffuser } from '../world/lamp-diffuser.js';
 
 export const WH = { z0: -400, w: 12, l: 36, h: 6.5 };
 
-export function createWarehouse({ scene, mats, player, camera, audio, lights, renderer, instab, say, hall, combat, story, flags = {}, actBtn, gaze }) {
+export function createWarehouse({ scene, mats, player, camera, controls, audio, lights, renderer, instab, say, hall, combat, story, flags = {}, actBtn, gaze }) {
   const W = { group: new THREE.Group(), taken: false, state: 'idle', t: 0, near: false };
   const aftermath = createAftermathPause();
   Object.defineProperty(W, 'afterBridgeQuiet', { get: () => aftermath.active });
   W.group.visible = false; scene.add(W.group);
-  const room = buildRoom(mats, { z0: WH.z0, w: WH.w, l: WH.l, h: WH.h, wall: 'brick', floor: 'floorB', ceil: 'stone', pillarEvery: 6, dark: 0.8, seed: 41, exit: { w: 2, h: 2.6 } });
+  const cinematic=!!controls&&new URLSearchParams(location.search).get('fuga')!=='0'&&new URLSearchParams(location.search).get('ponte')!=='0',openings=cinematic?escapeWallOpenings(WH.z0,!!globalThis.__lowQ):[];
+  const room = buildRoom(mats, { z0: WH.z0, w: WH.w, l: WH.l, h: WH.h, wall: 'brick', floor: 'floorB', ceil: 'stone', pillarEvery: 6, dark: 0.8, seed: 41, exit: { w: 2, h: 2.6 },sideDoors:openings });
   W.group.add(room.group);
-  const bridge=W.bridge=new URLSearchParams(location.search).get('ponte')==='0'?null:createWarehouseBridge({group:W.group,room,mats,player,audio,renderer,scene,camera,gaze,z0:WH.z0,width:WH.w,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,narrationBusy:()=>performance.now()<(say?.noteUntil||0)});
+  const bridge=W.bridge=new URLSearchParams(location.search).get('ponte')==='0'?null:createWarehouseBridge({group:W.group,room,mats,player,audio,renderer,scene,camera,gaze,z0:WH.z0,width:WH.w,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,narrationBusy:()=>performance.now()<(say?.noteUntil||0),escape:cinematic});
+  const escape=W.escape=cinematic?createHybridEscape({group:W.group,mats,bridge,player,controls,camera,audio,z0:WH.z0,wallPanels:openings.map(o=>room.sidePanels[o.panel]),reduced:matchMedia('(prefers-reduced-motion: reduce)').matches}):null;
+  if(escape)bridge.onTrigger=()=>escape.start();
   const prepareHidden=createScenePreparation(renderer,scene,camera);
   W.prepare=async()=>{
     await W.baked.ready;
-    await bridge?.prepare();W.baked.install(room.group);
+    await bridge?.prepare();W.baked.install(room.group);if(escape){W.baked.install(escape.art.wallRoot);await escape.prepare(prepareHidden);}
     await sorella.load();
     const combatRoots=await combat?.prepare?.()||[];
     W.preparationRoots=[sorella.model,...sorella.sp,...combatRoots];
@@ -117,13 +122,14 @@ export function createWarehouse({ scene, mats, player, camera, audio, lights, re
     W.gone = false; W.prev = false; if (W.bx) { W.bounds[0] = W.bx[0]; W.bounds[1] = W.bx[1]; } W.bounds[2] = WH.z0 - WH.l + 1.5; if (W.cap) W.cap.visible = true; W.group.position.z = 0; tv.reset(); sorella.reset(); sorella.load(); W.group.visible = true; W.taken = false; W.state = 'walk'; W.t = 0; W.beat = false; gateT = 0; if (leaf) leaf.rotation.y = 0;
     player.box = W.box; player.pos.set(0.3, 1.62, WH.z0 - 1.6); player.yaw = 0; player.pitch = 0; player.frozen = false;
     const red = flags.door === 'red'; lights.setLamps(lampPos, red ? 1.7 : 2.2, red ? 0xff5a44 : 0xffc57a); lights.grade(red ? { fog: 0x0c0302, hemi: [0x6a2418, 0x140604, 0.42] } : { fog: 0x0a0802, hemi: [0x6a5426, 0x120c04, 0.42] }); reds.forEach((r) => (r.root.visible = red)); W.nearGate = false; W.hinted = false; flags.noGun = false; flags.weapon = null; W.red = red; entry.visible = !red; gateIn.visible = red; W.br = 6 + Math.random() * 4; W.brN = 0; lights.lamp(3, 'off'); W.sec = 0; scene.fog.density = 0.032; audio.duck(1, 1.5); instab.set(0.08, 6);
-    bridge?.reset();
+    escape?.reset();bridge?.reset();
   };
-  W.leave = () => { aftermath.reset(); bridge?.leave(); W.group.visible = false; };
+  W.leave = () => { aftermath.reset();escape?.cancel();bridge?.leave();W.group.visible=false; };
 
   const dv = new THREE.Vector3(), fw = new THREE.Vector3(), tmp = new THREE.Vector3(); let steps = 0, stepT = 0, doorT = 0; const STEPS = flags.turned ? 5.6 : 7.4;   // chi si e' girato ha meno tempo prima che arrivi
   W.update = (dt) => {
     bridge?.update(dt,W.group.visible&&!W.gone&&W.state==='walk'&&!combat?.active);
+    escape?.update(W.group.visible&&!W.gone&&W.state==='walk'&&!combat?.active);
     aftermath.update(dt, bridge, W.group.visible&&!W.gone&&W.state==='walk'&&!combat?.active);
     if (!W.group.visible || W.gone) return; const P = player.pos; W.t += dt;
     const calm = aftermath.active, readyForCues = !calm&&(!bridge||bridge.done);

@@ -7,10 +7,13 @@ const hash=(x,y,z,seed)=>{const n=Math.sin(x*127.1+y*311.7+z*74.7+seed)*43758.54
 export function createWornArch({stone,side,wallX,centerZ,radius,spring,seed,reference=false}) {
   const group=new THREE.Group();group.name='arco-pietra-consumata';
   const skin=reference?artifactTexture('gothic-arch'):null,bump=reference?artifactTexture('arch-bump',false):null;
-  const parts=[],matrix=new THREE.Matrix4().set(0,0,side,side*(wallX-.09),0,1,0,0,-side,0,0,centerZ,0,0,0,1);
+  const parts=[],innerParts=[],matrix=new THREE.Matrix4().set(0,0,side,side*(wallX-.09),0,1,0,0,-side,0,0,centerZ,0,0,0,1);
   const add=(shape,depth,shade,offset=0,bevel=.012,region='arch')=>{
     const geometry=new THREE.ExtrudeGeometry(shape,{depth,steps:1,bevelEnabled:bevel>0,bevelSegments:1,bevelSize:bevel,bevelThickness:bevel,curveSegments:2});
-    const p=geometry.attributes.position;
+    const p=geometry.attributes.position,front=[],along=[];
+    for(let i=0;i<p.count;i++)along.push(region==='arch'?Math.atan2(Math.max(0,p.getY(i)-spring),p.getX(i)):p.getY(i));
+    const lo=Math.min(...along),hi=Math.max(...along),patch=Math.floor(hash(lo,hi,depth,seed)*4);
+    for(let i=0;i<p.count;i++)front.push(Math.abs(geometry.attributes.normal.getZ(i))>.7);
     // Equal positions share the same erosion, including duplicate face vertices.
     for(let i=0;i<p.count;i++){
       const x=Math.round(p.getX(i)*1e6)/1e6,y=Math.round(p.getY(i)*1e6)/1e6,z=Math.round(p.getZ(i)*1e6)/1e6;
@@ -20,7 +23,8 @@ export function createWornArch({stone,side,wallX,centerZ,radius,spring,seed,refe
         if(region==='jamb'){const f=Math.max(0,Math.min(1,(Math.abs(x)-radius)/.36));u=x<0?.26-.18*f:.74+.18*f;v=.065+.43*Math.max(0,y)/spring;}
         else if(region==='capital'){const f=Math.max(0,Math.min(1,(Math.abs(x)-radius)/.43));u=x<0?.28-.23*f:.72+.23*f;v=.495+.075*Math.max(0,Math.min(1,(y-(spring-.11))/.25));}
         else{const a=Math.atan2(Math.max(0,y-spring),x),r=Math.hypot(x,y-spring),f=Math.max(0,Math.min(1,(r-radius)/.38));u=.5+Math.cos(a)*(.235+.195*f);v=.55+Math.sin(a)*(.225+.145*f);}
-        geometry.attributes.uv.setXY(i,u,v);
+        if(front[i])geometry.attributes.uv.setXY(i,u,v);
+        else{const a=Math.max(0,Math.min(1,(along[i]-lo)/Math.max(.001,hi-lo))),d=Math.max(0,Math.min(1,z/depth));geometry.attributes.uv.setXY(i,.10+.095*d,.13+patch*.065+.045*a);}
       }
       p.setXYZ(i,x+wear*Math.sin(y*31+z*17+seed),y+wear*Math.sin(x*23+z*29+seed),z+offset+wear*Math.sin(x*19+y*37+seed));
     }
@@ -32,7 +36,15 @@ export function createWornArch({stone,side,wallX,centerZ,radius,spring,seed,refe
       const damp=.58+.42*Math.min(1,Math.max(0,y)/1.15),grain=.86+.14*hash(x,y,z,seed),v=shade*damp*grain;
       color.push(v*.96,v*.98,v);
     }
-    geometry.setAttribute('color',new THREE.Float32BufferAttribute(color,3));parts.push(geometry);
+    geometry.setAttribute('color',new THREE.Float32BufferAttribute(color,3));
+    if(!reference){parts.push(geometry);return;}
+    // The supplied picture describes the facade. Recessed stone uses
+    // a complete stone patch across each course; facade projection stretched one pixel.
+    for(const face of[true,false]){
+      const out=new THREE.BufferGeometry();
+      for(const key of['position','normal','uv','color']){const a=geometry.attributes[key],values=[];for(let i=0;i<p.count;i+=3){if(front[i]!==face)continue;for(let j=i;j<i+3;j++)for(let k=0;k<a.itemSize;k++)values.push(a.array[j*a.itemSize+k]);}out.setAttribute(key,new THREE.Float32BufferAttribute(values,a.itemSize));}
+      if(out.attributes.position.count)(face?parts:innerParts).push(out);else out.dispose();
+    }geometry.dispose();
   };
   const polygon=points=>{const s=new THREE.Shape();points.forEach(([x,y],i)=>i?s.lineTo(x,y):s.moveTo(x,y));s.closePath();return s;};
   const rectangle=(x0,y0,x1,y1)=>polygon([[x0,y0],[x1,y0],[x1,y1],[x0,y1]]);
@@ -69,5 +81,10 @@ export function createWornArch({stone,side,wallX,centerZ,radius,spring,seed,refe
   if(reference){material.map=skin.texture;material.normalMap=null;material.roughnessMap=null;material.aoMap=null;material.bumpMap=bump.texture;material.bumpScale=.004;material.alphaTest=.35;material.color.setRGB(.86,.82,.75);}
   group.ready=reference?Promise.all([skin.ready,bump.ready]).then(([ok,normal])=>{if(!ok){material.map=stone.map;material.alphaTest=0;material.color.setRGB(.48,.45,.41);}if(!normal)material.bumpMap=null;material.needsUpdate=true;}):Promise.resolve();
   const mesh=new THREE.Mesh(geometry,material);mesh.name='conci-arco-consumati';group.userData.arch={openingWidth:radius*2,openingHeight:spring+radius,depth:.535,suppliedCarvings:reference};group.add(mesh);
+  if(reference&&innerParts.length){
+    const innerGeometry=mergeGeometries(innerParts);innerParts.forEach(g=>g.dispose());innerGeometry.computeBoundingSphere();
+    const innerMaterial=material.clone();innerMaterial.vertexColors=true;innerMaterial.alphaTest=0;innerMaterial.color.setRGB(.66,.65,.60);innerMaterial.roughness=1;innerMaterial.bumpScale=.003;
+    const inner=new THREE.Mesh(innerGeometry,innerMaterial);inner.name='intradosso-conci-pietra-raccordati';group.add(inner);
+  }
   return group;
 }

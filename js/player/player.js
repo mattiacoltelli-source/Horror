@@ -14,7 +14,8 @@ export function createPlayer(camera, controls, audio) {
   const f = new THREE.Vector3(), r = new THREE.Vector3(), tmp = new THREE.Vector3();
   const euler = new THREE.Euler(0, 0, 0, 'YXZ');
 
-  p.update = (dt, t) => {
+  p.update = (dt, t, elapsed=dt) => {
+    if(p.motionOwner){p.motionOwner.updatePlayer(Math.min(.1,Math.max(0,elapsed)),t);return;}
     const look = controls.consumeLook();
     if (!p.frozen) {
       p.yaw -= look.x * SENS * p.lookMul;

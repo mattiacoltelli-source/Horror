@@ -18,9 +18,10 @@ export function decorateRoom(id, group, { mats, rats, room } = {}) {
   const rat=opt=>rats.add(group,opt);
   // Resolve only the glyphs required by this room, preserving their old sizing.
   const HGT={t1:1.2,t3:1.3,c2:1.8,w4:1.5,o:1.15,h:1.6,m:1.5};
+  const originals={t3:[2.361,3.3],c2:[1.36,2.4],w4:[2.552,5],o:[2.902,4.6],h:[1.774,2.65],m:[2.174,3.7]};
   const widths={};
-  const spec=k=>({text:WALL_TEXT[k],aspect:bloodText(WALL_TEXT[k]).aspect});
-  const width=k=>widths[k]??=(Math.min(({t3:1.35,c2:2.3,o:2.0})[k]??Infinity,HGT[k]*(P?1.35:1)*spec(k).aspect*(k==='t1'&&!P?1.15:1)));
+  const spec=k=>!P&&originals[k]?{img:'assets/tex/wr_std_'+k+'.png',aspect:originals[k][0]}:{text:WALL_TEXT[k],aspect:bloodText(WALL_TEXT[k]).aspect};
+  const width=k=>widths[k]??=(!P&&originals[k]?originals[k][1]:HGT[k]*(P?1.35:1)*spec(k).aspect*(k==='t1'&&!P?1.15:1));
   const fit=(a,b,k,thick,maxW)=>({z:(a+b)/2,w:Math.min(maxW??width(k),Math.abs(a-b)-thick-.5)});
   const sg='assets/tex/wr_sigil.png';
   if(id==='tunnel'){

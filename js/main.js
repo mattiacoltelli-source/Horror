@@ -257,7 +257,7 @@ assets.register('cellar',()=>{
 });
 assets.register('ward',()=>{ward = createWard({ scene, mats, player, camera, audio, lights, instab, say, renderer, gaze, planetSky:sideFold.landscape,soleLight:warm, prepare: prepareScene, getCellar: () => cellar, getMorgue: () => assets.get('morgue'), get story() { return story; },getChapel:()=>chapel,actBtn:$('act'),fade:$('fade'),subtitle:hint,stopVoices:stopWhispers }); return ward;});
 assets.register('morgue',()=>{morgue = createMorgue({ scene, mats, player, camera, audio, lights, instab, say, hall, story, flags, gaze, actBtn: $('act') }); return detail('morgue',morgue);});
-assets.register('warehouse',()=>{assets.get('combat');wh = createWarehouse({ scene, mats, player, camera, audio, lights, renderer, instab, say, hall, combat, story, flags, gaze, actBtn: $('act') }); return detail('warehouse',wh);});
+assets.register('warehouse',()=>{assets.get('combat');wh = createWarehouse({ scene, mats, player, camera, controls, audio, lights, renderer, instab, say, hall, combat, story, flags, gaze, actBtn: $('act') }); return detail('warehouse',wh);});
 assets.register('tower',()=>{assets.get('combat');tower = createTower({ scene, mats, player, camera, audio, lights, instab, say, flags, scare, finish: (m, f, l) => (dawn ? dawn.start(m) : finish(m, f, l)), warm, actBtn: $('act'), combat }); return detail('tower',tower);});
 assets.register('chapel',()=>{
   chapel=createImpossibleChapel({scene,mats,player,camera,audio,lights,story,prepare:prepareScene,actBtn:$('act'),fade:$('fade'),subtitle:hint,stopVoices:stopWhispers,getCellar:()=>cellar,planetSky:sideFold.landscape,soleLight:warm,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
@@ -395,7 +395,7 @@ function tick(dt, hallDt = dt) {
   wh?.update(dt); morgue?.update(dt); ward?.update(dt); ambient?.update(dt); notes?.update(dt); rats.update(dt);
   combat?.update(dt, time);
   time += dt;
-  player.update(dt, time);
+  player.update(dt, time, hallDt);
   cellar?.drawWindow?.();
   sideFold.update(dt); sideFold.applyCamera();
   breath?.update(dt, player.pos.z);

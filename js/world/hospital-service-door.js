@@ -1,4 +1,4 @@
-// Only the two static service doors in the ward. Narrative doors elsewhere keep
+// Static service door template for the ward. Narrative doors elsewhere keep
 // their own models, sounds and openings. One-metre leaf, two metres high: the
 // supplied image's 1:2 ratio fits without stretching or a second window/handle.
 import * as THREE from 'three';
