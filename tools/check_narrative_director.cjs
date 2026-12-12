@@ -66,7 +66,7 @@ accepted = true; director.update(.05); for (let i = 0; i < 100; i++) director.up
 assert.equal(attempts.length, 3, 'an accepted event cannot repeat every frame');
 state.sideFold.state = 'flicker'; const before = attempts.length; director.update(1); assert.equal(attempts.length, before);
 current = 'ward'; state.ward.bend = { state: 'run', t: 5.1 }; director.update(.05);
-current = 'warehouse'; state.wh.bridge = { state: 'open', group: { userData: { presence: { age: 5 } } } }; director.update(.05);
+current = 'warehouse'; state.wh.bridge = { state: 'open', group: { userData: { age: 5 } } }; director.update(.05);
 state.wh.bridge.state = 'idle'; state.wh.sorella = { state: 'show', t: 1 }; director.update(.05);
 current = 'tower'; director.update(3);
 assert.deepEqual(attempts.slice(-4).map(c => c[0]), ['fracture', 'bridge', 'sister', 'agnese']);
@@ -78,7 +78,7 @@ state.glassEvent.state='done';accepted=false;director.update(.05);assert.equal(a
 state.drainPresence.state='dissolving';director.update(.05);assert.equal(attempts.length,smokeStart+1,'a rejected smoke cue is not queued into dissolution');
 state.drainPresence.state='formed';accepted=true;director.update(.05);assert.equal(attempts.at(-1)[0],'smoke');
 const heardSmoke=attempts.length;for(let i=0;i<50;i++)director.update(.05);assert.equal(attempts.length,heardSmoke,'smoke motif plays once');
-current='warehouse';state.wh.afterBridgeQuiet=true;state.wh.bridge.state='open';state.wh.bridge.group={userData:{presence:{age:8}}};const quietAttempts=attempts.length,quietStops=stops;director.update(.1);assert.equal(attempts.length,quietAttempts);assert.ok(stops>quietStops,'aftermath stops the motif too');state.wh.afterBridgeQuiet=false;
+current='warehouse';state.wh.afterBridgeQuiet=true;state.wh.bridge.state='open';state.wh.bridge.group={userData:{age:8}};const quietAttempts=attempts.length,quietStops=stops;director.update(.1);assert.equal(attempts.length,quietAttempts);assert.ok(stops>quietStops,'aftermath stops the motif too');state.wh.afterBridgeQuiet=false;
 const snapshot = JSON.stringify(state); director.update(.05); assert.equal(JSON.stringify(state), snapshot, 'director cannot mutate the visual state machine');
 state.dawn.active = true; state.dawn.t = 0; director.update(.05); director.update(.05);
 assert.equal(resets, 1, 'epilogue clears previous text once'); assert.ok(stops > 0);

@@ -1,5 +1,9 @@
 # Cielo condiviso e indizi narrativi
 
+La nube in primo piano descritta nella verifica iniziale è stata successivamente
+rimossa. Il cielo condiviso resta attivo; il ponte attuale usa 618 triangoli e
+quattro draw call, senza costruire o aggiornare la vecchia presenza nebulosa.
+
 Il vuoto sotto il ponte usa il panorama del pianeta raggiungibile dal tunnel e
 della Cappella Impossibile. Registro e scritte collegano meglio gli incendi,
 la sorella e il ruolo ambiguo di Agnese, senza aggiungere finali o oggetti obbligatori.

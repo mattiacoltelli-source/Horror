@@ -2,7 +2,6 @@
 // UVs, normals and colours are interpolated once; only Y changes during motion.
 import * as THREE from 'three';
 import { Builder } from './tunnel.js';
-import { createAbyssPresence } from './abyss-presence.js';
 import { addAbyssRim,addAbyssCracks,createAbyssStars,createAbyssFragments } from './abyss-details.js';
 import { sharedSpaceSky,spaceSkyMaterial } from './shared-space-sky.js';
 
@@ -65,23 +64,21 @@ export function createAbyssBridgeGeometry({mats,width,start,end,halfWidth,depth,
   const panoramaReady=panorama.ready.then(loaded=>{skyReady=loaded;sky.visible=loaded&&openness>0;return loaded;});
   const stars=createAbyssStars({lowQuality:!!globalThis.__lowQ});universe.add(stars);
   const fragments=createAbyssFragments(mats.floorB.map,{lowQuality:!!globalThis.__lowQ});universe.add(fragments);
-  const presence=createAbyssPresence({z:0,reduced});universe.add(presence.mesh);
-  group.userData.ready=Promise.all([presence.ready,panoramaReady]);group.userData.presence=presence;group.userData.universe=universe;
+  group.userData.ready=panoramaReady;group.userData.universe=universe;group.userData.age=0;
   group.userData.detailStats={rimTriangles,crackTriangles,fragments:fragments.count};
-  let time=0;
   group.userData.setDepth=d=>{
     const u=Math.min(1,Math.max(0,d/5.2));stars.material.opacity=.85*u*u*(3-2*u);
     openness=u*u*(3-2*u);sky.visible=skyReady&&openness>0;skyMaterial.uniforms.uBrightness.value=.85*openness;
     fragments.visible=u>0;
-    presence.setOpenness(u*u*(3-2*u));
-    if(u===0){time=0;universe.rotation.y=0;stars.material.color.setScalar(1);}
+    if(u===0){group.userData.age=0;universe.rotation.y=0;stars.material.color.setScalar(1);}
   };
   // Only one transform and one colour uniform change. Vertex buffers stay
   // static, with the pivot centred under the bridge rather than at world zero.
   group.userData.update=dt=>{
-    presence.update(dt);
-    if(reduced||stars.material.opacity===0)return;
-    time+=dt;universe.rotation.y=time*.012%(Math.PI*2);
+    if(stars.material.opacity===0)return;
+    const time=group.userData.age+=Math.max(0,dt);
+    if(reduced)return;
+    universe.rotation.y=time*.012%(Math.PI*2);
     stars.material.color.setScalar(.88+.10*Math.sin(time*.72)+.02*Math.sin(time*1.17+.5));
   };
   return group;
