@@ -273,7 +273,7 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   const statue=createChapelStatue({parent:group,low:lowQuality});
   const sun=createBlackSun({parent:group,quality,reduced});
   const inverseSky=new THREE.Quaternion().multiplyQuaternions(skyGroup.quaternion,sky.quaternion).invert();
-  const lensing=sun.lensing=installLocalLensing({material:skyMat,position:sun.group.position,radius:sun.core.geometry.parameters.radius,inverseSky,low:lowQuality});sun.trim=()=>lensing.trim();
+  const lensing=sun.lensing=installLocalLensing({material:skyMat,position:sun.group.position,radius:sun.reflection.radius,inverseSky,low:lowQuality});sun.trim=()=>lensing.trim();
   const reliefs=[
     createSculptedRelief({parent:group,name:'sealed-hands',x:-9.3,y:3.7,z:-854.24,height:4.7,frameMaterial:materials.stone,integrated:true,low:lowQuality}),
     createSculptedRelief({parent:group,name:'sculpted-wailing',x:-21.94,y:2,z:-813.7,height:3.2,rotation:Math.PI/2,frameMaterial:materials.stone,integrated:true,low:lowQuality}),

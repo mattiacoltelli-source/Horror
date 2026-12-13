@@ -2,13 +2,18 @@
 
 Dopo **ASCENDI**, in tutte le versioni, il Sole Nero assorbe la cappella intera. Il giocatore resta fermo su un'unica lastra al centro del sigillo fino a quando tutto il resto, compresa la statua, è scomparso. Parte per ultimo. La visione cosmica e il finale determinato dalle scelte precedenti rimangono invariati.
 
-## Sequenza di 32 secondi
+## Sequenza di 35 secondi
 
-- 0–5 s: il sigillo risponde, compaiono fratture sottili e polvere, le parti alte delle dieci colonne si staccano e accelerano verso il nucleo.
-- 5–19 s: l'intero pavimento si divide lungo confini irregolari. Vengono risucchiati anche fusti, basamenti, pareti, vetrate, cornici, arredi e altare. Le traiettorie aggirano la visuale centrale e convergono realmente dentro il nucleo. Le lastre portano con sé cera, fiamme e porzioni del sigillo.
-- 19,3–24,3 s: la statua intera si solleva nel vuoto, resta riconoscibile e viene assorbita dopo l'architettura.
-- 24,8–27 s: sopravvive solo la lastra sotto il giocatore, con la sua porzione originale del sigillo. Guardando intorno rimangono soltanto universo e Sole Nero; la regia mostra anche il bordo della lastra e il vuoto oltre di esso.
-- 27–32 s: la lastra viene risucchiata e il giocatore la segue per ultimo. La telecamera si avvicina al lato esterno dell'orizzonte nero durante la dissolvenza, evitando che la sfera scompaia passando all'interno di una superficie con facce rivolte all'esterno.
+- 0–3 s: il sigillo risponde, compaiono fratture sottili e polvere.
+- 2,6–19,6 s: le dieci colonne entrano nel risucchio in ordine di distanza dal giocatore al momento dell'attivazione, dalla più vicina alla più lontana. Ogni nuova colonna parte 0,9 secondi dopo la precedente, con cedimenti successivi del fusto e infine del basamento. Crepe e impulsi sonori seguono lo stesso ordine.
+- 8–22 s: il pavimento si divide lungo confini irregolari, con la lastra centrale protetta. Vengono risucchiati anche pareti, vetrate, cornici, arredi e altare. Le traiettorie aggirano la visuale centrale e convergono realmente dentro il nucleo. Le lastre portano con sé cera, fiamme e porzioni del sigillo.
+- 22,3–27,3 s: la statua intera si solleva nel vuoto, resta riconoscibile e viene assorbita dopo l'architettura.
+- 27,8–30 s: sopravvive solo la lastra sotto il giocatore, con la sua porzione originale del sigillo. Guardando intorno rimangono soltanto universo e Sole Nero; la regia mostra anche il bordo della lastra e il vuoto oltre di esso.
+- 30–35 s: la lastra viene risucchiata e il giocatore la segue per ultimo. La telecamera si avvicina al lato esterno dell'orizzonte nero durante la dissolvenza, evitando che la sfera scompaia passando all'interno di una superficie con facce rivolte all'esterno.
+
+Durante il risucchio si può trascinare su entrambe le metà dello schermo per guardare liberamente, anche verso l'alto, verso il basso e dietro di sé. La corsa o il movimento laterale restano disabilitati: il percorso è automatico. Senza input resta la regia guidata; al primo trascinamento la direzione scelta rimane sotto il controllo del giocatore, senza ricentramenti successivi. Su tastiera le frecce ruotano lo sguardo. Pausa, attraversamento e annullamento rilasciano o sospendono correttamente il controllo; al ripristino torna la modalità precedente.
+
+Il nucleo cresce da 7,16 a 14,32 metri di diametro in funzione della quantità assorbita, ponderata per la scala dei frammenti. La crescita avviene gradualmente nell'ultima fase di cattura di ogni elemento: non è un semplice timer e non aggiunge una simulazione fisica. Sfera, alone e disco condividono la scala; riflesso analitico, distorsione locale e limite di avvicinamento della telecamera usano lo stesso raggio aggiornato. Al reset torna la dimensione iniziale.
 
 Segue la visione cosmica precedente di 9,4 secondi, con visuale manuale libera, deriva lieve e chiamata unica del finale. Con movimento ridotto resta la dissolvenza statica di 2,4 secondi, senza disgregazione animata. Pausa e perdita di visibilità fermano l'orologio e l'audio.
 
@@ -34,17 +39,17 @@ L'animazione deriva dall'età della sequenza. Annullamento e nuovo ingresso ripr
 
 - `node --experimental-vm-modules tools/check_chapel_fracture.cjs`: partizione completa, area/UV/patina originali, dieci colonne, ordine architettura→statua→lastra→giocatore, vera geometria residua, ricostruzione e reset.
 - `node --experimental-vm-modules tools/check_chapel.cjs`: asset e fallback, aperture e supporti reali, collisioni iniziali, attivazione manuale, luce, pausa, annullamento nelle due fasi e finale invocato una sola volta.
-- `node tools/check_chapel_total_browser.cjs`: confronto con `f2a733b`, screenshot 360×804, più direzioni, statua in movimento, lastra isolata, ingresso nel nucleo, shader/buffer/download, touch, pausa e reset. Anche qualità bassa con profilo personalizzato.
+- `node tools/check_chapel_total_browser.cjs`: confronto con `468a1fc`, screenshot 360×804, più direzioni, statua in movimento, lastra isolata, ingresso nel nucleo, shader/buffer/download, touch su entrambe le metà, rotazione completa, sguardo verticale, crescita, pausa e reset. Anche qualità bassa con profilo personalizzato.
 - `node tools/check_chapel_ascent_browser.cjs`: percorso nativo completo e movimento ridotto.
 - `node tools/check_chapel_epilogue_browser.cjs`: pistola, ascia e senza arma fino al finale A/B.
 - `node tools/check_pwa_updates.cjs`: aggiornamento, installazione fallita, recupero, dati e URL personalizzati preservati, funzionamento offline.
 
-I dettagli numerici sono nel report `chapel-total-validation.json`; i report della disgregazione parziale precedente rimangono storici. Le catture e la prova di pubblicazione sono in `/workspace/artifacts/horror-chapel-total/`. Le misure browser usano Chromium desktop SwiftShader e non misurano FPS o VRAM su un Android fisico, termica o ascolto degli altoparlanti. I byte degli array di geometria sono dati misurati, non VRAM esatta. La distruzione è guidata e precalcolata nelle sue fratture, per controllare composizione e costo.
+I dettagli di questa revisione sono in `chapel-progressive-validation.json`; i report precedenti rimangono storici. Le catture e la prova di pubblicazione sono in `/workspace/artifacts/horror-chapel-progressive/`. Le misure browser usano Chromium desktop SwiftShader e non misurano FPS o VRAM su un Android fisico, termica o ascolto degli altoparlanti. I byte degli array di geometria sono dati misurati, non VRAM esatta. La distruzione è guidata e precalcolata nelle sue fratture, per controllare composizione e costo.
 
 ### Misure registrate
 
-Nella vista iniziale confrontabile, con viewport 360×804 e rapporto 0,8, le draw call passano da **27 a 24** e i triangoli da **61.198 a 77.591**. I programmi preparati passano da **39 a 44** e le texture da **40 a 41**: l'unica aggiunta è lo stato float da 8 KiB. Durante la sequenza non aumentano programmi o texture e non partono download di asset. Le geometrie mobili osservate non producono nuove allocazioni di buffer al primo utilizzo.
+Nella vista iniziale confrontabile, con viewport 360×804 e rapporto 0,8, restano **24 draw call, 77.591 triangoli, 44 programmi e 41 texture**. Non sono aggiunte immagini, luci, render target o passaggi di rendering. L'indice delle crepe è ora preallocato e riordinabile, per seguire l'ordine effettivo delle colonne senza rigenerare geometrie all'attivazione. I suoi byte misurati sono riportati nel JSON.
 
-Il controllo CPU della cappella completa conta **160 elementi** normalmente e **143** in bassa, comprese le parti strutturali e la statua. Gli array di attributi, indici e istanze passano da **4.696.282 a 9.369.370 byte** normalmente, e da **3.472.792 a 7.772.688 byte** in bassa. A parte va aggiunto lo stato da 8.192 byte. Non è VRAM esatta: i buffer di indici sono preallocati e vengono ridotti nel draw range quando i pezzi sono assorbiti. Nelle catture il momento della sola lastra richiede 6 draw call; dopo il ritiro delle crepe il costo scende ulteriormente. La visione finale resta a 5 draw call.
+Durante la sequenza non aumentano programmi o texture e non partono download di asset. Il controllo dei buffer osservati non registra nuove allocazioni al primo utilizzo. Questo non misura eventuali attese interne del driver GPU. Nella stessa inquadratura a circa 13 secondi si osservano 29 draw call e 80.163 triangoli, contro 32 e 82.275 precedenti: la temporizzazione dei frammenti è cambiata, quindi non sono scene geometricamente identiche. Il momento della lastra isolata richiede 6–7 draw call e la visione finale resta a 5.
 
-Le finestre software di 24 intervalli rAF sono brevi e variabili. I valori completi sono nel JSON di validazione; una riduzione delle draw call non dimostra da sola un miglioramento degli FPS, perché aumentano geometria e lavoro del vertex shader. Non viene dichiarata una misura su Android fisico. Il confronto degli hash di undici mesh conferma che il controllo anticipato dei limiti delle celle nella preparazione conserva esattamente i dati geometrici; le singole misure di costruzione, fatte con altri processi attivi, non dimostrano un'accelerazione della preparazione.
+Le finestre software di 24 intervalli rAF sono brevi e variabili. I valori completi sono nel JSON di validazione; una riduzione delle draw call non dimostra da sola un miglioramento degli FPS. Non viene dichiarata una misura su Android fisico.

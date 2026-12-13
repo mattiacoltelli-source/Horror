@@ -262,7 +262,7 @@ assets.register('morgue',()=>{morgue = createMorgue({ scene, mats, player, camer
 assets.register('warehouse',()=>{assets.get('combat');wh = createWarehouse({ scene, mats, player, camera, controls, audio, lights, renderer, instab, say, hall, combat, story, flags, gaze, actBtn: $('act') }); return detail('warehouse',wh);});
 assets.register('tower',()=>{assets.get('combat');tower = createTower({ scene, mats, player, camera, audio, lights, instab, say, flags, scare, finish: (m, f, l) => (dawn ? dawn.start(m) : finish(m, f, l)), warm, actBtn: $('act'), combat }); return detail('tower',tower);});
 assets.register('chapel',()=>{
-  chapel=createImpossibleChapel({scene,mats,player,camera,audio,lights,story,prepare:prepareScene,renderer,actBtn:$('act'),fade:$('fade'),subtitle:hint,stopVoices:stopWhispers,getCellar:()=>cellar,planetSky:sideFold.landscape,soleLight:warm,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
+  chapel=createImpossibleChapel({scene,mats,player,camera,controls,audio,lights,story,prepare:prepareScene,renderer,actBtn:$('act'),fade:$('fade'),subtitle:hint,stopVoices:stopWhispers,getCellar:()=>cellar,planetSky:sideFold.landscape,soleLight:warm,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
   chapel.assetRoots=[chapel.ascent.realm];return chapel;
 });
 async function prepareEnding(){await assets.load('chapel');await chapel.prepare();}

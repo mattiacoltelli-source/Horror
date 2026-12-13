@@ -4,7 +4,12 @@ import { prepareEscapeBuffers } from '../render/escape-preparation.js';
 
 // The entire architecture is present from construction and is consumed.
 // A single irregular cell below the ritual centre survives until the player.
-export const ASCENT_LAST_SLAB = { x:0, z:-839, at:27, absorbed:31.3 };
+export const ASCENT_TIMELINE={statueAt:22.3,statueDuration:5,soloAt:27.8,slabAt:30,slabAbsorbed:34.3,playerAt:30.15,nearAt:34.8,end:35};
+export const ASCENT_LAST_SLAB = { x:0, z:-839, at:ASCENT_TIMELINE.slabAt, absorbed:ASCENT_TIMELINE.slabAbsorbed };
+// Whole columns enter the sequence by ground distance from the ritual centre.
+// Each shaft then fails from its upper drums down to its base.
+export const ASCENT_COLUMN_ORDER=[-12.5,12.5].flatMap(x=>[-810,-823,-836,-849,-864].map(z=>({x,z,distance:Math.hypot(x,z-ASCENT_LAST_SLAB.z)}))).sort((a,b)=>a.distance-b.distance||a.x-b.x).map((p,rank)=>({...p,rank,at:2.6+rank*.9}));
+const columnStart=(x,z)=>ASCENT_COLUMN_ORDER.find(p=>p.x===x&&p.z===z).at;
 const MAX_PIECES=256, smooth=(a,b,t)=>THREE.MathUtils.smoothstep(t,a,b);
 const noise=n=>{const x=Math.sin(n*127.1+31.7)*43758.5453;return x-Math.floor(x);};
 const shapeOf=points=>{const s=new THREE.Shape();points.forEach(([x,z],i)=>i?s.lineTo(x,-z):s.moveTo(x,-z));s.closePath();return s;};
@@ -113,14 +118,17 @@ export function createChapelFracture({parent,low=false,reduced=false}){
   const kinds=['floor','stone','spire','metal','cloth','plinth'],batches=Object.fromEntries(kinds.map(k=>[k,[]])),pieces=[],meshByKind={},materials=[],events=[],floorPatches=[],columnRecords=[],owners=new Map(),bindings=[],transformedMeshes=new Set(),managedMeshes=[];
   const offsets=Array.from({length:MAX_PIECES},()=>new THREE.Vector4(0,0,0,1)),rotations=Array.from({length:MAX_PIECES},()=>new THREE.Vector4(0,0,0,1)),data=new Float32Array(MAX_PIECES*8);
   const transformTexture=new THREE.DataTexture(data,MAX_PIECES,2,THREE.RGBAFormat,THREE.FloatType);transformTexture.name='cappella-stato-frammenti';transformTexture.minFilter=transformTexture.magFilter=THREE.NearestFilter;transformTexture.generateMipmaps=false;
-  let lastSlab=null,statuePiece=null,cracks=null,grit=null,dust=null,age=0,active=false,candleBindings=[],candles=null,water=null,lightCasts=[],preparationExtras=[];
+  let lastSlab=null,statuePiece=null,cracks=null,grit=null,dust=null,age=0,active=false,absorption=0,candleBindings=[],candles=null,water=null,lightCasts=[],preparationExtras=[],columnSequence=ASCENT_COLUMN_ORDER;
   const crackPositions=[],crackIds=[],crackPivots=[],crackAges=[];
   const shader=(material,key)=>{const previous=material.onBeforeCompile,prior=material.customProgramCacheKey();material.riftTransformMap=transformTexture;
     material.onBeforeCompile=function(s,r){previous.call(this,s,r);s.uniforms.uRiftTransforms={value:transformTexture};s.vertexShader=`attribute float riftId;attribute vec3 riftPivot;uniform sampler2D uRiftTransforms;vec4 riftOffset(){return texture2D(uRiftTransforms,vec2((riftId+.5)/${MAX_PIECES}.,.25));}vec4 riftQuaternion(){return texture2D(uRiftTransforms,vec2((riftId+.5)/${MAX_PIECES}.,.75));}vec3 riftRotate(vec4 q,vec3 p){return p+2.*cross(q.xyz,cross(q.xyz,p)+q.w*p);}\n`+s.vertexShader;
       s.vertexShader=s.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n objectNormal=riftRotate(riftQuaternion(),objectNormal);').replace('#include <begin_vertex>','#include <begin_vertex>\n vec4 riftPose=riftOffset();transformed=riftRotate(riftQuaternion(),(transformed-riftPivot)*riftPose.w)+riftPivot+riftPose.xyz;');
     };material.customProgramCacheKey=()=>prior+'|chapel-total-rift-2-'+key;material.needsUpdate=true;return material;
   };
-  const record=(base,at,duration=8,metadata={})=>{const id=pieces.length+1;if(id>=MAX_PIECES)throw Error('Chapel absorption budget exceeded');const p={id,base:new THREE.Vector3(...base),at,duration,rotation:new THREE.Quaternion(),offset:new THREE.Vector3(),scale:1,consumed:false,...metadata};pieces.push(p);events.push({age:at,id});return p;};
+  const record=(base,at,duration=8,metadata={})=>{const id=pieces.length+1;if(id>=MAX_PIECES)throw Error('Chapel absorption budget exceeded');const p={id,base:new THREE.Vector3(...base),at,duration,rotation:new THREE.Quaternion(),offset:new THREE.Vector3(),scale:1,consumed:false,...metadata};
+    p.mass=p.polygon?Math.abs(THREE.ShapeUtils.area(p.polygon.map(v=>new THREE.Vector2(...v))))/80:p.kind==='statue'?14:p.column?p.kind==='base'?1:Math.max(.5,(Math.min(p.high,190)-p.low)/20):p.wall?(()=>{const s=p.bounds.getSize(new THREE.Vector3()),a=[s.x,s.y,s.z].sort((a,b)=>b-a);return a[0]*a[1]/100;})():3;
+    if(p.column)p.columnOffset=at-columnStart(...p.column);
+    pieces.push(p);events.push({age:at,id});return p;};
   const stamp=(g,p)=>{g.setAttribute('riftId',new THREE.Float32BufferAttribute(Array(g.attributes.position.count).fill(p.id),1));g.setAttribute('riftPivot',new THREE.Float32BufferAttribute(Array.from({length:g.attributes.position.count},()=>p.base.toArray()).flat(),3));return g;};
   const manage=mesh=>{const g=mesh.geometry,ids=g.attributes.riftId,ranges=[];for(let i=0;i<ids.count;){const id=ids.getX(i),start=i;while(i<ids.count&&ids.getX(i)===id)i++;ranges.push({piece:pieces[id-1],start,count:i-start});}const index=new Uint32Array(ids.count);for(let i=0;i<index.length;i++)index[i]=i;g.setIndex(new THREE.BufferAttribute(index,1).setUsage(THREE.DynamicDrawUsage));managedMeshes.push({mesh,ranges,count:-1,visible:mesh.visible});};
   const fragment=(kind,g,p)=>{batches[kind].push(stamp(g,p));return p;};
@@ -128,7 +136,7 @@ export function createChapelFracture({parent,low=false,reduced=false}){
   const floorOwner=(x,z)=>floorPatches.find(p=>inside([x,z],p.points))?.piece||floorPatches.reduce((a,b)=>Math.hypot(x-a.piece.base.x,z-a.piece.base.z)<Math.hypot(x-b.piece.base.x,z-b.piece.base.z)?a:b).piece;
   const buildFloor=tiles=>{
     for(const[cellIndex,cell]of ascentFloorCells(low).entries()){
-      const poly=cell.points,cx=cell.last?0:poly.reduce((s,p)=>s+p[0],0)/poly.length,cz=cell.last?-839:poly.reduce((s,p)=>s+p[1],0)/poly.length,d=Math.hypot(cx,cz+839),at=cell.last?27:5+5*(1-Math.min(1,d/48))+noise(cellIndex)*.4;
+      const poly=cell.points,cx=cell.last?0:poly.reduce((s,p)=>s+p[0],0)/poly.length,cz=cell.last?-839:poly.reduce((s,p)=>s+p[1],0)/poly.length,d=Math.hypot(cx,cz+839),at=cell.last?ASCENT_TIMELINE.slabAt:8+6*(1-Math.min(1,d/48))+noise(cellIndex)*.7;
       const p=record([cx,-.15,cz],at,cell.last?4.3:7.5,{kind:'floor',polygon:poly,last:cell.last,patch:cellIndex});fragment('floor',floorGeometry(shapeOf(poly),tiles),p);if(cell.last)lastSlab=p;
       floorPatches.push({x:cx,z:cz,points:poly,pieces:[p],piece:p,last:cell.last,at});
       for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];line([a[0],.002,a[1]],[b[0],.002,b[1]],Math.max(.7,at-2.6)+i*.009,p,.009);}
@@ -139,28 +147,28 @@ export function createChapelFracture({parent,low=false,reduced=false}){
   const column=(source,kind,x,z)=>{
     const levels=kind==='stone'?[1.45,16.3,29.8,48.5,74]:[74,108,148,480];
     for(let i=0;i<levels.length-1;i++){
-      const slice=shaftSlice(source,x,z,levels[i],levels[i+1]),y=(levels[i]+Math.min(190,levels[i+1]))*.5,stagger=((z+864)/54)*1.5+(x>0?.25:0),at=(kind==='spire'?2.5+i*.15:[9.6,7.8,6.1,4.2][i])+stagger;
-      const p=record([x,y,z],at,7.2,{kind,column:[x,z],low:levels[i],high:levels[i+1],exteriorCount:slice.exteriorCount});fragment(kind,slice.geometry,p);columnRecords.push(p);
+      const slice=shaftSlice(source,x,z,levels[i],levels[i+1]),y=(levels[i]+Math.min(190,levels[i+1]))*.5,at=columnStart(x,z)+(kind==='spire'?i*.25:[3.2,2.45,1.6,.85][i]);
+      const p=record([x,y,z],at,kind==='spire'?4.6:5.2,{kind,column:[x,z],low:levels[i],high:levels[i+1],exteriorCount:slice.exteriorCount});fragment(kind,slice.geometry,p);columnRecords.push(p);
       if(kind==='stone')for(let j=0;j<slice.loops[0].length;j++){const a=slice.loops[0][j].position,b=slice.loops[0][(j+1)%slice.loops[0].length].position;line([a[0]+(a[0]-x)*.004,a[1]-.014,a[2]+(a[2]-z)*.004],[b[0]+(b[0]-x)*.004,b[1]-.014,b[2]+(b[2]-z)*.004],at-1.6+j*.006,p,.012);}
     }source.dispose();return null;
   };
-  const columnBase=(g,kind,x,z)=>{const key='base:'+x+':'+z;let p=owners.get(key);if(!p){p=record([x,.72,z],9.5+(z+864)/54*1.1,7.4,{kind:'base',column:[x,z],low:0,high:1.45});owners.set(key,p);columnRecords.push(p);}fragment(kind,g,p);};
+  const columnBase=(g,kind,x,z)=>{const key='base:'+x+':'+z;let p=owners.get(key);if(!p){p=record([x,.72,z],columnStart(x,z)+3.9,5,{kind:'base',column:[x,z],low:0,high:1.45});owners.set(key,p);columnRecords.push(p);}fragment(kind,g,p);};
   const wallOwner=(x,y,z)=>{let nearest=null,d=Infinity;for(const p of pieces)if(p.wall){const b=p.bounds,q=Math.max(b.min.x-x,0,x-b.max.x)**2+Math.max(b.min.y-y,0,y-b.max.y)**2+Math.max(b.min.z-z,0,z-b.max.z)**2;if(q<d){d=q;nearest=p;}}return nearest;};
   const architecture=(g,kind,x,y,z,wall=null)=>{
     if(wall){let parts=[g];if(wall==='left'||wall==='right'){parts=splitSolid(g,2,[-848,-835.5,-823]);parts=parts.flatMap(q=>splitSolid(q,1,[10.5,31.5]));}else if(wall==='rear'){parts=splitSolid(g,0,[-15,15]);parts=parts.flatMap(q=>splitSolid(q,1,[10,36]));}
-      for(const q of parts){q.computeBoundingBox();const b=q.boundingBox.clone(),c=b.getCenter(new THREE.Vector3()),p=record(c.toArray(),9+noise(c.x+c.z)*1.5,7.5,{kind:'wall',wall,bounds:b});fragment(kind,q,p);}return;
+      for(const q of parts){q.computeBoundingBox();const b=q.boundingBox.clone(),c=b.getCenter(new THREE.Vector3()),p=record(c.toArray(),12+noise(c.x+c.z)*1.5,7.5,{kind:'wall',wall,bounds:b});fragment(kind,q,p);}return;
     }
     let p;if(y<.3&&z>-872&&z<-800)p=floorOwner(x,z);
     else if(Math.abs(x)>20||z<-871||z>-801)p=wallOwner(x,y,z);
-    else if(z<-852){const key=y>31?'altar-crown':x<-6?'altar-left':x>6?'altar-right':y>8.5?'altar-plinth':'altar-base';p=owners.get(key);if(!p){p=record([x,y,z],key==='altar-plinth'?14.5:12+noise(x+y)*1.0,key==='altar-plinth'?4.3:6.0,{kind:'altar',role:key});owners.set(key,p);}}
+    else if(z<-852){const key=y>31?'altar-crown':x<-6?'altar-left':x>6?'altar-right':y>8.5?'altar-plinth':'altar-base';p=owners.get(key);if(!p){p=record([x,y,z],key==='altar-plinth'?17.5:15+noise(x+y)*1.0,key==='altar-plinth'?4.3:6.0,{kind:'altar',role:key});owners.set(key,p);}}
     else if(y<2.3)p=columnRecords.find(p=>p.kind==='base'&&Math.hypot(x-p.base.x,z-p.base.z)<2.1);
     if(!p){const key='detail:'+Math.round(x/4)+':'+Math.round(z/6)+':'+Math.round(y/5);p=owners.get(key);if(!p){p=record([x,y,z],12+noise(x+z)*1.5,7.4,{kind:'detail'});owners.set(key,p);}}
     fragment(kind,g,p);
   };
   const bind=(sources)=>{
     for(const[k,parts]of Object.entries(batches))if(parts.length){const material=sources[k].clone();material.onBeforeCompile=sources[k].onBeforeCompile;material.customProgramCacheKey=sources[k].customProgramCacheKey;shader(material,k);materials.push(material);const mesh=new THREE.Mesh(join(parts),material);mesh.name='cappella-frammenti-'+k;mesh.frustumCulled=false;root.add(mesh);meshByKind[k]=mesh;manage(mesh);}
-    const order=Array.from({length:crackAges.length/6},(_,i)=>i).sort((a,b)=>crackAges[a*6]-crackAges[b*6]),a={position:[],riftId:[],riftPivot:[]},times=[];for(const j of order)for(let k=0;k<6;k++){const i=j*6+k;a.position.push(...crackPositions.slice(i*3,i*3+3));a.riftId.push(crackIds[i]);a.riftPivot.push(...crackPivots.slice(i*3,i*3+3));times.push(crackAges[i]);}
-    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(a.position,3));g.setAttribute('riftId',new THREE.Float32BufferAttribute(a.riftId,1));g.setAttribute('riftPivot',new THREE.Float32BufferAttribute(a.riftPivot,3));g.setDrawRange(0,0);cracks=new THREE.Mesh(g,shader(new THREE.MeshBasicMaterial({color:0x100f0e,side:THREE.DoubleSide}),'cracks'));cracks.name='cappella-fessure-sottili';cracks.frustumCulled=false;cracks.userData.times=times;root.add(cracks);
+    const order=Array.from({length:crackAges.length/6},(_,i)=>i).sort((a,b)=>crackAges[a*6]-crackAges[b*6]),a={position:[],riftId:[],riftPivot:[]},times=[],lead=[];for(const j of order)for(let k=0;k<6;k++){const i=j*6+k;a.position.push(...crackPositions.slice(i*3,i*3+3));a.riftId.push(crackIds[i]);a.riftPivot.push(...crackPivots.slice(i*3,i*3+3));times.push(crackAges[i]);lead.push(crackAges[i]-pieces[crackIds[i]-1].at);}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(a.position,3));g.setAttribute('riftId',new THREE.Float32BufferAttribute(a.riftId,1));g.setAttribute('riftPivot',new THREE.Float32BufferAttribute(a.riftPivot,3));const ci=new Uint32Array(a.riftId.length);for(let i=0;i<ci.length;i++)ci[i]=i;g.setIndex(new THREE.BufferAttribute(ci,1).setUsage(THREE.DynamicDrawUsage));g.setDrawRange(0,0);cracks=new THREE.Mesh(g,shader(new THREE.MeshBasicMaterial({color:0x100f0e,side:THREE.DoubleSide}),'cracks'));cracks.name='cappella-fessure-sottili';cracks.frustumCulled=false;cracks.userData.times=times;cracks.userData.lead=lead;root.add(cracks);
     const gg=new THREE.IcosahedronGeometry(.065,0);gg.scale(1,.46,.78);gg.setAttribute('color',new THREE.Float32BufferAttribute(Array(gg.attributes.position.count).fill([.56,.54,.51]).flat(),3));grit=new THREE.InstancedMesh(gg,sources.stone,low?36:64);grit.name='cappella-schegge-risucchiate';grit.instanceMatrix.setUsage(THREE.DynamicDrawUsage);grit.frustumCulled=false;root.add(grit);
     const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array((low?60:108)*3),3));dg.attributes.position.setUsage(THREE.DynamicDrawUsage);dust=new THREE.Points(dg,new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uSize:{value:low?30:38},uOpacity:{value:0}},vertexShader:'uniform float uSize;void main(){vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=min(12.,uSize/max(1.,-p.z));}',fragmentShader:'uniform float uOpacity;void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;gl_FragColor=vec4(vec3(.32,.30,.27),pow(1.-r*r,2.)*uOpacity);\n#include <colorspace_fragment>\n}'}));dust.name='cappella-polvere-sospesa';dust.frustumCulled=false;root.add(dust);reset();
   };
@@ -195,7 +203,7 @@ export function createChapelFracture({parent,low=false,reduced=false}){
       if(object.name==='cappella-fuliggine'||object.name==='cappella-trafori-rosoni'){spatialMesh(object);continue;}
       if(object.name==='cappella-luce-vetrate'){lightCasts.push({object,opacity:object.material.opacity,visible:object.visible});continue;}
       const c=box.getCenter(new THREE.Vector3());let p;
-      if(object===statue){p=record(c.toArray(),19.3,5.0,{kind:'statue'});statuePiece=p;}
+      if(object===statue){p=record(c.toArray(),ASCENT_TIMELINE.statueAt,ASCENT_TIMELINE.statueDuration,{kind:'statue'});statuePiece=p;}
       else if(Math.abs(c.x)>20||c.z<-871||c.z>-801)p=wallOwner(c.x,c.y,c.z);
       else{const col=columnRecords.find(p=>p.column&&Math.hypot(c.x-p.column[0],c.z-p.column[1])<2.1&&c.y>=p.low-.1&&c.y<=p.high+.1);p=col||(c.z<-852?owners.get(c.x<-6?'altar-left':c.x>6?'altar-right':'altar-base'):floorOwner(c.x,c.z));}
       if(!p)p=record(c.toArray(),13,8,{kind:'detail'});
@@ -203,32 +211,39 @@ export function createChapelFracture({parent,low=false,reduced=false}){
     }root.userData.fracture={pieces:pieces.length,columns:columnRecords.length,patches:floorPatches.length,allColumns:10,lastSlab:lastSlab?.id,statue:statuePiece?.id,physics:false,stateTextureBytes:data.byteLength};reset();
   };
   const pose=new THREE.Object3D(),axis=new THREE.Vector3(),point=new THREE.Vector3(),target=new THREE.Vector3(0,55.8,-859),matrix=new THREE.Matrix4(),rm=new THREE.Matrix4(),tm=new THREE.Matrix4(),cm=new THREE.Matrix4();
+  const configure=origin=>{
+    columnSequence=ASCENT_COLUMN_ORDER.map(c=>({...c,distance:Math.hypot(c.x-origin.x,c.z-origin.z)})).sort((a,b)=>a.distance-b.distance||a.x-b.x).map((c,rank)=>({...c,rank,at:2.6+rank*.9}));
+    for(const p of columnRecords)p.at=columnSequence.find(c=>c.x===p.column[0]&&c.z===p.column[1]).at+p.columnOffset;
+    for(let i=0;i<events.length;i++)events[i].age=pieces[i].at;
+    if(cracks){const g=cracks.geometry,ids=g.attributes.riftId,lead=cracks.userData.lead,order=Array.from({length:ids.count/6},(_,i)=>i),at=i=>pieces[ids.getX(i*6)-1].at+lead[i*6];order.sort((a,b)=>at(a)-at(b));let n=0;for(const j of order)for(let k=0;k<6;k++){g.index.array[n]=j*6+k;cracks.userData.times[n++]=at(j);}g.index.needsUpdate=true;}
+  };
   const pieceMatrix=p=>matrix.makeTranslation(p.base.x+p.offset.x,p.base.y+p.offset.y,p.base.z+p.offset.z).multiply(rm.makeRotationFromQuaternion(p.rotation).scale(point.setScalar(p.scale))).multiply(tm.makeTranslation(-p.base.x,-p.base.y,-p.base.z));
-  function update(t){age=t;active=t>0;
+  function update(t){age=t;active=t>0;let swallowedMass=0,totalMass=0;
     for(const p of pieces){const u=Math.max(0,Math.min(1,(t-p.at)/p.duration)),travel=smooth(.1,.94,u),side=p.base.x<-.2?-1:p.base.x>.2?1:p.id%2?1:-1;
       point.copy(p.base);point.y+=smooth(0,.2,u)*(p.kind==='floor'?.8:p.kind==='statue'?3:1.3);point.lerp(target,travel);if(!p.last&&p.kind!=='statue')point.x+=side*Math.sin(travel*Math.PI)*(p.kind==='wall'?14:p.kind==='altar'?10:p.kind==='floor'?7:5);if(p.kind==='statue')point.z+=Math.sin(travel*Math.PI)*1.2;
       // The final slab peels away after lift-off, revealing its engraved face
       // and keeping its underside outside the player's central flight path.
       if(p.last)point.x+=Math.sin(travel*Math.PI)*5.5;
       p.offset.copy(point).sub(p.base);p.scale=1-smooth(p.kind==='wall'?.35:p.last||p.kind==='statue'?.64:.5,1,u);p.consumed=u>=1;offsets[p.id].set(p.offset.x,p.offset.y,p.offset.z,p.scale);
+      totalMass+=p.mass;swallowedMass+=p.mass*smooth(.82,1,u);
       if(p.last)axis.set(1,0,.2).normalize();else if(p.kind==='wall')axis.set(0,1,.12*side).normalize();else axis.set(Math.sin(p.id*3.1),.3,Math.cos(p.id*1.7)).normalize();p.rotation.setFromAxisAngle(axis,(p.last?.7*smooth(.08,.75,u):p.kind==='statue'?.035*smooth(0,.35,u):u*(p.kind==='wall'?1.0:p.kind==='floor'?.22:.12))*(reduced?.2:1));rotations[p.id].set(p.rotation.x,p.rotation.y,p.rotation.z,p.rotation.w);
       const k=p.id*4;data[k]=p.offset.x;data[k+1]=p.offset.y;data[k+2]=p.offset.z;data[k+3]=p.scale;data[MAX_PIECES*4+k]=p.rotation.x;data[MAX_PIECES*4+k+1]=p.rotation.y;data[MAX_PIECES*4+k+2]=p.rotation.z;data[MAX_PIECES*4+k+3]=p.rotation.w;
-    }data[3]=data[MAX_PIECES*4+3]=1;transformTexture.needsUpdate=true;
+    }absorption=totalMass?swallowedMass/totalMass:0;data[3]=data[MAX_PIECES*4+3]=1;transformTexture.needsUpdate=true;
     // Retire indices only after a piece is wholly swallowed. Buffers were
     // allocated in preparation; sub-updates let the last-slab view stay cheap.
     for(const entry of managedMeshes){let count=0;for(const r of entry.ranges)if(!r.piece.consumed)count+=r.count;if(count!==entry.count){let at=0;for(const r of entry.ranges)if(!r.piece.consumed)for(let k=0;k<r.count;k++)entry.mesh.geometry.index.array[at++]=r.start+k;entry.mesh.geometry.index.needsUpdate=true;entry.mesh.geometry.setDrawRange(0,count);entry.count=count;}entry.mesh.visible=entry.visible&&count>0;}
-    if(cracks){let n=0;while(n<cracks.userData.times.length&&cracks.userData.times[n]<=t)n++;cracks.geometry.setDrawRange(0,Math.floor(n/6)*6);cracks.visible=t<27;}
-    if(grit){grit.visible=active&&!reduced&&t<22;grit.count=globalThis.__lowQ?Math.min(36,grit.instanceMatrix.count):grit.instanceMatrix.count;for(let i=0;i<grit.count;i++){const p=pieces[i%pieces.length],v=Math.max(0,t-p.at+1),live=t>p.at-1&&v<6,source=p.polygon?p.polygon[i%p.polygon.length]:[p.base.x+Math.sin(i*2.3),p.base.z+Math.cos(i*2.3)];pose.position.set(source[0],p.kind==='floor'?.025:p.low||p.base.y,source[1]).lerp(target,smooth(0,6,v));pose.rotation.set(v*.35,v*.12+i,0);pose.scale.setScalar(live?(.35+noise(i+90)*1.4)*(1-smooth(4,6,v)):0);pose.updateMatrix();grit.setMatrixAt(i,pose.matrix);}grit.instanceMatrix.needsUpdate=true;}
-    if(dust){dust.visible=active&&!reduced&&t<22;dust.material.uniforms.uOpacity.value=.15*smooth(.7,3,t)*(1-smooth(17,22,t));const a=dust.geometry.attributes.position,count=globalThis.__lowQ?Math.min(60,a.count):a.count;dust.geometry.setDrawRange(0,count);for(let i=0;i<count;i++){const p=pieces[i%pieces.length],v=Math.max(0,t-p.at+1.4);point.set(p.base.x+Math.sin(i*2.77)*.6,p.kind==='floor'?.05:p.low||p.base.y,p.base.z+Math.cos(i*4.3)*.6).lerp(target,smooth(0,8,v));a.setXYZ(i,point.x,point.y,point.z);}a.needsUpdate=true;}
+    if(cracks){let n=0;while(n<cracks.userData.times.length&&cracks.userData.times[n]<=t)n++;cracks.geometry.setDrawRange(0,Math.floor(n/6)*6);cracks.visible=t<ASCENT_TIMELINE.slabAt;}
+    if(grit){grit.visible=active&&!reduced&&t<25;grit.count=globalThis.__lowQ?Math.min(36,grit.instanceMatrix.count):grit.instanceMatrix.count;for(let i=0;i<grit.count;i++){const p=pieces[i%pieces.length],v=Math.max(0,t-p.at+1),live=t>p.at-1&&v<6,source=p.polygon?p.polygon[i%p.polygon.length]:[p.base.x+Math.sin(i*2.3),p.base.z+Math.cos(i*2.3)];pose.position.set(source[0],p.kind==='floor'?.025:p.low||p.base.y,source[1]).lerp(target,smooth(0,6,v));pose.rotation.set(v*.35,v*.12+i,0);pose.scale.setScalar(live?(.35+noise(i+90)*1.4)*(1-smooth(4,6,v)):0);pose.updateMatrix();grit.setMatrixAt(i,pose.matrix);}grit.instanceMatrix.needsUpdate=true;}
+    if(dust){dust.visible=active&&!reduced&&t<25;dust.material.uniforms.uOpacity.value=.15*smooth(.7,3,t)*(1-smooth(20,25,t));const a=dust.geometry.attributes.position,count=globalThis.__lowQ?Math.min(60,a.count):a.count;dust.geometry.setDrawRange(0,count);for(let i=0;i<count;i++){const p=pieces[i%pieces.length],v=Math.max(0,t-p.at+1.4);point.set(p.base.x+Math.sin(i*2.77)*.6,p.kind==='floor'?.05:p.low||p.base.y,p.base.z+Math.cos(i*4.3)*.6).lerp(target,smooth(0,8,v));a.setXYZ(i,point.x,point.y,point.z);}a.needsUpdate=true;}
     for(const b of candleBindings){pieceMatrix(b.piece);for(const m of b.meshes){cm.multiplyMatrices(matrix,m.original);m.mesh.setMatrixAt(b.index,cm);m.mesh.instanceMatrix.needsUpdate=true;}}
     if(candles){const remains=candleBindings.some(b=>!b.piece.consumed);candles.wax.visible=remains;candles.flames.visible=candles.glows.visible=remains&&candles.level.value>.001;}
     for(const b of bindings){b.object.matrixAutoUpdate=t===0?b.auto:false;b.object.matrix.multiplyMatrices(pieceMatrix(b.piece),b.original);b.object.matrixWorldNeedsUpdate=true;b.object.visible=b.visible&&!b.piece.consumed;}
-    for(const b of lightCasts){b.object.material.opacity=b.opacity*(1-smooth(5,9,t));b.object.visible=b.visible&&t<9;}
+    for(const b of lightCasts){b.object.material.opacity=b.opacity*(1-smooth(8,12,t));b.object.visible=b.visible&&t<12;}
     water?.setAscent?.(1-smooth(.5,3.8,t));
   }
   function reset(){update(0);if(grit)grit.visible=false;if(dust)dust.visible=false;}
-  return{root,pieces,floorPatches,columnRecords,materials,meshByKind,offsets,rotations,events,transformTexture,bindings,buildFloor,column,columnBase,architecture,selectedColumn,bind,floorArtwork,attachCandles,attachScene,update,reset,
-    get lastSlab(){return lastSlab;},get statuePiece(){return statuePiece;},get age(){return age;},get active(){return active;},get cracks(){return cracks;},get dust(){return dust;},get grit(){return grit;},get candleBindings(){return candleBindings;},
+  return{root,pieces,floorPatches,columnRecords,materials,meshByKind,offsets,rotations,events,transformTexture,bindings,buildFloor,column,columnBase,architecture,selectedColumn,bind,floorArtwork,attachCandles,attachScene,configure,update,reset,
+    timeline:ASCENT_TIMELINE,get columnOrder(){return columnSequence;},get absorption(){return absorption;},get lastSlab(){return lastSlab;},get statuePiece(){return statuePiece;},get age(){return age;},get active(){return active;},get cracks(){return cracks;},get dust(){return dust;},get grit(){return grit;},get candleBindings(){return candleBindings;},
     carryPoint(source,out){pieceMatrix(lastSlab);return out.copy(source).applyMatrix4(matrix);},
     prepare(renderer,camera){return prepareEscapeBuffers(renderer,camera,[root,...[...transformedMeshes].filter(o=>o.geometry?.attributes.riftId),...bindings.map(b=>b.object),...preparationExtras]);},
   };

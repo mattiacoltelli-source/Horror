@@ -23,5 +23,5 @@ export function installLocalLensing({material,position,radius,inverseSky,low=fal
  material.needsUpdate=true;
  return{strength,angular,direction,local:true,extraPasses:0,extraLookups:0,
   trim(){strength.value=0;},
-  update(camera){if(!camera?.position)return;delta.copy(position).sub(camera.position);angular.value=Math.min(.25,radius/Math.max(radius,delta.length()));direction.value.copy(delta).normalize().applyQuaternion(inverseSky);}};
+  update(camera){if(!camera?.position)return;const r=typeof radius==='number'?radius:radius.value;delta.copy(position).sub(camera.position);angular.value=Math.min(.25,r/Math.max(r,delta.length()));direction.value.copy(delta).normalize().applyQuaternion(inverseSky);}};
 }
