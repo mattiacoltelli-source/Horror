@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 
+const VISUAL_SCALE=1.15;   // the hole is drawn 15% larger than its nominal radius
 export const BLACK_SUN={position:[0,55.8,-859],coreRadius:3.58,maxAbsorptionScale:3};
 // Shared by the actual gas disc and its bounded analytic water reflection.
 // A slow drift in uneven bands replaces the former occult artwork/effects.
@@ -39,7 +40,7 @@ export function createBlackSun({parent,quality='high',reduced=false}){
  const status={loaded:true,error:false,procedural:true},state={enabled:true,age:0,level:1,radiance:1,phase:'quiet',absorption:0,scale:1};
  // Visible horizon area follows swallowed mass, giving the first fragments a
  // clearer response without a timer, pulse or sudden size jump.
- const setAbsorption=value=>{state.absorption=THREE.MathUtils.clamp(Number.isFinite(value)?value:0,0,1);state.scale=Math.sqrt(1+(BLACK_SUN.maxAbsorptionScale**2-1)*state.absorption);group.scale.setScalar(state.scale);reflection.radius.value=radius*state.scale;};
+ const setAbsorption=value=>{state.absorption=THREE.MathUtils.clamp(Number.isFinite(value)?value:0,0,1);state.scale=Math.sqrt(1+(BLACK_SUN.maxAbsorptionScale**2-1)*state.absorption);group.scale.setScalar(state.scale*VISUAL_SCALE);reflection.radius.value=radius*state.scale*VISUAL_SCALE;};setAbsorption(0);
  return{group,core,halo,disc,reflection,status,state,setAbsorption,get radius(){return reflection.radius.value;},ready:Promise.resolve(),
   reset(){state.age=0;time.value=0;state.level=1;state.radiance=state.enabled?1:0;setAbsorption(0);},
   trim(){},
