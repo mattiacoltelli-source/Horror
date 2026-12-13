@@ -216,6 +216,7 @@ let restoreCk = false, restoreRoom = null, startOverride;
     document.getElementById('quality')?.addEventListener('click', () => setOpen(false));
     document.addEventListener('click', () => setOpen(false));
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
+    if(q.get('stanze')==='1'){select(initial);setOpen(true);const url=new URL(location.href);url.searchParams.delete('stanze');history.replaceState(null,'',url);}
   } }
 
 const warm = new THREE.PointLight(0xff9a50, 0, 15, 1.7); scene.add(warm);
@@ -259,7 +260,7 @@ assets.register('cellar',()=>{
 });
 assets.register('ward',()=>{ward = createWard({ scene, mats, player, camera, audio, lights, instab, say, renderer, gaze, planetSky:sideFold.landscape,soleLight:warm, prepare: prepareScene, getCellar: () => cellar, getMorgue: () => assets.get('morgue'), get story() { return story; },getChapel:()=>chapel,actBtn:$('act'),fade:$('fade'),subtitle:hint,stopVoices:stopWhispers }); return ward;});
 assets.register('morgue',()=>{morgue = createMorgue({ scene, mats, player, camera, audio, lights, instab, say, hall, story, flags, gaze, actBtn: $('act') }); return detail('morgue',morgue);});
-assets.register('warehouse',()=>{assets.get('combat');wh = createWarehouse({ scene, mats, player, camera, controls, audio, lights, renderer, instab, say, hall, combat, story, flags, gaze, actBtn: $('act') }); return detail('warehouse',wh);});
+assets.register('warehouse',()=>{assets.get('combat');wh = createWarehouse({ scene, mats, player, camera, controls, audio, lights, renderer, instab, say, hall, combat, story, flags, gaze, actBtn: $('act'),onEscapeDeath:()=>finish('Non c’è un fondo.\nLa caduta continua.',true,false,'magazzino') }); return detail('warehouse',wh);});
 assets.register('tower',()=>{assets.get('combat');tower = createTower({ scene, mats, player, camera, audio, lights, instab, say, flags, scare, finish: (m, f, l) => (dawn ? dawn.start(m) : finish(m, f, l)), warm, actBtn: $('act'), combat }); return detail('tower',tower);});
 assets.register('chapel',()=>{
   chapel=createImpossibleChapel({scene,mats,player,camera,controls,audio,lights,story,prepare:prepareScene,renderer,actBtn:$('act'),fade:$('fade'),subtitle:hint,stopVoices:stopWhispers,getCellar:()=>cellar,planetSky:sideFold.landscape,soleLight:warm,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
@@ -367,16 +368,18 @@ $('resume').addEventListener('click', () => setPaused(false));
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); setPaused(true); });
 canvas.addEventListener('webglcontextrestored', () => { last = performance.now(); });
 
-function finish(msg, fast = false, light = false) {
+let restartRoom=null;
+function finish(msg, fast = false, light = false, room = null) {
   if (ended) return; ended = true; controls.enabled = false; instab.hide(); say.reset(); audio.stopMotif?.(); stopWhispers();
   $('endtext').innerText = msg || 'fine';
+  restartRoom=room;$('again').textContent=room?'SCEGLI STANZA':'RIPROVA';
   const n = /^non ti sei girat/.test(msg || '') ? 1 : /^ti sei girat/.test(msg || '') ? 2 : 0;
   $('endsub').textContent = (n ? `finale ${n} di 2` : '');
   setTimeout(() => audio.duck(0, 1.5), 400);
   $('fade').style.background = light ? '#dfe8e2' : '#000'; $('fade').style.transition = fast ? 'opacity .25s' : 'opacity 3s'; $('fade').style.opacity = 1;
   setTimeout(() => $('end').classList.remove('hidden'), fast ? 1800 : 3200);
 }
-$('again').addEventListener('click', () => location.reload());
+$('again').addEventListener('click', () => {if(!restartRoom){location.reload();return;}const url=new URL(location.href);url.searchParams.set('start',restartRoom);url.searchParams.set('stanze','1');location.assign(url.href);});
 $('act').addEventListener('click', () => { if (paused || state !== 'play') return; if(chapel?.near)chapel.act();else if (cellar?.shrine.near) cellar.shrine.act(); else if (cellar?.keypad?.near) cellar.keypad.act(); else if (cellar?.portalNear) cellar.enterPortal(); else if (wh && wh.nearGate) wh.openGate(); else if (wh && wh.near) wh.take(); else if (tower && tower.near) tower.open(); else if (morgue && morgue.near) morgue.open(); else if (combat && combat.canLower) combat.lower(); });
 addEventListener('keydown',e=>{if(e.code==='KeyE'&&!e.repeat&&!paused&&state==='play'&&chapel?.near)chapel.act();});
 $('fire').addEventListener('pointerdown', (e) => { e.preventDefault(); if (!paused && state === 'play') combat?.fire(); });
