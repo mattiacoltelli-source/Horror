@@ -102,19 +102,20 @@ export function createWarehouseBridge({group,room,mats,player,audio,renderer,sce
     stats:{get:()=>{let pitTriangles=0;pit.traverse(o=>{if(o.isMesh)pitTriangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);});return{surfaces:surfaces.size,props:props.length,vertices:[...surfaces.values()].reduce((n,s)=>n+s.restY.length,0),pitTriangles,stars:pit.getObjectByName('abisso-stelle').geometry.attributes.position.count};}},
   });
   B.reset=()=>{
-    gazeGate?.reset();
+    gazeGate?.reset();pit.userData.setRoofOpen(0);
     release();manual=false;breakDepth.set(0,0);restoreBreaks.set(0,0);B.state='idle';B.time=B.roomTime=B.left=B.right=0;B.done=false;scan();lastLeft=lastRight=-1;apply();
     previous=player.constrainMove??null;player.constrainMove=move;installed=true;
   };
-  B.leave=()=>{release();manual=false;breakDepth.set(0,0);B.left=B.right=0;lastLeft=lastRight=-1;apply();B.done=true;B.state='done';};
+  B.leave=()=>{pit.userData.setRoofOpen(0);release();manual=false;breakDepth.set(0,0);B.left=B.right=0;lastLeft=lastRight=-1;apply();B.done=true;B.state='done';};
   B.beginManual=()=>{release();manual=true;B.state='escape';B.time=0;B.done=false;};
   B.setManual=(left,right,a=0,b=0)=>{B.left=left;B.right=right;breakDepth.set(a,b);apply();};
   B.finishManual=()=>{manual=false;restoreBreaks.copy(breakDepth);B.state='restoring';B.time=0;previous=player.constrainMove??null;player.constrainMove=move;installed=true;};
   B.breakDepth=breakDepth;
+  B.setRoofOpen=value=>pit.userData.setRoofOpen(value);
   B.setReality=level=>{
     pit.userData.setDepth(Math.max(B.left,B.right));
     const stars=pit.getObjectByName('abisso-stelle'),sky=pit.getObjectByName('abisso-cielo-condiviso'),fragments=pit.getObjectByName('abisso-frammenti-sospesi');
-    stars.material.opacity*=level;sky.material.uniforms.uBrightness.value*=level;fragments.visible=!escape&&level>.01&&Math.max(B.left,B.right)>0;
+    const reveal=Math.max(level,pit.userData.roofOpenness||0);stars.material.opacity*=reveal;sky.material.uniforms.uBrightness.value*=reveal;fragments.visible=!escape&&level>.01&&Math.max(B.left,B.right)>0;
   };
   B.update=(dt,enabled)=>{
     if(!enabled){if(installed)B.leave();return;}

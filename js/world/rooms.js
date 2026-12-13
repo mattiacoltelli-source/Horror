@@ -7,7 +7,7 @@ import { TILES } from './materials.js';
 export function buildRoom(mats, o) {
   const { cx = 0, z0, w, l, h, wall = 'brick', floor = 'floorA', ceil = 'brick', ceilingShade = .22, pillarEvery = 0, door = null, dark = 1, seed = 7 } = o;
   let sd = seed; const rnd = () => ((sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296);
-  const B = new Builder(), xl = cx - w / 2, xr = cx + w / 2, z1 = z0 - l;
+  const B = new Builder(), ceilingBuilder=o.separateCeiling?new Builder():B, xl = cx - w / 2, xr = cx + w / 2, z1 = z0 - l;
   const [wu, wv] = TILES[wall], [fu, fv] = TILES[floor], [cu, cv] = TILES[ceil];
   // Same mortar phase and shared corner values across construction panels.
   // Bake quiet, room-scale variation instead of unrelated rectangular tints.
@@ -29,7 +29,7 @@ export function buildRoom(mats, o) {
     B.quad(floor, [[x, 0, z], [xe, 0, z], [xe, 0, ze], [x, 0, ze]],
       [[x / fu, -z / fv], [xe / fu, -z / fv], [xe / fu, -ze / fv], [x / fu, -ze / fv]],
       [floorColor(x,z), floorColor(xe,z), floorColor(xe,ze), floorColor(x,ze)], [0, 1, 0]);
-    B.quad(ceil, [[x, h, z], [xe, h, z], [xe, h, ze], [x, h, ze]],
+    ceilingBuilder.quad(ceil, [[x, h, z], [xe, h, z], [xe, h, ze], [x, h, ze]],
       [[x / cu, -z / cv], [xe / cu, -z / cv], [xe / cu, -ze / cv], [x / cu, -ze / cv]], [gray(ceilingShade * dark), gray(ceilingShade * dark), gray(ceilingShade * dark), gray(ceilingShade * dark)], [0, -1, 0]);
   }
   // muri laterali
@@ -78,7 +78,8 @@ export function buildRoom(mats, o) {
     for (const [ax, az, bx, bz, nx, nz] of [[x - r, z + r, x + r, z + r, 0, 1], [x + r, z + r, x + r, z - r, 1, 0], [x + r, z - r, x - r, z - r, 0, -1], [x - r, z - r, x - r, z + r, -1, 0]])
       quad([[ax, 0, az], [bx, 0, bz], [bx, h, bz], [ax, h, az]], [[0, 0], [1, 0], [1, h / 1.8], [0, h / 1.8]], [nx, 0, nz]);
   }
-  const group = B.build(mats);
+  const group = B.build(mats), ceiling=o.separateCeiling?ceilingBuilder.build(mats).children[0]:null;
+  if(ceiling){ceiling.name='soffitto-separato';group.add(ceiling);}
   const sidePanels = Object.fromEntries(Object.entries(panels).map(([key, b]) => [key, b.build(mats)]));
-  return { group, bounds: [xl + 0.5, xr - 0.5, z1 + 0.6, z0 - 0.4], pillars, sidePanels };
+  return { group, bounds: [xl + 0.5, xr - 0.5, z1 + 0.6, z0 - 0.4], pillars, sidePanels, ceiling };
 }

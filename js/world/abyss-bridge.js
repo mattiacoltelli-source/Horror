@@ -85,17 +85,19 @@ export function createAbyssBridgeGeometry({mats,width,start,end,halfWidth,depth,
   const sky=new THREE.Mesh(new THREE.SphereGeometry(28,12,8),skyMaterial);
   sky.name='abisso-cielo-condiviso';sky.renderOrder=-13;sky.visible=false;
   sky.rotation.set(Math.PI*.65,-.6,.7);universe.add(sky);
-  let skyReady=false,openness=0;
-  const panoramaReady=panorama.ready.then(loaded=>{skyReady=loaded;sky.visible=loaded&&openness>0;return loaded;});
+  let skyReady=false,openness=0,roofOpenness=0;
+  const showSky=()=>{const u=Math.max(openness,roofOpenness);sky.visible=skyReady&&u>0;skyMaterial.uniforms.uBrightness.value=.85*u;};
+  const panoramaReady=panorama.ready.then(loaded=>{skyReady=loaded;showSky();return loaded;});
   const stars=createAbyssStars({lowQuality:!!globalThis.__lowQ});universe.add(stars);
   const fragments=createAbyssFragments(mats.floorB.map,{lowQuality:!!globalThis.__lowQ});universe.add(fragments);
   group.userData.ready=panoramaReady;group.userData.universe=universe;group.userData.age=0;
   group.userData.detailStats={rimTriangles,crackTriangles,fragments:fragments.count};
+  group.userData.setRoofOpen=value=>{roofOpenness=Math.max(0,Math.min(1,value));group.userData.roofOpenness=roofOpenness;showSky();};
   group.userData.setDepth=d=>{
-    const u=Math.min(1,Math.max(0,d/5.2));stars.material.opacity=.85*u*u*(3-2*u);
-    openness=u*u*(3-2*u);sky.visible=skyReady&&openness>0;skyMaterial.uniforms.uBrightness.value=.85*openness;
+    const u=Math.min(1,Math.max(0,d/5.2));stars.material.opacity=.85*Math.max(roofOpenness,u*u*(3-2*u));
+    openness=u*u*(3-2*u);showSky();
     fragments.visible=cosmicDebris&&u>0;
-    if(u===0){group.userData.age=0;universe.rotation.y=0;stars.material.color.setScalar(1);}
+    if(u===0&&roofOpenness===0){group.userData.age=0;universe.rotation.y=0;stars.material.color.setScalar(1);}
   };
   // Only one transform and one colour uniform change. Vertex buffers stay
   // static, with the pivot centred under the bridge rather than at world zero.

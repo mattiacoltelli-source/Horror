@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../../vendor/three/utils/BufferGeometryUtils.js';
 import { escapeProgress, ESCAPE_INDEX } from '../events/hybrid-escape-state.js';
+import { createEscapeCeiling } from './escape-ceiling.js';
 import { abyssMaterial } from './abyss-material.js';
 
 const clamp=THREE.MathUtils.clamp,smooth=(a,b,t)=>THREE.MathUtils.smoothstep(t,a,b);
@@ -32,7 +33,7 @@ function breakSkirt(profile,source){
  const g=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(p,3)).setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)).setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();g.computeBoundingSphere();
  const depth={value:0},mat=abyssMaterial(source,{uAbyssDepth:depth});mat.side=THREE.DoubleSide;const mesh=new THREE.Mesh(g,mat);mesh.name='frattura-pavimento-in-spessore';return{mesh,depth};
 }
-export function createHybridEscapeArt({parent,mats,bridge,z0,wallPanels=[],reduced=false,low=!!globalThis.__lowQ}){
+export function createHybridEscapeArt({parent,mats,bridge,z0,wallPanels=[],ceiling,reduced=false,low=!!globalThis.__lowQ}){
  const group=new THREE.Group();group.name='crollo-ibrido';group.visible=false;parent.add(group);
  const stone=mats.floorB.clone();stone.color.multiplyScalar(.45);stone.roughness=1;stone.roughnessMap=null;stone.normalScale?.set(.7,.7);
  const masonry=mats.brick.clone();masonry.roughness=1;
@@ -61,7 +62,7 @@ export function createHybridEscapeArt({parent,mats,bridge,z0,wallPanels=[],reduc
  const columnParts=[];let y=-.75;
  for(let i=0;i<3;i++){const h=[.46,.51,.53][i],g=slab(.70-i*.025,.70-i*.02,h-.012,83+i*7);const a=g.attributes.position;for(let j=0;j<a.count;j++){const h0=a.getY(j);a.setY(j,h0+.028*(Math.sin(a.getX(j)*15+i)+Math.cos(a.getZ(j)*13+i))*smooth(-h/2,h/2,h0));}g.computeVertexNormals();g.translate((i-1)*.025,y+h/2,0);columnParts.push(g);y+=h;}
  const columnGeometry=mergeGeometries(columnParts);columnParts.forEach(g=>g.dispose());
- const rebarParts=[];for(const x of[-.17,.12]){const path=new THREE.CatmullRomCurve3([new THREE.Vector3(x,.60,.05),new THREE.Vector3(x,.87,.05),new THREE.Vector3(x+.08,.99,.025)]);rebarParts.push(new THREE.TubeGeometry(path,5,.011,5,false));}const rebarGeometry=mergeGeometries(rebarParts);rebarParts.forEach(g=>g.dispose());finishGeometry(rebarGeometry);
+ const rebarParts=[];for(const x of[-.17,.12]){const path=new THREE.CatmullRomCurve3([new THREE.Vector3(x,.60,.05),new THREE.Vector3(x,.87,.05),new THREE.Vector3(x+.08,.99,.025)]);rebarParts.push(new THREE.TubeGeometry(path,5,.011,5,false));}const joint=new THREE.ExtrudeGeometry(profile,{depth:.76,bevelEnabled:true,bevelSize:.008,bevelThickness:.008,bevelSegments:1,steps:1});joint.rotateY(Math.PI/2);joint.translate(-.38,.47,0);rebarParts.push(joint);for(let i=0;i<rebarParts.length;i++)if(rebarParts[i].index){const old=rebarParts[i];rebarParts[i]=old.toNonIndexed();old.dispose();}const rebarGeometry=mergeGeometries(rebarParts);rebarParts.forEach(g=>g.dispose());finishGeometry(rebarGeometry);
  const obstacle=new THREE.Group();obstacle.add(new THREE.Mesh(columnGeometry,fracture),new THREE.Mesh(rebarGeometry,metal));obstacle.name='moncone-pilastro-corsia-sinistra';group.add(obstacle);
  const rightObstacle=new THREE.Group();rightObstacle.add(new THREE.Mesh(columnGeometry,fracture),new THREE.Mesh(rebarGeometry,metal));rightObstacle.name='moncone-pilastro-corsia-destra';group.add(rightObstacle);
  const skirts=bridge.config.breaks.map(b=>{const s=breakSkirt(b,mats.stone);group.add(s.mesh);return s;});
@@ -69,7 +70,7 @@ export function createHybridEscapeArt({parent,mats,bridge,z0,wallPanels=[],reduc
  const pose=new THREE.Object3D(),rockColour=new THREE.Color();
  for(let i=0;i<count;i++){pose.position.set(0,-4,z0-13);pose.updateMatrix();rocks.setMatrixAt(i,pose.matrix);rockColour.setRGB(.75+.25*noise(i),.73+.24*noise(i),.68+.20*noise(i));rocks.setColorAt(i,rockColour);}rocks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
  const dustCount=low?20:52,dustPosition=new Float32Array(dustCount*3),dustGeometry=new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(dustPosition,3).setUsage(THREE.DynamicDrawUsage));
- const dustMaterial=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uSize:{value:low?30:42},uOpacity:{value:0}},vertexShader:'uniform float uSize;void main(){vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=clamp(uSize/max(.5,-p.z),1.,22.);}',fragmentShader:'uniform float uOpacity;void main(){vec2 p=gl_PointCoord-.5;float r=dot(p,p);float a=(1.-smoothstep(.01,.25,r))*uOpacity;gl_FragColor=vec4(.30,.25,.19,a);#include <colorspace_fragment>\n}'});
+ const dustMaterial=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uSize:{value:low?24:32},uOpacity:{value:0}},vertexShader:'uniform float uSize;void main(){vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=clamp(uSize/max(.5,-p.z),1.,14.);}',fragmentShader:'uniform float uOpacity;void main(){vec2 p=gl_PointCoord-.5;float r=dot(p,p);float a=(1.-smoothstep(.01,.25,r))*uOpacity;gl_FragColor=vec4(.30,.25,.19,a);#include <colorspace_fragment>\n}'});
  // Shader includes must start on their own line.
  dustMaterial.fragmentShader=dustMaterial.fragmentShader.replace(';#include',';\n#include');
  const dust=new THREE.Points(dustGeometry,dustMaterial);dust.name='polvere-crollo';dust.frustumCulled=false;group.add(dust);
@@ -80,35 +81,48 @@ export function createHybridEscapeArt({parent,mats,bridge,z0,wallPanels=[],reduc
  }
  const cg=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(cracks,3)).setAttribute('color',new THREE.Float32BufferAttribute(crackColour,3));cg.computeVertexNormals();cg.computeBoundingSphere();
  const crackMesh=new THREE.Mesh(cg,new THREE.MeshBasicMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));crackMesh.name='crepe-progressive';group.add(crackMesh);
+ const roof=createEscapeCeiling({parent:ceiling?.parent||parent,ceiling,z0,metal,low,reduced});
+ const wingPivots=[];for(const side of[-1,1]){const pivot=new THREE.Group();pivot.position.set(side*6,6.22,z0-9.15);const wing=new THREE.Mesh(beam.geometry,metal);wing.scale.x=4.3/3.4;wing.position.x=-side*2.15;pivot.add(wing);roof.root.add(pivot);wingPivots.push({pivot,side});}
+ const ribParts=[],supportAngles={value:new THREE.Vector4()};let supportIndex=0;
+ for(const [bay,x,zz]of[[2,-.52,16],[3,.52,18.75]])for(const side of[-1,1]){
+  const end=x-side*.38,span=Math.abs(side*6-end),rib=new THREE.ExtrudeGeometry(profile,{depth:span,bevelEnabled:true,bevelSize:.008,bevelThickness:.008,bevelSegments:1,steps:1});rib.rotateY(Math.PI/2);rib.translate(side<0?-6:end,6.22,z0-zz);finishGeometry(rib,[0,0,0],1.2);const count=rib.attributes.position.count,mask=[],pivot=[];for(let k=0;k<count;k++){for(let j=0;j<4;j++)mask.push(j===supportIndex?1:0);pivot.push(side*6,6.22);}rib.setAttribute('supportMask',new THREE.Float32BufferAttribute(mask,4));rib.setAttribute('supportPivot',new THREE.Float32BufferAttribute(pivot,2));ribParts.push(rib);supportIndex++;
+ }
+ const supportMaterial=metal.clone();supportMaterial.onBeforeCompile=shader=>{shader.uniforms.uRoofAngles=supportAngles;shader.vertexShader='attribute vec4 supportMask;attribute vec2 supportPivot;uniform vec4 uRoofAngles;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
+ float roofAngle=dot(supportMask,uRoofAngles),roofC=cos(roofAngle),roofS=sin(roofAngle);mat2 roofTurn=mat2(roofC,roofS,-roofS,roofC);objectNormal.xy=roofTurn*objectNormal.xy;`);shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n transformed.xy=supportPivot+roofTurn*(transformed.xy-supportPivot);');};supportMaterial.customProgramCacheKey=()=> 'hanging-roof-girders-1';
+ const ribs=new THREE.Mesh(mergeGeometries(ribParts),supportMaterial);ribs.name='nervature-portanti-dei-giunti';ribs.frustumCulled=false;roof.root.add(ribs);ribParts.forEach(g=>g.dispose());
+ // The source members exist before the cinematic, not only after its trigger.
+ roof.root.add(beam,obstacle,rightObstacle);
+ const resetRoof=roof.reset;roof.reset=()=>{resetRoof();for(const w of wingPivots)w.pivot.rotation.set(0,0,0);supportAngles.value.set(0,0,0,0);beam.visible=true;beam.position.set(0,6.22,z0-9.15);beam.rotation.set(.025,.025,-.055);for(const [mesh,x,z,rotation]of[[obstacle,-.52,16,1],[rightObstacle,.52,18.75,-1]]){mesh.visible=true;mesh.position.set(x,5.75,z0-z);mesh.rotation.set(.035*rotation,.10*rotation,-.035*rotation);}};roof.reset();
  const restoreMeshes=[flyingSlab,deepSlab,obstacle,rightObstacle],restoreY=new Float32Array(4),restoreRockY=new Float32Array(count);
  const wallsPose=opened=>{
   for(let i=0;i<panels.length;i++){const{pivot,base,side}=panels[i];pivot.position.copy(base);pivot.position.x-=side*opened*(1.4+i*.3);pivot.position.y+=opened*(1.2+i*.14);pivot.rotation.set(opened*.12,side*opened*.36,side*opened*.45);}
  };
- return{group,wallRoot,skirts,beam,obstacle,rightObstacle,flyingSlab,deepSlab,panels,rocks,dust,ready:Promise.resolve(),
+ return{group,wallRoot,ceiling:roof,skirts,beam,obstacle,rightObstacle,flyingSlab,deepSlab,panels,rocks,dust,ready:Promise.resolve(),
   update(state,player){
    const {index,elapsed,age,marks={}}=state,p=id=>escapeProgress(state,id),id=state.stage?.id;
+   roof.update(state);for(let k=0;k<4;k++){const b=roof.bays[k<2?2:3],side=k%2?1:-1;supportAngles.value.setComponent(k,side*.62*smooth(0,.65,age-b.release));}bridge.setRoofOpen?.(roof.openness);for(const w of wingPivots)w.pivot.rotation.z=w.side*smooth(0,1.5,age-4.1)*.24;
    const gStart=marks['first-flight'],gravity=gStart===undefined?0:Math.max(0,age-gStart),opened=smooth(0,4.2,gravity),fall=smooth(1.7,4.3,age);
    const a=8*smooth(.8,2.8,p('approach-gap')*2.8),b=8*smooth(.9,3,p('last-run')*3);
    bridge.setManual(8*fall,8*fall*.97,a,b);bridge.setReality(smooth(0,1.25,gravity));
    for(let i=0;i<skirts.length;i++){const d=bridge.breakDepth.getComponent(i);skirts[i].mesh.position.y=-d;skirts[i].depth.value=d;}
    // Accelerating fall, a small damped impact, then a continuous sideways
    // release. Nothing teleports or recycles through the camera frustum.
-   const bt=Math.max(0,age-4.1),impact=Math.sqrt((6.22-1.56)/1.62),after=Math.max(0,bt-impact),release=p('approach-gap')*2.8;
+   const bt=Math.max(0,age-4.1),impact=Math.sqrt((6.22-1.56)/1.62),after=Math.max(0,bt-impact),release=marks['approach-gap']===undefined?0:Math.max(0,age-marks['approach-gap']);
    const beamY=bt<impact?6.22-1.62*bt*bt:1.56+.07*Math.exp(-after*7)*Math.sin(after*20);
-   beam.position.set(-1.6*release,beamY-2.1*release*release,z0-9.15);beam.rotation.set(.025,.025+release*.21,-.055+.06*smooth(0,impact,bt)-release*.40);beam.visible=release<1.6;
+   beam.position.set(-1.6*release,beamY-2.1*release*release,z0-9.15);beam.rotation.set(.025,.025+release*.21,-.055+.06*smooth(0,impact,bt)-release*.40);beam.visible=release<5.4;
    wallsPose(opened);
    if(opened>0)for(let i=0;i<panels.length;i++){const pivot=panels[i].pivot;const drift=opened*.08*Math.sin(gravity*.6+i);pivot.position.y+=drift;pivot.rotation.z+=drift*.12;}
    const lift=smooth(0,5.6,gravity);flyingSlab.visible=gravity>0;flyingSlab.position.set(-2.0,-.45+lift*2.8+lift*.12*Math.sin(gravity*.8),z0-15.5);flyingSlab.rotation.set(lift*.23,lift*.43,lift*.15);
    deepSlab.visible=gravity>0;deepSlab.position.set(2.9,-4.1+lift*1.6,z0-17.8);deepSlab.rotation.set(.17*lift,-.4*lift,-.18*lift);
    for(const [mesh,stage,x,z,rotation]of[[obstacle,'impossible-run',-.52,16.0,1],[rightObstacle,'approach-left',.52,18.75,-1]]){
     const begin=marks[stage],t=begin===undefined?-1:Math.max(0,age-begin-.20),fallTime=1.35,hit=Math.max(0,t-fallTime);
-    mesh.visible=t>=0;mesh.position.set(x,t<fallTime?6.9-6.15*Math.pow(Math.max(0,t)/fallTime,2):.75+.035*Math.exp(-hit*8)*Math.sin(hit*23),z0-z);mesh.rotation.set(.035*rotation,.10*rotation,-.035*rotation);
+    mesh.visible=true;mesh.position.set(x,t<fallTime?5.75-5.0*Math.pow(Math.max(0,t)/fallTime,2):.75+.035*Math.exp(-hit*8)*Math.sin(hit*23),z0-z);mesh.rotation.set(.035*rotation,.10*rotation,-.035*rotation);
    }
    const live=globalThis.__lowQ?Math.min(16,count):count;rocks.count=live;
    for(let i=0;i<live;i++){
-    const side=i%2?-1:1,release=1.75+noise(i+9)*2.1,t=Math.max(0,age-release),y0=4.8+noise(i+7),startT=gStart===undefined?0:Math.max(0,gStart-release),atLift=Math.max(-6,y0-2.3*startT*startT),blend=smooth(0,6.4,gravity),target=.7+noise(i+3)*2.8;
-    pose.position.set(side*(1.6+noise(i+2)*2.3)+blend*.13*Math.sin(gravity*.6+i),gStart===undefined?Math.max(-6,y0-2.3*t*t):THREE.MathUtils.lerp(atLift,target,blend)+blend*.10*Math.sin(gravity*.8+i),z0-8.5-noise(i+11)*12.2);
-    pose.rotation.set(i*.8+age*(reduced?.025:.075),i+age*.07,i*.4+gravity*.10);pose.scale.setScalar(.45+noise(i+17)*.9);pose.updateMatrix();rocks.setMatrixAt(i,pose.matrix);
+    const source=roof.debris(i,state),birth=source.birth,t=Math.max(0,age-birth),liftAt=gStart===undefined?Infinity:Math.max(gStart,birth+1.6),startT=Math.max(0,liftAt-birth),atLift=Math.max(-12,source.y-3.1*startT*startT),blend=smooth(0,4.6,age-liftAt),target=.7+noise(i+3)*2.8;
+    const fallY=Math.max(-12,source.y-3.1*t*t);pose.position.set(source.x+blend*.13*Math.sin(gravity*.6+i),age<liftAt?fallY:THREE.MathUtils.lerp(atLift,target,blend)+blend*.10*Math.sin(gravity*.8+i),source.z);
+    pose.rotation.set(i*.8+t*(reduced?.025:.075),i+t*.07,i*.4+gravity*.10);pose.scale.setScalar(age>=birth?.45+noise(i+17)*.9:0);pose.updateMatrix();rocks.setMatrixAt(i,pose.matrix);
    }rocks.instanceMatrix.needsUpdate=true;rocks.visible=age>1.8;
    // World-anchored dust, released at actual impacts instead of following the
    // view. One small pass, bounded lifetime, no large translucent cards.
@@ -116,8 +130,9 @@ export function createHybridEscapeArt({parent,mats,bridge,z0,wallPanels=[],reduc
    const beamHit=4.1+Math.sqrt(4.66/1.62);if(age>=beamHit){burstAge=age-beamHit;originY=1.45;originZ=z0-9.15;}
    if(marks['impossible-run']!==undefined){burstAge=age-marks['impossible-run']-1.55;originX=-.52;originY=.35;originZ=z0-16.0;}
    if(marks['approach-left']!==undefined){burstAge=age-marks['approach-left']-1.55;originX=.52;originY=.35;originZ=z0-18.75;}
-   dustGeometry.setDrawRange(0,globalThis.__lowQ?Math.min(20,dustCount):dustCount);dust.visible=burstAge>=0&&burstAge<2.8;dustMaterial.uniforms.uOpacity.value=(globalThis.__lowQ?.10:.17)*smooth(0,.15,burstAge)*(1-smooth(.5,2.8,burstAge));
-   for(let i=0;i<dustCount;i++){const t=Math.max(0,burstAge-noise(i)*.15);dustPosition[i*3]=originX+(noise(i+31)-.5)*(1+t*.9);dustPosition[i*3+1]=originY+noise(i+47)*.7+t*.18;dustPosition[i*3+2]=originZ+(noise(i+79)-.5)*(1+t*.8);}dustGeometry.attributes.position.needsUpdate=true;
+   const roofDust=roof.dust(state),ceilingDust=roofDust&&(burstAge<0||burstAge>1.3);if(ceilingDust){burstAge=roofDust.age;originX=roofDust.x;originY=roofDust.y;originZ=roofDust.z;}
+   dustGeometry.setDrawRange(0,globalThis.__lowQ?Math.min(20,dustCount):dustCount);dust.visible=burstAge>=0&&burstAge<2.8;dustMaterial.uniforms.uOpacity.value=(globalThis.__lowQ?.09:.13)*smooth(0,.15,burstAge)*(1-smooth(.5,2.8,burstAge));
+   for(let i=0;i<dustCount;i++){const t=Math.max(0,burstAge-noise(i)*.15);dustPosition[i*3]=originX+(noise(i+31)-.5)*(1+t*.9);dustPosition[i*3+1]=ceilingDust?originY-.1-noise(i+47)*.25-t*.9-t*t*.22:originY+noise(i+47)*.7+t*.18;dustPosition[i*3+2]=originZ+(noise(i+79)-.5)*(1+t*.8);}dustGeometry.attributes.position.needsUpdate=true;
    cg.setDrawRange(0,Math.floor(Math.min(1,age/6)*cracks.length/9)*3);
   },
   beginRestore(){restoreMeshes.forEach((m,i)=>restoreY[i]=m.position.y);for(let i=0;i<rocks.count;i++){rocks.getMatrixAt(i,pose.matrix);restoreRockY[i]=pose.matrix.elements[13];}},

@@ -32,15 +32,15 @@ export function createWarehouse({ scene, mats, player, camera, controls, audio, 
   Object.defineProperty(W, 'afterBridgeQuiet', { get: () => aftermath.active });
   W.group.visible = false; scene.add(W.group);
   const cinematic=!!controls&&new URLSearchParams(location.search).get('fuga')!=='0'&&new URLSearchParams(location.search).get('ponte')!=='0',openings=cinematic?escapeWallOpenings(WH.z0,!!globalThis.__lowQ):[];
-  const room = buildRoom(mats, { z0: WH.z0, w: WH.w, l: WH.l, h: WH.h, wall: 'brick', floor: 'floorB', ceil: 'stone', pillarEvery: 6, dark: 0.8, seed: 41, exit: { w: 2, h: 2.6 },sideDoors:openings });
+  const room = buildRoom(mats, { z0: WH.z0, w: WH.w, l: WH.l, h: WH.h, wall: 'brick', floor: 'floorB', ceil: 'stone', pillarEvery: 6, dark: 0.8, seed: 41, separateCeiling:cinematic, exit: { w: 2, h: 2.6 },sideDoors:openings });
   W.group.add(room.group);
   const bridge=W.bridge=new URLSearchParams(location.search).get('ponte')==='0'?null:createWarehouseBridge({group:W.group,room,mats,player,audio,renderer,scene,camera,gaze,z0:WH.z0,width:WH.w,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,narrationBusy:()=>performance.now()<(say?.noteUntil||0),escape:cinematic});
-  const escape=W.escape=cinematic?createHybridEscape({group:W.group,mats,bridge,player,controls,camera,audio,z0:WH.z0,wallPanels:openings.map(o=>room.sidePanels[o.panel]),reduced:matchMedia('(prefers-reduced-motion: reduce)').matches}):null;
+  const escape=W.escape=cinematic?createHybridEscape({group:W.group,mats,bridge,player,controls,camera,audio,z0:WH.z0,wallPanels:openings.map(o=>room.sidePanels[o.panel]),ceiling:room.ceiling,renderer,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches}):null;
   if(escape)bridge.onTrigger=()=>escape.start();
   const prepareHidden=createScenePreparation(renderer,scene,camera);
   W.prepare=async()=>{
     await W.baked.ready;
-    await bridge?.prepare();W.baked.install(room.group);if(escape){W.baked.install(escape.art.wallRoot);W.baked.install(escape.group);await escape.prepare(prepareHidden);}
+    await bridge?.prepare();W.baked.install(room.group);if(escape){W.baked.install(escape.art.wallRoot);W.baked.install(escape.art.ceiling.root);W.baked.install(escape.group);await escape.prepare(prepareHidden);}
     await sorella.load();
     const combatRoots=await combat?.prepare?.()||[];
     W.preparationRoots=[sorella.model,...sorella.sp,...combatRoots];
@@ -72,7 +72,7 @@ export function createWarehouse({ scene, mats, player, camera, controls, audio, 
   // lampada sopra il carrello (è l'unica luce forte della sala)
   const lampPos = [[0, 5.0, WH.z0 - 6], [0, 5.0, WH.z0 - 16], [0, 5.0, cartZ], [5.5, 3.9, WH.z0 - 22]];   // l'ultima: faro con sensore di movimento
   W.baked=createBakedLighting({root:W.group,bounds:[-WH.w/2,WH.w/2,WH.z0-WH.l,WH.z0],height:WH.h,lamps:lampPos,color:0xffc57a,occluders:room.pillars.map(([x,z])=>[x-.45,0,z-.45,x+.45,WH.h,z+.45])});lights.registerBaked?.(W.baked);
-  loader.load('assets/models/hlamp.glb', (g) => { sealLampDiffuser(g.scene); for (const [x, , z] of lampPos.slice(0, 3)) { const o = g.scene.clone(true); o.name = 'lampada-magazzino'; o.position.set(x, WH.h, z); W.group.add(o); } });
+  loader.load('assets/models/hlamp.glb', (g) => { sealLampDiffuser(g.scene); for (const [x, , z] of lampPos.slice(0, 3)) { const o = g.scene.clone(true); o.name = 'lampada-magazzino'; o.position.set(x, WH.h, z); W.group.add(o); escape?.art.ceiling.attachFixture(o); } });
   addAtmosphere(W.group, { xl: -WH.w / 2, xr: WH.w / 2, z0: WH.z0, z1: WH.z0 - WH.l, h: WH.h, seed: 21, lamps: lampPos.slice(0, 3), shaft: 0xffd9a0, shaftOpacity: 0.07, stains: 10, puddles: 6, stainColor: 0x120a04 });
   // faro di sicurezza con sensore (si accende da solo quando passi, poi si spegne)
   let sec = null; const secMats = [];
