@@ -4,7 +4,7 @@ import { prepareEscapeBuffers } from '../render/escape-preparation.js';
 
 // The entire architecture is present from construction and is consumed.
 // A single irregular cell below the ritual centre survives until the player.
-export const ASCENT_TIMELINE={statueAt:1,statueDuration:4.5,soloAt:27.8,slabAt:30,slabAbsorbed:34.3,playerAt:30.15,nearAt:34.8,end:35};
+export const ASCENT_TIMELINE={statueAt:1,statueDuration:4.5,soloAt:23.4,slabAt:25.4,slabAbsorbed:29.7,playerAt:25.55,nearAt:30.2,end:30.4};
 export const ASCENT_LAST_SLAB = { x:0, z:-839, at:ASCENT_TIMELINE.slabAt, absorbed:ASCENT_TIMELINE.slabAbsorbed };
 // Whole columns enter the sequence by ground distance from the ritual centre.
 // Each shaft then fails from its upper drums down to its base.
@@ -216,6 +216,9 @@ export function createChapelFracture({parent,low=false,reduced=false}){
   const configure=origin=>{
     columnSequence=ASCENT_COLUMN_ORDER.map(c=>({...c,distance:Math.hypot(c.x-origin.x,c.z-origin.z)})).sort((a,b)=>a.distance-b.distance||a.x-b.x).map((c,rank)=>({...c,rank,at:2.6+rank*.9}));
     for(const p of columnRecords)p.at=columnSequence.find(c=>c.x===p.column[0]&&c.z===p.column[1]).at+p.columnOffset;
+    // Spread floor, wall and detail debris evenly (nearest first) so the hole is fed a few pieces at a time instead of one wave at the end.
+    const spread=(list,from,to)=>{list.sort((a,b)=>Math.hypot(a.base.x-origin.x,a.base.z-origin.z)-Math.hypot(b.base.x-origin.x,b.base.z-origin.z)||a.id-b.id);list.forEach((p,i)=>{p.at=from+(to-from)*(list.length>1?i/(list.length-1):0);});};
+    spread(pieces.filter(p=>p.kind==='floor'&&!p.last),5,14);spread(pieces.filter(p=>p.kind==='wall'||p.kind==='detail'),7,14);
     for(let i=0;i<events.length;i++)events[i].age=pieces[i].at;
     if(cracks){const g=cracks.geometry,ids=g.attributes.riftId,lead=cracks.userData.lead,order=Array.from({length:ids.count/6},(_,i)=>i),at=i=>pieces[ids.getX(i*6)-1].at+lead[i*6];order.sort((a,b)=>at(a)-at(b));let n=0;for(const j of order)for(let k=0;k<6;k++){g.index.array[n]=j*6+k;cracks.userData.times[n++]=at(j);}g.index.needsUpdate=true;}
   };
@@ -228,7 +231,7 @@ export function createChapelFracture({parent,low=false,reduced=false}){
       if(p.last)point.x+=Math.sin(travel*Math.PI)*5.5;
       if(!free){const sw=side*2.4*travel*travel,c=Math.cos(sw),n=Math.sin(sw),dx=point.x-target.x,dz=point.z-target.z;point.x=target.x+dx*c-dz*n;point.z=target.z+dx*n+dz*c;}   // inflow accelerates and spirals around the hole's axis
       if(p.kind!=='statue')keepOut(point,2.4,t);
-      p.offset.copy(point).sub(p.base);p.scale=p.kind==='statue'?1-Math.pow(smooth(.05,.9,u),.75):1-smooth(p.kind==='wall'?.35:p.last?.64:.5,1,u);   // the statue is crushed down as it falls in: smaller than the hole by the time it arrives
+      p.offset.copy(point).sub(p.base);p.scale=p.kind==='statue'?1-.3*smooth(.05,.8,u)-.7*smooth(.82,1,u):1-smooth(p.kind==='wall'?.35:p.last?.64:.5,1,u);   // the statue is crushed down as it falls in: smaller than the hole by the time it arrives
       p.consumed=u>=1;offsets[p.id].set(p.offset.x,p.offset.y,p.offset.z,p.scale);
       totalMass+=p.mass;swallowedMass+=p.mass*smooth(.82,1,u);
       if(p.last)axis.set(1,0,.2).normalize();else if(p.kind==='wall')axis.set(0,1,.12*side).normalize();else axis.set(Math.sin(p.id*3.1),.3,Math.cos(p.id*1.7)).normalize();p.rotation.setFromAxisAngle(axis,(p.last?.7*smooth(.08,.75,u):p.kind==='statue'?.035*smooth(0,.35,u):u*(.5+1.5*u)*(p.kind==='wall'?1.0:p.kind==='floor'?.22:.12)*.8)*(reduced?.2:1));rotations[p.id].set(p.rotation.x,p.rotation.y,p.rotation.z,p.rotation.w);

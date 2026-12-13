@@ -5,7 +5,7 @@ import * as THREE from 'three';
 export function createChapelAscent({view,scene,camera,player,controls,audio,fade,soleLight,reduced=false,onCross=()=>{}}){
  const realm=new THREE.Group();realm.name='cappella-oltre-il-sole';realm.visible=false;scene.add(realm);
  const locked=new Float64Array(2),holdPosition=()=>{locked[0]=player.pos.x;locked[1]=player.pos.z;return locked;};
- const fracture=view.monument?.fracture,sun=view.monument?.sun,plan=fracture?.timeline||{statueAt:1,soloAt:27.8,slabAt:30,playerAt:30.15,nearAt:34.8,end:35};
+ const fracture=view.monument?.fracture,sun=view.monument?.sun,plan=fracture?.timeline||{statueAt:1,soloAt:23.4,slabAt:25.4,playerAt:25.55,nearAt:30.2,end:30.4};
  const state={phase:'idle',age:0},liftDuration=reduced?2.4:plan.end,realmDuration=9.4,look={manual:false,yaw:player.yaw,pitch:player.pitch,baseYaw:player.yaw,basePitch:player.pitch};
  const start=new THREE.Vector3(),target=new THREE.Vector3(),delta=new THREE.Vector3(),q0=new THREE.Quaternion(),q1=new THREE.Quaternion(),altarLook=new THREE.Quaternion(),floorLook=new THREE.Quaternion(),columnsLook=new THREE.Quaternion(),statueLook=new THREE.Quaternion(),lastLook=new THREE.Quaternion(),q=new THREE.Quaternion(),euler=new THREE.Euler(0,0,0,'YXZ');
  const fired=new Set();
