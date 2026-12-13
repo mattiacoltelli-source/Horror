@@ -1,0 +1,259 @@
+{
+  "date": "2026-12-13",
+  "result": "PASS",
+  "baseline": "f0d80e906681617771666d6c4c84e5cfbdffd9ad",
+  "change": "Mass-driven projected-area response, with a bounded 3x final scale. Same core, halo, disc, reflection radius and lensing inputs; no new render resources.",
+  "core": {
+    "result": "PASS",
+    "triangles": 107232,
+    "draws": 53,
+    "artTriangles": 110130,
+    "artMeshes": 71,
+    "artLoaded": 9,
+    "lowTriangles": 65130,
+    "lowCandles": 238,
+    "columns": 10,
+    "solidStatueBase": {
+      "normal": {
+        "triangles": 70,
+        "contourPoints": 72
+      },
+      "low": {
+        "triangles": 46,
+        "contourPoints": 48
+      }
+    },
+    "crackIndexBytes": {
+      "normal": 55104,
+      "low": 50976
+    },
+    "checks": [
+      "finite geometry",
+      "opaque statue underside / same moving mesh / both LODs",
+      "13 percent ambient fill / previous room restoration",
+      "actual asset files / shared geometry and textures",
+      "idle statue / steady candles / one halo per flame / shared niche texture",
+      "bounded high/low geometry / real window holes / shared reflection panorama",
+      "failed art fallback",
+      "altar/column/room collisions",
+      "warmup deduplication",
+      "entry/return",
+      "pause",
+      "parent visibility/pose/FOV/fog/lamps/caption restoration",
+      "one owned sound",
+      "manual look without movement / sticky heading / ownership restoration",
+      "growth / shared reflection radius / dynamic lensing / reset",
+      "debounce",
+      "stale action rejection",
+      "external transition cancellation"
+    ]
+  },
+  "fracture": {
+    "result": "PASS",
+    "results": [
+      {
+        "low": false,
+        "pieces": 79,
+        "floorCells": 38,
+        "areaError": 0.0001071629212674452
+      },
+      {
+        "low": true,
+        "pieces": 62,
+        "floorCells": 21,
+        "areaError": 0.0001071629212674452
+      }
+    ],
+    "checks": [
+      "complete floor partition / matching joints",
+      "all ten shafts / original surface area / UV / patina",
+      "nearest-to-farthest order from the actual activation position / matched crack schedule",
+      "weighted monotonic absorption / reset",
+      "architecture then statue then last slab then player",
+      "actual rendered closure and void",
+      "deterministic checkpoint-style reconstruction",
+      "absorption inside core before index retirement",
+      "full reset / visibility / object ownership",
+      "bounded 8KiB shared transform state"
+    ]
+  },
+  "pwa": {
+    "legacyRecovery": {
+      "from": "ee4a40b",
+      "to": 2,
+      "queryPreserved": true,
+      "localStoragePreserved": true
+    },
+    "idleCheck": {
+      "onlinePrompt": true,
+      "activePlayCheckDeferred": true,
+      "manualActivation": true
+    },
+    "failedInstall": {
+      "previousShellRetained": true,
+      "recoveryRetry": true
+    },
+    "offlineReload": true,
+    "firstInstall": {
+      "navigations": 1,
+      "updateViaCache": "none"
+    },
+    "offlineRecoveryUI": {
+      "retryAvailable": true,
+      "existingGameLink": true,
+      "width": 320
+    },
+    "errors": [],
+    "result": "PASS",
+    "environment": "Real Chromium service workers; minimal shell fixture, not a graphics/device test."
+  },
+  "browser": {
+    "viewport": [
+      360,
+      804
+    ],
+    "result": "PASS",
+    "errors": [],
+    "runs": [
+      {
+        "version": "before",
+        "samples": [
+          {
+            "seconds": 0,
+            "absorption": 0,
+            "radius": 3.58,
+            "drawCalls": 27,
+            "textures": 41,
+            "geometries": 65,
+            "programs": 44
+          },
+          {
+            "seconds": 7.0,
+            "absorption": 0.00907752129729294,
+            "radius": 3.6124975262443084,
+            "drawCalls": 28,
+            "textures": 41,
+            "geometries": 65,
+            "programs": 44
+          },
+          {
+            "seconds": 10.0,
+            "absorption": 0.1015220682540864,
+            "radius": 3.9434490043496297,
+            "drawCalls": 31,
+            "textures": 41,
+            "geometries": 65,
+            "programs": 44
+          },
+          {
+            "seconds": 16.0,
+            "absorption": 0.34622956802907845,
+            "radius": 4.819501853544101,
+            "drawCalls": 27,
+            "textures": 41,
+            "geometries": 65,
+            "programs": 44
+          },
+          {
+            "seconds": 22.0,
+            "absorption": 0.94740851913757,
+            "radius": 6.971722498512501,
+            "drawCalls": 13,
+            "textures": 41,
+            "geometries": 65,
+            "programs": 44
+          },
+          {
+            "seconds": 28.0,
+            "absorption": 0.9991682377610248,
+            "radius": 7.157022291184469,
+            "drawCalls": 9,
+            "textures": 41,
+            "geometries": 65,
+            "programs": 44
+          }
+        ],
+        "flightSafety": null
+      },
+      {
+        "version": "after",
+        "samples": [
+          {
+            "seconds": 0,
+            "absorption": 0,
+            "radius": 3.58,
+            "drawCalls": 27,
+            "textures": 41,
+            "geometries": 65,
+            "programs": 44
+          },
+          {
+            "seconds": 7.0,
+            "absorption": 0.00907752129729294,
+            "radius": 3.707712118225605,
+            "drawCalls": 28,
+            "textures": 41,
+            "geometries": 65,
+            "programs": 44
+          },
+          {
+            "seconds": 10.0,
+            "absorption": 0.1015220682540864,
+            "radius": 4.819292425717014,
+            "drawCalls": 31,
+            "textures": 41,
+            "geometries": 65,
+            "programs": 44
+          },
+          {
+            "seconds": 16.0,
+            "absorption": 0.34622956802907845,
+            "radius": 6.950951955344178,
+            "drawCalls": 27,
+            "textures": 41,
+            "geometries": 65,
+            "programs": 44
+          },
+          {
+            "seconds": 22.0,
+            "absorption": 0.94740851913757,
+            "radius": 10.485958819173288,
+            "drawCalls": 13,
+            "textures": 41,
+            "geometries": 65,
+            "programs": 44
+          },
+          {
+            "seconds": 28.0,
+            "absorption": 0.9991682377610248,
+            "radius": 10.73602898745729,
+            "drawCalls": 9,
+            "textures": 41,
+            "geometries": 65,
+            "programs": 44
+          }
+        ],
+        "flightSafety": {
+          "distance": 26.497456161586637,
+          "radius": 10.73602898745729
+        }
+      }
+    ]
+  },
+  "reviewed": [
+    "before-16.jpg",
+    "after-16.jpg",
+    "after-28.jpg"
+  ],
+  "limits": [
+    "Desktop Chromium SwiftShader; no physical Android FPS or VRAM measurement.",
+    "Held-clock screenshots use an identical upward camera aim at the activation point to compare size; player flight and ending are tested separately."
+  ],
+  "checks": [
+    "monotonic response to swallowed mass / early growth visible / bounded final size",
+    "native ASCENDI activation / realm / one ending / full reset",
+    "final approach stops 10-20cm outside enlarged horizon in integrated CPU check",
+    "same observed draw calls, textures, geometries and programs at matched views",
+    "no downloads during the sequence / high and low geometry budgets retained"
+  ]
+}
