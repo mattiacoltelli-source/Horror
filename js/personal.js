@@ -8,9 +8,6 @@ const PRESETS = {
 };
 PRESETS.alice = { name: 'Alice', f: true, hair: '', hairHex: 0x3a2412, joke: 'molto carina e prosperosa, annota suor Agnese, e lo sottolinea due volte.', detail: 'quella faccia non è la sua', sister: 'quella con la sua stessa faccia' };   // link pulito: ?per=alice (femmina, senza capelli nominati)
 PRESETS.rebecca = { name: 'Rebecca', f: true, hair: '', hairHex: 0x14100c, joke: 'molto carina e atletica, annota suor Agnese. in reparto la chiamano Reb, e lo sottolinea due volte.', detail: 'quella faccia non è la sua', sister: 'quella con la sua stessa faccia' };   // link pulito: ?per=rebecca (femmina, capelli scuri, senza nominarli)
-PRESETS.laya = { name: 'Laya', f: true, hair: '', hairHex: 0x14100c, joke: 'molto carina e prosperosa, annota suor Agnese, e lo sottolinea due volte.', detail: 'quella faccia non è la sua', sister: 'quella con la sua stessa faccia' };   // link pulito: ?per=laya (femmina; scritte thailandesi nel tunnel)
-PRESETS.steve = { name: 'Steve', f: false, hair: '', hairHex: 0x7a4e2a, frase: "F. MERDA", joke: 'elegante anche in reparto, annota suor Agnese.', detail: 'quella faccia non è la sua', sister: 'quella con la sua stessa faccia' };   // link pulito: ?per=steve (maschio, Bologna, 23/4/88, foto col volto bruciato)
-PRESETS.tommy = { name: 'Tommy', f: false, hair: '', hairHex: 0x3a2412, joke: 'non si lamenta mai, annota suor Agnese. mangia tutto e chiede solo che la luce resti accesa.', detail: 'quella faccia non è la sua', sister: 'quella con la sua stessa faccia' };   // link pulito: ?per=tommy (maschio, senza capelli nominati)
 PRESETS.gabriele = { name: 'Gabriele', f: false, hair: '', hairHex: 0x3a2412, joke: 'non si lamenta mai, annota suor Agnese. mangia tutto e chiede solo che la luce resti accesa.', detail: 'quella faccia non è la sua', sister: 'quella con la sua stessa faccia' };   // link pulito: ?per=gabriele
 PRESETS.matilde = { name: 'Matilde', f: true, hair: 'biondi', hairHex: 0x8c7440, joke: 'capelli biondi. molto carina, annota suor Agnese. in reparto la chiamano Mati.', detail: 'quei capelli biondi non sono i suoi', sister: 'quella con i capelli biondi come i suoi', whisper: ['Mati.', 'Mati.'] };
 PRESETS.mati = PRESETS.matilde;   // Entrambi i link aprono la stessa versione di Matilde.
@@ -29,22 +26,24 @@ function generic() {
   const f = (qs.get('g') || 'f').toLowerCase() !== 'm', hk = (qs.get('capelli') || '').toLowerCase(), none = /^(no|nessuno|calvo|calva|senza)$/.test(hk), hair = none ? '' : HAIR[hk] ? hk : 'castani', name = raw.charAt(0).toUpperCase() + raw.slice(1);
   return { name, f, hair, hairHex: HAIR[hair || 'castani'], joke: f ? (hair ? 'capelli ' + hair + '. ' : '') + 'molto carina, annota suor Agnese, e lo sottolinea due volte.' : 'non si lamenta mai, annota suor Agnese. mangia tutto e chiede solo che la luce resti accesa.', detail: 'quella faccia non è la sua', sister: hair ? 'quella con i capelli ' + hair + ' come i suoi' : 'quella con la sua stessa faccia' };
 }
-export const P = PRESETS[key] || (/^[a-zàèéìòù' -]{2,14}$/i.test(raw) ? generic() : null);
+// Retired shared links resolve to the standard game, including the Laia spelling.
+const retired=/^(steve|tommy|laya|laia)$/.test(key);
+export const P = retired ? null : PRESETS[key] || (/^[a-zàèéìòù' -]{2,14}$/i.test(raw) ? generic() : null);
 export const PKEY = P ? key : '';
 // città: i profili già fatti sono di Bologna; un link può cambiarla con &citta=Nome (il modulo del link normale la chiede). Vuota = nessuna menzione.
 const _c = (qs.get('citta') || (PRESETS[key] ? 'Bologna' : '')).trim();
 export const CITY = P && /^[A-Za-zÀ-ÖØ-öø-ÿ' -]{2,20}$/.test(_c) ? _c.toLowerCase().replace(/(^|[ '-])([a-zà-ÿ])/g, (m, a, b) => a + b.toUpperCase()) : '';   // 'elisa' | 'yana' | altro nome | ''
 
 // data di nascita (g/m/aa): dai profili o da ?nasc=g-m-aa; stringa vuota se non c'e'
-const _BD = { steve: '23/4/88', rebecca: '20/6/97', tommy: '1/11/90', gabriele: '31/12/90', elisa: '2/8/90', alice: '5/9/93' }, _qn = /^(\d{1,2})-(\d{1,2})-(\d{2})$/.exec(qs.get('nasc') || '');
+const _BD = { rebecca: '20/6/97', gabriele: '31/12/90', elisa: '2/8/90', alice: '5/9/93' }, _qn = /^(\d{1,2})-(\d{1,2})-(\d{2})$/.exec(qs.get('nasc') || '');
 export const BDAY = P ? (_qn ? _qn[1] + '/' + _qn[2] + '/' + _qn[3] : (_BD[key] || '')) : '';
 // foto con il viso coperto (solo i profili che ne hanno una)
-export const PHOTO = { elisa: 'pic_elisa.jpg', alice: 'pic_alice.jpg', rebecca: 'pic_rebecca.jpg', laya: 'pic_laya.jpg', yana: 'pic_yana.jpg', steve: 'pic_steve.jpg', matilde: 'pic_mati_altar_burnt.webp', mati: 'pic_mati_altar_burnt.webp' }[key] || '';
+export const PHOTO = { elisa: 'pic_elisa.jpg', alice: 'pic_alice.jpg', rebecca: 'pic_rebecca.jpg', yana: 'pic_yana.jpg', matilde: 'pic_mati_altar_burnt.webp', mati: 'pic_mati_altar_burnt.webp' }[key] || '';
 // Stesso altarino per tutti. Nessuna immagine di un'altra persona come ripiego.
 export const ALTAR_PHOTO = !P || !PHOTO ? null : key === 'elisa'
   ? { file: 'pic_elisa_altar_burnt.webp', aspect: (0.74 * 0.545 + 0.05) / 0.79, baked: true }
   : key === 'matilde' || key === 'mati' ? { file: PHOTO, aspect: 0.8, baked: true }
-  : { file: PHOTO, aspect: { alice: 0.788, rebecca: 0.562, laya: 0.572, yana: 0.741, steve: 0.762 }[key] * 0.93 / 0.946, baked: false };
+  : { file: PHOTO, aspect: { alice: 0.788, rebecca: 0.562, yana: 0.741 }[key] * 0.93 / 0.946, baked: false };
 
 // sussurro con la voce sintetica del telefono: basso, lento, una o due volte in tutta la partita.
 // Se il profilo ha una lingua (es. ucraino) e il telefono ha quella voce, parla in quella lingua; altrimenti dice il nome in italiano (e, per le altre frasi, tace: il testo e' gia' sullo schermo).
