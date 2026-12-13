@@ -1,0 +1,2231 @@
+{
+  "baseline": "f2a733b9c31f80b123a3a47a8dc8b9846e34126e",
+  "createdUtc": "2026-12-13T09:22:01.077469+00:00",
+  "geometryCore": {
+    "result": "PASS",
+    "results": [
+      {
+        "low": false,
+        "pieces": 79,
+        "floorCells": 38,
+        "areaError": 0.0001071629212674452
+      },
+      {
+        "low": true,
+        "pieces": 62,
+        "floorCells": 21,
+        "areaError": 0.0001071629212674452
+      }
+    ],
+    "checks": [
+      "complete floor partition / matching joints",
+      "all ten shafts / original surface area / UV / patina",
+      "architecture then statue then last slab then player",
+      "actual rendered closure and void",
+      "deterministic checkpoint-style reconstruction",
+      "absorption inside core before index retirement",
+      "full reset / visibility / object ownership",
+      "bounded 8KiB shared transform state"
+    ]
+  },
+  "chapelCore": {
+    "result": "PASS",
+    "triangles": 107162,
+    "draws": 53,
+    "artTriangles": 110060,
+    "artMeshes": 71,
+    "artLoaded": 9,
+    "lowTriangles": 65084,
+    "lowCandles": 238,
+    "columns": 10,
+    "checks": [
+      "finite geometry",
+      "actual asset files / shared geometry and textures",
+      "idle statue / steady candles / one halo per flame / shared niche texture",
+      "bounded high/low geometry / real window holes / shared reflection panorama",
+      "failed art fallback",
+      "altar/column/room collisions",
+      "warmup deduplication",
+      "entry/return",
+      "pause",
+      "parent visibility/pose/FOV/fog/lamps/caption restoration",
+      "one owned sound",
+      "debounce",
+      "stale action rejection",
+      "external transition cancellation"
+    ]
+  },
+  "mediumBeforeAfter": {
+    "baseline": "f2a733b",
+    "viewport": [
+      360,
+      804
+    ],
+    "quality": "mid",
+    "profile": "base",
+    "reduced": false,
+    "frames": [
+      {
+        "stage": "before",
+        "id": "01-intact",
+        "aim": null,
+        "phase": "idle",
+        "age": 0,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 0.45,
+        "draw": {
+          "frame": 90,
+          "calls": 27,
+          "triangles": 61198,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 49,
+          "textures": 40
+        },
+        "programs": 39,
+        "alive": {
+          "count": 30,
+          "byKind": {
+            "floor": 9,
+            "stone": 12,
+            "spire": 9
+          },
+          "lastSlabIds": []
+        },
+        "ended": false,
+        "software": {
+          "samples": 24,
+          "medianFrameMs": 183.29999999999927,
+          "p95FrameMs": 316.6999999999971,
+          "updateMeanMs": 0.08399999991059304
+        }
+      },
+      {
+        "stage": "before",
+        "id": "02-previous-partial",
+        "aim": null,
+        "phase": "lift",
+        "age": 13.000000000000226,
+        "pos": [
+          0,
+          10.810581899032178,
+          -839.9230153435582
+        ],
+        "pitch": 1.2171731467280482,
+        "draw": {
+          "frame": 133,
+          "calls": 27,
+          "triangles": 66176,
+          "points": 3608,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 49,
+          "textures": 40
+        },
+        "programs": 39,
+        "alive": {
+          "count": 30,
+          "byKind": {
+            "floor": 9,
+            "stone": 12,
+            "spire": 9
+          },
+          "lastSlabIds": []
+        },
+        "ended": false
+      },
+      {
+        "stage": "before",
+        "id": "12-realm",
+        "aim": null,
+        "phase": "realm",
+        "age": 2.066666666666664,
+        "pos": [
+          0,
+          2.439716312056737,
+          -1203.9137870328454
+        ],
+        "pitch": 0.13,
+        "draw": {
+          "frame": 144,
+          "calls": 5,
+          "triangles": 13788,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 49,
+          "textures": 40
+        },
+        "programs": 39,
+        "alive": {
+          "count": 30,
+          "byKind": {
+            "floor": 9,
+            "stone": 12,
+            "spire": 9
+          },
+          "lastSlabIds": []
+        },
+        "ended": false
+      },
+      {
+        "stage": "before",
+        "id": "13-ending",
+        "aim": null,
+        "phase": "done",
+        "age": 9.400000000000047,
+        "pos": [
+          0,
+          4,
+          -1210
+        ],
+        "pitch": 0.13,
+        "draw": {
+          "frame": 154,
+          "calls": 5,
+          "triangles": 13788,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 49,
+          "textures": 40
+        },
+        "programs": 39,
+        "alive": {
+          "count": 30,
+          "byKind": {
+            "floor": 9,
+            "stone": 12,
+            "spire": 9
+          },
+          "lastSlabIds": []
+        },
+        "ended": true
+      },
+      {
+        "stage": "after",
+        "id": "01-intact",
+        "aim": null,
+        "phase": "idle",
+        "age": 0,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 0.45,
+        "draw": {
+          "frame": 99,
+          "calls": 24,
+          "triangles": 77591,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 41
+        },
+        "programs": 44,
+        "alive": {
+          "count": 160,
+          "byKind": {
+            "floor": 38,
+            "wall": 36,
+            "base": 10,
+            "stone": 40,
+            "spire": 30,
+            "altar": 5,
+            "statue": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false,
+        "software": {
+          "samples": 24,
+          "medianFrameMs": 183.39999999999782,
+          "p95FrameMs": 316.6000000000022,
+          "updateMeanMs": 0.22
+        }
+      },
+      {
+        "stage": "after",
+        "id": "02-columns",
+        "aim": null,
+        "phase": "lift",
+        "age": 4.016666666666658,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 1.12,
+        "draw": {
+          "frame": 143,
+          "calls": 30,
+          "triangles": 83569,
+          "points": 3608,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 41
+        },
+        "programs": 44,
+        "alive": {
+          "count": 160,
+          "byKind": {
+            "floor": 38,
+            "wall": 36,
+            "base": 10,
+            "stone": 40,
+            "spire": 30,
+            "altar": 5,
+            "statue": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "02b-side-columns",
+        "aim": [
+          0.75,
+          1.05
+        ],
+        "phase": "lift",
+        "age": 4.016666666666658,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 1.12,
+        "draw": {
+          "frame": 150,
+          "calls": 31,
+          "triangles": 83571,
+          "points": 3608,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 41
+        },
+        "programs": 44,
+        "alive": {
+          "count": 160,
+          "byKind": {
+            "floor": 38,
+            "wall": 36,
+            "base": 10,
+            "stone": 40,
+            "spire": 30,
+            "altar": 5,
+            "statue": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "03-floor",
+        "aim": null,
+        "phase": "lift",
+        "age": 8.533333333333337,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": -0.3825302929745957,
+        "draw": {
+          "frame": 158,
+          "calls": 23,
+          "triangles": 70305,
+          "points": 3608,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 41
+        },
+        "programs": 44,
+        "alive": {
+          "count": 160,
+          "byKind": {
+            "floor": 38,
+            "wall": 36,
+            "base": 10,
+            "stone": 40,
+            "spire": 30,
+            "altar": 5,
+            "statue": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "03b-floor-down",
+        "aim": [
+          0,
+          -0.8
+        ],
+        "phase": "lift",
+        "age": 8.533333333333337,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": -0.3825302929745957,
+        "draw": {
+          "frame": 165,
+          "calls": 22,
+          "triangles": 70303,
+          "points": 3608,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 41
+        },
+        "programs": 44,
+        "alive": {
+          "count": 160,
+          "byKind": {
+            "floor": 38,
+            "wall": 36,
+            "base": 10,
+            "stone": 40,
+            "spire": 30,
+            "altar": 5,
+            "statue": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "04-world-infall",
+        "aim": null,
+        "phase": "lift",
+        "age": 13.050000000000228,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 0.6862194134309167,
+        "draw": {
+          "frame": 174,
+          "calls": 32,
+          "triangles": 82275,
+          "points": 3608,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 41
+        },
+        "programs": 44,
+        "alive": {
+          "count": 121,
+          "byKind": {
+            "floor": 38,
+            "wall": 36,
+            "base": 10,
+            "stone": 31,
+            "altar": 5,
+            "statue": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false,
+        "software": {
+          "samples": 24,
+          "medianFrameMs": 216.59999999999854,
+          "p95FrameMs": 400,
+          "updateMeanMs": 0.15
+        }
+      },
+      {
+        "stage": "after",
+        "id": "04b-back",
+        "aim": [
+          3.141592653589793,
+          0.4
+        ],
+        "phase": "lift",
+        "age": 13.050000000000228,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 0.6862194134309167,
+        "draw": {
+          "frame": 213,
+          "calls": 18,
+          "triangles": 64195,
+          "points": 3608,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 41
+        },
+        "programs": 44,
+        "alive": {
+          "count": 121,
+          "byKind": {
+            "floor": 38,
+            "wall": 36,
+            "base": 10,
+            "stone": 31,
+            "altar": 5,
+            "statue": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "05-architecture-consumed",
+        "aim": null,
+        "phase": "lift",
+        "age": 17.866666666666934,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 0.6862194134309167,
+        "draw": {
+          "frame": 223,
+          "calls": 29,
+          "triangles": 56838,
+          "points": 3608,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 41
+        },
+        "programs": 44,
+        "alive": {
+          "count": 16,
+          "byKind": {
+            "floor": 1,
+            "wall": 3,
+            "base": 2,
+            "stone": 4,
+            "altar": 5,
+            "statue": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "06-statue-rises",
+        "aim": null,
+        "phase": "lift",
+        "age": 20.383333333333457,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 1.0171343278193206,
+        "draw": {
+          "frame": 231,
+          "calls": 13,
+          "triangles": 23386,
+          "points": 3608,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 41
+        },
+        "programs": 44,
+        "alive": {
+          "count": 2,
+          "byKind": {
+            "floor": 1,
+            "statue": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "07-statue-capture",
+        "aim": null,
+        "phase": "lift",
+        "age": 22.799999999999986,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 1.2191090375221625,
+        "draw": {
+          "frame": 241,
+          "calls": 11,
+          "triangles": 22106,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 41
+        },
+        "programs": 44,
+        "alive": {
+          "count": 2,
+          "byKind": {
+            "floor": 1,
+            "statue": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "08-last-slab",
+        "aim": null,
+        "phase": "lift",
+        "age": 25.11666666666652,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 0.19769771246784978,
+        "draw": {
+          "frame": 251,
+          "calls": 6,
+          "triangles": 5578,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 41
+        },
+        "programs": 44,
+        "alive": {
+          "count": 1,
+          "byKind": {
+            "floor": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "08b-last-slab-down",
+        "aim": [
+          0,
+          -0.76
+        ],
+        "phase": "lift",
+        "age": 25.11666666666652,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 0.19769771246784978,
+        "draw": {
+          "frame": 263,
+          "calls": 6,
+          "triangles": 5578,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 41
+        },
+        "programs": 44,
+        "alive": {
+          "count": 1,
+          "byKind": {
+            "floor": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "08c-empty-back",
+        "aim": [
+          3.141592653589793,
+          0.1
+        ],
+        "phase": "lift",
+        "age": 25.11666666666652,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 0.19769771246784978,
+        "draw": {
+          "frame": 273,
+          "calls": 6,
+          "triangles": 5578,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 41
+        },
+        "programs": 44,
+        "alive": {
+          "count": 1,
+          "byKind": {
+            "floor": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "08d-last-slab-cinematic",
+        "aim": null,
+        "phase": "lift",
+        "age": 26.116666666666465,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": -0.76,
+        "draw": {
+          "frame": 282,
+          "calls": 6,
+          "triangles": 5578,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 41
+        },
+        "programs": 44,
+        "alive": {
+          "count": 1,
+          "byKind": {
+            "floor": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "09-alone",
+        "aim": null,
+        "phase": "lift",
+        "age": 27.216666666666402,
+        "pos": [
+          0,
+          1.6509703733340013,
+          -839.01143240064
+        ],
+        "pitch": 0.4197350333666934,
+        "draw": {
+          "frame": 290,
+          "calls": 5,
+          "triangles": 986,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 41
+        },
+        "programs": 44,
+        "alive": {
+          "count": 1,
+          "byKind": {
+            "floor": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "10-player-last",
+        "aim": null,
+        "phase": "lift",
+        "age": 29.733333333332926,
+        "pos": [
+          0,
+          31.182825437282663,
+          -849.9128185445857
+        ],
+        "pitch": 1.2171731467280482,
+        "draw": {
+          "frame": 302,
+          "calls": 8,
+          "triangles": 4490,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 41
+        },
+        "programs": 44,
+        "alive": {
+          "count": 1,
+          "byKind": {
+            "floor": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "11-core",
+        "aim": null,
+        "phase": "lift",
+        "age": 31.449999999999495,
+        "pos": [
+          0,
+          51.510329442792575,
+          -857.4165114222195
+        ],
+        "pitch": 1.2171731467280482,
+        "draw": {
+          "frame": 313,
+          "calls": 6,
+          "triangles": 4236,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 41
+        },
+        "programs": 44,
+        "alive": {
+          "count": 0,
+          "byKind": {},
+          "lastSlabIds": []
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "12-realm",
+        "aim": null,
+        "phase": "realm",
+        "age": 2.066666666666664,
+        "pos": [
+          0,
+          2.439716312056737,
+          -1203.9137870328454
+        ],
+        "pitch": 0.13,
+        "draw": {
+          "frame": 324,
+          "calls": 5,
+          "triangles": 13788,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 41
+        },
+        "programs": 44,
+        "alive": {
+          "count": 0,
+          "byKind": {},
+          "lastSlabIds": []
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "13-ending",
+        "aim": null,
+        "phase": "done",
+        "age": 9.400000000000047,
+        "pos": [
+          0,
+          4,
+          -1210
+        ],
+        "pitch": 0.13,
+        "draw": {
+          "frame": 332,
+          "calls": 5,
+          "triangles": 13788,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 41
+        },
+        "programs": 44,
+        "alive": {
+          "count": 0,
+          "byKind": {},
+          "lastSlabIds": []
+        },
+        "ended": true
+      }
+    ],
+    "checks": [
+      {
+        "columns": 10,
+        "statueAbsorbed": true,
+        "otherObjectsHidden": true,
+        "candlesHidden": true,
+        "waterHidden": true,
+        "allOtherPiecesInsideCore": true,
+        "stateTextureBytes": 8192
+      },
+      {
+        "reset": {
+          "identity": true,
+          "allRestored": true,
+          "bindingsRestored": true,
+          "waterRestored": true
+        }
+      }
+    ],
+    "errors": [],
+    "result": "PASS"
+  },
+  "personalizedLow": {
+    "baseline": "f2a733b",
+    "viewport": [
+      360,
+      804
+    ],
+    "quality": "low",
+    "profile": "yana",
+    "reduced": false,
+    "frames": [
+      {
+        "stage": "after",
+        "id": "01-intact",
+        "aim": null,
+        "phase": "idle",
+        "age": 0,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 0.45,
+        "draw": {
+          "frame": 96,
+          "calls": 24,
+          "triangles": 50500,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 39
+        },
+        "programs": 44,
+        "alive": {
+          "count": 143,
+          "byKind": {
+            "floor": 21,
+            "wall": 36,
+            "base": 10,
+            "stone": 40,
+            "spire": 30,
+            "altar": 5,
+            "statue": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false,
+        "software": {
+          "samples": 24,
+          "medianFrameMs": 166.79999999999927,
+          "p95FrameMs": 350.09999999999854,
+          "updateMeanMs": 0.25
+        }
+      },
+      {
+        "stage": "after",
+        "id": "02-columns",
+        "aim": null,
+        "phase": "lift",
+        "age": 4.016666666666658,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 1.12,
+        "draw": {
+          "frame": 140,
+          "calls": 30,
+          "triangles": 54236,
+          "points": 1460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 39
+        },
+        "programs": 44,
+        "alive": {
+          "count": 143,
+          "byKind": {
+            "floor": 21,
+            "wall": 36,
+            "base": 10,
+            "stone": 40,
+            "spire": 30,
+            "altar": 5,
+            "statue": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "02b-side-columns",
+        "aim": [
+          0.75,
+          1.05
+        ],
+        "phase": "lift",
+        "age": 4.016666666666658,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 1.12,
+        "draw": {
+          "frame": 148,
+          "calls": 31,
+          "triangles": 54238,
+          "points": 1460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 39
+        },
+        "programs": 44,
+        "alive": {
+          "count": 143,
+          "byKind": {
+            "floor": 21,
+            "wall": 36,
+            "base": 10,
+            "stone": 40,
+            "spire": 30,
+            "altar": 5,
+            "statue": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "03-floor",
+        "aim": null,
+        "phase": "lift",
+        "age": 8.533333333333337,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": -0.3825302929745957,
+        "draw": {
+          "frame": 157,
+          "calls": 23,
+          "triangles": 49798,
+          "points": 1460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 39
+        },
+        "programs": 44,
+        "alive": {
+          "count": 143,
+          "byKind": {
+            "floor": 21,
+            "wall": 36,
+            "base": 10,
+            "stone": 40,
+            "spire": 30,
+            "altar": 5,
+            "statue": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "03b-floor-down",
+        "aim": [
+          0,
+          -0.8
+        ],
+        "phase": "lift",
+        "age": 8.533333333333337,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": -0.3825302929745957,
+        "draw": {
+          "frame": 165,
+          "calls": 22,
+          "triangles": 49796,
+          "points": 1460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 39
+        },
+        "programs": 44,
+        "alive": {
+          "count": 143,
+          "byKind": {
+            "floor": 21,
+            "wall": 36,
+            "base": 10,
+            "stone": 40,
+            "spire": 30,
+            "altar": 5,
+            "statue": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "04-world-infall",
+        "aim": null,
+        "phase": "lift",
+        "age": 13.050000000000228,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 0.6862194134309167,
+        "draw": {
+          "frame": 174,
+          "calls": 32,
+          "triangles": 52560,
+          "points": 1460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 39
+        },
+        "programs": 44,
+        "alive": {
+          "count": 104,
+          "byKind": {
+            "floor": 21,
+            "wall": 36,
+            "base": 10,
+            "stone": 31,
+            "altar": 5,
+            "statue": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false,
+        "software": {
+          "samples": 24,
+          "medianFrameMs": 150.10000000000582,
+          "p95FrameMs": 183.40000000000146,
+          "updateMeanMs": 0.07300000011920929
+        }
+      },
+      {
+        "stage": "after",
+        "id": "04b-back",
+        "aim": [
+          3.141592653589793,
+          0.4
+        ],
+        "phase": "lift",
+        "age": 13.050000000000228,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 0.6862194134309167,
+        "draw": {
+          "frame": 212,
+          "calls": 18,
+          "triangles": 43688,
+          "points": 1460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 39
+        },
+        "programs": 44,
+        "alive": {
+          "count": 104,
+          "byKind": {
+            "floor": 21,
+            "wall": 36,
+            "base": 10,
+            "stone": 31,
+            "altar": 5,
+            "statue": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "05-architecture-consumed",
+        "aim": null,
+        "phase": "lift",
+        "age": 17.866666666666934,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 0.6862194134309167,
+        "draw": {
+          "frame": 223,
+          "calls": 29,
+          "triangles": 28580,
+          "points": 1460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 39
+        },
+        "programs": 44,
+        "alive": {
+          "count": 16,
+          "byKind": {
+            "floor": 1,
+            "wall": 3,
+            "base": 2,
+            "stone": 4,
+            "altar": 5,
+            "statue": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "06-statue-rises",
+        "aim": null,
+        "phase": "lift",
+        "age": 20.383333333333457,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 1.01593250676,
+        "draw": {
+          "frame": 234,
+          "calls": 13,
+          "triangles": 13372,
+          "points": 1460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 39
+        },
+        "programs": 44,
+        "alive": {
+          "count": 2,
+          "byKind": {
+            "floor": 1,
+            "statue": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "07-statue-capture",
+        "aim": null,
+        "phase": "lift",
+        "age": 22.799999999999986,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 1.2189057275823725,
+        "draw": {
+          "frame": 245,
+          "calls": 11,
+          "triangles": 12652,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 39
+        },
+        "programs": 44,
+        "alive": {
+          "count": 2,
+          "byKind": {
+            "floor": 1,
+            "statue": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "08-last-slab",
+        "aim": null,
+        "phase": "lift",
+        "age": 25.11666666666652,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 0.19769771246784978,
+        "draw": {
+          "frame": 257,
+          "calls": 6,
+          "triangles": 5228,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 39
+        },
+        "programs": 44,
+        "alive": {
+          "count": 1,
+          "byKind": {
+            "floor": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "08b-last-slab-down",
+        "aim": [
+          0,
+          -0.76
+        ],
+        "phase": "lift",
+        "age": 25.11666666666652,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 0.19769771246784978,
+        "draw": {
+          "frame": 268,
+          "calls": 6,
+          "triangles": 5228,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 39
+        },
+        "programs": 44,
+        "alive": {
+          "count": 1,
+          "byKind": {
+            "floor": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "08c-empty-back",
+        "aim": [
+          3.141592653589793,
+          0.1
+        ],
+        "phase": "lift",
+        "age": 25.11666666666652,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 0.19769771246784978,
+        "draw": {
+          "frame": 276,
+          "calls": 6,
+          "triangles": 5228,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 39
+        },
+        "programs": 44,
+        "alive": {
+          "count": 1,
+          "byKind": {
+            "floor": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "08d-last-slab-cinematic",
+        "aim": null,
+        "phase": "lift",
+        "age": 26.116666666666465,
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": -0.76,
+        "draw": {
+          "frame": 288,
+          "calls": 6,
+          "triangles": 5228,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 39
+        },
+        "programs": 44,
+        "alive": {
+          "count": 1,
+          "byKind": {
+            "floor": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "09-alone",
+        "aim": null,
+        "phase": "lift",
+        "age": 27.216666666666402,
+        "pos": [
+          0,
+          1.6509703733340013,
+          -839.01143240064
+        ],
+        "pitch": 0.4197350333666934,
+        "draw": {
+          "frame": 296,
+          "calls": 5,
+          "triangles": 980,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 39
+        },
+        "programs": 44,
+        "alive": {
+          "count": 1,
+          "byKind": {
+            "floor": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "10-player-last",
+        "aim": null,
+        "phase": "lift",
+        "age": 29.733333333332926,
+        "pos": [
+          0,
+          31.182825437282663,
+          -849.9128185445857
+        ],
+        "pitch": 1.2171731467280482,
+        "draw": {
+          "frame": 307,
+          "calls": 8,
+          "triangles": 2868,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 39
+        },
+        "programs": 44,
+        "alive": {
+          "count": 1,
+          "byKind": {
+            "floor": 1
+          },
+          "lastSlabIds": [
+            1
+          ]
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "11-core",
+        "aim": null,
+        "phase": "lift",
+        "age": 31.449999999999495,
+        "pos": [
+          0,
+          51.510329442792575,
+          -857.4165114222195
+        ],
+        "pitch": 1.2171731467280482,
+        "draw": {
+          "frame": 318,
+          "calls": 6,
+          "triangles": 2614,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 39
+        },
+        "programs": 44,
+        "alive": {
+          "count": 0,
+          "byKind": {},
+          "lastSlabIds": []
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "12-realm",
+        "aim": null,
+        "phase": "realm",
+        "age": 2.066666666666664,
+        "pos": [
+          0,
+          2.439716312056737,
+          -1203.9137870328454
+        ],
+        "pitch": 0.13,
+        "draw": {
+          "frame": 327,
+          "calls": 5,
+          "triangles": 6294,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 39
+        },
+        "programs": 44,
+        "alive": {
+          "count": 0,
+          "byKind": {},
+          "lastSlabIds": []
+        },
+        "ended": false
+      },
+      {
+        "stage": "after",
+        "id": "13-ending",
+        "aim": null,
+        "phase": "done",
+        "age": 9.400000000000047,
+        "pos": [
+          0,
+          4,
+          -1210
+        ],
+        "pitch": 0.13,
+        "draw": {
+          "frame": 339,
+          "calls": 5,
+          "triangles": 6294,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 39
+        },
+        "programs": 44,
+        "alive": {
+          "count": 0,
+          "byKind": {},
+          "lastSlabIds": []
+        },
+        "ended": true
+      }
+    ],
+    "checks": [
+      {
+        "columns": 10,
+        "statueAbsorbed": true,
+        "otherObjectsHidden": true,
+        "candlesHidden": true,
+        "waterHidden": true,
+        "allOtherPiecesInsideCore": true,
+        "stateTextureBytes": 8192
+      },
+      {
+        "reset": {
+          "identity": true,
+          "allRestored": true,
+          "bindingsRestored": true,
+          "waterRestored": true
+        }
+      }
+    ],
+    "errors": [],
+    "result": "PASS"
+  },
+  "nativeAscent": {
+    "result": "PASS",
+    "quality": "low",
+    "reduced": false,
+    "initial": {
+      "phase": "idle",
+      "age": 0,
+      "visit": "inside",
+      "position": [
+        0,
+        1.62,
+        -839
+      ],
+      "frozen": false,
+      "speed": 1,
+      "fov": 68,
+      "chapel": true,
+      "realm": false,
+      "ended": false,
+      "near": true,
+      "draw": 20,
+      "triangles": 44276,
+      "memory": {
+        "geometries": 65,
+        "textures": 39
+      },
+      "ratio": 0.8,
+      "programs": 44,
+      "fade": 0
+    },
+    "shared": {
+      "panorama": true,
+      "skyGeometry": true,
+      "statue": 2,
+      "sourceStatue": 2,
+      "sigil": [
+        0,
+        0.012,
+        -839
+      ]
+    },
+    "lift": {
+      "phase": "lift",
+      "age": 29.51666666666627,
+      "visit": "ascending",
+      "position": [
+        0,
+        27.655969102464493,
+        -848.6109151356458
+      ],
+      "frozen": true,
+      "speed": 1,
+      "fov": 76,
+      "chapel": true,
+      "realm": false,
+      "ended": false,
+      "near": false,
+      "draw": 8,
+      "triangles": 2868,
+      "memory": {
+        "geometries": 65,
+        "textures": 39
+      },
+      "ratio": 0.8,
+      "programs": 44,
+      "fade": 0
+    },
+    "crossed": {
+      "phase": "realm",
+      "age": 0.05,
+      "visit": "ascending",
+      "position": [
+        0,
+        2.0106382978723403,
+        -1200.1061000452694
+      ],
+      "frozen": false,
+      "speed": 0,
+      "fov": 68,
+      "chapel": false,
+      "realm": true,
+      "ended": false,
+      "near": false,
+      "draw": 5,
+      "triangles": 6294,
+      "memory": {
+        "geometries": 65,
+        "textures": 39
+      },
+      "ratio": 0.8,
+      "programs": 44,
+      "fade": 0.996741
+    },
+    "realm": {
+      "phase": "realm",
+      "age": 2.466666666666663,
+      "visit": "ascending",
+      "position": [
+        0,
+        2.52482269503546,
+        -1204.5596297972938
+      ],
+      "frozen": false,
+      "speed": 0,
+      "fov": 68,
+      "chapel": false,
+      "realm": true,
+      "ended": false,
+      "near": false,
+      "draw": 5,
+      "triangles": 6294,
+      "memory": {
+        "geometries": 65,
+        "textures": 39
+      },
+      "ratio": 0.8,
+      "programs": 44,
+      "fade": 0
+    },
+    "perf": {
+      "frames": 40,
+      "frameMeanMs": 22.917500000000018,
+      "p95": 50,
+      "draw": 5,
+      "ratio": 0.8
+    },
+    "ending": {
+      "phase": "done",
+      "age": 9.41263333333636,
+      "visit": "complete",
+      "position": [
+        0,
+        4,
+        -1210
+      ],
+      "frozen": true,
+      "speed": 1,
+      "fov": 68,
+      "chapel": false,
+      "realm": true,
+      "ended": true,
+      "near": false,
+      "draw": 5,
+      "triangles": 6294,
+      "memory": {
+        "geometries": 65,
+        "textures": 39
+      },
+      "ratio": 0.8,
+      "programs": 44,
+      "fade": 1
+    },
+    "noDownloads": true,
+    "errors": [],
+    "limitations": [
+      "Desktop SwiftShader, vertical 360x804 viewport; no physical Android FPS or listening claim.",
+      "Poses and simulated time stage screenshots; native pause, keyboard and touch handlers are exercised."
+    ]
+  },
+  "reducedMotion": {
+    "result": "PASS",
+    "quality": "low",
+    "reduced": true,
+    "initial": {
+      "phase": "idle",
+      "age": 0,
+      "visit": "inside",
+      "position": [
+        0,
+        1.62,
+        -839
+      ],
+      "frozen": false,
+      "speed": 1,
+      "fov": 68,
+      "chapel": true,
+      "realm": false,
+      "ended": false,
+      "near": true,
+      "draw": 20,
+      "triangles": 44276,
+      "memory": {
+        "geometries": 65,
+        "textures": 39
+      },
+      "ratio": 0.8,
+      "programs": 44,
+      "fade": 0
+    },
+    "shared": {
+      "panorama": true,
+      "skyGeometry": true,
+      "statue": 2,
+      "sourceStatue": 2,
+      "sigil": [
+        0,
+        0.012,
+        -839
+      ]
+    },
+    "lift": {
+      "phase": "lift",
+      "age": 1.0000000000000013,
+      "visit": "ascending",
+      "position": [
+        0,
+        1.62,
+        -839
+      ],
+      "frozen": true,
+      "speed": 1,
+      "fov": 68,
+      "chapel": true,
+      "realm": false,
+      "ended": false,
+      "near": false,
+      "draw": 21,
+      "triangles": 44930,
+      "memory": {
+        "geometries": 65,
+        "textures": 39
+      },
+      "ratio": 0.8,
+      "programs": 44,
+      "fade": 0
+    },
+    "crossed": {
+      "phase": "realm",
+      "age": 0.03333333333333333,
+      "visit": "ascending",
+      "position": [
+        0,
+        2,
+        -1200
+      ],
+      "frozen": false,
+      "speed": 0,
+      "fov": 68,
+      "chapel": false,
+      "realm": true,
+      "ended": false,
+      "near": false,
+      "draw": 5,
+      "triangles": 6294,
+      "memory": {
+        "geometries": 65,
+        "textures": 39
+      },
+      "ratio": 0.8,
+      "programs": 44,
+      "fade": 0.99854
+    },
+    "realm": {
+      "phase": "realm",
+      "age": 2.449999999999996,
+      "visit": "ascending",
+      "position": [
+        0,
+        2,
+        -1200
+      ],
+      "frozen": false,
+      "speed": 0,
+      "fov": 68,
+      "chapel": false,
+      "realm": true,
+      "ended": false,
+      "near": false,
+      "draw": 5,
+      "triangles": 6294,
+      "memory": {
+        "geometries": 65,
+        "textures": 39
+      },
+      "ratio": 0.8,
+      "programs": 44,
+      "fade": 0
+    },
+    "perf": {
+      "frames": 40,
+      "frameMeanMs": 21.664999999999964,
+      "p95": 50,
+      "draw": 5,
+      "ratio": 0.8
+    },
+    "ending": {
+      "phase": "done",
+      "age": 9.402000000006009,
+      "visit": "complete",
+      "position": [
+        0,
+        2,
+        -1200
+      ],
+      "frozen": true,
+      "speed": 1,
+      "fov": 68,
+      "chapel": false,
+      "realm": true,
+      "ended": true,
+      "near": false,
+      "draw": 5,
+      "triangles": 6294,
+      "memory": {
+        "geometries": 65,
+        "textures": 39
+      },
+      "ratio": 0.8,
+      "programs": 44,
+      "fade": 1
+    },
+    "noDownloads": true,
+    "errors": [],
+    "limitations": [
+      "Desktop SwiftShader, vertical 360x804 viewport; no physical Android FPS or listening claim.",
+      "Poses and simulated time stage screenshots; native pause, keyboard and touch handlers are exercised."
+    ]
+  },
+  "combatToEnding": {
+    "result": "PASS",
+    "results": [
+      {
+        "id": "pistol",
+        "prepared": {
+          "ready": true,
+          "kind": "chapel",
+          "checkpoint": "{\"room\":\"tower\",\"turned\":false,\"door\":null,\"weapon\":null,\"noGun\":false,\"notes\":[]}"
+        },
+        "death": {
+          "scareDone": true,
+          "scareFired": true,
+          "occupied": true,
+          "epilogue": true,
+          "text": "non ti sei girato.\n\u00abHai sempre pensato che ti tenessi prigioniero.\nNon hai mai pensato che tenessi fuori qualcos\u2019altro?\u00bb\n\n\u00abNon guardare indietro\u00bb, diceva.\nnon avevi mai capito\ndi quale notte parlasse."
+        },
+        "state": {
+          "room": "chapel",
+          "finale": true,
+          "frozen": false,
+          "speed": 1,
+          "look": 1,
+          "combat": false,
+          "armed": false,
+          "tower": false,
+          "ward": false,
+          "torch": 0,
+          "checkpoint": "{\"room\":\"tower\",\"turned\":false,\"door\":null,\"weapon\":null,\"noGun\":false,\"notes\":[]}",
+          "indicator": "0",
+          "fireHidden": true
+        },
+        "sigil": "manual ascent",
+        "chapelDownloadsOnDeath": 0
+      },
+      {
+        "id": "unarmed",
+        "prepared": {
+          "ready": true,
+          "kind": "chapel",
+          "checkpoint": "{\"room\":\"tower\",\"turned\":true,\"door\":null,\"weapon\":null,\"noGun\":true,\"notes\":[]}"
+        },
+        "death": {
+          "scareDone": true,
+          "scareFired": true,
+          "occupied": true,
+          "epilogue": true,
+          "text": "ti sei girato.\n\u00abHai lasciato l\u2019arma.\nHai sempre pensato che ti tenessi prigioniero.\nNon hai mai pensato che tenessi fuori qualcos\u2019altro?\u00bb\n\n\u00abLa porta l\u2019hai chiusa tu.\u00bb\nnon ricordavi pi\u00f9\na chi appartenesse quella voce."
+        },
+        "state": {
+          "room": "chapel",
+          "finale": true,
+          "frozen": false,
+          "speed": 1,
+          "look": 1,
+          "combat": false,
+          "armed": false,
+          "tower": false,
+          "ward": false,
+          "torch": 0,
+          "checkpoint": "{\"room\":\"tower\",\"turned\":true,\"door\":null,\"weapon\":null,\"noGun\":true,\"notes\":[]}",
+          "indicator": "0",
+          "fireHidden": true
+        },
+        "sigil": "manual ascent",
+        "chapelDownloadsOnDeath": 0
+      },
+      {
+        "id": "axe",
+        "prepared": {
+          "ready": true,
+          "kind": "chapel",
+          "checkpoint": "{\"room\":\"tower\",\"turned\":false,\"door\":null,\"weapon\":\"axe\",\"noGun\":false,\"notes\":[]}"
+        },
+        "death": {
+          "scareDone": true,
+          "scareFired": true,
+          "occupied": true,
+          "epilogue": true,
+          "text": "non ti sei girato.\n\u00abL\u2019ascia \u00e8 rimasta dentro.\nHai sempre pensato che ti tenessi prigioniero.\nNon hai mai pensato che tenessi fuori qualcos\u2019altro?\u00bb\n\n\u00abNon guardare indietro\u00bb, diceva.\nnon avevi mai capito\ndi quale notte parlasse."
+        },
+        "state": {
+          "room": "chapel",
+          "finale": true,
+          "frozen": false,
+          "speed": 1,
+          "look": 1,
+          "combat": false,
+          "armed": false,
+          "tower": false,
+          "ward": false,
+          "torch": 0,
+          "checkpoint": "{\"room\":\"tower\",\"turned\":false,\"door\":null,\"weapon\":\"axe\",\"noGun\":false,\"notes\":[]}",
+          "indicator": "0",
+          "fireHidden": true
+        },
+        "sigil": "manual ascent",
+        "chapelDownloadsOnDeath": 0
+      }
+    ],
+    "wardDoorInactive": true,
+    "errors": [],
+    "environment": "Desktop Chromium SwiftShader, vertical mobile viewport; no physical Android FPS measurement"
+  },
+  "pwa": {
+    "legacyRecovery": {
+      "from": "ee4a40b",
+      "to": 2,
+      "queryPreserved": true,
+      "localStoragePreserved": true
+    },
+    "idleCheck": {
+      "onlinePrompt": true,
+      "activePlayCheckDeferred": true,
+      "manualActivation": true
+    },
+    "failedInstall": {
+      "previousShellRetained": true,
+      "recoveryRetry": true
+    },
+    "offlineReload": true,
+    "firstInstall": {
+      "navigations": 1,
+      "updateViaCache": "none"
+    },
+    "offlineRecoveryUI": {
+      "retryAvailable": true,
+      "existingGameLink": true,
+      "width": 320
+    },
+    "errors": [],
+    "result": "PASS",
+    "environment": "Real Chromium service workers; minimal shell fixture, not a graphics/device test."
+  },
+  "memoryBefore": {
+    "result": "PASS",
+    "baseline": true,
+    "geometry": [
+      {
+        "lowQuality": false,
+        "geometryTypedArrayBytes": 4696282,
+        "preparedTriangles": 90589,
+        "pieces": 30,
+        "stateTextureBytes": 0
+      },
+      {
+        "lowQuality": true,
+        "geometryTypedArrayBytes": 3472792,
+        "preparedTriangles": 46001,
+        "pieces": 20,
+        "stateTextureBytes": 0
+      }
+    ],
+    "limits": "Actual model geometry with stub image loaders; typed geometry/index/instance arrays and separate generated state texture, not exact VRAM."
+  },
+  "memoryAfter": {
+    "result": "PASS",
+    "baseline": false,
+    "geometry": [
+      {
+        "lowQuality": false,
+        "geometryTypedArrayBytes": 9369370,
+        "preparedTriangles": 110060,
+        "pieces": 160,
+        "stateTextureBytes": 8192
+      },
+      {
+        "lowQuality": true,
+        "geometryTypedArrayBytes": 7772688,
+        "preparedTriangles": 65070,
+        "pieces": 143,
+        "stateTextureBytes": 8192
+      }
+    ],
+    "limits": "Actual model geometry with stub image loaders; typed geometry/index/instance arrays and separate generated state texture, not exact VRAM."
+  },
+  "preparationGeometryIdentity": {
+    "identical": true,
+    "meshes": 11,
+    "scope": "Floor/artwork bounds pruning preserves exact generated vertex/index data. Single concurrent-workload constructor timings do not establish a preparation speedup."
+  },
+  "limits": [
+    "Desktop SwiftShader, vertical 360x804; no physical Android FPS, thermal, exact VRAM or speaker playback measurement.",
+    "Held simulation clock and explicit inspection aims for captures; actual native activation, pause, realm control and finalization handlers.",
+    "The final low-profile run includes the last-slab banking, failed-asset visibility protection and additional sky/sun buffer preparation. The medium run includes final banking, with identical normal visibility/geometry; native story routes precede those visual/preparation refinements.",
+    "Prepared geometry byte totals measure typed arrays, not driver allocations or exact VRAM. A single additional generated float state texture is 8192 bytes; no new image/audio file.",
+    "No first-use allocations for instrumented moving buffers, no new programs/textures/downloads during play. This is not a GPU-driver stall measurement.",
+    "Software rAF windows contain only 24 intervals; initial comparisons use fixed ratio 0.8 with adaptive sampling disabled. They do not establish unchanged Android pacing."
+  ]
+}

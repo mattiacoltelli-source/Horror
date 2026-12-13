@@ -85,14 +85,16 @@ export function createChapelWater({parent,texture,skyRotation,bounce,blackHole,l
           color+=vec3(.040,.017,.004)*texture2D(uCandleBounce,clamp((vWorld.xz-uCandleBounds.xy)*uCandleBounds.zw,0.,1.)).r*uCandleBounceGain;
           vec2 shoreUv=(vUv-.5)*2.;float a=atan(shoreUv.y,shoreUv.x),border=1.+.09*sin(a*3.+uSeed)+.055*cos(a*7.-uSeed*2.);
           float shore=smoothstep(0.,.14,1.-length(shoreUv)/border);if(shore<.005)discard;
-          gl_FragColor=vec4(color,shore*(.16+fresnel*.36)*(.82+.18*sediment));
+          if(uAscentDrain<.001)discard;
+          gl_FragColor=vec4(color,shore*(.16+fresnel*.36)*(.82+.18*sediment)*uAscentDrain);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`});
     material.uniforms.uCandleBounce={value:bounce.texture};material.uniforms.uCandleBounds=bounce.uvBounds;material.uniforms.uCandleBounceGain=bounce.enabled;
+    material.uniforms.uAscentDrain={value:1};
     material.uniforms.uHolePosition=blackHole?.position||{value:new THREE.Vector3(0,55.8,-859)};material.uniforms.uHoleRadius=blackHole?.radius||{value:3.58};material.uniforms.uHoleDiscInv=blackHole?.inverse||{value:new THREE.Matrix3()};material.uniforms.uHoleStrength=blackHole?.strength||{value:0};material.uniforms.uHoleGain={value:1};
-    material.fragmentShader='uniform sampler2D uCandleBounce;uniform vec4 uCandleBounds;uniform float uCandleBounceGain;\n'+material.fragmentShader;
+    material.fragmentShader='uniform sampler2D uCandleBounce;uniform vec4 uCandleBounds;uniform float uCandleBounceGain,uAscentDrain;\n'+material.fragmentShader;
     const mesh=new THREE.Mesh(geometry,material);mesh.name='cappella-acqua-'+index;mesh.position.set(x,.016,z);mesh.userData.reflection={method:'shared panorama + bounded analytic columns and stepped bases',columns:low?2:4,baseSteps:low?1:2,impossiblePresence:index===2};parent.add(mesh);meshes.push(mesh);
   }
-  return{meshes,trim(){for(const mesh of meshes){mesh.material.uniforms.uColumnCount.value=2;mesh.material.uniforms.uFootSteps.value=1;mesh.userData.reflection.columns=2;mesh.userData.reflection.baseSteps=1;}},reset(){age=0;time.value=0;},update(dt){if(!(dt>0)||!parent.visible)return;age+=dt;time.value=reduced?0:age;},get time(){return time.value;}};
+  return{meshes,setAscent(value){for(const mesh of meshes){mesh.material.uniforms.uAscentDrain.value=value;mesh.visible=value>.001;}},trim(){for(const mesh of meshes){mesh.material.uniforms.uColumnCount.value=2;mesh.material.uniforms.uFootSteps.value=1;mesh.userData.reflection.columns=2;mesh.userData.reflection.baseSteps=1;}},reset(){age=0;time.value=0;this.setAscent(1);},update(dt){if(!(dt>0)||!parent.visible)return;age+=dt;time.value=reduced?0:age;},get time(){return time.value;}};
 }

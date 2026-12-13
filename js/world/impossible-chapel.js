@@ -77,12 +77,13 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
         uv.setXY(i,u,horizontal?-p.getZ(i)/repeatMetres:p.getY(i)/repeatMetres);
       }
     }
-    const movingShaft=g.userData.shaft&&fracture.selectedColumn(x,z);
+    const movingShaft=g.userData.shaft&&fracture.selectedColumn(x,z),columnBase=g.userData.riftColumnBase,wall=g.userData.riftWall;
     const baked=g.index?g.toNonIndexed():g;if(baked!==g)g.dispose();
     if(movingShaft){const remaining=fracture.column(baked,kind,x,z);if(remaining)batches[kind].push(remaining);}
-    else batches[kind].push(baked);
+    else if(columnBase)fracture.columnBase(baked,kind,...columnBase);
+    else fracture.architecture(baked,kind,x,y,z,wall);
   };
-  const box=(kind,x,y,z,w,h,d,shade=1,aged=false)=>{const g=new THREE.BoxGeometry(w,h,d);if(aged)weather(g);g.computeBoundingBox();add(kind,g,x,y,z,shade);};
+  const box=(kind,x,y,z,w,h,d,shade=1,aged=false,tag=null)=>{const g=new THREE.BoxGeometry(w,h,d);if(Array.isArray(tag))g.userData.riftColumnBase=tag;else if(tag)g.userData.riftWall=tag;if(aged)weather(g);g.computeBoundingBox();add(kind,g,x,y,z,shade);};
   // Open stone drums: irregular bevelled joints replace the old pipe-like rings.
   // The upper section is a single merged alpha batch, fully faded before the
   // existing camera far plane. No cap, moving vertex or column frame loop.
@@ -111,20 +112,20 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
     floorTiles.push({x,z,shade:.63+random()*.15});
   }
   batches.floor.push(fracture.buildFloor(floorTiles));
-  add('stone',chapelWindowWall(-1),-23.2,0,-836,.45);add('stone',chapelWindowWall(1),23.2,0,-836,.45);
-  box('stone',0,24,-872.6,45,48,1.2,.40);
+  for(const side of[-1,1]){const g=chapelWindowWall(side);g.userData.riftWall=side<0?'left':'right';add('stone',g,side*23.2,0,-836,.45);}
+  box('stone',0,24,-872.6,45,48,1.2,.40,false,'rear');
   // A normal hospital doorway in a monumental entrance wall is the scale anchor.
-  box('stone',-11.78,20,-799.4,22.44,40,1.2,.52);box('stone',11.78,20,-799.4,22.44,40,1.2,.52);
-  box('stone',0,21.1,-799.4,1.12,37.8,1.2,.52);
+  box('stone',-11.78,20,-799.4,22.44,40,1.2,.52,false,'front');box('stone',11.78,20,-799.4,22.44,40,1.2,.52,false,'front');
+  box('stone',0,21.1,-799.4,1.12,37.8,1.2,.52,false,'front');
   for(const side of[-1,1])for(const y of[1.1,10.5,26.5,39.8]){
     const cuts=CHAPEL_SIDE_WINDOWS.filter(w=>w.side===side).map(w=>chapelGlassCourseCut(w,y)).filter(Boolean).sort((a,b)=>a[0]-b[0]);
     let from=-872;for(const[lo,hi]of[...cuts,[-800,-800]]){if(lo>from)box('stone',side*21.9,y,(from+lo)/2,.34,y===1.1?1.8:.38,lo-from,.73);from=hi;}
   }
   for(const x of[-12.5,12.5])for(const z of[-810,-823,-836,-849,-864]){
     const radius=1.12;columns.push([x,z,radius+ .38]);
-    box('stone',x,.55,z,3.15,1.1,3.15,.85,true);box('stone',x,1.28,z,2.7,.35,2.7,.77,true);
+    box('stone',x,.55,z,3.15,1.1,3.15,.85,true,[x,z]);box('stone',x,1.28,z,2.7,.35,2.7,.77,true,[x,z]);
     add('stone',shaft(x,z,1.45,74),x,0,z,.79);add('spire',shaft(x,z,74,CHAPEL.columnHeight),x,0,z,.79);
-    for(const y of[1.6,2.15]){const ring=weather(new THREE.CylinderGeometry(1.27,1.32,.18,12));add('stone',ring,x,y,z,.70);}
+    for(const y of[1.6,2.15]){const ring=weather(new THREE.CylinderGeometry(1.27,1.32,.18,12));ring.userData.riftColumnBase=[x,z];add('stone',ring,x,y,z,.70);}
   }
   // The actual altar table is eight metres high, not only its backdrop.
   for(const f of CHAPEL_CANDLE_FIXTURES){
@@ -184,7 +185,7 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   materials.plinth.customProgramCacheKey=()=> 'chapel-plinth-static-bounce-1';
   materials.spire=surface({map:agedStone},0xb3b6b9);materials.spire.transparent=true;materials.spire.depthWrite=false;
   fracture.bind(materials);
-  for(const[k,pieces]of Object.entries(batches)){const geo=mergeGeometries(pieces);for(const g of pieces)g.dispose();geo.computeBoundingSphere();const mesh=new THREE.Mesh(geo,materials[k]);mesh.name='cappella-'+k;group.add(mesh);}
+  for(const[k,pieces]of Object.entries(batches)){if(!pieces.length){const g=new THREE.BufferGeometry();for(const[a,n]of Object.entries({position:3,normal:3,uv:2,color:k==='spire'?4:3}))g.setAttribute(a,new THREE.Float32BufferAttribute([],n));pieces.push(g);}const geo=mergeGeometries(pieces);for(const g of pieces)g.dispose();geo.computeBoundingSphere();const mesh=new THREE.Mesh(geo,materials[k]);mesh.name='cappella-'+k;group.add(mesh);}
   let wearMesh=null;
   if(wearTexture){
     const pieces=[];
@@ -261,7 +262,7 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
     }
     const mesh=new THREE.Mesh(geometry,mat);mesh.position.set(x,y,z);mesh.rotation.set(floor?-Math.PI/2:0,ry,0);mesh.name='cappella-arte-'+name;group.add(mesh);
     if(name==='altar'||name==='wailing')sculpturalBacking({parent:group,mesh,w,h,material:artifactStone,altar:name==='altar'});
-    if(name==='sigil'){const rim=new THREE.Mesh(new THREE.CylinderGeometry(7.60,7.64,.025,64,1,true),artifactStone);rim.position.set(x,-.004,z);rim.name='bordo-sigillo-incassato';group.add(rim);mesh.userData.setRitualActivity=level=>{mat.userData.ritualActivity.value=level;};}
+    if(name==='sigil'){const rim=new THREE.Mesh(new THREE.CylinderGeometry(7.60,7.64,.025,64,1,true),artifactStone);rim.position.set(x,-.004,z);rim.name='bordo-sigillo-incassato';group.add(rim);mesh.userData.setRitualActivity=level=>{mat.userData.ritualActivity.value=level;};fracture.floorArtwork(mesh,true);fracture.floorArtwork(rim);}
     if(painted)weatherMuralEdges(mesh);
   };
   for(const placement of artLayout)panel(...placement);
@@ -299,6 +300,7 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
     for(const[k,mesh]of Object.entries(fracture.meshByKind))mesh.material.map=materials[k].map;
     for(const material of [materials.stone,materials.floor,materials.plinth,materials.metal,materials.cloth,artifactStone,candles.wax.material,...fracture.materials,...lectern.materials,...confessional.materials,...souls.materials,...artMaterials.values()])candles.bounce.install(material);
     for(const relief of reliefs)relief.group.traverse(o=>{if(o.isMesh)candles.bounce.install(o.material);});
+    fracture.attachScene({statue:statue.group,sky:skyGroup,sun:sun.group,water});
   });
   const result={group,ready,artStatus,surfaceStatus,columns,bounds:[-21.6,21.6,-871.6,-801],altar:CHAPEL.altar,prepared:false,monument:{statue,roses,candles,water,reliefs,sun,lectern,confessional,souls,stainedWindow,stainedWindows,fracture},
     resetArt(){water.reset();sun.reset();candles.setLevel(1);fracture.reset();},
