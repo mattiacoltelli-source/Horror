@@ -4,11 +4,11 @@ The corridor owns movement and camera framing. The player only presses five comp
 
 ## Pace and input
 
-The architecture keeps its authored age and release marks, so fractures, dust, supports and impacts remain synchronized. Non-QTE stages play at 3.2 times that authored rate; the warning, revelation and landing use 2.2 times. Bursts of forward movement target about 3.2 m/s, with short braking/anticipation beats. Slides and jumps use the existing physical paths at the faster rate.
+The architecture keeps its authored age and release marks, so fractures, dust, supports and impacts remain synchronized. Non-QTE stages play at 3.2 times that authored rate; the warning, revelation and landing use 2.2 times. Monotone cubic travel uses each full stage, carrying matching velocity across natural boundaries instead of arriving early and waiting. Action stages keep their small safe approach distance. Exact endpoint sampling carries unused frame time into the next stage. Slides stay crouched until clear of the beam; quartic jumps reach zero vertical velocity at takeoff and landing. The lateral dodge spans .76 authored seconds and retains the original obstacle clearance.
 
-Button time is separate: each cue provides **3 seconds plus 0.2 seconds of grace**, unscaled by the sprint rate. Any correct tap within that window works; no precision timing is required. Pausing/backgrounding stops both gameplay and input. A miss now causes a terminal fall, replacing the former local rewind and assistance. With half-second responses the deterministic tests measure about 14.94–15.53 seconds at 15/30/60/120 Hz, versus about 36 seconds in the prior release. Waiting longer on the generous prompts extends the sequence. These are logic timings, not FPS measurements.
+Button time is separate: each cue provides **3 seconds plus 0.2 seconds of grace**, unscaled by the sprint rate. Any correct tap within that window works; no precision timing is required. Pausing/backgrounding stops both gameplay and input. A miss now causes a terminal fall, replacing the former local rewind and assistance. With half-second responses the deterministic tests measure about 14.93–15.13 seconds at 15/30/60/120 Hz, versus about 36 seconds in the prior release. Waiting longer on the generous prompts extends the sequence. These are logic timings, not FPS measurements.
 
-Camera targets are actual architecture and prepared effects. Quaternion interpolation limits sudden turns; small deliberate banking and a restrained running motion complement the slide/jumps. Reduced motion removes added roll, running bob and FOV modulation and uses gentler turns. The view moves off the walkway to reveal the void rather than centring only its floor texture, then reaches the roof before the next release.
+Camera targets are actual architecture and prepared effects. Quaternion interpolation limits sudden turns; smaller banking and a 5 mm running motion complement the slide/jumps. A stable 76-degree lens removes repeated cue/slide zooms; the observed unit-fixture peak angular speed falls from 3.00 to 2.02 rad/s. Reduced motion removes added roll, running bob and FOV modulation and uses gentler turns. The view moves off the walkway to reveal the void rather than centring only its floor texture, then reaches the roof before the next release.
 
 ## Falling ending and room restart
 
@@ -29,12 +29,13 @@ Warehouse preparation now includes the full room and explicit hidden effect root
 ## Validation
 
 - `node --experimental-vm-modules tools/check_hybrid_escape.cjs`: all five actions at four rates, generous windows, fatal miss, pause/cancel/restart, physical dodge clearance, closed concrete, floor gaps and deterministic architectural reconstruction.
+- `node --experimental-vm-modules tools/check_escape_motion.cjs`: full-stage continuous travel, matching boundary velocity, beam/gap/joint clearance, early/late/grace actions and timestep partition invariance.
 - `node --experimental-vm-modules tools/check_escape_director.cjs`: automatic void-to-roof framing, finite poses, bounded turns, reduced motion and final cosmic framing.
 - `node --experimental-vm-modules tools/check_escape_ceiling.cjs` and `tools/check_warehouse_bridge.cjs`: persistent openings, shared source materials, preparation geometry, passive lifecycle and collision regressions.
 - `ESCAPE_FULL=1 node tools/check_hybrid_escape_browser.cjs`: actual automatic-camera 360×804 captures, native five-button success, ignored drags/axes, a late 2.4-second response, pause, missed jump, cosmic fall, ending button, saved data, native room selection and warehouse replay. Also personalized low quality. Reduced motion runs the success route.
 - `node tools/check_escape_prompt_browser.cjs`: compact touch targets, SVG/keyboard controls and all five missing-cue controller paths.
 - `node tools/check_pwa_updates.cjs`: real service-worker update/recovery/offline behavior.
 
-The roof inspection driver now advances authored architectural age for geometry comparisons; its explicit camera aims are separate from the cinematic driver’s actual rig captures. Current results are in `cinematic-escape-validation.json` and `/workspace/artifacts/horror-escape-cinematic/`. Earlier validation files remain historical.
+The roof inspection driver now advances authored architectural age for geometry comparisons; its explicit camera aims are separate from the cinematic driver’s actual rig captures. Current smoothing and preparation results are in `fluidity-validation.json`; prior cinematic results are in `cinematic-escape-validation.json` and `/workspace/artifacts/horror-escape-cinematic/`. Earlier validation files remain historical.
 
 Tests use desktop Chromium/SwiftShader with portrait emulation, not an Android device. Renderer counts are actual observations, not exact VRAM. No physical-phone FPS, thermal, speaker playback or zero-stutter claim is made. The falling corridor is art-directed, not physics simulated.

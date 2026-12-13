@@ -30,7 +30,9 @@ function createRelic({parent,name,width,height,depth,position,rotation=0,low=fal
   const quad=[[a[0]*width,a[1]*height,-.025],[b[0]*width,b[1]*height,-.025],[b[0]*width,b[1]*height,d1],[a[0]*width,a[1]*height,d0]];
   for(const k of[0,1,2,0,2,3]){
    vertices.push(...quad[k]);const v=quad[k][1]/height,t=k<2?0:1;
-   texcoords.push(stone?.035+t*.025:.225+t*.025,stone?.12+v*.55:.10+v*.42);
+   // Stone return UVs stay inside an opaque carved-stone strip. The old
+   // leftmost alpha edge punched long triangular holes through the thickness.
+   texcoords.push(stone?.075+t*.025:.225+t*.025,stone?.22+v*.39:.10+v*.42);
    const shade=(k<2?.37:.69)*(stone?.92:1);colours.push(shade,shade,shade);
   }
  }

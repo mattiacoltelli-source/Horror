@@ -55,6 +55,8 @@ QUAL = chooseQuality(QUAL, { touch: navigator.maxTouchPoints > 0 && matchMedia('
 globalThis.__quality = QUAL; if (QUAL === 'low') globalThis.__lowQ = true;   // bassa: niente arredo modulare (tubi, cavi, recinzioni), specchio piu' piccolo
 const QC = QD[QUAL];
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: QC.aa && devicePixelRatio < 2, powerPreference: QUAL === 'low' ? 'default' : 'high-performance', alpha: false });
+// Shader diagnostics force driver synchronization; retain them in visual QA.
+renderer.debug.checkShaderErrors = q.has('debug');
 let pr = Math.min(devicePixelRatio || 1, QC.pr);
 renderer.setPixelRatio(pr);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -270,9 +272,12 @@ async function prepareEnding(){await assets.load('chapel');await chapel.prepare(
 let streamClock=0;
 function streamStep(dt){
   const current=story?.current();
+  // Fetch/decode ahead, but keep driver uploads and shader warmup under the
+  // existing opaque room transition. A single upload can block a mobile driver
+  // for seconds; yielding between textures cannot make that call interruptible.
   if(!story?.busy()&&!ended){
-    if(current==='tunnel'&&player.pos.z<-18&&!cellar){assets.keep([...ROOM_WINDOW.tunnel,...ROOM_WINDOW.cellar]);void assets.prefetch('cellar',()=>cellar.prepare());}
-    if(current==='morgue'&&player.pos.z<-505&&!wh)void assets.prefetch('warehouse',()=>wh.prepare());
+    if(current==='tunnel'&&player.pos.z<-18&&!cellar){assets.keep([...ROOM_WINDOW.tunnel,...ROOM_WINDOW.cellar]);void assets.prefetch('cellar');}
+    if(current==='morgue'&&player.pos.z<-505&&!wh)void assets.prefetch('warehouse');
   }
   streamClock+=dt;if(streamClock>1){streamClock=0;void assets.trim();}
 }
@@ -421,7 +426,7 @@ function frame(now) {
   if (story?.preparing?.()) { adaptiveResolution.reset(); return; }   // exclude shader preparation from FPS decisions
   // caduta nello spazio (dopo il portale): scena a parte, si guarda intorno ma non ci si muove
   if (space?.active) {
-    if(!tower){assets.keep(['space','cellar','tower','combat','chapel']);void assets.prefetch('tower',async()=>{const roots=await tower.prepare();if(roots?.length)await prepareScene({roots});await prepareEnding();});}
+    if(!tower){assets.keep(['space','cellar','tower','combat','chapel']);void assets.prefetch('tower');}
     time += dt; player.update(dt, time); space.update(dt); narrativeStep(dt); audio.setListener(camera); space.render(); adaptiveResolution.reset(); space.perf(assets.isPreparing()?0:elapsed); return; }
   // La regia della sala usa il tempo reale; movimento e collisioni mantengono il passo limitato.
   if (!(window.__g && window.__g.hold)) tick(dt, elapsed);

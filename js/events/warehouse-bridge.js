@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { partitionBridgeSurface,createAbyssBridgeGeometry,bridgeBreaks } from '../world/abyss-bridge.js';
 import { abyssMaterial } from '../world/abyss-material.js';
+import { yieldPreparation } from '../render/scene.js';
 
 const smooth=v=>{const u=Math.max(0,Math.min(1,v));return u*u*u*(10+u*(-15+6*u));};
 export function createWarehouseBridge({group,room,mats,player,audio,renderer,scene,camera,z0,width,reduced=false,narrationBusy=()=>false,gaze,escape=false}){
@@ -12,7 +13,8 @@ export function createWarehouseBridge({group,room,mats,player,audio,renderer,sce
   const surfaces=new Map(),props=[],seen=new WeakSet(),box=new THREE.Box3(),inverse=new THREE.Matrix4();
   const motion={value:reduced?1:0},breakDepth=new THREE.Vector2(),wings={uAbyssLeft:{value:0},uAbyssRight:{value:0},uAbyssReduced:motion,uBridgeBreaks:{value:breakDepth}};
   const textures=new Set(),uploaded=new WeakMap();
-  const compileQueue=new Set();let preparing=null;
+  const readyUploads=()=>renderer&&[...textures].some(t=>t.image&&t.image.complete!==false&&!t.isVideoTexture&&!t.isRenderTargetTexture&&!t.isCubeTexture&&uploaded.get(t)!==t.version);
+  const compileQueue=new Set(),compileObjects=[];let preparing=null;
   const queueCompile=object=>{if(renderer?.compileAsync&&scene&&camera)compileQueue.add(object);};
   const collectTextures=object=>object.traverse(o=>{for(const m of [].concat(o.material||[])){
     for(const t of Object.values(m))if(t?.isTexture)textures.add(t);
@@ -70,15 +72,16 @@ export function createWarehouseBridge({group,room,mats,player,audio,renderer,sce
       queueCompile(object);
       props.push({object,y:object.position.y,side:x<0?-1:1,anchors:[...anchors],depth});lastLeft=lastRight=-1;
     }
-    // Pre-upload while approaching, including maps that finished loading after
-    // the room's initial preparation. No image requests or new textures here.
+    // At most one ready upload per scan. Several decoded maps can otherwise
+    // turn a single preparation continuation into a multi-second driver wait.
     if(renderer)for(const t of textures){
       if(t.isVideoTexture||t.isRenderTargetTexture||t.isCubeTexture){textures.delete(t);continue;}
       if(!t.image||t.image.complete===false)continue;
-      if(uploaded.get(t)!==t.version){renderer.initTexture(t);uploaded.set(t,t.version);}textures.delete(t);
+      if(uploaded.get(t)!==t.version){renderer.initTexture(t);uploaded.set(t,t.version);textures.delete(t);break;}textures.delete(t);
     }
-    if(!preparing&&compileQueue.size){
-      const objects=[];for(const root of compileQueue)root.traverse(o=>{if(o.isMesh||o.isPoints||o.isSprite)objects.push(o);});compileQueue.clear();
+    if(!preparing&&(compileQueue.size||compileObjects.length)){
+      const unique=new Set(compileObjects);for(const root of compileQueue)root.traverse(o=>{if(o.isMesh||o.isPoints||o.isSprite)unique.add(o);});compileQueue.clear();
+      compileObjects.splice(0,compileObjects.length,...unique);const objects=compileObjects.splice(0,4);
       const subset={traverse:visit=>objects.forEach(visit),traverseVisible(){}};
       preparing=Promise.resolve(renderer.compileAsync(subset,camera,scene)).catch(e=>console.warn('abyss preparation',e)).finally(()=>{preparing=null;});
     }
@@ -98,7 +101,7 @@ export function createWarehouseBridge({group,room,mats,player,audio,renderer,sce
   }
   Object.defineProperties(B,{
     busy:{get:()=>!B.done&&B.state!=='idle'},holdNarration:{get:()=>B.busy||(!B.done&&B.roomTime<12)},ownsController:{get:()=>player.constrainMove===move},
-    preparing:{get:()=>!!preparing||compileQueue.size>0},
+    preparing:{get:()=>!!preparing||compileQueue.size>0||compileObjects.length>0||!!readyUploads()},
     stats:{get:()=>{let pitTriangles=0;pit.traverse(o=>{if(o.isMesh)pitTriangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);});return{surfaces:surfaces.size,props:props.length,vertices:[...surfaces.values()].reduce((n,s)=>n+s.restY.length,0),pitTriangles,stars:pit.getObjectByName('abisso-stelle').geometry.attributes.position.count};}},
   });
   B.reset=()=>{
@@ -147,6 +150,11 @@ export function createWarehouseBridge({group,room,mats,player,audio,renderer,sce
     apply();
     pit.userData.update(dt);
   };
-  B.prepare=async()=>{await pit.userData.ready;collectTextures(pit);scan();while(preparing){await preparing;scan();}look?.prepare();};
+  B.prepare=async()=>{
+    await pit.userData.ready;collectTextures(pit);
+    await yieldPreparation();scan();
+    while(preparing||compileQueue.size||compileObjects.length||readyUploads()){await preparing;await yieldPreparation();scan();}
+    look?.prepare();
+  };
   B.scan=scan;B.group=pit;return B;
 }

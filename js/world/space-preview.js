@@ -34,8 +34,15 @@ export function createSpacePreview({ renderer, camera, low = globalThis.__qualit
   };
   return { scene, camera: view, target, tex: target.texture, res, draw,
     async prepare() {
-      if (renderer.compileAsync) await renderer.compileAsync(scene, view);
-      else renderer.compile(scene, view);
+      // Match the offscreen output variant, restoring the live target before
+      // waiting for shader completion so ordinary frames can keep rendering.
+      const previous = renderer.getRenderTarget();
+      let compilation;
+      try {
+        renderer.setRenderTarget(target);
+        compilation = renderer.compileAsync ? renderer.compileAsync(scene, view) : renderer.compile(scene, view);
+      } finally { renderer.setRenderTarget(previous); }
+      await compilation;
       draw(0, camera.position, camera.quaternion);
     } };
 }
