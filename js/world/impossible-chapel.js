@@ -198,40 +198,6 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
     wearMesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({alphaMap:wearTexture,color:0x100b06,vertexColors:true,transparent:true,opacity:.27,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));wearMesh.name='cappella-fuliggine';group.add(wearMesh);
   }
   const skyGroup=new THREE.Group();skyGroup.name='cappella-cielo';group.add(skyGroup);
-  // A distant burning world hangs in the air beside the nave. It is alive: smoke and clouds flow, the fires flicker, the horned giants breathe and sway in slow motion, their eyes
-  // pulse and embers rise. One plane with a small shader (the artwork is the base layer), one Points draw; it dissolves as the chapel is swallowed.
-  const hangMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,fog:false,uniforms:{uMap:{value:null},uT:{value:0},uOp:{value:.92}},
-    vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:`varying vec2 vUv;uniform sampler2D uMap;uniform float uT,uOp;
-    float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-    float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-    float fbm(vec2 p){return .5*n(p)+.25*n(p*2.03+7.)+.125*n(p*4.1+13.);}
-    vec2 demon(vec2 q,vec2 c,vec2 r,float ph,float amp){vec2 d=(q-c)/r;float g=exp(-dot(d,d));return(d*r*sin(uT*.45+ph)*.55+vec2(sin(uT*.3+ph*1.7)*.8,sin(uT*.37+ph)*.5)*r*.35)*g*amp;}
-    void main(){
-      vec2 q=vec2(vUv.x,1.-vUv.y);
-      vec3 c0=texture2D(uMap,vUv).rgb;
-      float fire=smoothstep(.1,.45,c0.r-c0.b*.9)*smoothstep(.3,.65,c0.r);
-      float fl=fbm(vec2(q.x*13.,q.y*8.+uT*1.5));
-      vec2 w=(vec2(fbm(q*3.+vec2(0.,-uT*.05)),fbm(q*4.5+vec2(uT*.03,-uT*.11)))-.5)*.018*(.6+1.6*smoothstep(.65,.15,q.y));
-      w.y-=fire*(fl-.35)*.012;
-      w+=demon(q,vec2(.27,.38),vec2(.14,.24),0.,.045)+demon(q,vec2(.78,.36),vec2(.14,.24),2.1,.045)+demon(q,vec2(.47,.5),vec2(.1,.14),4.2,.05);
-      vec4 tx=texture2D(uMap,vec2(vUv.x+w.x,vUv.y-w.y));
-      vec3 col=tx.rgb;
-      float f2=smoothstep(.1,.45,col.r-col.b*.9)*smoothstep(.3,.65,col.r);
-      col*=1.+f2*(fl-.35)*1.9;
-      col+=vec3(1.,.42,.08)*f2*pow(fbm(vec2(q.x*9.+3.,q.y*5.+uT*.9)),2.)*.45;
-      float pul=.55+.45*sin(uT*1.1);
-      col+=vec3(1.,.4,.08)*(exp(-dot((q-vec2(.303,.21))/.012,(q-vec2(.303,.21))/.012))+exp(-dot((q-vec2(.727,.227))/.012,(q-vec2(.727,.227))/.012))+exp(-dot((q-vec2(.483,.337))/.01,(q-vec2(.483,.337))/.01)))*pul*1.6;
-      float ec=length(q-vec2(.5,.163));col+=vec3(.9,.5,.3)*exp(-pow((ec-.138)/.02,2.))*(.12+.1*sin(uT*.7+fbm(q*20.)*6.))*smoothstep(.0,.2,tx.a);
-      gl_FragColor=vec4(col,tx.a*uOp);}`});
-  new THREE.TextureLoader().load('assets/tex/portal_world.webp',t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;hangMat.uniforms.uMap.value=t;});
-  const hang=new THREE.Mesh(new THREE.PlaneGeometry(9,9),hangMat);hang.name='cappella-mondo-sospeso';hang.position.set(-6.5,7.2,-851);hang.rotation.y=.26;hang.frustumCulled=false;hang.renderOrder=3;group.add(hang);
-  const emberN=lowQuality?36:72,emberSeed=new Float32Array(emberN*3);{let sd=41;const r=()=>((sd=sd*16807%2147483647)/2147483647);for(let i=0;i<emberN*3;i++)emberSeed[i]=r();}
-  const emberMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false,uniforms:{uT:{value:0},uOp:{value:1}},
-    vertexShader:'attribute vec3 seed;uniform float uT;varying float vA;void main(){float life=fract(seed.z+uT*(.035+seed.y*.05));float x=(seed.x-.5)*7.+sin(uT*.6+seed.y*20.)*.25*life;float y=-1.6+life*5.2;vA=sin(life*3.14159)*(.5+.5*seed.y);vec4 mv=modelViewMatrix*vec4(x,y,.05,1.);gl_PointSize=clamp(46./-mv.z*(.5+seed.x),1.,5.);gl_Position=projectionMatrix*mv;}',
-    fragmentShader:'varying float vA;uniform float uOp;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;gl_FragColor=vec4(vec3(1.,.5,.15)*vA*uOp*(1.-d*2.),1.);}'});
-  const emberGeo=new THREE.BufferGeometry();emberGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(emberN*3),3));emberGeo.setAttribute('seed',new THREE.BufferAttribute(emberSeed,3));
-  const embers=new THREE.Points(emberGeo,emberMat);embers.frustumCulled=false;embers.renderOrder=4;hang.add(embers);
   // Lift the shared constellation into the opening above the forty-metre walls.
   // A fixed orientation only: the sky never follows the player's look rotation.
   skyGroup.rotation.z=.7;
@@ -343,7 +309,6 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
       if(globalThis.__lowQ&&!detailTrimmed){candles.trim();water.trim();sun.trim();detailTrimmed=true;}
       lensing.update(camera);sun.update(dt,camera);candles.setLevel(sun.state.level);stainedWindows.forEach(w=>w.update(time));
       water.update(dt);
-      {const k=1-Math.min(1,Math.max(0,fracture.age/3));hang.visible=k>.01;hangMat.uniforms.uOp.value=.92*k*(.92+.08*Math.sin(time*.8));hangMat.uniforms.uT.value=time;emberMat.uniforms.uT.value=time;emberMat.uniforms.uOp.value=k;hang.position.y=7.2+Math.sin(time*.55)*.18;hang.rotation.z=Math.sin(time*.4)*.012;}
     },
     move:null,
   };
