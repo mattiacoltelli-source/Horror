@@ -1,5 +1,27 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
+import { mergeGeometries } from '../../vendor/three/utils/BufferGeometryUtils.js';
+
+// Seal the actual lower rim of the selected LOD, rather than putting a disc
+// across the robe. Joined to the mantle: same stone, one draw, no open underside
+// when the whole figure lifts away from its architectural plinth.
+function closeLowerRim(front,mantle){
+  const rim=mesh=>{
+    const p=mesh.geometry.attributes.position,points=[];let y=Infinity;
+    for(let i=0;i<p.count;i++)y=Math.min(y,p.getY(i));
+    for(let i=0;i<p.count;i++)if(Math.abs(p.getY(i)-y)<1e-5)points.push(new THREE.Vector3(p.getX(i),y,p.getZ(i)));
+    return points.sort((a,b)=>a.x-b.x);
+  };
+  const points=[...rim(front),...rim(mantle).reverse()],outline=[];
+  for(const p of points)if(!outline.some(q=>q.distanceToSquared(p)<1e-10))outline.push(p);
+  const faces=THREE.ShapeUtils.triangulateShape(outline.map(p=>new THREE.Vector2(p.x,p.z)),[]),positions=[],normals=[],uv=[],indices=[];
+  for(const p of outline){positions.push(p.x,p.y,p.z);normals.push(0,-1,0);uv.push(p.x/3,p.z/3);}
+  for(const [a,b,c]of faces){const p=outline[a],q=outline[b],r=outline[c],down=(q.z-p.z)*(r.x-p.x)-(q.x-p.x)*(r.z-p.z);indices.push(a,...(down<0?[b,c]:[c,b]));}
+  const attribute=(name,values,size)=>new THREE.BufferAttribute(new (mantle.geometry.attributes[name].array.constructor)(values),size);
+  const cap=new THREE.BufferGeometry();cap.setAttribute('position',attribute('position',positions,3));cap.setAttribute('normal',attribute('normal',normals,3));cap.setAttribute('uv',attribute('uv',uv,2));cap.setIndex(indices);
+  const old=mantle.geometry;mantle.geometry=mergeGeometries([old,cap]);old.dispose();cap.dispose();
+  mantle.userData.solidBase={triangles:indices.length/3,contourPoints:outline.length};
+}
 
 // Full supplied figure on a curved relief with a closed rear mantle, built
 // offline. No skeleton, animation mixer, transparency or runtime sculpting.
@@ -25,6 +47,7 @@ export function createChapelStatue({parent,low=false}){
     map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=low?1:2;faceMaterial.map=map;if(!low)faceMaterial.emissiveMap=map;
     const unused=gltf.scene.getObjectByName(low?'custode-volto':'custode-volto-low');unused.parent.remove(unused);unused.geometry.dispose();
     front=gltf.scene.getObjectByName(low?'custode-volto-low':'custode-volto');
+    closeLowerRim(front,gltf.scene.getObjectByName('custode-cappuccio'));
     gltf.scene.traverse(o=>{if(o.isMesh){
       o.material=o===front?faceMaterial:material;o.castShadow=o.receiveShadow=false;
       const p=o.geometry.attributes.position,n=o.geometry.attributes.normal,colors=new Float32Array(p.count*3);

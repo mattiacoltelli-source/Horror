@@ -1,0 +1,597 @@
+{
+  "date": "2026-12-13",
+  "result": "PASS",
+  "baseline": "d73efae5798dc1cd84bd3005e59a69c3dd38614e",
+  "scope": "Shared chapel statue and visit; all base/personalized profiles.",
+  "changes": {
+    "solidBase": "Triangulated the actual selected-LOD lower outline, merged into the existing mantle with the same opaque stone material. Prepared before entry and shared with final vision.",
+    "ambientLight": {
+      "before": 0.825,
+      "after": 0.93225,
+      "increasePercent": 13,
+      "note": "Light intensity, not a 13 percent promise for tone-mapped pixel values."
+    }
+  },
+  "cpu": {
+    "result": "PASS",
+    "triangles": 107232,
+    "draws": 53,
+    "artTriangles": 110130,
+    "artMeshes": 71,
+    "artLoaded": 9,
+    "lowTriangles": 65130,
+    "lowCandles": 238,
+    "columns": 10,
+    "solidStatueBase": {
+      "normal": {
+        "triangles": 70,
+        "contourPoints": 72
+      },
+      "low": {
+        "triangles": 46,
+        "contourPoints": 48
+      }
+    },
+    "crackIndexBytes": {
+      "normal": 55104,
+      "low": 50976
+    },
+    "checks": [
+      "finite geometry",
+      "opaque statue underside / same moving mesh / both LODs",
+      "13 percent ambient fill / previous room restoration",
+      "actual asset files / shared geometry and textures",
+      "idle statue / steady candles / one halo per flame / shared niche texture",
+      "bounded high/low geometry / real window holes / shared reflection panorama",
+      "failed art fallback",
+      "altar/column/room collisions",
+      "warmup deduplication",
+      "entry/return",
+      "pause",
+      "parent visibility/pose/FOV/fog/lamps/caption restoration",
+      "one owned sound",
+      "manual look without movement / sticky heading / ownership restoration",
+      "growth / shared reflection radius / dynamic lensing / reset",
+      "debounce",
+      "stale action rejection",
+      "external transition cancellation"
+    ]
+  },
+  "mobileMedium": {
+    "baseline": "d73efae",
+    "quality": "mid",
+    "profile": "base",
+    "viewport": [
+      360,
+      804
+    ],
+    "runs": [
+      {
+        "stage": "before",
+        "frames": [
+          {
+            "id": "01-nave",
+            "inspection": false,
+            "phase": "idle",
+            "age": 0,
+            "ambient": 0.825,
+            "draw": {
+              "frame": 107,
+              "calls": 34,
+              "triangles": 83169,
+              "points": 3500,
+              "lines": 0
+            },
+            "memory": {
+              "geometries": 65,
+              "textures": 41
+            },
+            "programs": 44
+          },
+          {
+            "id": "02-altar",
+            "inspection": false,
+            "phase": "idle",
+            "age": 0,
+            "ambient": 0.825,
+            "draw": {
+              "frame": 113,
+              "calls": 24,
+              "triangles": 77591,
+              "points": 3500,
+              "lines": 0
+            },
+            "memory": {
+              "geometries": 65,
+              "textures": 41
+            },
+            "programs": 44
+          },
+          {
+            "id": "03-rising",
+            "inspection": false,
+            "phase": "lift",
+            "age": 23.816666666666595,
+            "ambient": 0.825,
+            "draw": {
+              "frame": 124,
+              "calls": 13,
+              "triangles": 23386,
+              "points": 3608,
+              "lines": 0
+            },
+            "memory": {
+              "geometries": 65,
+              "textures": 41
+            },
+            "programs": 44
+          },
+          {
+            "id": "04-underside",
+            "inspection": true,
+            "phase": "lift",
+            "age": 23.816666666666595,
+            "ambient": 0.825,
+            "draw": {
+              "frame": 133,
+              "calls": 13,
+              "triangles": 23386,
+              "points": 3608,
+              "lines": 0
+            },
+            "memory": {
+              "geometries": 65,
+              "textures": 41
+            },
+            "programs": 44
+          },
+          {
+            "id": "05-capture",
+            "inspection": false,
+            "phase": "lift",
+            "age": 25.533333333333164,
+            "ambient": 0.825,
+            "draw": {
+              "frame": 140,
+              "calls": 11,
+              "triangles": 22106,
+              "points": 3500,
+              "lines": 0
+            },
+            "memory": {
+              "geometries": 65,
+              "textures": 41
+            },
+            "programs": 44
+          },
+          {
+            "id": "06-realm",
+            "inspection": false,
+            "phase": "realm",
+            "age": 2.116666666666664,
+            "ambient": 0.825,
+            "draw": {
+              "frame": 151,
+              "calls": 5,
+              "triangles": 13788,
+              "points": 3500,
+              "lines": 0
+            },
+            "memory": {
+              "geometries": 65,
+              "textures": 41
+            },
+            "programs": 44
+          }
+        ],
+        "statue": {
+          "meshes": 2,
+          "triangles": 13056,
+          "typedArrayBytes": 454552,
+          "base": null
+        },
+        "underside": {
+          "rays": [
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "baseY": 8.579999923706055,
+          "scale": 1
+        }
+      },
+      {
+        "stage": "after",
+        "frames": [
+          {
+            "id": "01-nave",
+            "inspection": false,
+            "phase": "idle",
+            "age": 0,
+            "ambient": 0.9322499999999999,
+            "draw": {
+              "frame": 97,
+              "calls": 34,
+              "triangles": 83239,
+              "points": 3500,
+              "lines": 0
+            },
+            "memory": {
+              "geometries": 65,
+              "textures": 41
+            },
+            "programs": 44
+          },
+          {
+            "id": "02-altar",
+            "inspection": false,
+            "phase": "idle",
+            "age": 0,
+            "ambient": 0.9322499999999999,
+            "draw": {
+              "frame": 103,
+              "calls": 24,
+              "triangles": 77661,
+              "points": 3500,
+              "lines": 0
+            },
+            "memory": {
+              "geometries": 65,
+              "textures": 41
+            },
+            "programs": 44
+          },
+          {
+            "id": "03-rising",
+            "inspection": false,
+            "phase": "lift",
+            "age": 23.816666666666595,
+            "ambient": 0.9322499999999999,
+            "draw": {
+              "frame": 118,
+              "calls": 13,
+              "triangles": 23456,
+              "points": 3608,
+              "lines": 0
+            },
+            "memory": {
+              "geometries": 65,
+              "textures": 41
+            },
+            "programs": 44
+          },
+          {
+            "id": "04-underside",
+            "inspection": true,
+            "phase": "lift",
+            "age": 23.816666666666595,
+            "ambient": 0.9322499999999999,
+            "draw": {
+              "frame": 127,
+              "calls": 13,
+              "triangles": 23456,
+              "points": 3608,
+              "lines": 0
+            },
+            "memory": {
+              "geometries": 65,
+              "textures": 41
+            },
+            "programs": 44
+          },
+          {
+            "id": "05-capture",
+            "inspection": false,
+            "phase": "lift",
+            "age": 25.533333333333164,
+            "ambient": 0.9322499999999999,
+            "draw": {
+              "frame": 133,
+              "calls": 11,
+              "triangles": 22176,
+              "points": 3500,
+              "lines": 0
+            },
+            "memory": {
+              "geometries": 65,
+              "textures": 41
+            },
+            "programs": 44
+          },
+          {
+            "id": "06-realm",
+            "inspection": false,
+            "phase": "realm",
+            "age": 2.116666666666664,
+            "ambient": 0.9322499999999999,
+            "draw": {
+              "frame": 143,
+              "calls": 5,
+              "triangles": 13858,
+              "points": 3500,
+              "lines": 0
+            },
+            "memory": {
+              "geometries": 65,
+              "textures": 41
+            },
+            "programs": 44
+          }
+        ],
+        "statue": {
+          "meshes": 2,
+          "triangles": 13126,
+          "typedArrayBytes": 439708,
+          "base": {
+            "triangles": 70,
+            "contourPoints": 72
+          }
+        },
+        "underside": {
+          "rays": [
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "baseY": 8.579999923706055,
+          "scale": 1
+        },
+        "reset": {
+          "scale": 1,
+          "age": 0,
+          "owner": false
+        }
+      }
+    ],
+    "errors": [],
+    "result": "PASS",
+    "limitations": [
+      "Desktop Chromium SwiftShader, 360x804; no physical Android FPS or exact VRAM measurement.",
+      "Held-clock stages and fixed render ratio .8. The labelled underside view is a close geometry inspection, not the player path."
+    ]
+  },
+  "mobileLowPersonalized": {
+    "baseline": "d73efae",
+    "quality": "low",
+    "profile": "yana",
+    "viewport": [
+      360,
+      804
+    ],
+    "runs": [
+      {
+        "stage": "after",
+        "frames": [
+          {
+            "id": "01-nave",
+            "inspection": false,
+            "phase": "idle",
+            "age": 0,
+            "ambient": 0.9322499999999999,
+            "draw": {
+              "frame": 106,
+              "calls": 34,
+              "triangles": 53092,
+              "points": 1400,
+              "lines": 0
+            },
+            "memory": {
+              "geometries": 65,
+              "textures": 39
+            },
+            "programs": 44
+          },
+          {
+            "id": "02-altar",
+            "inspection": false,
+            "phase": "idle",
+            "age": 0,
+            "ambient": 0.9322499999999999,
+            "draw": {
+              "frame": 111,
+              "calls": 24,
+              "triangles": 50546,
+              "points": 1400,
+              "lines": 0
+            },
+            "memory": {
+              "geometries": 65,
+              "textures": 39
+            },
+            "programs": 44
+          },
+          {
+            "id": "03-rising",
+            "inspection": false,
+            "phase": "lift",
+            "age": 23.816666666666595,
+            "ambient": 0.9322499999999999,
+            "draw": {
+              "frame": 128,
+              "calls": 13,
+              "triangles": 13418,
+              "points": 1460,
+              "lines": 0
+            },
+            "memory": {
+              "geometries": 65,
+              "textures": 39
+            },
+            "programs": 44
+          },
+          {
+            "id": "04-underside",
+            "inspection": true,
+            "phase": "lift",
+            "age": 23.816666666666595,
+            "ambient": 0.9322499999999999,
+            "draw": {
+              "frame": 139,
+              "calls": 13,
+              "triangles": 13418,
+              "points": 1460,
+              "lines": 0
+            },
+            "memory": {
+              "geometries": 65,
+              "textures": 39
+            },
+            "programs": 44
+          },
+          {
+            "id": "05-capture",
+            "inspection": false,
+            "phase": "lift",
+            "age": 25.533333333333164,
+            "ambient": 0.9322499999999999,
+            "draw": {
+              "frame": 147,
+              "calls": 11,
+              "triangles": 12698,
+              "points": 1400,
+              "lines": 0
+            },
+            "memory": {
+              "geometries": 65,
+              "textures": 39
+            },
+            "programs": 44
+          },
+          {
+            "id": "06-realm",
+            "inspection": false,
+            "phase": "realm",
+            "age": 2.116666666666664,
+            "ambient": 0.9322499999999999,
+            "draw": {
+              "frame": 156,
+              "calls": 5,
+              "triangles": 6340,
+              "points": 1400,
+              "lines": 0
+            },
+            "memory": {
+              "geometries": 65,
+              "textures": 39
+            },
+            "programs": 44
+          }
+        ],
+        "statue": {
+          "meshes": 2,
+          "triangles": 5614,
+          "typedArrayBytes": 180572,
+          "base": {
+            "triangles": 46,
+            "contourPoints": 48
+          }
+        },
+        "underside": {
+          "rays": [
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "baseY": 8.579999923706055,
+          "scale": 1
+        },
+        "reset": {
+          "scale": 1,
+          "age": 0,
+          "owner": false
+        }
+      }
+    ],
+    "errors": [],
+    "result": "PASS",
+    "limitations": [
+      "Desktop Chromium SwiftShader, 360x804; no physical Android FPS or exact VRAM measurement.",
+      "Held-clock stages and fixed render ratio .8. The labelled underside view is a close geometry inspection, not the player path."
+    ]
+  },
+  "pwa": {
+    "legacyRecovery": {
+      "from": "ee4a40b",
+      "to": 2,
+      "queryPreserved": true,
+      "localStoragePreserved": true
+    },
+    "idleCheck": {
+      "onlinePrompt": true,
+      "activePlayCheckDeferred": true,
+      "manualActivation": true
+    },
+    "failedInstall": {
+      "previousShellRetained": true,
+      "recoveryRetry": true
+    },
+    "offlineReload": true,
+    "firstInstall": {
+      "navigations": 1,
+      "updateViaCache": "none"
+    },
+    "offlineRecoveryUI": {
+      "retryAvailable": true,
+      "existingGameLink": true,
+      "width": 320
+    },
+    "errors": [],
+    "result": "PASS",
+    "environment": "Real Chromium service workers; minimal shell fixture, not a graphics/device test."
+  },
+  "performance": {
+    "addedTriangles": {
+      "normal": 70,
+      "low": 46
+    },
+    "additionalDrawCalls": 0,
+    "mediumAltarDrawCalls": [
+      24,
+      24
+    ],
+    "mediumAltarTriangles": [
+      77591,
+      77661
+    ],
+    "statueTypedArrayBytes": [
+      454552,
+      439708
+    ],
+    "note": "Merged mantle indices use Uint16 instead of the original Uint32; typed-array totals are measured CPU data, not exact VRAM.",
+    "addedImageAssets": 0,
+    "addedTextures": 0,
+    "addedMaterials": 0,
+    "addedLights": 0,
+    "programTextureCountsDuringAscent": "No increase observed; same prepared programs and textures in final vision.",
+    "assetRequestsDuringAscent": 0
+  },
+  "visualReview": {
+    "viewport": [
+      360,
+      804
+    ],
+    "root": "/workspace/artifacts/horror-chapel-solid-base",
+    "reviewed": [
+      "mid-base/before-01-nave.png",
+      "mid-base/after-01-nave.png",
+      "mid-base/before-04-underside.png",
+      "mid-base/after-04-underside.png",
+      "mid-base/after-03-rising.png",
+      "mid-base/after-05-capture.png",
+      "low-yana/after-04-underside.png"
+    ],
+    "note": "The final captures await the native action-button fade before advancing the held clock."
+  },
+  "limits": [
+    "Desktop Chromium SwiftShader and CPU geometry tests; no physical Android FPS, thermal or exact VRAM measurement.",
+    "Held-clock stage captures, fixed .8 render ratio. The labelled close underside view is a geometry inspection rather than the player path.",
+    "The final focused runs were repeated only to allow the native CSS button fade to finish before held-clock captures; production geometry and lighting did not change.",
+    "No claim of driver stall timing or performance gain based on geometry byte totals."
+  ]
+}
