@@ -198,6 +198,10 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
     wearMesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({alphaMap:wearTexture,color:0x100b06,vertexColors:true,transparent:true,opacity:.27,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));wearMesh.name='cappella-fuliggine';group.add(wearMesh);
   }
   const skyGroup=new THREE.Group();skyGroup.name='cappella-cielo';group.add(skyGroup);
+  // A distant burning world hangs in the air beside the nave: a soft-edged picture, slowly bobbing. It dissolves as the chapel is swallowed.
+  const hangMat=new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,fog:false,toneMapped:false,opacity:.92});
+  new THREE.TextureLoader().load('assets/tex/portal_world.webp',t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;hangMat.map=t;hangMat.needsUpdate=true;});
+  const hang=new THREE.Mesh(new THREE.PlaneGeometry(9,9),hangMat);hang.name='cappella-mondo-sospeso';hang.position.set(-6.5,7.2,-851);hang.rotation.y=.26;hang.frustumCulled=false;hang.renderOrder=3;group.add(hang);
   // Lift the shared constellation into the opening above the forty-metre walls.
   // A fixed orientation only: the sky never follows the player's look rotation.
   skyGroup.rotation.z=.7;
@@ -309,6 +313,7 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
       if(globalThis.__lowQ&&!detailTrimmed){candles.trim();water.trim();sun.trim();detailTrimmed=true;}
       lensing.update(camera);sun.update(dt,camera);candles.setLevel(sun.state.level);stainedWindows.forEach(w=>w.update(time));
       water.update(dt);
+      {const k=1-Math.min(1,Math.max(0,fracture.age/3));hang.visible=k>.01;hangMat.opacity=.92*k*(.9+.1*Math.sin(time*.8));hang.position.y=7.2+Math.sin(time*.55)*.18;hang.rotation.z=Math.sin(time*.4)*.012;}
     },
     move:null,
   };
