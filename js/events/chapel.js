@@ -8,7 +8,7 @@ export const CHAPEL_DOOR={x:-1.68,y:1.04,z:-487.5};
 export const CHAPEL_FINAL_SIGIL=CHAPEL.sigil;
 export function createImpossibleChapel(options){return createChapelVisit({...options,view:createChapelView({mats:options.mats,reduced:options.reduced,planetSky:options.planetSky,lowQuality:!!globalThis.__lowQ})});}
 
-export function createChapelVisit({view,scene,camera,player,lights,audio,story,prepare,actBtn,fade,subtitle,stopVoices=()=>{},getCellar=()=>null,soleLight,reduced=false}){
+export function createChapelVisit({view,scene,camera,player,lights,audio,story,prepare,renderer,actBtn,fade,subtitle,stopVoices=()=>{},getCellar=()=>null,soleLight,reduced=false}){
   const C={...view,state:'idle',near:false,occupied:false,requestStart:false,time:0,finale:false},direction=new THREE.Vector3(),position=new THREE.Vector3(),baseFov=camera.fov;
   const hemi=scene.children.find(o=>o.isHemisphereLight),lookTarget=new THREE.Vector3(CHAPEL_DOOR.x,CHAPEL_DOOR.y,CHAPEL_DOOR.z);
   const cuePosition=[0,24,-861];
@@ -16,10 +16,10 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
   let solarAudio=null,solarLight=null;
   const stopSun=()=>{solarAudio?.stop();solarAudio=null;C.monument?.candles.setLevel(1);if(soleLight&&solarLight){soleLight.position.copy(solarLight.position);soleLight.color.copy(solarLight.color);soleLight.intensity=solarLight.intensity;soleLight.distance=solarLight.distance;soleLight.decay=solarLight.decay;solarLight=null;}};
   scene.add(C.group);
-  const ascent=C.ascent=createChapelAscent({view:C,scene,camera,player,audio,fade,reduced,onCross:stopSun});
+  const ascent=C.ascent=createChapelAscent({view:C,scene,camera,player,audio,fade,soleLight,reduced,onCross:stopSun});
   const onSigil=()=>Math.hypot(player.pos.x-CHAPEL_FINAL_SIGIL[0],player.pos.z-CHAPEL_FINAL_SIGIL[2])<1.45&&Math.abs(player.pos.y-CHAPEL_FINAL_SIGIL[1])<.5;
   const prompt=value=>{if(value===C.near)return;const owned=C.near;C.near=value;if(value){actBtn.textContent=C.finale?'ASCENDI':'APRI';actBtn.classList.remove('hidden');}else if(owned)actBtn.classList.add('hidden');};
-  C.prepare=()=>prepared??=(async()=>{await Promise.all([C.ready,ascent.ready]);await prepare?.({roots:[C.group,ascent.realm]});C.prepared=true;})();
+  C.prepare=()=>prepared??=(async()=>{await Promise.all([C.ready,ascent.ready]);await prepare?.({roots:[C.group,ascent.realm,...(C.monument?.fracture.root.children||[])]});await C.monument?.fracture.prepare(renderer,camera);C.prepared=true;})();
   C.invalidate=()=>{prepared=null;C.prepared=false;};
   const facing=(target,range,dot)=>{direction.copy(target).sub(player.pos);const distance=direction.length();return distance<range&&distance>.03&&direction.multiplyScalar(1/distance).dot(player.forward)>dot;};
   const hideCaption=()=>{subtitle.style.opacity=0;};

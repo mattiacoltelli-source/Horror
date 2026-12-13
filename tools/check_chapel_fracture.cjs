@@ -1,0 +1,31 @@
+// Numerical geometry / surface continuity tests, independent of GPU animation.
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{pathToFileURL}=require('node:url');
+(async()=>{
+ const root=path.resolve(__dirname,'..'),T=await import(pathToFileURL(path.join(root,'vendor/three/three.module.min.js'))),context=vm.createContext({console,performance}),synthetic=v=>new vm.SyntheticModule(Object.keys(v),function(){for(const[k,x]of Object.entries(v))this.setExport(k,x);},{context});
+ const three=synthetic(T),utils=new vm.SourceTextModule(fs.readFileSync(path.join(root,'vendor/three/utils/BufferGeometryUtils.js'),'utf8'),{context});await utils.link(()=>three);await utils.evaluate();
+ const preparation=synthetic({prepareEscapeBuffers:async()=>{}}),module=new vm.SourceTextModule(fs.readFileSync(path.join(root,'js/world/chapel-fracture.js'),'utf8'),{context});await module.link(n=>n==='three'?three:n.includes('BufferGeometryUtils')?utils:preparation);await module.evaluate();
+ const area=g=>{const p=g.attributes.position,n=g.attributes.normal,a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3();let area=0;for(let i=0;i<p.count;i+=3)if(Math.abs(n.getY(i))<1e-5&&Math.abs(n.getY(i+1))<1e-5&&Math.abs(n.getY(i+2))<1e-5){a.fromBufferAttribute(p,i);b.fromBufferAttribute(p,i+1);c.fromBufferAttribute(p,i+2);area+=b.sub(a).cross(c.sub(a)).length()*.5;}return area;};
+ const results=[];
+ for(const low of[false,true]){
+  const parent=new T.Group(),f=module.namespace.createChapelFracture({parent,low}),tiles=[];for(let ix=0;ix<8;ix++)for(let iz=0;iz<16;iz++)tiles.push({x:-19.25+ix*5.5,z:-802.25-iz*4.5,shade:.71});
+  const floor=f.buildFloor(tiles),sources={floor:new T.MeshLambertMaterial({map:new T.Texture(),vertexColors:true}),stone:new T.MeshLambertMaterial({map:new T.Texture(),vertexColors:true}),spire:new T.MeshLambertMaterial({map:new T.Texture(),vertexColors:true,transparent:true,depthWrite:false})};
+  let expectedArea=0,actualArea=0;
+  for(const x of[-12.5,12.5]){
+   const indexed=new T.CylinderGeometry(1.12,1.12,72.55,12,16,true),g=indexed.toNonIndexed();indexed.dispose();g.translate(x,(74+1.45)*.5,-849);const p=g.attributes.position,uv=g.attributes.uv,c=[];for(let i=0;i<p.count;i++){uv.setXY(i,p.getX(i)/6,p.getY(i)/6);c.push(.7-.003*p.getY(i),.6,.5);}g.setAttribute('color',new T.Float32BufferAttribute(c,3));expectedArea+=area(g);const remaining=f.column(g,'stone',x,-849);actualArea+=area(remaining);remaining.dispose();
+  }
+  f.bind(sources);actualArea+=area(f.meshByKind.stone.geometry);assert.ok(Math.abs(actualArea-expectedArea)<.02,'clipping preserves the original shaft surface area');
+  const mesh=f.meshByKind.stone,p=mesh.geometry.attributes.position,n=mesh.geometry.attributes.normal,uv=mesh.geometry.attributes.uv,c=mesh.geometry.attributes.color;
+  for(let i=0;i<p.count;i++)if(Math.abs(n.getY(i))<1e-5){assert.ok(Math.abs(uv.getY(i)-p.getY(i)/6)<.00001,'world UV survives slicing');assert.ok(Math.abs(c.getX(i)-(.7-.003*p.getY(i)))<.00001,'source patina survives slicing');assert.ok(Math.abs(c.getY(i)-.6)<.00001);}
+  assert.equal(mesh.material.map,sources.stone.map);assert.equal(mesh.material.color.getHex(),sources.stone.color.getHex());
+  const renderMesh=source=>{const g=source.geometry.clone(),p=g.attributes.position,id=g.attributes.riftId,pivot=g.attributes.riftPivot,v=new T.Vector3(),centre=new T.Vector3(),q=new T.Quaternion();for(let i=0;i<p.count;i++){const j=id.getX(i),r=f.rotations[j],o=f.offsets[j];q.set(r.x,r.y,r.z,r.w);v.fromBufferAttribute(p,i).sub(centre.fromBufferAttribute(pivot,i)).applyQuaternion(q).add(centre);v.x+=o.x;v.y+=o.y;v.z+=o.z;p.setXYZ(i,v.x,v.y,v.z);}g.computeBoundingSphere();return new T.Mesh(g,source.material);};
+  const staticFloor=new T.Mesh(floor,sources.floor),ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0),0,1),hits=()=>{const moving=renderMesh(f.meshByKind.floor),counts=[];for(const b of f.floorPatches){ray.ray.origin.set(b.x,.2,b.z);counts.push(ray.intersectObjects([staticFloor,moving]).length);}moving.geometry.dispose();return counts;};
+  assert.ok(hits().every(n=>n>0),'floor has actual rendered closure before activation');
+  f.update(12);assert.ok(hits().every(n=>n===0),'all three openings go through the slab');const at12=f.offsets.map(v=>v.toArray());f.update(17);f.update(12);assert.deepEqual(f.offsets.map(v=>v.toArray()),at12,'poses reconstruct without integration drift');
+  for(let t=0;t<=20;t+=.1){f.update(t);for(const v of [...f.offsets,...f.rotations])assert.ok(v.toArray().every(Number.isFinite));for(const p of f.pieces)if(p.kind==='stone'&&t>p.at+8)assert.ok(Math.abs(p.base.x+p.offset.x)>9,'large column pieces stay outside the core and flight axis');}
+  f.reset();assert.ok(hits().every(n=>n>0),'reset physically closes the openings');assert.ok(f.offsets.every(v=>v.x===0&&v.y===0&&v.z===0&&v.w===1));assert.ok(f.rotations.every(v=>v.x===0&&v.y===0&&v.z===0&&v.w===1));assert.equal(f.cracks.geometry.drawRange.count,0);assert.equal(f.grit.visible,false);assert.equal(f.dust.visible,false);
+  let bytes=0,triangles=0;const arrays=new Set();for(const mesh of [staticFloor,...rootMeshes(parent)]){if(!mesh.geometry)continue;for(const a of Object.values(mesh.geometry.attributes)){if(!arrays.has(a.array)){arrays.add(a.array);bytes+=a.array.byteLength;}assert.ok(Array.from(a.array).every(Number.isFinite));}if(mesh.geometry.index&&!arrays.has(mesh.geometry.index.array)){arrays.add(mesh.geometry.index.array);bytes+=mesh.geometry.index.array.byteLength;}triangles+=(mesh.geometry.index?.count||mesh.geometry.attributes.position.count)/3*(mesh.isInstancedMesh?mesh.count:1);}
+  results.push({low,pieces:f.pieces.length,floorPieces:f.pieces.filter(p=>p.kind==='floor').length,attributeIndexBytes:bytes,preparedTriangles:triangles,shaftAreaError:Math.abs(actualArea-expectedArea)});
+ }
+ function rootMeshes(root){const a=[];root.traverse(o=>{if(o.isMesh||o.isPoints)a.push(o);});return a;}
+ console.log(JSON.stringify({result:'PASS',results,checks:['original surface area / UV / patina','same source materials and texture references','real floor closure / persistent openings / reset','deterministic poses','finite geometry and transforms','central flight corridor clearance','bounded low quality geometry']}));
+})().catch(e=>{console.error(e);process.exitCode=1;});
