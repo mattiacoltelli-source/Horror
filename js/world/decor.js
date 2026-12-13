@@ -23,8 +23,8 @@ export function tunnelPipeReturns(len,x,y,thin=false){
 }
 const pendingDecor = new WeakMap();
 export const decorReady = group => Promise.all(pendingDecor.get(group) || []);
-const add = (group, kit, pl) => {
-  const job = (async () => { try { const m = await kitMesh(kit, pl); if (m) { m.traverse((o) => { o.userData.decor = true; if (globalThis.__lowQ) o.visible = false; }); group.add(m); } } catch (e) { console.warn('decor', kit, e); } })();
+const add = (group, kit, pl, post) => {
+  const job = (async () => { try { const m = await kitMesh(kit, pl); if (m) { post?.(m); m.traverse((o) => { o.userData.decor = true; if (globalThis.__lowQ) o.visible = false; }); group.add(m); } } catch (e) { console.warn('decor', kit, e); } })();
   const pending = pendingDecor.get(group) || []; pending.push(job); pendingDecor.set(group, pending);
   return job;
 };
@@ -45,7 +45,9 @@ export function decorTunnel(group) {
   burnDecals(group, [{ k: 'wall', p: [-1.393, 1.0, -46.5], wall: '+x', w: 1.7, h: 1.8, a: 0.3 }]);   // un segno di fumo vicino al portone: il fuoco ha toccato anche qui
   patchDecals(group, [{ img: 'assets/tex/pt_gravel.webp', p: [-0.5, 0.012, -16.7], wall: 'floor', w: 1.5, h: 2.3, rot: 0.55 }, { img: 'assets/tex/pt_layers.webp', p: [-0.3, 0.012, -33.5], wall: 'floor', w: 1.8, h: 2.8, rot: -0.15 }]);   // tunnel: cemento grezzo a chiazze sul pavimento
   add(group, 'ind', clearDoors(runZ('modular_industrial_pipes_01_pipe02', 1.95, -1.27, 2.0, 2.4, -48.4), 1.95));
-  add(group, 'pipes', [...clearDoors(runZ('pipe_thin_200cm_metal', 2.0, -1.33, 1.62, 2.4, -48.4).map((p) => ({ ...p, r: [0, P2, 0] })), 2.0),...tunnelPipeReturns(1.95,-1.27,2.0),...tunnelPipeReturns(2,-1.33,1.62,true)]);
+  add(group, 'pipes', [...clearDoors(runZ('pipe_thin_200cm_metal', 2.0, -1.33, 1.62, 2.4, -48.4).map((p) => ({ ...p, r: [0, P2, 0] })), 2.0),]);
+  // the elbows that bury the pipes in the wall come out of the kit as new polished steel: weather them (soot, rust) so they match the old runs
+  add(group, 'pipes', [...tunnelPipeReturns(1.95,-1.27,2.0),...tunnelPipeReturns(2,-1.33,1.62,true)], (m) => { aged(m, 1, 0.95, 'rust_ov2'); m.traverse((o) => { if (o.isMesh) [].concat(o.material).forEach((mt) => mt.color?.multiplyScalar(0.5)); }); });
   add(group, 'cables', [...cableRun(1.38, 2.0, -28, -31.5)]);
   add(group, 'manhole', manhole(-0.15, -14.5));
   sideGate(group, 1.4, -11);
