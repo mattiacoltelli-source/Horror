@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { createEscapeState, ESCAPE_ACTIONS } from './hybrid-escape-state.js';
+import { prepareEscapeBuffers } from '../render/escape-preparation.js';
 import { createHybridEscapeArt } from '../world/hybrid-escape-art.js';
 
 const clamp=THREE.MathUtils.clamp,smooth=(a,b,t)=>THREE.MathUtils.smoothstep(t,a,b);
 const LABEL={duck:['↓','ABBASSATI'],jump:['↑','SALTA'],right:['→','DESTRA'],left:['←','SINISTRA']};
-export function createHybridEscape({group,mats,bridge,player,controls,camera,audio,z0,wallPanels=[],reduced=false}){
- const art=createHybridEscapeArt({parent:group,mats,bridge,z0,wallPanels,reduced}),E={prepared:false,completed:false,art};
+export function createHybridEscape({group,mats,bridge,player,controls,camera,audio,z0,wallPanels=[],ceiling,renderer,reduced=false}){
+ const art=createHybridEscapeArt({parent:group,mats,bridge,z0,wallPanels,ceiling,reduced}),E={prepared:false,completed:false,art};
  const start=new THREE.Vector3(),checkpointPosition=new THREE.Vector3(),euler=new THREE.Euler(0,0,0,'YXZ');
  let original=null,bed=null,lookYaw=0,lookPitch=0,duck=0,lastFoot=-1,visibleCue=-1,pointer=null,downX=0,downY=0,gestureMoved=false;
  const hud=document.createElement('section');hud.id='escape-hud';hud.className='escape-hud hidden';hud.setAttribute('aria-label','Fuga');
@@ -52,13 +53,13 @@ export function createHybridEscape({group,mats,bridge,player,controls,camera,aud
   blink.style.opacity=model.state==='retry'?String(smooth(.28,.65,model.retryAge)*(1-smooth(.72,.90,model.retryAge))*.95):'0';
  }
  E.ready=art.ready;
- E.prepare=async prepare=>{await E.ready;group.updateWorldMatrix(true,true);await prepare?.({roots:[...art.group.children,...art.wallRoot.children]});E.prepared=true;};
+ E.prepare=async prepare=>{await E.ready;const roots=[...art.group.children,...art.wallRoot.children,...art.ceiling.root.children,...art.ceiling.preparationRoots];group.updateWorldMatrix(true,true);await prepare?.({roots});await prepareEscapeBuffers(renderer,camera,roots);E.prepared=true;};
  E.start=()=>{
   if(!E.prepared||E.active||E.completed)return false;
   bridge.beginManual();original={owner:player.motionOwner??null,speed:player.speedMul??1,look:player.lookMul??1,lookOnly:controls.lookOnly??false,frozen:player.frozen,fov:camera.fov};
   lookYaw=player.yaw;lookPitch=clamp(player.pitch,-1.15,1.15);duck=0;lastFoot=-1;controls.reset?.();controls.lookOnly=true;player.motionOwner=E;player.frozen=false;art.group.visible=true;hud.classList.remove('hidden');message.textContent='';bed=audio.collapseScene?.([0,2,z0-13]);model.start();ui();return true;
  };
- E.cancel=()=>{model.cancel();hud.classList.add('hidden');release();art.hide();pointer=null;};
+ E.cancel=()=>{model.cancel();hud.classList.add('hidden');release();art.hide();art.ceiling.reset();bridge.setRoofOpen?.(0);pointer=null;};
  E.reset=()=>{E.cancel();E.completed=false;};
  E.update=enabled=>{
   if(!enabled&&E.active){E.cancel();bridge.leave();}
@@ -84,11 +85,13 @@ export function createHybridEscape({group,mats,bridge,player,controls,camera,aud
   else if(model.stage.id==='approach')message.textContent='';
   else if(model.stage.id==='revelation')message.textContent=model.elapsed<2.8?'Puoi guardare anche sotto di te':'';
   for(const [at,metal]of[[4.1+Math.sqrt(4.66/1.62),true],[(model.marks['impossible-run']??Infinity)+1.55,false],[(model.marks['approach-left']??Infinity)+1.55,false]])if(previousAge<at&&model.age>=at)bed?.impact(.85,metal);
+  const roofEvents=art.ceiling.events(model);for(const cue of roofEvents){for(const [at,power]of[[cue.age-1.1,.20],[cue.age,.48]])if(previousAge<at&&model.age>=at)bed?.impact(power,true);}
   art.update(model,player.pos);ui();
   player.speedNow=Math.abs(player.pos.z-oldZ)/Math.max(.001,dt);
   const foot=Math.floor(model.age*2.5);if(foot!==lastFoot&&player.speedNow>.2&&!model.stage.height&&model.state==='running'){lastFoot=foot;audio.step?.(.82);}
   camera.position.copy(player.pos);
   const impactAge=model.age-(4.1+Math.sqrt(4.66/1.62));if(!reduced&&impactAge>=0&&impactAge<.35)camera.position.y+=Math.sin(impactAge*53)*.009*Math.exp(-impactAge*9);
+  if(!reduced)for(const cue of roofEvents){const t=model.age-cue.age;if(t>0&&t<.38)camera.position.y+=Math.sin(t*47)*.006*Math.exp(-t*8);}
   player.yaw+=(lookYaw-player.yaw)*(1-Math.exp(-dt*20));player.pitch+=(lookPitch-player.pitch)*(1-Math.exp(-dt*20));
   euler.set(player.pitch,player.yaw,0,'YXZ');camera.quaternion.setFromEuler(euler);player.forward.set(0,0,-1).applyQuaternion(camera.quaternion);
  };

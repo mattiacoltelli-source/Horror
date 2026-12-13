@@ -1,0 +1,2953 @@
+{
+  "baseline": "c75e4544cf4317ae8604789f62b7a20e136e1a3f",
+  "evidenceDirectory": "/workspace/artifacts/horror-escape-roof",
+  "roofGeometry": {
+    "result": "PASS",
+    "bufferBytes": 716820,
+    "triangles": 7124,
+    "meshes": 22,
+    "pieces": 18,
+    "lowPieces": 12,
+    "checks": [
+      "closed initial roof",
+      "area/UV matched cap partition",
+      "real persistent holes / remaining cornice",
+      "opaque 30cm fractured concrete",
+      "finite geometry",
+      "no wall penetration above floor",
+      "pure checkpoint reconstruction",
+      "full restart",
+      "fixture source/support and reset",
+      "shared materials / no images"
+    ]
+  },
+  "escapeCore": {
+    "result": "PASS",
+    "runs": [
+      {
+        "hz": 15,
+        "time": 36.533333333333466
+      },
+      {
+        "hz": 30,
+        "time": 36.56666666666715
+      },
+      {
+        "hz": 60,
+        "time": 36.41666666666588
+      },
+      {
+        "hz": 120,
+        "time": 36.29166666666525
+      }
+    ],
+    "fragments": 276,
+    "gapAreas": [
+      1.89280763925035,
+      2.7430079135074266
+    ],
+    "checks": [
+      "real gap geometry / jagged shared edges",
+      "surface area and UV preservation",
+      "five explicit actions at 15/30/60/120 Hz",
+      "joystick cannot complete cues",
+      "local retry / previous actions preserved",
+      "assistance",
+      "pause / wrong input / cancel",
+      "physical obstacle / player-radius clearance",
+      "true underside openings",
+      "continuous debris trajectories",
+      "world-anchored dust",
+      "continuous restoration"
+    ]
+  },
+  "passiveBridge": {
+    "result": "PASS",
+    "floorTriangles": 94,
+    "stats": {
+      "surfaces": 2,
+      "props": 4,
+      "vertices": 288,
+      "pitTriangles": 618,
+      "stars": 700
+    },
+    "physics": "flat bridge, real descending wings, diagonal/side-entry/backwards safe",
+    "lifecycle": "late surfaces, restore, reset, leave, reduced motion and narration"
+  },
+  "mediumComparison": {
+    "baseline": "c75e454",
+    "viewport": [
+      360,
+      804
+    ],
+    "quality": "mid",
+    "profile": "base",
+    "reduced": false,
+    "frames": [
+      {
+        "stage": "before",
+        "id": "01-intact-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "warning",
+        "age": 0.41666666666666663,
+        "pos": [
+          0.08318707501446759,
+          1.62,
+          -407.0092592592593
+        ],
+        "draw": {
+          "frame": 68,
+          "calls": 16,
+          "triangles": 14557,
+          "points": 810,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 120,
+          "textures": 333
+        },
+        "programs": 134,
+        "actions": [],
+        "roof": null,
+        "perf": {
+          "softwareFrameMedianMs": 100,
+          "softwareFrameP95Ms": 133.29999999999927,
+          "samples": 32,
+          "artUpdateMeanMs": 0.11700000002980232
+        }
+      },
+      {
+        "stage": "before",
+        "id": "02-cracks-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "warning",
+        "age": 3.0333333333333274,
+        "pos": [
+          0,
+          1.62,
+          -407.0674074074075
+        ],
+        "draw": {
+          "frame": 122,
+          "calls": 19,
+          "triangles": 17684,
+          "points": 862,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 125,
+          "textures": 333
+        },
+        "programs": 134,
+        "actions": [],
+        "roof": null
+      },
+      {
+        "stage": "before",
+        "id": "03-separation-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "approach",
+        "age": 4.7499999999999885,
+        "pos": [
+          0,
+          1.62,
+          -407.175
+        ],
+        "draw": {
+          "frame": 132,
+          "calls": 18,
+          "triangles": 17694,
+          "points": 810,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 125,
+          "textures": 333
+        },
+        "programs": 134,
+        "actions": [],
+        "roof": null
+      },
+      {
+        "stage": "before",
+        "id": "03b-falling-front",
+        "yaw": 0,
+        "pitch": 0.35,
+        "phase": "approach",
+        "age": 4.7499999999999885,
+        "pos": [
+          0,
+          1.62,
+          -407.175
+        ],
+        "draw": {
+          "frame": 143,
+          "calls": 91,
+          "triangles": 135592,
+          "points": 810,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 125,
+          "textures": 333
+        },
+        "programs": 134,
+        "actions": [],
+        "roof": null
+      },
+      {
+        "stage": "before",
+        "id": "04-beam-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "duck",
+        "age": 7.333333333333313,
+        "pos": [
+          0,
+          1.62,
+          -408
+        ],
+        "draw": {
+          "frame": 152,
+          "calls": 19,
+          "triangles": 17702,
+          "points": 862,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 125,
+          "textures": 333
+        },
+        "programs": 134,
+        "actions": [],
+        "roof": null
+      },
+      {
+        "stage": "before",
+        "id": "05-revelation-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "revelation",
+        "age": 14.866666666666985,
+        "pos": [
+          0,
+          1.62,
+          -413.19950903488217
+        ],
+        "draw": {
+          "frame": 175,
+          "calls": 17,
+          "triangles": 15092,
+          "points": 810,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 125,
+          "textures": 333
+        },
+        "programs": 134,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          }
+        ],
+        "roof": null,
+        "perf": {
+          "softwareFrameMedianMs": 100,
+          "softwareFrameP95Ms": 116.70000000000437,
+          "samples": 32,
+          "artUpdateMeanMs": 0.010999999940395355
+        }
+      },
+      {
+        "stage": "before",
+        "id": "05b-revelation-down",
+        "yaw": 0,
+        "pitch": -1.12,
+        "phase": "revelation",
+        "age": 14.866666666666985,
+        "pos": [
+          0,
+          1.62,
+          -413.19950903488217
+        ],
+        "draw": {
+          "frame": 228,
+          "calls": 27,
+          "triangles": 25628,
+          "points": 810,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 126,
+          "textures": 333
+        },
+        "programs": 134,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          }
+        ],
+        "roof": null
+      },
+      {
+        "stage": "before",
+        "id": "05c-revelation-back",
+        "yaw": 3.141592653589793,
+        "pitch": 0.55,
+        "phase": "revelation",
+        "age": 14.866666666666985,
+        "pos": [
+          0,
+          1.62,
+          -413.19950903488217
+        ],
+        "draw": {
+          "frame": 237,
+          "calls": 27,
+          "triangles": 39448,
+          "points": 810,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 130,
+          "textures": 333
+        },
+        "programs": 134,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          }
+        ],
+        "roof": null
+      },
+      {
+        "stage": "before",
+        "id": "05d-revelation-side",
+        "yaw": 1.5707963267948966,
+        "pitch": 0.7,
+        "phase": "revelation",
+        "age": 14.866666666666985,
+        "pos": [
+          0,
+          1.62,
+          -413.19950903488217
+        ],
+        "draw": {
+          "frame": 246,
+          "calls": 18,
+          "triangles": 8362,
+          "points": 810,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 133,
+          "textures": 333
+        },
+        "programs": 134,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          }
+        ],
+        "roof": null
+      },
+      {
+        "stage": "before",
+        "id": "06-pier-release-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "impossible-run",
+        "age": 18.866666666666877,
+        "pos": [
+          0,
+          1.62,
+          -414.0125
+        ],
+        "draw": {
+          "frame": 255,
+          "calls": 19,
+          "triangles": 15468,
+          "points": 810,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 135,
+          "textures": 333
+        },
+        "programs": 134,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          }
+        ],
+        "roof": null
+      },
+      {
+        "stage": "before",
+        "id": "07-first-dodge-front",
+        "yaw": 0,
+        "pitch": 0.25,
+        "phase": "avoid-right",
+        "age": 21.283333333333406,
+        "pos": [
+          0,
+          1.62,
+          -414.8
+        ],
+        "draw": {
+          "frame": 263,
+          "calls": 72,
+          "triangles": 121202,
+          "points": 862,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 135,
+          "textures": 333
+        },
+        "programs": 134,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          }
+        ],
+        "roof": null
+      },
+      {
+        "stage": "before",
+        "id": "08-last-ceiling-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "avoid-left",
+        "age": 24.799999999999873,
+        "pos": [
+          0.58,
+          1.62,
+          -417
+        ],
+        "draw": {
+          "frame": 277,
+          "calls": 20,
+          "triangles": 33198,
+          "points": 862,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 135,
+          "textures": 333
+        },
+        "programs": 134,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          },
+          {
+            "index": 9,
+            "action": "right",
+            "source": "button",
+            "age": 21.283333333333406
+          }
+        ],
+        "roof": null
+      },
+      {
+        "stage": "before",
+        "id": "09-last-flight-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "last-flight",
+        "age": 30.016666666666243,
+        "pos": [
+          -0.58,
+          2.594927912181823,
+          -421.3553935860058
+        ],
+        "draw": {
+          "frame": 299,
+          "calls": 18,
+          "triangles": 29673,
+          "points": 810,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 135,
+          "textures": 333
+        },
+        "programs": 134,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          },
+          {
+            "index": 9,
+            "action": "right",
+            "source": "button",
+            "age": 21.283333333333406
+          },
+          {
+            "index": 12,
+            "action": "left",
+            "source": "button",
+            "age": 24.799999999999873
+          },
+          {
+            "index": 15,
+            "action": "jump",
+            "source": "button",
+            "age": 29.21666666666629
+          }
+        ],
+        "roof": null
+      },
+      {
+        "stage": "before",
+        "id": "10-after-up",
+        "yaw": 3.141592653589793,
+        "pitch": 1,
+        "phase": "landing",
+        "age": 33.833333333332696,
+        "pos": [
+          0,
+          1.62,
+          -423
+        ],
+        "draw": {
+          "frame": 309,
+          "calls": 24,
+          "triangles": 42870,
+          "points": 810,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 135,
+          "textures": 333
+        },
+        "programs": 134,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          },
+          {
+            "index": 9,
+            "action": "right",
+            "source": "button",
+            "age": 21.283333333333406
+          },
+          {
+            "index": 12,
+            "action": "left",
+            "source": "button",
+            "age": 24.799999999999873
+          },
+          {
+            "index": 15,
+            "action": "jump",
+            "source": "button",
+            "age": 29.21666666666629
+          }
+        ],
+        "roof": null
+      },
+      {
+        "stage": "before",
+        "id": "10b-landing-forward-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "landing",
+        "age": 33.833333333332696,
+        "pos": [
+          0,
+          1.62,
+          -423
+        ],
+        "draw": {
+          "frame": 318,
+          "calls": 19,
+          "triangles": 29703,
+          "points": 810,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 135,
+          "textures": 333
+        },
+        "programs": 134,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          },
+          {
+            "index": 9,
+            "action": "right",
+            "source": "button",
+            "age": 21.283333333333406
+          },
+          {
+            "index": 12,
+            "action": "left",
+            "source": "button",
+            "age": 24.799999999999873
+          },
+          {
+            "index": 15,
+            "action": "jump",
+            "source": "button",
+            "age": 29.21666666666629
+          }
+        ],
+        "roof": null
+      },
+      {
+        "stage": "after",
+        "id": "01-intact-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "warning",
+        "age": 0.41666666666666663,
+        "pos": [
+          0.08318707501446759,
+          1.62,
+          -407.0092592592593
+        ],
+        "draw": {
+          "frame": 75,
+          "calls": 22,
+          "triangles": 18475,
+          "points": 810,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 152,
+          "textures": 333
+        },
+        "programs": 142,
+        "actions": [],
+        "perf": {
+          "softwareFrameMedianMs": 116.60000000000218,
+          "softwareFrameP95Ms": 200,
+          "samples": 32,
+          "artUpdateMeanMs": 0.08800000004470349
+        },
+        "roofProgress": {
+          "beam": 0,
+          "gap": 0,
+          "left": 0,
+          "right": 0,
+          "last": 0,
+          "arrival": 0
+        }
+      },
+      {
+        "stage": "after",
+        "id": "02-cracks-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "warning",
+        "age": 3.0333333333333274,
+        "pos": [
+          0,
+          1.62,
+          -407.0674074074075
+        ],
+        "draw": {
+          "frame": 126,
+          "calls": 24,
+          "triangles": 21218,
+          "points": 862,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 153,
+          "textures": 333
+        },
+        "programs": 142,
+        "actions": [],
+        "roofProgress": {
+          "beam": 0,
+          "gap": 0,
+          "left": 0,
+          "right": 0,
+          "last": 0,
+          "arrival": 0
+        }
+      },
+      {
+        "stage": "after",
+        "id": "03-separation-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "approach",
+        "age": 4.7499999999999885,
+        "pos": [
+          0,
+          1.62,
+          -407.175
+        ],
+        "draw": {
+          "frame": 138,
+          "calls": 29,
+          "triangles": 23080,
+          "points": 862,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 153,
+          "textures": 333
+        },
+        "programs": 142,
+        "actions": [],
+        "roofProgress": {
+          "beam": 0.6536934352194005,
+          "gap": 0,
+          "left": 0,
+          "right": 0,
+          "last": 0,
+          "arrival": 0
+        }
+      },
+      {
+        "stage": "after",
+        "id": "03b-falling-front",
+        "yaw": 0,
+        "pitch": 0.35,
+        "phase": "approach",
+        "age": 4.7499999999999885,
+        "pos": [
+          0,
+          1.62,
+          -407.175
+        ],
+        "draw": {
+          "frame": 146,
+          "calls": 104,
+          "triangles": 141446,
+          "points": 862,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 153,
+          "textures": 333
+        },
+        "programs": 142,
+        "actions": [],
+        "roofProgress": {
+          "beam": 0.6536934352194005,
+          "gap": 0,
+          "left": 0,
+          "right": 0,
+          "last": 0,
+          "arrival": 0
+        }
+      },
+      {
+        "stage": "after",
+        "id": "04-beam-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "duck",
+        "age": 7.333333333333313,
+        "pos": [
+          0,
+          1.62,
+          -408
+        ],
+        "draw": {
+          "frame": 154,
+          "calls": 26,
+          "triangles": 22758,
+          "points": 862,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 153,
+          "textures": 333
+        },
+        "programs": 142,
+        "actions": [],
+        "roofProgress": {
+          "beam": 1,
+          "gap": 0,
+          "left": 0,
+          "right": 0,
+          "last": 0,
+          "arrival": 0
+        }
+      },
+      {
+        "stage": "after",
+        "id": "05-revelation-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "revelation",
+        "age": 14.866666666666985,
+        "pos": [
+          0,
+          1.62,
+          -413.19950903488217
+        ],
+        "draw": {
+          "frame": 172,
+          "calls": 26,
+          "triangles": 20394,
+          "points": 810,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 153,
+          "textures": 333
+        },
+        "programs": 142,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          }
+        ],
+        "perf": {
+          "softwareFrameMedianMs": 133.5,
+          "softwareFrameP95Ms": 266.6999999999971,
+          "samples": 32,
+          "artUpdateMeanMs": 0.027000000029802323
+        },
+        "roofProgress": {
+          "beam": 1,
+          "gap": 1,
+          "left": 0,
+          "right": 0,
+          "last": 0,
+          "arrival": 0
+        }
+      },
+      {
+        "stage": "after",
+        "id": "05b-revelation-down",
+        "yaw": 0,
+        "pitch": -1.12,
+        "phase": "revelation",
+        "age": 14.866666666666985,
+        "pos": [
+          0,
+          1.62,
+          -413.19950903488217
+        ],
+        "draw": {
+          "frame": 223,
+          "calls": 32,
+          "triangles": 29994,
+          "points": 810,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 153,
+          "textures": 333
+        },
+        "programs": 142,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          }
+        ],
+        "roofProgress": {
+          "beam": 1,
+          "gap": 1,
+          "left": 0,
+          "right": 0,
+          "last": 0,
+          "arrival": 0
+        }
+      },
+      {
+        "stage": "after",
+        "id": "05c-revelation-back",
+        "yaw": 3.141592653589793,
+        "pitch": 0.55,
+        "phase": "revelation",
+        "age": 14.866666666666985,
+        "pos": [
+          0,
+          1.62,
+          -413.19950903488217
+        ],
+        "draw": {
+          "frame": 231,
+          "calls": 34,
+          "triangles": 44646,
+          "points": 810,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 157,
+          "textures": 333
+        },
+        "programs": 142,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          }
+        ],
+        "roofProgress": {
+          "beam": 1,
+          "gap": 1,
+          "left": 0,
+          "right": 0,
+          "last": 0,
+          "arrival": 0
+        }
+      },
+      {
+        "stage": "after",
+        "id": "05d-revelation-side",
+        "yaw": 1.5707963267948966,
+        "pitch": 0.7,
+        "phase": "revelation",
+        "age": 14.866666666666985,
+        "pos": [
+          0,
+          1.62,
+          -413.19950903488217
+        ],
+        "draw": {
+          "frame": 241,
+          "calls": 23,
+          "triangles": 12728,
+          "points": 810,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 158,
+          "textures": 333
+        },
+        "programs": 142,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          }
+        ],
+        "roofProgress": {
+          "beam": 1,
+          "gap": 1,
+          "left": 0,
+          "right": 0,
+          "last": 0,
+          "arrival": 0
+        }
+      },
+      {
+        "stage": "after",
+        "id": "06-pier-release-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "impossible-run",
+        "age": 18.866666666666877,
+        "pos": [
+          0,
+          1.62,
+          -414.0125
+        ],
+        "draw": {
+          "frame": 251,
+          "calls": 30,
+          "triangles": 20502,
+          "points": 862,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 158,
+          "textures": 333
+        },
+        "programs": 142,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          }
+        ],
+        "roofProgress": {
+          "beam": 1,
+          "gap": 1,
+          "left": 0.581360204445043,
+          "right": 0,
+          "last": 0,
+          "arrival": 0
+        }
+      },
+      {
+        "stage": "after",
+        "id": "07-first-dodge-front",
+        "yaw": 0,
+        "pitch": 0.25,
+        "phase": "avoid-right",
+        "age": 21.283333333333406,
+        "pos": [
+          0,
+          1.62,
+          -414.8
+        ],
+        "draw": {
+          "frame": 259,
+          "calls": 79,
+          "triangles": 125906,
+          "points": 862,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 158,
+          "textures": 333
+        },
+        "programs": 142,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          }
+        ],
+        "roofProgress": {
+          "beam": 1,
+          "gap": 1,
+          "left": 1,
+          "right": 0,
+          "last": 0,
+          "arrival": 0
+        }
+      },
+      {
+        "stage": "after",
+        "id": "08-last-ceiling-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "avoid-left",
+        "age": 24.799999999999873,
+        "pos": [
+          0.58,
+          1.62,
+          -417
+        ],
+        "draw": {
+          "frame": 271,
+          "calls": 24,
+          "triangles": 34660,
+          "points": 862,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 158,
+          "textures": 333
+        },
+        "programs": 142,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          },
+          {
+            "index": 9,
+            "action": "right",
+            "source": "button",
+            "age": 21.283333333333406
+          }
+        ],
+        "roofProgress": {
+          "beam": 1,
+          "gap": 1,
+          "left": 1,
+          "right": 1,
+          "last": 0,
+          "arrival": 0
+        }
+      },
+      {
+        "stage": "after",
+        "id": "09-last-flight-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "last-flight",
+        "age": 30.016666666666243,
+        "pos": [
+          -0.58,
+          2.594927912181823,
+          -421.3553935860058
+        ],
+        "draw": {
+          "frame": 289,
+          "calls": 26,
+          "triangles": 33481,
+          "points": 862,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 158,
+          "textures": 333
+        },
+        "programs": 142,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          },
+          {
+            "index": 9,
+            "action": "right",
+            "source": "button",
+            "age": 21.283333333333406
+          },
+          {
+            "index": 12,
+            "action": "left",
+            "source": "button",
+            "age": 24.799999999999873
+          },
+          {
+            "index": 15,
+            "action": "jump",
+            "source": "button",
+            "age": 29.21666666666629
+          }
+        ],
+        "roofProgress": {
+          "beam": 1,
+          "gap": 1,
+          "left": 1,
+          "right": 1,
+          "last": 1,
+          "arrival": 0
+        }
+      },
+      {
+        "stage": "after",
+        "id": "10-after-up",
+        "yaw": 3.141592653589793,
+        "pitch": 1,
+        "phase": "landing",
+        "age": 33.833333333332696,
+        "pos": [
+          0,
+          1.62,
+          -423
+        ],
+        "draw": {
+          "frame": 299,
+          "calls": 28,
+          "triangles": 44322,
+          "points": 810,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 158,
+          "textures": 333
+        },
+        "programs": 142,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          },
+          {
+            "index": 9,
+            "action": "right",
+            "source": "button",
+            "age": 21.283333333333406
+          },
+          {
+            "index": 12,
+            "action": "left",
+            "source": "button",
+            "age": 24.799999999999873
+          },
+          {
+            "index": 15,
+            "action": "jump",
+            "source": "button",
+            "age": 29.21666666666629
+          }
+        ],
+        "roofProgress": {
+          "beam": 1,
+          "gap": 1,
+          "left": 1,
+          "right": 1,
+          "last": 1,
+          "arrival": 1
+        }
+      },
+      {
+        "stage": "after",
+        "id": "10b-landing-forward-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "landing",
+        "age": 33.833333333332696,
+        "pos": [
+          0,
+          1.62,
+          -423
+        ],
+        "draw": {
+          "frame": 309,
+          "calls": 23,
+          "triangles": 33181,
+          "points": 810,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 158,
+          "textures": 333
+        },
+        "programs": 142,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          },
+          {
+            "index": 9,
+            "action": "right",
+            "source": "button",
+            "age": 21.283333333333406
+          },
+          {
+            "index": 12,
+            "action": "left",
+            "source": "button",
+            "age": 24.799999999999873
+          },
+          {
+            "index": 15,
+            "action": "jump",
+            "source": "button",
+            "age": 29.21666666666629
+          }
+        ],
+        "roofProgress": {
+          "beam": 1,
+          "gap": 1,
+          "left": 1,
+          "right": 1,
+          "last": 1,
+          "arrival": 1
+        }
+      },
+      {
+        "stage": "after",
+        "id": "11-persistent-up",
+        "yaw": 3.141592653589793,
+        "pitch": 1,
+        "phase": "landing",
+        "age": 33.833333333332696,
+        "pos": [
+          0,
+          1.62,
+          -423
+        ],
+        "draw": {
+          "frame": 320,
+          "calls": 26,
+          "triangles": 41351,
+          "points": 810,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 158,
+          "textures": 333
+        },
+        "programs": 142,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          },
+          {
+            "index": 9,
+            "action": "right",
+            "source": "button",
+            "age": 21.283333333333406
+          },
+          {
+            "index": 12,
+            "action": "left",
+            "source": "button",
+            "age": 24.799999999999873
+          },
+          {
+            "index": 15,
+            "action": "jump",
+            "source": "button",
+            "age": 29.21666666666629
+          }
+        ],
+        "roofProgress": {
+          "beam": 1,
+          "gap": 1,
+          "left": 1,
+          "right": 1,
+          "last": 1,
+          "arrival": 1
+        }
+      },
+      {
+        "stage": "after",
+        "id": "12-replay-intact-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "warning",
+        "age": 0.41666666666666663,
+        "pos": [
+          0.08318707501446759,
+          1.62,
+          -407.0092592592593
+        ],
+        "draw": {
+          "frame": 329,
+          "calls": 22,
+          "triangles": 18475,
+          "points": 810,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 158,
+          "textures": 333
+        },
+        "programs": 142,
+        "actions": [],
+        "roofProgress": {
+          "beam": 0,
+          "gap": 0,
+          "left": 0,
+          "right": 0,
+          "last": 0,
+          "arrival": 0
+        }
+      }
+    ],
+    "checks": [
+      {
+        "persistentOpenings": {
+          "holes": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sharedTexture": true,
+          "portal": true,
+          "chapel": true,
+          "spheres": 1,
+          "skyVisible": true,
+          "bars": 30
+        }
+      },
+      {
+        "replayClosed": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "nativeActions": true,
+        "noDownloadsOrPrograms": true,
+        "initial": {
+          "phase": "warning",
+          "age": 0,
+          "pos": [
+            0.3,
+            1.62,
+            -401.6
+          ],
+          "draw": {
+            "frame": 70,
+            "calls": 143,
+            "triangles": 220111,
+            "points": 810,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 152,
+            "textures": 333
+          },
+          "programs": 142,
+          "actions": [],
+          "roofProgress": {
+            "beam": 0,
+            "gap": 0,
+            "left": 0,
+            "right": 0,
+            "last": 0,
+            "arrival": 0
+          }
+        },
+        "completed": {
+          "phase": "landing",
+          "age": 33.833333333332696,
+          "pos": [
+            0,
+            1.62,
+            -423
+          ],
+          "draw": {
+            "frame": 316,
+            "calls": 23,
+            "triangles": 33181,
+            "points": 810,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 158,
+            "textures": 333
+          },
+          "programs": 142,
+          "actions": [
+            {
+              "index": 2,
+              "action": "duck",
+              "source": "button",
+              "age": 7.333333333333313
+            },
+            {
+              "index": 5,
+              "action": "jump",
+              "source": "button",
+              "age": 11.300000000000141
+            },
+            {
+              "index": 9,
+              "action": "right",
+              "source": "button",
+              "age": 21.283333333333406
+            },
+            {
+              "index": 12,
+              "action": "left",
+              "source": "button",
+              "age": 24.799999999999873
+            },
+            {
+              "index": 15,
+              "action": "jump",
+              "source": "button",
+              "age": 29.21666666666629
+            }
+          ],
+          "roofProgress": {
+            "beam": 1,
+            "gap": 1,
+            "left": 1,
+            "right": 1,
+            "last": 1,
+            "arrival": 1
+          }
+        }
+      }
+    ],
+    "errors": [],
+    "limitations": [
+      "Held simulation clock and labelled player-height inspection aims; native QTE button taps.",
+      "Desktop SwiftShader, no physical Android FPS/VRAM or acoustic claim."
+    ],
+    "result": "PASS"
+  },
+  "lowPersonalizedReduced": {
+    "baseline": "c75e454",
+    "viewport": [
+      360,
+      804
+    ],
+    "quality": "low",
+    "profile": "yana",
+    "reduced": true,
+    "frames": [
+      {
+        "stage": "after",
+        "id": "01-intact-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "warning",
+        "age": 0.41666666666666663,
+        "pos": [
+          0.08318707501446759,
+          1.62,
+          -407.0092592592593
+        ],
+        "draw": {
+          "frame": 79,
+          "calls": 19,
+          "triangles": 7765,
+          "points": 460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 130,
+          "textures": 328
+        },
+        "programs": 142,
+        "actions": [],
+        "perf": {
+          "softwareFrameMedianMs": 133.3000000000029,
+          "softwareFrameP95Ms": 216.59999999999854,
+          "samples": 32,
+          "artUpdateMeanMs": 0.105
+        },
+        "roofProgress": {
+          "beam": 0,
+          "gap": 0,
+          "left": 0,
+          "right": 0,
+          "last": 0,
+          "arrival": 0
+        }
+      },
+      {
+        "stage": "after",
+        "id": "02-cracks-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "warning",
+        "age": 3.0333333333333274,
+        "pos": [
+          0,
+          1.62,
+          -407.0674074074075
+        ],
+        "draw": {
+          "frame": 131,
+          "calls": 21,
+          "triangles": 9032,
+          "points": 480,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 131,
+          "textures": 328
+        },
+        "programs": 142,
+        "actions": [],
+        "roofProgress": {
+          "beam": 0,
+          "gap": 0,
+          "left": 0,
+          "right": 0,
+          "last": 0,
+          "arrival": 0
+        }
+      },
+      {
+        "stage": "after",
+        "id": "03-separation-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "approach",
+        "age": 4.7499999999999885,
+        "pos": [
+          0,
+          1.62,
+          -407.175
+        ],
+        "draw": {
+          "frame": 141,
+          "calls": 25,
+          "triangles": 10286,
+          "points": 480,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 131,
+          "textures": 328
+        },
+        "programs": 142,
+        "actions": [],
+        "roofProgress": {
+          "beam": 0.6536934352194005,
+          "gap": 0,
+          "left": 0,
+          "right": 0,
+          "last": 0,
+          "arrival": 0
+        }
+      },
+      {
+        "stage": "after",
+        "id": "03b-falling-front",
+        "yaw": 0,
+        "pitch": 0.35,
+        "phase": "approach",
+        "age": 4.7499999999999885,
+        "pos": [
+          0,
+          1.62,
+          -407.175
+        ],
+        "draw": {
+          "frame": 152,
+          "calls": 93,
+          "triangles": 120084,
+          "points": 480,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 131,
+          "textures": 328
+        },
+        "programs": 142,
+        "actions": [],
+        "roofProgress": {
+          "beam": 0.6536934352194005,
+          "gap": 0,
+          "left": 0,
+          "right": 0,
+          "last": 0,
+          "arrival": 0
+        }
+      },
+      {
+        "stage": "after",
+        "id": "04-beam-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "duck",
+        "age": 7.333333333333313,
+        "pos": [
+          0,
+          1.62,
+          -408
+        ],
+        "draw": {
+          "frame": 160,
+          "calls": 23,
+          "triangles": 10020,
+          "points": 480,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 131,
+          "textures": 328
+        },
+        "programs": 142,
+        "actions": [],
+        "roofProgress": {
+          "beam": 1,
+          "gap": 0,
+          "left": 0,
+          "right": 0,
+          "last": 0,
+          "arrival": 0
+        }
+      },
+      {
+        "stage": "after",
+        "id": "05-revelation-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "revelation",
+        "age": 14.866666666666985,
+        "pos": [
+          0,
+          1.62,
+          -413.19950903488217
+        ],
+        "draw": {
+          "frame": 176,
+          "calls": 24,
+          "triangles": 10292,
+          "points": 460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 131,
+          "textures": 328
+        },
+        "programs": 142,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          }
+        ],
+        "perf": {
+          "softwareFrameMedianMs": 133.3000000000029,
+          "softwareFrameP95Ms": 250,
+          "samples": 32,
+          "artUpdateMeanMs": 0.02100000001490116
+        },
+        "roofProgress": {
+          "beam": 1,
+          "gap": 1,
+          "left": 0,
+          "right": 0,
+          "last": 0,
+          "arrival": 0
+        }
+      },
+      {
+        "stage": "after",
+        "id": "05b-revelation-down",
+        "yaw": 0,
+        "pitch": -1.12,
+        "phase": "revelation",
+        "age": 14.866666666666985,
+        "pos": [
+          0,
+          1.62,
+          -413.19950903488217
+        ],
+        "draw": {
+          "frame": 227,
+          "calls": 31,
+          "triangles": 23780,
+          "points": 460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 131,
+          "textures": 328
+        },
+        "programs": 142,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          }
+        ],
+        "roofProgress": {
+          "beam": 1,
+          "gap": 1,
+          "left": 0,
+          "right": 0,
+          "last": 0,
+          "arrival": 0
+        }
+      },
+      {
+        "stage": "after",
+        "id": "05c-revelation-back",
+        "yaw": 3.141592653589793,
+        "pitch": 0.55,
+        "phase": "revelation",
+        "age": 14.866666666666985,
+        "pos": [
+          0,
+          1.62,
+          -413.19950903488217
+        ],
+        "draw": {
+          "frame": 236,
+          "calls": 28,
+          "triangles": 22888,
+          "points": 460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 134,
+          "textures": 328
+        },
+        "programs": 142,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          }
+        ],
+        "roofProgress": {
+          "beam": 1,
+          "gap": 1,
+          "left": 0,
+          "right": 0,
+          "last": 0,
+          "arrival": 0
+        }
+      },
+      {
+        "stage": "after",
+        "id": "05d-revelation-side",
+        "yaw": 1.5707963267948966,
+        "pitch": 0.7,
+        "phase": "revelation",
+        "age": 14.866666666666985,
+        "pos": [
+          0,
+          1.62,
+          -413.19950903488217
+        ],
+        "draw": {
+          "frame": 245,
+          "calls": 20,
+          "triangles": 6502,
+          "points": 460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 135,
+          "textures": 328
+        },
+        "programs": 142,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          }
+        ],
+        "roofProgress": {
+          "beam": 1,
+          "gap": 1,
+          "left": 0,
+          "right": 0,
+          "last": 0,
+          "arrival": 0
+        }
+      },
+      {
+        "stage": "after",
+        "id": "06-pier-release-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "impossible-run",
+        "age": 18.866666666666877,
+        "pos": [
+          0,
+          1.62,
+          -414.0125
+        ],
+        "draw": {
+          "frame": 254,
+          "calls": 27,
+          "triangles": 10388,
+          "points": 480,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 135,
+          "textures": 328
+        },
+        "programs": 142,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          }
+        ],
+        "roofProgress": {
+          "beam": 1,
+          "gap": 1,
+          "left": 0.581360204445043,
+          "right": 0,
+          "last": 0,
+          "arrival": 0
+        }
+      },
+      {
+        "stage": "after",
+        "id": "07-first-dodge-front",
+        "yaw": 0,
+        "pitch": 0.25,
+        "phase": "avoid-right",
+        "age": 21.283333333333406,
+        "pos": [
+          0,
+          1.62,
+          -414.8
+        ],
+        "draw": {
+          "frame": 262,
+          "calls": 69,
+          "triangles": 104688,
+          "points": 480,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 135,
+          "textures": 328
+        },
+        "programs": 142,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          }
+        ],
+        "roofProgress": {
+          "beam": 1,
+          "gap": 1,
+          "left": 1,
+          "right": 0,
+          "last": 0,
+          "arrival": 0
+        }
+      },
+      {
+        "stage": "after",
+        "id": "08-last-ceiling-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "avoid-left",
+        "age": 24.799999999999873,
+        "pos": [
+          0.58,
+          1.62,
+          -417
+        ],
+        "draw": {
+          "frame": 275,
+          "calls": 22,
+          "triangles": 24646,
+          "points": 480,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 135,
+          "textures": 328
+        },
+        "programs": 142,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          },
+          {
+            "index": 9,
+            "action": "right",
+            "source": "button",
+            "age": 21.283333333333406
+          }
+        ],
+        "roofProgress": {
+          "beam": 1,
+          "gap": 1,
+          "left": 1,
+          "right": 1,
+          "last": 0,
+          "arrival": 0
+        }
+      },
+      {
+        "stage": "after",
+        "id": "09-last-flight-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "last-flight",
+        "age": 30.016666666666243,
+        "pos": [
+          -0.58,
+          2.594927912181823,
+          -421.3553935860058
+        ],
+        "draw": {
+          "frame": 292,
+          "calls": 24,
+          "triangles": 27387,
+          "points": 480,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 135,
+          "textures": 328
+        },
+        "programs": 142,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          },
+          {
+            "index": 9,
+            "action": "right",
+            "source": "button",
+            "age": 21.283333333333406
+          },
+          {
+            "index": 12,
+            "action": "left",
+            "source": "button",
+            "age": 24.799999999999873
+          },
+          {
+            "index": 15,
+            "action": "jump",
+            "source": "button",
+            "age": 29.21666666666629
+          }
+        ],
+        "roofProgress": {
+          "beam": 1,
+          "gap": 1,
+          "left": 1,
+          "right": 1,
+          "last": 1,
+          "arrival": 0
+        }
+      },
+      {
+        "stage": "after",
+        "id": "10-after-up",
+        "yaw": 3.141592653589793,
+        "pitch": 1,
+        "phase": "landing",
+        "age": 33.833333333332696,
+        "pos": [
+          0,
+          1.62,
+          -423
+        ],
+        "draw": {
+          "frame": 301,
+          "calls": 23,
+          "triangles": 25149,
+          "points": 460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 135,
+          "textures": 328
+        },
+        "programs": 142,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          },
+          {
+            "index": 9,
+            "action": "right",
+            "source": "button",
+            "age": 21.283333333333406
+          },
+          {
+            "index": 12,
+            "action": "left",
+            "source": "button",
+            "age": 24.799999999999873
+          },
+          {
+            "index": 15,
+            "action": "jump",
+            "source": "button",
+            "age": 29.21666666666629
+          }
+        ],
+        "roofProgress": {
+          "beam": 1,
+          "gap": 1,
+          "left": 1,
+          "right": 1,
+          "last": 1,
+          "arrival": 1
+        }
+      },
+      {
+        "stage": "after",
+        "id": "10b-landing-forward-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "landing",
+        "age": 33.833333333332696,
+        "pos": [
+          0,
+          1.62,
+          -423
+        ],
+        "draw": {
+          "frame": 311,
+          "calls": 22,
+          "triangles": 27143,
+          "points": 460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 135,
+          "textures": 328
+        },
+        "programs": 142,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          },
+          {
+            "index": 9,
+            "action": "right",
+            "source": "button",
+            "age": 21.283333333333406
+          },
+          {
+            "index": 12,
+            "action": "left",
+            "source": "button",
+            "age": 24.799999999999873
+          },
+          {
+            "index": 15,
+            "action": "jump",
+            "source": "button",
+            "age": 29.21666666666629
+          }
+        ],
+        "roofProgress": {
+          "beam": 1,
+          "gap": 1,
+          "left": 1,
+          "right": 1,
+          "last": 1,
+          "arrival": 1
+        }
+      },
+      {
+        "stage": "after",
+        "id": "11-persistent-up",
+        "yaw": 3.141592653589793,
+        "pitch": 1,
+        "phase": "landing",
+        "age": 33.833333333332696,
+        "pos": [
+          0,
+          1.62,
+          -423
+        ],
+        "draw": {
+          "frame": 321,
+          "calls": 21,
+          "triangles": 23645,
+          "points": 460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 135,
+          "textures": 328
+        },
+        "programs": 142,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.333333333333313
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 11.300000000000141
+          },
+          {
+            "index": 9,
+            "action": "right",
+            "source": "button",
+            "age": 21.283333333333406
+          },
+          {
+            "index": 12,
+            "action": "left",
+            "source": "button",
+            "age": 24.799999999999873
+          },
+          {
+            "index": 15,
+            "action": "jump",
+            "source": "button",
+            "age": 29.21666666666629
+          }
+        ],
+        "roofProgress": {
+          "beam": 1,
+          "gap": 1,
+          "left": 1,
+          "right": 1,
+          "last": 1,
+          "arrival": 1
+        }
+      },
+      {
+        "stage": "after",
+        "id": "12-replay-intact-up",
+        "yaw": 0,
+        "pitch": 1.12,
+        "phase": "warning",
+        "age": 0.41666666666666663,
+        "pos": [
+          0.08318707501446759,
+          1.62,
+          -407.0092592592593
+        ],
+        "draw": {
+          "frame": 330,
+          "calls": 19,
+          "triangles": 7765,
+          "points": 460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 135,
+          "textures": 328
+        },
+        "programs": 142,
+        "actions": [],
+        "roofProgress": {
+          "beam": 0,
+          "gap": 0,
+          "left": 0,
+          "right": 0,
+          "last": 0,
+          "arrival": 0
+        }
+      }
+    ],
+    "checks": [
+      {
+        "persistentOpenings": {
+          "holes": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sharedTexture": true,
+          "portal": true,
+          "chapel": true,
+          "spheres": 1,
+          "skyVisible": true,
+          "bars": 18
+        }
+      },
+      {
+        "replayClosed": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "nativeActions": true,
+        "noDownloadsOrPrograms": true,
+        "initial": {
+          "phase": "warning",
+          "age": 0,
+          "pos": [
+            0.3,
+            1.62,
+            -401.6
+          ],
+          "draw": {
+            "frame": 74,
+            "calls": 121,
+            "triangles": 180285,
+            "points": 460,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 130,
+            "textures": 328
+          },
+          "programs": 142,
+          "actions": [],
+          "roofProgress": {
+            "beam": 0,
+            "gap": 0,
+            "left": 0,
+            "right": 0,
+            "last": 0,
+            "arrival": 0
+          }
+        },
+        "completed": {
+          "phase": "landing",
+          "age": 33.833333333332696,
+          "pos": [
+            0,
+            1.62,
+            -423
+          ],
+          "draw": {
+            "frame": 317,
+            "calls": 22,
+            "triangles": 27143,
+            "points": 460,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 135,
+            "textures": 328
+          },
+          "programs": 142,
+          "actions": [
+            {
+              "index": 2,
+              "action": "duck",
+              "source": "button",
+              "age": 7.333333333333313
+            },
+            {
+              "index": 5,
+              "action": "jump",
+              "source": "button",
+              "age": 11.300000000000141
+            },
+            {
+              "index": 9,
+              "action": "right",
+              "source": "button",
+              "age": 21.283333333333406
+            },
+            {
+              "index": 12,
+              "action": "left",
+              "source": "button",
+              "age": 24.799999999999873
+            },
+            {
+              "index": 15,
+              "action": "jump",
+              "source": "button",
+              "age": 29.21666666666629
+            }
+          ],
+          "roofProgress": {
+            "beam": 1,
+            "gap": 1,
+            "left": 1,
+            "right": 1,
+            "last": 1,
+            "arrival": 1
+          }
+        }
+      }
+    ],
+    "errors": [],
+    "limitations": [
+      "Held simulation clock and labelled player-height inspection aims; native QTE button taps.",
+      "Desktop SwiftShader, no physical Android FPS/VRAM or acoustic claim."
+    ],
+    "result": "PASS"
+  },
+  "nativeFullLowPersonalized": {
+    "result": "PASS",
+    "quality": "low",
+    "reduced": true,
+    "profile": "yana",
+    "initial": {
+      "phase": "warning",
+      "index": 0,
+      "state": "idle",
+      "age": 0,
+      "elapsed": 0,
+      "marks": {},
+      "failures": 0,
+      "actions": [],
+      "pos": [
+        0.3,
+        1.62,
+        -401.6
+      ],
+      "yaw": 0,
+      "pitch": 0,
+      "fov": 68,
+      "owner": false,
+      "stick": "0",
+      "draw": {
+        "frame": 73,
+        "calls": 121,
+        "triangles": 180285,
+        "points": 460,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 130,
+        "textures": 328
+      },
+      "programs": 142,
+      "pr": 0.8,
+      "breaks": [
+        0,
+        0
+      ],
+      "weapon": null,
+      "done": false
+    },
+    "end": {
+      "phase": "landing",
+      "index": 17,
+      "state": "complete",
+      "age": 33.833333333332696,
+      "elapsed": 3.2,
+      "marks": {
+        "warning": 0,
+        "approach": 4.516666666666656,
+        "duck": 7.333333333333313,
+        "under-beam": 7.333333333333313,
+        "approach-gap": 8.483333333333334,
+        "jump": 11.300000000000141,
+        "first-flight": 11.300000000000141,
+        "revelation": 12.550000000000203,
+        "impossible-run": 18.066666666666922,
+        "avoid-right": 21.283333333333406,
+        "past-left-debris": 21.283333333333406,
+        "approach-left": 22.583333333333332,
+        "avoid-left": 24.799999999999873,
+        "past-right-debris": 24.799999999999873,
+        "last-run": 26.199999999999793,
+        "last-jump": 29.21666666666629,
+        "last-flight": 29.21666666666629,
+        "landing": 30.61666666666621
+      },
+      "failures": 0,
+      "actions": [
+        {
+          "index": 2,
+          "action": "duck",
+          "source": "button",
+          "age": 7.333333333333313
+        },
+        {
+          "index": 5,
+          "action": "jump",
+          "source": "button",
+          "age": 11.300000000000141
+        },
+        {
+          "index": 9,
+          "action": "right",
+          "source": "button",
+          "age": 21.283333333333406
+        },
+        {
+          "index": 12,
+          "action": "left",
+          "source": "button",
+          "age": 24.799999999999873
+        },
+        {
+          "index": 15,
+          "action": "jump",
+          "source": "button",
+          "age": 29.21666666666629
+        }
+      ],
+      "pos": [
+        0,
+        1.62,
+        -423
+      ],
+      "yaw": 0,
+      "pitch": -0.1,
+      "fov": 68,
+      "owner": false,
+      "stick": "0",
+      "draw": {
+        "frame": 185,
+        "calls": 48,
+        "triangles": 93111,
+        "points": 460,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 139,
+        "textures": 328
+      },
+      "programs": 142,
+      "pr": 0.8,
+      "breaks": [
+        7.536639999999999,
+        7.536639999999999
+      ],
+      "weapon": null,
+      "done": false
+    },
+    "frames": [],
+    "checks": [
+      "compact touch target at 320px and 360px",
+      "both halves of screen look only",
+      "automatic forward travel",
+      "no joystick / positional cue completion",
+      "free downward and 360-degree look",
+      "view persists across stages",
+      "swipes do not trigger action pad",
+      "five native touch buttons, both automatic dodges",
+      "no new textures / shaders / downloads during escape",
+      "native proximity/gaze trigger",
+      "pause/background guard",
+      "two local retries preserve prior action and assist timing",
+      "movement keys ignored by travel",
+      "native keyboard actions",
+      "normal joystick restored",
+      "weapon choice / chapter leave cleanup"
+    ],
+    "errors": [],
+    "downloads": 0,
+    "limitations": [
+      "Staged clock and labelled inspection stills; native touch/keyboard handlers.",
+      "Desktop software Chromium; not physical Android FPS or a gameplay recording."
+    ]
+  },
+  "nativeFullMedium": {
+    "result": "PASS",
+    "quality": "mid",
+    "reduced": false,
+    "profile": "base",
+    "initial": {
+      "phase": "warning",
+      "index": 0,
+      "state": "idle",
+      "age": 0,
+      "elapsed": 0,
+      "marks": {},
+      "failures": 0,
+      "actions": [],
+      "pos": [
+        0.3,
+        1.62,
+        -401.6
+      ],
+      "yaw": 0,
+      "pitch": 0,
+      "fov": 68,
+      "owner": false,
+      "stick": "0",
+      "draw": {
+        "frame": 59,
+        "calls": 138,
+        "triangles": 218759,
+        "points": 810,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 123,
+        "textures": 333
+      },
+      "programs": 142,
+      "pr": 0.8,
+      "breaks": [
+        0,
+        0
+      ],
+      "weapon": null,
+      "done": false
+    },
+    "end": {
+      "phase": "landing",
+      "index": 17,
+      "state": "complete",
+      "age": 33.833333333332696,
+      "elapsed": 3.2,
+      "marks": {
+        "warning": 0,
+        "approach": 4.516666666666656,
+        "duck": 7.333333333333313,
+        "under-beam": 7.333333333333313,
+        "approach-gap": 8.483333333333334,
+        "jump": 11.300000000000141,
+        "first-flight": 11.300000000000141,
+        "revelation": 12.550000000000203,
+        "impossible-run": 18.066666666666922,
+        "avoid-right": 21.283333333333406,
+        "past-left-debris": 21.283333333333406,
+        "approach-left": 22.583333333333332,
+        "avoid-left": 24.799999999999873,
+        "past-right-debris": 24.799999999999873,
+        "last-run": 26.199999999999793,
+        "last-jump": 29.21666666666629,
+        "last-flight": 29.21666666666629,
+        "landing": 30.61666666666621
+      },
+      "failures": 0,
+      "actions": [
+        {
+          "index": 2,
+          "action": "duck",
+          "source": "button",
+          "age": 7.333333333333313
+        },
+        {
+          "index": 5,
+          "action": "jump",
+          "source": "button",
+          "age": 11.300000000000141
+        },
+        {
+          "index": 9,
+          "action": "right",
+          "source": "button",
+          "age": 21.283333333333406
+        },
+        {
+          "index": 12,
+          "action": "left",
+          "source": "button",
+          "age": 24.799999999999873
+        },
+        {
+          "index": 15,
+          "action": "jump",
+          "source": "button",
+          "age": 29.21666666666629
+        }
+      ],
+      "pos": [
+        0,
+        1.62,
+        -423
+      ],
+      "yaw": 0,
+      "pitch": -0.1,
+      "fov": 68,
+      "owner": false,
+      "stick": "0",
+      "draw": {
+        "frame": 172,
+        "calls": 57,
+        "triangles": 110309,
+        "points": 810,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 147,
+        "textures": 333
+      },
+      "programs": 142,
+      "pr": 0.8,
+      "breaks": [
+        6.635941389777978,
+        6.635941389777978
+      ],
+      "weapon": null,
+      "done": false
+    },
+    "frames": [],
+    "checks": [
+      "compact touch target at 320px and 360px",
+      "both halves of screen look only",
+      "automatic forward travel",
+      "no joystick / positional cue completion",
+      "free downward and 360-degree look",
+      "view persists across stages",
+      "swipes do not trigger action pad",
+      "five native touch buttons, both automatic dodges",
+      "no new textures / shaders / downloads during escape",
+      "native proximity/gaze trigger",
+      "pause/background guard",
+      "two local retries preserve prior action and assist timing",
+      "movement keys ignored by travel",
+      "native keyboard actions",
+      "normal joystick restored",
+      "weapon choice / chapter leave cleanup"
+    ],
+    "errors": [],
+    "downloads": 0,
+    "limitations": [
+      "Staged clock and labelled inspection stills; native touch/keyboard handlers.",
+      "Desktop software Chromium; not physical Android FPS or a gameplay recording."
+    ]
+  },
+  "pwa": {
+    "legacyRecovery": {
+      "from": "ee4a40b",
+      "to": 2,
+      "queryPreserved": true,
+      "localStoragePreserved": true
+    },
+    "idleCheck": {
+      "onlinePrompt": true,
+      "activePlayCheckDeferred": true,
+      "manualActivation": true
+    },
+    "failedInstall": {
+      "previousShellRetained": true,
+      "recoveryRetry": true
+    },
+    "offlineReload": true,
+    "firstInstall": {
+      "navigations": 1,
+      "updateViaCache": "none"
+    },
+    "offlineRecoveryUI": {
+      "retryAvailable": true,
+      "existingGameLink": true,
+      "width": 320
+    },
+    "errors": [],
+    "result": "PASS",
+    "environment": "Real Chromium service workers; minimal shell fixture, not a graphics/device test."
+  },
+  "bufferPreparation": {
+    "method": "Intercept WebGL.bufferData for every roof vertex/index/instance array after preparation. Both focused runs assert no first allocation while playing. Dynamic bufferSubData updates remain expected.",
+    "lateRoofBufferAllocations": 0,
+    "temporaryWarmTarget": [
+      1,
+      1
+    ],
+    "persistentNewRenderTargets": 0
+  },
+  "interpretation": [
+    "No physical Android FPS, thermal, exact VRAM or listening measurements.",
+    "Software frame intervals include software-driver and scheduling costs; rendering work increases. Do not infer unchanged phone frame pacing.",
+    "Texture counts stay unchanged and existing quality/adaptive resolution remain active. Roof caps batch while intact; low detail uses 12 rather than 18 fragments and 18 rather than 30 bars.",
+    "A small disposable offscreen target is used only before play to upload buffers; renderer and object state are restored before yielding.",
+    "The final source-member visibility/continuous-release refinement was checked by the geometry suite and final medium roof sequence; input/timing controllers remain those exercised by both full native suites."
+  ],
+  "result": "PASS"
+}
