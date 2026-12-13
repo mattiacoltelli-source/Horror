@@ -22,6 +22,16 @@ function slab(w,d,thickness,seed){
  points.forEach(([x,z],i)=>i?shape.lineTo(x,z):shape.moveTo(x,z));shape.closePath();
  const g=new THREE.ExtrudeGeometry(shape,{depth:thickness,bevelEnabled:true,bevelSegments:1,bevelSize:.025,bevelThickness:.018,steps:1});g.rotateX(-Math.PI/2);g.translate(0,-thickness/2,0);return finishGeometry(g);
 }
+function concreteJoint(){
+ // One chamfered structural block with broken ends, not stacked round drums.
+ // Its long axis is installed along the roof; it tips upright during the fall.
+ const ring=[[-.30,-.24],[-.25,-.32],[.24,-.31],[.32,-.22],[.30,.24],[.22,.31],[-.24,.32],[-.32,.22]],rows=[-.75,0,.75],p=[],quad=(a,b,c,d)=>p.push(...a,...b,...c,...a,...c,...d);
+ const at=(row,i)=>{i%=ring.length;const[x,z]=ring[i],edge=row===1?0:1,rough=(noise(i*7+row*13)-.5)*.045;return[x+edge*rough,rows[row]+edge*(noise(i*3+row*11)-.5)*.045,z+edge*rough*.6];};
+ for(let row=0;row<2;row++)for(let i=0;i<ring.length;i++)quad(at(row,i+1),at(row,i),at(row+1,i),at(row+1,i+1));
+ for(const row of[0,2])for(let i=0;i<ring.length;i++){const a=at(row,i),b=at(row,i+1);p.push(0,rows[row],0,...(row===0?[...a,...b]:[...b,...a]));}
+ const g=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(p,3)).setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(p.length/3*2),2));g.computeVertexNormals();finishGeometry(g,[0,6.83,0],1.8);
+ const c=g.attributes.color;for(let i=0;i<c.count;i++)c.setXYZ(i,c.getX(i)*.45,c.getY(i)*.45,c.getZ(i)*.45);return g;
+}
 function breakSkirt(profile,source){
  const p=[],uv=[],col=[],quad=(a,b,c,d,shade)=>{for(const v of[a,b,c,a,c,d]){p.push(...v);uv.push((v[0]+v[2])/1.8,v[1]/1.8);col.push(shade,shade*.96,shade*.88);}};
  const row=profile.points,h=.24;
@@ -59,12 +69,14 @@ export function createHybridEscapeArt({parent,mats,bridge,z0,wallPanels=[],ceili
  }
  const flyingSlab=new THREE.Mesh(slab(2.4,1.7,.34,19),[floorSkin,fracture]);flyingSlab.name='lastra-che-risale';group.add(flyingSlab);
  const deepSlab=new THREE.Mesh(flyingSlab.geometry,[floorSkin,fracture]);deepSlab.name='lastra-sotto-la-passerella';deepSlab.scale.set(.82,1,.76);group.add(deepSlab);
- const columnParts=[];let y=-.75;
- for(let i=0;i<3;i++){const h=[.46,.51,.53][i],g=slab(.70-i*.025,.70-i*.02,h-.012,83+i*7);const a=g.attributes.position;for(let j=0;j<a.count;j++){const h0=a.getY(j);a.setY(j,h0+.028*(Math.sin(a.getX(j)*15+i)+Math.cos(a.getZ(j)*13+i))*smooth(-h/2,h/2,h0));}g.computeVertexNormals();g.translate((i-1)*.025,y+h/2,0);columnParts.push(g);y+=h;}
- const columnGeometry=mergeGeometries(columnParts);columnParts.forEach(g=>g.dispose());
+ const columnGeometry=concreteJoint(),jointConcrete=ceiling?.material||fracture;
  const rebarParts=[];for(const x of[-.17,.12]){const path=new THREE.CatmullRomCurve3([new THREE.Vector3(x,.60,.05),new THREE.Vector3(x,.87,.05),new THREE.Vector3(x+.08,.99,.025)]);rebarParts.push(new THREE.TubeGeometry(path,5,.011,5,false));}const joint=new THREE.ExtrudeGeometry(profile,{depth:.76,bevelEnabled:true,bevelSize:.008,bevelThickness:.008,bevelSegments:1,steps:1});joint.rotateY(Math.PI/2);joint.translate(-.38,.47,0);rebarParts.push(joint);for(let i=0;i<rebarParts.length;i++)if(rebarParts[i].index){const old=rebarParts[i];rebarParts[i]=old.toNonIndexed();old.dispose();}const rebarGeometry=mergeGeometries(rebarParts);rebarParts.forEach(g=>g.dispose());finishGeometry(rebarGeometry);
- const obstacle=new THREE.Group();obstacle.add(new THREE.Mesh(columnGeometry,fracture),new THREE.Mesh(rebarGeometry,metal));obstacle.name='moncone-pilastro-corsia-sinistra';group.add(obstacle);
- const rightObstacle=new THREE.Group();rightObstacle.add(new THREE.Mesh(columnGeometry,fracture),new THREE.Mesh(rebarGeometry,metal));rightObstacle.name='moncone-pilastro-corsia-destra';group.add(rightObstacle);
+ const obstacle=new THREE.Group();obstacle.add(new THREE.Mesh(columnGeometry,jointConcrete),new THREE.Mesh(rebarGeometry,metal));obstacle.name='giunto-strutturale-sinistro';group.add(obstacle);
+ const rightObstacle=new THREE.Group();rightObstacle.add(new THREE.Mesh(columnGeometry,jointConcrete),new THREE.Mesh(rebarGeometry,metal));rightObstacle.name='giunto-strutturale-destro';group.add(rightObstacle);
+ const joints=[[obstacle,'impossible-run',-.52,16,1],[rightObstacle,'approach-left',.52,18.75,-1]].map(([mesh,stage,x,z,side])=>({mesh,stage,x,z,side,rest:new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI/2*side,.10*side,-.035*side)),landing:new THREE.Quaternion().setFromEuler(new THREE.Euler(.035*side,.10*side,-.035*side))}));
+ const poseJoints=state=>{for(const j of joints){const begin=state.marks?.[j.stage],t=begin===undefined?-1:Math.max(0,state.age-begin-.20),fallTime=1.35,hit=Math.max(0,t-fallTime),flight=Math.max(0,t)/fallTime;
+  j.mesh.visible=true;j.mesh.position.set(j.x,t<fallTime?6.83-(6.83-.75)*flight*flight:.75+.035*Math.exp(-hit*8)*Math.sin(hit*23),z0-j.z);j.mesh.quaternion.slerpQuaternions(j.rest,j.landing,smooth(.08,.98,flight));
+ }};
  const skirts=bridge.config.breaks.map(b=>{const s=breakSkirt(b,mats.stone);group.add(s.mesh);return s;});
  const count=low?16:32,rockGeo=slab(.34,.26,.18,29),rocks=new THREE.InstancedMesh(rockGeo,fracture,count);rocks.name='detriti-pietra-istanziati';rocks.frustumCulled=false;group.add(rocks);
  const pose=new THREE.Object3D(),rockColour=new THREE.Color();
@@ -85,19 +97,23 @@ export function createHybridEscapeArt({parent,mats,bridge,z0,wallPanels=[],ceili
  const wingPivots=[];for(const side of[-1,1]){const pivot=new THREE.Group();pivot.position.set(side*6,6.22,z0-9.15);const wing=new THREE.Mesh(beam.geometry,metal);wing.scale.x=4.3/3.4;wing.position.x=-side*2.15;pivot.add(wing);roof.root.add(pivot);wingPivots.push({pivot,side});}
  const ribParts=[],supportAngles={value:new THREE.Vector4()};let supportIndex=0;
  for(const [bay,x,zz]of[[2,-.52,16],[3,.52,18.75]])for(const side of[-1,1]){
-  const end=x-side*.38,span=Math.abs(side*6-end),rib=new THREE.ExtrudeGeometry(profile,{depth:span,bevelEnabled:true,bevelSize:.008,bevelThickness:.008,bevelSegments:1,steps:1});rib.rotateY(Math.PI/2);rib.translate(side<0?-6:end,6.22,z0-zz);finishGeometry(rib,[0,0,0],1.2);const count=rib.attributes.position.count,mask=[],pivot=[];for(let k=0;k<count;k++){for(let j=0;j<4;j++)mask.push(j===supportIndex?1:0);pivot.push(side*6,6.22);}rib.setAttribute('supportMask',new THREE.Float32BufferAttribute(mask,4));rib.setAttribute('supportPivot',new THREE.Float32BufferAttribute(pivot,2));ribParts.push(rib);supportIndex++;
+  const end=x+side*.25,span=Math.abs(side*6-end),girder=new THREE.ExtrudeGeometry(profile,{depth:span,bevelEnabled:true,bevelSize:.008,bevelThickness:.008,bevelSegments:1,steps:1});girder.rotateY(Math.PI/2);girder.translate(side<0?-6:end,6.22,z0-zz);
+  // Shallow bearing seats are welded into the same girder batch and bend with
+  // its wall anchor. Nothing new is suspended independently under the roof.
+  const seat=new THREE.BoxGeometry(.22,.18,1.08).toNonIndexed();seat.translate(end+side*.045,6.39,z0-zz);const parts=[girder,seat];for(const dz of[-.40,.40]){const bolt=new THREE.CylinderGeometry(.026,.026,.025,6).toNonIndexed();bolt.translate(end+side*.045,6.493,z0-zz+dz);parts.push(bolt);}
+  const rib=mergeGeometries(parts);parts.forEach(g=>g.dispose());finishGeometry(rib,[0,0,0],1.2);const count=rib.attributes.position.count,mask=[],pivot=[];for(let k=0;k<count;k++){for(let j=0;j<4;j++)mask.push(j===supportIndex?1:0);pivot.push(side*6,6.22);}rib.setAttribute('supportMask',new THREE.Float32BufferAttribute(mask,4));rib.setAttribute('supportPivot',new THREE.Float32BufferAttribute(pivot,2));ribParts.push(rib);supportIndex++;
  }
  const supportMaterial=metal.clone();supportMaterial.onBeforeCompile=shader=>{shader.uniforms.uRoofAngles=supportAngles;shader.vertexShader='attribute vec4 supportMask;attribute vec2 supportPivot;uniform vec4 uRoofAngles;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
  float roofAngle=dot(supportMask,uRoofAngles),roofC=cos(roofAngle),roofS=sin(roofAngle);mat2 roofTurn=mat2(roofC,roofS,-roofS,roofC);objectNormal.xy=roofTurn*objectNormal.xy;`);shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n transformed.xy=supportPivot+roofTurn*(transformed.xy-supportPivot);');};supportMaterial.customProgramCacheKey=()=> 'hanging-roof-girders-1';
  const ribs=new THREE.Mesh(mergeGeometries(ribParts),supportMaterial);ribs.name='nervature-portanti-dei-giunti';ribs.frustumCulled=false;roof.root.add(ribs);ribParts.forEach(g=>g.dispose());
  // The source members exist before the cinematic, not only after its trigger.
  roof.root.add(beam,obstacle,rightObstacle);
- const resetRoof=roof.reset;roof.reset=()=>{resetRoof();for(const w of wingPivots)w.pivot.rotation.set(0,0,0);supportAngles.value.set(0,0,0,0);beam.visible=true;beam.position.set(0,6.22,z0-9.15);beam.rotation.set(.025,.025,-.055);for(const [mesh,x,z,rotation]of[[obstacle,-.52,16,1],[rightObstacle,.52,18.75,-1]]){mesh.visible=true;mesh.position.set(x,5.75,z0-z);mesh.rotation.set(.035*rotation,.10*rotation,-.035*rotation);}};roof.reset();
+ const resetRoof=roof.reset;roof.reset=()=>{resetRoof();for(const w of wingPivots)w.pivot.rotation.set(0,0,0);supportAngles.value.set(0,0,0,0);beam.visible=true;beam.position.set(0,6.22,z0-9.15);beam.rotation.set(.025,.025,-.055);poseJoints({age:0,marks:{}});};roof.reset();
  const restoreMeshes=[flyingSlab,deepSlab,obstacle,rightObstacle],restoreY=new Float32Array(4),restoreRockY=new Float32Array(count);
  const wallsPose=opened=>{
   for(let i=0;i<panels.length;i++){const{pivot,base,side}=panels[i];pivot.position.copy(base);pivot.position.x-=side*opened*(1.4+i*.3);pivot.position.y+=opened*(1.2+i*.14);pivot.rotation.set(opened*.12,side*opened*.36,side*opened*.45);}
  };
- return{group,wallRoot,ceiling:roof,skirts,beam,obstacle,rightObstacle,flyingSlab,deepSlab,panels,rocks,dust,ready:Promise.resolve(),
+ return{group,wallRoot,ceiling:roof,skirts,beam,obstacle,rightObstacle,joints,flyingSlab,deepSlab,panels,rocks,dust,ready:Promise.resolve(),
   update(state,player){
    const {index,elapsed,age,marks={}}=state,p=id=>escapeProgress(state,id),id=state.stage?.id;
    roof.update(state);for(let k=0;k<4;k++){const b=roof.bays[k<2?2:3],side=k%2?1:-1;supportAngles.value.setComponent(k,side*.62*smooth(0,.65,age-b.release));}bridge.setRoofOpen?.(roof.openness);for(const w of wingPivots)w.pivot.rotation.z=w.side*smooth(0,1.5,age-4.1)*.24;
@@ -114,10 +130,7 @@ export function createHybridEscapeArt({parent,mats,bridge,z0,wallPanels=[],ceili
    if(opened>0)for(let i=0;i<panels.length;i++){const pivot=panels[i].pivot;const drift=opened*.08*Math.sin(gravity*.6+i);pivot.position.y+=drift;pivot.rotation.z+=drift*.12;}
    const lift=smooth(0,5.6,gravity);flyingSlab.visible=gravity>0;flyingSlab.position.set(-2.0,-.45+lift*2.8+lift*.12*Math.sin(gravity*.8),z0-15.5);flyingSlab.rotation.set(lift*.23,lift*.43,lift*.15);
    deepSlab.visible=gravity>0;deepSlab.position.set(2.9,-4.1+lift*1.6,z0-17.8);deepSlab.rotation.set(.17*lift,-.4*lift,-.18*lift);
-   for(const [mesh,stage,x,z,rotation]of[[obstacle,'impossible-run',-.52,16.0,1],[rightObstacle,'approach-left',.52,18.75,-1]]){
-    const begin=marks[stage],t=begin===undefined?-1:Math.max(0,age-begin-.20),fallTime=1.35,hit=Math.max(0,t-fallTime);
-    mesh.visible=true;mesh.position.set(x,t<fallTime?5.75-5.0*Math.pow(Math.max(0,t)/fallTime,2):.75+.035*Math.exp(-hit*8)*Math.sin(hit*23),z0-z);mesh.rotation.set(.035*rotation,.10*rotation,-.035*rotation);
-   }
+   poseJoints(state);
    const live=globalThis.__lowQ?Math.min(16,count):count;rocks.count=live;
    for(let i=0;i<live;i++){
     const source=roof.debris(i,state),birth=source.birth,t=Math.max(0,age-birth),liftAt=gStart===undefined?Infinity:Math.max(gStart,birth+1.6),startT=Math.max(0,liftAt-birth),atLift=Math.max(-12,source.y-3.1*startT*startT),blend=smooth(0,4.6,age-liftAt),target=.7+noise(i+3)*2.8;
