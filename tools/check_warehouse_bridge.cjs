@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),asse
 const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
 (async()=>{
  const THREE=await import(pathToFileURL(path.join(root,'vendor/three/three.module.min.js')));
- const context=vm.createContext({console}),three=new vm.SyntheticModule(Object.keys(THREE),function(){for(const[k,v]of Object.entries(THREE))this.setExport(k,v);},{context}),cache=new Map();
+ const context=vm.createContext({console,setTimeout,performance}),three=new vm.SyntheticModule(Object.keys(THREE),function(){for(const[k,v]of Object.entries(THREE))this.setExport(k,v);},{context}),cache=new Map();
  async function at(file){if(cache.has(file))return cache.get(file);const m=new vm.SourceTextModule(fs.readFileSync(file,'utf8'),{context,identifier:file});cache.set(file,m);await m.link(s=>s==='three'?three:at(path.resolve(path.dirname(file),s)));return m;}
  async function use(file){const m=await at(path.join(root,file));if(m.status!=='evaluated')await m.evaluate();return m.namespace;}
  const {buildRoom}=await use('js/world/rooms.js'),{createWarehouseBridge}=await use('js/events/warehouse-bridge.js');
@@ -104,10 +104,12 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
  const uploads=[];for(const m of Object.values(mats))m.map.image={complete:false};const prepared=fixture(false,()=>false,{initTexture:t=>uploads.push(t)});
  assert.equal(uploads.length,0);for(const m of Object.values(mats))m.map.image.complete=true;prepared.bridge.update(.1,true);
  assert.equal(new Set(uploads).size,uploads.length);assert.ok(uploads.includes(mats.floorB.map),'textures decoded after initial preparation are uploaded while approaching');
- const uploaded=uploads.length;prepared.bridge.update(.1,true);assert.equal(uploads.length,uploaded,'stable maps are not re-uploaded every frame');
- let compiled=0;const warm=fixture(false,()=>false,{initTexture(){},async compileAsync(subset){const objects=[];subset.traverse(o=>objects.push(o));assert.ok(objects.some(o=>o.isPoints),'stars compile before being revealed');compiled++;}});
+ assert.equal(uploads.length,1,'one decoded map is uploaded per visible scan');
+ for(let i=0;i<8;i++){const before=uploads.length;prepared.bridge.update(.1,true);assert.ok(uploads.length-before<=1,'late maps upload in separate scans');}
+ const uploaded=uploads.length;prepared.bridge.update(.1,true);assert.equal(uploads.length,uploaded,'stable maps are not re-uploaded every frame');assert.equal(new Set(uploads).size,uploads.length);
+ let compiled=0,starsPrepared=false;const warm=fixture(false,()=>false,{initTexture(){},async compileAsync(subset){const objects=[];subset.traverse(o=>objects.push(o));assert.ok(objects.length<=4,'driver submissions contain at most four objects');starsPrepared ||= objects.some(o=>o.isPoints);compiled++;}});
  warm.p.pos.z=-407;warm.bridge.update(.1,true);assert.equal(warm.bridge.state,'idle','the reveal waits for shader preparation while movement remains available');
- await warm.bridge.prepare();assert.ok(compiled>0&&!warm.bridge.preparing);warm.bridge.update(.1,true);assert.equal(warm.bridge.state,'opening');
+ await warm.bridge.prepare();assert.ok(compiled>0&&!warm.bridge.preparing&&starsPrepared,'all shader batches complete before the reveal');warm.bridge.update(.1,true);assert.equal(warm.bridge.state,'opening');
  context.__lowQ=true;const low=fixture();context.__lowQ=false;
  assert.equal(low.bridge.group.getObjectByName('abisso-stelle').geometry.attributes.position.count,350);
  assert.equal(low.bridge.group.getObjectByName('abisso-frammenti-sospesi').count,3);low.bridge.leave();

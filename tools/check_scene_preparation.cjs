@@ -43,5 +43,14 @@ const {pathToFileURL}=require('node:url');
  inactive.visible=false;active.visible=true;hiddenChild.visible=false;compiled.length=0;uploaded.length=0;map.dispose();
  const revisit=run();await until(()=>compiled.length===1);release();await revisit;assert.deepEqual(uploaded,[map],'disposed texture is prepared again without a new version');
  inactive.visible=false;assert.equal(scene.children.includes(inactive),true);assert.equal(inactive.visible,false);
- console.log('Scene PASS: matrices, bounded shader submissions, light snapshots, queued variants, image versions, bounds and untouched parenting.');
+ // Compile the actual offscreen variant without holding the target binding
+ // across a driver wait; the main loop can draw between preparation slices.
+ const screen={name:'live frame'},offscreen=new THREE.WebGLRenderTarget(8,8);let current=screen,finishTarget,submitted=false;
+ const targeted=prepare({initTexture(){},getRenderTarget:()=>current,setRenderTarget:t=>{current=t;},compileAsync(){
+  assert.equal(current,offscreen,'reflection shader submission uses the real render target');submitted=true;
+  return new Promise(resolve=>finishTarget=resolve);
+ }},scene,camera,{renderTarget:offscreen});
+ const targetJob=targeted();await until(()=>submitted);assert.equal(current,screen,'live target restored before asynchronous shader completion');finishTarget();await targetJob;
+ assert.equal(current,screen);assert.equal(moving.parent,active);
+ console.log('Scene PASS: matrices, bounded shader submissions, light snapshots, queued variants, image versions, bounds, offscreen shader variants, target restoration and untouched parenting.');
 })().catch(e=>{console.error(e.message);process.exit(1);});

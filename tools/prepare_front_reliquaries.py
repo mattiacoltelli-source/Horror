@@ -15,19 +15,31 @@ def simplify(points,tol=2):
  return simplify(p[:i+1],tol)[:-1]+simplify(p[i:],tol) if dist[i]>tol else [p[0].tolist(),p[-1].tolist()]
 
 def outline(image):
+ # A diagonal alpha contact has two outgoing edges at one vertex. Keeping just
+ # one silently truncates the perimeter and closes it through the sculpture.
  mask=np.asarray(image)[:,:,3]>=128; edges={};h,w=mask.shape
  for y,x in zip(*np.where(mask)):
   for outside,a,b in [(y==0 or not mask[y-1,x],(x,y),(x+1,y)),(x==w-1 or not mask[y,x+1],(x+1,y),(x+1,y+1)),(y==h-1 or not mask[y+1,x],(x+1,y+1),(x,y+1)),(x==0 or not mask[y,x-1],(x,y+1),(x,y))]:
-   if outside:edges[a]=b
+   if outside:edges.setdefault(a,[]).append(b)
  loops=[]
+ direction=lambda a,b: {(1,0):0,(0,1):1,(-1,0):2,(0,-1):3}[(b[0]-a[0],b[1]-a[1])]
  while edges:
-  start=next(iter(edges));p=[start];a=start
+  start=next(iter(edges));points=[start];a=start;incoming=None
   while a in edges:
-   a=edges.pop(a);p.append(a)
+   choices=edges[a]
+   # Follow the same filled pixel around ambiguous diagonal contacts.
+   b=choices[0] if incoming is None else min(choices,key=lambda p:{1:0,0:1,3:2,2:3}[(direction(a,p)-incoming)%4])
+   choices.remove(b)
+   if not choices:del edges[a]
+   incoming=direction(a,b);a=b;points.append(a)
    if a==start:break
-  if len(p)>3:loops.append(p)
- p=max(loops,key=len);mid=len(p)//2;p=simplify(p[:mid+1])+simplify(p[mid:])[1:]
- return [[round(x/w-.5,6),round(1-y/h,6)] for x,y in p[:-1]]
+  if len(points)>3 and points[-1]==start:loops.append(points)
+ area=lambda p: sum(a[0]*b[1]-b[0]*a[1] for a,b in zip(p,p[1:]+p[:1]))/2
+ p=max(loops,key=lambda p:abs(area(p)));mid=len(p)//2;p=simplify(p[:mid+1])+simplify(p[mid:])[1:]
+ result=[[round(x/w-.5,6),round(1-y/h,6)] for x,y in p[:-1]]
+ # Side-return triangles expect a counterclockwise front outline.
+ if area(result)<0:result.reverse()
+ return result
 
 def main():
  parser=argparse.ArgumentParser();parser.add_argument('source');args=parser.parse_args();source=Path(args.source);meta=[];profiles={}

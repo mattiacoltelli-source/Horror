@@ -23,11 +23,11 @@ export const ESCAPE_STAGES=[
 export const ESCAPE_INDEX=Object.fromEntries(ESCAPE_STAGES.map((s,i)=>[s.id,i]));
 export const ESCAPE_ACTIONS=ESCAPE_STAGES.filter(s=>s.action).length;
 // Architectural age stays authored: the existing fractures and impacts remain
-// synchronized. Only traversal speeds up; button windows use real seconds.
+// synchronized as the cinematic accelerates; button windows use real seconds.
 export const escapeRate=stage=>stage.action?1:stage.id==='warning'||stage.id==='revelation'||stage.id==='landing'?2.2:3.2;
 export const ESCAPE_FALL_SECONDS=6.8;
 export function escapeProgress(state,id){const i=ESCAPE_INDEX[id];return state.index<i?0:state.index>i?1:Math.min(1,state.elapsed/ESCAPE_STAGES[i].duration);}
-export function createEscapeState({onStage=()=>{},onAction=()=>{},onFail=()=>{},onDeath=()=>{},onFinish=()=>{}}={}){
+export function createEscapeState({onStage=()=>{},onAction=()=>{},onFail=()=>{},onDeath=()=>{},onFinish=()=>{},onStep=()=>{}}={}){
  const s={state:'idle',index:0,elapsed:0,age:0,realAge:0,deathAge:0,retryAge:0,failures:0,actions:[],marks:{},paused:false,checkpoint:null};
  const stage=()=>ESCAPE_STAGES[s.index];
  const enter=()=>{s.marks[stage().id]=s.age;if(stage().action)s.checkpoint={index:s.index,age:s.age,actions:s.actions.slice(),marks:{...s.marks}};onStage(stage(),s);};
@@ -42,10 +42,15 @@ export function createEscapeState({onStage=()=>{},onAction=()=>{},onFail=()=>{},
   fail(reason='miss'){if(s.state!=='running'||!s.checkpoint)return false;s.state='falling';s.deathAge=0;s.failures++;onFail(reason,s);return true;},
   step(dt){
    if(s.paused||!Number.isFinite(dt)||dt<=0||s.state==='idle'||s.state==='complete'||s.state==='dead')return;
-   s.realAge+=dt;
-   if(s.state==='falling'){s.deathAge+=dt;s.age+=dt*1.6;if(s.deathAge>=ESCAPE_FALL_SECONDS){s.state='dead';onDeath(s);}return;}
-   const delta=dt*escapeRate(stage());s.elapsed+=delta;s.age+=delta;
-   if(s.elapsed>=stage().duration+(stage().action ? .2:0)){if(stage().action)s.fail('miss');else advance();}
+   // Preserve the fraction of a rendered frame left at a stage boundary.
+   // Travel samples the exact endpoint before enter() captures the next pose.
+   let left=dt;
+   while(left>1e-9&&s.state==='running'){
+    const rate=escapeRate(stage()),end=stage().duration+(stage().action ? .2:0),used=Math.min(left,Math.max(0,(end-s.elapsed)/rate));
+    s.realAge+=used;s.elapsed+=used*rate;s.age+=used*rate;left-=used;onStep(used,s);
+    if(s.elapsed>=end-1e-9){if(stage().action)s.fail('miss');else advance();}else break;
+   }
+   if(s.state==='falling'&&left>0){const used=Math.min(left,ESCAPE_FALL_SECONDS-s.deathAge);s.realAge+=used;s.deathAge+=used;s.age+=used*1.6;if(s.deathAge>=ESCAPE_FALL_SECONDS-1e-9){s.state='dead';onDeath(s);}}
   },
  });Object.defineProperty(s,'stage',{get:stage});return s;
 }

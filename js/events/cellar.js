@@ -68,7 +68,7 @@ export function createCellar({ scene, mats, player, camera, renderer, audio, lig
   const mirror = new Reflector(new THREE.PlaneGeometry(mw, mh), { textureWidth: globalThis.__quality === 'low' ? 160 : 240, textureHeight: globalThis.__quality === 'low' ? 240 : 352, color: new THREE.Color(0x929490), clipBias: 0.003, multisample: 0 });
   mirror.name = 'specchio-cantina'; mirror.position.copy(MIRROR); mirror.rotation.y = Math.PI / 2; C.group.add(mirror);
   mirror.camera.userData.planarReflection = true;
-  const prepareMirror = createScenePreparation(renderer, burnt.scene, mirror.camera);
+  const prepareMirror = createScenePreparation(renderer, burnt.scene, mirror.camera, { renderTarget: mirror.getRenderTarget() });
   { const orig = mirror.onBeforeRender; let lastT = -Infinity; const pos = new THREE.Vector3(), quat = new THREE.Quaternion();
     mirror.onBeforeRender = function (...a) {
       const nowT = performance.now(), cam = a[2];
