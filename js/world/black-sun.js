@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const VISUAL_SCALE=1.15;   // the hole is drawn 15% larger than its nominal radius
+const VISUAL_SCALE=1.288;   // drawn 15% then a further 12% larger than the nominal radius (1.15 x 1.12)
 export const BLACK_SUN={position:[0,55.8,-859],coreRadius:3.58,maxAbsorptionScale:3};
 // Shared by the actual gas disc and its bounded analytic water reflection.
 // A slow drift in uneven bands replaces the former occult artwork/effects.
