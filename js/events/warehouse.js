@@ -26,7 +26,7 @@ import { sealLampDiffuser } from '../world/lamp-diffuser.js';
 
 export const WH = { z0: -400, w: 12, l: 36, h: 6.5 };
 
-export function createWarehouse({ scene, mats, player, camera, controls, audio, lights, renderer, instab, say, hall, combat, story, flags = {}, actBtn, gaze }) {
+export function createWarehouse({ scene, mats, player, camera, controls, audio, lights, renderer, instab, say, hall, combat, story, flags = {}, actBtn, gaze, onEscapeDeath }) {
   const W = { group: new THREE.Group(), taken: false, state: 'idle', t: 0, near: false };
   const aftermath = createAftermathPause();
   Object.defineProperty(W, 'afterBridgeQuiet', { get: () => aftermath.active });
@@ -35,16 +35,17 @@ export function createWarehouse({ scene, mats, player, camera, controls, audio, 
   const room = buildRoom(mats, { z0: WH.z0, w: WH.w, l: WH.l, h: WH.h, wall: 'brick', floor: 'floorB', ceil: 'stone', pillarEvery: 6, dark: 0.8, seed: 41, separateCeiling:cinematic, exit: { w: 2, h: 2.6 },sideDoors:openings });
   W.group.add(room.group);
   const bridge=W.bridge=new URLSearchParams(location.search).get('ponte')==='0'?null:createWarehouseBridge({group:W.group,room,mats,player,audio,renderer,scene,camera,gaze,z0:WH.z0,width:WH.w,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,narrationBusy:()=>performance.now()<(say?.noteUntil||0),escape:cinematic});
-  const escape=W.escape=cinematic?createHybridEscape({group:W.group,mats,bridge,player,controls,camera,audio,z0:WH.z0,wallPanels:openings.map(o=>room.sidePanels[o.panel]),ceiling:room.ceiling,renderer,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches}):null;
+  const escape=W.escape=cinematic?createHybridEscape({group:W.group,scene,structure:room.group,mats,bridge,player,controls,camera,audio,z0:WH.z0,onDeath:onEscapeDeath,wallPanels:openings.map(o=>room.sidePanels[o.panel]),ceiling:room.ceiling,renderer,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches}):null;
   if(escape)bridge.onTrigger=()=>escape.start();
   const prepareHidden=createScenePreparation(renderer,scene,camera);
   W.prepare=async()=>{
     await W.baked.ready;
-    await bridge?.prepare();W.baked.install(room.group);if(escape){W.baked.install(escape.art.wallRoot);W.baked.install(escape.art.ceiling.root);W.baked.install(escape.group);await escape.prepare(prepareHidden);}
+    await bridge?.prepare();W.baked.install(room.group);if(escape){W.baked.install(escape.art.wallRoot);W.baked.install(escape.art.ceiling.root);W.baked.install(escape.group);}
     await sorella.load();
     const combatRoots=await combat?.prepare?.()||[];
     W.preparationRoots=[sorella.model,...sorella.sp,...combatRoots];
     await prepareHidden({roots:W.preparationRoots});
+    if(escape)await escape.prepare(prepareHidden);
   };
   const entry = decorWarehouse(W.group, WH.z0); W.bounds = [room.bounds[0], room.bounds[1], WH.z0 - WH.l + 1.5, WH.z0 - 0.6];
   const zFar = WH.z0 - WH.l, loader = new GLTFLoader();

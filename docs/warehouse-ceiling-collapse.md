@@ -4,6 +4,8 @@ The automatic escape now fractures the warehouse roof itself. This is shared by 
 
 ## Architecture and staging
 
+Release/delay values below are authored architectural seconds. The current cinematic sprint plays non-QTE stages faster while keeping the same structural timeline; see `hybrid-collapse-escape.md`. These values are not current wall-clock durations.
+
 `buildRoom` optionally separates its ceiling face from the stone pillar batch. Only the cinematic warehouse requests this option. That continuous face is replaced by a 30 cm thick concrete roof with six authored, irregular openings. Matching slabs initially fill every opening exactly: the total underside area remains 432 m², without gaps or overlapping caps. Fracture spokes have asymmetric kinks; chipped middle-depth edges, world-scale UVs and vertex shading expose concrete thickness as pieces separate.
 
 | Bay, metres from warehouse entrance | Release | Relation to gameplay |

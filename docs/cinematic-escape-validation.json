@@ -1,0 +1,1703 @@
+{
+  "date": "2026-12-13",
+  "result": "PASS",
+  "baseline": "7e85f46edfadc1b5a843dbc39686dec0b7ed5e74",
+  "scope": "Shared warehouse automatic collapse escape; all profiles use the same modules. Other room mechanics and personalized narrative unchanged.",
+  "changes": {
+    "camera": "Automatic continuous first-person director: beam, slide, void, roof releases, dodges, final leap. Manual drags and movement axes ignored during escape.",
+    "pace": "Non-action stages 3.2x authored speed; warning/revelation/landing 2.2x; button windows remain real time.",
+    "inputWindowSeconds": 3,
+    "graceSeconds": 0.2,
+    "actions": [
+      "duck",
+      "jump",
+      "right",
+      "left",
+      "jump"
+    ],
+    "miss": "Terminal controlled 6.8-second fall: edge, corridor overhead, distant cosmic panorama, dedicated ending.",
+    "restart": "SCEGLI STANZA reloads existing room menu with warehouse selected; query/profile and checkpoint strings preserved.",
+    "preparation": "Full warehouse and explicit hidden effect roots warmed before play, after actor preparation. Existing 1x1 temporary buffer warmer.",
+    "reused": "Original roof, floor gaps, beams, recessed joints, universe panorama and audio. No new texture/model/light/shadow/render pass."
+  },
+  "core": {
+    "result": "PASS",
+    "runs": [
+      {
+        "hz": 15,
+        "time": 15.533333333333298
+      },
+      {
+        "hz": 30,
+        "time": 15.366666666666623
+      },
+      {
+        "hz": 60,
+        "time": 15.116666666666998
+      },
+      {
+        "hz": 120,
+        "time": 14.941666666666459
+      }
+    ],
+    "fragments": 276,
+    "gapAreas": [
+      1.89280763925035,
+      2.7430079135074266
+    ],
+    "installedJoints": [
+      {
+        "bottom": 6.472659362868297,
+        "size": [
+          0.8397924693022203,
+          0.7103242799101395,
+          1.7894739600014304
+        ]
+      },
+      {
+        "bottom": 6.477016357221563,
+        "size": [
+          0.8397924693022203,
+          0.7103242799101395,
+          1.7894739600014304
+        ]
+      }
+    ],
+    "jointSolid": {
+      "edges": 72,
+      "signedVolume": 0.5643694767931491
+    },
+    "checks": [
+      "real gap geometry / jagged shared edges",
+      "surface area and UV preservation",
+      "five explicit actions at 15/30/60/120 Hz",
+      "joystick cannot complete cues",
+      "three-second real-time button windows plus grace",
+      "missed action falls into a single dedicated ending",
+      "pause / wrong input / cancel / fresh room restart",
+      "partly recessed horizontal roof joints / shared roof material and geometry",
+      "closed concrete prism / finite attributes / consistent outward winding",
+      "deterministic release/mid-fall/impact poses / continuous rotation / full source reset",
+      "physical obstacle / player-radius clearance",
+      "true underside openings",
+      "continuous debris trajectories",
+      "world-anchored dust",
+      "continuous restoration"
+    ]
+  },
+  "director": {
+    "result": "PASS",
+    "measurements": [
+      {
+        "reduced": false,
+        "earlyPitch": -0.9652567094667768,
+        "latePitch": 0.995942694365029,
+        "maxAngularRadiansPerSecond": 3.00468882962816,
+        "finalPitch": -0.11966619256884502
+      },
+      {
+        "reduced": true,
+        "earlyPitch": -0.5893854813271767,
+        "latePitch": 0.42855083710096087,
+        "maxAngularRadiansPerSecond": 1.5340665580238504,
+        "finalPitch": -0.11507067574665011
+      }
+    ],
+    "checks": [
+      "automatic void-to-roof composition",
+      "finite camera poses",
+      "bounded turn rate / reduced motion",
+      "controlled cosmic fall framing"
+    ]
+  },
+  "roofGeometry": {
+    "result": "PASS",
+    "bufferBytes": 716820,
+    "triangles": 7124,
+    "meshes": 22,
+    "pieces": 18,
+    "lowPieces": 12,
+    "checks": [
+      "closed initial roof",
+      "area/UV matched cap partition",
+      "real persistent holes / remaining cornice",
+      "opaque 30cm fractured concrete",
+      "finite geometry",
+      "no wall penetration above floor",
+      "pure checkpoint reconstruction",
+      "full restart",
+      "fixture source/support and reset",
+      "shared materials / no images"
+    ]
+  },
+  "passiveBridge": {
+    "result": "PASS",
+    "floorTriangles": 94,
+    "stats": {
+      "surfaces": 2,
+      "props": 4,
+      "vertices": 288,
+      "pitTriangles": 618,
+      "stars": 700
+    },
+    "physics": "flat bridge, real descending wings, diagonal/side-entry/backwards safe",
+    "lifecycle": "late surfaces, restore, reset, leave, reduced motion and narration"
+  },
+  "touchPrompt": {
+    "result": "PASS",
+    "sizes": [
+      {
+        "viewportWidth": 360,
+        "x": 204.40625,
+        "y": 633.640625,
+        "width": 131.59375,
+        "height": 82
+      },
+      {
+        "viewportWidth": 320,
+        "x": 180.8125,
+        "y": 418.890625,
+        "width": 115.1875,
+        "height": 82
+      }
+    ],
+    "fatalCues": [
+      {
+        "id": "duck",
+        "state": "dead",
+        "dead": true,
+        "owner": false
+      },
+      {
+        "id": "jump",
+        "state": "dead",
+        "dead": true,
+        "owner": false
+      },
+      {
+        "id": "avoid-right",
+        "state": "dead",
+        "dead": true,
+        "owner": false
+      },
+      {
+        "id": "avoid-left",
+        "state": "dead",
+        "dead": true,
+        "owner": false
+      },
+      {
+        "id": "last-jump",
+        "state": "dead",
+        "dead": true,
+        "owner": false
+      }
+    ],
+    "svgTap": true,
+    "keyboardButton": true,
+    "ariaLabel": true,
+    "errors": [],
+    "provenance": "Real component and controls, CSS-only UI fixture; no rendered game scene."
+  },
+  "pwa": {
+    "legacyRecovery": {
+      "from": "ee4a40b",
+      "to": 2,
+      "queryPreserved": true,
+      "localStoragePreserved": true
+    },
+    "idleCheck": {
+      "onlinePrompt": true,
+      "activePlayCheckDeferred": true,
+      "manualActivation": true
+    },
+    "failedInstall": {
+      "previousShellRetained": true,
+      "recoveryRetry": true
+    },
+    "offlineReload": true,
+    "firstInstall": {
+      "navigations": 1,
+      "updateViaCache": "none"
+    },
+    "offlineRecoveryUI": {
+      "retryAvailable": true,
+      "existingGameLink": true,
+      "width": 320
+    },
+    "errors": [],
+    "result": "PASS",
+    "environment": "Real Chromium service workers; minimal shell fixture, not a graphics/device test."
+  },
+  "browser": [
+    {
+      "quality": "mid",
+      "profile": "base",
+      "reduced": false,
+      "viewport": [
+        360,
+        804
+      ],
+      "result": "PASS",
+      "checks": [
+        "automatic camera and travel ignore both screen halves and movement axes",
+        "five native touch actions / late 2.4 second response / faster complete escape",
+        "prepared programs and textures / no asset downloads",
+        "missed jump / continuous cosmic fall / receding corridor / dedicated single ending",
+        "pause and checkpoint data preserved",
+        "native ending button / room picker / warehouse selected / fresh room restart / profile retained"
+      ],
+      "errors": [],
+      "buttonSizes": [
+        {
+          "width": 131.59375,
+          "x": 204.40625,
+          "y": 633.640625,
+          "height": 82
+        },
+        {
+          "width": 115.1875,
+          "x": 180.8125,
+          "y": 418.890625,
+          "height": 82
+        }
+      ],
+      "initial": {
+        "phase": "warning",
+        "state": "idle",
+        "age": 0,
+        "realAge": 0,
+        "elapsed": 0,
+        "deathAge": 0,
+        "failures": 0,
+        "actions": [],
+        "pos": [
+          0.3,
+          1.62,
+          -401.6
+        ],
+        "quaternion": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "pitch": 0,
+        "yaw": 0,
+        "fov": 68,
+        "far": 36,
+        "owner": false,
+        "stick": 0,
+        "draw": {
+          "frame": 123,
+          "calls": 143,
+          "triangles": 219895,
+          "points": 810,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 284,
+          "textures": 334
+        },
+        "programs": 153,
+        "dead": false,
+        "completed": false,
+        "universeY": 0
+      },
+      "success": {
+        "phase": "landing",
+        "state": "complete",
+        "age": 36.205000000000005,
+        "realAge": 14.841666666666464,
+        "elapsed": 3.2,
+        "deathAge": 0,
+        "failures": 0,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 9.709999999999933
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 13.683333333333358
+          },
+          {
+            "index": 9,
+            "action": "right",
+            "source": "button",
+            "age": 23.63666666666702
+          },
+          {
+            "index": 12,
+            "action": "left",
+            "source": "button",
+            "age": 27.1566666666671
+          },
+          {
+            "index": 15,
+            "action": "jump",
+            "source": "button",
+            "age": 31.58333333333387
+          }
+        ],
+        "pos": [
+          0,
+          1.62,
+          -423
+        ],
+        "quaternion": [
+          -0.008749792387644307,
+          -1.0160224630219628e-05,
+          -8.890325936237631e-08,
+          0.99996171978228
+        ],
+        "pitch": -0.017499808075281755,
+        "yaw": -2.0321227160740028e-05,
+        "fov": 68,
+        "far": 36,
+        "owner": false,
+        "stick": 0,
+        "draw": {
+          "frame": 270,
+          "calls": 57,
+          "triangles": 110549,
+          "points": 810,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 284,
+          "textures": 334
+        },
+        "programs": 153,
+        "dead": false,
+        "completed": true,
+        "universeY": 0
+      },
+      "death": {
+        "phase": "jump",
+        "state": "dead",
+        "age": 25.371666666665554,
+        "realAge": 14.174999999999836,
+        "elapsed": 3.2083333333333246,
+        "deathAge": 6.800000000000128,
+        "failures": 1,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.309999999999997
+          }
+        ],
+        "pos": [
+          2.6,
+          -229.7536944444533,
+          -412.35
+        ],
+        "quaternion": [
+          -0.05920245321583421,
+          0.13933877415570292,
+          0.008345688225917329,
+          0.9884382252007704
+        ],
+        "pitch": -0.11964695277540294,
+        "yaw": 0.28009163288864153,
+        "fov": 68,
+        "far": 220,
+        "owner": false,
+        "stick": 0,
+        "draw": {
+          "frame": 308,
+          "calls": 7,
+          "triangles": 5222,
+          "points": 810,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 284,
+          "textures": 334
+        },
+        "programs": 153,
+        "dead": true,
+        "completed": false,
+        "universeY": -229.7536944444533
+      },
+      "frames": [
+        {
+          "id": "01-ceiling-warning",
+          "phase": "warning",
+          "state": "running",
+          "realAge": 1.9999999999999953,
+          "draw": {
+            "frame": 127,
+            "calls": 34,
+            "triangles": 26828,
+            "points": 862,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 284,
+            "textures": 334
+          },
+          "programs": 153,
+          "pitch": 1.1241121283574564
+        },
+        {
+          "id": "02-generous-slide-cue",
+          "phase": "duck",
+          "state": "running",
+          "realAge": 5.325000000000054,
+          "draw": {
+            "frame": 155,
+            "calls": 117,
+            "triangles": 189696,
+            "points": 810,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 284,
+            "textures": 334
+          },
+          "programs": 153,
+          "pitch": -0.23991649585338232
+        },
+        {
+          "id": "03-fast-slide",
+          "phase": "under-beam",
+          "state": "running",
+          "realAge": 5.491666666666729,
+          "draw": {
+            "frame": 166,
+            "calls": 111,
+            "triangles": 163537,
+            "points": 810,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 284,
+            "textures": 334
+          },
+          "programs": 153,
+          "pitch": -0.10751159556901124
+        },
+        {
+          "id": "04-first-leap",
+          "phase": "first-flight",
+          "state": "running",
+          "realAge": 6.750000000000125,
+          "draw": {
+            "frame": 179,
+            "calls": 43,
+            "triangles": 68601,
+            "points": 810,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 284,
+            "textures": 334
+          },
+          "programs": 153,
+          "pitch": -0.9519401650419591
+        },
+        {
+          "id": "05-abyss-reveal",
+          "phase": "revelation",
+          "state": "running",
+          "realAge": 7.508333333333496,
+          "draw": {
+            "frame": 188,
+            "calls": 34,
+            "triangles": 49307,
+            "points": 810,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 284,
+            "textures": 334
+          },
+          "programs": 153,
+          "pitch": -1.001598045652436
+        },
+        {
+          "id": "06-roof-reveal",
+          "phase": "revelation",
+          "state": "running",
+          "realAge": 9.008333333333463,
+          "draw": {
+            "frame": 196,
+            "calls": 36,
+            "triangles": 39025,
+            "points": 862,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 284,
+            "textures": 334
+          },
+          "programs": 153,
+          "pitch": 0.9959426203477479
+        },
+        {
+          "id": "07-left-joint-release",
+          "phase": "impossible-run",
+          "state": "running",
+          "realAge": 9.708333333333423,
+          "draw": {
+            "frame": 205,
+            "calls": 30,
+            "triangles": 20286,
+            "points": 862,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 284,
+            "textures": 334
+          },
+          "programs": 153,
+          "pitch": 1.231466533731162
+        },
+        {
+          "id": "08-right-cue",
+          "phase": "avoid-right",
+          "state": "running",
+          "realAge": 10.45833333333338,
+          "draw": {
+            "frame": 214,
+            "calls": 65,
+            "triangles": 102392,
+            "points": 862,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 284,
+            "textures": 334
+          },
+          "programs": 153,
+          "pitch": -0.24373434176700312
+        },
+        {
+          "id": "09-right-dash",
+          "phase": "past-left-debris",
+          "state": "running",
+          "realAge": 10.658333333333369,
+          "draw": {
+            "frame": 226,
+            "calls": 82,
+            "triangles": 135758,
+            "points": 862,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 284,
+            "textures": 334
+          },
+          "programs": 153,
+          "pitch": -0.14177774441638621
+        },
+        {
+          "id": "10-right-joint-release",
+          "phase": "approach-left",
+          "state": "running",
+          "realAge": 11.166666666666673,
+          "draw": {
+            "frame": 235,
+            "calls": 52,
+            "triangles": 88069,
+            "points": 862,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 284,
+            "textures": 334
+          },
+          "programs": 153,
+          "pitch": 0.6961524414616233
+        },
+        {
+          "id": "11-left-dash",
+          "phase": "past-right-debris",
+          "state": "running",
+          "realAge": 11.758333333333306,
+          "draw": {
+            "frame": 249,
+            "calls": 73,
+            "triangles": 126220,
+            "points": 862,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 284,
+            "textures": 334
+          },
+          "programs": 153,
+          "pitch": -0.07535523910168247
+        },
+        {
+          "id": "12-last-leap",
+          "phase": "last-flight",
+          "state": "running",
+          "realAge": 13.124999999999895,
+          "draw": {
+            "frame": 262,
+            "calls": 53,
+            "triangles": 88901,
+            "points": 862,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 284,
+            "textures": 334
+          },
+          "programs": 153,
+          "pitch": -0.9362367349313971
+        },
+        {
+          "id": "13-safe-landing",
+          "phase": "landing",
+          "state": "complete",
+          "realAge": 14.841666666666464,
+          "draw": {
+            "frame": 270,
+            "calls": 57,
+            "triangles": 110549,
+            "points": 810,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 284,
+            "textures": 334
+          },
+          "programs": 153,
+          "pitch": -0.017499808075281755
+        },
+        {
+          "id": "14-fall-over-edge",
+          "phase": "jump",
+          "state": "falling",
+          "realAge": 8.116666666666847,
+          "draw": {
+            "frame": 289,
+            "calls": 40,
+            "triangles": 61833,
+            "points": 810,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 284,
+            "textures": 334
+          },
+          "programs": 153,
+          "pitch": -0.8776586204442414
+        },
+        {
+          "id": "15-corridor-above",
+          "phase": "jump",
+          "state": "falling",
+          "realAge": 9.366666666666775,
+          "draw": {
+            "frame": 296,
+            "calls": 125,
+            "triangles": 165135,
+            "points": 810,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 284,
+            "textures": 334
+          },
+          "programs": 153,
+          "pitch": 1.3337856177880074
+        },
+        {
+          "id": "16-infinite-cosmos",
+          "phase": "jump",
+          "state": "falling",
+          "realAge": 11.866666666666633,
+          "draw": {
+            "frame": 303,
+            "calls": 29,
+            "triangles": 13232,
+            "points": 810,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 284,
+            "textures": 334
+          },
+          "programs": 153,
+          "pitch": 1.1089963260732447
+        },
+        {
+          "id": "17-abyss-ending",
+          "phase": "jump",
+          "state": "dead",
+          "realAge": 14.174999999999836,
+          "draw": {
+            "frame": 480,
+            "calls": 7,
+            "triangles": 5222,
+            "points": 810,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 284,
+            "textures": 334
+          },
+          "programs": 153,
+          "pitch": -0.11964695277540294
+        }
+      ]
+    },
+    {
+      "quality": "low",
+      "profile": "yana",
+      "reduced": false,
+      "viewport": [
+        360,
+        804
+      ],
+      "result": "PASS",
+      "checks": [
+        "automatic camera and travel ignore both screen halves and movement axes",
+        "five native touch actions / late 2.4 second response / faster complete escape",
+        "prepared programs and textures / no asset downloads",
+        "missed jump / continuous cosmic fall / receding corridor / dedicated single ending",
+        "pause and checkpoint data preserved",
+        "native ending button / room picker / warehouse selected / fresh room restart / profile retained"
+      ],
+      "errors": [],
+      "buttonSizes": [
+        {
+          "width": 131.59375,
+          "x": 204.40625,
+          "y": 633.640625,
+          "height": 82
+        },
+        {
+          "width": 115.1875,
+          "x": 180.8125,
+          "y": 418.890625,
+          "height": 82
+        }
+      ],
+      "initial": {
+        "phase": "warning",
+        "state": "idle",
+        "age": 0,
+        "realAge": 0,
+        "elapsed": 0,
+        "deathAge": 0,
+        "failures": 0,
+        "actions": [],
+        "pos": [
+          0.3,
+          1.62,
+          -401.6
+        ],
+        "quaternion": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "pitch": 0,
+        "yaw": 0,
+        "fov": 68,
+        "far": 36,
+        "owner": false,
+        "stick": 0,
+        "draw": {
+          "frame": 138,
+          "calls": 126,
+          "triangles": 181421,
+          "points": 460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 276,
+          "textures": 329
+        },
+        "programs": 153,
+        "dead": false,
+        "completed": false,
+        "universeY": 0
+      },
+      "success": {
+        "phase": "landing",
+        "state": "complete",
+        "age": 36.205000000000005,
+        "realAge": 14.841666666666464,
+        "elapsed": 3.2,
+        "deathAge": 0,
+        "failures": 0,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 9.709999999999933
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 13.683333333333358
+          },
+          {
+            "index": 9,
+            "action": "right",
+            "source": "button",
+            "age": 23.63666666666702
+          },
+          {
+            "index": 12,
+            "action": "left",
+            "source": "button",
+            "age": 27.1566666666671
+          },
+          {
+            "index": 15,
+            "action": "jump",
+            "source": "button",
+            "age": 31.58333333333387
+          }
+        ],
+        "pos": [
+          0,
+          1.62,
+          -423
+        ],
+        "quaternion": [
+          -0.008749792387644307,
+          -1.0160224630219628e-05,
+          -8.890325936237631e-08,
+          0.99996171978228
+        ],
+        "pitch": -0.017499808075281755,
+        "yaw": -2.0321227160740028e-05,
+        "fov": 68,
+        "far": 36,
+        "owner": false,
+        "stick": 0,
+        "draw": {
+          "frame": 290,
+          "calls": 48,
+          "triangles": 93351,
+          "points": 460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 276,
+          "textures": 329
+        },
+        "programs": 153,
+        "dead": false,
+        "completed": true,
+        "universeY": 0
+      },
+      "death": {
+        "phase": "jump",
+        "state": "dead",
+        "age": 25.371666666665554,
+        "realAge": 14.174999999999836,
+        "elapsed": 3.2083333333333246,
+        "deathAge": 6.800000000000128,
+        "failures": 1,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 7.309999999999997
+          }
+        ],
+        "pos": [
+          2.6,
+          -229.7536944444533,
+          -412.35
+        ],
+        "quaternion": [
+          -0.05920245321583421,
+          0.13933877415570292,
+          0.008345688225917329,
+          0.9884382252007704
+        ],
+        "pitch": -0.11964695277540294,
+        "yaw": 0.28009163288864153,
+        "fov": 68,
+        "far": 220,
+        "owner": false,
+        "stick": 0,
+        "draw": {
+          "frame": 328,
+          "calls": 7,
+          "triangles": 3150,
+          "points": 460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 276,
+          "textures": 329
+        },
+        "programs": 153,
+        "dead": true,
+        "completed": false,
+        "universeY": -229.7536944444533
+      },
+      "frames": [
+        {
+          "id": "01-ceiling-warning",
+          "phase": "warning",
+          "state": "running",
+          "realAge": 1.9999999999999953,
+          "draw": {
+            "frame": 142,
+            "calls": 30,
+            "triangles": 14034,
+            "points": 480,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": 1.1241121283574564
+        },
+        {
+          "id": "02-generous-slide-cue",
+          "phase": "duck",
+          "state": "running",
+          "realAge": 5.325000000000054,
+          "draw": {
+            "frame": 176,
+            "calls": 106,
+            "triangles": 167130,
+            "points": 460,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": -0.23991649585338232
+        },
+        {
+          "id": "03-fast-slide",
+          "phase": "under-beam",
+          "state": "running",
+          "realAge": 5.491666666666729,
+          "draw": {
+            "frame": 187,
+            "calls": 100,
+            "triangles": 140970,
+            "points": 460,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": -0.10751159556901124
+        },
+        {
+          "id": "04-first-leap",
+          "phase": "first-flight",
+          "state": "running",
+          "realAge": 6.750000000000125,
+          "draw": {
+            "frame": 200,
+            "calls": 42,
+            "triangles": 62441,
+            "points": 460,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": -0.9519401650419591
+        },
+        {
+          "id": "05-abyss-reveal",
+          "phase": "revelation",
+          "state": "running",
+          "realAge": 7.508333333333496,
+          "draw": {
+            "frame": 210,
+            "calls": 33,
+            "triangles": 43093,
+            "points": 460,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": -1.001598045652436
+        },
+        {
+          "id": "06-roof-reveal",
+          "phase": "revelation",
+          "state": "running",
+          "realAge": 9.008333333333463,
+          "draw": {
+            "frame": 217,
+            "calls": 34,
+            "triangles": 28921,
+            "points": 480,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": 0.9959426203477479
+        },
+        {
+          "id": "07-left-joint-release",
+          "phase": "impossible-run",
+          "state": "running",
+          "realAge": 9.708333333333423,
+          "draw": {
+            "frame": 226,
+            "calls": 27,
+            "triangles": 10172,
+            "points": 480,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": 1.231466533731162
+        },
+        {
+          "id": "08-right-cue",
+          "phase": "avoid-right",
+          "state": "running",
+          "realAge": 10.45833333333338,
+          "draw": {
+            "frame": 235,
+            "calls": 60,
+            "triangles": 87294,
+            "points": 480,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": -0.24373434176700312
+        },
+        {
+          "id": "09-right-dash",
+          "phase": "past-left-debris",
+          "state": "running",
+          "realAge": 10.658333333333369,
+          "draw": {
+            "frame": 247,
+            "calls": 72,
+            "triangles": 114535,
+            "points": 480,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": -0.14177774441638621
+        },
+        {
+          "id": "10-right-joint-release",
+          "phase": "approach-left",
+          "state": "running",
+          "realAge": 11.166666666666673,
+          "draw": {
+            "frame": 256,
+            "calls": 42,
+            "triangles": 68099,
+            "points": 480,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": 0.6961524414616233
+        },
+        {
+          "id": "11-left-dash",
+          "phase": "past-right-debris",
+          "state": "running",
+          "realAge": 11.758333333333306,
+          "draw": {
+            "frame": 270,
+            "calls": 63,
+            "triangles": 105045,
+            "points": 480,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": -0.07535523910168247
+        },
+        {
+          "id": "12-last-leap",
+          "phase": "last-flight",
+          "state": "running",
+          "realAge": 13.124999999999895,
+          "draw": {
+            "frame": 283,
+            "calls": 49,
+            "triangles": 75543,
+            "points": 480,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": -0.9362367349313971
+        },
+        {
+          "id": "13-safe-landing",
+          "phase": "landing",
+          "state": "complete",
+          "realAge": 14.841666666666464,
+          "draw": {
+            "frame": 290,
+            "calls": 48,
+            "triangles": 93351,
+            "points": 460,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": -0.017499808075281755
+        },
+        {
+          "id": "14-fall-over-edge",
+          "phase": "jump",
+          "state": "falling",
+          "realAge": 8.116666666666847,
+          "draw": {
+            "frame": 308,
+            "calls": 40,
+            "triangles": 59507,
+            "points": 460,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": -0.8776586204442414
+        },
+        {
+          "id": "15-corridor-above",
+          "phase": "jump",
+          "state": "falling",
+          "realAge": 9.366666666666775,
+          "draw": {
+            "frame": 316,
+            "calls": 109,
+            "triangles": 125825,
+            "points": 460,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": 1.3337856177880074
+        },
+        {
+          "id": "16-infinite-cosmos",
+          "phase": "jump",
+          "state": "falling",
+          "realAge": 11.866666666666633,
+          "draw": {
+            "frame": 323,
+            "calls": 27,
+            "triangles": 10894,
+            "points": 460,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": 1.1089963260732447
+        },
+        {
+          "id": "17-abyss-ending",
+          "phase": "jump",
+          "state": "dead",
+          "realAge": 14.174999999999836,
+          "draw": {
+            "frame": 434,
+            "calls": 7,
+            "triangles": 3150,
+            "points": 460,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": -0.11964695277540294
+        }
+      ]
+    },
+    {
+      "quality": "low",
+      "profile": "base",
+      "reduced": true,
+      "viewport": [
+        360,
+        804
+      ],
+      "result": "PASS",
+      "checks": [
+        "automatic camera and travel ignore both screen halves and movement axes",
+        "five native touch actions / late 2.4 second response / faster complete escape",
+        "prepared programs and textures / no asset downloads"
+      ],
+      "errors": [],
+      "buttonSizes": [
+        {
+          "width": 131.59375,
+          "x": 204.40625,
+          "y": 633.640625,
+          "height": 82
+        },
+        {
+          "width": 115.1875,
+          "x": 180.8125,
+          "y": 418.890625,
+          "height": 82
+        }
+      ],
+      "initial": {
+        "phase": "warning",
+        "state": "idle",
+        "age": 0,
+        "realAge": 0,
+        "elapsed": 0,
+        "deathAge": 0,
+        "failures": 0,
+        "actions": [],
+        "pos": [
+          0.3,
+          1.62,
+          -401.6
+        ],
+        "quaternion": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "pitch": 0,
+        "yaw": 0,
+        "fov": 68,
+        "far": 36,
+        "owner": false,
+        "stick": 0,
+        "draw": {
+          "frame": 130,
+          "calls": 126,
+          "triangles": 181421,
+          "points": 460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 276,
+          "textures": 329
+        },
+        "programs": 153,
+        "dead": false,
+        "completed": false,
+        "universeY": 0
+      },
+      "success": {
+        "phase": "landing",
+        "state": "complete",
+        "age": 36.205000000000005,
+        "realAge": 14.841666666666464,
+        "elapsed": 3.2,
+        "deathAge": 0,
+        "failures": 0,
+        "actions": [
+          {
+            "index": 2,
+            "action": "duck",
+            "source": "button",
+            "age": 9.709999999999933
+          },
+          {
+            "index": 5,
+            "action": "jump",
+            "source": "button",
+            "age": 13.683333333333358
+          },
+          {
+            "index": 9,
+            "action": "right",
+            "source": "button",
+            "age": 23.63666666666702
+          },
+          {
+            "index": 12,
+            "action": "left",
+            "source": "button",
+            "age": 27.1566666666671
+          },
+          {
+            "index": 15,
+            "action": "jump",
+            "source": "button",
+            "age": 31.58333333333387
+          }
+        ],
+        "pos": [
+          0,
+          1.62,
+          -423
+        ],
+        "quaternion": [
+          -0.009272406352722647,
+          -0.00042828926307357415,
+          -3.971443179104243e-06,
+          0.9999569185884783
+        ],
+        "pitch": -0.018545080156299604,
+        "yaw": -0.0008566153779677053,
+        "fov": 68,
+        "far": 36,
+        "owner": false,
+        "stick": 0,
+        "draw": {
+          "frame": 275,
+          "calls": 48,
+          "triangles": 93351,
+          "points": 460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 276,
+          "textures": 329
+        },
+        "programs": 153,
+        "dead": false,
+        "completed": true,
+        "universeY": 0
+      },
+      "frames": [
+        {
+          "id": "01-ceiling-warning",
+          "phase": "warning",
+          "state": "running",
+          "realAge": 1.9999999999999953,
+          "draw": {
+            "frame": 133,
+            "calls": 25,
+            "triangles": 10296,
+            "points": 480,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": 1.123741454125151
+        },
+        {
+          "id": "02-generous-slide-cue",
+          "phase": "duck",
+          "state": "running",
+          "realAge": 5.325000000000054,
+          "draw": {
+            "frame": 159,
+            "calls": 91,
+            "triangles": 137051,
+            "points": 460,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": -0.23971282604011002
+        },
+        {
+          "id": "03-fast-slide",
+          "phase": "under-beam",
+          "state": "running",
+          "realAge": 5.491666666666729,
+          "draw": {
+            "frame": 171,
+            "calls": 85,
+            "triangles": 127640,
+            "points": 460,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": -0.14645835259775072
+        },
+        {
+          "id": "04-first-leap",
+          "phase": "first-flight",
+          "state": "running",
+          "realAge": 6.750000000000125,
+          "draw": {
+            "frame": 185,
+            "calls": 37,
+            "triangles": 43289,
+            "points": 460,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": -0.9433898353792247
+        },
+        {
+          "id": "05-abyss-reveal",
+          "phase": "revelation",
+          "state": "running",
+          "realAge": 7.508333333333496,
+          "draw": {
+            "frame": 194,
+            "calls": 32,
+            "triangles": 24605,
+            "points": 460,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": -0.9931789146107917
+        },
+        {
+          "id": "06-roof-reveal",
+          "phase": "revelation",
+          "state": "running",
+          "realAge": 9.008333333333463,
+          "draw": {
+            "frame": 202,
+            "calls": 41,
+            "triangles": 36951,
+            "points": 480,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": 0.4143361747599574
+        },
+        {
+          "id": "07-left-joint-release",
+          "phase": "impossible-run",
+          "state": "running",
+          "realAge": 9.708333333333423,
+          "draw": {
+            "frame": 211,
+            "calls": 28,
+            "triangles": 10202,
+            "points": 480,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": 1.164212480924903
+        },
+        {
+          "id": "08-right-cue",
+          "phase": "avoid-right",
+          "state": "running",
+          "realAge": 10.45833333333338,
+          "draw": {
+            "frame": 220,
+            "calls": 45,
+            "triangles": 36444,
+            "points": 480,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": 0.3138957309581325
+        },
+        {
+          "id": "09-right-dash",
+          "phase": "past-left-debris",
+          "state": "running",
+          "realAge": 10.658333333333369,
+          "draw": {
+            "frame": 232,
+            "calls": 66,
+            "triangles": 105985,
+            "points": 480,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": 0.12167435697557567
+        },
+        {
+          "id": "10-right-joint-release",
+          "phase": "approach-left",
+          "state": "running",
+          "realAge": 11.166666666666673,
+          "draw": {
+            "frame": 241,
+            "calls": 63,
+            "triangles": 99766,
+            "points": 480,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": 0.37095039312240413
+        },
+        {
+          "id": "11-left-dash",
+          "phase": "past-right-debris",
+          "state": "running",
+          "realAge": 11.758333333333306,
+          "draw": {
+            "frame": 255,
+            "calls": 62,
+            "triangles": 104997,
+            "points": 480,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": 0.0024119343652875326
+        },
+        {
+          "id": "12-last-leap",
+          "phase": "last-flight",
+          "state": "running",
+          "realAge": 13.124999999999895,
+          "draw": {
+            "frame": 268,
+            "calls": 31,
+            "triangles": 39662,
+            "points": 480,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": -0.9536110419082516
+        },
+        {
+          "id": "13-safe-landing",
+          "phase": "landing",
+          "state": "complete",
+          "realAge": 14.841666666666464,
+          "draw": {
+            "frame": 275,
+            "calls": 48,
+            "triangles": 93351,
+            "points": 460,
+            "lines": 0
+          },
+          "memory": {
+            "geometries": 276,
+            "textures": 329
+          },
+          "programs": 153,
+          "pitch": -0.018545080156299604
+        }
+      ]
+    }
+  ],
+  "performance": {
+    "measurements": "Actual renderer counts at held-clock stage snapshots; fixed 0.8 pixel ratio, viewport 360x804. These counts are not GPU byte estimates or Android FPS.",
+    "newDirectorRenderResources": 0,
+    "preparationTradeoff": "More existing warehouse geometry buffers are resident before play instead of uploading at the first new shot. No growth in observed geometry/texture/program counts during the tested success or fall.",
+    "priorTimingReference": "Previous committed CPU validation measured 36.29-36.57 seconds with half-second responses. Current four-rate logic runs measure 14.94-15.53 seconds. This is sequence duration, not frame performance.",
+    "drawComparisonLimit": "Previous inspection aims and new actual director show different geometry; draw-call counts are not an equivalent-frame before/after benchmark."
+  },
+  "visualReview": {
+    "viewport": [
+      360,
+      804
+    ],
+    "root": "/workspace/artifacts/horror-escape-cinematic",
+    "reviewed": [
+      "mid-base/04-first-leap.jpg",
+      "mid-base/05-abyss-reveal.jpg",
+      "mid-base/06-roof-reveal.jpg",
+      "mid-base/15-corridor-above.jpg",
+      "mid-base/16-infinite-cosmos.jpg",
+      "mid-base/17-abyss-ending.jpg"
+    ],
+    "iteration": "Corrected initial reveal framing from floor-only to off-walkway void and then roof; added explicit hidden-root preparation after observing late program compilation; retire small distant props during fall.",
+    "camera": "Actual rig; no inspection aim override. Portrait JPEG captures."
+  },
+  "review": "Independent read-only review of fatal state guards, camera ownership, restoration/audio cleanup and room-menu path found no blocking issue.",
+  "limits": [
+    "Desktop Chromium SwiftShader and CPU tests; no physical Android FPS, thermal, exact VRAM or acoustic measurement.",
+    "Reduced-motion run covers success; full ending/restart tested in medium base and low Yana. All five fatal cue paths additionally tested in component/CPU fixtures.",
+    "No claim of eliminating internal GPU-driver stalls. Resource counts and no in-sequence asset requests are observed.",
+    "The collapse and fall are controlled animation, not physics simulation. Roof inspection browser suite was not rerun; CPU roof checks and actual-camera browser snapshots cover this release."
+  ]
+}
