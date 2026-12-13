@@ -6,10 +6,10 @@ export function portalMaterial({ r = 1.05, reach = 2.7, wallX = 3.97, zMin = -22
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5,
-    uniforms: { uT: { value: 0 }, uOpen: { value: 0 }, uSpace: { value: null }, uRes: { value: new THREE.Vector2(2, 2) }, uUse: { value: 0 } },
+    uniforms: { uT: { value: 0 }, uOpen: { value: 0 }, uSpace: { value: null }, uRes: { value: new THREE.Vector2(2, 2) }, uUse: { value: 0 }, uPl: { value: null }, uPlOn: { value: 0 } },
     vertexShader: 'varying vec2 vP; varying vec3 vW; void main() { vP = position.xy; vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
-      varying vec2 vP; varying vec3 vW; uniform float uT, uOpen, uUse; uniform sampler2D uSpace; uniform vec2 uRes;
+      varying vec2 vP; varying vec3 vW; uniform float uT, uOpen, uUse; uniform sampler2D uSpace, uPl; uniform float uPlOn; uniform vec2 uRes;
       float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
       float fbm(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * n2(p); p = p * 2.03 + 11.7; a *= 0.5; } return s; }
@@ -56,7 +56,10 @@ export function portalMaterial({ r = 1.05, reach = 2.7, wallX = 3.97, zMin = -22
         // anche il cemento attorno si scalda: alone debole
         float glow = (1.0 - smoothstep(edgeR, edgeR + 0.9, d)) * (1.0 - inside) * open * (0.07 + 0.07 * pulse);
         vec3 col = voidCol * inside + rimCol + veinCol + vec3(0.2, 0.4, 1.0) * glow;
-        float alpha = clamp(inside + rim * 0.6 + vIn * 0.5 + glow, 0.0, 1.0);
+        // anello di energia (shader di chronos, a bassa risoluzione): onde colorate attorno al bordo, fuori dal cerchio
+        float plA = 0.0;
+        if (uPlOn > 0.5) { vec2 pu = vP * 0.8; float pr = length(pu); vec3 pl = texture2D(uPl, pu * 0.5 + 0.5).rgb * (1.0 - smoothstep(0.82, 1.0, pr)) * (1.0 - inside * 0.85) * open; col += pl * 1.2; plA = clamp(max(max(pl.r, pl.g), pl.b) * 1.6, 0.0, 1.0); }
+        float alpha = clamp(inside + rim * 0.6 + vIn * 0.5 + glow + plA, 0.0, 1.0);
         col = clamp(col, 0.0, 3.0);
         if (alpha < 0.004) discard;
         gl_FragColor = vec4(col * min(1.0, alpha * 1.05 + 0.0) / max(alpha, 0.001) * alpha, alpha);
@@ -72,5 +75,6 @@ export function createPortal({ group, x, z, r = 1.05, reach = 2.7, wallX = 3.97,
   P.openIt = () => { if (P.open) return; P.open = true; P.t = 0; mesh.visible = true; };
   P.close = () => { P.open = false; P.t = 0; P.u = 0; mesh.visible = false; mat.uniforms.uOpen.value = 0; };
   P.update = (dt, t) => { if (!P.open) return; P.t += dt; P.u = Math.min(1, P.t / 3.2); mat.uniforms.uOpen.value = P.u; mat.uniforms.uT.value = t; };
+  P.setPlasma = (tex) => { mat.uniforms.uPl.value = tex; mat.uniforms.uPlOn.value = tex ? 1 : 0; };
   return P;
 }

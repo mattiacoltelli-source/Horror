@@ -25,6 +25,7 @@ import { createBurntRoom } from '../world/burnt-room.js';
 import { createChapel } from '../world/chapel.js';
 import { createKeypad } from './keypad.js';
 import { createPortal } from '../world/portal.js';
+import { createPortalPlasma } from '../world/portal-plasma.js';
 import { FILM_DOOR } from '../world/film-shrine.js';
 import { createFilmShrineEvent } from './film-shrine.js';
 import { createReflectionSubstitute } from '../world/reflection-substitute.js';
@@ -201,7 +202,7 @@ export function createCellar({ scene, mats, player, camera, renderer, audio, lig
   // la finestra sullo spazio si disegna DOPO l'aggiornamento del giocatore (stessa camera del fotogramma): cosi' le stelle restano fisse mentre ci si gira
   C.drawWindow = () => { if (C.winWant === undefined) return; const dt = C.winWant; C.winWant = undefined; if (space && !space.active && space.drawWindow(dt, camera.position, camera.quaternion, portalC)) { portal.mat.uniforms.uSpace.value = space.win.tex; portal.mat.uniforms.uRes.value = space.win.res; } };
   C.enterPortal = () => {};   // compatibilita': non serve piu' un tasto
-  const portalC = new THREE.Vector3(portal.x, 0, portal.z), fwdTmp = new THREE.Vector3();
+  const portalC = new THREE.Vector3(portal.x, 0, portal.z), fwdTmp = new THREE.Vector3(); let plasma = null;
   C.enter = () => {
     mirrorLook?.reset();
     torch.reset(); chapel.stamped = false; C.gone = false; C.portalUsed = false; C.dive = null; portal.close(); portal.mat.uniforms.uUse.value = 0; C.portalNear = false; C.keypad.reset(); C.warmWard = false; C.exitStarted = false; if (exCap) exCap.visible = true; if (exL) { exL.rotation.y = 0; exR.rotation.y = 0; } C.group.position.z = 0; C.bounds[2] = CELLAR.z0 - CELLAR.l + 1.4; if (C.bx) { C.bounds[0] = C.bx[0]; C.bounds[1] = C.bx[1]; }
@@ -223,6 +224,7 @@ export function createCellar({ scene, mats, player, camera, renderer, audio, lig
     const P = player.pos;
     C.keypad.update(dt, !C.gone && !story.busy() && !C.shrine.near);
     portal.update(dt, C.tt || 0);
+    if (portal.open && !C.portalUsed && new URLSearchParams(location.search).get('plasma') !== '0') { const pd = Math.hypot(portal.x - P.x, portal.z - P.z); if (pd < 14) { if (!plasma) { plasma = createPortalPlasma(renderer); portal.setPlasma(plasma.texture); } plasma.update(dt, C.tt || 0, 3 * Math.min(1, portal.u * 1.1)); } }
     {   // finestra sullo spazio nel buco (solo se il portale e' aperto, vicino e davanti a chi guarda) + caduta dentro il buco
       const dx = portal.x - P.x, dz = portal.z - P.z, dist = Math.hypot(dx, dz); let use = 0;
       if (portal.open && portal.u > 0.05 && space && !space.active && !C.portalUsed) { camera.getWorldDirection(fwdTmp); const vis = dist < 9 && ((fwdTmp.x * dx + fwdTmp.z * dz) / Math.max(0.001, dist) > 0.15 || fwdTmp.y < -0.5);
