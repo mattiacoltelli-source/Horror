@@ -29,6 +29,7 @@ import { createBreath } from './world/breath.js';
 import { createSpaceFall } from './events/space.js';
 import { createStory } from './story.js';
 import { createDust } from './world/dust.js';
+import { createTunnelMist } from './world/tunnel-mist.js';
 import { decorTunnel, decorReady } from './world/decor.js';
 import { createWarehouse } from './events/warehouse.js';
 import { createMorgue } from './events/morgue.js';
@@ -87,6 +88,7 @@ addEventListener('resize', resize); resize();
 const mats = makeMaterials();
 const tunnelG = buildTunnel(mats); scene.add(tunnelG); decorTunnel(tunnelG);
 const votiveNiche=createVotiveNiche({parent:tunnelG,low:QUAL==='low'});
+const tunnelMist = createTunnelMist({ lamps: LAMPS, reduced: matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, lowQuality: QUAL === 'low' }); tunnelG.add(tunnelMist.mesh);
 
 // riflessi: panorama scurito come environment (leggero, solo per metallo/umido)
 const environmentReady = new Promise(resolve => new THREE.TextureLoader().load('assets/tex/bath_bg.jpg', (t) => {
@@ -398,7 +400,7 @@ function tick(dt, hallDt = dt) {
   doorEvent?.update(hallDt);
   scare?.update(dt);
   hall?.update(hallDt, camera);
-  dust.update(dt, time);
+  dust.update(dt, time); tunnelMist.update(dt, time);
   dawn?.update(dt);
   cellar?.update(dt);
   tower?.update(dt, time);
