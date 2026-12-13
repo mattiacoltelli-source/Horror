@@ -107,11 +107,17 @@
 (function () {
   var q = new URLSearchParams(location.search), intro = document.getElementById('intro'); if (!intro) return;
   var perfQuerySuffix = function () { return new URLSearchParams(location.search).get('perf') === '1' ? '&perf=1' : ''; };
+  var retired = /^(steve|tommy|laya|laia)$/i;
   var OK = /^[A-Za-zÀ-ÖØ-öø-ÿ' -]{2,14}$/, KEY = 'ng_name', stored = null;
   try { stored = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+  if (stored && retired.test(String(stored.n || '').trim())) { try { localStorage.removeItem(KEY); } catch (e) {} stored = null; }
+  if (retired.test((q.get('per') || '').trim())) {
+    var clean = new URL(location.href); ['per','g','capelli','nasc','frase','citta','da','chiedi'].forEach(function (key) { clean.searchParams.delete(key); });
+    clean.searchParams.set('base','1'); history.replaceState(null,'',clean); q = new URLSearchParams(location.search);
+  }
   // la versione di base non c'e' piu': il link normale chiede sempre nome, genere, data e frase. Restano senza domanda i link gia' personalizzati (?per=), le scorciatoie di prova (?start=, ?debug=1) e ?base=1 (solo per provare).
   var asked = q.get('chiedi') === '1' || (!q.get('per') && !q.get('start') && !q.get('debug') && q.get('base') !== '1'), fromAsk = q.get('da') === 'chiedi';
-  var go = function (n, g, d, f, c) { location.replace(location.pathname + '?per=' + encodeURIComponent(n) + '&g=' + g + (d ? '&nasc=' + d : '') + (f ? '&frase=' + encodeURIComponent(f) : '') + (c ? '&citta=' + encodeURIComponent(c) : '') + '&da=chiedi' + perfQuerySuffix()); };
+  var go = function (n, g, d, f, c) { if (retired.test(n.trim())) { location.replace(location.pathname + '?base=1' + perfQuerySuffix()); return; } location.replace(location.pathname + '?per=' + encodeURIComponent(n) + '&g=' + g + (d ? '&nasc=' + d : '') + (f ? '&frase=' + encodeURIComponent(f) : '') + (c ? '&citta=' + encodeURIComponent(c) : '') + '&da=chiedi' + perfQuerySuffix()); };
   if (q.get('reset') === '1') { try { localStorage.removeItem(KEY); } catch (e) {} }
   if (asked && !q.get('per') && stored && OK.test(stored.n || '') && q.get('reset') !== '1') { go(stored.n, stored.g === 'm' ? 'm' : 'f', /^\d{1,2}-\d{1,2}-\d{2}$/.test(stored.d || '') ? stored.d : '', stored.f || '', stored.c || ''); return; }
   if (fromAsk && q.get('per') && stored) { var nb = document.getElementById('notme'); if (nb) { nb.textContent = 'non sei ' + stored.n + '? cambia'; nb.classList.remove('hidden'); nb.addEventListener('click', function () { try { localStorage.removeItem(KEY); } catch (e) {} location.replace(location.pathname + '?chiedi=1&reset=1' + perfQuerySuffix()); }); } }
@@ -136,10 +142,10 @@
 // Messaggi di caricamento criptici (cambiano a ogni apertura). Nessun ritardo finto: spariscono appena il gioco e' pronto.
 (function () {
   var el = document.getElementById('loadmsg'); if (!el) return;
-  var PROF = { steve: ['Steve', 'a quest\'ora nessuno entra per caso, Steve.', 'nel registro il tuo nome c\'era già.', 'm'], elisa: ['Elisa', 'i capelli rossi si vedono anche al buio.', 'qualcuno ti ricorda. rossa, come lei.'], yana: ['Yana', 'gli occhi azzurri si vedono anche al buio.', 'il nome è scritto con due grafie diverse.'], gabriele: ['Gabriele', 'a quest\'ora nessuno entra per caso, Gabriele.', 'nel registro il tuo nome c\'era già.', 'm'], alice: ['Alice', 'il tuo nome è già sul registro, Alice.', 'nel registro il tuo nome c\'era già.'], rebecca: ['Rebecca', 'in reparto la chiamavano Reb, Rebecca.', 'nel registro il tuo nome c\'era già.'], laya: ['Laya', 'il tuo nome è già sul registro, Laya.', 'nel registro il tuo nome c\'era già.'], tommy: ['Tommy', 'a quest\'ora nessuno entra per caso, Tommy.', 'nel registro il tuo nome c\'era già.', 'm'] };
+  var PROF = { elisa: ['Elisa', 'i capelli rossi si vedono anche al buio.', 'qualcuno ti ricorda. rossa, come lei.'], yana: ['Yana', 'gli occhi azzurri si vedono anche al buio.', 'il nome è scritto con due grafie diverse.'], gabriele: ['Gabriele', 'a quest\'ora nessuno entra per caso, Gabriele.', 'nel registro il tuo nome c\'era già.', 'm'], alice: ['Alice', 'il tuo nome è già sul registro, Alice.', 'nel registro il tuo nome c\'era già.'], rebecca: ['Rebecca', 'in reparto la chiamavano Reb, Rebecca.', 'nel registro il tuo nome c\'era già.'] };
   PROF.matilde = PROF.mati = ['Matilde', 'in reparto la chiamavano Mati, Matilde.', 'i capelli biondi si vedono anche al buio.'];
   var km = /[?&]per=([^&]+)/i.exec(location.search), kn = km ? decodeURIComponent(km[1]) : '', gm = /[?&]g=m/i.test(location.search), pr = kn && PROF[kn.toLowerCase()];
-  if (!pr && kn && /^[A-Za-zÀ-ÖØ-öø-ÿ' -]{2,14}$/.test(kn)) { var NN = kn.charAt(0).toUpperCase() + kn.slice(1); pr = [NN, 'a quest\'ora nessuno entra per caso, ' + NN + '.', 'nel registro il tuo nome c\'era già.', gm ? 'm' : 'f']; }
+  if (!pr && kn && !/^(steve|tommy|laya|laia)$/i.test(kn.trim()) && /^[A-Za-zÀ-ÖØ-öø-ÿ' -]{2,14}$/.test(kn)) { var NN = kn.charAt(0).toUpperCase() + kn.slice(1); pr = [NN, 'a quest\'ora nessuno entra per caso, ' + NN + '.', 'nel registro il tuo nome c\'era già.', gm ? 'm' : 'f']; }
   var per = !!pr;
   if (per) { var t3 = document.getElementById('tag3'); if (t3) t3.textContent = pr[3] === 'm' ? 'Non sei solo.' : 'Non sei sola.'; }
   var M = per ? [pr[0] + ', paziente n. 17, in attesa.', pr[0] + ', ti stavano aspettando.', pr[0] + ', non voltarti ancora.', pr[1], pr[2], 'la luce regge. ancora per poco.', 'respira piano, ' + pr[0] + '.', 'conta i passi. sono sempre uno in più.', 'ricordi la tua faccia?', 'tieni accesa la torcia.', 'non guardare dietro, qualunque cosa senta.'] : ['paziente n. 17, in attesa.', 'ti stavano aspettando.', 'non voltarti ancora.', 'la luce regge. ancora per poco.', 'qualcuno ha già aperto la porta.', 'conta i passi. sono sempre uno in più.', 'lo specchio non c\'era, prima.', 'respira piano.', 'il corridoio è più lungo di come lo ricordi.', 'ricordi la tua faccia?', 'non sei il primo a entrare.', 'nessuno ti ha sentito arrivare.', 'tieni accesa la torcia.', 'non guardare dietro, qualunque cosa senta.'];
