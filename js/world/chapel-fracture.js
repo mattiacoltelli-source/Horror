@@ -221,15 +221,16 @@ export function createChapelFracture({parent,low=false,reduced=false}){
   };
   const pieceMatrix=p=>matrix.makeTranslation(p.base.x+p.offset.x,p.base.y+p.offset.y,p.base.z+p.offset.z).multiply(rm.makeRotationFromQuaternion(p.rotation).scale(point.setScalar(p.scale))).multiply(tm.makeTranslation(-p.base.x,-p.base.y,-p.base.z));
   function update(t){age=t;active=t>0;let swallowedMass=0,totalMass=0;
-    for(const p of pieces){const u=Math.max(0,Math.min(1,(t-p.at)/p.duration)),travel=smooth(.1,.94,u),side=p.base.x<-.2?-1:p.base.x>.2?1:p.id%2?1:-1;
+    for(const p of pieces){const u=Math.max(0,Math.min(1,(t-p.at)/p.duration)),free=p.last||p.kind==='statue',travel=free?smooth(.1,.94,u):.4*smooth(.1,.94,u)+.6*Math.pow(Math.max(0,Math.min(1,(u-.1)/.84)),2.3),side=p.base.x<-.2?-1:p.base.x>.2?1:p.id%2?1:-1;
       point.copy(p.base);point.y+=smooth(0,.2,u)*(p.kind==='floor'?.8:p.kind==='statue'?3:1.3);point.lerp(target,travel);if(!p.last&&p.kind!=='statue')point.x+=side*Math.sin(travel*Math.PI)*(p.kind==='wall'?14:p.kind==='altar'?10:p.kind==='floor'?7:5);if(p.kind==='statue')point.z+=Math.sin(travel*Math.PI)*1.2;
       // The final slab peels away after lift-off, revealing its engraved face
       // and keeping its underside outside the player's central flight path.
       if(p.last)point.x+=Math.sin(travel*Math.PI)*5.5;
+      if(!free){const sw=side*2.4*travel*travel,c=Math.cos(sw),n=Math.sin(sw),dx=point.x-target.x,dz=point.z-target.z;point.x=target.x+dx*c-dz*n;point.z=target.z+dx*n+dz*c;}   // inflow accelerates and spirals around the hole's axis
       if(p.kind!=='statue')keepOut(point,2.4,t);
       p.offset.copy(point).sub(p.base);p.scale=1-smooth(p.kind==='wall'?.35:p.last||p.kind==='statue'?.64:.5,1,u);p.consumed=u>=1;offsets[p.id].set(p.offset.x,p.offset.y,p.offset.z,p.scale);
       totalMass+=p.mass;swallowedMass+=p.mass*smooth(.82,1,u);
-      if(p.last)axis.set(1,0,.2).normalize();else if(p.kind==='wall')axis.set(0,1,.12*side).normalize();else axis.set(Math.sin(p.id*3.1),.3,Math.cos(p.id*1.7)).normalize();p.rotation.setFromAxisAngle(axis,(p.last?.7*smooth(.08,.75,u):p.kind==='statue'?.035*smooth(0,.35,u):u*(p.kind==='wall'?1.0:p.kind==='floor'?.22:.12))*(reduced?.2:1));rotations[p.id].set(p.rotation.x,p.rotation.y,p.rotation.z,p.rotation.w);
+      if(p.last)axis.set(1,0,.2).normalize();else if(p.kind==='wall')axis.set(0,1,.12*side).normalize();else axis.set(Math.sin(p.id*3.1),.3,Math.cos(p.id*1.7)).normalize();p.rotation.setFromAxisAngle(axis,(p.last?.7*smooth(.08,.75,u):p.kind==='statue'?.035*smooth(0,.35,u):u*(.5+1.5*u)*(p.kind==='wall'?1.0:p.kind==='floor'?.22:.12)*.8)*(reduced?.2:1));rotations[p.id].set(p.rotation.x,p.rotation.y,p.rotation.z,p.rotation.w);
       const k=p.id*4;data[k]=p.offset.x;data[k+1]=p.offset.y;data[k+2]=p.offset.z;data[k+3]=p.scale;data[MAX_PIECES*4+k]=p.rotation.x;data[MAX_PIECES*4+k+1]=p.rotation.y;data[MAX_PIECES*4+k+2]=p.rotation.z;data[MAX_PIECES*4+k+3]=p.rotation.w;
     }absorption=totalMass?swallowedMass/totalMass:0;data[3]=data[MAX_PIECES*4+3]=1;transformTexture.needsUpdate=true;
     // Retire indices only after a piece is wholly swallowed. Buffers were
