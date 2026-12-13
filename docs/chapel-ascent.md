@@ -25,6 +25,10 @@ Tutte le dieci colonne, compresi i basamenti, partecipano. I tagli riutilizzano 
 
 Cornici unite, fuliggine e decorazioni delle pareti ricevono le trasformazioni della propria struttura. Vetrate, statue, rilievi e mobili conservano i materiali originali. Le candele di ogni gruppo seguono effettivamente il supporto sotto di loro. L'acqua e le proiezioni luminose simulate si esauriscono prima della rimozione dei relativi supporti.
 
+La parte inferiore della statua è chiusa da una superficie opaca triangolata sul contorno effettivo del volto e del mantello, per ciascun LOD. È unita alla mesh del mantello con lo stesso materiale di pietra: non aggiunge una draw call né un nuovo supporto che si stacchi durante il volo. Aggiunge 70 triangoli normalmente e 46 in bassa; conserva l'appoggio e l'ingombro originali. La stessa geometria condivisa compare nella visione finale. Le prove con raggi dal basso verificano l'assenza del foro sia all'appoggio sia durante il risucchio.
+
+La luce ambientale della visita passa da 0,825 a **0,93225**, un incremento del **13%**. È la variazione dell'intensità della luce, non una promessa di aumento identico nei pixel dopo materiali e tone mapping. Cielo, emissione delle candele e gli altri ambienti conservano i valori precedenti; all'uscita viene ripristinata la luce della stanza d'origine. Il confronto verticale e i dati di questa correzione sono in `chapel-solid-base-validation.json` e `/workspace/artifacts/horror-chapel-solid-base/`.
+
 La deformazione vicino al nucleo simula una compressione gravitazionale controllata. Non si tratta di una simulazione fisica o relativistica. Le superfici solide non vengono rese trasparenti: si spostano, ruotano, si comprimono vicino al nucleo e vengono ritirate dal rendering soltanto dopo l'assorbimento. Il cielo visibile attraverso la distruzione è sempre quello già presente nella cappella, senza una nuova immagine o un secondo panorama.
 
 ## Android, preparazione e ripristino
@@ -46,7 +50,7 @@ L'animazione deriva dall'età della sequenza. Annullamento e nuovo ingresso ripr
 
 I dettagli di questa revisione sono in `chapel-progressive-validation.json`; i report precedenti rimangono storici. Le catture e la prova di pubblicazione sono in `/workspace/artifacts/horror-chapel-progressive/`. Le misure browser usano Chromium desktop SwiftShader e non misurano FPS o VRAM su un Android fisico, termica o ascolto degli altoparlanti. I byte degli array di geometria sono dati misurati, non VRAM esatta. La distruzione è guidata e precalcolata nelle sue fratture, per controllare composizione e costo.
 
-### Misure registrate
+### Misure della revisione con sguardo libero
 
 Nella vista iniziale confrontabile, con viewport 360×804 e rapporto 0,8, restano **24 draw call, 77.591 triangoli, 44 programmi e 41 texture**. Non sono aggiunte immagini, luci, render target o passaggi di rendering. L'indice delle crepe è ora preallocato e riordinabile, per seguire l'ordine effettivo delle colonne senza rigenerare geometrie all'attivazione. I suoi byte misurati sono riportati nel JSON.
 

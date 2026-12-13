@@ -35,9 +35,9 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
     C.group.visible=true;scene.fog=new THREE.FogExp2(0x05070c,.0065);
     // Keep broad surfaces in darkness; existing candles provide local warm
     // pools at the entrance and altar. Still only the original two point lights.
-    // Ten percent more ambient fill reveals stone detail without raising the
-    // candle emission or the shared sky brightness. Other rooms restore below.
-    lights.grade({fog:0x05070c,hemi:[0xc1ccdf,0x77705e,.825]});
+    // Thirteen percent more ambient fill over the previous .825 reveals stone
+    // detail, preserving candle emission and sky brightness. Restore on exit.
+    lights.grade({fog:0x05070c,hemi:[0xc1ccdf,0x77705e,.825*1.13]});
     lights.setLamps(CHAPEL_PRACTICAL_LIGHTS,10,0xffa45d);lights.override=null;lights.mapPoint=null;
     for(const lamp of lights.lamps){lamp.mode='steady';lamp.dip=0;}
     player.pos.set(.1,1.62,-802.8);player.yaw=0;player.pitch=C.finale?.28:.10;player.box=C.bounds;player.speedNow=0;
