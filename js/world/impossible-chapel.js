@@ -14,6 +14,7 @@ import { createColumnSouls } from './column-souls.js';
 import { CHAPEL_SIDE_WINDOWS,chapelGlassCourseCut } from './chapel-window-layout.js';
 import { createCursedWindow } from './cursed-window.js';
 import { createSealedConfessional } from './architectural-reliquaries.js';
+import { createChapelFracture } from './chapel-fracture.js';
 import { artifactTexture } from './artifact-textures.js';
 import { sculpturalBacking, reliefGeometry, installRitualIncisions } from './architectural-art.js';
 import { createBlackSun } from './black-sun.js';
@@ -23,6 +24,7 @@ export { CHAPEL_CANDLES, CHAPEL_PRACTICAL_LIGHTS, CHAPEL_CANDLE_FIXTURES } from 
 export const CHAPEL = { z0:-800, width:44, length:72, columnHeight:480, altar:[-12,12,-865,-853], sigil:[0,1.62,-839], entry:[0,1.05,-800.12] };
 export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}) {
   const group=new THREE.Group();group.name='cappella-impossibile';group.visible=false;
+  const fracture=createChapelFracture({parent:group,low:lowQuality,reduced});
   const batches={stone:[],spire:[],floor:[],metal:[],cloth:[],plinth:[]},columns=[];
   const loader=new THREE.TextureLoader(),jobs=[],surfaceStatus={loaded:0,expected:3,missing:[],errors:[]};
   const surfaceTexture=(name,fallback,srgb=true)=>{
@@ -75,7 +77,10 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
         uv.setXY(i,u,horizontal?-p.getZ(i)/repeatMetres:p.getY(i)/repeatMetres);
       }
     }
-    const baked=g.index?g.toNonIndexed():g;if(baked!==g)g.dispose();batches[kind].push(baked);
+    const movingShaft=g.userData.shaft&&fracture.selectedColumn(x,z);
+    const baked=g.index?g.toNonIndexed():g;if(baked!==g)g.dispose();
+    if(movingShaft){const remaining=fracture.column(baked,kind,x,z);if(remaining)batches[kind].push(remaining);}
+    else batches[kind].push(baked);
   };
   const box=(kind,x,y,z,w,h,d,shade=1,aged=false)=>{const g=new THREE.BoxGeometry(w,h,d);if(aged)weather(g);g.computeBoundingBox();add(kind,g,x,y,z,shade);};
   // Open stone drums: irregular bevelled joints replace the old pipe-like rings.
@@ -100,11 +105,12 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
     g.userData.shaft=true;g.userData.ancientStone=true;return g;
   };
   // Flat playable surface; large individual slabs communicate the giant scale.
-  box('floor',0,-.17,-836,44,.3,72,.25);
+  const floorTiles=[];
   for(let ix=0;ix<8;ix++)for(let iz=0;iz<16;iz++){
     const x=-19.25+ix*5.5,z=-802.25-iz*4.5;
-    box('floor',x,-.045,z,5.488,.09,4.488,.63+random()*.15);
+    floorTiles.push({x,z,shade:.63+random()*.15});
   }
+  batches.floor.push(fracture.buildFloor(floorTiles));
   add('stone',chapelWindowWall(-1),-23.2,0,-836,.45);add('stone',chapelWindowWall(1),23.2,0,-836,.45);
   box('stone',0,24,-872.6,45,48,1.2,.40);
   // A normal hospital doorway in a monumental entrance wall is the scale anchor.
@@ -177,6 +183,7 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   materials.plinth.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance *= vColor.rgb;');};
   materials.plinth.customProgramCacheKey=()=> 'chapel-plinth-static-bounce-1';
   materials.spire=surface({map:agedStone},0xb3b6b9);materials.spire.transparent=true;materials.spire.depthWrite=false;
+  fracture.bind(materials);
   for(const[k,pieces]of Object.entries(batches)){const geo=mergeGeometries(pieces);for(const g of pieces)g.dispose();geo.computeBoundingSphere();const mesh=new THREE.Mesh(geo,materials[k]);mesh.name='cappella-'+k;group.add(mesh);}
   let wearMesh=null;
   if(wearTexture){
@@ -260,6 +267,7 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   for(const placement of artLayout)panel(...placement);
   const quality=lowQuality?'low':globalThis.__quality==='mid'?'mid':'high';
   const candles=createChapelCandles({parent:group,quality,columnBases:columns,baseHalf:1.575});
+  fracture.attachCandles(candles);
   const roses=createChapelRoses({parent:group,stoneMaterial:materials.stone,low:lowQuality});
   const statue=createChapelStatue({parent:group,low:lowQuality});
   const sun=createBlackSun({parent:group,quality,reduced});
@@ -288,11 +296,12 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
     if(surfaceStatus.errors.includes('wear')&&wearMesh)wearMesh.visible=false;
     // These are chapel-owned materials. Shared cellar relief resources remain
     // untouched: integrated chapel reliefs already use their own joined copy.
-    for(const material of [materials.stone,materials.floor,materials.plinth,materials.metal,materials.cloth,artifactStone,candles.wax.material,...lectern.materials,...confessional.materials,...souls.materials,...artMaterials.values()])candles.bounce.install(material);
+    for(const[k,mesh]of Object.entries(fracture.meshByKind))mesh.material.map=materials[k].map;
+    for(const material of [materials.stone,materials.floor,materials.plinth,materials.metal,materials.cloth,artifactStone,candles.wax.material,...fracture.materials,...lectern.materials,...confessional.materials,...souls.materials,...artMaterials.values()])candles.bounce.install(material);
     for(const relief of reliefs)relief.group.traverse(o=>{if(o.isMesh)candles.bounce.install(o.material);});
   });
-  const result={group,ready,artStatus,surfaceStatus,columns,bounds:[-21.6,21.6,-871.6,-801],altar:CHAPEL.altar,prepared:false,monument:{statue,roses,candles,water,reliefs,sun,lectern,confessional,souls,stainedWindow,stainedWindows},
-    resetArt(){water.reset();sun.reset();candles.setLevel(1);},
+  const result={group,ready,artStatus,surfaceStatus,columns,bounds:[-21.6,21.6,-871.6,-801],altar:CHAPEL.altar,prepared:false,monument:{statue,roses,candles,water,reliefs,sun,lectern,confessional,souls,stainedWindow,stainedWindows,fracture},
+    resetArt(){water.reset();sun.reset();candles.setLevel(1);fracture.reset();},
     update(dt,time,camera){
       if(!group.visible)return;skyGroup.position.copy(camera.position);
       if(globalThis.__lowQ&&!detailTrimmed){candles.trim();water.trim();sun.trim();detailTrimmed=true;}

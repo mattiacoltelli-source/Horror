@@ -1,0 +1,2146 @@
+{
+  "baseline": "8671d19c92de17ec6ea931ba43965c51e293afbd",
+  "createdUtc": "2026-12-13T01:27:19.442786+00:00",
+  "geometryCore": {
+    "result": "PASS",
+    "results": [
+      {
+        "low": false,
+        "pieces": 17,
+        "floorPieces": 9,
+        "attributeIndexBytes": 997704,
+        "preparedTriangles": 7990,
+        "shaftAreaError": 2.1368316652115027e-05
+      },
+      {
+        "low": true,
+        "pieces": 14,
+        "floorPieces": 6,
+        "attributeIndexBytes": 952668,
+        "preparedTriangles": 7167,
+        "shaftAreaError": 2.1368316652115027e-05
+      }
+    ],
+    "checks": [
+      "original surface area / UV / patina",
+      "same source materials and texture references",
+      "real floor closure / persistent openings / reset",
+      "deterministic poses",
+      "finite geometry and transforms",
+      "central flight corridor clearance",
+      "bounded low quality geometry"
+    ]
+  },
+  "chapelCore": {
+    "result": "PASS",
+    "triangles": 88137,
+    "draws": 50,
+    "artTriangles": 90589,
+    "artMeshes": 66,
+    "artLoaded": 9,
+    "lowTriangles": 46015,
+    "lowCandles": 238,
+    "columns": 10,
+    "checks": [
+      "finite geometry",
+      "actual asset files / shared geometry and textures",
+      "static statue / steady candles / one halo per flame / shared niche texture",
+      "bounded high/low geometry / real window holes / shared reflection panorama",
+      "failed art fallback",
+      "altar/column/room collisions",
+      "warmup deduplication",
+      "entry/return",
+      "pause",
+      "parent visibility/pose/FOV/fog/lamps/caption restoration",
+      "one owned sound",
+      "debounce",
+      "stale action rejection",
+      "external transition cancellation"
+    ]
+  },
+  "focusedMedium": {
+    "baseline": "8671d19",
+    "quality": "mid",
+    "profile": "base",
+    "reduced": false,
+    "viewport": [
+      360,
+      804
+    ],
+    "frames": [
+      {
+        "stage": "before",
+        "id": "01-intact",
+        "aim": null,
+        "phase": "idle",
+        "age": 0,
+        "visit": "inside",
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 0.3,
+        "yaw": 0,
+        "draw": {
+          "frame": 77,
+          "calls": 23,
+          "triangles": 54116,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 43,
+          "textures": 40
+        },
+        "programs": 33,
+        "ended": false,
+        "fade": 0,
+        "software": {
+          "samples": 24,
+          "medianFrameMs": 166.59999999999854,
+          "p95FrameMs": 183.40000000000146,
+          "fractureUpdateMeanMs": null
+        }
+      },
+      {
+        "stage": "before",
+        "id": "01b-floor",
+        "aim": [
+          0,
+          -0.8
+        ],
+        "phase": "idle",
+        "age": 0,
+        "visit": "inside",
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 0.3,
+        "yaw": 0,
+        "draw": {
+          "frame": 115,
+          "calls": 17,
+          "triangles": 38770,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 43,
+          "textures": 40
+        },
+        "programs": 33,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "before",
+        "id": "02-old-ascent",
+        "aim": null,
+        "phase": "lift",
+        "age": 3.3166666666666598,
+        "visit": "ascending",
+        "pos": [
+          0,
+          12.930261306572326,
+          -843.1750687731902
+        ],
+        "pitch": 1.2171731467280482,
+        "yaw": 0,
+        "draw": {
+          "frame": 126,
+          "calls": 20,
+          "triangles": 56168,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 43,
+          "textures": 40
+        },
+        "programs": 33,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "before",
+        "id": "08-realm",
+        "aim": null,
+        "phase": "realm",
+        "age": 2.066666666666664,
+        "visit": "ascending",
+        "pos": [
+          0,
+          2.439716312056737,
+          -1203.9137870328454
+        ],
+        "pitch": 0.13,
+        "yaw": 0,
+        "draw": {
+          "frame": 135,
+          "calls": 5,
+          "triangles": 13788,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 43,
+          "textures": 40
+        },
+        "programs": 33,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "before",
+        "id": "09-ending",
+        "aim": null,
+        "phase": "done",
+        "age": 9.400000000000047,
+        "visit": "complete",
+        "pos": [
+          0,
+          4,
+          -1210
+        ],
+        "pitch": 0.13,
+        "yaw": 0,
+        "draw": {
+          "frame": 144,
+          "calls": 5,
+          "triangles": 13788,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 43,
+          "textures": 40
+        },
+        "programs": 33,
+        "ended": true,
+        "fade": 1
+      },
+      {
+        "stage": "after",
+        "id": "01-intact",
+        "aim": null,
+        "phase": "idle",
+        "age": 0,
+        "visit": "inside",
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 0.3,
+        "yaw": 0,
+        "draw": {
+          "frame": 83,
+          "calls": 27,
+          "triangles": 61198,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 49,
+          "textures": 40
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0,
+        "software": {
+          "samples": 24,
+          "medianFrameMs": 166.60000000000218,
+          "p95FrameMs": 400,
+          "fractureUpdateMeanMs": 0.12899999998509884
+        }
+      },
+      {
+        "stage": "after",
+        "id": "01b-floor",
+        "aim": [
+          0,
+          -0.8
+        ],
+        "phase": "idle",
+        "age": 0,
+        "visit": "inside",
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 0.3,
+        "yaw": 0,
+        "draw": {
+          "frame": 122,
+          "calls": 21,
+          "triangles": 46140,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 49,
+          "textures": 40
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "02-tension",
+        "aim": null,
+        "phase": "lift",
+        "age": 2.6166666666666623,
+        "visit": "ascending",
+        "pos": [
+          0,
+          1.6380506089635285,
+          -837.2880813037037
+        ],
+        "pitch": 0.275747059871879,
+        "yaw": 0,
+        "draw": {
+          "frame": 137,
+          "calls": 29,
+          "triangles": 62642,
+          "points": 3608,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 49,
+          "textures": 40
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "02b-hairline-floor",
+        "aim": [
+          0,
+          -0.5
+        ],
+        "phase": "lift",
+        "age": 2.6166666666666623,
+        "visit": "ascending",
+        "pos": [
+          0,
+          1.6380506089635285,
+          -837.2880813037037
+        ],
+        "pitch": 0.275747059871879,
+        "yaw": 0,
+        "draw": {
+          "frame": 144,
+          "calls": 23,
+          "triangles": 45312,
+          "points": 3608,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 49,
+          "textures": 40
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "03-first-release",
+        "aim": null,
+        "phase": "lift",
+        "age": 5.833333333333318,
+        "visit": "ascending",
+        "pos": [
+          0,
+          3.9710320874009435,
+          -835.8
+        ],
+        "pitch": -0.285488391940451,
+        "yaw": 0,
+        "draw": {
+          "frame": 151,
+          "calls": 28,
+          "triangles": 63020,
+          "points": 3608,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 49,
+          "textures": 40
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "03b-fracture-floor",
+        "aim": [
+          0,
+          -0.65
+        ],
+        "phase": "lift",
+        "age": 5.833333333333318,
+        "visit": "ascending",
+        "pos": [
+          0,
+          3.9710320874009435,
+          -835.8
+        ],
+        "pitch": -0.285488391940451,
+        "yaw": 0,
+        "draw": {
+          "frame": 160,
+          "calls": 24,
+          "triangles": 49162,
+          "points": 3608,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 49,
+          "textures": 40
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "04-disintegration",
+        "aim": null,
+        "phase": "lift",
+        "age": 8.04999999999998,
+        "visit": "ascending",
+        "pos": [
+          0,
+          4.408572314516454,
+          -835.8134215508243
+        ],
+        "pitch": 0.029647530917821435,
+        "yaw": 0,
+        "draw": {
+          "frame": 168,
+          "calls": 28,
+          "triangles": 63450,
+          "points": 3608,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 49,
+          "textures": 40
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "04b-floor-thickness",
+        "aim": [
+          0,
+          -0.65
+        ],
+        "phase": "lift",
+        "age": 8.04999999999998,
+        "visit": "ascending",
+        "pos": [
+          0,
+          4.408572314516454,
+          -835.8134215508243
+        ],
+        "pitch": 0.029647530917821435,
+        "yaw": 0,
+        "draw": {
+          "frame": 176,
+          "calls": 24,
+          "triangles": 49592,
+          "points": 3608,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 49,
+          "textures": 40
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "04c-left-column",
+        "aim": [
+          0.78,
+          1
+        ],
+        "phase": "lift",
+        "age": 8.04999999999998,
+        "visit": "ascending",
+        "pos": [
+          0,
+          4.408572314516454,
+          -835.8134215508243
+        ],
+        "pitch": 0.029647530917821435,
+        "yaw": 0,
+        "draw": {
+          "frame": 183,
+          "calls": 30,
+          "triangles": 65912,
+          "points": 3608,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 49,
+          "textures": 40
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "04d-right-column",
+        "aim": [
+          -0.78,
+          1
+        ],
+        "phase": "lift",
+        "age": 8.04999999999998,
+        "visit": "ascending",
+        "pos": [
+          0,
+          4.408572314516454,
+          -835.8134215508243
+        ],
+        "pitch": 0.029647530917821435,
+        "yaw": 0,
+        "draw": {
+          "frame": 193,
+          "calls": 32,
+          "triangles": 67505,
+          "points": 3608,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 50,
+          "textures": 40
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "05-levitation",
+        "aim": null,
+        "phase": "lift",
+        "age": 11.566666666666821,
+        "visit": "ascending",
+        "pos": [
+          0,
+          7.121821138583905,
+          -838.0556675381345
+        ],
+        "pitch": 1.1879243467995455,
+        "yaw": 0,
+        "draw": {
+          "frame": 201,
+          "calls": 28,
+          "triangles": 66304,
+          "points": 3608,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 50,
+          "textures": 40
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0,
+        "software": {
+          "samples": 24,
+          "medianFrameMs": 66.59999999999854,
+          "p95FrameMs": 100,
+          "fractureUpdateMeanMs": 0.03
+        }
+      },
+      {
+        "stage": "after",
+        "id": "05b-open-floor",
+        "aim": [
+          0,
+          -1.05
+        ],
+        "phase": "lift",
+        "age": 11.566666666666821,
+        "visit": "ascending",
+        "pos": [
+          0,
+          7.121821138583905,
+          -838.0556675381345
+        ],
+        "pitch": 1.1879243467995455,
+        "yaw": 0,
+        "draw": {
+          "frame": 240,
+          "calls": 23,
+          "triangles": 49064,
+          "points": 3608,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 50,
+          "textures": 40
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "05c-back",
+        "aim": [
+          3.141592653589793,
+          0.5
+        ],
+        "phase": "lift",
+        "age": 11.566666666666821,
+        "visit": "ascending",
+        "pos": [
+          0,
+          7.121821138583905,
+          -838.0556675381345
+        ],
+        "pitch": 1.1879243467995455,
+        "yaw": 0,
+        "draw": {
+          "frame": 248,
+          "calls": 22,
+          "triangles": 49012,
+          "points": 3608,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 50,
+          "textures": 40
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "05d-side",
+        "aim": [
+          1.5707963267948966,
+          0.7
+        ],
+        "phase": "lift",
+        "age": 11.566666666666821,
+        "visit": "ascending",
+        "pos": [
+          0,
+          7.121821138583905,
+          -838.0556675381345
+        ],
+        "pitch": 1.1879243467995455,
+        "yaw": 0,
+        "draw": {
+          "frame": 256,
+          "calls": 26,
+          "triangles": 60180,
+          "points": 3608,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 52,
+          "textures": 40
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "06-draw-toward-core",
+        "aim": null,
+        "phase": "lift",
+        "age": 14.883333333333653,
+        "visit": "ascending",
+        "pos": [
+          0,
+          18.32805724351001,
+          -843.3624541729869
+        ],
+        "pitch": 1.2171731467280482,
+        "yaw": 0,
+        "draw": {
+          "frame": 265,
+          "calls": 26,
+          "triangles": 66174,
+          "points": 3608,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 52,
+          "textures": 40
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "07-capture",
+        "aim": null,
+        "phase": "lift",
+        "age": 18.100000000000254,
+        "visit": "ascending",
+        "pos": [
+          0,
+          38.82576989639013,
+          -852.0638156378949
+        ],
+        "pitch": 1.2171731467280482,
+        "yaw": 0,
+        "draw": {
+          "frame": 274,
+          "calls": 22,
+          "triangles": 64954,
+          "points": 3608,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 52,
+          "textures": 40
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "08-realm",
+        "aim": null,
+        "phase": "realm",
+        "age": 2.066666666666664,
+        "visit": "ascending",
+        "pos": [
+          0,
+          2.439716312056737,
+          -1203.9137870328454
+        ],
+        "pitch": 0.13,
+        "yaw": 0,
+        "draw": {
+          "frame": 285,
+          "calls": 5,
+          "triangles": 13788,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 52,
+          "textures": 40
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "09-ending",
+        "aim": null,
+        "phase": "done",
+        "age": 9.400000000000047,
+        "visit": "complete",
+        "pos": [
+          0,
+          4,
+          -1210
+        ],
+        "pitch": 0.13,
+        "yaw": 0,
+        "draw": {
+          "frame": 293,
+          "calls": 5,
+          "triangles": 13788,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 52,
+          "textures": 40
+        },
+        "programs": 39,
+        "ended": true,
+        "fade": 1
+      },
+      {
+        "stage": "after",
+        "id": "10-reset-intact",
+        "aim": [
+          0,
+          -0.8
+        ],
+        "phase": "idle",
+        "age": 0,
+        "visit": "idle",
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 0.13,
+        "yaw": 0,
+        "draw": {
+          "frame": 302,
+          "calls": 21,
+          "triangles": 46140,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 52,
+          "textures": 40
+        },
+        "programs": 39,
+        "ended": true,
+        "fade": 1
+      }
+    ],
+    "checks": [
+      {
+        "holes": [
+          0,
+          0,
+          0
+        ],
+        "pieces": 30,
+        "affectedCandles": 18,
+        "sharedMaps": true,
+        "candleFields": true,
+        "skyVisible": true
+      },
+      {
+        "reset": {
+          "active": false,
+          "age": 0,
+          "identity": true,
+          "cracks": 0,
+          "grit": false,
+          "dust": false
+        }
+      }
+    ],
+    "errors": [],
+    "limits": [
+      "Desktop Chromium SwiftShader; no physical Android FPS, thermal, exact VRAM or listening measurement.",
+      "Held simulation clock and explicit inspection aims; native activation, pause, realm free-look and completion handlers."
+    ],
+    "result": "PASS"
+  },
+  "focusedLowPersonalized": {
+    "baseline": "8671d19",
+    "quality": "low",
+    "profile": "yana",
+    "reduced": false,
+    "viewport": [
+      360,
+      804
+    ],
+    "frames": [
+      {
+        "stage": "after",
+        "id": "01-intact",
+        "aim": null,
+        "phase": "idle",
+        "age": 0,
+        "visit": "inside",
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 0.3,
+        "yaw": 0,
+        "draw": {
+          "frame": 86,
+          "calls": 27,
+          "triangles": 34669,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 49,
+          "textures": 38
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0,
+        "software": {
+          "samples": 24,
+          "medianFrameMs": 133.3000000000029,
+          "p95FrameMs": 166.6999999999971,
+          "fractureUpdateMeanMs": 0.09100000001490116
+        }
+      },
+      {
+        "stage": "after",
+        "id": "01b-floor",
+        "aim": [
+          0,
+          -0.8
+        ],
+        "phase": "idle",
+        "age": 0,
+        "visit": "inside",
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 0.3,
+        "yaw": 0,
+        "draw": {
+          "frame": 124,
+          "calls": 21,
+          "triangles": 27243,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 49,
+          "textures": 38
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "02-tension",
+        "aim": null,
+        "phase": "lift",
+        "age": 2.6166666666666623,
+        "visit": "ascending",
+        "pos": [
+          0,
+          1.6380506089635285,
+          -837.2880813037037
+        ],
+        "pitch": 0.275747059871879,
+        "yaw": 0,
+        "draw": {
+          "frame": 137,
+          "calls": 29,
+          "triangles": 35553,
+          "points": 1460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 49,
+          "textures": 38
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "02b-hairline-floor",
+        "aim": [
+          0,
+          -0.5
+        ],
+        "phase": "lift",
+        "age": 2.6166666666666623,
+        "visit": "ascending",
+        "pos": [
+          0,
+          1.6380506089635285,
+          -837.2880813037037
+        ],
+        "pitch": 0.275747059871879,
+        "yaw": 0,
+        "draw": {
+          "frame": 144,
+          "calls": 23,
+          "triangles": 27215,
+          "points": 1460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 49,
+          "textures": 38
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "03-first-release",
+        "aim": null,
+        "phase": "lift",
+        "age": 5.833333333333318,
+        "visit": "ascending",
+        "pos": [
+          0,
+          3.9710320874009435,
+          -835.8
+        ],
+        "pitch": -0.285488391940451,
+        "yaw": 0,
+        "draw": {
+          "frame": 152,
+          "calls": 28,
+          "triangles": 35533,
+          "points": 1460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 49,
+          "textures": 38
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "03b-fracture-floor",
+        "aim": [
+          0,
+          -0.65
+        ],
+        "phase": "lift",
+        "age": 5.833333333333318,
+        "visit": "ascending",
+        "pos": [
+          0,
+          3.9710320874009435,
+          -835.8
+        ],
+        "pitch": -0.285488391940451,
+        "yaw": 0,
+        "draw": {
+          "frame": 161,
+          "calls": 24,
+          "triangles": 29163,
+          "points": 1460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 49,
+          "textures": 38
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "04-disintegration",
+        "aim": null,
+        "phase": "lift",
+        "age": 8.04999999999998,
+        "visit": "ascending",
+        "pos": [
+          0,
+          4.408572314516454,
+          -835.8134215508243
+        ],
+        "pitch": 0.029647530917821435,
+        "yaw": 0,
+        "draw": {
+          "frame": 169,
+          "calls": 28,
+          "triangles": 35761,
+          "points": 1460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 49,
+          "textures": 38
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "04b-floor-thickness",
+        "aim": [
+          0,
+          -0.65
+        ],
+        "phase": "lift",
+        "age": 8.04999999999998,
+        "visit": "ascending",
+        "pos": [
+          0,
+          4.408572314516454,
+          -835.8134215508243
+        ],
+        "pitch": 0.029647530917821435,
+        "yaw": 0,
+        "draw": {
+          "frame": 177,
+          "calls": 24,
+          "triangles": 29391,
+          "points": 1460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 49,
+          "textures": 38
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "04c-left-column",
+        "aim": [
+          0.78,
+          1
+        ],
+        "phase": "lift",
+        "age": 8.04999999999998,
+        "visit": "ascending",
+        "pos": [
+          0,
+          4.408572314516454,
+          -835.8134215508243
+        ],
+        "pitch": 0.029647530917821435,
+        "yaw": 0,
+        "draw": {
+          "frame": 186,
+          "calls": 30,
+          "triangles": 36943,
+          "points": 1460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 49,
+          "textures": 38
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "04d-right-column",
+        "aim": [
+          -0.78,
+          1
+        ],
+        "phase": "lift",
+        "age": 8.04999999999998,
+        "visit": "ascending",
+        "pos": [
+          0,
+          4.408572314516454,
+          -835.8134215508243
+        ],
+        "pitch": 0.029647530917821435,
+        "yaw": 0,
+        "draw": {
+          "frame": 196,
+          "calls": 32,
+          "triangles": 38035,
+          "points": 1460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 50,
+          "textures": 38
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "05-levitation",
+        "aim": null,
+        "phase": "lift",
+        "age": 11.566666666666821,
+        "visit": "ascending",
+        "pos": [
+          0,
+          7.121821138583905,
+          -838.0556675381345
+        ],
+        "pitch": 1.1879243467995455,
+        "yaw": 0,
+        "draw": {
+          "frame": 204,
+          "calls": 28,
+          "triangles": 37335,
+          "points": 1460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 50,
+          "textures": 38
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0,
+        "software": {
+          "samples": 24,
+          "medianFrameMs": 50,
+          "p95FrameMs": 99.89999999999782,
+          "fractureUpdateMeanMs": 0.03
+        }
+      },
+      {
+        "stage": "after",
+        "id": "05b-open-floor",
+        "aim": [
+          0,
+          -1.05
+        ],
+        "phase": "lift",
+        "age": 11.566666666666821,
+        "visit": "ascending",
+        "pos": [
+          0,
+          7.121821138583905,
+          -838.0556675381345
+        ],
+        "pitch": 1.1879243467995455,
+        "yaw": 0,
+        "draw": {
+          "frame": 245,
+          "calls": 23,
+          "triangles": 29103,
+          "points": 1460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 50,
+          "textures": 38
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "05c-back",
+        "aim": [
+          3.141592653589793,
+          0.5
+        ],
+        "phase": "lift",
+        "age": 11.566666666666821,
+        "visit": "ascending",
+        "pos": [
+          0,
+          7.121821138583905,
+          -838.0556675381345
+        ],
+        "pitch": 1.1879243467995455,
+        "yaw": 0,
+        "draw": {
+          "frame": 253,
+          "calls": 22,
+          "triangles": 29147,
+          "points": 1460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 50,
+          "textures": 38
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "05d-side",
+        "aim": [
+          1.5707963267948966,
+          0.7
+        ],
+        "phase": "lift",
+        "age": 11.566666666666821,
+        "visit": "ascending",
+        "pos": [
+          0,
+          7.121821138583905,
+          -838.0556675381345
+        ],
+        "pitch": 1.1879243467995455,
+        "yaw": 0,
+        "draw": {
+          "frame": 261,
+          "calls": 25,
+          "triangles": 29775,
+          "points": 1460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 52,
+          "textures": 38
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "06-draw-toward-core",
+        "aim": null,
+        "phase": "lift",
+        "age": 14.883333333333653,
+        "visit": "ascending",
+        "pos": [
+          0,
+          18.32805724351001,
+          -843.3624541729869
+        ],
+        "pitch": 1.2171731467280482,
+        "yaw": 0,
+        "draw": {
+          "frame": 268,
+          "calls": 26,
+          "triangles": 37205,
+          "points": 1460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 52,
+          "textures": 38
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "07-capture",
+        "aim": null,
+        "phase": "lift",
+        "age": 18.100000000000254,
+        "visit": "ascending",
+        "pos": [
+          0,
+          38.82576989639013,
+          -852.0638156378949
+        ],
+        "pitch": 1.2171731467280482,
+        "yaw": 0,
+        "draw": {
+          "frame": 277,
+          "calls": 22,
+          "triangles": 35985,
+          "points": 1460,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 52,
+          "textures": 38
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "08-realm",
+        "aim": null,
+        "phase": "realm",
+        "age": 2.066666666666664,
+        "visit": "ascending",
+        "pos": [
+          0,
+          2.439716312056737,
+          -1203.9137870328454
+        ],
+        "pitch": 0.13,
+        "yaw": 0,
+        "draw": {
+          "frame": 287,
+          "calls": 5,
+          "triangles": 6294,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 52,
+          "textures": 38
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "09-ending",
+        "aim": null,
+        "phase": "done",
+        "age": 9.400000000000047,
+        "visit": "complete",
+        "pos": [
+          0,
+          4,
+          -1210
+        ],
+        "pitch": 0.13,
+        "yaw": 0,
+        "draw": {
+          "frame": 297,
+          "calls": 5,
+          "triangles": 6294,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 52,
+          "textures": 38
+        },
+        "programs": 39,
+        "ended": true,
+        "fade": 1
+      },
+      {
+        "stage": "after",
+        "id": "10-reset-intact",
+        "aim": [
+          0,
+          -0.8
+        ],
+        "phase": "idle",
+        "age": 0,
+        "visit": "idle",
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 0.13,
+        "yaw": 0,
+        "draw": {
+          "frame": 308,
+          "calls": 21,
+          "triangles": 27243,
+          "points": 1400,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 52,
+          "textures": 38
+        },
+        "programs": 39,
+        "ended": true,
+        "fade": 1
+      }
+    ],
+    "checks": [
+      {
+        "holes": [
+          0,
+          0,
+          0
+        ],
+        "pieces": 20,
+        "affectedCandles": 14,
+        "sharedMaps": true,
+        "candleFields": true,
+        "skyVisible": true
+      },
+      {
+        "reset": {
+          "active": false,
+          "age": 0,
+          "identity": true,
+          "cracks": 0,
+          "grit": false,
+          "dust": false
+        }
+      }
+    ],
+    "errors": [],
+    "limits": [
+      "Desktop Chromium SwiftShader; no physical Android FPS, thermal, exact VRAM or listening measurement.",
+      "Held simulation clock and explicit inspection aims; native activation, pause, realm free-look and completion handlers."
+    ],
+    "result": "PASS"
+  },
+  "materialDetailInspection": {
+    "baseline": "8671d19",
+    "quality": "mid",
+    "profile": "base",
+    "reduced": false,
+    "viewport": [
+      360,
+      804
+    ],
+    "frames": [
+      {
+        "stage": "after",
+        "id": "01-intact",
+        "aim": null,
+        "inspectionPosition": null,
+        "phase": "idle",
+        "age": 0,
+        "visit": "inside",
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 0.3,
+        "yaw": 0,
+        "draw": {
+          "frame": 82,
+          "calls": 27,
+          "triangles": 61198,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 49,
+          "textures": 40
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "01b-floor",
+        "aim": [
+          0,
+          -0.8
+        ],
+        "inspectionPosition": null,
+        "phase": "idle",
+        "age": 0,
+        "visit": "inside",
+        "pos": [
+          0,
+          1.62,
+          -839
+        ],
+        "pitch": 0.3,
+        "yaw": 0,
+        "draw": {
+          "frame": 89,
+          "calls": 21,
+          "triangles": 46140,
+          "points": 3500,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 49,
+          "textures": 40
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "04e-column-detail",
+        "aim": [
+          0.61,
+          0.3
+        ],
+        "inspectionPosition": [
+          -9,
+          9,
+          -844
+        ],
+        "phase": "lift",
+        "age": 8.016666666666644,
+        "visit": "ascending",
+        "pos": [
+          0,
+          4.4161312873812415,
+          -835.8044518923109
+        ],
+        "pitch": 0.01803194167932616,
+        "yaw": 0,
+        "draw": {
+          "frame": 103,
+          "calls": 24,
+          "triangles": 62208,
+          "points": 3608,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 49,
+          "textures": 40
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      },
+      {
+        "stage": "after",
+        "id": "04f-fracture-detail",
+        "aim": [
+          0,
+          -0.55
+        ],
+        "inspectionPosition": [
+          0,
+          2.1,
+          -847.9
+        ],
+        "phase": "lift",
+        "age": 8.016666666666644,
+        "visit": "ascending",
+        "pos": [
+          0,
+          4.4161312873812415,
+          -835.8044518923109
+        ],
+        "pitch": 0.01803194167932616,
+        "yaw": 0,
+        "draw": {
+          "frame": 110,
+          "calls": 21,
+          "triangles": 46594,
+          "points": 3608,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 49,
+          "textures": 40
+        },
+        "programs": 39,
+        "ended": false,
+        "fade": 0
+      }
+    ],
+    "checks": [],
+    "errors": [],
+    "limits": [
+      "Desktop Chromium SwiftShader; no physical Android FPS, thermal, exact VRAM or listening measurement.",
+      "Held simulation clock and explicit inspection aims; native activation, pause, realm free-look and completion handlers."
+    ],
+    "geometryTypedArrayBytes": {
+      "after": 4707622
+    },
+    "result": "PASS"
+  },
+  "nativeAscent": {
+    "result": "PASS",
+    "quality": "low",
+    "reduced": false,
+    "initial": {
+      "phase": "idle",
+      "age": 0,
+      "visit": "inside",
+      "position": [
+        0,
+        1.62,
+        -839
+      ],
+      "frozen": false,
+      "speed": 1,
+      "fov": 68,
+      "chapel": true,
+      "realm": false,
+      "ended": false,
+      "near": true,
+      "draw": 19,
+      "triangles": 25389,
+      "memory": {
+        "geometries": 49,
+        "textures": 38
+      },
+      "ratio": 0.8,
+      "programs": 39,
+      "fade": 0
+    },
+    "shared": {
+      "panorama": true,
+      "skyGeometry": true,
+      "statue": 2,
+      "sourceStatue": 2,
+      "sigil": [
+        0,
+        0.012,
+        -839
+      ]
+    },
+    "lift": {
+      "phase": "lift",
+      "age": 13.30000000000024,
+      "visit": "ascending",
+      "position": [
+        0,
+        11.799258211063796,
+        -840.3938150157736
+      ],
+      "frozen": true,
+      "speed": 1,
+      "fov": 71.30317592592617,
+      "chapel": true,
+      "realm": false,
+      "ended": false,
+      "near": false,
+      "draw": 26,
+      "triangles": 37205,
+      "memory": {
+        "geometries": 49,
+        "textures": 38
+      },
+      "ratio": 0.8,
+      "programs": 39,
+      "fade": 0
+    },
+    "crossed": {
+      "phase": "realm",
+      "age": 0.05,
+      "visit": "ascending",
+      "position": [
+        0,
+        2.0106382978723403,
+        -1200.1061000452694
+      ],
+      "frozen": false,
+      "speed": 0,
+      "fov": 68,
+      "chapel": false,
+      "realm": true,
+      "ended": false,
+      "near": false,
+      "draw": 5,
+      "triangles": 6294,
+      "memory": {
+        "geometries": 49,
+        "textures": 38
+      },
+      "ratio": 0.8,
+      "programs": 39,
+      "fade": 0.996741
+    },
+    "realm": {
+      "phase": "realm",
+      "age": 2.466666666666663,
+      "visit": "ascending",
+      "position": [
+        0,
+        2.52482269503546,
+        -1204.5596297972938
+      ],
+      "frozen": false,
+      "speed": 0,
+      "fov": 68,
+      "chapel": false,
+      "realm": true,
+      "ended": false,
+      "near": false,
+      "draw": 5,
+      "triangles": 6294,
+      "memory": {
+        "geometries": 49,
+        "textures": 38
+      },
+      "ratio": 0.8,
+      "programs": 39,
+      "fade": 0
+    },
+    "perf": {
+      "frames": 40,
+      "frameMeanMs": 20.414999999999964,
+      "p95": 33.400000000001455,
+      "draw": 5,
+      "ratio": 0.8
+    },
+    "ending": {
+      "phase": "done",
+      "age": 9.408366666669696,
+      "visit": "complete",
+      "position": [
+        0,
+        4,
+        -1210
+      ],
+      "frozen": true,
+      "speed": 1,
+      "fov": 68,
+      "chapel": false,
+      "realm": true,
+      "ended": true,
+      "near": false,
+      "draw": 5,
+      "triangles": 6294,
+      "memory": {
+        "geometries": 49,
+        "textures": 38
+      },
+      "ratio": 0.8,
+      "programs": 39,
+      "fade": 1
+    },
+    "noDownloads": true,
+    "errors": [],
+    "limitations": [
+      "Desktop SwiftShader, vertical 360x804 viewport; no physical Android FPS or listening claim.",
+      "Poses and simulated time stage screenshots; native pause, keyboard and touch handlers are exercised."
+    ]
+  },
+  "reducedMotion": {
+    "result": "PASS",
+    "quality": "low",
+    "reduced": true,
+    "initial": {
+      "phase": "idle",
+      "age": 0,
+      "visit": "inside",
+      "position": [
+        0,
+        1.62,
+        -839
+      ],
+      "frozen": false,
+      "speed": 1,
+      "fov": 68,
+      "chapel": true,
+      "realm": false,
+      "ended": false,
+      "near": true,
+      "draw": 19,
+      "triangles": 25389,
+      "memory": {
+        "geometries": 49,
+        "textures": 38
+      },
+      "ratio": 0.8,
+      "programs": 39,
+      "fade": 0
+    },
+    "shared": {
+      "panorama": true,
+      "skyGeometry": true,
+      "statue": 2,
+      "sourceStatue": 2,
+      "sigil": [
+        0,
+        0.012,
+        -839
+      ]
+    },
+    "lift": {
+      "phase": "lift",
+      "age": 1.0000000000000013,
+      "visit": "ascending",
+      "position": [
+        0,
+        1.62,
+        -839
+      ],
+      "frozen": true,
+      "speed": 1,
+      "fov": 68,
+      "chapel": true,
+      "realm": false,
+      "ended": false,
+      "near": false,
+      "draw": 21,
+      "triangles": 27243,
+      "memory": {
+        "geometries": 49,
+        "textures": 38
+      },
+      "ratio": 0.8,
+      "programs": 39,
+      "fade": 0
+    },
+    "crossed": {
+      "phase": "realm",
+      "age": 0.03333333333333333,
+      "visit": "ascending",
+      "position": [
+        0,
+        2,
+        -1200
+      ],
+      "frozen": false,
+      "speed": 0,
+      "fov": 68,
+      "chapel": false,
+      "realm": true,
+      "ended": false,
+      "near": false,
+      "draw": 5,
+      "triangles": 6294,
+      "memory": {
+        "geometries": 49,
+        "textures": 38
+      },
+      "ratio": 0.8,
+      "programs": 39,
+      "fade": 0.99854
+    },
+    "realm": {
+      "phase": "realm",
+      "age": 2.449999999999996,
+      "visit": "ascending",
+      "position": [
+        0,
+        2,
+        -1200
+      ],
+      "frozen": false,
+      "speed": 0,
+      "fov": 68,
+      "chapel": false,
+      "realm": true,
+      "ended": false,
+      "near": false,
+      "draw": 5,
+      "triangles": 6294,
+      "memory": {
+        "geometries": 49,
+        "textures": 38
+      },
+      "ratio": 0.8,
+      "programs": 39,
+      "fade": 0
+    },
+    "perf": {
+      "frames": 40,
+      "frameMeanMs": 20.832499999999982,
+      "p95": 33.5,
+      "draw": 5,
+      "ratio": 0.8
+    },
+    "ending": {
+      "phase": "done",
+      "age": 9.410333333336363,
+      "visit": "complete",
+      "position": [
+        0,
+        2,
+        -1200
+      ],
+      "frozen": true,
+      "speed": 1,
+      "fov": 68,
+      "chapel": false,
+      "realm": true,
+      "ended": true,
+      "near": false,
+      "draw": 5,
+      "triangles": 6294,
+      "memory": {
+        "geometries": 49,
+        "textures": 38
+      },
+      "ratio": 0.8,
+      "programs": 39,
+      "fade": 1
+    },
+    "noDownloads": true,
+    "errors": [],
+    "limitations": [
+      "Desktop SwiftShader, vertical 360x804 viewport; no physical Android FPS or listening claim.",
+      "Poses and simulated time stage screenshots; native pause, keyboard and touch handlers are exercised."
+    ]
+  },
+  "combatToEnding": {
+    "result": "PASS",
+    "results": [
+      {
+        "id": "pistol",
+        "prepared": {
+          "ready": true,
+          "kind": "chapel",
+          "checkpoint": "{\"room\":\"tower\",\"turned\":false,\"door\":null,\"weapon\":null,\"noGun\":false,\"notes\":[]}"
+        },
+        "death": {
+          "scareDone": true,
+          "scareFired": true,
+          "occupied": true,
+          "epilogue": true,
+          "text": "non ti sei girato.\n\u00abHai sempre pensato che ti tenessi prigioniero.\nNon hai mai pensato che tenessi fuori qualcos\u2019altro?\u00bb\n\n\u00abNon guardare indietro\u00bb, diceva.\nnon avevi mai capito\ndi quale notte parlasse."
+        },
+        "state": {
+          "room": "chapel",
+          "finale": true,
+          "frozen": false,
+          "speed": 1,
+          "look": 1,
+          "combat": false,
+          "armed": false,
+          "tower": false,
+          "ward": false,
+          "torch": 0,
+          "checkpoint": "{\"room\":\"tower\",\"turned\":false,\"door\":null,\"weapon\":null,\"noGun\":false,\"notes\":[]}",
+          "indicator": "0",
+          "fireHidden": true
+        },
+        "sigil": "manual ascent",
+        "chapelDownloadsOnDeath": 0
+      },
+      {
+        "id": "unarmed",
+        "prepared": {
+          "ready": true,
+          "kind": "chapel",
+          "checkpoint": "{\"room\":\"tower\",\"turned\":true,\"door\":null,\"weapon\":null,\"noGun\":true,\"notes\":[]}"
+        },
+        "death": {
+          "scareDone": true,
+          "scareFired": true,
+          "occupied": true,
+          "epilogue": true,
+          "text": "ti sei girato.\n\u00abHai lasciato l\u2019arma.\nHai sempre pensato che ti tenessi prigioniero.\nNon hai mai pensato che tenessi fuori qualcos\u2019altro?\u00bb\n\n\u00abLa porta l\u2019hai chiusa tu.\u00bb\nnon ricordavi pi\u00f9\na chi appartenesse quella voce."
+        },
+        "state": {
+          "room": "chapel",
+          "finale": true,
+          "frozen": false,
+          "speed": 1,
+          "look": 1,
+          "combat": false,
+          "armed": false,
+          "tower": false,
+          "ward": false,
+          "torch": 0,
+          "checkpoint": "{\"room\":\"tower\",\"turned\":true,\"door\":null,\"weapon\":null,\"noGun\":true,\"notes\":[]}",
+          "indicator": "0",
+          "fireHidden": true
+        },
+        "sigil": "manual ascent",
+        "chapelDownloadsOnDeath": 0
+      },
+      {
+        "id": "axe",
+        "prepared": {
+          "ready": true,
+          "kind": "chapel",
+          "checkpoint": "{\"room\":\"tower\",\"turned\":false,\"door\":null,\"weapon\":\"axe\",\"noGun\":false,\"notes\":[]}"
+        },
+        "death": {
+          "scareDone": true,
+          "scareFired": true,
+          "occupied": true,
+          "epilogue": true,
+          "text": "non ti sei girato.\n\u00abL\u2019ascia \u00e8 rimasta dentro.\nHai sempre pensato che ti tenessi prigioniero.\nNon hai mai pensato che tenessi fuori qualcos\u2019altro?\u00bb\n\n\u00abNon guardare indietro\u00bb, diceva.\nnon avevi mai capito\ndi quale notte parlasse."
+        },
+        "state": {
+          "room": "chapel",
+          "finale": true,
+          "frozen": false,
+          "speed": 1,
+          "look": 1,
+          "combat": false,
+          "armed": false,
+          "tower": false,
+          "ward": false,
+          "torch": 0,
+          "checkpoint": "{\"room\":\"tower\",\"turned\":false,\"door\":null,\"weapon\":\"axe\",\"noGun\":false,\"notes\":[]}",
+          "indicator": "0",
+          "fireHidden": true
+        },
+        "sigil": "manual ascent",
+        "chapelDownloadsOnDeath": 0
+      }
+    ],
+    "wardDoorInactive": true,
+    "errors": [],
+    "environment": "Desktop Chromium SwiftShader, vertical mobile viewport; no physical Android FPS measurement"
+  },
+  "pwa": {
+    "legacyRecovery": {
+      "from": "ee4a40b",
+      "to": 2,
+      "queryPreserved": true,
+      "localStoragePreserved": true
+    },
+    "idleCheck": {
+      "onlinePrompt": true,
+      "activePlayCheckDeferred": true,
+      "manualActivation": true
+    },
+    "failedInstall": {
+      "previousShellRetained": true,
+      "recoveryRetry": true
+    },
+    "offlineReload": true,
+    "firstInstall": {
+      "navigations": 1,
+      "updateViaCache": "none"
+    },
+    "offlineRecoveryUI": {
+      "retryAvailable": true,
+      "existingGameLink": true,
+      "width": 320
+    },
+    "errors": [],
+    "result": "PASS",
+    "environment": "Real Chromium service workers; minimal shell fixture, not a graphics/device test."
+  },
+  "geometryArraysBefore": {
+    "result": "PASS",
+    "baseline": true,
+    "geometry": [
+      {
+        "lowQuality": false,
+        "chapelGeometryTypedArrayBytes": 3314466,
+        "fractureGeometryTypedArrayBytes": 0,
+        "preparedTriangles": 80583,
+        "pieces": 0
+      },
+      {
+        "lowQuality": true,
+        "chapelGeometryTypedArrayBytes": 2425420,
+        "fractureGeometryTypedArrayBytes": 0,
+        "preparedTriangles": 38586,
+        "pieces": 0
+      }
+    ],
+    "limits": "Typed geometry/index/instance arrays, not exact VRAM; source fixture loads the actual local models and images are loader stubs."
+  },
+  "geometryArraysAfter": {
+    "result": "PASS",
+    "baseline": false,
+    "geometry": [
+      {
+        "lowQuality": false,
+        "chapelGeometryTypedArrayBytes": 4696282,
+        "fractureGeometryTypedArrayBytes": 1250896,
+        "preparedTriangles": 90589,
+        "pieces": 30
+      },
+      {
+        "lowQuality": true,
+        "chapelGeometryTypedArrayBytes": 3472792,
+        "fractureGeometryTypedArrayBytes": 883356,
+        "preparedTriangles": 46001,
+        "pieces": 20
+      }
+    ],
+    "limits": "Typed geometry/index/instance arrays, not exact VRAM; source fixture loads the actual local models and images are loader stubs."
+  },
+  "limits": [
+    "Desktop SwiftShader, no physical Android FPS, thermal, exact VRAM or speaker playback measurement.",
+    "Held-clock screenshots inspect actual scene lights and labelled camera aims; native activation, pause, weapon routes and conclusion also exercised.",
+    "Geometry byte totals measure typed attribute/index/instance arrays and exclude texture storage and driver overhead. Geometry source fixtures use real local models with stub image loading.",
+    "Focused medium and low captures precede the final dust-only adaptive draw-range reduction; the native/reduced/CPU/ending tests include that change. Normal fixed-detail visuals are unchanged.",
+    "Preparation checks cover new fracture buffer allocations and all program/texture counts. Legacy chapel props may still obtain their existing geometry allocations when first viewed.",
+    "Initial-view SwiftShader comparison sampled 24 intervals per revision; noisy p95 increased and these samples cannot establish unchanged mobile pacing."
+  ]
+}

@@ -1,86 +1,49 @@
-# Dal simbolo al Sole Nero
+# Dal sigillo alla disgregazione della Cappella
 
-In tutte le versioni, anche con nome personalizzato: dopo Agnese si esplora ancora liberamente la
-Cappella Impossibile. Al centro del simbolo rosso, raggio 1,45 m intorno a
-`(0, 1.62, -839)`, compare **ASCENDI**. Non serve guardare una direzione precisa:
-il rito è sotto i piedi. Il vecchio comando all'altare è stato rimosso.
-Un'azione con posizione ormai fuori dal simbolo viene rifiutata.
+Il comando **ASCENDI** resta al centro del sigillo, dopo l'attacco finale di Agnese, in tutte le versioni. Non richiede una direzione di sguardo e non viene attivato dalla sola vicinanza. Il testo conclusivo continua a dipendere dalle scelte esistenti.
 
-## Sequenza
+## Regia
 
-- Il simbolo si scalda di colore e la visuale si orienta gradualmente sul
-  nucleo. Il giocatore sale davvero per circa 54 m, accelerando verso il centro
-  del Sole Nero. Il campo visivo passa dolcemente da 68 a 80 gradi; niente
-  scuotimento o flash. La fase dura 6 secondi.
-- Il nucleo cresce per prospettiva e il passaggio si chiude sul nero. Nessuna
-  schermata di caricamento: la destinazione è pronta prima di premere gioca.
-- Oltre il nero appaiono le stesse stelle e nebulose, con il Custode colossale
-  sospeso nel vuoto come presenza lontana. Nessun terreno o ritorno all'aperto.
-  Si può guardare intorno durante una breve deriva; la camminata è disabilitata.
-- Dopo 9,4 secondi la visione sfuma e compare il testo finale già determinato
-  dalle scelte del giocatore. La conclusione viene invocata una sola volta.
+La fase nella cappella dura 20 secondi. Il giocatore si solleva lentamente e arretra di pochi metri mentre la visuale accompagna la frattura centrale del pavimento. Tre isole della navata, oltre il bordo del sigillo, si separano progressivamente; le loro aperture mostrano il panorama già presente. La visuale sale poi verso le colonne e il Sole Nero. I frammenti accelerano lungo due flussi laterali, lasciando leggibili la statua e il nucleo, e il giocatore viene attirato verso il centro.
 
-Con movimento ridotto l'ascesa diventa una dissolvenza di 2,4 secondi, senza
-rotazione automatica, spostamento o variazione del campo visivo. La visione
-resta ferma, con visuale manuale libera. Pausa e perdita di visibilità fermano
-l'intero orologio: non ci sono timer di stanza che possano concludere il gioco
-mentre è sospeso.
+Dopo il passaggio sul nero resta la visione cosmica precedente: stessa mappa panoramica, geometria del cielo e scultura condivise, deriva leggera e visuale manuale libera per 9,4 secondi, quindi il finale esistente invocato una sola volta. Non si aggiungono comandi, QTE o testi narrativi.
 
-## Risorse e isolamento
+Con movimento ridotto rimane la dissolvenza di 2,4 secondi senza spostamenti, rotazioni automatiche, variazione del campo visivo, frammenti animati o polvere. Pausa e perdita di visibilità fermano l'orologio della sequenza.
 
-`js/events/chapel-ascent.js` possiede il piccolo gruppo finale, separato dalla
-geometria della navata. Reimpiega la geometria del cielo, il panorama già
-preparato, il buffer delle stelle, l'atlante di nebulose e il modello del
-Custode. I materiali del cielo hanno uniformi indipendenti e conservano gli
-stessi riferimenti alle texture; scultura e materiali lapidei sono condivisi.
-La cappella viene nascosta quando appare la visione: non si disegnano insieme.
+## Architettura e continuità dei materiali
 
-Nessuna immagine, geometria, luce, ombra, dipendenza, render target o programma shader
-aggiuntivo. La preparazione iniziale include entrambi i gruppi, anche per gli
-avvii diretti nella torre. Il suono riusa la caduta nello spazio e il fondo cosmico presenti;
-la caduta ora restituisce anche un handle cancellabile e accetta un volume,
-senza cambiare il suono
-delle chiamate preesistenti. Annullamento e conclusione rilasciano le sorgenti.
-Durante il passaggio resta attiva la risoluzione adattiva del gioco: non è una
-fase di caricamento e non serve escluderla dal controllo del costo dei frame.
-La caduta originale dal portale della cantina resta indipendente.
+`js/world/chapel-fracture.js` prepara tre aperture irregolari con frammenti corrispondenti e spessore complessivo di 32 cm con la finitura superiore. La superficie fissa viene triangolata con vere aperture; le parti mobili le chiudono fisicamente fino al distacco. I giunti da 12 mm, le UV e le variazioni di colore delle lastre originali restano. Le facce della frattura hanno un profilo intermedio scheggiato e variazioni contenute della pietra, senza emissione luminosa delle crepe. Il sigillo e il bordo incassato restano integri.
+
+Solo due colonne anteriori e, sopra la qualità bassa, una terza colonna asimmetrica vengono separate. Il taglio avviene sui triangoli ORIGINALI del fusto: UV, normali e colori di usura vengono interpolati. Le parti combaciano fin dall'inizio. I bordi seguono tagli irregolari; le facce interne hanno normali sfaccettate e una variazione limitata rispetto alla pietra originale. I basamenti e i primi sette metri dei fusti rimangono ancorati.
+
+Sono 30 frammenti in qualità normale, 20 in bassa, uniti in tre batch per materiale. Un piccolo shader di vertice applica traslazioni e quaternioni attraverso due array di uniformi; niente simulazione fisica, creazione di oggetti al distacco, sostituzione di texture o superficie resa trasparente per simulare il buco. Le mesh statiche restano nei batch esistenti. Le candele effettivamente appoggiate sui frammenti vengono trasformate con la propria lastra, comprese fiamma e alone. Le opere, il leggio, l'altare, i volti scolpiti e le vetrate sono esterni alle zone rimosse.
+
+Le superfici mobili condividono le texture originali e ricevono lo stesso campo di luce delle candele. La luce già presente al Sole Nero aumenta lentamente, senza nuove luci o cambi cromatici improvvisi. Il cielo non viene duplicato per le aperture; rimane il cielo della cappella, già condiviso con gli altri ambienti. La successiva visione finale riusa le risorse come prima.
+
+## Preparazione, proprietà e ripristino
+
+La preparazione della cappella comprende anche i materiali nascosti di polvere e schegge. Il sistema di preparazione esistente compila gli shader e prepara le texture; `prepareEscapeBuffers` carica i buffer reali tramite il passaggio temporaneo 1×1 già usato per il magazzino. Materiali temporanei e target vengono rilasciati prima del gioco. Non esiste un render target persistente o un passaggio aggiuntivo durante l'ascesa.
+
+Polvere e schegge sono un solo draw ciascuno, con conteggi limitati e riduzione delle schegge durante il degrado adattivo. I materiali e le geometrie appartengono alla cappella e sono visibili al sistema di caching e rilascio delle stanze. Nessuna nuova immagine, file audio o dipendenza.
+
+I suoni riusano il fondo cosmico, il risucchio e il generatore strutturale già presenti, con sorgenti possedute e numero di voci limitato. Gli impulsi seguono l'orologio del distacco. Annullamento, uscita e nuovo ingresso ripristinano trasformazioni, candele, crepe, particelle e stato dell'ascesa; i parametri del giocatore e la luce precedente vengono restituiti al proprietario corretto. La pausa non produce un arretrato di distacchi.
 
 ## Prove
 
-```sh
-node --experimental-vm-modules tools/check_chapel.cjs
-node tools/check_chapel_ascent_browser.cjs
-ASCENT_REDUCED=1 node tools/check_chapel_ascent_browser.cjs
-ASCENT_QUALITY=high node tools/check_chapel_ascent_browser.cjs
-node tools/check_chapel_browser.cjs
-node tools/check_chapel_epilogue_browser.cjs
-```
+- `node --experimental-vm-modules tools/check_chapel_fracture.cjs`: area esterna preservata, UV e patina interpolate, chiusura/aperture reali, ripristino, pose deterministiche, geometria finita e corridoio centrale libero.
+- `node --experimental-vm-modules tools/check_chapel.cjs`: costruzione reale della cappella, budget, collisioni, asset, ingresso/uscita, azione manuale, pausa, annullamento nelle due fasi e chiamata unica del finale.
+- `node tools/check_chapel_fracture_browser.cjs`: confronto con `8671d19`, screenshot 360×804 di più fasi e direzioni, attivazione touch, pausa, aperture, riferimenti delle texture, buffer preparati, shader, download, finale e reset.
+- `node tools/check_chapel_ascent_browser.cjs`: percorso completo con input, visione, movimento limitato e pausa nelle due fasi; anche con movimento ridotto.
+- `node tools/check_chapel_epilogue_browser.cjs`: combattimento con pistola, ascia e senza arma, attacco di Agnese, arrivo nella cappella, azione manuale e finale A/B.
 
-Il controllo CPU verifica anche l'annullamento nelle due fasi, l'assenza di
-conclusioni automatiche e la chiamata unica del finale. Il test browser usa
-viewport verticale 360×800, ingresso e azione touch reali, pose e tempo simulato
-per acquisire il simbolo, l'ascesa, l'avvicinamento al nucleo, la visione e il
-finale. Verifica risorse condivise, assenza di download, pausa nelle due fasi,
-limite delle draw call e assenza di nuove compilazioni durante il passaggio.
-Screenshot e JSON restano in `/tmp/horror-chapel-ascent-*`, esclusi dal sito.
-Le misure sono Chromium desktop SwiftShader: nessuna promessa di FPS Android
-o verifica dell'ascolto su uno smartphone fisico.
+Le catture sono ispezioni con tempo simulato, accompagnate da controlli degli handler nativi. Le misure browser sono Chromium desktop SwiftShader e non costituiscono FPS Android o misurazioni GPU fisiche. I byte degli array di geometria sono memoria dati misurata, non VRAM esatta. Nessuna verifica su hardware Android, termica o ascolto fisico è implicita. I risultati numerici e i limiti sono registrati nel report di validazione.
 
-### Misure del passaggio
+### Misure della revisione
 
-Una singola esecuzione per qualità, Chromium desktop SwiftShader, viewport
-360×800. Dopo l'arrivo si misurano 40 intervalli rAF del ciclo di gioco reale,
-scartando dieci frame iniziali. Non sono FPS Android né un confronto di
-prestazioni fra dispositivi. La risoluzione è adattiva durante la misura.
+Nel confronto con `8671d19`, dalla stessa posizione iniziale 360×804 e rapporto fisso 0,8, le draw call sono **23→27**, i triangoli disegnati **54.116→61.198**, le texture residenti **40→40** e i programmi preparati **33→39**. Non sono stati aggiunti programmi, texture o download durante la sequenza; l'instrumentazione WebGL non rileva nuovi buffer della disgregazione al primo utilizzo. Altre geometrie già esistenti della cappella possono ancora essere allocate quando vengono inquadrate per la prima volta.
 
-| Qualità | Frame medio | FPS da intervallo medio | Draw call | Rapporto finale |
-| --- | --- | --- | --- | --- |
-| Bassa | 21.25 ms | 47.1 | 6 | 0.80 |
-| Alta | 75.42 ms | 13.3 | 6 | 0.70 |
+Gli array di geometria/indici/istanze dell'intera cappella nella fixture CPU passano da **3.314.466 a 4.696.282 byte**, incremento di **1.381.816 byte**, circa 1,32 MiB. In bassa da **2.425.420 a 3.472.792 byte**, incremento di **1.047.372 byte**, circa 1 MiB. Non è memoria GPU esatta. La fixture usa i modelli locali reali e immagini simulate nel loader; non misura il tempo di preparazione GPU.
 
-La visione disegna 6.296 triangoli in bassa e 13.790 in alta. Durante il
-passaggio i programmi compilati restano 62; i contatori di memoria del renderer
-restano 106 geometrie / 121 texture in bassa e 119 / 144 in alta. Questi sono
-conteggi di oggetti residenti, non byte GPU. Nessuna richiesta di asset dopo
-l'attivazione. I tre percorsi del combattimento (pistola, ascia e senza arma)
-raggiungono la cappella e il passaggio, conservando il finale A/B e il checkpoint.
+Nelle finestre da 24 intervalli rAF di SwiftShader, la mediana della vista iniziale rimane circa **166,6 ms**, mentre il p95 passa da **183,4 a 400 ms**. È una misura software breve e rumorosa, non prova di costo nullo né di fluidità invariata su Android. La media del solo aggiornamento CPU della disgregazione, ripetuto a posa ferma, è circa **0,13 ms** all'inizio e **0,03 ms** nella fase di levitazione, con JIT già caldo. La visione finale a qualità bassa continua a disegnare **5 draw call / 6.294 triangoli**; nel controllo nativo, 40 intervalli rAF hanno media circa **20,4 ms**. Quest'ultimo dato riguarda solo la visione finale leggera.
+
+`docs/chapel-fracture-validation.json` conserva risultati e limiti. Le catture prima/dopo, le viste laterali, verso il basso, i dettagli e la prova di pubblicazione sono conservati in `/workspace/artifacts/horror-chapel-fracture/`. La distruzione è deliberatamente parziale e guidata; le restanti strutture mantengono scala, orientamento e continuità con l'architettura infinita.
