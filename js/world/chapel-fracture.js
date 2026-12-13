@@ -4,7 +4,7 @@ import { prepareEscapeBuffers } from '../render/escape-preparation.js';
 
 // The entire architecture is present from construction and is consumed.
 // A single irregular cell below the ritual centre survives until the player.
-export const ASCENT_TIMELINE={statueAt:22.3,statueDuration:5,soloAt:27.8,slabAt:30,slabAbsorbed:34.3,playerAt:30.15,nearAt:34.8,end:35};
+export const ASCENT_TIMELINE={statueAt:1,statueDuration:4.5,soloAt:27.8,slabAt:30,slabAbsorbed:34.3,playerAt:30.15,nearAt:34.8,end:35};
 export const ASCENT_LAST_SLAB = { x:0, z:-839, at:ASCENT_TIMELINE.slabAt, absorbed:ASCENT_TIMELINE.slabAbsorbed };
 // Whole columns enter the sequence by ground distance from the ritual centre.
 // Each shaft then fails from its upper drums down to its base.
@@ -211,7 +211,7 @@ export function createChapelFracture({parent,low=false,reduced=false}){
     }root.userData.fracture={pieces:pieces.length,columns:columnRecords.length,patches:floorPatches.length,allColumns:10,lastSlab:lastSlab?.id,statue:statuePiece?.id,physics:false,stateTextureBytes:data.byteLength};reset();
   };
   // Keep-out volume: debris never crosses the statue while it still stands.
-  const keepOut=(pt,m,t)=>{if(!statueBox||t>ASCENT_TIMELINE.statueAt+ASCENT_TIMELINE.statueDuration*.45)return pt;const cx=(statueBox.min.x+statueBox.max.x)/2,cz=(statueBox.min.z+statueBox.max.z)/2,rx=(statueBox.max.x-statueBox.min.x)/2+m,rz=(statueBox.max.z-statueBox.min.z)/2+m,top=statueBox.max.y+m;if(pt.y>top||pt.y<statueBox.min.y-m)return pt;let dx=pt.x-cx,dz=pt.z-cz;if(Math.abs(dx)<1e-3&&Math.abs(dz)<1e-3)dx=1;const n=Math.hypot(dx/rx,dz/rz);if(n<1){const k=1/n,w=1-smooth(top-m*2,top,pt.y);pt.x=cx+dx*(1+(k-1)*w);pt.z=cz+dz*(1+(k-1)*w);}return pt;};
+  const keepOut=(pt,m,t)=>{if(!statueBox||t>ASCENT_TIMELINE.statueAt+ASCENT_TIMELINE.statueDuration*.9)return pt;const cx=(statueBox.min.x+statueBox.max.x)/2,cz=(statueBox.min.z+statueBox.max.z)/2,rx=(statueBox.max.x-statueBox.min.x)/2+m,rz=(statueBox.max.z-statueBox.min.z)/2+m,top=statueBox.max.y+m;if(pt.y>top||pt.y<statueBox.min.y-m)return pt;let dx=pt.x-cx,dz=pt.z-cz;if(Math.abs(dx)<1e-3&&Math.abs(dz)<1e-3)dx=1;const n=Math.hypot(dx/rx,dz/rz);if(n<1){const k=1/n,w=1-smooth(top-m*2,top,pt.y);pt.x=cx+dx*(1+(k-1)*w);pt.z=cz+dz*(1+(k-1)*w);}return pt;};
   const pose=new THREE.Object3D(),axis=new THREE.Vector3(),point=new THREE.Vector3(),target=new THREE.Vector3(0,55.8,-859),matrix=new THREE.Matrix4(),rm=new THREE.Matrix4(),tm=new THREE.Matrix4(),cm=new THREE.Matrix4();
   const configure=origin=>{
     columnSequence=ASCENT_COLUMN_ORDER.map(c=>({...c,distance:Math.hypot(c.x-origin.x,c.z-origin.z)})).sort((a,b)=>a.distance-b.distance||a.x-b.x).map((c,rank)=>({...c,rank,at:2.6+rank*.9}));

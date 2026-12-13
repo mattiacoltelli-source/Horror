@@ -5,7 +5,7 @@ import * as THREE from 'three';
 export function createChapelAscent({view,scene,camera,player,controls,audio,fade,soleLight,reduced=false,onCross=()=>{}}){
  const realm=new THREE.Group();realm.name='cappella-oltre-il-sole';realm.visible=false;scene.add(realm);
  const locked=new Float64Array(2),holdPosition=()=>{locked[0]=player.pos.x;locked[1]=player.pos.z;return locked;};
- const fracture=view.monument?.fracture,sun=view.monument?.sun,plan=fracture?.timeline||{statueAt:22.3,soloAt:27.8,slabAt:30,playerAt:30.15,nearAt:34.8,end:35};
+ const fracture=view.monument?.fracture,sun=view.monument?.sun,plan=fracture?.timeline||{statueAt:1,soloAt:27.8,slabAt:30,playerAt:30.15,nearAt:34.8,end:35};
  const state={phase:'idle',age:0},liftDuration=reduced?2.4:plan.end,realmDuration=9.4,look={manual:false,yaw:player.yaw,pitch:player.pitch,baseYaw:player.yaw,basePitch:player.pitch};
  const start=new THREE.Vector3(),target=new THREE.Vector3(),delta=new THREE.Vector3(),q0=new THREE.Quaternion(),q1=new THREE.Quaternion(),altarLook=new THREE.Quaternion(),floorLook=new THREE.Quaternion(),columnsLook=new THREE.Quaternion(),statueLook=new THREE.Quaternion(),lastLook=new THREE.Quaternion(),q=new THREE.Quaternion(),euler=new THREE.Euler(0,0,0,'YXZ');
  const fired=new Set();
@@ -66,7 +66,7 @@ export function createChapelAscent({view,scene,camera,player,controls,audio,fade
      const flight=THREE.MathUtils.smoothstep(t,plan.playerAt,plan.nearAt),distance=start.distanceTo(target),horizon=(sun?.radius||3.58)+.12;
      player.pos.lerpVectors(start,target,flight*Math.max(0,1-horizon/distance));
      const sp=fracture?.statuePiece;if(sp){delta.copy(sp.base).add(sp.offset);delta.y+=5*sp.scale;delta.sub(player.pos);}else delta.copy(target).sub(player.pos);statueLook.setFromEuler(euler.set(Math.atan2(delta.y,Math.hypot(delta.x,delta.z)),Math.atan2(-delta.x,-delta.z),0));
-     q.slerpQuaternions(q0,altarLook,THREE.MathUtils.smoothstep(t,.15,2));q.slerp(columnsLook,THREE.MathUtils.smoothstep(t,2,4));q.slerp(floorLook,THREE.MathUtils.smoothstep(t,4.8,7.2));q.slerp(altarLook,THREE.MathUtils.smoothstep(t,8,11));q.slerp(statueLook,THREE.MathUtils.smoothstep(t,plan.statueAt-1.3,plan.statueAt+.7));q.slerp(lastLook,THREE.MathUtils.smoothstep(t,plan.soloAt-.5,plan.soloAt+1.1));q.slerp(q1,THREE.MathUtils.smoothstep(t,plan.slabAt-.8,plan.slabAt+1));euler.setFromQuaternion(q,'YXZ');look.basePitch=euler.x;look.baseYaw=euler.y;camera.fov=68+8*THREE.MathUtils.smoothstep(t,2,8);camera.updateProjectionMatrix();
+     q.slerpQuaternions(q0,altarLook,THREE.MathUtils.smoothstep(t,.15,2));q.slerp(columnsLook,THREE.MathUtils.smoothstep(t,2,4));q.slerp(floorLook,THREE.MathUtils.smoothstep(t,4.8,7.2));q.slerp(altarLook,THREE.MathUtils.smoothstep(t,8,11));q.slerp(statueLook,THREE.MathUtils.smoothstep(t,plan.statueAt-1.3,plan.statueAt+.7)*(1-THREE.MathUtils.smoothstep(t,plan.statueAt+3.5,plan.statueAt+5.5)));q.slerp(lastLook,THREE.MathUtils.smoothstep(t,plan.soloAt-.5,plan.soloAt+1.1));q.slerp(q1,THREE.MathUtils.smoothstep(t,plan.slabAt-.8,plan.slabAt+1));euler.setFromQuaternion(q,'YXZ');look.basePitch=euler.x;look.baseYaw=euler.y;camera.fov=68+8*THREE.MathUtils.smoothstep(t,2,8);camera.updateProjectionMatrix();
      if(soleLight&&original.sunIntensity!=null)soleLight.intensity=original.sunIntensity*(1+.55*THREE.MathUtils.smoothstep(t,2.5,9));
      strain?.level?.(.10+.48*THREE.MathUtils.smoothstep(t,2,12),true);
      for(const cue of fracture?.events||[])if(t>=cue.age&&!fired.has(cue.id)){fired.add(cue.id);strain?.impact?.(cue.age<6?.28:.38,false);}
