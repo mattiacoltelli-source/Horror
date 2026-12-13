@@ -2,16 +2,11 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../../vendor/three/utils/BufferGeometryUtils.js';
 import { prepareEscapeBuffers } from '../render/escape-preparation.js';
 
-// Only these three islands and selected shafts disintegrate. Their opaque
-// surfaces are present from construction; there is no replacement at release.
-export const ASCENT_FLOOR_PATCHES = [
-  { x:-6.4, z:-850.1, w:4.8, d:3.8, at:5.2 },
-  { x:5.6, z:-849.9, w:5.2, d:3.9, at:6.5 },
-  { x:0, z:-850.5, w:3.5, d:2.8, at:4.2 },
-];
-const MAX_PIECES=32, smooth=(a,b,t)=>THREE.MathUtils.smoothstep(t,a,b);
+// The entire architecture is present from construction and is consumed.
+// A single irregular cell below the ritual centre survives until the player.
+export const ASCENT_LAST_SLAB = { x:0, z:-839, at:27, absorbed:31.3 };
+const MAX_PIECES=256, smooth=(a,b,t)=>THREE.MathUtils.smoothstep(t,a,b);
 const noise=n=>{const x=Math.sin(n*127.1+31.7)*43758.5453;return x-Math.floor(x);};
-const outline=[[-1,-.28],[-.83,-.80],[-.47,-.92],[-.16,-.81],[.12,-1],[.50,-.87],[.78,-.91],[.95,-.54],[.87,-.13],[1,.17],[.78,.67],[.42,.84],[.16,.76],[-.20,1],[-.54,.83],[-.92,.56],[-.83,.18]];
 const shapeOf=points=>{const s=new THREE.Shape();points.forEach(([x,z],i)=>i?s.lineTo(x,-z):s.moveTo(x,-z));s.closePath();return s;};
 const join=geometries=>{const g=mergeGeometries(geometries);geometries.forEach(p=>p.dispose());return g;};
 function clipped(poly,axis,edge,sign){
@@ -28,10 +23,11 @@ function floorGeometry(shape,tiles){
   const bp=base.attributes.position;for(let i=0;i<bp.count;i++)if(Math.abs(bp.getY(i)+.17)<.005){const x=bp.getX(i),z=bp.getZ(i);bp.setX(i,x+.015*Math.sin(x*17+z*13));bp.setZ(i,z+.014*Math.sin(z*19-x*11));}base.computeVertexNormals();
   const p=base.attributes.position,n=base.attributes.normal,uv=base.attributes.uv,c=[];
   for(let i=0;i<p.count;i++){const vertical=Math.abs(n.getY(i))<.7,x=p.getX(i),y=p.getY(i),z=p.getZ(i);uv.setXY(i,(vertical&&Math.abs(n.getX(i))>.7?z:x)/2.5,vertical?y/2.5:-z/2.5);const v=vertical?.31+.035*noise(x*5+y*17+z*9):.25;c.push(v,v*.98,v*.96);}base.setAttribute('color',new THREE.Float32BufferAttribute(c,3));
-  const top=new THREE.ShapeGeometry(shape),pos=top.attributes.position,idx=top.index,facets=[];
+  const top=new THREE.ShapeGeometry(shape),pos=top.attributes.position,idx=top.index,facets=[];top.computeBoundingBox();const minX=top.boundingBox.min.x,maxX=top.boundingBox.max.x,minZ=-top.boundingBox.max.y,maxZ=-top.boundingBox.min.y;
   for(let i=0;i<idx.count;i+=3)facets.push([0,1,2].map(j=>{const k=idx.getX(i+j);return[pos.getX(k),-pos.getY(k)];}));top.dispose();
   const topData={position:[],normal:[],uv:[],color:[]},put=(x,y,z,nx,ny,nz,shade)=>{topData.position.push(x,y,z);topData.normal.push(nx,ny,nz);topData.uv.push((ny?x:Math.abs(nx)>.7?z:x)/2.5,ny?-z/2.5:y/2.5);topData.color.push(shade,shade*.98,shade*.96);};
   for(const t of tiles){
+    if(t.x+2.744<minX-.001||t.x-2.744>maxX+.001||t.z+2.244<minZ-.001||t.z-2.244>maxZ+.001)continue;
     const edges=new Map(),key=p=>p.map(x=>Math.round(x*1e5)).join(',');
     for(const tri of facets){const poly=tileIntersection(tri,t);if(poly.length<3||Math.abs(THREE.ShapeUtils.area(poly.map(p=>new THREE.Vector2(...p))))<1e-7)continue;
       // Positive winding in XZ faces downward in world coordinates.
@@ -75,100 +71,165 @@ function shaftSlice(source,x,z,low,high){
   const g=new THREE.BufferGeometry();for(const k of keys)g.setAttribute(k,new THREE.Float32BufferAttribute(out[k],attrs[k].itemSize));return{geometry:g,loops,exteriorCount};
 }
 
+// A shared vertex-state texture keeps all 200+ potential attachments in a few
+// material batches without exceeding Android's vertex-uniform limits.
+function halfplane(poly,nx,nz,d){const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=d-nx*a[0]-nz*a[1],db=d-nx*b[0]-nz*b[1];if(da>=-1e-8)out.push(a);if((da<0)!==(db<0)){const t=da/(da-db);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);}}return out;}
+export function ascentFloorCells(low=false){
+  const seeds=[[0,0]],island=[[-2.3,-1.1],[-1.4,-2.3],[1.0,-2.4],[2.25,-1.2],[2.35,1.15],[.8,2.2],[-1.4,2.1],[-2.4,.5]];
+  for(let i=0;i<island.length;i++){const a=island[i],b=island[(i+1)%island.length],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz),nx=dz/len,nz=-dx/len,d=nx*a[0]+nz*a[1];seeds.push([2*d*nx,2*d*nz]);}
+  for(const x of low?[-17,0,17]:[-18,-9,0,9,18])for(const z of low?[-27,-10,10,28]:[-27,-14,0,14,28,37])if(Math.hypot(x,z)>7)seeds.push([x,z]);
+  return seeds.map((s,i)=>{
+    let poly=[[-22,-33],[22,-33],[22,39],[-22,39]];
+    for(let j=0;j<seeds.length;j++)if(j!==i){const b=seeds[j];poly=halfplane(poly,b[0]-s[0],b[1]-s[1],(b[0]*b[0]+b[1]*b[1]-s[0]*s[0]-s[1]*s[1])*.5);}
+    poly=poly.map(p=>p.map(x=>Math.round(x*1e5)/1e5));const points=[];
+    for(let k=0;k<poly.length;k++){
+      const a=poly[k],b=poly[(k+1)%poly.length];points.push([a[0],a[1]-839]);
+      if((Math.abs(a[0])===22&&a[0]===b[0])||((a[1]===-33||a[1]===39)&&a[1]===b[1]))continue;
+      const forward=a[0]<b[0]||(a[0]===b[0]&&a[1]<b[1]),p=forward?a:b,q=forward?b:a,dx=q[0]-p[0],dz=q[1]-p[1],len=Math.hypot(dx,dz),wiggle=(noise(p[0]*9+p[1]*11+q[0]*17+q[1]*13)-.5)*Math.min(.18,len*.06);
+      if(len>.1)points.push([(a[0]+b[0])*.5-dz/len*wiggle,(a[1]+b[1])*.5+dx/len*wiggle-839]);
+    }return{points,last:i===0};
+  });
+}
+function geometryArray(data,attrs){const g=new THREE.BufferGeometry();for(const[k,a]of Object.entries(data))g.setAttribute(k,new THREE.Float32BufferAttribute(a,attrs[k].itemSize));return g;}
+// Clip a prebuilt solid at an architectural seam, retaining all original
+// surface attributes. Seams are placed outside the stained-glass silhouettes.
+function solidCut(source,axis,edge,sign){
+  const attrs=source.attributes,keys=Object.keys(attrs),out=Object.fromEntries(keys.map(k=>[k,[]])),ring=[],put=v=>keys.forEach(k=>out[k].push(...v[k]));
+  const blend=(a,b,t)=>Object.fromEntries(keys.map(k=>[k,a[k].map((v,i)=>v+(b[k][i]-v)*t)]));
+  for(let i=0;i<attrs.position.count;i+=3){const poly=[0,1,2].map(j=>Object.fromEntries(keys.map(k=>[k,Array.from({length:attrs[k].itemSize},(_,c)=>attrs[k].getComponent(i+j,c))]))),cl=[];
+    for(let j=0;j<poly.length;j++){const a=poly[j],b=poly[(j+1)%poly.length],da=(a.position[axis]-edge)*sign,db=(b.position[axis]-edge)*sign;if(da>=-1e-7)cl.push(a);if((da<0)!==(db<0)){const v=blend(a,b,da/(da-db));cl.push(v);ring.push(v);}}
+    for(let k=1;k<cl.length-1;k++){put(cl[0]);put(cl[k]);put(cl[k+1]);}
+  }
+  const unique=new Map();for(const v of ring)unique.set(v.position.map(x=>Math.round(x*1e5)).join(','),v);const loop=[...unique.values()],u=(axis+1)%3,v=(axis+2)%3;
+  if(loop.length>2){const centre=Object.fromEntries(keys.map(k=>[k,Array.from({length:attrs[k].itemSize},(_,c)=>loop.reduce((s,p)=>s+p[k][c],0)/loop.length)]));centre.position[axis]=edge;centre.normal=[0,0,0];centre.normal[axis]=-sign;loop.sort((a,b)=>Math.atan2(a.position[v]-centre.position[v],a.position[u]-centre.position[u])-Math.atan2(b.position[v]-centre.position[v],b.position[u]-centre.position[u]));
+    const cap=p=>({...p,normal:centre.normal,uv:[p.position[u]/6,p.position[v]/6],...(p.color?{color:p.color.map((c,k)=>k===3?c:c*.9)}:{})});
+    for(let i=0;i<loop.length;i++){put(cap(centre));put(cap(loop[sign>0?(i+1)%loop.length:i]));put(cap(loop[sign>0?i:(i+1)%loop.length]));}
+  }return geometryArray(out,attrs);
+}
+function splitSolid(source,axis,edges){let pieces=[source];for(const edge of edges){const next=[];for(const g of pieces){g.computeBoundingBox();if(g.boundingBox.min.getComponent(axis)<edge-1e-4&&g.boundingBox.max.getComponent(axis)>edge+1e-4){next.push(solidCut(g,axis,edge,1),solidCut(g,axis,edge,-1));g.dispose();}else next.push(g);}pieces=next;}return pieces;}
+
 export function createChapelFracture({parent,low=false,reduced=false}){
   const root=new THREE.Group();root.name='cappella-disgregazione';parent.add(root);
-  const pieces=[],batches={floor:[],stone:[],spire:[]},meshByKind={},materials=[],offsets=Array.from({length:MAX_PIECES},()=>new THREE.Vector4(0,0,0,1)),rotations=Array.from({length:MAX_PIECES},()=>new THREE.Vector4(0,0,0,1));
-  const events=[],crackPositions=[],crackIds=[],crackPivots=[],crackAges=[],floorPatches=[],columnRecords=[];
-  const shader=(material,key)=>{
-    const previous=material.onBeforeCompile,prior=material.customProgramCacheKey();
-    material.onBeforeCompile=function(s,r){previous.call(this,s,r);s.uniforms.uRiftOffset={value:offsets};s.uniforms.uRiftRotation={value:rotations};
-      s.vertexShader=`attribute float riftId;attribute vec3 riftPivot;uniform vec4 uRiftOffset[${MAX_PIECES}],uRiftRotation[${MAX_PIECES}];vec3 riftRotate(vec4 q,vec3 p){return p+2.*cross(q.xyz,cross(q.xyz,p)+q.w*p);}\n`+s.vertexShader;
-      s.vertexShader=s.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n objectNormal=riftRotate(uRiftRotation[int(riftId)],objectNormal);');
-      s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n transformed=riftRotate(uRiftRotation[int(riftId)],(transformed-riftPivot)*uRiftOffset[int(riftId)].w)+riftPivot+uRiftOffset[int(riftId)].xyz;');
-    };material.customProgramCacheKey=()=>prior+'|chapel-rift-1-'+key;material.needsUpdate=true;return material;
+  const kinds=['floor','stone','spire','metal','cloth','plinth'],batches=Object.fromEntries(kinds.map(k=>[k,[]])),pieces=[],meshByKind={},materials=[],events=[],floorPatches=[],columnRecords=[],owners=new Map(),bindings=[],transformedMeshes=new Set(),managedMeshes=[];
+  const offsets=Array.from({length:MAX_PIECES},()=>new THREE.Vector4(0,0,0,1)),rotations=Array.from({length:MAX_PIECES},()=>new THREE.Vector4(0,0,0,1)),data=new Float32Array(MAX_PIECES*8);
+  const transformTexture=new THREE.DataTexture(data,MAX_PIECES,2,THREE.RGBAFormat,THREE.FloatType);transformTexture.name='cappella-stato-frammenti';transformTexture.minFilter=transformTexture.magFilter=THREE.NearestFilter;transformTexture.generateMipmaps=false;
+  let lastSlab=null,statuePiece=null,cracks=null,grit=null,dust=null,age=0,active=false,candleBindings=[],candles=null,water=null,lightCasts=[],preparationExtras=[];
+  const crackPositions=[],crackIds=[],crackPivots=[],crackAges=[];
+  const shader=(material,key)=>{const previous=material.onBeforeCompile,prior=material.customProgramCacheKey();material.riftTransformMap=transformTexture;
+    material.onBeforeCompile=function(s,r){previous.call(this,s,r);s.uniforms.uRiftTransforms={value:transformTexture};s.vertexShader=`attribute float riftId;attribute vec3 riftPivot;uniform sampler2D uRiftTransforms;vec4 riftOffset(){return texture2D(uRiftTransforms,vec2((riftId+.5)/${MAX_PIECES}.,.25));}vec4 riftQuaternion(){return texture2D(uRiftTransforms,vec2((riftId+.5)/${MAX_PIECES}.,.75));}vec3 riftRotate(vec4 q,vec3 p){return p+2.*cross(q.xyz,cross(q.xyz,p)+q.w*p);}\n`+s.vertexShader;
+      s.vertexShader=s.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n objectNormal=riftRotate(riftQuaternion(),objectNormal);').replace('#include <begin_vertex>','#include <begin_vertex>\n vec4 riftPose=riftOffset();transformed=riftRotate(riftQuaternion(),(transformed-riftPivot)*riftPose.w)+riftPivot+riftPose.xyz;');
+    };material.customProgramCacheKey=()=>prior+'|chapel-total-rift-2-'+key;material.needsUpdate=true;return material;
   };
-  const fragment=(kind,g,pivot,at,metadata={})=>{
-    const id=pieces.length+1;if(id>=MAX_PIECES)throw Error('Chapel fracture piece budget exceeded');
-    const p={id,kind,base:new THREE.Vector3(...pivot),at,rotation:new THREE.Quaternion(),offset:new THREE.Vector3(),...metadata};pieces.push(p);events.push({age:at,id});
-    g.setAttribute('riftId',new THREE.Float32BufferAttribute(Array(g.attributes.position.count).fill(id),1));g.setAttribute('riftPivot',new THREE.Float32BufferAttribute(Array.from({length:g.attributes.position.count},()=>pivot).flat(),3));batches[kind].push(g);return p;
-  };
-  const line=(a,b,at,owner=null,width=.012)=>{
-    const dx=b[0]-a[0],dz=b[2]-a[2],len=Math.hypot(dx,dz)||1;
-    const q=[[a[0]-dz/len*width,a[1],a[2]+dx/len*width],[a[0]+dz/len*width,a[1],a[2]-dx/len*width],[b[0]+dz/len*width,b[1],b[2]-dx/len*width],[b[0]-dz/len*width,b[1],b[2]+dx/len*width]];
-    for(const k of[0,1,2,0,2,3]){crackPositions.push(...q[k]);crackIds.push(owner?.id||0);crackPivots.push(...(owner?.base.toArray()||[0,0,0]));crackAges.push(at);}
-  };
+  const record=(base,at,duration=8,metadata={})=>{const id=pieces.length+1;if(id>=MAX_PIECES)throw Error('Chapel absorption budget exceeded');const p={id,base:new THREE.Vector3(...base),at,duration,rotation:new THREE.Quaternion(),offset:new THREE.Vector3(),scale:1,consumed:false,...metadata};pieces.push(p);events.push({age:at,id});return p;};
+  const stamp=(g,p)=>{g.setAttribute('riftId',new THREE.Float32BufferAttribute(Array(g.attributes.position.count).fill(p.id),1));g.setAttribute('riftPivot',new THREE.Float32BufferAttribute(Array.from({length:g.attributes.position.count},()=>p.base.toArray()).flat(),3));return g;};
+  const manage=mesh=>{const g=mesh.geometry,ids=g.attributes.riftId,ranges=[];for(let i=0;i<ids.count;){const id=ids.getX(i),start=i;while(i<ids.count&&ids.getX(i)===id)i++;ranges.push({piece:pieces[id-1],start,count:i-start});}const index=new Uint32Array(ids.count);for(let i=0;i<index.length;i++)index[i]=i;g.setIndex(new THREE.BufferAttribute(index,1).setUsage(THREE.DynamicDrawUsage));managedMeshes.push({mesh,ranges,count:-1,visible:mesh.visible});};
+  const fragment=(kind,g,p)=>{batches[kind].push(stamp(g,p));return p;};
+  const line=(a,b,at,p,width=.012)=>{const dx=b[0]-a[0],dz=b[2]-a[2],len=Math.hypot(dx,dz)||1,q=[[a[0]-dz/len*width,a[1],a[2]+dx/len*width],[a[0]+dz/len*width,a[1],a[2]-dx/len*width],[b[0]+dz/len*width,b[1],b[2]-dx/len*width],[b[0]-dz/len*width,b[1],b[2]+dx/len*width]];for(const k of[0,1,2,0,2,3]){crackPositions.push(...q[k]);crackIds.push(p.id);crackPivots.push(...p.base.toArray());crackAges.push(at);}};
+  const floorOwner=(x,z)=>floorPatches.find(p=>inside([x,z],p.points))?.piece||floorPatches.reduce((a,b)=>Math.hypot(x-a.piece.base.x,z-a.piece.base.z)<Math.hypot(x-b.piece.base.x,z-b.piece.base.z)?a:b).piece;
   const buildFloor=tiles=>{
-    const outer=shapeOf([[-22,-800],[22,-800],[22,-872],[-22,-872]]);
-    ASCENT_FLOOR_PATCHES.forEach((spec,index)=>{
-      const points=outline.map(([x,z])=>[spec.x+x*spec.w*.5,spec.z+z*spec.d*.5]);floorPatches.push({...spec,points,pieces:[]});outer.holes.push(new THREE.Path(shapeOf(points).getPoints()));
-      const n=points.length,parts=low?2:3,cuts=Array.from({length:parts},(_,i)=>Math.floor(i*n/parts));
-      const spokes=cuts.map((j,k)=>{const a=points[j],cx=spec.x,cz=spec.z,dx=a[0]-cx,dz=a[1]-cz,len=Math.hypot(dx,dz);return Array.from({length:5},(_,q)=>{const t=q/4,wiggle=q===0||q===4?0:(noise(index*17+k*5+q)-.5)*.24;return[cx+dx*t-dz/len*wiggle,cz+dz*t+dx/len*wiggle];});});
-      for(let k=0;k<parts;k++){
-        const from=cuts[k],to=k===parts-1?n:cuts[k+1],poly=[...spokes[k].slice(0,-1),...Array.from({length:to-from+1},(_,i)=>points[(from+i)%n]),...spokes[(k+1)%parts].slice(0,-1).reverse()];
-        const cx=poly.reduce((s,p)=>s+p[0],0)/poly.length,cz=poly.reduce((s,p)=>s+p[1],0)/poly.length;
-        const p=fragment('floor',floorGeometry(shapeOf(poly),tiles),[cx,-.15,cz],spec.at+k*.21,{polygon:poly,patch:index});floorPatches[index].pieces.push(p);
-      }
-      for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length],dx=a[0]-spec.x,dz=a[1]-spec.z,len=Math.hypot(dx,dz);line([a[0]+dx/len*.018,.002,a[1]+dz/len*.018],[b[0]+(b[0]-spec.x)/Math.hypot(b[0]-spec.x,b[1]-spec.z)*.018,.002,b[1]+(b[1]-spec.z)/Math.hypot(b[0]-spec.x,b[1]-spec.z)*.018],spec.at-2.4+i*.025);if(i%4===0)line([a[0]+dx/len*.05,.002,a[1]+dz/len*.05],[a[0]+dx/len*.29,.002,a[1]+dz/len*.29],spec.at-1.6+i*.02,null,.006);}
-    });
-    return floorGeometry(outer,tiles);
+    for(const[cellIndex,cell]of ascentFloorCells(low).entries()){
+      const poly=cell.points,cx=cell.last?0:poly.reduce((s,p)=>s+p[0],0)/poly.length,cz=cell.last?-839:poly.reduce((s,p)=>s+p[1],0)/poly.length,d=Math.hypot(cx,cz+839),at=cell.last?27:5+5*(1-Math.min(1,d/48))+noise(cellIndex)*.4;
+      const p=record([cx,-.15,cz],at,cell.last?4.3:7.5,{kind:'floor',polygon:poly,last:cell.last,patch:cellIndex});fragment('floor',floorGeometry(shapeOf(poly),tiles),p);if(cell.last)lastSlab=p;
+      floorPatches.push({x:cx,z:cz,points:poly,pieces:[p],piece:p,last:cell.last,at});
+      for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];line([a[0],.002,a[1]],[b[0],.002,b[1]],Math.max(.7,at-2.6)+i*.009,p,.009);}
+    }
+    const empty=new THREE.BufferGeometry();for(const[k,n]of Object.entries({position:3,normal:3,uv:2,color:3}))empty.setAttribute(k,new THREE.Float32BufferAttribute([],n));return empty;
   };
-  const selectedColumn=(x,z)=>z===-849||(!low&&z===-836&&x<0);
+  const selectedColumn=()=>true;
   const column=(source,kind,x,z)=>{
-    const levels=kind==='stone'?[1.45,7.2,16.3,29.8,48.5,74]:[74,108,148,480],staticParts=[];
+    const levels=kind==='stone'?[1.45,16.3,29.8,48.5,74]:[74,108,148,480];
     for(let i=0;i<levels.length-1;i++){
-      const slice=shaftSlice(source,x,z,levels[i],levels[i+1]);
-      if(kind==='stone'&&i===0){staticParts.push(slice.geometry);continue;}
-      const y=(levels[i]+Math.min(190,levels[i+1]))*.5,stagger=(x>0?.55:0)+(z===-836?1.1:0),at=(kind==='spire'?3.4+i*.20:[0,7.4,6.2,4.9,3.8][i])+stagger;
-      const p=fragment(kind,slice.geometry,[x,y,z],at,{column:[x,z],low:levels[i],high:levels[i+1],exteriorCount:slice.exteriorCount});columnRecords.push(p);
-      if(kind==='stone')for(let j=0;j<slice.loops[0].length;j++){const a=slice.loops[0][j].position,b=slice.loops[0][(j+1)%slice.loops[0].length].position,dx=a[0]-x,dz=a[2]-z;line([a[0]+dx*.004,a[1]-.014,a[2]+dz*.004],[b[0]+(b[0]-x)*.004,b[1]-.014,b[2]+(b[2]-z)*.004],at-1.6+j*.006,p,.012);}
-    }
-    source.dispose();return staticParts.length?join(staticParts):null;
+      const slice=shaftSlice(source,x,z,levels[i],levels[i+1]),y=(levels[i]+Math.min(190,levels[i+1]))*.5,stagger=((z+864)/54)*1.5+(x>0?.25:0),at=(kind==='spire'?2.5+i*.15:[9.6,7.8,6.1,4.2][i])+stagger;
+      const p=record([x,y,z],at,7.2,{kind,column:[x,z],low:levels[i],high:levels[i+1],exteriorCount:slice.exteriorCount});fragment(kind,slice.geometry,p);columnRecords.push(p);
+      if(kind==='stone')for(let j=0;j<slice.loops[0].length;j++){const a=slice.loops[0][j].position,b=slice.loops[0][(j+1)%slice.loops[0].length].position;line([a[0]+(a[0]-x)*.004,a[1]-.014,a[2]+(a[2]-z)*.004],[b[0]+(b[0]-x)*.004,b[1]-.014,b[2]+(b[2]-z)*.004],at-1.6+j*.006,p,.012);}
+    }source.dispose();return null;
   };
-  let cracks=null,dust=null,grit=null,age=0,active=false,candleBindings=[];
+  const columnBase=(g,kind,x,z)=>{const key='base:'+x+':'+z;let p=owners.get(key);if(!p){p=record([x,.72,z],9.5+(z+864)/54*1.1,7.4,{kind:'base',column:[x,z],low:0,high:1.45});owners.set(key,p);columnRecords.push(p);}fragment(kind,g,p);};
+  const wallOwner=(x,y,z)=>{let nearest=null,d=Infinity;for(const p of pieces)if(p.wall){const b=p.bounds,q=Math.max(b.min.x-x,0,x-b.max.x)**2+Math.max(b.min.y-y,0,y-b.max.y)**2+Math.max(b.min.z-z,0,z-b.max.z)**2;if(q<d){d=q;nearest=p;}}return nearest;};
+  const architecture=(g,kind,x,y,z,wall=null)=>{
+    if(wall){let parts=[g];if(wall==='left'||wall==='right'){parts=splitSolid(g,2,[-848,-835.5,-823]);parts=parts.flatMap(q=>splitSolid(q,1,[10.5,31.5]));}else if(wall==='rear'){parts=splitSolid(g,0,[-15,15]);parts=parts.flatMap(q=>splitSolid(q,1,[10,36]));}
+      for(const q of parts){q.computeBoundingBox();const b=q.boundingBox.clone(),c=b.getCenter(new THREE.Vector3()),p=record(c.toArray(),9+noise(c.x+c.z)*1.5,7.5,{kind:'wall',wall,bounds:b});fragment(kind,q,p);}return;
+    }
+    let p;if(y<.3&&z>-872&&z<-800)p=floorOwner(x,z);
+    else if(Math.abs(x)>20||z<-871||z>-801)p=wallOwner(x,y,z);
+    else if(z<-852){const key=y>31?'altar-crown':x<-6?'altar-left':x>6?'altar-right':y>8.5?'altar-plinth':'altar-base';p=owners.get(key);if(!p){p=record([x,y,z],key==='altar-plinth'?14.5:12+noise(x+y)*1.0,key==='altar-plinth'?4.3:6.0,{kind:'altar',role:key});owners.set(key,p);}}
+    else if(y<2.3)p=columnRecords.find(p=>p.kind==='base'&&Math.hypot(x-p.base.x,z-p.base.z)<2.1);
+    if(!p){const key='detail:'+Math.round(x/4)+':'+Math.round(z/6)+':'+Math.round(y/5);p=owners.get(key);if(!p){p=record([x,y,z],12+noise(x+z)*1.5,7.4,{kind:'detail'});owners.set(key,p);}}
+    fragment(kind,g,p);
+  };
   const bind=(sources)=>{
-    for(const[k,parts]of Object.entries(batches))if(parts.length){const material=sources[k].clone();material.onBeforeCompile=sources[k].onBeforeCompile;material.customProgramCacheKey=sources[k].customProgramCacheKey;shader(material,k);materials.push(material);const mesh=new THREE.Mesh(join(parts),material);mesh.name='cappella-frammenti-'+k;mesh.frustumCulled=false;root.add(mesh);meshByKind[k]=mesh;}
-    // Sorted draw range grows hairline fissures in chronological order. The
-    // column ribbons follow the exact same transform as their source surface.
-    const order=Array.from({length:crackAges.length/6},(_,i)=>i).sort((a,b)=>crackAges[a*6]-crackAges[b*6]),a={position:[],riftId:[],riftPivot:[]},times=[];
-    for(const j of order)for(let k=0;k<6;k++){const i=j*6+k;a.position.push(...crackPositions.slice(i*3,i*3+3));a.riftId.push(crackIds[i]);a.riftPivot.push(...crackPivots.slice(i*3,i*3+3));times.push(crackAges[i]);}
+    for(const[k,parts]of Object.entries(batches))if(parts.length){const material=sources[k].clone();material.onBeforeCompile=sources[k].onBeforeCompile;material.customProgramCacheKey=sources[k].customProgramCacheKey;shader(material,k);materials.push(material);const mesh=new THREE.Mesh(join(parts),material);mesh.name='cappella-frammenti-'+k;mesh.frustumCulled=false;root.add(mesh);meshByKind[k]=mesh;manage(mesh);}
+    const order=Array.from({length:crackAges.length/6},(_,i)=>i).sort((a,b)=>crackAges[a*6]-crackAges[b*6]),a={position:[],riftId:[],riftPivot:[]},times=[];for(const j of order)for(let k=0;k<6;k++){const i=j*6+k;a.position.push(...crackPositions.slice(i*3,i*3+3));a.riftId.push(crackIds[i]);a.riftPivot.push(...crackPivots.slice(i*3,i*3+3));times.push(crackAges[i]);}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(a.position,3));g.setAttribute('riftId',new THREE.Float32BufferAttribute(a.riftId,1));g.setAttribute('riftPivot',new THREE.Float32BufferAttribute(a.riftPivot,3));g.setDrawRange(0,0);cracks=new THREE.Mesh(g,shader(new THREE.MeshBasicMaterial({color:0x100f0e,side:THREE.DoubleSide}),'cracks'));cracks.name='cappella-fessure-sottili';cracks.frustumCulled=false;cracks.userData.times=times;root.add(cracks);
-    const gritGeo=new THREE.IcosahedronGeometry(.065,0);gritGeo.scale(1,.46,.78);gritGeo.setAttribute('color',new THREE.Float32BufferAttribute(Array(gritGeo.attributes.position.count).fill([.56,.54,.51]).flat(),3));grit=new THREE.InstancedMesh(gritGeo,sources.stone,low?36:64);grit.name='cappella-schegge-risucchiate';grit.instanceMatrix.setUsage(THREE.DynamicDrawUsage);grit.frustumCulled=false;root.add(grit);
-    const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array((low?60:108)*3),3));dg.attributes.position.setUsage(THREE.DynamicDrawUsage);
-    dust=new THREE.Points(dg,new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uSize:{value:low?30:38},uOpacity:{value:0}},vertexShader:'uniform float uSize;void main(){vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=min(12.,uSize/max(1.,-p.z));}',fragmentShader:'uniform float uOpacity;void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;gl_FragColor=vec4(vec3(.32,.30,.27),pow(1.-r*r,2.)*uOpacity);\n#include <colorspace_fragment>\n}'}));dust.name='cappella-polvere-sospesa';dust.frustumCulled=false;root.add(dust);
-    root.userData.fracture={pieces:pieces.length,columns:columnRecords.length,patches:floorPatches.length,draws:Object.keys(meshByKind).length+3,physics:false};reset();
+    const gg=new THREE.IcosahedronGeometry(.065,0);gg.scale(1,.46,.78);gg.setAttribute('color',new THREE.Float32BufferAttribute(Array(gg.attributes.position.count).fill([.56,.54,.51]).flat(),3));grit=new THREE.InstancedMesh(gg,sources.stone,low?36:64);grit.name='cappella-schegge-risucchiate';grit.instanceMatrix.setUsage(THREE.DynamicDrawUsage);grit.frustumCulled=false;root.add(grit);
+    const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array((low?60:108)*3),3));dg.attributes.position.setUsage(THREE.DynamicDrawUsage);dust=new THREE.Points(dg,new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uSize:{value:low?30:38},uOpacity:{value:0}},vertexShader:'uniform float uSize;void main(){vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=min(12.,uSize/max(1.,-p.z));}',fragmentShader:'uniform float uOpacity;void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;gl_FragColor=vec4(vec3(.32,.30,.27),pow(1.-r*r,2.)*uOpacity);\n#include <colorspace_fragment>\n}'}));dust.name='cappella-polvere-sospesa';dust.frustumCulled=false;root.add(dust);reset();
   };
-  const pose=new THREE.Object3D(),axis=new THREE.Vector3(),point=new THREE.Vector3(),capture=new THREE.Vector3(),matrix=new THREE.Matrix4(),rotationMatrix=new THREE.Matrix4(),translationMatrix=new THREE.Matrix4(),candleMatrix=new THREE.Matrix4();
-  function update(t){
-    age=t;active=t>0;
-    for(const p of pieces){
-      const elapsed=Math.max(0,t-p.at),lift=smooth(0,2.4,elapsed),draw=smooth(1.7,12.5,elapsed),side=p.base.x<-.2?-1:p.base.x>.2?1:p.id%2?1:-1;
-      // Two slow streams flank the core. Large drums must never sweep across
-      // its silhouette or the player's central flight path in portrait view.
-      const radius=(p.kind==='floor'?7.8:13.8)+(p.id%3)*.65;
-      capture.set(side*(radius+Math.sin(elapsed*.12+p.id)*.65),55.8+Math.sin(p.id*2.7)*4,-861+Math.cos(elapsed*.11+p.id)*2.2);
-      point.copy(p.base);point.y+=lift*(p.kind==='floor'?1.0:1.9);point.x+=(p.base.x<0?-1:1)*lift*.23;point.lerp(capture,draw);
-      point.x+=side*Math.sin(draw*Math.PI)*(p.kind==='floor'?2.4:.6);
-      p.offset.copy(point).sub(p.base);offsets[p.id].set(p.offset.x,p.offset.y,p.offset.z,1);
-      axis.set(Math.sin(p.id*3.1),.3,Math.cos(p.id*1.7)).normalize();p.rotation.setFromAxisAngle(axis,elapsed*(p.kind==='floor'?.075:.018)*(reduced?.2:1));rotations[p.id].set(p.rotation.x,p.rotation.y,p.rotation.z,p.rotation.w);
-    }
-    if(cracks){let count=0;while(count<cracks.userData.times.length&&cracks.userData.times[count]<=t)count++;cracks.geometry.setDrawRange(0,Math.floor(count/6)*6);}
-    if(grit){grit.visible=active&&!reduced;grit.count=globalThis.__lowQ?Math.min(36,grit.instanceMatrix.count):grit.instanceMatrix.count;for(let i=0;i<grit.count;i++){
-      const p=pieces[i%pieces.length],elapsed=t-(p.at-1.0+noise(i)*.7),v=Math.max(0,elapsed),live=elapsed>0&&elapsed<8;
-      const source=p.polygon?p.polygon[i%p.polygon.length]:[p.base.x+Math.sin(i*2.3),p.base.z+Math.cos(i*2.3)];point.set(source[0],p.kind==='floor'?.025:p.low,source[1]);point.y+=v*.25+v*v*.26;point.x+=Math.sin(i*7.1)*v*.14;point.z+=Math.cos(i*1.7)*v*.13;
-      pose.position.copy(point);pose.rotation.set(v*.35,v*.12+i,0);pose.scale.setScalar(live?.35+noise(i+90)*1.4:0);pose.updateMatrix();grit.setMatrixAt(i,pose.matrix);
-    }grit.instanceMatrix.needsUpdate=true;}
-    if(dust){dust.visible=active&&!reduced;dust.material.uniforms.uOpacity.value=.15*smooth(.7,3,t)*(1-smooth(15,19,t));const a=dust.geometry.attributes.position,count=globalThis.__lowQ?Math.min(60,a.count):a.count;dust.geometry.setDrawRange(0,count);for(let i=0;i<count;i++){const p=pieces[i%pieces.length],v=Math.max(0,t-p.at+1.4),spread=.2+Math.min(2,v)*.38;point.set(p.base.x+Math.sin(i*2.77)*spread,p.kind==='floor'?.05:p.low,p.base.z+Math.cos(i*4.3)*spread);point.y+=v*.25+v*v*.075;a.setXYZ(i,point.x,point.y,point.z);}a.needsUpdate=true;}
-    for(const b of candleBindings){const p=b.piece;matrix.makeTranslation(p.base.x+p.offset.x,p.base.y+p.offset.y,p.base.z+p.offset.z).multiply(rotationMatrix.makeRotationFromQuaternion(p.rotation)).multiply(translationMatrix.makeTranslation(-p.base.x,-p.base.y,-p.base.z));for(const m of b.meshes){candleMatrix.multiplyMatrices(matrix,m.original);m.mesh.setMatrixAt(b.index,candleMatrix);m.mesh.instanceMatrix.needsUpdate=true;}}
+  // Clip artwork against the exact floor cells, preserving its UVs. The old
+  // seal remains a hidden interaction anchor, sharing the live ritual material.
+  const floorArtwork=(object,anchor=false)=>{
+    object.updateWorldMatrix(true,false);const source=(object.geometry.index?object.geometry.toNonIndexed():object.geometry.clone()).applyMatrix4(object.matrixWorld),attrs=source.attributes,keys=Object.keys(attrs),parts=[],sourceTriangles=[];
+    const bounds=poly=>({minX:Math.min(...poly.map(p=>p[0])),maxX:Math.max(...poly.map(p=>p[0])),minZ:Math.min(...poly.map(p=>p[1])),maxZ:Math.max(...poly.map(p=>p[1]))}),overlap=(a,b)=>a.maxX>=b.minX-.001&&b.maxX>=a.minX-.001&&a.maxZ>=b.minZ-.001&&b.maxZ>=a.minZ-.001;
+    for(let i=0;i<attrs.position.count;i+=3){const vertices=[0,1,2].map(j=>Object.fromEntries(keys.map(k=>[k,Array.from({length:attrs[k].itemSize},(_,c)=>attrs[k].getComponent(i+j,c))])));sourceTriangles.push({vertices,bounds:bounds(vertices.map(v=>[v.position[0],v.position[2]]))});}
+    const whole=bounds(sourceTriangles.flatMap(t=>t.vertices.map(v=>[v.position[0],v.position[2]])));
+    for(const cell of floorPatches){if(!overlap(bounds(cell.points),whole))continue;const region=new THREE.ShapeGeometry(shapeOf(cell.points)),rp=region.attributes.position,ri=region.index,out=Object.fromEntries(keys.map(k=>[k,[]])),blend=(a,b,t)=>Object.fromEntries(keys.map(k=>[k,a[k].map((v,i)=>v+(b[k][i]-v)*t)]));
+      for(let j=0;j<ri.count;j+=3){const tri=[0,1,2].map(k=>{const i=ri.getX(j+k);return[rp.getX(i),-rp.getY(i)];}),orientation=Math.sign(THREE.ShapeUtils.area(tri.map(p=>new THREE.Vector2(...p))));
+        const regionBounds=bounds(tri);for(const sourceTriangle of sourceTriangles){if(!overlap(regionBounds,sourceTriangle.bounds))continue;let poly=sourceTriangle.vertices;
+          for(let e=0;e<3&&poly.length;e++){const a=tri[e],b=tri[(e+1)%3],dx=b[0]-a[0],dz=b[1]-a[1],field=v=>orientation*(dx*(v.position[2]-a[1])-dz*(v.position[0]-a[0])),cl=[];for(let k=0;k<poly.length;k++){const p=poly[k],q=poly[(k+1)%poly.length],da=field(p),db=field(q);if(da>=-1e-7)cl.push(p);if((da<0)!==(db<0))cl.push(blend(p,q,da/(da-db)));}poly=cl;}
+          for(let k=1;k<poly.length-1;k++)for(const p of[poly[0],poly[k],poly[k+1]])for(const key of keys)out[key].push(...p[key]);
+        }
+      }region.dispose();if(out.position.length)parts.push(stamp(geometryArray(out,attrs),cell.piece));
+    }source.dispose();
+    const material=anchor?object.material:object.material.clone();if(!anchor){material.onBeforeCompile=object.material.onBeforeCompile;material.customProgramCacheKey=object.material.customProgramCacheKey;}shader(material,anchor?'seal':'seal-rim');materials.push(material);
+    const mesh=new THREE.Mesh(join(parts),material);mesh.name=anchor?'sigillo-frammentato':object.name;mesh.frustumCulled=false;root.add(mesh);manage(mesh);transformedMeshes.add(mesh);object.visible=false;transformedMeshes.add(object);
+  };
+  const attachCandles=value=>{candles=value;const m=new THREE.Matrix4();for(let i=0;i<candles.wax.instanceMatrix.count;i++){candles.wax.getMatrixAt(i,m);const x=m.elements[12],y=m.elements[13],z=m.elements[14];let p=y<.2?floorOwner(x,z):columnRecords.find(p=>p.kind==='base'&&Math.hypot(x-p.base.x,z-p.base.z)<2)|| (Math.abs(x)>20||z<-871?wallOwner(x,y,z):owners.get('altar-base'));if(!p)p=floorOwner(x,z);candleBindings.push({piece:p,index:i,meshes:[candles.wax,candles.flames,candles.glows].map(mesh=>{const original=new THREE.Matrix4();mesh.getMatrixAt(i,original);mesh.frustumCulled=false;return{mesh,original};})});}};
+  const spatialMesh=object=>{
+    object.updateWorldMatrix(true,false);const old=object.geometry,g=(old.index?old.toNonIndexed():old.clone()).applyMatrix4(object.matrixWorld),pos=g.attributes.position,ids=[],pivots=[];
+    for(let i=0;i<pos.count;i+=3){const x=(pos.getX(i)+pos.getX(i+1)+pos.getX(i+2))/3,y=(pos.getY(i)+pos.getY(i+1)+pos.getY(i+2))/3,z=(pos.getZ(i)+pos.getZ(i+1)+pos.getZ(i+2))/3,p=wallOwner(x,y,z);for(let k=0;k<3;k++){ids.push(p.id);pivots.push(...p.base.toArray());}}
+    g.setAttribute('riftId',new THREE.Float32BufferAttribute(ids,1));g.setAttribute('riftPivot',new THREE.Float32BufferAttribute(pivots,3));const source=object.material,material=source.clone();material.onBeforeCompile=source.onBeforeCompile;material.customProgramCacheKey=source.customProgramCacheKey;for(const[k,v]of Object.entries(source))if(v?.isTexture)material[k]=v;shader(material,object.name);materials.push(material);
+    object.geometry=g;old.dispose();object.material=material;object.position.set(0,0,0);object.rotation.set(0,0,0);object.scale.setScalar(1);object.updateMatrix();object.frustumCulled=false;manage(object);transformedMeshes.add(object);
+  };
+  const attachScene=({statue,sky,sun,water:waterSystem})=>{
+    water=waterSystem;preparationExtras=[sky,sun].filter(Boolean);parent.updateWorldMatrix(true,true);const excluded=new Set([root,sky,sun,...Object.values(meshByKind),...transformedMeshes,candles?.wax,candles?.flames,candles?.glows,...(water?.meshes||[])]);
+    for(const object of parent.children){if(excluded.has(object)||/^cappella-(stone|floor|spire|metal|plinth|cloth)$/.test(object.name))continue;const box=new THREE.Box3().setFromObject(object);if(box.isEmpty())continue;
+      if(object.name==='cappella-fuliggine'||object.name==='cappella-trafori-rosoni'){spatialMesh(object);continue;}
+      if(object.name==='cappella-luce-vetrate'){lightCasts.push({object,opacity:object.material.opacity,visible:object.visible});continue;}
+      const c=box.getCenter(new THREE.Vector3());let p;
+      if(object===statue){p=record(c.toArray(),19.3,5.0,{kind:'statue'});statuePiece=p;}
+      else if(Math.abs(c.x)>20||c.z<-871||c.z>-801)p=wallOwner(c.x,c.y,c.z);
+      else{const col=columnRecords.find(p=>p.column&&Math.hypot(c.x-p.column[0],c.z-p.column[1])<2.1&&c.y>=p.low-.1&&c.y<=p.high+.1);p=col||(c.z<-852?owners.get(c.x<-6?'altar-left':c.x>6?'altar-right':'altar-base'):floorOwner(c.x,c.z));}
+      if(!p)p=record(c.toArray(),13,8,{kind:'detail'});
+      object.updateMatrix();bindings.push({object,piece:p,original:object.matrix.clone(),auto:object.matrixAutoUpdate,visible:object.visible});
+    }root.userData.fracture={pieces:pieces.length,columns:columnRecords.length,patches:floorPatches.length,allColumns:10,lastSlab:lastSlab?.id,statue:statuePiece?.id,physics:false,stateTextureBytes:data.byteLength};reset();
+  };
+  const pose=new THREE.Object3D(),axis=new THREE.Vector3(),point=new THREE.Vector3(),target=new THREE.Vector3(0,55.8,-859),matrix=new THREE.Matrix4(),rm=new THREE.Matrix4(),tm=new THREE.Matrix4(),cm=new THREE.Matrix4();
+  const pieceMatrix=p=>matrix.makeTranslation(p.base.x+p.offset.x,p.base.y+p.offset.y,p.base.z+p.offset.z).multiply(rm.makeRotationFromQuaternion(p.rotation).scale(point.setScalar(p.scale))).multiply(tm.makeTranslation(-p.base.x,-p.base.y,-p.base.z));
+  function update(t){age=t;active=t>0;
+    for(const p of pieces){const u=Math.max(0,Math.min(1,(t-p.at)/p.duration)),travel=smooth(.1,.94,u),side=p.base.x<-.2?-1:p.base.x>.2?1:p.id%2?1:-1;
+      point.copy(p.base);point.y+=smooth(0,.2,u)*(p.kind==='floor'?.8:p.kind==='statue'?3:1.3);point.lerp(target,travel);if(!p.last&&p.kind!=='statue')point.x+=side*Math.sin(travel*Math.PI)*(p.kind==='wall'?14:p.kind==='altar'?10:p.kind==='floor'?7:5);if(p.kind==='statue')point.z+=Math.sin(travel*Math.PI)*1.2;
+      // The final slab peels away after lift-off, revealing its engraved face
+      // and keeping its underside outside the player's central flight path.
+      if(p.last)point.x+=Math.sin(travel*Math.PI)*5.5;
+      p.offset.copy(point).sub(p.base);p.scale=1-smooth(p.kind==='wall'?.35:p.last||p.kind==='statue'?.64:.5,1,u);p.consumed=u>=1;offsets[p.id].set(p.offset.x,p.offset.y,p.offset.z,p.scale);
+      if(p.last)axis.set(1,0,.2).normalize();else if(p.kind==='wall')axis.set(0,1,.12*side).normalize();else axis.set(Math.sin(p.id*3.1),.3,Math.cos(p.id*1.7)).normalize();p.rotation.setFromAxisAngle(axis,(p.last?.7*smooth(.08,.75,u):p.kind==='statue'?.035*smooth(0,.35,u):u*(p.kind==='wall'?1.0:p.kind==='floor'?.22:.12))*(reduced?.2:1));rotations[p.id].set(p.rotation.x,p.rotation.y,p.rotation.z,p.rotation.w);
+      const k=p.id*4;data[k]=p.offset.x;data[k+1]=p.offset.y;data[k+2]=p.offset.z;data[k+3]=p.scale;data[MAX_PIECES*4+k]=p.rotation.x;data[MAX_PIECES*4+k+1]=p.rotation.y;data[MAX_PIECES*4+k+2]=p.rotation.z;data[MAX_PIECES*4+k+3]=p.rotation.w;
+    }data[3]=data[MAX_PIECES*4+3]=1;transformTexture.needsUpdate=true;
+    // Retire indices only after a piece is wholly swallowed. Buffers were
+    // allocated in preparation; sub-updates let the last-slab view stay cheap.
+    for(const entry of managedMeshes){let count=0;for(const r of entry.ranges)if(!r.piece.consumed)count+=r.count;if(count!==entry.count){let at=0;for(const r of entry.ranges)if(!r.piece.consumed)for(let k=0;k<r.count;k++)entry.mesh.geometry.index.array[at++]=r.start+k;entry.mesh.geometry.index.needsUpdate=true;entry.mesh.geometry.setDrawRange(0,count);entry.count=count;}entry.mesh.visible=entry.visible&&count>0;}
+    if(cracks){let n=0;while(n<cracks.userData.times.length&&cracks.userData.times[n]<=t)n++;cracks.geometry.setDrawRange(0,Math.floor(n/6)*6);cracks.visible=t<27;}
+    if(grit){grit.visible=active&&!reduced&&t<22;grit.count=globalThis.__lowQ?Math.min(36,grit.instanceMatrix.count):grit.instanceMatrix.count;for(let i=0;i<grit.count;i++){const p=pieces[i%pieces.length],v=Math.max(0,t-p.at+1),live=t>p.at-1&&v<6,source=p.polygon?p.polygon[i%p.polygon.length]:[p.base.x+Math.sin(i*2.3),p.base.z+Math.cos(i*2.3)];pose.position.set(source[0],p.kind==='floor'?.025:p.low||p.base.y,source[1]).lerp(target,smooth(0,6,v));pose.rotation.set(v*.35,v*.12+i,0);pose.scale.setScalar(live?(.35+noise(i+90)*1.4)*(1-smooth(4,6,v)):0);pose.updateMatrix();grit.setMatrixAt(i,pose.matrix);}grit.instanceMatrix.needsUpdate=true;}
+    if(dust){dust.visible=active&&!reduced&&t<22;dust.material.uniforms.uOpacity.value=.15*smooth(.7,3,t)*(1-smooth(17,22,t));const a=dust.geometry.attributes.position,count=globalThis.__lowQ?Math.min(60,a.count):a.count;dust.geometry.setDrawRange(0,count);for(let i=0;i<count;i++){const p=pieces[i%pieces.length],v=Math.max(0,t-p.at+1.4);point.set(p.base.x+Math.sin(i*2.77)*.6,p.kind==='floor'?.05:p.low||p.base.y,p.base.z+Math.cos(i*4.3)*.6).lerp(target,smooth(0,8,v));a.setXYZ(i,point.x,point.y,point.z);}a.needsUpdate=true;}
+    for(const b of candleBindings){pieceMatrix(b.piece);for(const m of b.meshes){cm.multiplyMatrices(matrix,m.original);m.mesh.setMatrixAt(b.index,cm);m.mesh.instanceMatrix.needsUpdate=true;}}
+    if(candles){const remains=candleBindings.some(b=>!b.piece.consumed);candles.wax.visible=remains;candles.flames.visible=candles.glows.visible=remains&&candles.level.value>.001;}
+    for(const b of bindings){b.object.matrixAutoUpdate=t===0?b.auto:false;b.object.matrix.multiplyMatrices(pieceMatrix(b.piece),b.original);b.object.matrixWorldNeedsUpdate=true;b.object.visible=b.visible&&!b.piece.consumed;}
+    for(const b of lightCasts){b.object.material.opacity=b.opacity*(1-smooth(5,9,t));b.object.visible=b.visible&&t<9;}
+    water?.setAscent?.(1-smooth(.5,3.8,t));
   }
   function reset(){update(0);if(grit)grit.visible=false;if(dust)dust.visible=false;}
-  const attachCandles=candles=>{
-    const wax=candles.wax,flames=candles.flames,glows=candles.glows,m=new THREE.Matrix4();
-    for(let i=0;i<wax.instanceMatrix.count;i++){wax.getMatrixAt(i,m);const x=m.elements[12],z=m.elements[14],p=pieces.find(p=>p.polygon&&inside([x,z],p.polygon));if(!p)continue;
-      candleBindings.push({piece:p,index:i,meshes:[wax,flames,glows].map(mesh=>{const original=new THREE.Matrix4();mesh.getMatrixAt(i,original);mesh.frustumCulled=false;return{mesh,original};})});
-    }
-  };
-  return{root,pieces,floorPatches,columnRecords,materials,meshByKind,offsets,rotations,events,buildFloor,column,selectedColumn,bind,attachCandles,update,reset,
-    get age(){return age;},get active(){return active;},get cracks(){return cracks;},get dust(){return dust;},get grit(){return grit;},get candleBindings(){return candleBindings;},
-    prepare(renderer,camera){return prepareEscapeBuffers(renderer,camera,[root]);},
+  return{root,pieces,floorPatches,columnRecords,materials,meshByKind,offsets,rotations,events,transformTexture,bindings,buildFloor,column,columnBase,architecture,selectedColumn,bind,floorArtwork,attachCandles,attachScene,update,reset,
+    get lastSlab(){return lastSlab;},get statuePiece(){return statuePiece;},get age(){return age;},get active(){return active;},get cracks(){return cracks;},get dust(){return dust;},get grit(){return grit;},get candleBindings(){return candleBindings;},
+    carryPoint(source,out){pieceMatrix(lastSlab);return out.copy(source).applyMatrix4(matrix);},
+    prepare(renderer,camera){return prepareEscapeBuffers(renderer,camera,[root,...[...transformedMeshes].filter(o=>o.geometry?.attributes.riftId),...bindings.map(b=>b.object),...preparationExtras]);},
   };
 }
