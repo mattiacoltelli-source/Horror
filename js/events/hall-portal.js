@@ -127,12 +127,20 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
           float sp = length(vel); flowK = clamp(sp * .22, 0.0, 1.0);
           p = c + vec3(aTarget.x * S1.w, aTarget.y * S0.w, aTarget.z * S1.w);
           float gust = .5 + .5 * sin(uTime * .31 + phase * 2.0) * sin(uTime * .173 + phase);
-          float w = .55 + .45 * smoothstep(.1, .45, h);
-          p += turb(p * .9 + vec3(phase), uTime * 2.4) * (.13 + .13 * gust + loose * 1.2 * w + spread * .9);
+          float w = .55 + .45 * smoothstep(.1, .45, h), hornK = 0.0, hornT = 0.0;
+          if (F.z > .5) {   // mostri: fumo piu' mosso in basso (meno sagoma umana); sulla testa due piccole corna di fumo
+            float lowB = 1.0 - smoothstep(.1, .62, h);
+            w += .9 * lowB;
+            if (h > .84 && fract(phase * 3.71) < .62) {   // ~metà delle particelle della testa si dispone lungo due corna ricurve
+              float sd = fract(phase * 5.37) < .5 ? -1.0 : 1.0; hornT = fract(phase * 13.13); hornK = 1.0;
+              p = c + vec3(sd * (.09 + .2 * sin(hornT * 1.9)) * S1.w, (.93 + .42 * hornT) * S0.w, -.02 * S1.w * hornT);
+            }
+          }
+          p += turb(p * .9 + vec3(phase), uTime * 2.4) * ((.13 + .13 * gust + loose * 1.2 * w + spread * .9) * (1.0 - .7 * hornK) + .02 * hornK);
           float orb = uTime * (.55 + .35 * fract(phase * 2.3)) + phase * 6.1;
           p += vec3(sin(orb) * .07, cos(orb * .83 + phase) * .06, cos(orb * 1.17) * .07);
-          scale = aA.x * (.62 + .38 * S0.w) * (1.0 + loose * .5 + spread * 1.0);
-          alpha = aA.y * (1.25 + 2.2 * mk) * vis * (1.0 - .42 * loose) * pow(1.0 - spread, 1.4);
+          scale = aA.x * (.62 + .38 * S0.w) * (1.0 + loose * .5 + spread * 1.0) * (1.0 + .5 * (F.z > .5 ? 1.0 - smoothstep(.1, .62, h) : 0.0)) * mix(1.0, .62 - .3 * hornT, hornK);   // in basso fumo piu' gonfio; le corna sono sottili e si assottigliano in punta
+          alpha = aA.y * (1.25 + 2.2 * mk) * vis * (1.0 - .42 * loose) * pow(1.0 - spread, 1.4) * mix(1.0, 1.5 * (1.0 - .35 * hornT), hornK);   // corna nitide
           erode = .12 + spread * .8 + loose * .36;
           behind = smoothstep(uPortal.z + .12, uPortal.z - .4, p.z) * F.x;
           scale *= 1.0 - .4 * exp(-pow((p.z - uPortal.z) / .45, 2.0)) * (1.0 - behind);   // la membrana comprime chi la attraversa
@@ -217,9 +225,9 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
         head += vec3(t3.x * .55, clamp(t3.y * .55, -.03, .08), t3.z * .55);
         head.x = clamp(head.x, -${HALL.x}, ${HALL.x}); head.y = clamp(head.y, ${HALL.y0}, ${HALL.y1}); head.z = clamp(head.z, ${HALL.zFar}, ${HALL.zNear.toFixed(2)});
         vec4 mv = modelViewMatrix * vec4(head, 1.0); float depth = -mv.z;
-        float sep = (.07 + .006 * aB.y + depth * .0042) * S1.w, wd = (.125 + depth * .0098) * (.9 + .2 * aB.y);
+        float sep = (.07 + .006 * aB.y + depth * .0042) * S1.w, wd = (.14 + depth * .011) * (.9 + .2 * aB.y);
         mv.x += side * sep * (1.0 + depth * .02);
-        mv.xy += position.xy * vec2(wd * 1.1, wd * .6);
+        mv.xy += position.xy * vec2(wd * 1.05, wd * .95);
         gl_Position = projectionMatrix * mv;
         vUv = uv; vSeed = aB.y; vSide = side; vWorld = (modelMatrix * vec4(head, 1.0)).xyz;
         vBehind = smoothstep(uPortal.z + .12, uPortal.z - .35, head.z);
@@ -229,16 +237,17 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
     fragmentShader: `uniform sampler2D uNoise; uniform float uTime; uniform vec4 uPortal; uniform vec2 uAx;
       varying vec2 vUv; varying float vAlpha, vSeed, vBehind, vSide; varying vec3 vWorld;
       void main() {
-        vec2 q = (vUv - .5) * 2.0; q.y += q.x * .24 * vSide;                                   // inclinazione verso il naso: sguardo teso
+        vec2 q = (vUv - .5) * 2.0; q.y += q.x * .32 * vSide; q.y = q.y > 0.0 ? q.y * 1.35 : q.y;                                   // inclinazione verso il naso: sguardo teso
         float open = 1.0 - .92 * pow(max(0.0, sin(uTime * (.5 + vSeed * .5) + vSeed * 41.0)), 60.0);   // ogni tanto sbattono le palpebre, insieme
-        float lid = abs(q.x), hh = (1.0 - pow(lid, 1.6)) * .46 * open + .004;
+        float lid = abs(q.x), hh = (1.0 - pow(lid, 1.5)) * .5 * open + .004, pulse = 1.0 + .16 * sin(uTime * 3.1 + vSeed * 29.0) + .08 * sin(uTime * 7.3 + vSeed * 13.0);
         float mand = (1.0 - smoothstep(hh * .62, hh, abs(q.y))) * (1.0 - smoothstep(.8, 1.0, lid));   // sagoma a mandorla
         float ir = exp(-(q.x * q.x * 4.5 + pow(q.y / .3, 2.0) * 1.3)), pup = exp(-(q.x * q.x * 30.0 + pow(q.y / .26, 2.0) * 2.4));
         float veil = texture2D(uNoise, vec2(vSeed * 7.0 + uTime * .05, .3 + uTime * .031)).r;
         float a = vAlpha * smoothstep(.12, .45, veil + .22);
         if (vBehind > .002) { vec3 rd = vWorld - cameraPosition; float t = (uPortal.z - cameraPosition.z) / min(rd.z, -.001); vec2 hp = (cameraPosition + rd * t).xy - uPortal.xy; a *= mix(1.0, 1.0 - smoothstep(.76, .96, length(hp / max(uAx, vec2(.02)))), vBehind); }
-        float sock = exp(-(q.x * q.x * .8 + q.y * q.y * 1.7)) * .6 * a * (1.0 - smoothstep(.45, .98, length(q)));                       // orbita scura attorno all'occhio
-        vec3 emit = (vec3(.42, .015, .02) * mand * .6 + vec3(1.0, .06, .03) * ir * mand * 1.5 + vec3(1.0, .62, .48) * pup * mand * .75 + vec3(.5, .01, .02) * exp(-(q.x * q.x * .9 + q.y * q.y * 1.5)) * .26 * open) * a;
+        float brow = exp(-pow((q.y - .5 + .15 * abs(q.x)) / .17, 2.0)) * (1.0 - smoothstep(.55, .95, abs(q.x)));   // sopracciglio scuro accigliato
+        float sock = (exp(-(q.x * q.x * .8 + q.y * q.y * 1.7)) * .6 + brow * .55) * a * (1.0 - smoothstep(.5, .98, length(q)));                       // orbita scura attorno all'occhio
+        vec3 emit = (vec3(.42, .015, .02) * mand * .6 + vec3(1.0, .06, .03) * ir * mand * 1.7 * pulse + vec3(1.0, .7, .55) * pup * mand * .9 + vec3(.55, .012, .02) * exp(-(q.x * q.x * .9 + q.y * q.y * 1.3)) * .34 * open * pulse * (1.0 - smoothstep(.5, 1.0, length(q)))) * a;
         if (a < .004) discard;
         gl_FragColor = vec4(emit, sock);
       }`,
