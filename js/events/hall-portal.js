@@ -428,7 +428,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
 
   let sndRumble = null, portalLamp = null; const movers = [];
   function ensureAudio() {
-    if (sndRumble || !audio?.portalHall) return; sndRumble = audio.portalHall([PORTAL.x, PORTAL.y, PORTAL.z]);
+    if (sndRumble || !audio?.portalHall) return; sndRumble = audio.portalHall([PORTAL.x + offX, PORTAL.y, PORTAL.z]);
     if (audio.smokeBreath) for (const c of [watcher, C.find((q) => q.kind === 'ceiling'), C.find((q) => q.kind === 'floor')]) { const b = c && audio.smokeBreath([c.pos[0], 1.5, c.pos[2]]); if (b) { b.drive(0, 0, .1); movers.push({ c, b }); } }
   }
 
@@ -511,7 +511,15 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
   // ======================= ciclo di vita =======================
   A.enable = () => { portalLamp ??= null; A.live = true; A.started = false; A.done = false; A.t = 0; A.phase = 'wait'; A.invading = false; tInv = -1; for (const c of C) { c.path = null; c.dead = false; c.speed = 0; } smoke.visible = eyes.visible = portal.visible = spill.visible = tallFog.visible = true;
     if (lights?.addLamp && lights.lamps.length < 4) { portalLamp = lights.addLamp(PORTAL.x, PORTAL.y, PORTAL.z + 1.6, 0x9a78ff); portalLamp.mode = 'ext'; portalLamp.ext = 0; } };
-  A.start = () => { if (A.started) return; A.started = true; A.t = 0; A.phase = 'presence'; ensureAudio(); };
+  // il portale si apre sempre sulla verticale del giocatore: parete del portale perpendicolare alla sua direzione di marcia, mai di taglio
+  const homes0 = C.map((c) => c.home[0]); let offX = 0;
+  function recenter(x) {
+    const nx = clamp(x, -3.0, 3.0); offX = nx - PORTAL.x;
+    portal.position.x = nx; uniforms.uPortal.value.x = nx; spillMat.uniforms.uC.value.x = nx;
+    for (const c of C) c.home[0] = homes0[c.i] + nx;
+    if (portalLamp) portalLamp.x = nx;
+  }
+  A.start = () => { if (A.started) return; A.started = true; A.t = 0; A.phase = 'presence'; recenter(camera0.position.x); ensureAudio(); };
   A.prepare = async (renderer, camera) => {
     if (A.ready) return;
     renderer.initTexture?.(mist); renderer.initTexture?.(noise); renderer.initTexture?.(stateTex);
@@ -530,6 +538,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
     if (!A.started) { uniforms.uTime.value += dt; return; }
     if (A.done) return;
     A.t += dt; const t = A.t; uniforms.uTime.value += dt;
+    if (t < 5.5) { const tx = clamp(camera0.position.x, -3.0, 3.0), cx = portal.position.x; recenter(cx + clamp(tx - cx, -dt * 2.5, dt * 2.5)); }   // finche' il portale e' una fessura sottile segue il giocatore; poi resta fermo
     // fasi e apertura: lenta, a strappi, mai lineare
     if (t < TIMELINE.tear) A.phase = 'presence';
     else if (t < TIMELINE.openEnd) A.phase = 'opening';
