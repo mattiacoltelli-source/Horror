@@ -104,8 +104,12 @@ export function createWarehouseBridge({group,room,mats,player,audio,renderer,sce
     preparing:{get:()=>!!preparing||compileQueue.size>0||compileObjects.length>0||!!readyUploads()},
     stats:{get:()=>{let pitTriangles=0;pit.traverse(o=>{if(o.isMesh)pitTriangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);});return{surfaces:surfaces.size,props:props.length,vertices:[...surfaces.values()].reduce((n,s)=>n+s.restY.length,0),pitTriangles,stars:pit.getObjectByName('abisso-stelle').geometry.attributes.position.count};}},
   });
+  // Il cielo del vuoto e' una cupola di 28 m: da lontano la parte opposta esce dal raggio visivo (36 m) e lascia un buco nero. Da crollo fermo segue il giocatore come un cielo vero.
+  const universe=pit.userData.universe,skyHome=(config.start+config.end)/2;
+  const skyFollow=()=>{universe.position.x=player.pos.x;universe.position.z=player.pos.z;};
+  const skyHomeReset=()=>{universe.position.x=0;universe.position.z=skyHome;};
   B.reset=()=>{
-    B.collapsed=false;gazeGate?.reset();pit.userData.setRoofOpen(0);
+    B.collapsed=false;skyHomeReset();gazeGate?.reset();pit.userData.setRoofOpen(0);
     release();manual=false;breakDepth.set(0,0);restoreBreaks.set(0,0);B.state='idle';B.time=B.roomTime=B.left=B.right=0;B.done=false;scan();lastLeft=lastRight=-1;apply();
     previous=player.constrainMove??null;player.constrainMove=move;installed=true;
   };
@@ -125,7 +129,7 @@ export function createWarehouseBridge({group,room,mats,player,audio,renderer,sce
   };
   B.update=(dt,enabled)=>{
     if(!enabled){if(installed)B.leave();return;}
-    if(B.collapsed){pit.userData.update(dt);return;}
+    if(B.collapsed){skyFollow();pit.userData.update(dt);return;}
     if(B.done)return;
     scan();B.roomTime+=dt;
     if(manual){pit.userData.update(dt);return;}
