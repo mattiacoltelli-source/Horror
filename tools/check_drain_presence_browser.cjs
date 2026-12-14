@@ -13,7 +13,7 @@ fs.mkdirSync(out, { recursive: true });
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('response', r => { if (r.status() >= 400) bad.push([r.status(), r.url()]); });
     page.on('request', r => requests.push(r.url()));
-    await page.goto(base + '?base=1&debug=1', { waitUntil: 'networkidle', timeout: 90000 });
+    await page.goto(base + '?base=1&debug=1&fumo=orig', { waitUntil: 'networkidle', timeout: 90000 });
     assert.equal(await page.locator('#intro .credits').count(),0,'no credits on initial page');
     await page.evaluate(() => __g.hold = true);
     await page.locator('#enter').click({ timeout: 90000 });

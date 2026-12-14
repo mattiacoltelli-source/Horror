@@ -25,6 +25,7 @@ import { createChapelEpilogue } from './events/chapel-epilogue.js';
 import { createCellar } from './events/cellar.js';
 import { createTower } from './events/tower.js';
 import { createDrainPresence } from './events/drain-presence.js';
+import { createFlowDrain } from './events/drain-presence-flow.js';
 import { createBreath } from './world/breath.js';
 import { createSpaceFall } from './events/space.js';
 import { createStory } from './story.js';
@@ -145,9 +146,12 @@ place('assets/models/cam.glb', 0.3, -W + 0.12, 2.0, -12, Math.PI - 0.55);   // p
 
 // ---------- evento ----------
 const glassEvent = createGlassEvent({ scene, renderer, camera, player, audio, lights, instab });
-const drainPresence = createDrainPresence({ scene, tunnel: tunnelG, player, lights, audio, glass: glassEvent,
+const drainOptions = { scene, tunnel: tunnelG, player, lights, audio, glass: glassEvent,
   isActive: () => story?.current() === 'tunnel' && !story.busy() && tunnelG.visible && !dawn?.active,
-  reduced: matchMedia('(prefers-reduced-motion: reduce)').matches });
+  reduced: matchMedia('(prefers-reduced-motion: reduce)').matches };
+// Il fumo si muove nel tunnel (materia viva). ?fumo=orig o "riduci movimento": la versione precedente, ferma alla grata.
+const drainPresence = new URLSearchParams(location.search).get('fumo') === 'orig' || drainOptions.reduced
+  ? createDrainPresence(drainOptions) : createFlowDrain({ ...drainOptions, lowQuality: QUAL === 'low' });
 // Approved in Laya; the exact same flow now applies to every version.
 const drainFlowReady = import('./events/drain-presence-laya.js')
   .then(({refineLayaDrain})=>refineLayaDrain(drainPresence))

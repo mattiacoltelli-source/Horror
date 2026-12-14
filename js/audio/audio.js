@@ -6,6 +6,7 @@ import { createHallPressure } from './hall.js';
 import { createMemoryMotif } from './motif.js';
 import { createBlackSunAudio } from './black-sun.js';
 import { createCollapseAudio } from './collapse.js';
+import { createSmokeBreathAudio } from './smoke-breath.js';
 
 const vib = (p) => { try { navigator.vibrate?.(p); } catch (_) {} };   // solo Android; altrove non fa nulla
 
@@ -18,6 +19,7 @@ export function createAudio() {
     get ambienceAllowed() { return ok && duckLevel > 0.5; },
     blackSun(position){return ok?createBlackSunAudio(ctx,noiseBuf,master,verbSend,position):null;},
     collapseScene(position){return ok?createCollapseAudio(ctx,noiseBuf,master,verbSend,position):null;},
+    smokeBreath(position){return ok&&!silenced&&!paused?createSmokeBreathAudio(ctx,noiseBuf,master,verbSend,position):null;},
     // A single short cloth movement, reserved for Agnese's acknowledgement.
     // Remains silent during protected/ducked scenes and never loops.
     agneseCloth(position) {
