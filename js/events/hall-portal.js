@@ -16,7 +16,7 @@ import { createPortalPlasma } from '../world/portal-plasma.js';
 import { Z_END } from '../world/tunnel.js';
 import { REGIONS, getNoiseTexture, TURB_GLSL, turbulence } from './drain-presence-flow.js';
 
-export const PORTAL = { x: 0, y: 2.65, z: -77, r: 2.55 };
+export const PORTAL = { x: 0, y: 2.65, z: -83.5, r: 2.55 };
 const REACH = 4.4;                                                   // mezzo lato del quad del portale (alone compreso)
 const HALL = { x: 5.5, y0: .1, y1: 5.55, zNear: Z_END - .75, zFar: -89.4 };
 const HIST = [.14, .28, .46];
@@ -42,8 +42,8 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
   const A = { live: false, started: false, done: false, t: 0, phase: 'idle', open: 0, energy: 0, glow: 0, invading: false, tInvade: -1, ready: false, variant: 'portal-1', stats: null };
   let seed = 90417; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   const mist = getMistTexture(), noise = getNoiseTexture();
-  const TIERS = low ? [{ name: 'far', n: 8, parts: 8, h: [1.8, 2.6] }, { name: 'mid', n: 6, parts: 40, h: [2.6, 3.5] }, { name: 'hero', n: 2, parts: 48, h: [3, 3.8] }]
-    : [{ name: 'far', n: 12, parts: 10, h: [1.8, 2.6] }, { name: 'mid', n: 8, parts: 60, h: [2.6, 3.5] }, { name: 'hero', n: 3, parts: 72, h: [3, 3.9] }];
+  const TIERS = low ? [{ name: 'far', n: 8, parts: 8, h: [1.8, 2.6] }, { name: 'mid', n: 6, parts: 64, h: [2, 2.4] }, { name: 'hero', n: 2, parts: 64, h: [2.2, 2.6] }]
+    : [{ name: 'far', n: 12, parts: 10, h: [1.8, 2.6] }, { name: 'mid', n: 8, parts: 128, h: [2, 2.4] }, { name: 'hero', n: 3, parts: 128, h: [2.2, 2.6] }];
   const NC = TIERS.reduce((s, t) => s + t.n, 0), NR = low ? 32 : 56, MASS = low ? 24 : 40, ROWS = NC + NR;
   const plane = new THREE.PlaneGeometry(1, 1);
 
@@ -58,7 +58,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
   TIERS.forEach((tier, ti) => {
     const midKinds = kindsMid.slice(), heroKinds = kindsHero.slice();
     for (let k = 0; k < tier.n; k++) {
-      const h = lerp(tier.h[0], tier.h[1], rnd()), depth = ti === 2 ? .35 + rnd() * 1.1 : ti === 1 ? .3 + rnd() * 2.6 : 1.2 + rnd() * 5.3;
+      const h = lerp(tier.h[0], tier.h[1], rnd()), depth = ti === 2 ? .35 + rnd() * 1.0 : ti === 1 ? .3 + rnd() * 2.2 : .8 + rnd() * 3.6;
       const kind = ti === 0 ? 'burst' : ti === 1 ? midKinds[k % midKinds.length] : heroKinds[k % heroKinds.length];
       C.push({ i: C.length, tier: ti, kind, sy: h / 2.1, sx: lerp(.85, 1.25, rnd()), home: disc(depth, ti === 2 ? .55 : .86), depth, seed: rnd() * TAU,
         side: rnd() < .5 ? -1 : 1, appear: lerp(2.6, 7.2, rnd()), eyeAt: 0, delay: 0, path: null, T: 1, vis: 0, loose: .1, spread: 0, gate: 0, eye: 0,
@@ -66,12 +66,13 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
       const c = C[C.length - 1]; c.eyeAt = c.appear + .5 + rnd() * 1.9;
     }
   });
+  { let n = 0; for (const c of C) if (c.tier > 0) c.slot = n++; const M = n, ORDER = [5, 1, 8, 3, 10, 0, 6, 2, 9, 4, 7]; for (const c of C) if (c.tier > 0) c.slot = ORDER[c.slot % ORDER.length] % M; C.nMon = M; }   // ogni mostro ha il suo posto nella sala dove si materializza
   const watcher = C.find((c) => c.kind === 'watcher');
 
   // ---- istanze del fumo: corpi + residui + massa madre ----
   const aCreature = [], aTarget = [], aA = [], aB = [];
   for (const c of C) {
-    const n = c.parts, rs = Math.sqrt(128 / n) * (c.tier > 0 ? .42 : .58);
+    const n = c.parts, rs = Math.sqrt(128 / n) * (c.tier > 0 ? 1 : .58);
     for (let k = 0; k < n; k++) {
       const q = tpl[Math.min(127, Math.floor((k + .5) * 128 / n))], hh = clamp(q[1] / 2.1, 0, 1);
       aCreature.push(c.i); aTarget.push(q[0], q[1] - 1.05, q[2]);
@@ -129,7 +130,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
           float orb = uTime * (.55 + .35 * fract(phase * 2.3)) + phase * 6.1;
           p += vec3(sin(orb) * .07, cos(orb * .83 + phase) * .06, cos(orb * 1.17) * .07);
           scale = aA.x * (.62 + .38 * S0.w) * (1.0 + loose * .5 + spread * 1.0);
-          alpha = aA.y * (1.25 + .6 * mk) * vis * (1.0 - .42 * loose) * pow(1.0 - spread, 1.4);
+          alpha = aA.y * (1.25 + .2 * mk) * vis * (1.0 - .42 * loose) * pow(1.0 - spread, 1.4);
           erode = .12 + spread * .8 + loose * .36;
           behind = smoothstep(uPortal.z + .12, uPortal.z - .4, p.z) * F.x;
           scale *= 1.0 - .4 * exp(-pow((p.z - uPortal.z) / .45, 2.0)) * (1.0 - behind);   // la membrana comprime chi la attraversa
@@ -166,7 +167,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
         vUv = uv; vAlpha = alpha; vErode = clamp(erode, 0.0, 1.0); vSeed = fract(phase * .159 + aB.w * .173); vBehind = behind; vec2 off = mat2(cs, -sn, sn, cs) * quad; vWorld = p + vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]) * off.x + vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]) * off.y;
         // colore: fumo scuro; solo chi e' uscito prende luce (violacea dal portale, calda dai lampioni)
         float pd = length(p - uPortal.xyz), front = smoothstep(-1.0, 3.0, p.z - uPortal.z) * (1.0 - behind);
-        vec3 base = vec3(.04, .04, .056) * (.5 + 1.4 * lit);
+        vec3 base = vec3(.075, .095, .105) * (.5 + .8 * lit) * (.8 + .4 * fract(phase * 7.3));   // grigio freddo come il fumo del tunnel
         vCol = base + vec3(.24, .12, .4) * exp(-pd / 8.0) * uGlow * (.25 + .75 * front) * .5 * (.35 + lit);
         #include <fog_vertex>
       }`,
@@ -383,21 +384,23 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
     let T = 6.5, hold = -1;
     const add = (x, y, z, rel = 0) => pts.push([x, y, z, rel]);
     // le creature restano lontane dal giocatore: scattano, sembrano venire avanti e si dissolvono prima di arrivargli vicino
-    const PX = uniforms.uPortal.value.x, ZN = cam.z - 7;                 // ZN: limite piu' vicino che raggiungono
+    const PX = uniforms.uPortal.value.x, ZN = cam.z - 7, SX = c.tier > 0 ? lerp(-4.6, 4.6, (c.slot + .5) / Math.max(1, C.nMon)) : 0, SZ = c.tier > 0 ? ZN - (c.slot % 3) * 4.5 - r() * 2 : 0;   // posto finale: x su tutta la larghezza, tre file in profondita'                 // ZN: limite piu' vicino che raggiungono
     switch (c.kind) {
       case 'burst': { const sx = s * (1.5 + r() * 3.5); add(PX + sx, 1 + r() * 3.4, ZP + 4 + r() * 3.5); add(PX + sx * 1.5 + s * r(), 2 + r() * 2.6, ZP + 8 + r() * 4); add(PX - s * (1 + r() * 2.5), 2.5 + r() * 2.4, ZP + 11 + r() * 4); T = 2.6 + r() * 1.4; break; }
       case 'dart': {   // scatti rapidi e irregolari: basso, alto o di lato, senza tornare indietro
         const lane = r(), y0 = lane < .33 ? .9 + r() * .5 : lane < .66 ? 3.6 + r() * 1.4 : 1.8 + r() * 1.8, wide = 2.2 + r() * 3.2;
         let z = ZP + 3 + r() * 3, x = PX + s * (.6 + r() * 1.6);
         for (let k = 0; k < 4; k++) { z += 3.2 + r() * 4.2; x = PX + s * wide * (k % 2 ? -.6 : 1) * (.5 + r() * .6); add(x, clamp(y0 + (r() - .5) * 1.6, .8, 5.2), Math.min(z, ZN)); }
-        T = 3.0 + r() * 1.4; break; }
+        add(SX, 1.5, SZ);
+        T = 3.6 + r() * 1.4; break; }
       case 'approach': {   // sembra puntare dritto verso chi guarda, ma svanisce prima
-        const stop = ZN - r() * 3.5, x0 = cam.x + s * (.5 + r() * 1.5);
+        const stop = SZ, x0 = SX;
         add(PX + (x0 - PX) * .3 + s * 1.2, 1.5 + r() * 1.5, lerp(ZP, stop, .35)); add(x0 + s * .8 * (r() - .5), 1.5 + r() * .8, lerp(ZP, stop, .72)); add(x0, 1.6 + r() * .5, stop);
-        T = 3.0 + r() * 1.0; break; }
-      case 'watcher': add(cam.x + s * .3, 1.55, lerp(ZP, ZN - 2, .5)); add(cam.x, 1.55, ZN - 2.5); add(cam.x, 1.55, ZN - 2); T = 5.2; hold = 3; break;
+        T = 3.6 + r() * 1.2; break; }
+      case 'watcher': add(SX, 1.55, lerp(ZP, ZN - 2, .5)); add(SX, 1.55, ZN - 2.5); add(SX, 1.55, ZN - 2); T = 5.2; hold = 3; break;
       default: add(PX, 2, ZP + 8);
     }
+    if (c.tier > 0) pts[pts.length - 1][1] = 1.12 * c.sy;                   // a fine corsa la figura sta in piedi sul pavimento, come quella del tunnel
     // tempi: lunghezza dei tratti, resa irregolare (alternanza di lenti e veloci), pausa dove serve
     const n = pts.length, w = [0]; let tot = 0;
     for (let i = 1; i < n; i++) { resolve(pts[i - 1], A0); resolve(pts[i], A1); const len = Math.hypot(A1[0] - A0[0], A1[1] - A0[1], A1[2] - A0[2]) + .2; tot += len * lerp(.6, 1.5, r()) * (hold === i ? 3.2 : 1); w.push(tot); }
@@ -522,7 +525,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
   // il portale si apre sempre sulla verticale del giocatore: parete del portale perpendicolare alla sua direzione di marcia, mai di taglio
   const homes0 = C.map((c) => c.home[0]); let offX = 0;
   function recenter(x) {
-    const nx = clamp(x, -3.0, 3.0); offX = nx - PORTAL.x;
+    const nx = clamp(x, -1.6, 1.6); offX = nx - PORTAL.x;
     portal.position.x = nx; uniforms.uPortal.value.x = nx; spillMat.uniforms.uC.value.x = nx;
     for (const c of C) c.home[0] = homes0[c.i] + nx;
     if (portalLamp) portalLamp.x = nx;
@@ -546,7 +549,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
     if (!A.started) { uniforms.uTime.value += dt; return; }
     if (A.done) return;
     A.t += dt; const t = A.t; uniforms.uTime.value += dt;
-    if (t < 5.5) { const tx = clamp(camera0.position.x, -3.0, 3.0), cx = portal.position.x; recenter(cx + clamp(tx - cx, -dt * 2.5, dt * 2.5)); }   // finche' il portale e' una fessura sottile segue il giocatore; poi resta fermo
+    if (t < 5.5) { const tx = clamp(camera0.position.x, -1.6, 1.6), cx = portal.position.x; recenter(cx + clamp(tx - cx, -dt * 2.5, dt * 2.5)); }   // finche' il portale e' una fessura sottile segue il giocatore; poi resta fermo
     // fasi e apertura: lenta, a strappi, mai lineare
     if (t < TIMELINE.tear) A.phase = 'presence';
     else if (t < TIMELINE.openEnd) A.phase = 'opening';
