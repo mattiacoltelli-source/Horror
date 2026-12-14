@@ -42,15 +42,15 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
   const A = { live: false, started: false, done: false, t: 0, phase: 'idle', open: 0, energy: 0, glow: 0, invading: false, tInvade: -1, ready: false, variant: 'portal-1', stats: null };
   let seed = 90417; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   const mist = getMistTexture(), noise = getNoiseTexture();
-  const TIERS = low ? [{ name: 'far', n: 12, parts: 8, h: [1.8, 2.6] }, { name: 'mid', n: 10, parts: 16, h: [1.9, 2.8] }, { name: 'hero', n: 3, parts: 30, h: [2.2, 3] }]
-    : [{ name: 'far', n: 18, parts: 12, h: [1.8, 2.6] }, { name: 'mid', n: 14, parts: 24, h: [1.9, 2.8] }, { name: 'hero', n: 4, parts: 44, h: [2.2, 3] }];
+  const TIERS = low ? [{ name: 'far', n: 8, parts: 8, h: [1.8, 2.6] }, { name: 'mid', n: 6, parts: 40, h: [2.6, 3.5] }, { name: 'hero', n: 2, parts: 48, h: [3, 3.8] }]
+    : [{ name: 'far', n: 12, parts: 10, h: [1.8, 2.6] }, { name: 'mid', n: 8, parts: 60, h: [2.6, 3.5] }, { name: 'hero', n: 3, parts: 72, h: [3, 3.9] }];
   const NC = TIERS.reduce((s, t) => s + t.n, 0), NR = low ? 32 : 56, MASS = low ? 24 : 40, ROWS = NC + NR;
   const plane = new THREE.PlaneGeometry(1, 1);
 
   // ======================= creature: dati =======================
   const tpl = bodyTemplate(), C = [];
-  const kindsMid = ['dart', 'dart', 'approach', 'dart', 'dart', 'approach', 'dart', 'dart', 'approach', 'dart', 'dart', 'approach', 'dart', 'approach'];
-  const kindsHero = ['watcher', 'approach', 'approach', 'dart'];
+  const kindsMid = ['dart', 'approach', 'dart', 'approach', 'dart', 'dart', 'approach', 'dart'];
+  const kindsHero = ['watcher', 'approach', 'dart'];
   const disc = (depth, k = .86) => {   // punto dentro il disco, visto dall'ingresso: il cono si allarga con la profondita'
     const a = rnd() * TAU, r = Math.sqrt(rnd()) * PORTAL.r * k * (1 + depth / 27);
     return [PORTAL.x + Math.cos(a) * r, PORTAL.y + Math.sin(a) * r * .72, PORTAL.z - depth];
@@ -71,7 +71,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
   // ---- istanze del fumo: corpi + residui + massa madre ----
   const aCreature = [], aTarget = [], aA = [], aB = [];
   for (const c of C) {
-    const n = c.parts, rs = Math.sqrt(128 / n) * .58;
+    const n = c.parts, rs = Math.sqrt(128 / n) * (c.tier > 0 ? .42 : .58);
     for (let k = 0; k < n; k++) {
       const q = tpl[Math.min(127, Math.floor((k + .5) * 128 / n))], hh = clamp(q[1] / 2.1, 0, 1);
       aCreature.push(c.i); aTarget.push(q[0], q[1] - 1.05, q[2]);
@@ -129,11 +129,11 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
           float orb = uTime * (.55 + .35 * fract(phase * 2.3)) + phase * 6.1;
           p += vec3(sin(orb) * .07, cos(orb * .83 + phase) * .06, cos(orb * 1.17) * .07);
           scale = aA.x * (.62 + .38 * S0.w) * (1.0 + loose * .5 + spread * 1.0);
-          alpha = aA.y * 1.25 * vis * (1.0 - .42 * loose) * pow(1.0 - spread, 1.4);
+          alpha = aA.y * (1.25 + .55 * (F.z > .5 ? 1.0 : 0.0)) * vis * (1.0 - .42 * loose) * pow(1.0 - spread, 1.4);
           erode = .12 + spread * .8 + loose * .36;
           behind = smoothstep(uPortal.z + .12, uPortal.z - .4, p.z) * F.x;
           scale *= 1.0 - .4 * exp(-pow((p.z - uPortal.z) / .45, 2.0)) * (1.0 - behind);   // la membrana comprime chi la attraversa
-          aspect = 1.0 + clamp(sp * .2, 0.0, 2.4) * (.4 + .6 * (1.0 - h));
+          float mk = F.z > .5 ? 1.0 : 0.0; aspect = 1.0 + clamp(sp * .2, 0.0, 2.4) * (.4 + .6 * (1.0 - h)) * (1.0 - .72 * mk);   // i mostri tengono la sagoma: poca scia
         } else if (kind < 1.5) {
           int row = ${NC} + int(aB.w + .5); vec4 R0 = st(0, row), R1 = st(1, row);
           float age = uTime - R0.w, u = clamp(age / ${RES_LIFE.toFixed(2)}, 0.0, 1.0);
@@ -250,9 +250,9 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
       float fbm(vec2 p) { return nz(p) * .5 + nz(p * 2.07 + 3.7) * .3 + nz(p * 4.3 + 9.1) * .2; }
       void main() {
         float o = uOpen; if (o < .002) discard;
-        float rnd = smoothstep(.22, .96, o), tall = smoothstep(.0, .55, o);
+        float rnd = smoothstep(.0, .96, o), tall = smoothstep(.0, .55, o);
         // strappo verticale che si apre a cerchio: l'ellisse si allarga in larghezza
-        vec2 ax = vec2(mix(.055, 1.0, pow(rnd, 1.35)), mix(.16, 1.0, pow(tall, 1.1))) * R;
+        vec2 ax = vec2(mix(.07, 1.0, pow(rnd, .9)), mix(.07, 1.0, pow(rnd, .9))) * R;   // si apre gia' frontale: un punto che cresce in cerchio, mai un profilo
         vec2 n = vP / ax; float dn = length(n), a = atan(n.y, n.x);
         float lt = uT * .55;
         vec2 ca = vec2(cos(a), sin(a));
@@ -451,7 +451,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
   function updateCreatures(dt, t) {
     const invading = tInv >= 0, ti = invading ? t - tInv : -1;
     for (const c of C) {
-      const stretch = clamp(1 + c.speed * .06, 1, 2.1), o = c.i * 24;
+      const stretch = c.tier > 0 ? clamp(1 + c.speed * .02, 1, 1.35) : clamp(1 + c.speed * .06, 1, 2.1), o = c.i * 24;
       placeC(c, t, c.pos, t);
       for (let k = 0; k < 3; k++) { placeC(c, t - HIST[k] * stretch, P3, t); const q = o + (k + 1) * 4; state[q] = P3[0]; state[q + 1] = P3[1]; state[q + 2] = P3[2]; }
       c.speed += (Math.hypot(c.pos[0] - c.prev[0], c.pos[1] - c.prev[1], c.pos[2] - c.prev[2]) / Math.max(dt, 1e-3) - c.speed) * Math.min(1, dt / .15);
@@ -472,6 +472,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
         else if (tau > 0) loose = Math.max(loose, .5 * smooth(tau, .02, .16));   // il passaggio dal portale scioglie la sagoma
         else loose = .1;
       } else loose = .08 + .06 * Math.sin(t * .7 + c.seed) + .12 * smooth(t, TIMELINE.tell - .4, TIMELINE.tell + .4);
+      if (c.tier > 0 && c.path) loose = Math.min(loose, .16 + .3 * spread);   // il corpo resta leggibile finche' non si dissolve
       if (c.dead) vis = 0;
       for (let i = 0; i < 3; i++) c.prev[i] = c.pos[i];
       c.vis = vis; c.loose = loose; c.spread = spread;
@@ -479,7 +480,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
       eye *= c.path ? .62 + .38 * gateOf(c, t) : (.72 + .28 * gateOf(c, t * .7)) * (1 + .5 * smooth(t, TIMELINE.tell - .3, TIMELINE.tell + .3));
       if (watch && tau >= 1) eye = Math.max(eye, .9 * (1 - spread));
       c.eye = clamp(eye, 0, 1.2);
-      const lit = c.path ? clamp(.12 + (c.pos[2] - (PORTAL.z + 1)) / 18, .12, .75) + (c.tier === 2 ? .12 : 0) : 0;
+      const lit = c.path ? clamp(.12 + (c.pos[2] - (PORTAL.z + 1)) / 18, .12, .75) + (c.tier === 1 ? .22 : c.tier === 2 ? .3 : 0) : (c.tier > 0 ? .2 : 0);
       state[o + 3] = c.sy; state[o + 7] = c.sx; state[o + 11] = loose; state[o + 15] = vis;
       state[o + 16] = c.eye; state[o + 17] = spread; state[o + 18] = lit; state[o + 19] = c.seed;
       state[o + 20] = 1; state[o + 21] = stretch; state[o + 22] = c.tier; state[o + 23] = 0;
@@ -564,7 +565,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
     spillMat.uniforms.uAmt.value = A.glow * (1 + .6 * surge);
     uniforms.uMassT.value = tInv >= 0 ? t - tInv : -10;
     // taglio degli occhi/corpi dietro al disco: segue l'apertura reale
-    const ex = PORTAL.r * (open < .22 ? lerp(.04, .2, open / .22) : lerp(.2, 1, smooth(open, .22, .96))) * .92, ey = PORTAL.r * lerp(.16, 1, smooth(open, 0, .55)) * .92;
+    const ex = PORTAL.r * lerp(.07, 1, Math.pow(smooth(open, 0, .96), .9)) * .92, ey = ex;
     uniforms.uAx.value.set(ex, ey);
     // ring di energia di chronos: ~30 Hz, solo se il portale e' visibile
     plasmaClock += dt; if (plasmaObj && open > .05 && plasmaClock > 1 / 30) { plasmaObj.update(plasmaClock, t, 3); plasmaClock = 0; }
