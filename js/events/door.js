@@ -8,7 +8,7 @@ import { ROOM_LINES } from '../narrative-copy.js';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
 import { Z_END, DOOR } from '../world/tunnel.js';
 
-export function createDoorEvent({ scene, player, audio, lights, instab, say, camera, hall, onHallDone }) {
+export function createDoorEvent({ scene, player, audio, lights, instab, say, camera, hall, onHallDone, portal = null }) {   // portal: evento del portale (solo versione Alice); null = folla originale
   const E = { state: 'idle', t: 0, ended: false, loaded: false }; let drone = null, pressure = null;
   const grp = new THREE.Group(); grp.position.set(0, 0, Z_END + 0.06); scene.add(grp);
   let left = null, right = null;
@@ -65,7 +65,13 @@ export function createDoorEvent({ scene, player, audio, lights, instab, say, cam
       }
       case 'void':
         // buio e silenzio: ti aspetti qualcosa
+        if (portal && E.t > TIMING.reveal) { go('portal', TIMING.reveal); say(ROOM_LINES.hall.join('\n'), 6000, 'note'); rgbPulse(1); instab.set(0.5, 8); portal.start(); break; }
         if (E.t > TIMING.reveal) { ph = 0; go('lit', TIMING.reveal); pressure ??= audio.hallPressure?.(); reveal(); say(ROOM_LINES.hall.join('\n'), 6000, 'note'); rgbPulse(1); drone ??= audio.crowdDrone(0.28, { gaps: false }); drone?.setLevel(0.28, 0.6); }
+        break;
+      case 'portal':
+        // versione Alice: il portale si apre e le creature di fumo invadono la sala; poi si prosegue come nella versione normale (respiro, «non guardare dietro.»)
+        instab.set(0.45 + 0.5 * Math.min(1, portal.energy || 0), 6);
+        if (portal.done) { go('choice'); audio.duck(0, 0.05); hall?.lightDim?.(); startBreath(); }
         break;
       case 'lit': {
         // la sala è illuminata: in fondo, file di sagome ferme che ti fissano

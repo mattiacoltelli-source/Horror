@@ -18,15 +18,18 @@ const LAYOUT = [
   [-8.6, -7, 2], [-5.4, -6.8, 6], [-2.0, -7.2, 7], [2.2, -6.9, 4], [5.6, -7.1, 1], [9.0, -6.8, 0],
 ];
 
-export function createHall({ scene, mats, lights }) {
+export function createHall({ scene, mats, lights, alice = null }) {   // alice: fabbrica dell'evento del portale (solo versione Alice)
   const H = { ready: false, glow: 0, target: 0, flick: 0, dist: 26, active: false };
   const grp = new THREE.Group(); grp.visible = false; scene.add(grp);
   const floorMist = createCrowdFog({ reduced: globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, lowQuality: !!globalThis.__lowQ });
   grp.add(floorMist.mesh); H.fog = floorMist;
   const resources = [];
+  const AL = alice ? alice({ scene, group: grp, lights, reduced: globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false }) : null; H.alice = AL;
+  if (AL) floorMist.mesh.renderOrder = 4;
   H.prepare = async (renderer,camera,extraRoots = []) => {
     await Promise.all(resources); await decorReady(grp);
     await floorMist.prepare(renderer,camera,scene);
+    if (AL) await AL.prepare(renderer, camera);
     // Prepare the room, crowd and lamp materials too, before their first reveal.
     await createScenePreparation(renderer,scene,camera)({ roots: [grp, ...extraRoots] });
   };
@@ -114,7 +117,7 @@ export function createHall({ scene, mats, lights }) {
     merged.translate(-cxm, -b.min.y, -czm); merged.scale(s, s, s); merged.computeVertexNormals();
     res(merged);
   }, undefined, () => res(null))))).then((geos) => {
-    LAYOUT.forEach(([x, z, t], i) => {
+    if (!AL) LAYOUT.forEach(([x, z, t], i) => {   // versione Alice: nessun mostro nella sala (i modelli restano per le altre stanze)
       const ge = geos[t]; if (!ge) return;
       const m = new THREE.Mesh(ge, mkLit()); m.userData.crowd = true; m.position.set(x * 0.6 + Math.sin(i * 7.3) * 0.3, 0, z + Math.cos(i * 3.1) * 0.4);
       m.rotation.y = Math.sin(i * 5.7) * 0.28; m.matrixAutoUpdate = true; crowd.add(m);
@@ -131,6 +134,7 @@ export function createHall({ scene, mats, lights }) {
   // LAMPIONI vittoriani FISSI in fondo alla sala: uno a metà, due sul fondo. Restano dove sono: la folla avanza verso di te
   // e a ogni passo ha la luce alle spalle. Corpo in ghisa scura, luce calda di lampione; la lampadina pulsa.
   const HZ = Z_END - 0.35, lampAnchors = [[1.3, 3.55, HZ - 23], [-3.4, 3.55, HZ - 36], [3.6, 3.55, HZ - 36.5]], lampBulbs = [], lampGlows = [];
+  if (AL) lampAnchors[0] = [-3.5, 3.55, HZ - 11.5];   // Alice: il lampione di mezzo sala si sposta verso l'ingresso, cosi' il portale non lo copre e la sala resta leggibile
   const gcv = document.createElement('canvas'); gcv.width = gcv.height = 128; const gg2 = gcv.getContext('2d'); const gr2 = gg2.createRadialGradient(64, 64, 2, 64, 64, 62);
   gr2.addColorStop(0, 'rgba(255,240,200,1)'); gr2.addColorStop(.18, 'rgba(255,200,120,.75)'); gr2.addColorStop(.5, 'rgba(255,150,60,.18)'); gr2.addColorStop(1, 'rgba(255,120,40,0)'); gg2.fillStyle = gr2; gg2.fillRect(0, 0, 128, 128);
   const glowTex = new THREE.CanvasTexture(gcv);
@@ -141,7 +145,8 @@ export function createHall({ scene, mats, lights }) {
     sp.scale.setScalar(2.6); sp.position.set(x, y + 0.06, z); grp.add(sp); lampGlows[i] = sp;
   }); resolve(); }, undefined, () => resolve())));
   H.setDist = (d) => { H.dist = d; crowd.position.z = Z_END - d; };
-  H.enable = () => { H.active = true; grp.visible = true; H.setDist(H.dist); floorMist.reset(); lights?.setLamps(lampAnchors.map(([x, y, z]) => [x, y - 0.1, z]), 3.4, 0xffc27a); [0, 1, 2].forEach((i) => lights?.lamp(i, 'off')); };
+  H.enable = () => { H.active = true; grp.visible = true; H.setDist(H.dist); floorMist.reset(); lights?.setLamps(lampAnchors.map(([x, y, z]) => [x, y - 0.1, z]), 3.4, 0xffc27a); [0, 1, 2].forEach((i) => lights?.lamp(i, 'off'));
+    if (AL) { floorMist.update(5, 1, 1); floorMist.mesh.visible = true; floorMist.mesh.material.uniforms.uCeiling.value = 1.25; AL.enable(); } };   // Alice: la nebbia c'e' gia' tutta all'ingresso
   H.lightOn = () => { H.target = 1; H.dark = false; H.flick = 1.1; [0, 1, 2].forEach((i) => lights?.lamp(i, 'flicker', 0.8 + i * 0.3)); setTimeout(() => { if (H.target === 1 && !H.dark) [0, 1, 2].forEach((i) => lights?.lamp(i, 'pulse')); }, 1500); };
   // fase del teletrasporto: i lampioni si spengono per ~1 secondo, buio totale; la folla si sposta dentro quel buio
   H.lightDim = () => { H.target = 0.66; H.flick = 0; H.dark = false; [0, 1, 2].forEach((i) => lights?.lamp(i, 'dim')); };   // fase finale (mostri vicini, «non guardare dietro»): lampioni a due terzi
@@ -152,6 +157,7 @@ export function createHall({ scene, mats, lights }) {
   H.update = (dt, cam) => {
     if (cam) camPos.copy(cam.position);
     { const L = lights?.lamps; lampPulseV = L && L.length ? Math.min(1, L.reduce((a, l) => a + (l.level ?? 0), 0) / L.length) : 1; }
+    if (AL?.live && (!H.active || !grp.visible)) AL.release();
     if (!H.active || !grp.visible) return;
     if (H.flick > 0) H.flick -= dt;
     const k = H.target * (H.flick > 0 ? (Math.random() > 0.5 ? 1 : 0.08) : 1);
@@ -159,6 +165,12 @@ export function createHall({ scene, mats, lights }) {
     const v = H.glow; time2 += dt;
     glowMat.opacity = Math.min(1, v) * 0.38;
     rimU.value = Math.min(1, v) * (0.5 + 0.5 * lampPulse());
+    if (AL) {   // Alice: niente folla; nebbia sempre piena, lampioni guidati dal portale
+      floorMist.update(dt, 1, 1); AL.update(dt, cam);
+      lights?.lamps?.forEach((L, i) => { const lv = L.level ?? 0; if (lampGlows[i]) { lampGlows[i].material.opacity = Math.min(1, lv) * 0.85; lampBulbs[i].material.color.setRGB(1, 0.78 + 0.1 * lv, 0.45 + 0.3 * lv).multiplyScalar(0.25 + 0.9 * lv); } });
+      scene.fog.density += (0.034 - scene.fog.density) * Math.min(1, dt * 2);
+      return;
+    }
     let mistActors = 0;
     crowd.children.forEach((m) => { if (!m.userData.crowd) return; const d = Math.hypot(m.getWorldPosition(wp).x - camPos.x, wp.z - camPos.z), near = Math.min(1, Math.max(0, (15 - d) / 8));
       floorMist.track(mistActors++,wp.x,wp.z);

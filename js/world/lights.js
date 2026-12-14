@@ -63,6 +63,7 @@ export function createLights(scene, camera) {
         let k = 1;
         if (L.mode === 'off') k = 0;
         else if (L.mode === 'steady') k = 1;
+        else if (L.mode === 'ext') k = L.ext ?? 0;   // livello deciso da un evento (portale della sala, versione Alice)
         else if (L.mode === 'flicker') {
           L.modeT -= dt;
           k = (Math.sin(L.t * 60) > 0.2 ? 1 : 0.05) * (Math.random() > 0.15 ? 1 : 0);

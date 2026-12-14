@@ -156,6 +156,11 @@ const drainPresence = new URLSearchParams(location.search).get('fumo') === 'orig
 const drainFlowReady = import('./events/drain-presence-laya.js')
   .then(({refineLayaDrain})=>refineLayaDrain(drainPresence))
   .catch(error=>console.warn('Smoke flow unavailable; keeping the original effect',error));
+// Sala della folla: SOLO la versione Alice (?per=alice) usa il portale con le creature di fumo; ?sala=orig o "riduci movimento" restano sull'evento originale.
+// Per gli altri profili il modulo non viene nemmeno scaricato.
+const hallPortalOn = PKEY === 'alice' && q.get('sala') !== 'orig' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+let hallPortalModule = null;
+const hallPortalReady = hallPortalOn ? import('./events/hall-portal.js').then(m => { hallPortalModule = m; }).catch(error => console.warn('Hall portal unavailable; keeping the original hall', error)) : Promise.resolve();
 // porta laterale del tunnel + passaggio che si piega (?porta=0 la spegne; i varchi restano chiusi dai tamponi)
 const sideFold = createSideFold({ scene, tunnel: tunnelG, mats, player, camera, audio, lights, instab, gaze, getSpace: () => space, say: (...a) => say(...a) });
 if (new URLSearchParams(location.search).get('porta') === '0') { sideFold.enabled = false; sideFold.group.visible = false; player.constrainMove = null; tunnelG.userData.plugs[0].visible = true; }
@@ -259,7 +264,7 @@ function ensureCombat(){
 }
 function detail(id,value){decorateRoom(id,value.group,{mats,rats,room:value});return value;}
 assets.register('combat',ensureCombat);
-assets.register('hall',()=>{hall = createHall({ scene, mats, lights }); return detail('hall',hall);});
+assets.register('hall',()=>{hall = createHall({ scene, mats, lights, alice: hallPortalModule ? (o) => hallPortalModule.createHallPortal({ ...o, audio, lowQuality: QUAL === 'low' }) : null }); return detail('hall',hall);});
 assets.register('space',()=>{space = createSpaceFall({ renderer, camera, player, audio, say }); space.assetRoots=[space.scene];space.invalidate=()=>{space.prepared=space.compiled=false;};return space;});
 assets.register('cellar',()=>{
   space=assets.get('space');cellar = createCellar({ scene, mats, player, camera, renderer, audio, lights, instab, say, hall, flags, story, flash, warm, space, gaze, actBtn: $('act'), onSave: () => saveCkpt('cellar') });
@@ -294,13 +299,14 @@ async function enter() {
   const desiredStart = startOverride === undefined ? q.get('start') : startOverride;
   const requestedStart = desiredStart;
   $('ckpt').disabled = true;
+  await hallPortalReady;
   hall=assets.get('hall');
   story ??= createStory({scene,camera,controls,player,audio,hall,getCellar:()=>assets.get('cellar'),getTower:()=>assets.get('tower'),getWh:()=>assets.get('warehouse'),getMorgue:()=>assets.get('morgue'),getWard:()=>assets.get('ward'),say,lights,instab,prepare:prepareScene,assets,prepareEnding,onRoom:roomChanged});
   ambient ??= createAmbient({player,audio,story,combat:{get active(){return combat?.active;}}});
   const endingStart=()=>{combat?.hideAll();tower?.leave();say.reset();audio.stopMotif?.();stopWhispers();$('act').classList.add('hidden');$('stick').style.opacity='';};
   dawn ??= createChapelEpilogue({getChapel:()=>chapel,story,camera,player,audio,lights,instab,finish,onStart:endingStart});
   const tunnelRoots=scene.children.filter(o=>!o.isLight&&o!==camera&&o!==hall.group);
-  doorEvent ??= createDoorEvent({scene,player,audio,lights,instab,say,camera,hall,onHallDone:turned=>{flags.turned=turned;story.goto('cellar',true);}});
+  doorEvent ??= createDoorEvent({scene,player,audio,lights,instab,say,camera,hall,portal:hall.alice||null,onHallDone:turned=>{flags.turned=turned;story.goto('cellar',true);}});
   tunnelRoots.push(...scene.children.filter(o=>!o.isLight&&o!==camera&&o!==hall.group&&!tunnelRoots.includes(o)));
   assets.register('tunnel',()=>({group:tunnelG,assetRoots:tunnelRoots}));assets.get('tunnel');decorateRoom('tunnel',scene,{mats,rats});
   // Tunnel artwork is added to the legacy scene root; include those exact roots

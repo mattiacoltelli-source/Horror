@@ -19,7 +19,7 @@ const FORM_TIME = 3.1, FADE_TIME = 3.2, FADE_START = 11, CLEAR_DISTANCE = 5.5, A
 // Quanto puo' avanzare e quanto deve restare lontana dal giocatore: la dissoluzione finale parte a 12 m, mai prima.
 const TRAVEL_MAX = 9.5, MIN_GAP = 12.6, FIRST_MOVE_DISTANCE = 29, LUNGE_MIN_DISTANCE = 9, RESIDUE_LIFE = 3.8;
 const HN = 20, HSTEP = .12;                      // storia dell'avanzamento: 20 campioni ogni 0,12 s (2,3 s)
-const REGIONS = [
+export const REGIONS = [
   [368, 104, 31, 35, -.31, 18], [349, 147, 62, 37, .43, 27],
   [373, 187, 55, 49, -.52, 26], [311, 186, 49, 14, -.61, 12],
   [413, 151, 52, 14, .52, 10], [393, 221, 45, 17, -.76, 12],
@@ -40,7 +40,7 @@ const WAVES = (() => {
   return out;
 })();
 const f5 = (v) => v.toFixed(5);
-const TURB_GLSL = `vec3 turb(vec3 p, float t) {
+export const TURB_GLSL = `vec3 turb(vec3 p, float t) {
   vec3 d = vec3(0.0);
   ${WAVES.map(w => `d += vec3(${f5(w.c.x)}, ${f5(w.c.y)}, ${f5(w.c.z)}) * (${f5(w.a)} * sin(dot(vec3(${f5(w.k.x)}, ${f5(w.k.y)}, ${f5(w.k.z)}), p) - ${f5(w.w)} * t + ${f5(w.f)}));`).join('\n  ')}
   return d;
@@ -53,7 +53,7 @@ export function turbulence(x, y, z, t, out) {   // stesso campo, per gli occhi
 
 // ---- texture di rumore (una volta, al caricamento): tre campi periodici indipendenti nei canali RGB ----
 let noiseTexture = null;
-function getNoiseTexture() {
+export function getNoiseTexture() {
   if (noiseTexture) return noiseTexture;
   const N = 128, data = new Uint8Array(N * N * 4);
   let sd = 5531; const r = () => ((sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296);
