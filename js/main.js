@@ -158,7 +158,7 @@ const drainFlowReady = import('./events/drain-presence-laya.js')
   .catch(error=>console.warn('Smoke flow unavailable; keeping the original effect',error));
 // Sala della folla: SOLO la versione Alice (?per=alice) usa il portale con le creature di fumo; ?sala=orig o "riduci movimento" restano sull'evento originale.
 // Per gli altri profili il modulo non viene nemmeno scaricato.
-const hallPortalOn = (PKEY === 'alice' || PKEY === 'elisa') && q.get('sala') !== 'orig' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const hallPortalOn = PKEY === 'alice' && q.get('sala') !== 'orig' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 let hallPortalModule = null;
 const hallPortalReady = hallPortalOn ? import('./events/hall-portal.js').then(m => { hallPortalModule = m; }).catch(error => console.warn('Hall portal unavailable; keeping the original hall', error)) : Promise.resolve();
 // porta laterale del tunnel + passaggio che si piega (?porta=0 la spegne; i varchi restano chiusi dai tamponi)

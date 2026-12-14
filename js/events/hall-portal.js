@@ -16,7 +16,7 @@ import { createPortalPlasma } from '../world/portal-plasma.js';
 import { Z_END } from '../world/tunnel.js';
 import { REGIONS, getNoiseTexture, TURB_GLSL, turbulence } from './drain-presence-flow.js';
 
-export const PORTAL = { x: 0, y: 2.65, z: -65.5, r: 2.55 };
+export const PORTAL = { x: 0, y: 2.65, z: -77, r: 2.55 };
 const REACH = 4.4;                                                   // mezzo lato del quad del portale (alone compreso)
 const HALL = { x: 5.5, y0: .1, y1: 5.55, zNear: Z_END - .75, zFar: -89.4 };
 const HIST = [.14, .28, .46];
@@ -49,8 +49,8 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
 
   // ======================= creature: dati =======================
   const tpl = bodyTemplate(), C = [];
-  const kindsMid = ['floor', 'floor', 'floor', 'ceiling', 'ceiling', 'ceiling', 'lateral', 'lateral', 'overhead', 'overhead', 'close', 'close', 'feint', 'orbit'];
-  const kindsHero = ['watcher', 'orbit', 'close', 'overhead'];
+  const kindsMid = ['dart', 'dart', 'approach', 'dart', 'dart', 'approach', 'dart', 'dart', 'approach', 'dart', 'dart', 'approach', 'dart', 'approach'];
+  const kindsHero = ['watcher', 'approach', 'approach', 'dart'];
   const disc = (depth, k = .86) => {   // punto dentro il disco, visto dall'ingresso: il cono si allarga con la profondita'
     const a = rnd() * TAU, r = Math.sqrt(rnd()) * PORTAL.r * k * (1 + depth / 27);
     return [PORTAL.x + Math.cos(a) * r, PORTAL.y + Math.sin(a) * r * .72, PORTAL.z - depth];
@@ -236,7 +236,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
         gl_FragColor = vec4(col, a);
       }`,
   });
-  const eyes = new THREE.Mesh(eyeGeo, eyeMat); eyes.name = 'occhi-rossi-portale'; eyes.frustumCulled = false; eyes.renderOrder = 5; group.add(eyes);
+  const eyes = new THREE.Mesh(eyeGeo, eyeMat); eyes.name = 'occhi-rossi-portale'; eyes.frustumCulled = false; eyes.renderOrder = 6.5; group.add(eyes);
 
   // ======================= portale =======================
   let plasmaTex = null, plasmaObj = null;
@@ -256,8 +256,9 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
         vec2 n = vP / ax; float dn = length(n), a = atan(n.y, n.x);
         float lt = uT * .55;
         vec2 ca = vec2(cos(a), sin(a));
-        float jag = fbm(ca * 1.5 + vec2(lt, lt * .6)) * .62 + fbm(ca * 3.4 + vec2(4.0 - lt * 1.7, lt)) * .3 + (nz(ca * 5.0 + 2.0) - .5) * .25;
-        float amp = mix(.62, .3, rnd) + .12 * uEnergy;
+        vec2 cj = mix(vec2(abs(ca.x), ca.y), ca, smoothstep(.4, .92, rnd));   // fessura: bordo speculare, simmetrico e dritto; poi sempre piu' organico
+        float jag = fbm(cj * 1.5 + vec2(lt, lt * .6)) * .62 + fbm(cj * 3.4 + vec2(4.0 - lt * 1.7, lt)) * .3 + (nz(cj * 5.0 + 2.0) - .5) * .25;
+        float amp = (mix(.62, .3, rnd) + .12 * uEnergy) * mix(.3, 1.0, smoothstep(.0, .6, rnd));
         float edgeN = 1.0 + (jag - .55) * amp * 1.5;
         float inside = 1.0 - smoothstep(edgeN - .05, edgeN + .012, dn);
         float rel = dn / max(edgeN, .05);
@@ -377,21 +378,25 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
   }
   function makePath(c) {
     const H = c.home, s = c.side, r = rnd, ZP = PORTAL.z;
-    const E = [H[0] * .5, lerp(H[1], PORTAL.y, .3), ZP + .2, 0];
-    const pts = [[H[0], H[1], H[2], 0], E, [E[0] * 1.2 + s * .3, E[1], ZP + 2.4 + r(), 0]];
+    const E = [uniforms.uPortal.value.x + (H[0] - uniforms.uPortal.value.x) * .5, lerp(H[1], PORTAL.y, .3), ZP + .2, 0];
+    const pts = [[H[0], H[1], H[2], 0], E, [E[0] + (E[0] - uniforms.uPortal.value.x) * .2 + s * .3, E[1], ZP + 2.4 + r(), 0]];
     let T = 6.5, hold = -1;
     const add = (x, y, z, rel = 0) => pts.push([x, y, z, rel]);
+    // le creature restano lontane dal giocatore: scattano, sembrano venire avanti e si dissolvono prima di arrivargli vicino
+    const PX = uniforms.uPortal.value.x, ZN = cam.z - 7;                 // ZN: limite piu' vicino che raggiungono
     switch (c.kind) {
-      case 'burst': { const sx = s * (1.5 + r() * 3), a = 2 + r() * 3; add(sx, 1 + r() * 3.4, ZP + 4 + r() * 3.5); add(sx * 1.4 + s * r(), a + 1.2, ZP + 8 + r() * 3); add(-s * (1 + r() * 2.5), a + 1.8, ZP + 11 + r() * 2.2); T = 3.4 + r() * 1.6; break; }
-      case 'floor': add(s * (1.6 + r()), .8, ZP + 8 + r() * 3); add(s * .9, .7, -6.5, 1); add(s * (1.3 + .3 * r()), .75, -1.9, 1); add(s * 3.4, 1.5, -2.0, 1); add(s * 4.7, 2.9, -1.2, 1); T = 6.2 + r() * 1.2; break;
-      case 'ceiling': add(s * 1.8, 4.3, ZP + 6); add(-s * 2.6, 5.0, ZP + 12); add(s * 2.2, 5.0, -5, 1); add(s * .4, 5.2, -1.9, 1); add(-s * 3, 4.2, -1.6, 1); T = 7 + r() * 1.4; break;
-      case 'lateral': add(s * 4.4, 2.2 + r(), ZP + 5); add(s * 4.8, 2.6, ZP + 12); add(s * 4.7, 2.0, -9, 1); add(-s * 2.5, 2.1, -5.5, 1); add(-s * 4.8, 2.5, -4.5, 1); add(-s * 4.9, 3.5, -2, 1); T = 6 + r() * 1.1; break;
-      case 'overhead': add(s * .8, 3.2, ZP + 7); add(s * .5, 3.9, -9, 1); add(0, 3.5, -3.4, 1); add(s * .3, 3.4, -1.6, 1); add(-s * .6, 4.6, -1.4, 1); add(-s * 1.8, 5.3, -1.9, 1); T = 6 + r() * 1.1; break;
-      case 'close': add(s * .6, 1.6, ZP + 9); add(s * .5, 1.7, -7, 1); add(s * (1 + .25 * r()), 1.55 + r() * .5, -2.2, 1); add(s * 1.4, 1.7, -1.3, 1); add(s * 2.3, 2.1, -1.0, 1); T = 5.6 + r(); break;
-      case 'feint': add(s * .3, 1.7, ZP + 8); add(0, 1.6, -9, 1); add(s * .2, 1.65, -4.6, 1); add(s * .35, 1.62, -4.3, 1); add(-s * 3.6, 2.4, -3.8, 1); add(-s * 4.7, 3.8, -6, 1); add(-s * 2, 5.2, -12, 1); T = 8 + r() * .6; hold = 3; break;
-      case 'orbit': { const R = 3.1 + r() * .9, y = c.tier === 2 ? 1.7 : 2.4 + r() * .6, d = s; for (let a = -80; a <= 80; a += 40) { const ph = a * Math.PI / 180; add(d * R * Math.sin(ph), y + .3 * Math.sin(ph * 2), -R * Math.cos(ph), 1); } add(d * (R + 1.4), y + 1.2, -1.8, 1); T = 7.6 + r() * 1.0; break; }
-      case 'watcher': add(.4 * s, 1.6, ZP + 9); add(.2 * s, 1.55, -7, 1); add(0, 1.5, -2.9, 1); add(0, 1.5, -2.45, 1); T = 5.9; hold = 3; break;
-      default: add(0, 2, -3, 1);
+      case 'burst': { const sx = s * (1.5 + r() * 3.5); add(PX + sx, 1 + r() * 3.4, ZP + 4 + r() * 3.5); add(PX + sx * 1.5 + s * r(), 2 + r() * 2.6, ZP + 8 + r() * 4); add(PX - s * (1 + r() * 2.5), 2.5 + r() * 2.4, ZP + 11 + r() * 4); T = 2.6 + r() * 1.4; break; }
+      case 'dart': {   // scatti rapidi e irregolari: basso, alto o di lato, senza tornare indietro
+        const lane = r(), y0 = lane < .33 ? .9 + r() * .5 : lane < .66 ? 3.6 + r() * 1.4 : 1.8 + r() * 1.8, wide = 2.2 + r() * 3.2;
+        let z = ZP + 3 + r() * 3, x = PX + s * (.6 + r() * 1.6);
+        for (let k = 0; k < 4; k++) { z += 3.2 + r() * 4.2; x = PX + s * wide * (k % 2 ? -.6 : 1) * (.5 + r() * .6); add(x, clamp(y0 + (r() - .5) * 1.6, .8, 5.2), Math.min(z, ZN + 3)); }
+        T = 3.6 + r() * 1.8; break; }
+      case 'approach': {   // sembra puntare dritto verso chi guarda, ma svanisce prima
+        const stop = ZN - r() * 3.5, x0 = cam.x + s * (.5 + r() * 1.5);
+        add(PX + (x0 - PX) * .3 + s * 1.2, 1.5 + r() * 1.5, lerp(ZP, stop, .35)); add(x0 + s * .8 * (r() - .5), 1.5 + r() * .8, lerp(ZP, stop, .72)); add(x0, 1.6 + r() * .5, stop);
+        T = 3.4 + r() * 1.2; break; }
+      case 'watcher': add(cam.x + s * .3, 1.55, lerp(ZP, ZN - 2, .5)); add(cam.x, 1.55, ZN - 2.5); add(cam.x, 1.55, ZN - 2); T = 5.2; hold = 3; break;
+      default: add(PX, 2, ZP + 8);
     }
     // tempi: lunghezza dei tratti, resa irregolare (alternanza di lenti e veloci), pausa dove serve
     const n = pts.length, w = [0]; let tot = 0;
@@ -429,7 +434,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
   let sndRumble = null, portalLamp = null; const movers = [];
   function ensureAudio() {
     if (sndRumble || !audio?.portalHall) return; sndRumble = audio.portalHall([PORTAL.x + offX, PORTAL.y, PORTAL.z]);
-    if (audio.smokeBreath) for (const c of [watcher, C.find((q) => q.kind === 'ceiling'), C.find((q) => q.kind === 'floor')]) { const b = c && audio.smokeBreath([c.pos[0], 1.5, c.pos[2]]); if (b) { b.drive(0, 0, .1); movers.push({ c, b }); } }
+    if (audio.smokeBreath) for (const c of [watcher, C.find((q) => q.kind === 'approach'), C.find((q) => q.kind === 'dart')]) { const b = c && audio.smokeBreath([c.pos[0], 1.5, c.pos[2]]); if (b) { b.drive(0, 0, .1); movers.push({ c, b }); } }
   }
 
   // posizione di una creatura al tempo tt: a casa (con respiro) oppure lungo il suo percorso. Nessuna allocazione.
@@ -458,7 +463,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
       const tau = c.path ? (t - c.delay) / c.T : -1, watch = c.kind === 'watcher';
       let vis = smooth(t, c.appear, c.appear + 1.7) * (1 - .52 * clamp(c.depth / 6.5, 0, 1) * (c.path && tau > .02 ? 0 : 1)), spread = 0, loose;
       if (c.path) {
-        const over = watch ? Math.max(0, t - c.delay - c.T - 3.4) / 2.4 : smooth(tau, c.tier === 0 ? .5 : .82, 1.03);
+        const over = watch ? Math.max(0, t - c.delay - c.T - 3.4) / 2.4 : smooth(tau, c.tier === 0 ? .5 : c.kind === 'approach' ? .62 : .82, 1.03);
         spread = clamp(over, 0, 1);
         if (spread >= 1 || (!watch && tau > 1.05)) c.dead = true;
         if (watch && spread > .05) c.pos[1] += spread * spread * 1.8;
@@ -471,7 +476,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
       for (let i = 0; i < 3; i++) c.prev[i] = c.pos[i];
       c.vis = vis; c.loose = loose; c.spread = spread;
       let eye = smooth(t, c.eyeAt, c.eyeAt + 1.1) * (1 - spread);
-      eye *= c.path ? .4 + .6 * gateOf(c, t) : (.72 + .28 * gateOf(c, t * .7)) * (1 + .5 * smooth(t, TIMELINE.tell - .3, TIMELINE.tell + .3));
+      eye *= c.path ? .62 + .38 * gateOf(c, t) : (.72 + .28 * gateOf(c, t * .7)) * (1 + .5 * smooth(t, TIMELINE.tell - .3, TIMELINE.tell + .3));
       if (watch && tau >= 1) eye = Math.max(eye, .9 * (1 - spread));
       c.eye = clamp(eye, 0, 1.2);
       const lit = c.path ? clamp(.12 + (c.pos[2] - (PORTAL.z + 1)) / 18, .12, .75) + (c.tier === 2 ? .12 : 0) : 0;
@@ -503,7 +508,6 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
     for (const c of C) {
       c.path = makePath(c); c.T = c.path.T;
       c.delay = c.kind === 'watcher' ? t + .9 : c.tier === 0 ? t + rnd() * 1.4 : t + .1 + rnd() * 1.7;
-      if (c.kind === 'close') c.delay = t + .2 + rnd() * .6;
     }
     sndRumble?.invade?.();
   }
