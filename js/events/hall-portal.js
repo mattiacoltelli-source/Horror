@@ -119,7 +119,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
           vec4 S0 = st(0, row), S1 = st(1, row), S2 = st(2, row), S3 = st(3, row), E = st(4, row), F = st(5, row);
           float lag = aB.x, h = clamp((aTarget.y + 1.05) / 2.1, 0.0, 1.0);
           vec3 c = lag < .3334 ? mix(S0.xyz, S1.xyz, lag * 3.0) : lag < .6667 ? mix(S1.xyz, S2.xyz, (lag - .3334) * 3.0) : mix(S2.xyz, S3.xyz, (lag - .6667) * 3.0);
-          float loose = S2.w, vis = S3.w; spread = E.y; lit = E.z;
+          float loose = S2.w, vis = S3.w; spread = E.y; lit = E.z; float mk = F.z > .5 ? 1.0 - smoothstep(.12, .34, loose) : 0.0;   // mk: figura addensata
           vel = (S0.xyz - S1.xyz) / (.14 * F.y);
           float sp = length(vel); flowK = clamp(sp * .22, 0.0, 1.0);
           p = c + vec3(aTarget.x * S1.w, aTarget.y * S0.w, aTarget.z * S1.w);
@@ -129,11 +129,11 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
           float orb = uTime * (.55 + .35 * fract(phase * 2.3)) + phase * 6.1;
           p += vec3(sin(orb) * .07, cos(orb * .83 + phase) * .06, cos(orb * 1.17) * .07);
           scale = aA.x * (.62 + .38 * S0.w) * (1.0 + loose * .5 + spread * 1.0);
-          alpha = aA.y * (1.25 + .55 * (F.z > .5 ? 1.0 : 0.0)) * vis * (1.0 - .42 * loose) * pow(1.0 - spread, 1.4);
+          alpha = aA.y * (1.25 + .6 * mk) * vis * (1.0 - .42 * loose) * pow(1.0 - spread, 1.4);
           erode = .12 + spread * .8 + loose * .36;
           behind = smoothstep(uPortal.z + .12, uPortal.z - .4, p.z) * F.x;
           scale *= 1.0 - .4 * exp(-pow((p.z - uPortal.z) / .45, 2.0)) * (1.0 - behind);   // la membrana comprime chi la attraversa
-          float mk = F.z > .5 ? 1.0 : 0.0; aspect = 1.0 + clamp(sp * .2, 0.0, 2.4) * (.4 + .6 * (1.0 - h)) * (1.0 - .72 * mk);   // i mostri tengono la sagoma: poca scia
+          aspect = 1.0 + clamp(sp * .2, 0.0, 2.4) * (.4 + .6 * (1.0 - h)) * (1.0 - .72 * mk);   // i mostri tengono la sagoma: poca scia
         } else if (kind < 1.5) {
           int row = ${NC} + int(aB.w + .5); vec4 R0 = st(0, row), R1 = st(1, row);
           float age = uTime - R0.w, u = clamp(age / ${RES_LIFE.toFixed(2)}, 0.0, 1.0);
@@ -389,12 +389,12 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
       case 'dart': {   // scatti rapidi e irregolari: basso, alto o di lato, senza tornare indietro
         const lane = r(), y0 = lane < .33 ? .9 + r() * .5 : lane < .66 ? 3.6 + r() * 1.4 : 1.8 + r() * 1.8, wide = 2.2 + r() * 3.2;
         let z = ZP + 3 + r() * 3, x = PX + s * (.6 + r() * 1.6);
-        for (let k = 0; k < 4; k++) { z += 3.2 + r() * 4.2; x = PX + s * wide * (k % 2 ? -.6 : 1) * (.5 + r() * .6); add(x, clamp(y0 + (r() - .5) * 1.6, .8, 5.2), Math.min(z, ZN + 3)); }
-        T = 3.6 + r() * 1.8; break; }
+        for (let k = 0; k < 4; k++) { z += 3.2 + r() * 4.2; x = PX + s * wide * (k % 2 ? -.6 : 1) * (.5 + r() * .6); add(x, clamp(y0 + (r() - .5) * 1.6, .8, 5.2), Math.min(z, ZN)); }
+        T = 3.0 + r() * 1.4; break; }
       case 'approach': {   // sembra puntare dritto verso chi guarda, ma svanisce prima
         const stop = ZN - r() * 3.5, x0 = cam.x + s * (.5 + r() * 1.5);
         add(PX + (x0 - PX) * .3 + s * 1.2, 1.5 + r() * 1.5, lerp(ZP, stop, .35)); add(x0 + s * .8 * (r() - .5), 1.5 + r() * .8, lerp(ZP, stop, .72)); add(x0, 1.6 + r() * .5, stop);
-        T = 3.4 + r() * 1.2; break; }
+        T = 3.0 + r() * 1.0; break; }
       case 'watcher': add(cam.x + s * .3, 1.55, lerp(ZP, ZN - 2, .5)); add(cam.x, 1.55, ZN - 2.5); add(cam.x, 1.55, ZN - 2); T = 5.2; hold = 3; break;
       default: add(PX, 2, ZP + 8);
     }
@@ -451,7 +451,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
   function updateCreatures(dt, t) {
     const invading = tInv >= 0, ti = invading ? t - tInv : -1;
     for (const c of C) {
-      const stretch = c.tier > 0 ? clamp(1 + c.speed * .02, 1, 1.35) : clamp(1 + c.speed * .06, 1, 2.1), o = c.i * 24;
+      const stretch = c.tier > 0 ? clamp(1 + c.speed * .05, 1, 1.9) : clamp(1 + c.speed * .06, 1, 2.1), o = c.i * 24;
       placeC(c, t, c.pos, t);
       for (let k = 0; k < 3; k++) { placeC(c, t - HIST[k] * stretch, P3, t); const q = o + (k + 1) * 4; state[q] = P3[0]; state[q + 1] = P3[1]; state[q + 2] = P3[2]; }
       c.speed += (Math.hypot(c.pos[0] - c.prev[0], c.pos[1] - c.prev[1], c.pos[2] - c.prev[2]) / Math.max(dt, 1e-3) - c.speed) * Math.min(1, dt / .15);
@@ -462,25 +462,27 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
       // visibilita', dissoluzione, occhi
       const tau = c.path ? (t - c.delay) / c.T : -1, watch = c.kind === 'watcher';
       let vis = smooth(t, c.appear, c.appear + 1.7) * (1 - .52 * clamp(c.depth / 6.5, 0, 1) * (c.path && tau > .02 ? 0 : 1)), spread = 0, loose;
+      let mat = 0;
       if (c.path) {
-        const over = watch ? Math.max(0, t - c.delay - c.T - 3.4) / 2.4 : smooth(tau, c.tier === 0 ? .5 : c.kind === 'approach' ? .62 : .82, 1.03);
-        spread = clamp(over, 0, 1);
-        if (spread >= 1 || (!watch && tau > 1.05)) c.dead = true;
-        if (watch && spread > .05) c.pos[1] += spread * spread * 1.8;
-        loose = clamp(.2 + .5 * smooth(c.speed, 1.5, 7) + .2 * (.5 + .5 * Math.sin(t * .9 + c.seed * 3) * Math.sin(t * .37 + c.seed)), 0, 1);
-        if (watch && tau >= 1) loose = .06 + .1 * smooth(over, 0, .5);
-        else if (tau > 0) loose = Math.max(loose, .5 * smooth(tau, .02, .16));   // il passaggio dal portale scioglie la sagoma
+        const after = t - c.delay - c.T;                                       // secondi trascorsi dall'arrivo
+        mat = c.tier > 0 ? smooth(tau, .7, 1.0) : 0;                          // fumo in volo -> a fine corsa si addensa nella figura
+        spread = clamp(c.tier > 0 ? smooth(after, c.hold, c.hold + 1.0) : smooth(tau, .5, 1.03), 0, 1);
+        if (spread >= 1 || (c.tier === 0 && tau > 1.05)) c.dead = true;
+        if (watch && spread > .05) c.pos[1] += spread * spread * 1.4;
+        const fly = .2 + .1 * smooth(c.speed, 1.5, 7) + .05 * Math.sin(t * .9 + c.seed * 3);
+        if (c.tier > 0) loose = lerp(tau > 0 ? Math.max(fly, .3 * smooth(tau, .02, .16)) : .1, .05, mat);
+        else if (tau > 0) loose = Math.max(clamp(.2 + .5 * smooth(c.speed, 1.5, 7) + .2 * (.5 + .5 * Math.sin(t * .9 + c.seed * 3) * Math.sin(t * .37 + c.seed)), 0, 1), .5 * smooth(tau, .02, .16));
         else loose = .1;
       } else loose = .08 + .06 * Math.sin(t * .7 + c.seed) + .12 * smooth(t, TIMELINE.tell - .4, TIMELINE.tell + .4);
-      if (c.tier > 0 && c.path) loose = Math.min(loose, .16 + .3 * spread);   // il corpo resta leggibile finche' non si dissolve
+      c.mat = mat;
       if (c.dead) vis = 0;
       for (let i = 0; i < 3; i++) c.prev[i] = c.pos[i];
       c.vis = vis; c.loose = loose; c.spread = spread;
       let eye = smooth(t, c.eyeAt, c.eyeAt + 1.1) * (1 - spread);
       eye *= c.path ? .62 + .38 * gateOf(c, t) : (.72 + .28 * gateOf(c, t * .7)) * (1 + .5 * smooth(t, TIMELINE.tell - .3, TIMELINE.tell + .3));
-      if (watch && tau >= 1) eye = Math.max(eye, .9 * (1 - spread));
+      if (c.tier > 0 && c.path) eye = Math.max(eye, .95 * mat * (1 - spread));
       c.eye = clamp(eye, 0, 1.2);
-      const lit = c.path ? clamp(.12 + (c.pos[2] - (PORTAL.z + 1)) / 18, .12, .75) + (c.tier === 1 ? .22 : c.tier === 2 ? .3 : 0) : (c.tier > 0 ? .2 : 0);
+      const lit = c.path ? clamp(.12 + (c.pos[2] - (PORTAL.z + 1)) / 18, .12, .75) + (c.tier === 1 ? .22 : c.tier === 2 ? .3 : 0) + .3 * mat : (c.tier > 0 ? .2 : 0);
       state[o + 3] = c.sy; state[o + 7] = c.sx; state[o + 11] = loose; state[o + 15] = vis;
       state[o + 16] = c.eye; state[o + 17] = spread; state[o + 18] = lit; state[o + 19] = c.seed;
       state[o + 20] = 1; state[o + 21] = stretch; state[o + 22] = c.tier; state[o + 23] = 0;
@@ -508,6 +510,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
     tInv = t; A.invading = true; A.tInvade = t;
     for (const c of C) {
       c.path = makePath(c); c.T = c.path.T;
+      c.hold = c.tier === 0 ? 0 : c.kind === 'watcher' ? 3.0 : 1.4 + rnd() * .9;
       c.delay = c.kind === 'watcher' ? t + .9 : c.tier === 0 ? t + rnd() * 1.4 : t + .1 + rnd() * 1.7;
     }
     sndRumble?.invade?.();
