@@ -149,7 +149,7 @@ export function createHybridEscapeArt({parent,mats,bridge,z0,wallPanels=[],ceili
    cg.setDrawRange(0,Math.floor(Math.min(1,age/6)*cracks.length/9)*3);
   },
   // La fuga e' finita: il crollo resta com'e'. Solo la polvere del crollo si dirada, il resto non si muove piu'.
-  settle(){dust.visible=false;},
+  settle(){dust.visible=false;flyingSlab.visible=false;deepSlab.visible=false;},
   beginRestore(){restoreMeshes.forEach((m,i)=>restoreY[i]=m.position.y);for(let i=0;i<rocks.count;i++){rocks.getMatrixAt(i,pose.matrix);restoreRockY[i]=pose.matrix.elements[13];}},
   restore(factor){wallsPose(factor);restoreMeshes.forEach((m,i)=>m.position.y=THREE.MathUtils.lerp(-2.2,restoreY[i],factor));for(let i=0;i<rocks.count;i++){rocks.getMatrixAt(i,pose.matrix);pose.matrix.elements[13]=restoreRockY[i]-(1-factor)*6;rocks.setMatrixAt(i,pose.matrix);}rocks.instanceMatrix.needsUpdate=true;cg.setDrawRange(0,Math.floor(factor*cracks.length/9)*3);},
   restoreSkirts(){for(let i=0;i<skirts.length;i++){const d=bridge.breakDepth.getComponent(i);skirts[i].mesh.position.y=-d;skirts[i].depth.value=d;}},
