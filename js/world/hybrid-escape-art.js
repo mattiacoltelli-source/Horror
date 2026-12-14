@@ -148,6 +148,8 @@ export function createHybridEscapeArt({parent,mats,bridge,z0,wallPanels=[],ceili
    for(let i=0;i<dustCount;i++){const t=Math.max(0,burstAge-noise(i)*.15);dustPosition[i*3]=originX+(noise(i+31)-.5)*(1+t*.9);dustPosition[i*3+1]=ceilingDust?originY-.1-noise(i+47)*.25-t*.9-t*t*.22:originY+noise(i+47)*.7+t*.18;dustPosition[i*3+2]=originZ+(noise(i+79)-.5)*(1+t*.8);}dustGeometry.attributes.position.needsUpdate=true;
    cg.setDrawRange(0,Math.floor(Math.min(1,age/6)*cracks.length/9)*3);
   },
+  // La fuga e' finita: il crollo resta com'e'. Solo la polvere del crollo si dirada, il resto non si muove piu'.
+  settle(){dust.visible=false;},
   beginRestore(){restoreMeshes.forEach((m,i)=>restoreY[i]=m.position.y);for(let i=0;i<rocks.count;i++){rocks.getMatrixAt(i,pose.matrix);restoreRockY[i]=pose.matrix.elements[13];}},
   restore(factor){wallsPose(factor);restoreMeshes.forEach((m,i)=>m.position.y=THREE.MathUtils.lerp(-2.2,restoreY[i],factor));for(let i=0;i<rocks.count;i++){rocks.getMatrixAt(i,pose.matrix);pose.matrix.elements[13]=restoreRockY[i]-(1-factor)*6;rocks.setMatrixAt(i,pose.matrix);}rocks.instanceMatrix.needsUpdate=true;cg.setDrawRange(0,Math.floor(factor*cracks.length/9)*3);},
   restoreSkirts(){for(let i=0;i<skirts.length;i++){const d=bridge.breakDepth.getComponent(i);skirts[i].mesh.position.y=-d;skirts[i].depth.value=d;}},

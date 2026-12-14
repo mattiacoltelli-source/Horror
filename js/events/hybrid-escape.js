@@ -37,7 +37,7 @@ export function createHybridEscape({group,mats,bridge,player,controls,camera,aud
   onAction(){message.textContent='';vibration();},
   onFail(){fallStart.copy(player.pos);fallSide=player.pos.x<-.2?-1:1;deathDetails=structure?group.children.filter(o=>!deathKeep.has(o)&&!o.isLight).map(object=>({object,visible:object.visible})):[];director.beginFall();bed?.impact(.85);bed?.level(.32,true);fallSound=audio.space?.(7,.18);message.textContent='';controls.reset?.();camera.far=220;camera.updateProjectionMatrix();},
   onDeath(){E.dead=true;hud.classList.add('hidden');release();player.frozen=true;onDeath();},
-  onFinish(){E.completed=true;hud.classList.add('hidden');release();restoreWorld();art.beginRestore();bridge.finishManual();},
+  onFinish(){E.completed=true;hud.classList.add('hidden');release();restoreWorld();art.settle();bridge.finishManual();},
  });
  Object.defineProperties(E,{active:{get:()=>model.state==='running'||model.state==='falling'},state:{get:()=>model},group:{get:()=>art.group}});
  function submit(action,source){return allowed()&&model.submit(action,source);}
@@ -73,7 +73,6 @@ export function createHybridEscape({group,mats,bridge,player,controls,camera,aud
  E.reset=()=>{E.cancel();E.completed=E.dead=false;};
  E.update=enabled=>{
   if(!enabled&&E.active){E.cancel();bridge.leave();}
-  if(E.completed&&art.group.visible){art.restoreSkirts();art.restore?.(clamp(bridge.left/8,0,1));if(bridge.done)art.hide();}
  };
  E.updatePlayer=dt=>{
   if(!E.active||!controls.enabled||dt<=0)return;

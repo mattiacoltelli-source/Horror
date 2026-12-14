@@ -24,7 +24,7 @@ export function createWarehouseBridge({group,room,mats,player,audio,renderer,sce
   queueCompile(pit);
   collectTextures(room.group);collectTextures(pit);
   let previous=null,installed=false,lastLeft=-1,lastRight=-1,lastBreakX=-1,lastBreakY=-1,manual=false,restoreBreaks=new THREE.Vector2();
-  const active=()=>group.visible&&!B.done;
+  const active=()=>group.visible&&(!B.done||B.collapsed);
   const valid=(x,z)=>{
     if((B.left>.002||B.right>.002)&&z<=config.start+radius&&z>=config.end-radius&&Math.abs(x)>limit)return false;
     for(let i=0;i<config.breaks.length;i++){const b=config.breaks[i];if(breakDepth.getComponent(i)>.15&&z<b.near+radius&&z>b.far-radius)return false;}
@@ -105,14 +105,17 @@ export function createWarehouseBridge({group,room,mats,player,audio,renderer,sce
     stats:{get:()=>{let pitTriangles=0;pit.traverse(o=>{if(o.isMesh)pitTriangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);});return{surfaces:surfaces.size,props:props.length,vertices:[...surfaces.values()].reduce((n,s)=>n+s.restY.length,0),pitTriangles,stars:pit.getObjectByName('abisso-stelle').geometry.attributes.position.count};}},
   });
   B.reset=()=>{
-    gazeGate?.reset();pit.userData.setRoofOpen(0);
+    B.collapsed=false;gazeGate?.reset();pit.userData.setRoofOpen(0);
     release();manual=false;breakDepth.set(0,0);restoreBreaks.set(0,0);B.state='idle';B.time=B.roomTime=B.left=B.right=0;B.done=false;scan();lastLeft=lastRight=-1;apply();
     previous=player.constrainMove??null;player.constrainMove=move;installed=true;
   };
-  B.leave=()=>{pit.userData.setRoofOpen(0);release();manual=false;breakDepth.set(0,0);B.left=B.right=0;lastLeft=lastRight=-1;apply();B.done=true;B.state='done';};
+  B.leave=()=>{if(B.collapsed)return;pit.userData.setRoofOpen(0);release();manual=false;breakDepth.set(0,0);B.left=B.right=0;lastLeft=lastRight=-1;apply();B.done=true;B.state='done';};
   B.beginManual=()=>{release();manual=true;B.state='escape';B.time=0;B.done=false;};
   B.setManual=(left,right,a=0,b=0)=>{B.left=left;B.right=right;breakDepth.set(a,b);apply();};
-  B.finishManual=()=>{manual=false;restoreBreaks.copy(breakDepth);B.state='restoring';B.time=0;previous=player.constrainMove??null;player.constrainMove=move;installed=true;};
+  B.finishManual=()=>{manual=false;
+    // Dopo la fuga il crollo resta: pavimento aperto, corridoio distrutto, vuoto sotto. Si resta solo vincolati alla striscia centrale.
+    if(escape){B.collapsed=true;B.state='done';B.done=true;B.time=0;previous=player.constrainMove??null;player.constrainMove=move;installed=true;return;}
+    restoreBreaks.copy(breakDepth);B.state='restoring';B.time=0;previous=player.constrainMove??null;player.constrainMove=move;installed=true;};
   B.breakDepth=breakDepth;
   B.setRoofOpen=value=>pit.userData.setRoofOpen(value);
   B.setReality=level=>{
@@ -122,6 +125,7 @@ export function createWarehouseBridge({group,room,mats,player,audio,renderer,sce
   };
   B.update=(dt,enabled)=>{
     if(!enabled){if(installed)B.leave();return;}
+    if(B.collapsed){pit.userData.update(dt);return;}
     if(B.done)return;
     scan();B.roomTime+=dt;
     if(manual){pit.userData.update(dt);return;}
