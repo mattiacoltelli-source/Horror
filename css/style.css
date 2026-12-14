@@ -5,6 +5,10 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavi
 #grain{position:fixed;inset:-50%;pointer-events:none;opacity:.07;mix-blend-mode:overlay;background-size:160px;animation:g .6s steps(6) infinite}
 @keyframes g{0%{transform:translate(0,0)}20%{transform:translate(-4%,3%)}40%{transform:translate(3%,-5%)}60%{transform:translate(-6%,-2%)}80%{transform:translate(5%,4%)}100%{transform:translate(0,0)}}
 #fade{position:fixed;inset:0;background:#000;opacity:1;pointer-events:none;transition:opacity 1.6s ease}
+/* Attesa del caricamento: un punto che respira. Solo opacity, quindi continua anche quando il thread principale e' bloccato. */
+#prep{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 15%);width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:#8a1f1f;box-shadow:0 0 12px #5a1010;pointer-events:none;opacity:0;will-change:opacity}
+#prep.on{animation:prep 2.6s ease-in-out infinite}
+@keyframes prep{0%,100%{opacity:.12}50%{opacity:.7}}
 #sig{position:fixed;top:calc(env(safe-area-inset-top,0px) + 16px);left:50%;width:14px;height:14px;margin-left:-7px;pointer-events:none;opacity:0;transition:opacity 2s}
 #sig i{display:block;width:100%;height:100%;border-radius:50%;background:var(--c,#3fdc6e);box-shadow:0 0 calc(6px + 10px*var(--p,0)) var(--c,#3fdc6e),0 0 24px var(--c,#3fdc6e);opacity:var(--o,.8);transform:scale(var(--s,1))}
 #stick{position:fixed;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;border:1px solid rgba(200,210,200,.18);pointer-events:none;opacity:0;transition:opacity .2s}

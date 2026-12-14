@@ -3,7 +3,7 @@ import { onRoom as personalRoom, stopWhispers } from './personal.js';
 import { ROOM_LINES,noteReadingMs } from './narrative-copy.js';
 export function createStory({ scene, camera, controls, player, audio, hall, getCellar, getTower, getWh, getMorgue, getWard, say, lights, instab, prepare, onRoom, assets, prepareEnding }) {
   let busy = false, preparing = false, current = 'tunnel';
-  const fade = document.getElementById('fade');
+  const fade = document.getElementById('fade'), prep = document.getElementById('prep');
   const hideLegacy = (keep) => scene.children.forEach((o) => { if (!o.isLight && o !== camera && !o.userData.keep && !keep.includes(o)) o.visible = false; });
   const getters={cellar:getCellar,ward:getWard,morgue:getMorgue,warehouse:getWh,tower:getTower};
   const room=name=>getters[name]?.();
@@ -71,7 +71,8 @@ export function createStory({ scene, camera, controls, player, audio, hall, getC
       fade.style.transition = quick ? 'opacity 0.25s' : 'opacity 1.3s'; fade.style.opacity = 1; audio.duck(0, quick ? 0.2 : 0.6);
       setTimeout(async () => {
         preparing = true;
-        await protect(async()=>{
+        const wait = setTimeout(() => prep?.classList.add('on'), 1200);   // se il buio dura, un segno che non e' bloccato
+        try { await protect(async()=>{
           room(name);
           if(assets)await assets.load(name);
           // The medical corridor is open to the morgue: both must exist before
@@ -98,7 +99,7 @@ export function createStory({ scene, camera, controls, player, audio, hall, getC
           // kill the player; death and ascent never wait for a download.
           if(name==='warehouse'||name==='tower')await prepareEnding?.();
           if(assets)await assets.settled();
-        });
+        }); } finally { clearTimeout(wait); prep?.classList.remove('on'); }
         preparing = false;
         tell(name); personal(name);
         setTimeout(() => { fade.style.transition = quick ? 'opacity 0.9s' : 'opacity 2s'; fade.style.opacity = 0; controls.enabled = true; busy = false; audio.duck(1, 2); }, 350);
