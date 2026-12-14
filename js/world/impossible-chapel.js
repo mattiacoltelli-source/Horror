@@ -46,7 +46,7 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
     ['wailing',4.3,4.3*1248/832,21.97,4.4,-861,-Math.PI/2,false],
     ['door',1.04,2.08,0,1.04,-800.115,Math.PI,false],
   ];
-  for(const side of[-1,1])for(const z of[-823,-849])artLayout.push(['niche',8,8*1264/848,side*21.97,18,z,-side*Math.PI/2,false]);
+  for(const side of[-1,1])for(const z of[-823,-849])artLayout.push(['niche',8,8*1264/848,side*21.97,14.7,z,-side*Math.PI/2,false]);
   let seed=1717;const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   const grain=(x,y,z)=>{const n=Math.sin(x*12.9898+y*7.151+z*37.719)*43758.5453;return n-Math.floor(n);};
   const weather=(g)=>{
