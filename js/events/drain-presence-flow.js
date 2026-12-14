@@ -170,7 +170,10 @@ export function createFlowDrain({ scene, tunnel = null, player, lights, audio, g
           lo = smoothstep(aB.z, aB.z + .45, uLoose) * rise;
           float gust = .5 + .5 * sin(uTime * .31 + phase * 2.0) * sin(uTime * .173 + phase);
           float w = .55 + .45 * smoothstep(.1, .45, h) * (1.0 - .35 * smoothstep(.8, 1.0, h));
-          p += turb(p, uTime) * ((.04 + .11 * gust) * rise + lo * 1.35 * w);
+          p += turb(p, uTime * 2.4) * ((.22 + .2 * gust) * rise + lo * 1.35 * w);
+          // vita da fermo: ogni massa orbita piano su un proprio giro e il corpo respira (sempre in moto, mai fermo)
+          float orb = uTime * (.55 + .35 * fract(phase * 2.3)) + phase * 6.1;
+          p += vec3(sin(orb) * .13, (.4 + .6 * h) * cos(orb * .83 + phase) * .11 + .06 * sin(uTime * .9 + h * 2.4), cos(orb * 1.17) * .13) * rise * (1.0 - .6 * lo);
           // i piedi si stendono sul pavimento nella direzione del moto e scorrono avanti
           float low = 1.0 - smoothstep(0.0, .55, h);
           p.y = mix(p.y, .05 + .2 * fract(phase * 3.7) + .12 * h, flow * low * .85 * lo);
@@ -205,7 +208,7 @@ export function createFlowDrain({ scene, tunnel = null, player, lights, audio, g
         // quad orientato lungo la direzione di avanzamento proiettata (+z in vista) quando scorre
         vec2 fv = (modelViewMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xy; float fl = length(fv);
         vec2 dir = fl > .08 ? fv / fl : vec2(0.0, -1.0);
-        float spin = (phase - 3.14159) * .16 + uTime * (.045 + .03 * sin(phase));
+        float spin = (phase - 3.14159) * .16 + uTime * (.09 + .05 * sin(phase));
         float ang = kind < .5 ? mix(spin, atan(dir.y, dir.x), clamp(flow * lo * 1.6, 0.0, 1.0) * wAlign) : atan(dir.y, dir.x) + (phase - 3.14159) * .1;
         float cs = cos(ang), sn = sin(ang);
         vec2 quad = position.xy * vec2(aspect * (1.0 + spread * .85), 1.0 + spread * .4) * scale;
@@ -220,7 +223,7 @@ export function createFlowDrain({ scene, tunnel = null, player, lights, audio, g
       #include <fog_pars_fragment>
       void main() {
         // il bordo non e' mai un disco: la texture viene piegata dal rumore e poi erosa con una soglia
-        vec4 n = texture2D(uNoise, vUv * .7 + vec2(vSeed * 7.1, vSeed * 3.3) + vec2(uTime * .011, -uTime * .017));
+        vec4 n = texture2D(uNoise, vUv * .7 + vec2(vSeed * 7.1, vSeed * 3.3) + vec2(uTime * .03, -uTime * .045));
         vec2 w = (n.gb - .5) * (.30 + .35 * vErode);
         float m = texture2D(uMap, vUv + w).a, c = n.r;
         float a = m * smoothstep(vErode - .28, vErode + .22, c * .8 + m * .45);
@@ -263,6 +266,7 @@ export function createFlowDrain({ scene, tunnel = null, player, lights, audio, g
     const u = Math.min((age - frac) / HSTEP + 1, HN - 1.001), i = Math.floor(u), f = u - i;
     return hist[i] + (hist[i + 1] - hist[i]) * f;
   };
+  const idleDrift = () => .16 * Math.sin(elapsed * .43 + .7) + .09 * Math.sin(elapsed * .97 + 2.1);   // deriva lenta continua, anche da fermo
   const creatureDistance = (px, pz) => Math.hypot(px - (X + lat), pz - (Z + histAt(.22)));
   const begin = (kind, dur, dist = 0) => { act.kind = kind; act.t = 0; act.dur = dur; act.dist = dist; act.from = advance; act.wait = 0; act.move = 0; lastKind = kind; };
   const next = (playerX, playerZ) => {
@@ -284,14 +288,14 @@ export function createFlowDrain({ scene, tunnel = null, player, lights, audio, g
   const stepDirector = (dt, px, pz) => {
     act.t += dt; let v = 0;
     if (act.kind === 'hold') {
-      looseTarget = .04 + .03 * Math.sin(elapsed * .7);
+      looseTarget = .06 + .05 * Math.sin(elapsed * .7) * Math.sin(elapsed * .31 + 1);
       // il primo spostamento aspetta che il giocatore sia abbastanza vicino da vederlo nel buio
       if (act.t >= act.dur && (moves > 0 || creatureDistance(px, pz) < FIRST_MOVE_DISTANCE || D.state === 'dissolving')) next(px, pz);
     } else if (act.kind === 'creep') {
       const u = Math.min(1, act.t / act.dur);
       // avanza a strappi lenti, mai a velocita' costante
-      const e = smooth(u, 0, 1), jitter = .12 * Math.sin(u * 17.3 + 1.1) * Math.sin(u * 5.9);
-      const pos = act.dist * Math.max(0, Math.min(1, e + jitter));
+      const e = smooth(u, 0, 1), swell = .035 * Math.sin(u * 6.2 + 1.1) * Math.sin(u * Math.PI);   // la velocita' non cambia mai bruscamente
+      const pos = act.dist * Math.max(0, Math.min(1, e + swell));
       v = (act.from + pos - advance) / Math.max(dt, 1e-3); advance = act.from + pos; looseTarget = .3 + .15 * Math.sin(u * 7.1);
       if (u >= 1) next(px, pz);
     } else {   // surge
@@ -304,12 +308,12 @@ export function createFlowDrain({ scene, tunnel = null, player, lights, audio, g
       }
     }
     speed += (v - speed) * (1 - Math.exp(-dt / .18));
-    loose += (looseTarget - loose) * (1 - Math.exp(-dt / (looseTarget > loose ? .22 : .6)));
-    lat = .24 * Math.sin(elapsed * .13 + 1.3) * Math.sin(elapsed * .071) + .1 * Math.sin(elapsed * .37);
+    loose += (looseTarget - loose) * (1 - Math.exp(-dt / (looseTarget > loose ? .38 : .7)));
+    lat = .24 * Math.sin(elapsed * .21 + 1.3) * Math.sin(elapsed * .113) + .1 * Math.sin(elapsed * .47);
   };
   const emit = (dt) => {   // masse lasciate indietro: nascono dove il corpo e' adesso
     // pochi residui, che durano: l'anello di slot si riusa solo dopo la loro vita (RESIDUE_LIFE)
-    const rate = (act.kind === 'surge' ? (act.t < act.wait ? 2.2 : 6) : act.kind === 'creep' ? 1.6 : (loose > .25 ? 1 : 0)) * (slots / RESIDUES);
+    const rate = (act.kind === 'surge' ? (act.t < act.wait ? 2.2 : 6) : act.kind === 'creep' ? 1.6 : (loose > .25 ? 1 : .55)) * (slots / RESIDUES);
     emit.acc += rate * dt;
     while (emit.acc >= 1) {
       emit.acc -= 1; const slot = emit.slot = (emit.slot + 1) % slots, i = Math.floor(rnd() * BODY) * 3, j = i / 3;
@@ -320,13 +324,13 @@ export function createFlowDrain({ scene, tunnel = null, player, lights, audio, g
   };
   emit.acc = 0; emit.slot = 0;
   const sampleHistory = (dt) => {
-    hist[0] = advance; frac += dt;
+    const pos = advance + idleDrift(); hist[0] = pos; frac += dt;
     if (frac >= HSTEP) {
-      const over = frac - HSTEP, back = dt > 0 ? over / dt : 0, atTick = advance - (advance - lastSample) * back;
+      const over = frac - HSTEP, back = dt > 0 ? over / dt : 0, atTick = pos - (pos - lastSample) * back;
       for (let k = HN - 1; k >= 2; k--) hist[k] = hist[k - 1];
       hist[1] = atTick; frac = over;
     }
-    lastSample = advance;
+    lastSample = pos;
   };
   const stop = () => { wind?.stop(.25); wind = null; breath?.stop(1.4); breath = null; };
   D.prepare = async (renderer, camera) => {
@@ -380,8 +384,8 @@ export function createFlowDrain({ scene, tunnel = null, player, lights, audio, g
     uniforms.uLoose.value = loose; uniforms.uSpeed.value = speed; uniforms.uLat.value = lat; uniforms.uFrac.value = frac;
     D.advance = advance; D.loose = loose; D.phase = act.kind; D.pos.x = X + lat; D.pos.z = Z + histAt(.22);
     // gli occhi stanno nella testa: seguono il suo ritardo e il suo vortice locale, e si perdono con la sagoma
-    const hs = histAt(HEAD.lag), amp = .04 + .11 * (.5 + .5 * Math.sin(elapsed * .31 + 2) * Math.sin(elapsed * .173 + 1)) + loose * 1.35 * .8;
-    turbulence(HEAD.x + lat, HEAD.y, hs, elapsed, tmp);
+    const hs = histAt(HEAD.lag), amp = .22 + .2 * (.5 + .5 * Math.sin(elapsed * .31 + 2) * Math.sin(elapsed * .173 + 1)) + loose * 1.35 * .8;
+    turbulence(HEAD.x + lat, HEAD.y, hs, elapsed * 2.4, tmp);
     // gli occhi restano all'altezza della testa: il vortice li sposta di lato e in profondita', poco in verticale
     eyes.position.set(HEAD.x + lat + tmp.x * amp * .55, HEAD.y + Math.max(-.025, Math.min(.08, tmp.y * amp * .55)), hs + tmp.z * amp * .55);
     if (D.formed === 1 && !wasRising) eyeAge += dt;
