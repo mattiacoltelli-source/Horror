@@ -76,7 +76,9 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
     for (let k = 0; k < n; k++) {
       const q = tpl[Math.min(127, Math.floor((k + .5) * 128 / n))], hh = clamp(q[1] / 2.1, 0, 1);
       aCreature.push(c.i); aTarget.push(q[0], q[1] - 1.05, q[2]);
-      aA.push(q[3] * rs, (.11 + .09 * rnd()) * Math.sqrt(128 / n) * .9, q[4], 0);
+      const qi = Math.min(127, Math.floor((k + .5) * 128 / n)), reg = qi < 18 ? 0 : qi < 45 ? 1 : qi < 71 ? 2 : qi < 83 ? 3 : qi < 93 ? 4 : qi < 105 ? 5 : 6;
+      const fine = c.tier > 0 ? [.55, .75, .88, .7, .7, .8, .9][reg] : 1;                 // testa e spalle a particelle piu' piccole: la sagoma si legge (testa, spalle, busto, braccia)
+      aA.push(q[3] * rs * fine, (.11 + .09 * rnd()) * Math.sqrt(128 / n) * .9 * (c.tier > 0 && reg === 0 ? 1.35 : 1), q[4], 0);
       aB.push(clamp(hh * .62 + (rnd() - .5) * .22, 0, 1), rnd() * .5, rnd(), 0);
     }
   }
@@ -130,7 +132,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
           float orb = uTime * (.55 + .35 * fract(phase * 2.3)) + phase * 6.1;
           p += vec3(sin(orb) * .07, cos(orb * .83 + phase) * .06, cos(orb * 1.17) * .07);
           scale = aA.x * (.62 + .38 * S0.w) * (1.0 + loose * .5 + spread * 1.0);
-          alpha = aA.y * (1.25 + .2 * mk) * vis * (1.0 - .42 * loose) * pow(1.0 - spread, 1.4);
+          alpha = aA.y * (1.25 + 2.2 * mk) * vis * (1.0 - .42 * loose) * pow(1.0 - spread, 1.4);
           erode = .12 + spread * .8 + loose * .36;
           behind = smoothstep(uPortal.z + .12, uPortal.z - .4, p.z) * F.x;
           scale *= 1.0 - .4 * exp(-pow((p.z - uPortal.z) / .45, 2.0)) * (1.0 - behind);   // la membrana comprime chi la attraversa
@@ -167,7 +169,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
         vUv = uv; vAlpha = alpha; vErode = clamp(erode, 0.0, 1.0); vSeed = fract(phase * .159 + aB.w * .173); vBehind = behind; vec2 off = mat2(cs, -sn, sn, cs) * quad; vWorld = p + vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]) * off.x + vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]) * off.y;
         // colore: fumo scuro; solo chi e' uscito prende luce (violacea dal portale, calda dai lampioni)
         float pd = length(p - uPortal.xyz), front = smoothstep(-1.0, 3.0, p.z - uPortal.z) * (1.0 - behind);
-        vec3 base = vec3(.075, .095, .105) * (.5 + .8 * lit) * (.8 + .4 * fract(phase * 7.3));   // grigio freddo come il fumo del tunnel
+        vec3 base = vec3(.058, .074, .084) * (.5 + .8 * lit) * (.8 + .4 * fract(phase * 7.3));   // grigio freddo come il fumo del tunnel
         vCol = base + vec3(.24, .12, .4) * exp(-pd / 8.0) * uGlow * (.25 + .75 * front) * .5 * (.35 + lit);
         #include <fog_vertex>
       }`,
@@ -195,12 +197,12 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
 
   // ---- occhi: istanze separate, prima del fumo; seguono testa e turbolenza ----
   const eA = [], eB = [];
-  for (const c of C) for (const side of [-1, 1]) { eA.push(c.i); eB.push(side, rnd(), c.tier, 0); }
+  for (const c of C) { const sd = rnd(); for (const side of [-1, 1]) { eA.push(c.i); eB.push(side, sd, c.tier, 0); } }
   const eyeGeo = new THREE.InstancedBufferGeometry(); eyeGeo.index = plane.index; eyeGeo.setAttribute('position', plane.attributes.position); eyeGeo.setAttribute('uv', plane.attributes.uv);
   eyeGeo.setAttribute('aCreature', new THREE.InstancedBufferAttribute(new Float32Array(eA), 1));
   eyeGeo.setAttribute('aB', new THREE.InstancedBufferAttribute(new Float32Array(eB), 4)); eyeGeo.instanceCount = eA.length;
   const eyeMat = new THREE.ShaderMaterial({ uniforms: { uState: uniforms.uState, uNoise: uniforms.uNoise, uTime: uniforms.uTime, uPortal: uniforms.uPortal, uAx: uniforms.uAx, uFog: { value: .04 } },
-    transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending, fog: false,
+    transparent: true, depthWrite: false, depthTest: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, fog: false,
     vertexShader: `attribute float aCreature; attribute vec4 aB; uniform sampler2D uState; uniform float uTime; uniform vec4 uPortal; uniform float uFog;
       varying vec2 vUv; varying float vAlpha, vSeed, vBehind, vSide; varying vec3 vWorld;
       ${TURB_GLSL}
@@ -215,9 +217,9 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
         head += vec3(t3.x * .55, clamp(t3.y * .55, -.03, .08), t3.z * .55);
         head.x = clamp(head.x, -${HALL.x}, ${HALL.x}); head.y = clamp(head.y, ${HALL.y0}, ${HALL.y1}); head.z = clamp(head.z, ${HALL.zFar}, ${HALL.zNear.toFixed(2)});
         vec4 mv = modelViewMatrix * vec4(head, 1.0); float depth = -mv.z;
-        float sep = (.085 + .012 * aB.y + depth * .0105) * S1.w, wd = (.13 + depth * .0165) * (.85 + .3 * aB.y);
+        float sep = (.07 + .006 * aB.y + depth * .0042) * S1.w, wd = (.125 + depth * .0098) * (.9 + .2 * aB.y);
         mv.x += side * sep * (1.0 + depth * .02);
-        mv.xy += position.xy * vec2(wd * 1.05, wd * .62);
+        mv.xy += position.xy * vec2(wd * 1.1, wd * .6);
         gl_Position = projectionMatrix * mv;
         vUv = uv; vSeed = aB.y; vSide = side; vWorld = (modelMatrix * vec4(head, 1.0)).xyz;
         vBehind = smoothstep(uPortal.z + .12, uPortal.z - .35, head.z);
@@ -227,14 +229,18 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
     fragmentShader: `uniform sampler2D uNoise; uniform float uTime; uniform vec4 uPortal; uniform vec2 uAx;
       varying vec2 vUv; varying float vAlpha, vSeed, vBehind, vSide; varying vec3 vWorld;
       void main() {
-        vec2 q = (vUv - .5) * 2.0; q.y += q.x * .16 * vSide; float d = q.x * q.x + pow(q.y / .58, 2.0);
-        float core = exp(-d * 3.4), halo = exp(-d * .95) * .34, hot = exp(-d * 15.0);
-        float veil = texture2D(uNoise, vec2(vSeed * 7.0 + uTime * .05, vSide * .3 + uTime * .031)).r;
-        float a = vAlpha * smoothstep(.2, .55, veil + .18);
+        vec2 q = (vUv - .5) * 2.0; q.y += q.x * .24 * vSide;                                   // inclinazione verso il naso: sguardo teso
+        float open = 1.0 - .92 * pow(max(0.0, sin(uTime * (.5 + vSeed * .5) + vSeed * 41.0)), 60.0);   // ogni tanto sbattono le palpebre, insieme
+        float lid = abs(q.x), hh = (1.0 - pow(lid, 1.6)) * .46 * open + .004;
+        float mand = (1.0 - smoothstep(hh * .62, hh, abs(q.y))) * (1.0 - smoothstep(.8, 1.0, lid));   // sagoma a mandorla
+        float ir = exp(-(q.x * q.x * 4.5 + pow(q.y / .3, 2.0) * 1.3)), pup = exp(-(q.x * q.x * 30.0 + pow(q.y / .26, 2.0) * 2.4));
+        float veil = texture2D(uNoise, vec2(vSeed * 7.0 + uTime * .05, .3 + uTime * .031)).r;
+        float a = vAlpha * smoothstep(.12, .45, veil + .22);
         if (vBehind > .002) { vec3 rd = vWorld - cameraPosition; float t = (uPortal.z - cameraPosition.z) / min(rd.z, -.001); vec2 hp = (cameraPosition + rd * t).xy - uPortal.xy; a *= mix(1.0, 1.0 - smoothstep(.76, .96, length(hp / max(uAx, vec2(.02)))), vBehind); }
+        float sock = exp(-(q.x * q.x * .8 + q.y * q.y * 1.7)) * .6 * a * (1.0 - smoothstep(.45, .98, length(q)));                       // orbita scura attorno all'occhio
+        vec3 emit = (vec3(.42, .015, .02) * mand * .6 + vec3(1.0, .06, .03) * ir * mand * 1.5 + vec3(1.0, .62, .48) * pup * mand * .75 + vec3(.5, .01, .02) * exp(-(q.x * q.x * .9 + q.y * q.y * 1.5)) * .26 * open) * a;
         if (a < .004) discard;
-        vec3 col = vec3(1.0, .035, .03) * core * 1.3 + vec3(.6, .01, .03) * halo + vec3(1.0, .35, .25) * hot * .45;
-        gl_FragColor = vec4(col, a);
+        gl_FragColor = vec4(emit, sock);
       }`,
   });
   const eyes = new THREE.Mesh(eyeGeo, eyeMat); eyes.name = 'occhi-rossi-portale'; eyes.frustumCulled = false; eyes.renderOrder = 6.5; group.add(eyes);
