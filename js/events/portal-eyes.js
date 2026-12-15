@@ -77,15 +77,15 @@ export function upgradeTunnelEyes(drain) {
 // la linea si disegna nello shader con spessore che cala verso la punta e non si impasta mai in macchie, da vicino come da lontano.
 // Impulsi di energia percorrono le crepe partendo dagli occhi; piu' il mostro e' vicino, piu' le crepe sono lunghe, numerose e incandescenti (sempre meno luminose degli occhi).
 // Se le texture non caricano restano gli occhi di fuoco procedurali.
-const CRACK_VERT = `uniform vec3 uCenter; uniform float uOp; varying vec2 vUv; varying float vAlpha;
+const CRACK_VERT = `uniform vec3 uCenter; uniform float uOp; varying vec2 vUv; varying float vAlpha; varying float vTw;
   void main() {
     vec4 mv = viewMatrix * vec4(uCenter, 1.0); float depth = -mv.z;
-    float sep = .1 + depth * .007, W = sep * 8.4, H = W * .599;                     // canvas 768x460: gli occhi (stessa grandezza di prima) occupano .238 della larghezza
+    float sep = .1 + depth * .007, W = sep * 8.4, H = W * .599; vTw = W / 768.0;   // metri per texel                     // canvas 768x460: gli occhi (stessa grandezza di prima) occupano .238 della larghezza
     mv.xy += position.xy * vec2(W, H) + vec2(0.0, .074 * H);                      // gli occhi stanno un po' sotto il centro dell'immagine
     gl_Position = projectionMatrix * mv;
     vUv = uv; vAlpha = min(1.0, uOp * 1.45) * smoothstep(.5, 1.4, depth) * mix(1.0, exp(-pow(.04 * depth, 2.0)), .55);
   }`;
-const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, uRage, uDis, uMid; varying vec2 vUv; varying float vAlpha;
+const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, uRage, uDis, uMid; varying vec2 vUv; varying float vAlpha; varying float vTw;
   float hsh(float x) { return fract(sin(x * 12.9898 + 78.233) * 43758.5453); }
   vec3 ember(float i) { return mix(vec3(.93, .34, .08), vec3(1.0, .42, .1), smoothstep(.1, .6, i)); }   // unica tavolozza di occhi, fratture, vene del corpo e braci del fumo (smoke-look.js)
   void main() {
@@ -99,10 +99,10 @@ const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, u
     vec3 k = texture2D(uCrk, (cO + dv / .8265) / vec2(768.0, 460.0)).rgb;
     float d = k.r * 16.0 * .8265, s = k.g, id = k.b;                                           // distanza (texel) dalla crepa piu' vicina, posizione lungo la crepa (0 = occhio), id della crepa
     float tpp = max(fwidth(vUv.x) * 768.0, 1e-3);                                      // texel per pixel: da lontano la linea resta di ~1 pixel e non diventa una macchia
-    float w0 = 1.55 * pow(1.0 - s, .75) + .42;                                         // spessore che cala verso l'estremita'
-    float hw = max(w0 * .5, .75 * tpp), aa = max(.3, .5 * tpp);                        // da lontano resta ~1.5 px: riconoscibile sullo schermo di uno smartphone, mai una macchia
+    float hwB = .00707 * (1.0 - .45 * s) / vTw;                                       // stessa larghezza in metri dei capillari del corpo (smoke-look.js)
+    float hw = max(hwB, .96 * tpp), aa = max(.3, .42 * tpp);                        // da lontano resta ~1.5 px: riconoscibile sullo schermo di uno smartphone, mai una macchia
     float cover = 1.0 - smoothstep(hw - aa, hw + aa, d);
-    float thin = clamp(w0 * .5 / hw, .62, 1.0);
+    float thin = clamp(hwB / hw, .62, 1.0);
     // intensita' irregolare lungo ogni crepa
     float ph = id * 37.0, ns = texture2D(uNoise, vec2(id * 5.0 + s * .6, t * .08)).r;
     float rip = sin(s * 24.0 - t * (2.4 + id * 3.3) + ph) * sin(s * 9.0 - t * (1.1 + id * 1.9) + ph * 2.1);   // piccole pulsazioni asincrone lungo ogni ramo
@@ -115,7 +115,7 @@ const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, u
     float sp = .32 + .4 * fract(id * 3.7) + .35 * uRage, cyc = t * sp + id * 9.0, fr = fract(cyc);
     float gate = step(.66 - .34 * uRage, hsh(floor(cyc) * 1.7 + id * 13.0));
     float pulse = exp(-pow((s - fr * 1.45) / (.05 + .035 * s), 2.0)) * gate;
-    float hwH = max((1.25 * pow(1.0 - s, .8) + .28) * .5, .55 * tpp), glow = exp(-pow(d / (hwH * 2.6 + .45), 2.0)) * .1;   // alone minimo, invariato
+    float hwH = max(hw * .8, .55 * tpp), glow = exp(-pow(d / (hwH * 2.6 + .45), 2.0)) * .1;   // alone minimo, invariato
     float ci = cover * thin * irr * (.6 + .4 * (1.0 - s)) * (1.0 + 1.5 * pulse) * (1.45 + .5 * uRage);
     vec3 hot = ember(ci);   // stesso colore ovunque: niente punte giallo-bianche
     vec3 crack = (hot * ci + vec3(.8, .06, .02) * glow * irr * 1.4) * vis;
