@@ -46,7 +46,7 @@ const FRAG = `uniform sampler2D uMap, uNoise, uAtlas; uniform vec3 uColor; unifo
     float thin = 1.0 - smoothstep(.15, .75, m);
     float L = clamp(.85 * fil * (1.0 - .55 * vCore) + (A.b - .45) * 1.5 * (1.0 - .35 * vCore) + (B.b - .45) * .6 * edgeB + .4 * thin * (1.0 - .6 * vCore) + .3 * (c - .5) * m, 0.0, 1.0);
     L = smoothstep(.26, 1.05, L); L = L * (1.25 - .25 * L);
-    vec3 dark = vec3(.016, .018, .022), lightc = mix(vec3(dot(uColor, vec3(.333))), uColor, .45) * (2.094 * vTint);   // filamenti: prova +10% (precedente: 1.904)
+    vec3 dark = vec3(.052, .057, .068), lightc = mix(vec3(dot(uColor, vec3(.333))), uColor, .45) * (2.094 * vTint);   // filamenti: prova +10% (precedente: 1.904)
     vec3 col = mix(dark, lightc, L);
     // brace sul bordo che si consuma (dissolvenza invariata)
     float rim = 4.0 * er * (1.0 - er), burn = vEmb * rim * rim * smoothstep(.5, .72, n.b + .15 * c) * smoothstep(.1, .5, m);
