@@ -4,20 +4,16 @@
 //    canali R = densita', G = filamenti sottili, B = ombreggiatura; si carica una volta all'avvio come gli occhi, mai durante l'incontro;
 //  - ogni istanza sceglie due tessere diverse e le deforma in continuo (vortice interno, scorrimento di due campi di rumore a scale diverse): niente ripetizioni ne' dischi;
 //  - nucleo nero e denso, masse intermedie turbolente, filamenti esterni grigio scuro piu' leggeri e trasparenti, con un velo di luce sui bordi sottili;
-//  - 5 venature di energia rosso cremisi, tenui, che attraversano tutta la presenza (testa-piedi) in 3D: ogni vena e' una curva nel corpo (con la sua profondita'), disegnata dentro i batuffoli
-//    di fumo che la attraversano (nessuna mesh o texture in piu'): i batuffoli davanti la coprono a tratti, quindi danno spessore. Un flusso di energia (un impulso con coda) scorre lungo ognuna;
-//    le vene si danno il cambio, mediamente 2 accese alla volta;
+//  - rete di venature di energia rosso cremisi, tenui e nette (non sfumate): un albero che parte fitto dal centro del busto e si dirama sempre piu' rado verso l'esterno, in 5 vene principali.
+//    La rete e' una piccola texture a campo di distanza nello spazio del corpo (js/events/smoke-veins.webp, generata fuori linea), letta dentro lo shader del fumo: nessuna mesh in piu'.
+//    Ogni vena ha la sua profondita': i batuffoli davanti la coprono a tratti e danno spessore. Un impulso con coda corre dal centro verso fuori; le vene si danno il cambio (mediamente 2 accese);
 //  - moto interno: rotori a piu' scale sfasati per ogni massa, con masse che si staccano dal corpo e si riuniscono.
 import * as THREE from 'three';
 
-const FRAG = `uniform sampler2D uMap, uNoise, uAtlas; uniform vec3 uColor; uniform float uTime;
+const FRAG = `uniform sampler2D uMap, uNoise, uAtlas, uVein; uniform vec3 uColor; uniform float uTime;
   varying vec2 vUv; varying float vAlpha, vErode, vSeed, vTint, vEmb, vCore, vTile, vVn; varying vec3 vB;
   #include <fog_pars_fragment>
   vec2 rot(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
-  // vene: tracciato spezzato (angoli netti, curve larghe) come le fratture degli occhi, non sinusoidi
-  float tri(float v) { return abs(fract(v) - .5) * 2.0; }
-  float veinX(float y, float fk, float t) { return (fk - 2.0) * .19 + .26 * (tri(y * 1.15 + fk * .37 + t * .02) - .5) + .04 * (tri(y * 6.5 + fk * 1.3 - t * .05) - .5); }
-  float veinZ(float y, float fk, float t) { return .24 * sin(fk * 2.9 + 1.0) + .24 * (tri(y * .9 + fk * .53 + t * .015) - .5); }
   vec4 tile(float id, vec2 uv) {
     vec2 o = vec2(mod(id, 3.0), floor(id / 3.0));
     return texture2D(uAtlas, (o + clamp(uv, .006, .994)) * vec2(.33333, .5));
@@ -60,36 +56,26 @@ const FRAG = `uniform sampler2D uMap, uNoise, uAtlas; uniform vec3 uColor; unifo
     col = mix(col, vec3(.7, .05, .006) * (.9 + 1.8 * burn), clamp(burn * 2.6, 0.0, 1.0));
     a = mix(a, 1.0, burn * .55);
     float aF = min(1.0, a * va);
-    // venature di energia (vedi sopra): posizione del punto nel corpo (vB), distanza dalle 5 curve, flusso con coda lungo la vena
+    // venature di energia: lettura della rete nel punto del corpo (vB); distanza dalla vena, percorso dal centro e vena di appartenenza
     if (vVn > .004) {
-      vec3 P = vB; vec2 fw = fwidth(P.xy);
-      float sg = max(.022, 1.0 * length(fw)), u = clamp((P.y - .1) / 1.65, 0.0, 1.0);
-      float ends = smoothstep(.08, .3, P.y) * (1.0 - smoothstep(1.5, 1.78, P.y));   // lontane dalla testa: gli occhi restano dominanti
-      vec3 em = vec3(0.0); float eA = 0.0;
-      for (int k = 0; k < 5; k++) {
-        float fk = float(k), per = 12.0 + .9 * fk + .5 * sin(fk * 2.1);
+      vec3 P = vB; vec2 vu = vec2((P.x + .8) / 1.6, P.y / 2.1);
+      vec3 vt = texture2D(uVein, vu).rgb;
+      float dm = vt.r * .1333;                                        // metri (32 texel da 4.17 mm)
+      if (dm < .05 && vu.x > .0 && vu.x < 1.0 && vu.y > .0 && vu.y < 1.0) {
+        float s = vt.g, id = floor(vt.b * 4.0 + .5), fk = id;
+        float per = 12.0 + .9 * fk + .5 * sin(fk * 2.1);
         float act = smoothstep(.5, .82, .5 + .5 * cos(6.2832 * t / per + fk * 1.2566 + .6));   // a turno: mediamente due accese
-        if (act < .02) continue;
-        float cx = veinX(P.y, fk, t), cz = veinZ(P.y, fk, t);   // ogni vena ha la sua profondita' nel corpo
-        float dz = (P.z - cz) / .34, dxm = (P.x - cx) / (1.3 * sg), g = exp(-(dz * dz + dxm * dxm));
-        // due rami per vena: partono dal tracciato con un angolo netto e si assottigliano
-        for (int b = 0; b < 2; b++) {
-          float fb = float(b), yb = .35 + .55 * fract(fk * .618 + fb * .43) + fb * .5, vy = mod(fk + fb, 2.0) < .5 ? 1.0 : -1.0, sd = mod(fk * 3.0 + fb, 2.0) < .5 ? 1.0 : -1.0;
-          float al = (P.y - yb) * vy, Lb = .3 + .16 * fract(fk * .37 + fb * .71);
-          if (al > 0.0 && al < Lb) {
-            float bx = veinX(yb, fk, t) + sd * (.8 * al + .05 * (tri(al * 8.0 + fk + fb) - .5)), bz = veinZ(yb, fk, t) + .1 * al;
-            float qx = (P.x - bx) / (1.3 * sg), qz = (P.z - bz) / .34;
-            g = max(g, .7 * exp(-(qx * qx + qz * qz)) * (1.0 - smoothstep(.45 * Lb, Lb, al)));
-          }
-        }
-        if (g < .01) continue;
-        float f = fract((mod(fk, 2.0) < .5 ? u : -u) * 1.35 - t * (.1 + .018 * fk) + fk * .37);   // impulso che scorre, con la coda dietro
-        float pk = smoothstep(0.0, .06, f) * pow(1.0 - f, 3.0);
-        float brk = .6 + .4 * sin(P.y * 37.0 + fk * 5.3 + t * .4) * sin(P.y * 13.0 + fk * 2.1);   // intensita' irregolare lungo la vena
-        em += act * g * brk * (.3 + .7 * pk) * mix(vec3(.28, .015, .01), vec3(.5, .08, .03), pk);
+        float pw = length(fwidth(P.xy)), hw = max(.0052 * (1.0 - .45 * s), .5 * pw), aa = max(.0017, .3 * pw);
+        float cover = 1.0 - smoothstep(hw - aa, hw + aa, dm);
+        float zv = .24 * sin(fk * 2.9 + 1.0) + .2 * sin(s * 6.0 + fk * 1.7), dz = (P.z - zv) / .42;   // profondita' propria di ogni vena
+        float ends = smoothstep(.08, .3, P.y) * (1.0 - smoothstep(1.55, 1.8, P.y));            // lontane dalla testa: gli occhi restano dominanti
+        float r = fract(t * (.12 + .02 * fk) - s * 2.2 + fk * .37);                              // impulso che corre dal centro verso fuori, con la coda dietro
+        float pk = smoothstep(0.0, .06, r) * pow(1.0 - r, 3.0);
+        float irr = .65 + .35 * sin(P.y * 29.0 + P.x * 17.0 + fk * 5.3 + t * .4);
+        vec3 em = act * cover * exp(-dz * dz) * irr * (.3 + .7 * pk) * (1.0 - .5 * s) * mix(vec3(.28, .015, .01), vec3(.5, .08, .03), pk);
+        float msk = smoothstep(.06, .34, a) * ends * vVn;
+        col += em * msk * .95; aF = max(aF, min(.9, em.r * 3.2 * msk));
       }
-      float msk = smoothstep(.06, .34, a) * ends * vVn;
-      col += em * msk * .95; aF = max(aF, min(.9, em.r * 3.2 * msk));
     }
     gl_FragColor = vec4(col, aF);
     #include <tonemapping_fragment>
@@ -102,7 +88,8 @@ const swap = (src, a, b) => { if (!src.includes(a)) throw new Error('smoke look 
 export function upgradeTunnelSmokeLook(drain) {
   const cloud = drain?.group?.getObjectByName('fumo-istanzato'), m = cloud?.material;
   if (!m || drain.smokeLook || !m.uniforms || !m.fragmentShader.includes('vEmb')) return Promise.resolve(drain);
-  return new Promise((res) => new THREE.TextureLoader().load(new URL('./smoke-atlas.webp', import.meta.url).href, res, undefined, () => res(null))).then((atlas) => {
+  const load = (f) => new Promise((res) => new THREE.TextureLoader().load(new URL(f, import.meta.url).href, res, undefined, () => res(null)));
+  return Promise.all([load('./smoke-atlas.webp'), load('./smoke-veins.webp')]).then(([atlas, veins]) => {
     if (!atlas) return drain;
     try {
       atlas.colorSpace = THREE.NoColorSpace; atlas.wrapS = atlas.wrapT = THREE.ClampToEdgeWrapping;
@@ -130,7 +117,10 @@ export function upgradeTunnelSmokeLook(drain) {
       // contenimento morbido: niente pareti e soffitto netti (prima lo spostamento veniva tagliato in un parallelepipedo)
       vs = swap(vs, 'lx = clamp(lx, -1.25, 1.25);', 'lx = 1.3 * (1.0 - exp(-2.0 * lx / 1.3)) / (1.0 + exp(-2.0 * lx / 1.3));');
       vs = swap(vs, 'p.y = clamp(p.y, .03, 2.5);', 'p.y = max(p.y, .03); { float ey = exp(-2.0 * max(p.y - 1.9, 0.0) / .6); p.y = p.y < 1.9 ? p.y : 1.9 + .6 * (1.0 - ey) / (1.0 + ey); }');
-      m.uniforms.uAtlas = { value: atlas };
+      // rete di venature: campo di distanza, niente mipmap; se non si carica resta una texture "vuota" (nessuna vena) e il resto del look funziona lo stesso
+      if (veins) { veins.colorSpace = THREE.NoColorSpace; veins.wrapS = veins.wrapT = THREE.ClampToEdgeWrapping; veins.minFilter = veins.magFilter = THREE.LinearFilter; veins.generateMipmaps = false; veins.name = 'rete-venature'; }
+      else { veins = new THREE.DataTexture(new Uint8Array([255, 0, 0, 255]), 1, 1); veins.needsUpdate = true; }
+      m.uniforms.uAtlas = { value: atlas }; m.uniforms.uVein = { value: veins };
       m.vertexShader = vs; m.fragmentShader = FRAG; m.needsUpdate = true; drain.smokeLook = true;
     } catch (e) { console.warn(e.message); }
     return drain;
