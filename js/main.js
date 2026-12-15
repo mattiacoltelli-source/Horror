@@ -158,6 +158,10 @@ const drainFlowReady = import('./events/drain-presence-laya.js')
   .catch(error=>console.warn('Smoke flow unavailable; keeping the original effect',error));
 // Mostro del tunnel: nella versione Alice ha gli stessi occhi di fuoco del portale (le altre versioni non scaricano il modulo)
 if (PKEY === 'alice') import('./events/portal-eyes.js').then(m => m.upgradeTunnelEyes(drainPresence)).catch(error => console.warn('Fire eyes unavailable; keeping the original eyes', error));
+// Alice: seconda presenza identica, piu' vicina all'inizio del tunnel (per provare il fumo senza attraversare tutto il corridoio). Muta, senza regia delle luci. ?gemello=no per toglierla.
+const twinDrain = PKEY === 'alice' && new URLSearchParams(location.search).get('gemello') !== 'no' && new URLSearchParams(location.search).get('fumo') !== 'orig' && !drainOptions.reduced
+  ? createFlowDrain({ ...drainOptions, lights: { lamps: [0, 0, 0, 1], lamp() {} }, audio: {}, glass: null, lowQuality: QUAL === 'low', at: { x: .3, z: -15 }, riseAtZ: 3, name: 'presenza-di-prova' }) : null;
+if (twinDrain) import('./events/portal-eyes.js').then(m => m.upgradeTunnelEyes(twinDrain)).catch(error => console.warn('Twin fire eyes unavailable', error));
 // Sala della folla: SOLO la versione Alice (?per=alice) usa il portale con le creature di fumo; ?sala=orig o "riduci movimento" restano sull'evento originale.
 // Per gli altri profili il modulo non viene nemmeno scaricato.
 const hallPortalOn = PKEY === 'alice' && q.get('sala') !== 'orig' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -326,6 +330,7 @@ async function enter() {
   if (sideFold.enabled) await sideFold.prepare(renderer);   // texture GPU e shader del paesaggio pronti prima di lasciare il menu
   await drainFlowReady;
   await drainPresence.prepare(renderer, camera);
+  await twinDrain?.prepare(renderer, camera);
   await assets.settled();
   // Include late GLTF attachments and the tunnel rat after their callbacks.
   tunnelRoots.push(...scene.children.filter(o=>!o.isLight&&o!==camera&&o!==hall.group&&!tunnelRoots.includes(o)));
@@ -426,6 +431,7 @@ function tick(dt, hallDt = dt) {
   if (ward?.bend?.active) ward.bend.applyCamera(dt);   // ?piega=1: la camera segue il reparto piegato
   audio.setListener(camera);
   drainPresence.update(dt);
+  twinDrain?.update(dt);
   lights.update(hall?.active ? hallDt : dt, time, player.pos.z, player.pos.x);
   glassEvent.update(dt, time);
   narrativeStep(dt);
@@ -459,7 +465,7 @@ requestAnimationFrame((n) => { last = n; frame(n); });
 
 // debug/test: ?debug=1 espone il gioco e permette di saltare avanti
 if (q.has('debug')) {
-  window.__g = { sideFold, drainPresence, get space() { return space; }, get breath() { return breath; }, rats, say, get notes() { return notes; }, get dawn() { return dawn; }, flags, get combat() { return combat; }, get wh() { return wh; }, get morgue() { return morgue; }, get ward() { return ward; }, get story() { return story; }, get cellar() { return cellar; }, get tower() { return tower; }, get hall() { return hall; }, get scare() { return scare; }, get door() { return doorEvent; }, THREE, scene, camera, player, glassEvent, lights, instab, audio, renderer, enter,
+  window.__g = { sideFold, drainPresence, twinDrain, get space() { return space; }, get breath() { return breath; }, rats, say, get notes() { return notes; }, get dawn() { return dawn; }, flags, get combat() { return combat; }, get wh() { return wh; }, get morgue() { return morgue; }, get ward() { return ward; }, get story() { return story; }, get cellar() { return cellar; }, get tower() { return tower; }, get hall() { return hall; }, get scare() { return scare; }, get door() { return doorEvent; }, THREE, scene, camera, player, glassEvent, lights, instab, audio, renderer, enter,
     sim(sec, dt = 0.05) { for (let t = 0; t < sec; t += dt) tick(dt); },
     tp(z, yaw = 0) { player.pos.set(0.1, 1.62, z); player.yaw = yaw; player.pitch = 0; } };
   window.__g.gaze=gaze;

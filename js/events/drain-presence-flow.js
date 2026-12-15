@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { getMistTexture } from '../world/mist-texture.js';
 import { createDrainGrate, DRAIN_SLOTS, DRAIN_ROTATION } from '../world/drain-grate.js';
 
-const BODY = 128, RESIDUES = 32, STREAKS = 24, COUNT = BODY + RESIDUES + STREAKS, X = .3, Z = -45;
+const BODY = 128, RESIDUES = 32, STREAKS = 24, COUNT = BODY + RESIDUES + STREAKS, X0 = .3, Z0 = -45;
 // Distanze: la presenza si e' avvicinata da sola, quindi la dissoluzione parte un po' piu' vicino che nella versione ferma (12 / 6 m).
 const FORM_TIME = 3.1, FADE_TIME = 3.2, FADE_START = 11, CLEAR_DISTANCE = 5.5, APPROACH_LEAD = 20;
 // Quanto puo' avanzare e quanto deve restare lontana dal giocatore: la dissoluzione finale parte a 12 m, mai prima.
@@ -95,8 +95,10 @@ function eyesStamp() {
 }
 const smooth = (x, a, b) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 
-export function createFlowDrain({ scene, tunnel = null, player, lights, audio, glass, isActive = () => true, lowQuality = false }) {
-  const group = new THREE.Group(); group.name = 'presenza-dal-tombino'; group.position.set(X, 0, Z); group.visible = false; scene.add(group);
+// 'at' / 'riseAtZ' / 'name': usati solo per un'istanza di prova piu' vicina al giocatore (Alice); senza opzioni resta tutto com'era.
+export function createFlowDrain({ scene, tunnel = null, player, lights, audio, glass, isActive = () => true, lowQuality = false, at = null, riseAtZ = -8, name = 'presenza-dal-tombino' }) {
+  const X = at?.x ?? X0, Z = at?.z ?? Z0;
+  const group = new THREE.Group(); group.name = name; group.position.set(X, 0, Z); group.visible = false; scene.add(group);
   const D = { group, state: 'wait', t: 0, formed: 0, dissolved: 0, ready: false, variant: 'laya-flow-1', engine: 'flow-2',   // 'variant': la raffinatura Laya (che sostituirebbe lo shader) viene saltata
     pos: { x: X, z: Z }, phase: 'hold', advance: 0, loose: 0 };
   const map = getMistTexture(), noise = getNoiseTexture(), eyeMap = eyesStamp();
@@ -359,7 +361,7 @@ export function createFlowDrain({ scene, tunnel = null, player, lights, audio, g
       group.visible = false;
       const glassDone = glass?.done || (glass?.state === 'vanish' && glass.t > .9);
       const passedGlass = pz > Z && distance <= APPROACH_LEAD;
-      if (pz < -8 && (glassDone || passedGlass)) {
+      if (pz < riseAtZ && (glassDone || passedGlass)) {
         D.state = 'rising'; D.t = 0; group.visible = true; wind = audio.wind?.(.09);
         breath = audio.smokeBreath?.([X, 1.2, Z]); breath?.drive(.0, 0, .05);
       } else return;
