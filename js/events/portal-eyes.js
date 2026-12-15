@@ -68,5 +68,69 @@ export function upgradeTunnelEyes(drain) {
   const mesh = new THREE.Mesh(g, mat); mesh.name = 'occhi-di-fuoco-tunnel'; mesh.frustumCulled = false; mesh.renderOrder = -1;
   mesh.onBeforeRender = () => { sprite.getWorldPosition(u.uCenter.value); u.uOp.value = sprite.material.opacity; u.uTime.value = performance.now() / 1000; };
   sprite.visible = false; drain.group.add(mesh); drain.fireEyes = mesh;
+  upgradeTunnelCracks(drain);
+  return drain;
+}
+
+// ---- Mostro del tunnel: occhi con fratture rosse (texture illustrata, trasparenza dal rosso). Pulsano lentamente, le crepe cambiano intensita',
+// alcune ramificazioni compaiono e spariscono, e piu' il mostro si avvicina piu' le fratture diventano incandescenti. Se la texture non carica restano gli occhi di fuoco procedurali.
+const CRACK_VERT = `uniform vec3 uCenter; uniform float uOp; varying vec2 vUv; varying float vAlpha;
+  void main() {
+    vec4 mv = viewMatrix * vec4(uCenter, 1.0); float depth = -mv.z;
+    float sep = .1 + depth * .007, W = sep * 5.04, H = W * .6;                 // distanza tra i centri degli occhi = 2 * sep (nell'immagine sono 0.397 della larghezza)
+    mv.xy += position.xy * vec2(W, H) + vec2(0.0, .125 * H);                      // gli occhi stanno un po' sotto il centro dell'immagine
+    gl_Position = projectionMatrix * mv;
+    vUv = uv; vAlpha = min(1.0, uOp * 1.45) * smoothstep(.5, 1.4, depth) * mix(1.0, exp(-pow(.04 * depth, 2.0)), .55);
+  }`;
+const CRACK_FRAG = `uniform sampler2D uTex, uNoise; uniform float uTime, uRage; varying vec2 vUv; varying float vAlpha;
+  const vec2 EL = vec2(.31, .375), ER = vec2(.68, .38);
+  void main() {
+    float t = uTime;
+    vec2 n = texture2D(uNoise, vUv * vec2(3.2, 2.0) + vec2(t * .03, -t * .05)).gb - .5;
+    vec4 tx = texture2D(uTex, vUv + n * .005 * (1.0 + uRage));                       // ondeggio di calore appena percettibile
+    float a = tx.a; if (a < .01) discard;
+    vec3 c = tx.rgb;
+    float heat = smoothstep(.28, .62, c.g);                                           // crepe e vene luminose; il corpo arancio resta piu' scuro (niente bagliore eccessivo)
+    vec2 pl = (vUv - EL) * vec2(1.67, 1.0), pr = (vUv - ER) * vec2(1.67, 1.0);
+    float cs = .883, sn = .469;
+    vec2 ql = vec2(dot(pl, vec2(cs, -sn)), dot(pl, vec2(sn, cs))), qr = vec2(dot(pr, vec2(cs, sn)), dot(pr, vec2(-sn, cs)));
+    float eyeM = 1.0 - smoothstep(.55, 1.0, min(length(ql / vec2(.16, .078)), length(qr / vec2(.16, .078))));
+    float pulse = .5 + .5 * sin(t * .95 + eyeM * 0.0), pulse2 = .5 + .5 * sin(t * .95 + 1.3);
+    float eyeGain = mix(.85, 1.25, mix(pulse, pulse2, step(.5, vUv.x))) * (1.0 + .3 * uRage);   // pulsazione lenta, i due occhi sfasati
+    float fl = texture2D(uNoise, vUv * vec2(3.0, 2.2) + vec2(t * .05, t * .035)).r;
+    float crackGain = .32 + .95 * smoothstep(.22, .78, fl + .38 * uRage);               // intensita' variabile
+    float dE = min(length(pl), length(pr));
+    float grow = .2 + .42 * (.5 + .5 * sin(t * .23 + fl * 6.0)) + .5 * uRage;          // ramificazioni che compaiono e scompaiono, piu' lunghe con la rabbia
+    float vis = 1.0 - smoothstep(grow - .08, grow + .1, dE + (fl - .5) * .28);
+    float gain = mix(crackGain * vis, eyeGain, eyeM);
+    vec3 col = c * mix(.55, 1.2, heat);
+    col = mix(col, vec3(1.0, .62, .3) * (.55 + heat), uRage * heat * .7) + vec3(.3, .15, .04) * uRage * heat;   // incandescenza progressiva
+    col += vec3(.22, .1, .08) * eyeM * eyeGain * .4;
+    float veil = texture2D(uNoise, vUv * vec2(2.1, 1.5) + vec2(-t * .04, t * .03)).r;
+    a *= .7 + .45 * smoothstep(.2, .8, veil);                                          // fumo che passa davanti: gli occhi stanno dentro la sua densita'
+    vec3 emit = min(col * a * gain * vAlpha * .9, vec3(1.05));
+    gl_FragColor = vec4(emit, a * .22 * vAlpha);
+  }`;
+
+export function upgradeTunnelCracks(drain) {
+  const fire = drain?.fireEyes, sprite = drain?.group?.getObjectByName('occhi-nel-fumo');
+  if (!fire || !sprite || drain.crackEyes) return drain;
+  const plane = new THREE.PlaneGeometry(1, 1);
+  const u = { uTex: { value: null }, uNoise: fire.material.uniforms.uNoise, uTime: { value: 0 }, uRage: { value: 0 }, uCenter: { value: new THREE.Vector3() }, uOp: { value: 0 } };
+  const mat = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: true, fog: false,
+    blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: CRACK_VERT, fragmentShader: CRACK_FRAG });
+  const mesh = new THREE.Mesh(plane, mat); mesh.name = 'occhi-fratture-tunnel'; mesh.frustumCulled = false; mesh.renderOrder = -1; mesh.visible = false;
+  let rage = 0, last = performance.now();
+  mesh.onBeforeRender = (renderer, scene, camera) => {
+    const now = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now;
+    sprite.getWorldPosition(u.uCenter.value); u.uOp.value = sprite.material.opacity; u.uTime.value = now / 1000;
+    const d = camera.position.distanceTo(u.uCenter.value), k = Math.max(0, Math.min(1, (10 - d) / 7.5)), target = mesh.userData.forceRage ?? k * k * (3 - 2 * k);
+    rage += (target - rage) * Math.min(1, dt * 1.6); u.uRage.value = rage;   // si accende piano quando si avvicina
+  };
+  mesh.userData.u = u;
+  new THREE.TextureLoader().load(new URL('./portal-cracks.webp', import.meta.url).href, (t) => {
+    t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    u.uTex.value = t; mesh.visible = true; fire.visible = false; drain.group.add(mesh); drain.crackEyes = mesh;
+  }, undefined, () => {});
   return drain;
 }
