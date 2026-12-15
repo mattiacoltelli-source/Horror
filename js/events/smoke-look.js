@@ -73,7 +73,7 @@ const FRAG = `uniform sampler2D uMap, uNoise, uAtlas, uVein; uniform vec3 uColor
         float r = fract(t * (.1 + .012 * fk) - s * 1.7 + fk * .37);                              // impulso che corre dal centro verso fuori, con la coda dietro
         float pk = smoothstep(0.0, .06, r) * pow(1.0 - r, 3.0);
         float irr = (.65 + .35 * sin(P.y * 29.0 + P.x * 17.0 + fk * 5.3 + t * .4)) * (.74 + .26 * pow(.5 + .5 * sin(t * 2.7 - s * 7.0 + fk * 1.9), 2.0));   // battito che si allontana dal cuore
-        vec3 em = act * cover * exp(-dz * dz) * irr * (.3 + .7 * pk) * (1.0 - .55 * s) * mix(vec3(.28, .015, .01), vec3(.5, .08, .03), pk);
+        vec3 em = act * cover * exp(-dz * dz) * irr * (.3 + .7 * pk) * (1.0 - .55 * s) * mix(vec3(.8, .07, .03), vec3(1.0, .42, .1), pk) * (.34 + .2 * pk);   // stessi colori delle fratture degli occhi (brace -> arancio), ma molto piu' deboli
         float msk = smoothstep(.06, .34, a) * ends * vVn;
         col += em * msk * 1.2; aF = max(aF, min(.9, em.r * 3.8 * msk));
       }
