@@ -145,13 +145,13 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
   for (let j = 0; j < NR; j++) state[((NC + j) * 6) * 4 + 3] = -1000;
 
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-    uMap: { value: mist }, uNoise: { value: noise }, uState: { value: stateTex }, uLook: { value: lookTex }, uAtlas: { value: null }, uVein: { value: null }, uDens: { value: 1 }, uTime: { value: 0 }, uMassT: { value: -10 }, uGlow: { value: 0 }, uSprite: { value: 0 },
+    uMap: { value: mist }, uNoise: { value: noise }, uState: { value: stateTex }, uLook: { value: lookTex }, uAtlas: { value: null }, uVein: { value: null }, uDens: { value: 1 }, uHorns: { value: 1 }, uTime: { value: 0 }, uMassT: { value: -10 }, uGlow: { value: 0 }, uSprite: { value: 0 },
     uPortal: { value: new THREE.Vector4(PORTAL.x, PORTAL.y, PORTAL.z, PORTAL.r) }, uAx: { value: new THREE.Vector2(0, 0) },
   }]);
   uniforms.uMap.value = mist; uniforms.uNoise.value = noise; uniforms.uState.value = stateTex; uniforms.uLook.value = lookTex;   // merge() clona le texture: rimettiamo quelle vere
   const smokeMat = new THREE.ShaderMaterial({ uniforms, transparent: true, depthWrite: false, depthTest: true, fog: true,
     vertexShader: `attribute float aCreature; attribute vec3 aTarget; attribute vec4 aA, aB;
-      uniform sampler2D uState, uLook; uniform float uTime, uMassT, uGlow, uSprite, uDens; uniform vec4 uPortal;
+      uniform sampler2D uState, uLook; uniform float uTime, uMassT, uGlow, uSprite, uDens, uHorns; uniform vec4 uPortal;
       varying vec2 vUv, vTm; varying float vAlpha, vErode, vSeed, vBehind, vTint, vEmb, vCore, vTile, vVn, vLod; varying vec3 vWorld, vCol, vB, vPal, vEm0, vEm1;
       #include <fog_pars_vertex>
       ${TURB_GLSL}
@@ -179,7 +179,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
           if (F.z > .5) {   // mostri: fumo piu' mosso in basso (meno sagoma umana); sulla testa due piccole corna di fumo
             float lowB = 1.0 - smoothstep(.1, .62, h);
             w += .9 * lowB;
-            if (h > .84 && fract(phase * 3.71) < .62) {   // ~metà delle particelle della testa si dispone lungo due corna ricurve
+            if (h > .84 && fract(phase * 3.71) < .62 * uHorns) {   // uHorns = 0: corna procedurali spente (banco di prova)   // ~metà delle particelle della testa si dispone lungo due corna ricurve
               float sd = fract(phase * 5.37) < .5 ? -1.0 : 1.0; hornT = fract(phase * 13.13); hornK = 1.0;
               p = c + vec3(sd * (.09 + .2 * sin(hornT * 1.9)) * S1.w * L3.x, (.93 + .42 * hornT) * syw, -.02 * S1.w * hornT);
             }

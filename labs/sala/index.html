@@ -4,7 +4,7 @@
 #ui button{min-height:44px;min-width:44px;padding:0 14px;border:1px solid #fff3;border-radius:10px;background:#111c;color:#ddd;font:inherit}
 #st{position:fixed;top:6px;left:8px;color:#8a8;font:11px ui-monospace,monospace;pointer-events:none;text-shadow:0 0 3px #000}</style>
 <canvas id="c"></canvas><div id="st"></div>
-<div id="ui"><button id="re">Ricomincia</button><button id="inv">Salta all'invasione</button><button id="slow">Tempo ×1</button></div>
+<div id="ui"><button id="re">Ricomincia</button><button id="inv">Salta all'invasione</button><button id="slow">Tempo ×1</button><button id="horn">Corna</button></div>
 <script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script>
 <script type="module">
 // Ambiente di prova per la sala della folla (versione Alice): sala vuota, nebbia e portale con le creature, stesso codice del gioco (createHallPortal).
@@ -31,6 +31,68 @@ const A = createHallPortal({ scene, group, audio: null, lights: null, lowQuality
 const cam0 = new THREE.Vector3(.1, 1.62, -51); let yaw = +(q.get('yaw') || 0), pitch = +(q.get('pitch') || 0), speed = 1, fastForward = +(q.get('t') || 0);
 camera.position.copy(cam0);
 await A.prepare(renderer, camera);
+// ---- corna (solo banco di prova): immagine di fumo con trasparenza, billboard sulla testa di ogni mostro; i tratti alti ondeggiano e si erodono come fiamma di fumo ----
+const hornTex = await new Promise((res) => new THREE.TextureLoader().load('./corna.webp', res, undefined, () => res(null)));
+const D = A.debug, mons = D.C.filter((c) => c.tier > 0);
+let horns = null, hornsOn = q.get('corna') !== '0';
+if (hornTex) {
+  hornTex.colorSpace = THREE.NoColorSpace; hornTex.minFilter = THREE.LinearMipmapLinearFilter; hornTex.generateMipmaps = true;
+  const g = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(1, 1); pl.translate(0, .5, 0);
+  g.index = pl.index; g.setAttribute('position', pl.attributes.position); g.setAttribute('uv', pl.attributes.uv);
+  const n = mons.length, aC = new Float32Array(n * 4), aD = new Float32Array(n * 4), aT = new Float32Array(n * 3), aE = new Float32Array(n * 3);
+  mons.forEach((c, k) => { const o = c.i * 20; aT.set([D.look[o] * 3.2, D.look[o + 1] * 3.2, D.look[o + 2] * 3.2], k * 3); aE.set([D.look[o + 8], D.look[o + 9], D.look[o + 10]], k * 3); aD[k * 4 + 1] = c.seed; });
+  const bC = new THREE.InstancedBufferAttribute(aC, 4), bD = new THREE.InstancedBufferAttribute(aD, 4);
+  bC.setUsage(THREE.DynamicDrawUsage); bD.setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute('aC', bC); g.setAttribute('aD', bD); g.setAttribute('aT', new THREE.InstancedBufferAttribute(aT, 3)); g.setAttribute('aE', new THREE.InstancedBufferAttribute(aE, 3)); g.instanceCount = n;
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: true, fog: true,
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTex: { value: hornTex }, uNoise: { value: D.uniforms.uNoise.value }, uTime: D.uniforms.uTime, uLift: { value: +(q.get('lift') || .03) } }]),
+    vertexShader: `attribute vec4 aC, aD; attribute vec3 aT, aE; varying vec2 vUv; varying float vA, vSeed, vHeat; varying vec3 vT, vE;
+      #include <fog_pars_vertex>
+      void main() {
+        vec3 d = cameraPosition - aC.xyz; vec3 right = normalize(vec3(d.z, 0.0, -d.x) + vec3(1e-4, 0.0, 0.0));
+        float W = aC.w, H = W * .683;
+        vec3 wp = aC.xyz + right * position.x * W + vec3(0.0, position.y * H, 0.0);
+        vec4 mvPosition = viewMatrix * vec4(wp, 1.0); gl_Position = projectionMatrix * mvPosition;
+        vUv = uv; vA = aD.x * smoothstep(.5, 1.6, -mvPosition.z); vSeed = aD.y; vHeat = aD.z; vT = aT; vE = aE;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `uniform sampler2D uTex, uNoise; uniform float uTime, uLift; varying vec2 vUv; varying float vA, vSeed, vHeat; varying vec3 vT, vE;
+      #include <fog_pars_fragment>
+      void main() {
+        float k = vUv.y, kk = k * k;
+        vec2 n = texture2D(uNoise, vec2(vUv.x * 1.4 + vSeed * 7.0, vUv.y * 1.1 - uTime * .13)).gb - .5;
+        vec2 uv = vUv + n * (.01 + .06 * kk * (1.0 + vHeat));                                   // le punte ondeggiano come fumo che sale
+        uv.x += sin(uTime * (.8 + .3 * fract(vSeed)) + vSeed * 6.0 + k * 3.0) * .018 * kk;
+        vec4 tx = texture2D(uTex, uv);
+        float nz = texture2D(uNoise, vUv * 2.2 + vec2(vSeed * 5.0, -uTime * .06)).r;
+        float a = tx.a * vA * mix(1.0, smoothstep(.12, .62, nz + .3 + .25 * sin(uTime * .6 + vSeed * 9.0)), kk * .8);   // le punte si consumano a tratti
+        if (a < .004) discard;
+        float lum = dot(tx.rgb, vec3(.3333));
+        vec3 col = vec3(.012, .013, .018) + vT * lum * 5.0 + vE * .05 * kk;   // corpo quasi nero, volute piu' chiare nella tavolozza della creatura (si staccano dal buio)
+        float edge = clamp(4.0 * a * (1.0 - a), 0.0, 1.0);
+        gl_FragColor = vec4(col + uLift, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        gl_FragColor.rgb += vE * edge * kk * vHeat * .55;                                         // brace sul bordo delle punte, nella tavolozza della creatura
+        #include <fog_fragment>
+      }` });
+  horns = new THREE.Mesh(g, m); horns.frustumCulled = false; horns.renderOrder = 6.4; horns.userData = { aC, aD, bC, bD }; scene.add(horns);
+}
+const setHorns = (on) => { hornsOn = on; D.uniforms.uHorns.value = on && horns ? 0 : 1; if (horns) horns.visible = on; document.getElementById('horn').style.background = on ? '#5a1a1acc' : ''; };
+function updateHorns(t) {
+  if (!horns || !hornsOn) return;
+  const { aC, aD, bC, bD } = horns.userData, st = D.state;
+  mons.forEach((c, k) => {
+    const o = c.i * 24, lo = c.i * 20, sy = st[o + 3], sx = st[o + 7], wm = D.look[lo + 12], hm = D.look[lo + 13], vis = st[o + 15], spread = st[o + 17], mat = st[o + 23];
+    const hx = st[o + 4] + .12 * (st[o + 8] - st[o + 4]), hy = st[o + 5] + .12 * (st[o + 9] - st[o + 5]), z = st[o + 6] + .12 * (st[o + 10] - st[o + 6]);   // stessa testa degli occhi
+    const x = hx + .08 * sx * wm, y = hy + 1.91 * sy * hm - 1.05 * sy + .1 * sy;
+    aC[k * 4] = x; aC[k * 4 + 1] = y; aC[k * 4 + 2] = z; aC[k * 4 + 3] = 1.0 * sy * wm * hornScale;
+    const cond = c.path ? Math.min(1, Math.max(0, (mat - .3) / .6)) : .55;
+    aD[k * 4] = vis * (1 - Math.min(1, spread * 1.6)) * cond * (z > -83 ? 1 : 0); aD[k * 4 + 2] = Math.min(1, .3 + .7 * (st[o + 16]));   // calore: segue l'accensione degli occhi
+  });
+  bC.needsUpdate = true; bD.needsUpdate = true;
+}
+let hornScale = +(q.get('cs') || 1);
 function restart() { A.enable(); A.start(); }
 const ff0 = fastForward; fastForward = 0; restart(); window.__ready = false;
 const fwd = (t) => { camera.updateMatrixWorld(true); for (let s = 0; s < t; s += .05) A.update(.05, camera); };
@@ -38,6 +100,8 @@ if (ff0) fwd(ff0);
 if (q.has('cz')) camera.position.set(+(q.get('cx') || .1), +(q.get('cy') || 1.62), +q.get('cz'));   // dopo l'avanzamento: per guardare una creatura da vicino
 const btn = id => document.getElementById(id);
 btn('re').onclick = () => { A.done = false; restart(); }; btn('inv').onclick = () => fwd(Math.max(0, 12.3 - A.t));
+btn('horn').onclick = () => setHorns(!hornsOn);
+setHorns(hornsOn);
 btn('slow').onclick = e => { speed = speed === 1 ? .35 : 1; e.target.textContent = 'Tempo ×' + speed; };
 let drag = false, lx = 0, ly = 0;
 canvas.addEventListener('pointerdown', e => { drag = true; lx = e.clientX; ly = e.clientY; }); addEventListener('pointerup', () => { drag = false; });
@@ -47,7 +111,7 @@ let last = performance.now(), frames = 0, acc = 0, fps = 0;
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now; frames++; acc += dt; if (acc > .5) { fps = frames / acc; frames = 0; acc = 0; }
   camera.rotation.set(pitch, yaw, 0); camera.updateMatrixWorld(true);
-  A.update(dt * speed, camera); window.__ready = true;
+  A.update(dt * speed, camera); updateHorns(); window.__ready = true;
   st.textContent = `${A.phase}  t ${A.t.toFixed(1)} s  ${fps.toFixed(0)} fps  chiamate ${renderer.info.render.calls}`;
   renderer.render(scene, camera); requestAnimationFrame(frame);
 }
