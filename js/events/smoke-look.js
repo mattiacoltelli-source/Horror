@@ -68,7 +68,7 @@ const FRAG = `uniform sampler2D uMap, uNoise, uAtlas, uVein; uniform vec3 uColor
         float s = vt.g, id = floor(vt.b * 7.0 + .5), fk = id;
         float per = 9.0 + 1.3 * fk + .6 * sin(fk * 2.1);
         float act = smoothstep(.68, .92, .5 + .5 * cos(6.2832 * t / per + fk * .7854 + .6));   // 8 settori a turno, mai tutti: mediamente due o tre accesi
-        float pw = length(fwidth(P.xy)), hw = max(.0052 * (1.0 - .45 * s), .5 * pw), aa = max(.0017, .3 * pw);
+        float pw = length(fwidth(P.xy)), hw = max(.00707 * (1.0 - .45 * s), .68 * pw), aa = max(.0023, .3 * pw);   // spessore +36%
         float cover = 1.0 - smoothstep(hw - aa, hw + aa, dm);
         float zv = .26 * sin(fk * 2.9 + 1.0) + .2 * sin(s * 6.0 + fk * 1.7), dz = (P.z - zv) / .55;   // profondita' propria di ogni vena
         float ends = smoothstep(.08, .25, P.y) * (1.0 - smoothstep(1.98, 2.06, P.y));            // arrivano fino agli occhi (la rete si ferma a 10 cm da loro)
