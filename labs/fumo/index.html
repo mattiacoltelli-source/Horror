@@ -4,7 +4,7 @@
 #ui button{min-height:44px;min-width:44px;padding:0 14px;border:1px solid #fff3;border-radius:10px;background:#111c;color:#ddd;font:inherit}#ui button.on{background:#5a1a1acc;border-color:#d55}
 #st{position:fixed;top:6px;left:8px;color:#8a8;font:11px ui-monospace,monospace;pointer-events:none;text-shadow:0 0 3px #000}</style>
 <canvas id="c"></canvas><div id="st"></div>
-<div id="ui"><button id="re">Ricomincia</button><button id="dis">Dissolvi</button><button id="auto" >Ciclo auto</button><button id="nr">−</button><button id="fr">+</button><button id="rage">Rabbia</button></div>
+<div id="ui"><button id="re">Ricomincia</button><button id="dis">Dissolvi</button><button id="auto" >Ciclo auto</button><button id="nr">−</button><button id="fr">+</button><button id="rage">Rabbia</button><button id="crk">Crepe sempre</button></div>
 <script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script>
 <script type="module">
 // Ambiente di prova per il mostro di fumo del tunnel (versione Alice): solo il mostro, la nebbia, il pavimento e la torcia del gioco.
@@ -39,10 +39,11 @@ async function spawn() {
   ready = false; goneT = 0; player.pos.z = -45 + 24;
   const d = createFlowDrain({ scene, tunnel: null, player, lights: { lamps: [0, 0, 0, 1], lamp() {} }, audio: {}, glass: { done: true }, lowQuality: q.get('q') === 'low' });
   upgradeTunnelEyes(d);
+  for (let i = 0; i < 60 && !d.smokeLook; i++) await new Promise(r => setTimeout(r, 100));   // il look del fumo si carica in modo asincrono
+  drain = d; applyCrk(); drain = null;
   try { await d.prepare(renderer, camera); } catch (e) { console.warn(e); }
   drain = d; ready = true;
 }
-await spawn();
 const btn = id => document.getElementById(id);
 btn('re').onclick = () => spawn();
 btn('dis').onclick = () => { player.pos.z = (drain?.pos.z ?? -45) + 7; };   // il giocatore si avvicina: parte la dissolvenza vera
@@ -50,12 +51,24 @@ btn('auto').onclick = e => { auto = !auto; e.target.classList.toggle('on', auto)
 btn('nr').onclick = () => { dist = Math.max(1.5, dist - 1); }; btn('fr').onclick = () => { dist = Math.min(30, dist + 1); };
 btn('rage').onclick = e => { rage = !rage; e.target.classList.toggle('on', rage); }; btn('rage').classList.toggle('on', rage);
 btn('auto').classList.toggle('on', auto);
+// «Crepe sempre»: solo per la prova. Le crepe del gioco sono rare e discrete; qui ogni "posto" ne tiene sempre una (nasce, pulsa, svanisce, poi un'altra), cosi' si giudicano subito.
+let crkAlways = q.get('crepe') !== '0';
+const CRK_A = 'float x = (u - P * (.05 + .35 * hh.y)) / (2.8 + 2.2 * hh.z);', CRK_B = 'float x = u / P;', CRK_C = 'step(.18, h2.x)';
+function applyCrk() {
+  const m = drain?.group.getObjectByName('fumo-istanzato')?.material; if (!m || !drain.smokeLook) return;
+  const v = m.vertexShader, on = v.includes(CRK_B), want = crkAlways;
+  if (want === on || (want && !v.includes(CRK_A)) || (!want && !v.includes(CRK_B))) return;
+  m.vertexShader = want ? v.replace(CRK_A, CRK_B).replace(CRK_C, '1.0') : v.replace(CRK_B, CRK_A).replace('* 1.0 *', '* ' + CRK_C + ' *'); m.needsUpdate = true;
+}
+btn('crk').classList.toggle('on', crkAlways);
+btn('crk').onclick = e => { crkAlways = !crkAlways; e.target.classList.toggle('on', crkAlways); applyCrk(); };
 let drag = false, lx = 0, ly = 0;
 canvas.addEventListener('pointerdown', e => { drag = true; lx = e.clientX; ly = e.clientY; });
 addEventListener('pointerup', () => { drag = false; });
 addEventListener('pointermove', e => { if (!drag) return; yaw -= (e.clientX - lx) * .005; pitch = Math.max(-.6, Math.min(.9, pitch + (e.clientY - ly) * .004)); lx = e.clientX; ly = e.clientY; });
 addEventListener('wheel', e => { dist = Math.max(1.5, Math.min(30, dist + e.deltaY * .01)); });
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+await spawn();
 let last = performance.now(), tgt = new THREE.Vector3(.3, 1.3, -45), hold = 0;
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
