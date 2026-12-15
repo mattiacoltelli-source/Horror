@@ -11,7 +11,7 @@
 //  - moto interno: rotori a piu' scale sfasati per ogni massa, con masse che si staccano dal corpo e si riuniscono.
 import * as THREE from 'three';
 
-const FRAG = `uniform sampler2D uMap, uNoise, uAtlas, uVein; uniform vec3 uColor; uniform float uTime;
+export const FRAG = `uniform sampler2D uMap, uNoise, uAtlas, uVein; uniform vec3 uColor; uniform float uTime;
   varying vec2 vUv; varying float vAlpha, vErode, vSeed, vTint, vEmb, vCore, vTile, vVn; varying vec3 vB;
   #include <fog_pars_fragment>
   vec3 ember(float i) { return mix(vec3(.93, .34, .08), vec3(1.0, .42, .1), smoothstep(.1, .6, i)); }   // stessa tavolozza degli occhi e delle fratture (portal-eyes.js)
@@ -92,15 +92,55 @@ const FRAG = `uniform sampler2D uMap, uNoise, uAtlas, uVein; uniform vec3 uColor
 
 const swap = (src, a, b) => { if (!src.includes(a)) throw new Error('smoke look patch: ' + a.slice(0, 48)); return src.replace(a, b); };
 
+// Risorse GPU condivise (atlante del fumo e rete di venature): le caricano sia il mostro del tunnel sia le creature della sala, una volta sola.
+let texturesP = null;
+export function loadSmokeLookTextures() {
+  return texturesP ??= (() => {
+    const load = (f) => new Promise((res) => new THREE.TextureLoader().load(new URL(f, import.meta.url).href, res, undefined, () => res(null)));
+    return Promise.all([load('./smoke-atlas.webp'), load('./smoke-veins.webp')]).then(([atlas, veins]) => {
+      if (!atlas) { texturesP = null; return null; }   // offline senza cache: si riprova la prossima volta
+      atlas.colorSpace = THREE.NoColorSpace; atlas.wrapS = atlas.wrapT = THREE.ClampToEdgeWrapping;
+      atlas.minFilter = THREE.LinearMipmapLinearFilter; atlas.magFilter = THREE.LinearFilter; atlas.generateMipmaps = true; atlas.anisotropy = 1; atlas.name = 'atlante-fumo';
+      // rete di venature: campo di distanza, niente mipmap; se non si carica resta una texture "vuota" (nessuna vena) e il resto del look funziona lo stesso
+      if (veins) { veins.colorSpace = THREE.NoColorSpace; veins.wrapS = veins.wrapT = THREE.ClampToEdgeWrapping; veins.minFilter = veins.magFilter = THREE.LinearFilter; veins.generateMipmaps = false; veins.name = 'rete-venature'; }
+      else { veins = new THREE.DataTexture(new Uint8Array([255, 0, 0, 255]), 1, 1); veins.needsUpdate = true; }
+      return { atlas, veins };
+    });
+  })();
+}
+
+// Variante per le creature della sala: stesso fragment shader del mostro del tunnel, con tavolozza, ritmo e clip del portale per creatura.
+// Differenze (tutte da varying calcolati nel vertex shader): vPal = colore dei filamenti, vEm0/vEm1 = brace di vene e occhi, vTm = (velocita', sfasamento) del tempo
+// proprio della creatura (volute e battiti non sono mai sincronizzati), vLod = 0 vicino .. 1 lontano (meno lavoro per pixel).
+export function hallLookFrag() {
+  let f = FRAG;
+  f = swap(f, 'uniform vec3 uColor; uniform float uTime;', 'uniform float uTime; uniform vec4 uPortal; uniform vec2 uAx;');
+  f = swap(f, 'varying vec2 vUv; varying float vAlpha, vErode, vSeed, vTint, vEmb, vCore, vTile, vVn; varying vec3 vB;',
+    'varying vec2 vUv; varying float vAlpha, vErode, vSeed, vTint, vEmb, vCore, vTile, vVn, vLod, vBehind; varying vec3 vB, vPal, vEm0, vEm1, vWorld; varying vec2 vTm;');
+  f = swap(f, 'vec3 ember(float i) { return mix(vec3(.93, .34, .08), vec3(1.0, .42, .1), smoothstep(.1, .6, i)); }   // stessa tavolozza degli occhi e delle fratture (portal-eyes.js)',
+    'vec3 ember(float i) { return mix(vEm0, vEm1, smoothstep(.1, .6, i)); }   // brace della creatura: stessa funzione del tunnel, colori propri');
+  f = swap(f, 'float t = uTime;', 'float t = vTm.y + uTime * vTm.x;');
+  f = swap(f, 'vec4 B = tile(tb, ub + .5);', 'vec4 B = vLod > .14 ? vec4(0.0) : tile(tb, ub + .5);   // lontano: una sola tessera');
+  f = swap(f, 'vec3 dark = vec3(.052, .057, .068), lightc = mix(vec3(dot(uColor, vec3(.333))), uColor, .45) * (2.094 * vTint);',
+    'vec3 dark = vec3(.052, .057, .068) * .55 + vPal * .22, lightc = mix(vec3(dot(vPal, vec3(.333))), vPal, .85) * (2.094 * vTint);');
+  f = swap(f, '    if (a * va < .012) discard;',
+    `    if (vBehind > .002) {   // dentro il portale si vede solo attraverso il disco: raggio dalla camera -> piano del portale
+      vec3 rd = vWorld - cameraPosition; float tp = (uPortal.z - cameraPosition.z) / min(rd.z, -.001);
+      vec2 hq = ((cameraPosition + rd * tp).xy - uPortal.xy) / max(uAx, vec2(.02));
+      a *= mix(1.0, 1.0 - smoothstep(.78, .98, length(hq)), vBehind);
+    }
+    if (a * va < .012) discard;`);
+  f = swap(f, 'if (vVn > .004) {', 'if (vVn > .004 && vLod < .5) {');
+  return f;
+}
+
 export function upgradeTunnelSmokeLook(drain) {
   const cloud = drain?.group?.getObjectByName('fumo-istanzato'), m = cloud?.material;
   if (!m || drain.smokeLook || !m.uniforms || !m.fragmentShader.includes('vEmb')) return Promise.resolve(drain);
-  const load = (f) => new Promise((res) => new THREE.TextureLoader().load(new URL(f, import.meta.url).href, res, undefined, () => res(null)));
-  return Promise.all([load('./smoke-atlas.webp'), load('./smoke-veins.webp')]).then(([atlas, veins]) => {
-    if (!atlas) return drain;
+  return loadSmokeLookTextures().then((tex) => {
+    if (!tex) return drain;
+    const { atlas, veins } = tex;
     try {
-      atlas.colorSpace = THREE.NoColorSpace; atlas.wrapS = atlas.wrapT = THREE.ClampToEdgeWrapping;
-      atlas.minFilter = THREE.LinearMipmapLinearFilter; atlas.magFilter = THREE.LinearFilter; atlas.generateMipmaps = true; atlas.anisotropy = 1; atlas.name = 'atlante-fumo';
       let vs = m.vertexShader;
       vs = swap(vs, 'varying vec2 vUv; varying float vAlpha, vErode, vSeed, vTint, vEmb;', 'varying vec2 vUv; varying float vAlpha, vErode, vSeed, vTint, vEmb, vCore, vTile, vVn; varying vec3 vB;');
       // moto interno: rotori a piu' scale, sfasati per ogni massa; ogni tanto una massa si stacca dal corpo e si riunisce (la posizione della presenza non cambia)
@@ -124,9 +164,6 @@ export function upgradeTunnelSmokeLook(drain) {
       // contenimento morbido: niente pareti e soffitto netti (prima lo spostamento veniva tagliato in un parallelepipedo)
       vs = swap(vs, 'lx = clamp(lx, -1.25, 1.25);', 'lx = 1.3 * (1.0 - exp(-2.0 * lx / 1.3)) / (1.0 + exp(-2.0 * lx / 1.3));');
       vs = swap(vs, 'p.y = clamp(p.y, .03, 2.5);', 'p.y = max(p.y, .03); { float ey = exp(-2.0 * max(p.y - 1.9, 0.0) / .6); p.y = p.y < 1.9 ? p.y : 1.9 + .6 * (1.0 - ey) / (1.0 + ey); }');
-      // rete di venature: campo di distanza, niente mipmap; se non si carica resta una texture "vuota" (nessuna vena) e il resto del look funziona lo stesso
-      if (veins) { veins.colorSpace = THREE.NoColorSpace; veins.wrapS = veins.wrapT = THREE.ClampToEdgeWrapping; veins.minFilter = veins.magFilter = THREE.LinearFilter; veins.generateMipmaps = false; veins.name = 'rete-venature'; }
-      else { veins = new THREE.DataTexture(new Uint8Array([255, 0, 0, 255]), 1, 1); veins.needsUpdate = true; }
       m.uniforms.uAtlas = { value: atlas }; m.uniforms.uVein = { value: veins };
       m.vertexShader = vs; m.fragmentShader = FRAG; m.needsUpdate = true; drain.smokeLook = true;
     } catch (e) { console.warn(e.message); }

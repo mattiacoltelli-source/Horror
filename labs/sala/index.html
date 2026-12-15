@@ -1,0 +1,55 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Sala della folla</title>
+<style>html,body{margin:0;background:#000;height:100%;overflow:hidden;touch-action:none;font:13px system-ui,sans-serif}canvas{display:block;width:100vw;height:100vh}
+#ui{position:fixed;left:0;right:0;bottom:0;padding:8px 8px calc(8px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:6px;justify-content:center;background:linear-gradient(transparent,#000a)}
+#ui button{min-height:44px;min-width:44px;padding:0 14px;border:1px solid #fff3;border-radius:10px;background:#111c;color:#ddd;font:inherit}
+#st{position:fixed;top:6px;left:8px;color:#8a8;font:11px ui-monospace,monospace;pointer-events:none;text-shadow:0 0 3px #000}</style>
+<canvas id="c"></canvas><div id="st"></div>
+<div id="ui"><button id="re">Ricomincia</button><button id="inv">Salta all'invasione</button><button id="slow">Tempo ×1</button></div>
+<script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script>
+<script type="module">
+// Ambiente di prova per la sala della folla (versione Alice): sala vuota, nebbia e portale con le creature, stesso codice del gioco (createHallPortal).
+// Il giocatore e' fermo all'ingresso; trascina per guardarti attorno. Parametri: ?t=15 (parte da quel secondo), ?cx=&cy=&cz= (camera dopo l'avanzamento), ?ui=0, ?q=low, ?yaw=, ?pitch=, ?debug.
+import * as THREE from 'three';
+import { createHallPortal } from '../../js/events/hall-portal.js';
+const q = new URLSearchParams(location.search);
+const canvas = document.getElementById('c'), st = document.getElementById('st');
+if (q.get('ui') === '0') document.getElementById('ui').style.display = 'none';
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q.has('dpr') ? +q.get('dpr') : 2)); renderer.setSize(innerWidth, innerHeight, false);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.debug.checkShaderErrors = q.has('debug');
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x000000); scene.fog = new THREE.FogExp2(0x040506, 0.034);   // come la sala
+const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.05, 90); camera.rotation.order = 'YXZ';
+scene.add(new THREE.HemisphereLight(0x6a7488, 0x14110f, .22));
+// sala minimale: pavimento, pareti e soffitto scuri (stesse misure della sala: x ±5.5, y 0..5.6, z da -50 a -90)
+const mat = new THREE.MeshStandardMaterial({ color: 0x17181b, roughness: .92 });
+const mk = (w, h, x, y, z, rx, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); scene.add(m); return m; };
+mk(11.2, 44, 0, 0, -70, -Math.PI / 2, 0); mk(11.2, 44, 0, 5.6, -70, Math.PI / 2, 0); mk(44, 5.6, -5.6, 2.8, -70, 0, Math.PI / 2); mk(44, 5.6, 5.6, 2.8, -70, 0, -Math.PI / 2); mk(11.2, 5.6, 0, 2.8, -92, 0, 0);
+for (const [x, z] of [[-3.4, -61.5], [3.6, -86.5], [-3.6, -86]]) { const l = new THREE.PointLight(0xffc27a, 5, 14, 2); l.position.set(x, 3.4, z); scene.add(l); }
+const group = new THREE.Group(); scene.add(group);
+const A = createHallPortal({ scene, group, audio: null, lights: null, lowQuality: q.get('q') === 'low' });
+const cam0 = new THREE.Vector3(.1, 1.62, -51); let yaw = +(q.get('yaw') || 0), pitch = +(q.get('pitch') || 0), speed = 1, fastForward = +(q.get('t') || 0);
+camera.position.copy(cam0);
+await A.prepare(renderer, camera);
+function restart() { A.enable(); A.start(); }
+const ff0 = fastForward; fastForward = 0; restart(); window.__ready = false;
+const fwd = (t) => { camera.updateMatrixWorld(true); for (let s = 0; s < t; s += .05) A.update(.05, camera); };
+if (ff0) fwd(ff0);
+if (q.has('cz')) camera.position.set(+(q.get('cx') || .1), +(q.get('cy') || 1.62), +q.get('cz'));   // dopo l'avanzamento: per guardare una creatura da vicino
+const btn = id => document.getElementById(id);
+btn('re').onclick = () => { A.done = false; restart(); }; btn('inv').onclick = () => fwd(Math.max(0, 12.3 - A.t));
+btn('slow').onclick = e => { speed = speed === 1 ? .35 : 1; e.target.textContent = 'Tempo ×' + speed; };
+let drag = false, lx = 0, ly = 0;
+canvas.addEventListener('pointerdown', e => { drag = true; lx = e.clientX; ly = e.clientY; }); addEventListener('pointerup', () => { drag = false; });
+addEventListener('pointermove', e => { if (!drag) return; yaw -= (e.clientX - lx) * .005; pitch = Math.max(-.7, Math.min(.7, pitch - (e.clientY - ly) * .004)); lx = e.clientX; ly = e.clientY; });
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+let last = performance.now(), frames = 0, acc = 0, fps = 0;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now; frames++; acc += dt; if (acc > .5) { fps = frames / acc; frames = 0; acc = 0; }
+  camera.rotation.set(pitch, yaw, 0); camera.updateMatrixWorld(true);
+  A.update(dt * speed, camera); window.__ready = true;
+  st.textContent = `${A.phase}  t ${A.t.toFixed(1)} s  ${fps.toFixed(0)} fps  chiamate ${renderer.info.render.calls}`;
+  renderer.render(scene, camera); requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame); window.__lab = { bench(n = 20) { const t0 = performance.now(); for (let i = 0; i < n; i++) renderer.render(scene, camera); const gl = renderer.getContext(); const px = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return (performance.now() - t0) / n; }, A, scene, camera, renderer, fwd, set(o) { ({ yaw = yaw, pitch = pitch } = o); }, get cam() { return camera; } };
+</script>

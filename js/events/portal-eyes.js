@@ -77,7 +77,7 @@ export function upgradeTunnelEyes(drain) {
 // la linea si disegna nello shader con spessore che cala verso la punta e non si impasta mai in macchie, da vicino come da lontano.
 // Impulsi di energia percorrono le crepe partendo dagli occhi; piu' il mostro e' vicino, piu' le crepe sono lunghe, numerose e incandescenti (sempre meno luminose degli occhi).
 // Se le texture non caricano restano gli occhi di fuoco procedurali.
-const CRACK_VERT = `uniform vec3 uCenter; uniform float uOp; varying vec2 vUv; varying float vAlpha; varying float vTw;
+export const CRACK_VERT = `uniform vec3 uCenter; uniform float uOp; varying vec2 vUv; varying float vAlpha; varying float vTw;
   void main() {
     vec4 mv = viewMatrix * vec4(uCenter, 1.0); float depth = -mv.z;
     float sep = .1 + depth * .007, W = sep * 8.4, H = W * .599; vTw = W / 768.0;   // metri per texel                     // canvas 768x460: gli occhi (stessa grandezza di prima) occupano .238 della larghezza
@@ -85,7 +85,7 @@ const CRACK_VERT = `uniform vec3 uCenter; uniform float uOp; varying vec2 vUv; v
     gl_Position = projectionMatrix * mv;
     vUv = uv; vAlpha = min(1.0, uOp * 1.45) * smoothstep(.5, 1.4, depth) * mix(1.0, exp(-pow(.04 * depth, 2.0)), .55);
   }`;
-const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, uRage, uDis, uMid; varying vec2 vUv; varying float vAlpha; varying float vTw;
+export const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, uRage, uDis, uMid; varying vec2 vUv; varying float vAlpha; varying float vTw;
   float hsh(float x) { return fract(sin(x * 12.9898 + 78.233) * 43758.5453); }
   vec3 ember(float i) { return mix(vec3(.93, .34, .08), vec3(1.0, .42, .1), smoothstep(.1, .6, i)); }   // unica tavolozza di occhi, fratture, vene del corpo e braci del fumo (smoke-look.js)
   void main() {
@@ -130,6 +130,36 @@ const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, u
     gl_FragColor = vec4(emit * vAlpha, alpha * vAlpha);
   }`;
 
+// Variante per le creature della sala: stessa grafica del mostro del tunnel (occhi a texture + fratture), con brace, ritmo, rabbia, intensita' e dissolvenza per creatura (varying)
+// e il clip sul disco del portale. Si deriva da CRACK_FRAG: un solo shader da mantenere.
+export function hallCrackFrag() {
+  const swap = (src, a, b) => { if (!src.includes(a)) throw new Error('crack patch: ' + a.slice(0, 48)); return src.replace(a, b); };
+  let f = CRACK_FRAG;
+  f = swap(f, 'uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, uRage, uDis, uMid; varying vec2 vUv; varying float vAlpha; varying float vTw;',
+    'uniform sampler2D uEye, uCrk, uNoise; uniform float uTime; uniform vec4 uPortal; uniform vec2 uAx; varying vec2 vUv, vTm; varying float vAlpha, vTw, vRage, vDis, vMid, vBehind; varying vec3 vWorld, vEm0, vEm1;');
+  f = swap(f, 'vec3 ember(float i) { return mix(vec3(.93, .34, .08), vec3(1.0, .42, .1), smoothstep(.1, .6, i)); }', 'vec3 ember(float i) { return mix(vEm0, vEm1, smoothstep(.1, .6, i)); }');
+  f = swap(f, 'float t = uTime;', 'float t = vTm.y + uTime * vTm.x;');
+  f = f.split('uRage').join('vRage').split('uDis').join('vDis').split('uMid').join('vMid');
+  f = swap(f, 'gl_FragColor = vec4(emit * vAlpha, alpha * vAlpha);',
+    `float ck = 1.0;
+    if (vBehind > .002) {   // dentro il portale si vede solo attraverso il disco
+      vec3 rd = vWorld - cameraPosition; float tp = (uPortal.z - cameraPosition.z) / min(rd.z, -.001);
+      ck = mix(1.0, 1.0 - smoothstep(.76, .96, length(((cameraPosition + rd * tp).xy - uPortal.xy) / max(uAx, vec2(.02)))), vBehind);
+    }
+    gl_FragColor = vec4(emit * vAlpha * ck, alpha * vAlpha * ck);`);
+  return f;
+}
+
+// Occhi e fratture (texture): condivise tra il mostro del tunnel e le creature della sala, caricate una volta sola.
+let eyeTexP = null;
+export function loadEyeTextures() {
+  const load = (f, setup) => new Promise((res, rej) => new THREE.TextureLoader().load(new URL(f, import.meta.url).href, (t) => { t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; setup(t); res(t); }, undefined, rej));
+  return eyeTexP ??= Promise.all([
+    load('./portal-eye.webp', (t) => { t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; }),
+    load('./portal-fractures.webp', (t) => { t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; }),   // campo di distanza: niente mipmap
+  ]).catch((e) => { eyeTexP = null; throw e; });
+}
+
 export function upgradeTunnelCracks(drain) {
   const fire = drain?.fireEyes, sprite = drain?.group?.getObjectByName('occhi-nel-fumo');
   if (!fire || !sprite || drain.crackEyes) return drain;
@@ -151,11 +181,7 @@ export function upgradeTunnelCracks(drain) {
     rage += (target - rage) * Math.min(1, dt * 1.6); u.uRage.value = rage;   // si accende piano quando si avvicina
   };
   mesh.userData.u = u;
-  const load = (f, setup) => new Promise((res, rej) => new THREE.TextureLoader().load(new URL(f, import.meta.url).href, (t) => { t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; setup(t); res(t); }, undefined, rej));
-  Promise.all([
-    load('./portal-eye.webp', (t) => { t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; }),
-    load('./portal-fractures.webp', (t) => { t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; }),   // campo di distanza: niente mipmap
-  ]).then(([eye, crk]) => { u.uEye.value = eye; u.uCrk.value = crk; mesh.visible = true; fire.visible = false; drain.group.add(mesh); drain.crackEyes = mesh; }).catch(() => {});
+  loadEyeTextures().then(([eye, crk]) => { u.uEye.value = eye; u.uCrk.value = crk; mesh.visible = true; fire.visible = false; drain.group.add(mesh); drain.crackEyes = mesh; }).catch(() => {});
   return drain;
 }
 
