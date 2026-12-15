@@ -40,13 +40,13 @@ const FRAG = `uniform sampler2D uMap, uNoise, uAtlas; uniform vec3 uColor; unifo
     // nucleo piu' denso al centro del corpo, filamenti esterni piu' trasparenti
     float dens = mix(1.5, 3.4, vCore);
     a = clamp(a * dens * mix(1.0, .75 + .5 * m, 1.0 - vCore) , 0.0, 1.0);
-    float va = vAlpha * (1.0 + 1.1 * vCore);
+    float va = vAlpha * 1.2 * (1.0 + 1.1 * vCore);   // densita' +20%
     if (a * va < .012) discard;
     // colore: quasi nero dentro, grigio scuro nei filamenti e nelle zone rade, riflesso freddo sul lato in luce
     float thin = 1.0 - smoothstep(.15, .75, m);
     float L = clamp(.85 * fil * (1.0 - .55 * vCore) + (A.b - .45) * 1.5 * (1.0 - .35 * vCore) + (B.b - .45) * .6 * edgeB + .4 * thin * (1.0 - .6 * vCore) + .3 * (c - .5) * m, 0.0, 1.0);
     L = smoothstep(.26, 1.05, L); L = L * (1.25 - .25 * L);
-    vec3 dark = vec3(.016, .018, .022), lightc = mix(vec3(dot(uColor, vec3(.333))), uColor, .45) * (1.5 * vTint);
+    vec3 dark = vec3(.016, .018, .022), lightc = mix(vec3(dot(uColor, vec3(.333))), uColor, .45) * (1.7 * vTint);
     vec3 col = mix(dark, lightc, L);
     // brace sul bordo che si consuma (dissolvenza invariata)
     float rim = 4.0 * er * (1.0 - er), burn = vEmb * rim * rim * smoothstep(.5, .72, n.b + .15 * c) * smoothstep(.1, .5, m);
