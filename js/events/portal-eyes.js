@@ -99,8 +99,8 @@ const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, u
     vec3 k = texture2D(uCrk, (cO + dv / .8265) / vec2(768.0, 460.0)).rgb;
     float d = k.r * 16.0 * .8265, s = k.g, id = k.b;                                           // distanza (texel) dalla crepa piu' vicina, posizione lungo la crepa (0 = occhio), id della crepa
     float tpp = max(fwidth(vUv.x) * 768.0, 1e-3);                                      // texel per pixel: da lontano la linea resta di ~1 pixel e non diventa una macchia
-    float hwB = .0041 * (1.0 - .45 * s) / vTw;                                       // stessa larghezza in metri dei capillari del corpo (smoke-look.js)
-    float hw = max(hwB, .72 * tpp), aa = max(.3, .32 * tpp);                        // da lontano resta ~1.5 px: riconoscibile sullo schermo di uno smartphone, mai una macchia
+    float hwB = .00205 * (1.0 - .45 * s) / vTw;                                       // stessa larghezza in metri dei capillari del corpo (smoke-look.js)
+    float hw = max(hwB, .36 * tpp), aa = max(.2, .3 * tpp);                        // da lontano resta ~1.5 px: riconoscibile sullo schermo di uno smartphone, mai una macchia
     float cover = 1.0 - smoothstep(hw - aa, hw + aa, d);
     float thin = clamp(hwB / hw, .62, 1.0);
     // intensita' irregolare lungo ogni crepa
