@@ -85,7 +85,7 @@ const CRACK_VERT = `uniform vec3 uCenter; uniform float uOp; varying vec2 vUv; v
     gl_Position = projectionMatrix * mv;
     vUv = uv; vAlpha = min(1.0, uOp * 1.45) * smoothstep(.5, 1.4, depth) * mix(1.0, exp(-pow(.04 * depth, 2.0)), .55);
   }`;
-const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, uRage, uDis; varying vec2 vUv; varying float vAlpha;
+const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, uRage, uDis, uMid; varying vec2 vUv; varying float vAlpha;
   float hsh(float x) { return fract(sin(x * 12.9898 + 78.233) * 43758.5453); }
   void main() {
     float t = uTime;
@@ -123,8 +123,8 @@ const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, u
     float pa = .5 + .5 * sin(t * .95), pb = .5 + .5 * sin(t * .95 + 1.3), pe = mix(pa, pb, step(.5, vUv.x));
     float eyeGain = mix(.85, 1.25, pe) * (.92 + .1 * sin(t * 2.3 + vUv.x * 9.0)) * (1.0 + .3 * uRage);   // pulsazione lenta e irregolare, i due occhi sfasati
     float eyeEnv = 1.0 - smoothstep(.05, .5, D);                                          // si spengono e basta
-    vec3 emit = min(crack, vec3(1.0)) * smoke * (1.0 - e.a) + e.rgb * e.a * eyeGain * eyeEnv * .8 * (.9 + .15 * smoke);   // occhi -20% di luminosita'
-    float alpha = e.a * .35 * eyeEnv * .8;
+    vec3 emit = min(crack, vec3(1.0)) * smoke * mix(1.0, uMid, .7) * (1.0 - e.a) + e.rgb * e.a * eyeGain * eyeEnv * .8 * uMid * (.9 + .15 * smoke);   // occhi -20% di luminosita'
+    float alpha = e.a * .35 * eyeEnv * .8 * uMid;
     if (max(max(emit.r, emit.g), alpha) < .004) discard;
     gl_FragColor = vec4(emit * vAlpha, alpha * vAlpha);
   }`;
@@ -133,10 +133,10 @@ export function upgradeTunnelCracks(drain) {
   const fire = drain?.fireEyes, sprite = drain?.group?.getObjectByName('occhi-nel-fumo');
   if (!fire || !sprite || drain.crackEyes) return drain;
   const plane = new THREE.PlaneGeometry(1, 1);
-  const u = { uEye: { value: null }, uCrk: { value: null }, uNoise: fire.material.uniforms.uNoise, uTime: { value: 0 }, uRage: { value: 0 }, uDis: { value: 0 }, uCenter: { value: new THREE.Vector3() }, uOp: { value: 0 } };
+  const u = { uEye: { value: null }, uCrk: { value: null }, uNoise: fire.material.uniforms.uNoise, uTime: { value: 0 }, uRage: { value: 0 }, uDis: { value: 0 }, uMid: { value: .74 }, uCenter: { value: new THREE.Vector3() }, uOp: { value: 0 } };
   const mat = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: true, fog: false,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: CRACK_VERT, fragmentShader: CRACK_FRAG });
-  const mesh = new THREE.Mesh(plane, mat); mesh.name = 'occhi-fratture-tunnel'; mesh.frustumCulled = false; mesh.renderOrder = -1; mesh.visible = false;
+  const mesh = new THREE.Mesh(plane, mat); mesh.name = 'occhi-fratture-tunnel'; mesh.frustumCulled = false; mesh.renderOrder = 1; mesh.visible = false;   // dopo il fumo: gli occhi non finiscono mai sepolti dietro le volute; la luminosita' e' una via di mezzo (uMid)
   let rage = 0, last = performance.now(), hold = 0;
   mesh.onBeforeRender = (renderer, scene, camera) => {
     const now = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now;
