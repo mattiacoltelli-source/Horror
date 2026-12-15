@@ -123,8 +123,8 @@ const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, u
     float pa = .5 + .5 * sin(t * .95), pb = .5 + .5 * sin(t * .95 + 1.3), pe = mix(pa, pb, step(.5, vUv.x));
     float eyeGain = mix(.85, 1.25, pe) * (.92 + .1 * sin(t * 2.3 + vUv.x * 9.0)) * (1.0 + .3 * uRage);   // pulsazione lenta e irregolare, i due occhi sfasati
     float eyeEnv = 1.0 - smoothstep(.05, .5, D);                                          // si spengono e basta
-    vec3 emit = min(crack, vec3(1.0)) * smoke * (1.0 - e.a) + e.rgb * e.a * eyeGain * eyeEnv * (.9 + .15 * smoke);
-    float alpha = e.a * .35 * eyeEnv;
+    vec3 emit = min(crack, vec3(1.0)) * smoke * (1.0 - e.a) + e.rgb * e.a * eyeGain * eyeEnv * .8 * (.9 + .15 * smoke);   // occhi -20% di luminosita'
+    float alpha = e.a * .35 * eyeEnv * .8;
     if (max(max(emit.r, emit.g), alpha) < .004) discard;
     gl_FragColor = vec4(emit * vAlpha, alpha * vAlpha);
   }`;
