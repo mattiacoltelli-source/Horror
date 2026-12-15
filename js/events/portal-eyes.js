@@ -79,8 +79,8 @@ export function upgradeTunnelEyes(drain) {
 const CRACK_VERT = `uniform vec3 uCenter; uniform float uOp; varying vec2 vUv; varying float vAlpha;
   void main() {
     vec4 mv = viewMatrix * vec4(uCenter, 1.0); float depth = -mv.z;
-    float sep = .1 + depth * .007, W = sep * 5.6, H = W * .6;                     // centri degli occhi a 2*sep (nell'immagine sono .357 della larghezza)
-    mv.xy += position.xy * vec2(W, H) + vec2(0.0, .109 * H);                      // gli occhi stanno un po' sotto il centro dell'immagine
+    float sep = .1 + depth * .007, W = sep * 8.4, H = W * .599;                     // canvas 768x460: gli occhi (stessa grandezza di prima) occupano .238 della larghezza
+    mv.xy += position.xy * vec2(W, H) + vec2(0.0, .074 * H);                      // gli occhi stanno un po' sotto il centro dell'immagine
     gl_Position = projectionMatrix * mv;
     vUv = uv; vAlpha = min(1.0, uOp * 1.45) * smoothstep(.5, 1.4, depth) * mix(1.0, exp(-pow(.04 * depth, 2.0)), .55);
   }`;
@@ -91,22 +91,24 @@ const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, u
     vec4 e = texture2D(uEye, vUv);
     vec3 k = texture2D(uCrk, vUv).rgb;
     float d = k.r * 16.0, s = k.g, id = k.b;                                           // distanza (texel) dalla crepa piu' vicina, posizione lungo la crepa (0 = occhio), id della crepa
-    float tpp = max(fwidth(vUv.x) * 512.0, 1e-3);                                      // texel per pixel: da lontano la linea resta di ~1 pixel e non diventa una macchia
-    float hw = max((1.25 * pow(1.0 - s, .8) + .28) * .5, .55 * tpp), aa = max(.35, .6 * tpp);   // spessore che cala verso l'estremita'
+    float tpp = max(fwidth(vUv.x) * 768.0, 1e-3);                                      // texel per pixel: da lontano la linea resta di ~1 pixel e non diventa una macchia
+    float w0 = 1.55 * pow(1.0 - s, .75) + .42;                                         // spessore che cala verso l'estremita'
+    float hw = max(w0 * .5, .75 * tpp), aa = max(.3, .5 * tpp);                        // da lontano resta ~1.5 px: riconoscibile sullo schermo di uno smartphone, mai una macchia
     float cover = 1.0 - smoothstep(hw - aa, hw + aa, d);
-    float thin = clamp((1.25 * pow(1.0 - s, .8) + .28) * .5 / hw, .5, 1.0);            // se piu' sottile del pixel, un po' meno luminosa
+    float thin = clamp(w0 * .5 / hw, .62, 1.0);
     // intensita' irregolare lungo ogni crepa
     float ph = id * 37.0, ns = texture2D(uNoise, vec2(id * 5.0 + s * .6, t * .08)).r;
-    float irr = .6 + .22 * sin(t * (1.3 + id * 1.7) + ph + s * 6.0) + .13 * sin(t * (3.1 + id * 2.3) + ph * 1.7 - s * 9.0) + .25 * (ns - .5);
+    float rip = sin(s * 24.0 - t * (2.4 + id * 3.3) + ph) * sin(s * 9.0 - t * (1.1 + id * 1.9) + ph * 2.1);   // piccole pulsazioni asincrone lungo ogni ramo
+    float irr = .6 + .22 * sin(t * (1.3 + id * 1.7) + ph + s * 6.0) + .13 * sin(t * (3.1 + id * 2.3) + ph * 1.7 - s * 9.0) + .25 * (ns - .5) + .2 * rip;
     // quali crepe e quanto lunghe: con la rabbia aumentano e si allungano; ogni tanto una si ritira o ricresce
-    float h = fract(id * 7.31 + .17), reach = .58 + .42 * uRage + .14 * sin(t * .21 + ph);
+    float h = fract(id * 7.31 + .17), reach = .62 + .38 * uRage + .12 * sin(t * .21 + ph);
     float vis = smoothstep(0.0, .1, .52 + .5 * uRage - h) * (1.0 - smoothstep(reach - .08, reach, s));
     // impulsi di energia: partono dall'occhio e corrono lungo la crepa (e nei suoi rami)
     float sp = .32 + .4 * fract(id * 3.7) + .35 * uRage, cyc = t * sp + id * 9.0, fr = fract(cyc);
     float gate = step(.66 - .34 * uRage, hsh(floor(cyc) * 1.7 + id * 13.0));
     float pulse = exp(-pow((s - fr * 1.45) / (.05 + .035 * s), 2.0)) * gate;
-    float glow = exp(-pow(d / (hw * 2.6 + .45), 2.0)) * .1;                            // alone minimo
-    float ci = cover * thin * irr * (.6 + .4 * (1.0 - s)) * (1.0 + 1.4 * pulse) * (1.2 + .5 * uRage);
+    float hwH = max((1.25 * pow(1.0 - s, .8) + .28) * .5, .55 * tpp), glow = exp(-pow(d / (hwH * 2.6 + .45), 2.0)) * .1;   // alone minimo, invariato
+    float ci = cover * thin * irr * (.6 + .4 * (1.0 - s)) * (1.0 + 1.5 * pulse) * (1.45 + .5 * uRage);
     vec3 hot = mix(vec3(.8, .07, .03), vec3(1.0, .42, .1), smoothstep(.25, .8, ci));
     hot = mix(hot, vec3(1.0, .72, .42), clamp(.6 * uRage * cover + .55 * pulse, 0.0, 1.0));   // incandescenza progressiva e punta degli impulsi
     vec3 crack = (hot * ci + vec3(.8, .06, .02) * glow * irr * 1.4) * vis;
@@ -114,7 +116,7 @@ const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, u
     float smoke = .72 + .4 * smoothstep(.2, .8, veil);                                 // il fumo che passa velato le attenuta appena
     float pa = .5 + .5 * sin(t * .95), pb = .5 + .5 * sin(t * .95 + 1.3), pe = mix(pa, pb, step(.5, vUv.x));
     float eyeGain = mix(.85, 1.25, pe) * (.92 + .1 * sin(t * 2.3 + vUv.x * 9.0)) * (1.0 + .3 * uRage);   // pulsazione lenta e irregolare, i due occhi sfasati
-    vec3 emit = min(crack, vec3(.95)) * smoke * (1.0 - e.a) + e.rgb * e.a * eyeGain * (.9 + .15 * smoke);
+    vec3 emit = min(crack, vec3(1.0)) * smoke * (1.0 - e.a) + e.rgb * e.a * eyeGain * (.9 + .15 * smoke);
     float alpha = e.a * .35;
     if (max(emit.r, alpha) < .004) discard;
     gl_FragColor = vec4(emit * vAlpha, alpha * vAlpha);
