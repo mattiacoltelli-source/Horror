@@ -1,4 +1,4 @@
-// Sala della folla (Alice): le creature usano la grafica del mostro del tunnel, con tavolozze scure, variazioni individuali e LOD.
+// Sala della folla (approvata in Alice, ora in tutte le versioni): le creature usano la grafica del mostro del tunnel, con tavolozze scure, variazioni individuali e LOD.
 // CROWD_BASE_URL=http://127.0.0.1:8123/ node tools/check_hall_crowd_look_browser.cjs
 const assert = require('node:assert/strict');
 let chromium; try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require('/opt/codex/runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright')); }
@@ -27,11 +27,15 @@ const base = process.env.CROWD_BASE_URL || 'http://127.0.0.1:8123/';
     assert.ok(r.m.texturedEyes >= 8 && r.m.drawCalls <= 6 && r.m.instances <= 1800, 'budget istanze: ' + JSON.stringify(r.m));
     assert.ok(r.px < 40, 'immagine prevalentemente scura (luma media ' + r.px.toFixed(1) + ')');
     assert.deepEqual(errors.filter((e) => !/GPU stall|GL Driver/.test(e)), [], 'nessun errore in console');
-    // le altre versioni non scaricano la sala di Alice
-    const other = await browser.newPage({ viewport: { width: 412, height: 760 } }), seen = [];
-    other.on('request', (q) => seen.push(q.url()));
-    await other.goto(base + '?per=elisa&debug=1', { waitUntil: 'load' }); await other.waitForFunction(() => window.__g, null, { timeout: 60000 });
-    assert.deepEqual(seen.filter((u) => /\/events\/hall-portal\.js|smoke-veins\.webp/.test(u)), [], 'Elisa non carica la sala di Alice');
+    // la sala del portale vale per tutte le versioni (Elisa, versione normale); ?sala=orig resta sull'evento originale
+    for (const [qs, want] of [['?per=elisa&debug=1', true], ['?debug=1', true], ['?per=alice&sala=orig&debug=1', false]]) {
+      const other = await browser.newPage({ viewport: { width: 412, height: 760 } }), seen = [];
+      other.on('request', (q) => seen.push(q.url()));
+      await other.goto(base + qs, { waitUntil: 'load', timeout: 120000 }); await other.waitForFunction(() => window.__g, null, { timeout: 60000 });
+      await other.waitForTimeout(1500);
+      assert.equal(seen.some((u) => /\/events\/hall-portal\.js/.test(u)), want, 'sala del portale ' + qs);
+      await other.close();
+    }
     console.log('PASS hall crowd look', JSON.stringify({ palettes: r.pal, luma: +r.px.toFixed(1), instances: r.m.instances, texturedEyes: r.m.texturedEyes }));
   } finally { await browser.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });

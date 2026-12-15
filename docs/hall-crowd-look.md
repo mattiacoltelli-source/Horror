@@ -1,6 +1,6 @@
-# Sala della folla (Alice): grafica del mostro del tunnel
+# Sala della folla: grafica del mostro del tunnel
 
-Solo `?per=alice`. Le creature del portale (`js/events/hall-portal.js`) usano lo stesso sistema grafico del mostro di fumo in fondo al tunnel.
+Approvata in Alice, ora in tutte le versioni (`?sala=orig` o «riduci movimento» tornano all'evento originale). Le creature del portale (`js/events/hall-portal.js`) usano lo stesso sistema grafico del mostro di fumo in fondo al tunnel.
 
 ## Cosa si condivide con il mostro del tunnel
 - **Fumo**: il fragment shader di `js/events/smoke-look.js` (atlante di fumo, rete di venature, brace). La sala lo deriva con `hallLookFrag()`: nessuna copia del codice, solo sostituzioni dichiarate (tavolozza, tempo proprio, clip del portale, LOD).

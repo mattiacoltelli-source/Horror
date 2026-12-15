@@ -156,11 +156,10 @@ const drainPresence = new URLSearchParams(location.search).get('fumo') === 'orig
 const drainFlowReady = import('./events/drain-presence-laya.js')
   .then(({refineLayaDrain})=>refineLayaDrain(drainPresence))
   .catch(error=>console.warn('Smoke flow unavailable; keeping the original effect',error));
-// Mostro del tunnel: nella versione Alice ha gli stessi occhi di fuoco del portale (le altre versioni non scaricano il modulo)
-if (PKEY === 'alice') import('./events/portal-eyes.js').then(m => m.upgradeTunnelEyes(drainPresence)).catch(error => console.warn('Fire eyes unavailable; keeping the original eyes', error));
-// Sala della folla: SOLO la versione Alice (?per=alice) usa il portale con le creature di fumo; ?sala=orig o "riduci movimento" restano sull'evento originale.
-// Per gli altri profili il modulo non viene nemmeno scaricato.
-const hallPortalOn = PKEY === 'alice' && q.get('sala') !== 'orig' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Mostro del tunnel: occhi di fuoco, fratture e fumo cinematografico approvati nella versione Alice, ora uguali in tutte le versioni
+import('./events/portal-eyes.js').then(m => m.upgradeTunnelEyes(drainPresence)).catch(error => console.warn('Fire eyes unavailable; keeping the original eyes', error));
+// Sala della folla: il portale con le creature di fumo (approvato in Alice) vale per tutte le versioni; ?sala=orig o "riduci movimento" restano sull'evento originale.
+const hallPortalOn = q.get('sala') !== 'orig' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 let hallPortalModule = null;
 const hallPortalReady = hallPortalOn ? import('./events/hall-portal.js').then(m => { hallPortalModule = m; }).catch(error => console.warn('Hall portal unavailable; keeping the original hall', error)) : Promise.resolve();
 // porta laterale del tunnel + passaggio che si piega (?porta=0 la spegne; i varchi restano chiusi dai tamponi)
