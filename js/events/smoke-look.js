@@ -4,9 +4,10 @@
 //    canali R = densita', G = filamenti sottili, B = ombreggiatura; si carica una volta all'avvio come gli occhi, mai durante l'incontro;
 //  - ogni istanza sceglie due tessere diverse e le deforma in continuo (vortice interno, scorrimento di due campi di rumore a scale diverse): niente ripetizioni ne' dischi;
 //  - nucleo nero e denso, masse intermedie turbolente, filamenti esterni grigio scuro piu' leggeri e trasparenti, con un velo di luce sui bordi sottili;
-//  - rete di venature di energia rosso cremisi, tenui e nette (non sfumate): un albero che parte fitto dal centro del busto e si dirama sempre piu' rado verso l'esterno, in 5 vene principali.
+//  - rete di venature di energia rosso cremisi, tenui e nette (non sfumate): un albero che parte fitto dal cuore (centro del busto) e si dirama sempre piu' rado verso braccia, gambe e testa, dove
+//    due rami arrivano agli occhi e si fermano; 8 settori che si accendono a turno (mai tutti).
 //    La rete e' una piccola texture a campo di distanza nello spazio del corpo (js/events/smoke-veins.webp, generata fuori linea), letta dentro lo shader del fumo: nessuna mesh in piu'.
-//    Ogni vena ha la sua profondita': i batuffoli davanti la coprono a tratti e danno spessore. Un impulso con coda corre dal centro verso fuori; le vene si danno il cambio (mediamente 2 accese);
+//    Ogni vena ha la sua profondita': i batuffoli davanti la coprono a tratti e danno spessore. Un impulso con coda corre dal centro verso fuori; un battito e un impulso con coda escono dal cuore; mediamente 2-3 settori accesi;
 //  - moto interno: rotori a piu' scale sfasati per ogni massa, con masse che si staccano dal corpo e si riuniscono.
 import * as THREE from 'three';
 
@@ -62,19 +63,19 @@ const FRAG = `uniform sampler2D uMap, uNoise, uAtlas, uVein; uniform vec3 uColor
       vec3 vt = texture2D(uVein, vu).rgb;
       float dm = vt.r * .1333;                                        // metri (32 texel da 4.17 mm)
       if (dm < .05 && vu.x > .0 && vu.x < 1.0 && vu.y > .0 && vu.y < 1.0) {
-        float s = vt.g, id = floor(vt.b * 4.0 + .5), fk = id;
-        float per = 12.0 + .9 * fk + .5 * sin(fk * 2.1);
-        float act = smoothstep(.5, .82, .5 + .5 * cos(6.2832 * t / per + fk * 1.2566 + .6));   // a turno: mediamente due accese
+        float s = vt.g, id = floor(vt.b * 7.0 + .5), fk = id;
+        float per = 9.0 + 1.3 * fk + .6 * sin(fk * 2.1);
+        float act = smoothstep(.68, .92, .5 + .5 * cos(6.2832 * t / per + fk * .7854 + .6));   // 8 settori a turno, mai tutti: mediamente due o tre accesi
         float pw = length(fwidth(P.xy)), hw = max(.0052 * (1.0 - .45 * s), .5 * pw), aa = max(.0017, .3 * pw);
         float cover = 1.0 - smoothstep(hw - aa, hw + aa, dm);
-        float zv = .24 * sin(fk * 2.9 + 1.0) + .2 * sin(s * 6.0 + fk * 1.7), dz = (P.z - zv) / .42;   // profondita' propria di ogni vena
-        float ends = smoothstep(.08, .3, P.y) * (1.0 - smoothstep(1.55, 1.8, P.y));            // lontane dalla testa: gli occhi restano dominanti
-        float r = fract(t * (.12 + .02 * fk) - s * 2.2 + fk * .37);                              // impulso che corre dal centro verso fuori, con la coda dietro
+        float zv = .26 * sin(fk * 2.9 + 1.0) + .2 * sin(s * 6.0 + fk * 1.7), dz = (P.z - zv) / .55;   // profondita' propria di ogni vena
+        float ends = smoothstep(.08, .25, P.y) * (1.0 - smoothstep(1.98, 2.06, P.y));            // arrivano fino agli occhi (la rete si ferma a 10 cm da loro)
+        float r = fract(t * (.1 + .012 * fk) - s * 1.7 + fk * .37);                              // impulso che corre dal centro verso fuori, con la coda dietro
         float pk = smoothstep(0.0, .06, r) * pow(1.0 - r, 3.0);
-        float irr = .65 + .35 * sin(P.y * 29.0 + P.x * 17.0 + fk * 5.3 + t * .4);
-        vec3 em = act * cover * exp(-dz * dz) * irr * (.3 + .7 * pk) * (1.0 - .5 * s) * mix(vec3(.28, .015, .01), vec3(.5, .08, .03), pk);
+        float irr = (.65 + .35 * sin(P.y * 29.0 + P.x * 17.0 + fk * 5.3 + t * .4)) * (.74 + .26 * pow(.5 + .5 * sin(t * 2.7 - s * 7.0 + fk * 1.9), 2.0));   // battito che si allontana dal cuore
+        vec3 em = act * cover * exp(-dz * dz) * irr * (.3 + .7 * pk) * (1.0 - .55 * s) * mix(vec3(.28, .015, .01), vec3(.5, .08, .03), pk);
         float msk = smoothstep(.06, .34, a) * ends * vVn;
-        col += em * msk * .95; aF = max(aF, min(.9, em.r * 3.2 * msk));
+        col += em * msk * 1.2; aF = max(aF, min(.9, em.r * 3.8 * msk));
       }
     }
     gl_FragColor = vec4(col, aF);
