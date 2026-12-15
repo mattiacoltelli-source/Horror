@@ -69,6 +69,7 @@ export function upgradeTunnelEyes(drain) {
   mesh.onBeforeRender = () => { sprite.getWorldPosition(u.uCenter.value); u.uOp.value = sprite.material.opacity; u.uTime.value = performance.now() / 1000; };
   sprite.visible = false; drain.group.add(mesh); drain.fireEyes = mesh;
   upgradeTunnelCracks(drain);
+  upgradeTunnelSmoke(drain);
   return drain;
 }
 
@@ -89,12 +90,10 @@ const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, u
   void main() {
     float t = uTime;
     // proporzioni: occhi -12% e distanza tra gli occhi -13% (riposizionamento di ciascun occhio attorno al proprio centro); fratture -13% (scala attorno al centro del volto, spessore invariato)
-    // Spegnimento (uDis 0..1, diverso dall'apparizione): sovraccarico, crepe che si consumano dalle punte verso l'occhio come braci, occhio che si stringe a fessura e muore in un punto di brace.
-    float D = uDis, closeK = smoothstep(.5, .92, D);
+    float D = uDis;   // spegnimento 0..1: occhi e crepe semplicemente si spengono
     vec2 tp = vUv * vec2(768.0, 460.0); float midX = 381.5, left = step(tp.x, midX);
     vec2 cO = vec2(mix(473.0, 290.0, left), mix(197.0, 196.0, left)), cN = vec2(midX + mix(79.6, -79.6, left), cO.y);
-    vec2 dv = tp - cN; vec2 de = vec2(dv.x * (1.0 + .7 * closeK), dv.y * (1.0 + 5.0 * closeK));
-    vec4 e = texture2D(uEye, (cO + de / .836) / vec2(768.0, 460.0));
+    vec2 dv = tp - cN; vec4 e = texture2D(uEye, (cO + dv / .836) / vec2(768.0, 460.0));
     vec3 k = texture2D(uCrk, (cO + dv / .8265) / vec2(768.0, 460.0)).rgb;
     float d = k.r * 16.0 * .8265, s = k.g, id = k.b;                                           // distanza (texel) dalla crepa piu' vicina, posizione lungo la crepa (0 = occhio), id della crepa
     float tpp = max(fwidth(vUv.x) * 768.0, 1e-3);                                      // texel per pixel: da lontano la linea resta di ~1 pixel e non diventa una macchia
@@ -109,12 +108,7 @@ const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, u
     // quali crepe e quanto lunghe: con la rabbia aumentano e si allungano; ogni tanto una si ritira o ricresce
     float h = fract(id * 7.31 + .17), reach = .62 + .38 * uRage + .12 * sin(t * .21 + ph);
     float vis = smoothstep(0.0, .1, .52 + .5 * uRage - h) * (1.0 - smoothstep(reach - .08, reach, s));
-    float surge = smoothstep(.04, .2, D) * (1.0 - smoothstep(.3, .5, D));                // sovraccarico: tutte le crepe si accendono
-    vis = max(vis, surge * (1.0 - smoothstep(.9, 1.1, s)));
-    float tipN = texture2D(uNoise, vec2(id * 3.0, .5)).r;
-    float alive = 1.0 - smoothstep(1.25 * (1.0 - smoothstep(.22, .88, D)) + .1 * (tipN - .5) - .12, 1.25 * (1.0 - smoothstep(.22, .88, D)) + .1 * (tipN - .5), s);   // si spengono dalle punte verso l'occhio
-    float frag = step(hsh(floor(s * 26.0) + id * 31.7), 1.0 - smoothstep(.3, .92, D) * .95);   // frammenti che si spezzano via via
-    vis *= mix(1.0, alive * frag, smoothstep(.2, .3, D));
+    vis *= 1.0 - smoothstep(.0, .6, D);
     // impulsi di energia: partono dall'occhio e corrono lungo la crepa (e nei suoi rami)
     float sp = .32 + .4 * fract(id * 3.7) + .35 * uRage, cyc = t * sp + id * 9.0, fr = fract(cyc);
     float gate = step(.66 - .34 * uRage, hsh(floor(cyc) * 1.7 + id * 13.0));
@@ -123,22 +117,14 @@ const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, u
     float ci = cover * thin * irr * (.6 + .4 * (1.0 - s)) * (1.0 + 1.5 * pulse) * (1.45 + .5 * uRage);
     vec3 hot = mix(vec3(.8, .07, .03), vec3(1.0, .42, .1), smoothstep(.25, .8, ci));
     hot = mix(hot, vec3(1.0, .72, .42), clamp(.6 * uRage * cover + .55 * pulse, 0.0, 1.0));   // incandescenza progressiva e punta degli impulsi
-    float wave = exp(-pow((s - smoothstep(.04, .36, D) * 1.7) / .12, 2.0)) * smoothstep(.04, .1, D) * (1.0 - smoothstep(.34, .42, D));   // onda di energia che esce dagli occhi
-    ci *= 1.0 + .55 * surge + 1.6 * wave;
-    hot = mix(hot, vec3(1.0, .75, .5), clamp(wave * .8 + surge * .25, 0.0, 1.0));
-    float ember = smoothstep(.25, .8, D + s * .3);                                         // raffreddamento: arancio -> rosso scuro
-    hot = mix(hot, vec3(.62, .07, .03) * (.9 + .4 * hsh(floor(s * 26.0) + id * 31.7 + floor(t * 6.0))), ember);
-    ci *= 1.0 - .45 * ember;
-    vec3 crack = (hot * ci + vec3(.8, .06, .02) * glow * irr * 1.4 * (1.0 - ember * .6)) * vis;
+    vec3 crack = (hot * ci + vec3(.8, .06, .02) * glow * irr * 1.4) * vis;
     float veil = texture2D(uNoise, vec2(vUv.x * 2.1 - t * .04, vUv.y * 1.5 + t * .03)).r;
     float smoke = .72 + .4 * smoothstep(.2, .8, veil);                                 // il fumo che passa velato le attenuta appena
     float pa = .5 + .5 * sin(t * .95), pb = .5 + .5 * sin(t * .95 + 1.3), pe = mix(pa, pb, step(.5, vUv.x));
     float eyeGain = mix(.85, 1.25, pe) * (.92 + .1 * sin(t * 2.3 + vUv.x * 9.0)) * (1.0 + .3 * uRage);   // pulsazione lenta e irregolare, i due occhi sfasati
-    float eyeEnv = (1.0 + .3 * surge) * (1.0 - smoothstep(.6, .97, D)) * (1.0 - .55 * smoothstep(.35, .9, D) * (1.0 - texture2D(uNoise, vec2(t * .9, .2)).r));   // sovraccarico, poi sfarfalla e si spegne
+    float eyeEnv = 1.0 - smoothstep(.05, .5, D);                                          // si spengono e basta
     vec3 emit = min(crack, vec3(1.0)) * smoke * (1.0 - e.a) + e.rgb * e.a * eyeGain * eyeEnv * (.9 + .15 * smoke);
-    float spark = exp(-dot(dv, dv) / 40.0) * smoothstep(.6, .82, D) * (1.0 - smoothstep(.86, 1.0, D)) * (.7 + .5 * hsh(floor(t * 14.0) + left));
-    emit += vec3(1.0, .5, .22) * spark;                                                    // ultimo punto di brace
-    float alpha = e.a * .35 * (1.0 - smoothstep(.7, .97, D));
+    float alpha = e.a * .35 * eyeEnv;
     if (max(max(emit.r, emit.g), alpha) < .004) discard;
     gl_FragColor = vec4(emit * vAlpha, alpha * vAlpha);
   }`;
@@ -169,5 +155,40 @@ export function upgradeTunnelCracks(drain) {
     load('./portal-eye.webp', (t) => { t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; }),
     load('./portal-fractures.webp', (t) => { t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; }),   // campo di distanza: niente mipmap
   ]).then(([eye, crk]) => { u.uEye.value = eye; u.uCrk.value = crk; mesh.visible = true; fire.visible = false; drain.group.add(mesh); drain.crackEyes = mesh; }).catch(() => {});
+  return drain;
+}
+
+// Dissolvenza del fumo del mostro del tunnel (solo Alice): la testa si consuma per prima, il fronte di erosione si accende di brace e scende verso i piedi,
+// e quello che resta si stacca in ceneri che il vento solleva e disperde in volute. L'apparizione resta quella originale.
+export function upgradeTunnelSmoke(drain) {
+  const cloud = drain?.group?.getObjectByName('fumo-istanzato'), m = cloud?.material;
+  if (!m || drain.smokeVanish) return drain;
+  const swap = (src, a, b, all) => { if (!src.includes(a)) throw new Error('smoke patch: ' + a.slice(0, 40)); return all ? src.split(a).join(b) : src.replace(a, b); };
+  try {
+    let vs = m.vertexShader, fs = m.fragmentShader;
+    vs = swap(vs, `float delay = clamp(.035 + phase * .022 - h * .075 - clamp(abs(aTarget.x) / .6, 0.0, 1.0) * .025, 0.0, .17);
+        float spread = smoothstep(0.0, 1.0, clamp((uDissolve - delay) / (1.0 - delay), 0.0, 1.0));
+        float fade = pow(1.0 - spread, 1.55);`,
+    `float nz = fract(phase * 5.37 + aB.w * .311);
+        float delay = clamp((1.0 - h) * .34 + nz * .14 + clamp(abs(aTarget.x) / .6, 0.0, 1.0) * .04, 0.0, .54);
+        float lt = clamp((uDissolve - delay) / .43, 0.0, 1.0);
+        float spread = lt * lt * (3.0 - 2.0 * lt);
+        float fade = pow(1.0 - spread, 1.9);
+        float emb = smoothstep(0.0, .2, lt) * (1.0 - smoothstep(.2, .6, lt));`);
+    vs = swap(vs, 'varying vec2 vUv; varying float vAlpha, vErode, vSeed, vTint;', 'varying vec2 vUv; varying float vAlpha, vErode, vSeed, vTint, vEmb;');
+    vs = swap(vs, '        // contenimento: dentro il corridoio e sotto il soffitto',
+    `        // ceneri: il fumo sciolto sale, scivola di lato e si avvolge in volute sempre piu' larghe
+        p += vec3(.5 * sin(phase * 3.1) + .25, 1.0 + .6 * nz, -.55) * spread * (.45 + .95 * nz) + turb(p * 1.6 + vec3(phase), uTime * 1.7) * (spread * (1.0 - spread) * 3.0);
+        // contenimento: dentro il corridoio e sotto il soffitto`);
+    vs = swap(vs, 'vUv = uv; vAlpha = alpha;', 'vUv = uv; vEmb = emb; vAlpha = alpha;');
+    fs = swap(fs, 'varying vec2 vUv; varying float vAlpha, vErode, vSeed, vTint;', 'varying vec2 vUv; varying float vAlpha, vErode, vSeed, vTint, vEmb;');
+    fs = swap(fs, 'gl_FragColor = vec4(uColor * vTint * mix(.5, 1.18, c), a * vAlpha);',
+    `vec3 col = uColor * vTint * mix(.5, 1.18, c);
+        float rim = clamp(4.0 * a * (1.0 - a), 0.0, 1.0), burn = vEmb * rim * rim * smoothstep(.52, .74, n.b + .15 * c);   // brace solo sul bordo sottile che si sta consumando
+        col = mix(col, vec3(.7, .05, .006) * (.9 + 1.8 * burn), clamp(burn * 2.6, 0.0, 1.0));
+        a = mix(a, 1.0, burn * .55);
+        gl_FragColor = vec4(col, a * vAlpha);`);
+    m.vertexShader = vs; m.fragmentShader = fs; m.needsUpdate = true; drain.smokeVanish = true;
+  } catch (e) { console.warn(e.message); }
   return drain;
 }
