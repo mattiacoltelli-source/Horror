@@ -123,10 +123,17 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
       aB.push(clamp(hh * .62 + (rnd() - .5) * .22, 0, 1), rnd() * .5, rnd(), 0);
     }
   }
+  const HP_N = lookOpts.horns ? (low ? 28 : 56) : 0;   // particelle dedicate alle corna disegnate (solo banco di prova): stesso fumo del corpo, generatore a parte
   for (let j = 0; j < NR; j++) { aCreature.push(0); aTarget.push(0, 0, 0); aA.push(.55 + rnd() * .5, .14 + rnd() * .07, rnd() * TAU, 1); aB.push(0, 0, 0, j); }
   for (let j = 0; j < MASS; j++) {
     const d = disc(0, .8); aCreature.push(0); aTarget.push(d[0] - PORTAL.x, d[1] - PORTAL.y, 0);
     aA.push(.9 + rnd() * .8, .2 + rnd() * .12, rnd() * TAU, 2); aB.push(rnd() * 1.4, rnd(), .6 + rnd() * .4, j);
+  }
+  if (HP_N) {
+    let hs = 7717; const hr = () => ((hs = (Math.imul(hs, 1664525) + 1013904223) >>> 0) / 4294967296);
+    for (const c of C) if (c.tier > 0) for (let k = 0; k < HP_N * (c.tier === 2 ? 1.4 : 1); k++) {
+      aCreature.push(c.i); aTarget.push(0, 99, 0); aA.push(.5, .2, hr() * TAU, 0); aB.push(.3734, ((k >> 1) + .5) / Math.floor(HP_N * (c.tier === 2 ? .7 : .5)), hr(), k);
+    }
   }
   const instances = aCreature.length;
   const geometry = new THREE.InstancedBufferGeometry();
@@ -158,6 +165,8 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
       vec4 st(int k, int row) { return texelFetch(uState, ivec2(k, row), 0); }
       vec4 lk(int k, int row) { return texelFetch(uLook, ivec2(k, row), 0); }
       float phase0(float ph) { return ph * 1.37 + 2.1; }
+      // sagoma delle corna (una corna, 8 punti dalla base alla punta): scostamento laterale/altezza in larghezze della coppia, raggio relativo
+      const float HORN_X[8] = float[8](.23, .26, .31, .37, .39, .34, .32, .34), HORN_Y[8] = float[8](0., .085, .16, .23, .31, .39, .48, .55), HORN_R[8] = float[8](1., 1.05, .9, .73, .55, .4, .25, .11);
       void main() {
         float kind = aA.w, phase = aA.z; vec3 p, vel = vec3(0.0); float scale, alpha, erode = .12, aspect = 1.0, behind = 0.0, lit = .0, spread = 0.0, flowK = 0.0;
         int lrow = kind < .5 ? int(aCreature + .5) : ${NC};
@@ -175,13 +184,19 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
           mon = F.z > .5 ? 1.0 : 0.0; cc = S1.xyz; sxw = max(S1.w * L3.x, .2); syw = max(S0.w * L3.y, .2);
           p = c + vec3(aTarget.x * S1.w * L3.x, (aTarget.y + 1.05) * syw - 1.05 * S0.w, aTarget.z * S1.w);   // larghezza e altezza individuali, piedi fermi a terra
           float gust = .5 + .5 * sin(tq * .31 + phase * 2.0) * sin(tq * .173 + phase);
-          float w = .55 + .45 * smoothstep(.1, .45, h), hornK = 0.0, hornT = 0.0;
+          float w = .55 + .45 * smoothstep(.1, .45, h), hornK = 0.0, hornT = 0.0, hornR = 0.0; bool nh = uHorns > 1.5, hornP = aTarget.y > 40.0;
           if (F.z > .5) {   // mostri: fumo piu' mosso in basso (meno sagoma umana); sulla testa due piccole corna di fumo
             float lowB = 1.0 - smoothstep(.1, .62, h);
             w += .9 * lowB;
-            if (h > .84 && fract(phase * 3.71) < .62 * uHorns) {   // uHorns = 0: corna procedurali spente (banco di prova)   // ~metà delle particelle della testa si dispone lungo due corna ricurve
+            // uHorns: 0 spente, 1 corna procedurali (gioco), 2 sagoma delle corna disegnate (banco di prova): sempre le stesse particelle di fumo del corpo
+            if (nh ? hornP : (!hornP && h > .84 && fract(phase * 3.71) < .62 * uHorns)) {   // parte delle particelle della testa si dispone lungo due corna ricurve
               float sd = fract(phase * 5.37) < .5 ? -1.0 : 1.0; hornT = fract(phase * 13.13); hornK = 1.0;
-              p = c + vec3(sd * (.09 + .2 * sin(hornT * 1.9)) * S1.w * L3.x, (.93 + .42 * hornT) * syw, -.02 * S1.w * hornT);
+              if (hornP) { sd = mod(aB.w, 2.0) < .5 ? -1.0 : 1.0; hornT = min(aB.y, .999); }
+              if (nh) {
+                float hf = hornT * 7.0, hfi = floor(min(hf, 6.99)); int hi = int(hfi); float hfr = hf - hfi;
+                float hx = mix(HORN_X[hi], HORN_X[hi + 1], hfr), hy = mix(HORN_Y[hi], HORN_Y[hi + 1], hfr); hornR = mix(HORN_R[hi], HORN_R[hi + 1], hfr);
+                p = c + vec3(sd * hx * .85 * syw * sxw, .95 * syw + hy * .85 * syw, -.03 * sxw * hornT);
+              } else p = c + vec3(sd * (.09 + .2 * sin(hornT * 1.9)) * S1.w * L3.x, (.93 + .42 * hornT) * syw, -.02 * S1.w * hornT);
             }
           }
           p += turb(p * .9 + vec3(phase), tq * 2.4) * ((.13 + .13 * gust + loose * 1.2 * w + spread * .9) * (1.0 - .7 * hornK) + .02 * hornK);
@@ -190,14 +205,14 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
           p += (turb(p * 2.3 + vec3(phase * 1.7), tq * 1.1 + phase) * .14 + turb(p * .8 - vec3(phase), tq * .37 + phase * .3) * .2 * sepa) * mon * mk * (1.0 - .6 * hornK);
           p.x += sin(tq * L3.w + phase0(phase)) * L3.z * smoothstep(.15, 1.0, h) * (.4 + .6 * mk); p.z += cos(tq * L3.w * .83 + phase0(phase) * 1.3) * L3.z * .5 * smoothstep(.15, 1.0, h);
           float orb = tq * (.55 + .35 * fract(phase * 2.3)) + phase * 6.1;
-          p += vec3(sin(orb) * .07, cos(orb * .83 + phase) * .06, cos(orb * 1.17) * .07);
-          scale = aA.x * (.62 + .38 * S0.w) * (1.0 + loose * .5 + spread * 1.0) * (1.0 + .5 * (F.z > .5 ? 1.0 - smoothstep(.1, .62, h) : 0.0)) * mix(1.0, .62 - .3 * hornT, hornK);   // in basso fumo piu' gonfio; le corna sono sottili e si assottigliano in punta
-          alpha = L0.w * aA.y * (1.25 + 2.2 * mk) * vis * (1.0 - .42 * loose) * pow(1.0 - spread, 1.4) * mix(1.0, 1.5 * (1.0 - .35 * hornT), hornK) * (1.0 - .6 * smoothstep(.72, .88, h) * uSprite * clamp(E.w * .62 + F.w * .38, 0.0, 1.0));   // corna nitide
+          p += vec3(sin(orb) * .07, cos(orb * .83 + phase) * .06, cos(orb * 1.17) * .07) * (1.0 - .8 * hornK);
+          scale = aA.x * (.62 + .38 * S0.w) * (1.0 + loose * .5 + spread * 1.0) * (1.0 + .5 * (F.z > .5 ? 1.0 - smoothstep(.1, .62, h) : 0.0)) * mix(1.0, nh ? .25 + .7 * hornR : .62 - .3 * hornT, hornK);   // in basso fumo piu' gonfio; le corna sono sottili e si assottigliano in punta
+          alpha = L0.w * aA.y * (1.25 + 2.2 * mk) * vis * (1.0 - .42 * loose) * pow(1.0 - spread, 1.4) * mix(1.0, (nh ? 4.6 : 1.5) * (1.0 - .35 * hornT), hornK) * (1.0 - .6 * smoothstep(.72, .88, h) * uSprite * clamp(E.w * .62 + F.w * .38, 0.0, 1.0));   // corna nitide
           erode = .12 + spread * .8 + loose * .36;
           behind = smoothstep(uPortal.z + .12, uPortal.z - .4, p.z) * F.x;
           float dc = distance(cameraPosition, c);
           lod = mon * smoothstep(7.0, 22.0, dc);                                                     // LOD: lontano meno particelle (piu' grandi), una sola tessera, niente venature
-          cull = step(mix(1.0, .3, lod), aB.z) * step(.001, lod); scale *= mix(1.0, 1.3, lod) * (uDens < .99 ? .84 : 1.0); alpha *= mix(1.0, 1.7, lod);   // lontano: meta' delle particelle, un po' piu' grandi e piu' piene (meno sovrapposizione = meno lavoro per pixel)   // con la grafica a tessere le particelle sono un po' piu' piccole: figure piu' leggibili
+          cull = step(mix(1.0, .3, lod), aB.z) * step(.001, lod); scale *= mix(1.0, 1.3, lod) * (uDens < .99 ? .84 : 1.0); if (hornP ? !nh : uHorns > 2.5) cull = 1.0;   // uHorns 3: solo le corna (verifica della forma) alpha *= mix(1.0, 1.7, lod);   // lontano: meta' delle particelle, un po' piu' grandi e piu' piene (meno sovrapposizione = meno lavoro per pixel)   // con la grafica a tessere le particelle sono un po' piu' piccole: figure piu' leggibili
           vein = mon * mk * smoothstep(.15, .6, vis) * (1.0 - smoothstep(.25, .7, spread)) * (1.0 - smoothstep(14.0, 24.0, dc)) * L1.w;
           emb = mon * smoothstep(.0, .25, spread) * (1.0 - smoothstep(.25, .75, spread)) * .8;
           scale *= 1.0 - .4 * exp(-pow((p.z - uPortal.z) / .45, 2.0)) * (1.0 - behind);   // la membrana comprime chi la attraversa
