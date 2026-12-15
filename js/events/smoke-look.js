@@ -79,7 +79,7 @@ const FRAG = `uniform sampler2D uMap, uNoise, uAtlas, uVein; uniform vec3 uColor
         vec3 hot = mix(vec3(.8, .07, .03), vec3(1.0, .42, .1), smoothstep(.25, .8, ci * 1.4));   // identico alle fratture degli occhi: brace scura -> arancio
         // dentro il fumo, sempre: la vena esiste solo dove il fumo c'e' davvero (opacita' finale del batuffolo), e non lo rende piu' opaco di quanto sia
         float inside = smoothstep(.1, .45, aF), msk = inside * ends * vVn;
-        vcol = min(ember(ci * 1.4) * ci * 1.15, vec3(1.0)); vk = clamp(ci * cover * 3.0 * msk, 0.0, .92); aF = max(aF, min(vk * .9, aF * 2.2));
+        vcol = min(ember(ci * 1.4) * ci * 1.6, vec3(1.0)); vk = clamp(ci * cover * 3.0 * msk, 0.0, .92); aF = max(aF, min(vk * .9, aF * 2.2));
       }
     }
     gl_FragColor = vec4(col, aF);

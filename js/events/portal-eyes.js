@@ -134,7 +134,7 @@ export function upgradeTunnelCracks(drain) {
   const fire = drain?.fireEyes, sprite = drain?.group?.getObjectByName('occhi-nel-fumo');
   if (!fire || !sprite || drain.crackEyes) return drain;
   const plane = new THREE.PlaneGeometry(1, 1);
-  const u = { uEye: { value: null }, uCrk: { value: null }, uNoise: fire.material.uniforms.uNoise, uTime: { value: 0 }, uRage: { value: 0 }, uDis: { value: 0 }, uMid: { value: .74 }, uCenter: { value: new THREE.Vector3() }, uOp: { value: 0 } };
+  const u = { uEye: { value: null }, uCrk: { value: null }, uNoise: fire.material.uniforms.uNoise, uTime: { value: 0 }, uRage: { value: 0 }, uDis: { value: 0 }, uMid: { value: .63 }, uCenter: { value: new THREE.Vector3() }, uOp: { value: 0 } };
   const mat = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: true, fog: false,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: CRACK_VERT, fragmentShader: CRACK_FRAG });
   const mesh = new THREE.Mesh(plane, mat); mesh.name = 'occhi-fratture-tunnel'; mesh.frustumCulled = false; mesh.renderOrder = 1; mesh.visible = false;   // dopo il fumo: gli occhi non finiscono mai sepolti dietro le volute; la luminosita' e' una via di mezzo (uMid)
