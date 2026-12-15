@@ -207,7 +207,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
           float orb = tq * (.55 + .35 * fract(phase * 2.3)) + phase * 6.1;
           p += vec3(sin(orb) * .07, cos(orb * .83 + phase) * .06, cos(orb * 1.17) * .07) * (1.0 - .8 * hornK);
           scale = aA.x * (.62 + .38 * S0.w) * (1.0 + loose * .5 + spread * 1.0) * (1.0 + .5 * (F.z > .5 ? 1.0 - smoothstep(.1, .62, h) : 0.0)) * mix(1.0, nh ? .3 + .8 * hornR : .62 - .3 * hornT, hornK);   // in basso fumo piu' gonfio; le corna sono sottili e si assottigliano in punta
-          alpha = L0.w * aA.y * (1.25 + 2.2 * mk) * vis * (1.0 - .42 * loose) * pow(1.0 - spread, 1.4) * mix(1.0, (nh ? 4.6 : 1.5) * (1.0 - .35 * hornT), hornK) * (1.0 - .6 * smoothstep(.72, .88, h) * uSprite * clamp(E.w * .62 + F.w * .38, 0.0, 1.0));   // corna nitide
+          alpha = L0.w * aA.y * (1.25 + 2.2 * mk) * vis * (1.0 - .42 * loose) * pow(1.0 - spread, 1.4) * mix(1.0, (nh ? 3.0 : 1.5) * (1.0 - .35 * hornT), hornK) * (1.0 - .6 * smoothstep(.72, .88, h) * uSprite * clamp(E.w * .62 + F.w * .38, 0.0, 1.0));   // corna nitide
           erode = .12 + spread * .8 + loose * .36;
           behind = smoothstep(uPortal.z + .12, uPortal.z - .4, p.z) * F.x;
           float dc = distance(cameraPosition, c);
