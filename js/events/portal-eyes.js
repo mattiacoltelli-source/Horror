@@ -84,16 +84,19 @@ const CRACK_VERT = `uniform vec3 uCenter; uniform float uOp; varying vec2 vUv; v
     gl_Position = projectionMatrix * mv;
     vUv = uv; vAlpha = min(1.0, uOp * 1.45) * smoothstep(.5, 1.4, depth) * mix(1.0, exp(-pow(.04 * depth, 2.0)), .55);
   }`;
-const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, uRage; varying vec2 vUv; varying float vAlpha;
+const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, uRage, uDis; varying vec2 vUv; varying float vAlpha;
   float hsh(float x) { return fract(sin(x * 12.9898 + 78.233) * 43758.5453); }
   void main() {
     float t = uTime;
     // proporzioni: occhi -12% e distanza tra gli occhi -13% (riposizionamento di ciascun occhio attorno al proprio centro); fratture -13% (scala attorno al centro del volto, spessore invariato)
+    // Spegnimento (uDis 0..1, diverso dall'apparizione): sovraccarico, crepe che si consumano dalle punte verso l'occhio come braci, occhio che si stringe a fessura e muore in un punto di brace.
+    float D = uDis, closeK = smoothstep(.5, .92, D);
     vec2 tp = vUv * vec2(768.0, 460.0); float midX = 381.5, left = step(tp.x, midX);
     vec2 cO = vec2(mix(473.0, 290.0, left), mix(197.0, 196.0, left)), cN = vec2(midX + mix(79.6, -79.6, left), cO.y);
-    vec4 e = texture2D(uEye, (cO + (tp - cN) / .88) / vec2(768.0, 460.0));
-    vec3 k = texture2D(uCrk, (vec2(midX, 196.5) + (tp - vec2(midX, 196.5)) / .87) / vec2(768.0, 460.0)).rgb;
-    float d = k.r * 16.0 * .87, s = k.g, id = k.b;                                           // distanza (texel) dalla crepa piu' vicina, posizione lungo la crepa (0 = occhio), id della crepa
+    vec2 dv = tp - cN; vec2 de = vec2(dv.x * (1.0 + .7 * closeK), dv.y * (1.0 + 5.0 * closeK));
+    vec4 e = texture2D(uEye, (cO + de / .836) / vec2(768.0, 460.0));
+    vec3 k = texture2D(uCrk, (cO + dv / .8265) / vec2(768.0, 460.0)).rgb;
+    float d = k.r * 16.0 * .8265, s = k.g, id = k.b;                                           // distanza (texel) dalla crepa piu' vicina, posizione lungo la crepa (0 = occhio), id della crepa
     float tpp = max(fwidth(vUv.x) * 768.0, 1e-3);                                      // texel per pixel: da lontano la linea resta di ~1 pixel e non diventa una macchia
     float w0 = 1.55 * pow(1.0 - s, .75) + .42;                                         // spessore che cala verso l'estremita'
     float hw = max(w0 * .5, .75 * tpp), aa = max(.3, .5 * tpp);                        // da lontano resta ~1.5 px: riconoscibile sullo schermo di uno smartphone, mai una macchia
@@ -106,6 +109,12 @@ const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, u
     // quali crepe e quanto lunghe: con la rabbia aumentano e si allungano; ogni tanto una si ritira o ricresce
     float h = fract(id * 7.31 + .17), reach = .62 + .38 * uRage + .12 * sin(t * .21 + ph);
     float vis = smoothstep(0.0, .1, .52 + .5 * uRage - h) * (1.0 - smoothstep(reach - .08, reach, s));
+    float surge = smoothstep(.04, .2, D) * (1.0 - smoothstep(.3, .5, D));                // sovraccarico: tutte le crepe si accendono
+    vis = max(vis, surge * (1.0 - smoothstep(.9, 1.1, s)));
+    float tipN = texture2D(uNoise, vec2(id * 3.0, .5)).r;
+    float alive = 1.0 - smoothstep(1.25 * (1.0 - smoothstep(.22, .88, D)) + .1 * (tipN - .5) - .12, 1.25 * (1.0 - smoothstep(.22, .88, D)) + .1 * (tipN - .5), s);   // si spengono dalle punte verso l'occhio
+    float frag = step(hsh(floor(s * 26.0) + id * 31.7), 1.0 - smoothstep(.3, .92, D) * .95);   // frammenti che si spezzano via via
+    vis *= mix(1.0, alive * frag, smoothstep(.2, .3, D));
     // impulsi di energia: partono dall'occhio e corrono lungo la crepa (e nei suoi rami)
     float sp = .32 + .4 * fract(id * 3.7) + .35 * uRage, cyc = t * sp + id * 9.0, fr = fract(cyc);
     float gate = step(.66 - .34 * uRage, hsh(floor(cyc) * 1.7 + id * 13.0));
@@ -114,14 +123,23 @@ const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, u
     float ci = cover * thin * irr * (.6 + .4 * (1.0 - s)) * (1.0 + 1.5 * pulse) * (1.45 + .5 * uRage);
     vec3 hot = mix(vec3(.8, .07, .03), vec3(1.0, .42, .1), smoothstep(.25, .8, ci));
     hot = mix(hot, vec3(1.0, .72, .42), clamp(.6 * uRage * cover + .55 * pulse, 0.0, 1.0));   // incandescenza progressiva e punta degli impulsi
-    vec3 crack = (hot * ci + vec3(.8, .06, .02) * glow * irr * 1.4) * vis;
+    float wave = exp(-pow((s - smoothstep(.04, .36, D) * 1.7) / .12, 2.0)) * smoothstep(.04, .1, D) * (1.0 - smoothstep(.34, .42, D));   // onda di energia che esce dagli occhi
+    ci *= 1.0 + .55 * surge + 1.6 * wave;
+    hot = mix(hot, vec3(1.0, .75, .5), clamp(wave * .8 + surge * .25, 0.0, 1.0));
+    float ember = smoothstep(.25, .8, D + s * .3);                                         // raffreddamento: arancio -> rosso scuro
+    hot = mix(hot, vec3(.62, .07, .03) * (.9 + .4 * hsh(floor(s * 26.0) + id * 31.7 + floor(t * 6.0))), ember);
+    ci *= 1.0 - .45 * ember;
+    vec3 crack = (hot * ci + vec3(.8, .06, .02) * glow * irr * 1.4 * (1.0 - ember * .6)) * vis;
     float veil = texture2D(uNoise, vec2(vUv.x * 2.1 - t * .04, vUv.y * 1.5 + t * .03)).r;
     float smoke = .72 + .4 * smoothstep(.2, .8, veil);                                 // il fumo che passa velato le attenuta appena
     float pa = .5 + .5 * sin(t * .95), pb = .5 + .5 * sin(t * .95 + 1.3), pe = mix(pa, pb, step(.5, vUv.x));
     float eyeGain = mix(.85, 1.25, pe) * (.92 + .1 * sin(t * 2.3 + vUv.x * 9.0)) * (1.0 + .3 * uRage);   // pulsazione lenta e irregolare, i due occhi sfasati
-    vec3 emit = min(crack, vec3(1.0)) * smoke * (1.0 - e.a) + e.rgb * e.a * eyeGain * (.9 + .15 * smoke);
-    float alpha = e.a * .35;
-    if (max(emit.r, alpha) < .004) discard;
+    float eyeEnv = (1.0 + .3 * surge) * (1.0 - smoothstep(.6, .97, D)) * (1.0 - .55 * smoothstep(.35, .9, D) * (1.0 - texture2D(uNoise, vec2(t * .9, .2)).r));   // sovraccarico, poi sfarfalla e si spegne
+    vec3 emit = min(crack, vec3(1.0)) * smoke * (1.0 - e.a) + e.rgb * e.a * eyeGain * eyeEnv * (.9 + .15 * smoke);
+    float spark = exp(-dot(dv, dv) / 40.0) * smoothstep(.6, .82, D) * (1.0 - smoothstep(.86, 1.0, D)) * (.7 + .5 * hsh(floor(t * 14.0) + left));
+    emit += vec3(1.0, .5, .22) * spark;                                                    // ultimo punto di brace
+    float alpha = e.a * .35 * (1.0 - smoothstep(.7, .97, D));
+    if (max(max(emit.r, emit.g), alpha) < .004) discard;
     gl_FragColor = vec4(emit * vAlpha, alpha * vAlpha);
   }`;
 
@@ -129,14 +147,19 @@ export function upgradeTunnelCracks(drain) {
   const fire = drain?.fireEyes, sprite = drain?.group?.getObjectByName('occhi-nel-fumo');
   if (!fire || !sprite || drain.crackEyes) return drain;
   const plane = new THREE.PlaneGeometry(1, 1);
-  const u = { uEye: { value: null }, uCrk: { value: null }, uNoise: fire.material.uniforms.uNoise, uTime: { value: 0 }, uRage: { value: 0 }, uCenter: { value: new THREE.Vector3() }, uOp: { value: 0 } };
+  const u = { uEye: { value: null }, uCrk: { value: null }, uNoise: fire.material.uniforms.uNoise, uTime: { value: 0 }, uRage: { value: 0 }, uDis: { value: 0 }, uCenter: { value: new THREE.Vector3() }, uOp: { value: 0 } };
   const mat = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: true, fog: false,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: CRACK_VERT, fragmentShader: CRACK_FRAG });
   const mesh = new THREE.Mesh(plane, mat); mesh.name = 'occhi-fratture-tunnel'; mesh.frustumCulled = false; mesh.renderOrder = -1; mesh.visible = false;
-  let rage = 0, last = performance.now();
+  let rage = 0, last = performance.now(), hold = 0;
   mesh.onBeforeRender = (renderer, scene, camera) => {
     const now = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now;
-    sprite.getWorldPosition(u.uCenter.value); u.uOp.value = sprite.material.opacity; u.uTime.value = now / 1000;
+    sprite.getWorldPosition(u.uCenter.value); u.uTime.value = now / 1000;
+    // spegnimento: la dissolvenza dello sprite originale viene compensata, l'inviluppo lo gestisce lo shader (uDis) con un'animazione propria
+    const dis = Math.max(0, Math.min(1, drain.dissolved || 0));
+    const t0 = Math.max(0, Math.min(1, (dis - .18) / .77)), f = 1 - t0 * t0 * (3 - 2 * t0);
+    if (dis < .02) hold = sprite.material.opacity; u.uDis.value = dis;
+    u.uOp.value = dis < .02 ? sprite.material.opacity : (f > .15 ? Math.min(hold * 1.2, sprite.material.opacity / f) : hold);
     const d = camera.position.distanceTo(u.uCenter.value), k = Math.max(0, Math.min(1, (10 - d) / 7.5)), target = mesh.userData.forceRage ?? k * k * (3 - 2 * k);
     rage += (target - rage) * Math.min(1, dt * 1.6); u.uRage.value = rage;   // si accende piano quando si avvicina
   };
