@@ -68,7 +68,7 @@ const FRAG = `uniform sampler2D uMap, uNoise, uAtlas, uVein; uniform vec3 uColor
         float s = vt.g, id = floor(vt.b * 7.0 + .5), fk = id;
         float per = 9.0 + 1.3 * fk + .6 * sin(fk * 2.1);
         float act = smoothstep(.68, .92, .5 + .5 * cos(6.2832 * t / per + fk * .7854 + .6));   // 8 settori a turno, mai tutti: mediamente due o tre accesi
-        float pw = length(fwidth(P.xy)), hw = max(.00707 * (1.0 - .45 * s), .68 * pw), aa = max(.0023, .3 * pw);   // spessore +36%
+        float pw = length(fwidth(P.xy)), hw = max(.0055 * (1.0 - .45 * s), .68 * pw), aa = max(.0023, .3 * pw);   // capillari fini
         float cover = 1.0 - smoothstep(hw - aa, hw + aa, dm);
         float zv = .26 * sin(fk * 2.9 + 1.0) + .2 * sin(s * 6.0 + fk * 1.7), dz = (P.z - zv) / .55;   // profondita' propria di ogni vena
         float ends = smoothstep(.08, .25, P.y) * (1.0 - smoothstep(1.98, 2.06, P.y));            // arrivano fino agli occhi (la rete si ferma a 10 cm da loro)
@@ -79,7 +79,7 @@ const FRAG = `uniform sampler2D uMap, uNoise, uAtlas, uVein; uniform vec3 uColor
         vec3 hot = mix(vec3(.8, .07, .03), vec3(1.0, .42, .1), smoothstep(.25, .8, ci * 1.4));   // identico alle fratture degli occhi: brace scura -> arancio
         // dentro il fumo, sempre: la vena esiste solo dove il fumo c'e' davvero (opacita' finale del batuffolo), e non lo rende piu' opaco di quanto sia
         float inside = smoothstep(.1, .45, aF), msk = inside * ends * vVn;
-        vcol = min(ember(ci * 1.4) * ci * 1.6, vec3(1.0)); vk = clamp(ci * cover * 3.0 * msk, 0.0, .92); aF = max(aF, min(vk * .9, aF * 2.2));
+        vcol = min(ember(ci * 1.4) * ci * 1.35, vec3(1.0)); vk = clamp(ci * cover * 3.0 * msk, 0.0, .92); aF = max(aF, min(vk * .9, aF * 2.2));
       }
     }
     gl_FragColor = vec4(col, aF);

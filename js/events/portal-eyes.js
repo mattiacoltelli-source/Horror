@@ -99,7 +99,7 @@ const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, u
     vec3 k = texture2D(uCrk, (cO + dv / .8265) / vec2(768.0, 460.0)).rgb;
     float d = k.r * 16.0 * .8265, s = k.g, id = k.b;                                           // distanza (texel) dalla crepa piu' vicina, posizione lungo la crepa (0 = occhio), id della crepa
     float tpp = max(fwidth(vUv.x) * 768.0, 1e-3);                                      // texel per pixel: da lontano la linea resta di ~1 pixel e non diventa una macchia
-    float hwB = .00707 * (1.0 - .45 * s) / vTw;                                       // stessa larghezza in metri dei capillari del corpo (smoke-look.js)
+    float hwB = .0055 * (1.0 - .45 * s) / vTw;                                       // stessa larghezza in metri dei capillari del corpo (smoke-look.js)
     float hw = max(hwB, .96 * tpp), aa = max(.3, .42 * tpp);                        // da lontano resta ~1.5 px: riconoscibile sullo schermo di uno smartphone, mai una macchia
     float cover = 1.0 - smoothstep(hw - aa, hw + aa, d);
     float thin = clamp(hwB / hw, .62, 1.0);
@@ -116,7 +116,7 @@ const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, u
     float gate = step(.66 - .34 * uRage, hsh(floor(cyc) * 1.7 + id * 13.0));
     float pulse = exp(-pow((s - fr * 1.45) / (.05 + .035 * s), 2.0)) * gate;
     float hwH = max(hw * .8, .55 * tpp), glow = exp(-pow(d / (hwH * 2.6 + .45), 2.0)) * .1;   // alone minimo, invariato
-    float ci = cover * thin * irr * (.6 + .4 * (1.0 - s)) * (1.0 + 1.5 * pulse) * (1.45 + .5 * uRage);
+    float ci = cover * thin * irr * (.6 + .4 * (1.0 - s)) * (1.0 + 1.5 * pulse) * (.85 + .3 * uRage);   // fratture piu' tenui (come i capillari del corpo)
     vec3 hot = ember(ci);   // stesso colore ovunque: niente punte giallo-bianche
     vec3 crack = (hot * ci + vec3(.8, .06, .02) * glow * irr * 1.4) * vis;
     float veil = texture2D(uNoise, vec2(vUv.x * 2.1 - t * .04, vUv.y * 1.5 + t * .03)).r;
@@ -124,7 +124,7 @@ const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, u
     float pa = .5 + .5 * sin(t * .95), pb = .5 + .5 * sin(t * .95 + 1.3), pe = mix(pa, pb, step(.5, vUv.x));
     float eyeGain = mix(.66, .71, pe) * (.985 + .015 * sin(t * 2.3 + vUv.x * 9.0)) * (1.0 + .05 * uRage);   // pulsazione appena percettibile: niente picchi da fanale   // il picco non satura piu': pulsa tra un respiro basso e uno medio, mai abbagliante   // pulsazione lenta e irregolare, i due occhi sfasati
     float eyeEnv = 1.0 - smoothstep(.05, .5, D);                                          // si spengono e basta
-    vec3 emit = min(crack, vec3(1.0)) * smoke * mix(1.0, uMid, .7) * (1.0 - e.a) + e.rgb * e.a * eyeGain * eyeEnv * .8 * uMid * .55 * (.9 + .15 * smoke);   // occhi -20% di luminosita'
+    vec3 emit = min(crack, vec3(1.0)) * smoke * mix(1.0, uMid, .7) * (1.0 - e.a) + e.rgb * e.a * eyeGain * eyeEnv * .8 * uMid * 1.5 * (.9 + .15 * smoke);   // occhi -20% di luminosita'
     float alpha = e.a * .35 * eyeEnv * .8 * uMid;
     if (max(max(emit.r, emit.g), alpha) < .004) discard;
     gl_FragColor = vec4(emit * vAlpha, alpha * vAlpha);
