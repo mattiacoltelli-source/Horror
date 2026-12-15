@@ -1,0 +1,79 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Mostro di fumo</title>
+<style>html,body{margin:0;background:#000;height:100%;overflow:hidden;touch-action:none;font:13px system-ui,sans-serif}canvas{display:block;width:100vw;height:100vh}
+#ui{position:fixed;left:0;right:0;bottom:0;padding:8px 8px calc(8px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:6px;justify-content:center;background:linear-gradient(transparent,#000a)}
+#ui button{min-height:44px;min-width:44px;padding:0 14px;border:1px solid #fff3;border-radius:10px;background:#111c;color:#ddd;font:inherit}#ui button.on{background:#5a1a1acc;border-color:#d55}
+#st{position:fixed;top:6px;left:8px;color:#8a8;font:11px ui-monospace,monospace;pointer-events:none;text-shadow:0 0 3px #000}</style>
+<canvas id="c"></canvas><div id="st"></div>
+<div id="ui"><button id="re">Ricomincia</button><button id="dis">Dissolvi</button><button id="auto" >Ciclo auto</button><button id="nr">−</button><button id="fr">+</button><button id="rage">Rabbia</button></div>
+<script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script>
+<script type="module">
+// Ambiente di prova per il mostro di fumo del tunnel (versione Alice): solo il mostro, la nebbia, il pavimento e la torcia del gioco.
+// Stesso codice del gioco (createFlowDrain + upgradeTunnelEyes). Il "giocatore" logico sta fermo lontano, cosi' il mostro si forma e si muove
+// come nel tunnel; la camera e' libera: segue il mostro a distanza regolabile, trascina per girarci intorno.
+// Parametri: ?d=6 distanza camera, ?auto=0 niente ciclo, ?ui=0 senza bottoni, ?rage=1, ?q=low.
+import * as THREE from 'three';
+import { createFlowDrain } from '../../js/events/drain-presence-flow.js';
+import { upgradeTunnelEyes } from '../../js/events/portal-eyes.js';
+import { createLights } from '../../js/world/lights.js';
+const q = new URLSearchParams(location.search);
+const canvas = document.getElementById('c'), st = document.getElementById('st');
+if (q.get('ui') === '0') document.getElementById('ui').style.display = 'none';
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(innerWidth, innerHeight, false);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.debug.checkShaderErrors = q.has('debug');
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x000000); scene.fog = new THREE.FogExp2(0x030405, 0.085);   // identici al gioco
+const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.05, 60); camera.rotation.order = 'YXZ';
+createLights(scene, camera);   // emisfera + torcia del giocatore, come nel gioco
+
+// tunnel minimo attorno al mostro: pavimento e pareti scuri, larghezza come il corridoio
+const wall = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: .92, metalness: 0 });
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 120), new THREE.MeshStandardMaterial({ color: 0x0f1012, roughness: .8 })); floor.rotation.x = -Math.PI / 2; floor.position.set(.3, 0, -20); scene.add(floor);
+for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(120, 3.4), wall); w.rotation.y = -s * Math.PI / 2; w.position.set(.3 + s * 1.6, 1.7, -20); scene.add(w); }
+const ceil = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 120), wall); ceil.rotation.x = Math.PI / 2; ceil.position.set(.3, 3.4, -20); scene.add(ceil);
+
+const player = { pos: new THREE.Vector3(.3, 1.62, -45 + 24), forward: new THREE.Vector3(0, 0, -1) };   // giocatore logico: lontano, fermo
+let drain = null, dist = +(q.get('d') || 6), yaw = 0, pitch = .08, auto = q.get('auto') !== '0', rage = q.get('rage') === '1', ready = false, goneT = 0;
+async function spawn() {
+  if (drain) { scene.remove(drain.group); drain.grate && drain.grate.parent && drain.grate.parent.remove(drain.grate); }
+  ready = false; goneT = 0; player.pos.z = -45 + 24;
+  const d = createFlowDrain({ scene, tunnel: null, player, lights: { lamps: [0, 0, 0, 1], lamp() {} }, audio: {}, glass: { done: true }, lowQuality: q.get('q') === 'low' });
+  upgradeTunnelEyes(d);
+  try { await d.prepare(renderer, camera); } catch (e) { console.warn(e); }
+  drain = d; ready = true;
+}
+await spawn();
+const btn = id => document.getElementById(id);
+btn('re').onclick = () => spawn();
+btn('dis').onclick = () => { player.pos.z = (drain?.pos.z ?? -45) + 7; };   // il giocatore si avvicina: parte la dissolvenza vera
+btn('auto').onclick = e => { auto = !auto; e.target.classList.toggle('on', auto); };
+btn('nr').onclick = () => { dist = Math.max(1.5, dist - 1); }; btn('fr').onclick = () => { dist = Math.min(30, dist + 1); };
+btn('rage').onclick = e => { rage = !rage; e.target.classList.toggle('on', rage); }; btn('rage').classList.toggle('on', rage);
+btn('auto').classList.toggle('on', auto);
+let drag = false, lx = 0, ly = 0;
+canvas.addEventListener('pointerdown', e => { drag = true; lx = e.clientX; ly = e.clientY; });
+addEventListener('pointerup', () => { drag = false; });
+addEventListener('pointermove', e => { if (!drag) return; yaw -= (e.clientX - lx) * .005; pitch = Math.max(-.6, Math.min(.9, pitch + (e.clientY - ly) * .004)); lx = e.clientX; ly = e.clientY; });
+addEventListener('wheel', e => { dist = Math.max(1.5, Math.min(30, dist + e.deltaY * .01)); });
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+let last = performance.now(), tgt = new THREE.Vector3(.3, 1.3, -45), hold = 0;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (ready) {
+    drain.update(dt);
+    if (drain.crackEyes) drain.crackEyes.userData.forceRage = rage ? 1 : undefined;   // senza «Rabbia» vale la regola del gioco: cresce avvicinandosi (sotto ~10 m)
+    // ciclo automatico: forma -> tiene ~12 s -> dissolve -> riparte
+    if (auto) {
+      if (drain.state === 'formed') { hold += dt; if (hold > 12 && player.pos.z > drain.pos.z + 8) player.pos.z = drain.pos.z + 7; } else hold = 0;
+      if (drain.state === 'gone') { goneT += dt; if (goneT > 2) spawn(); }
+    }
+    tgt.set(drain.pos.x, 1.25, drain.pos.z);
+    st.textContent = `${drain.state}  forma ${drain.formed.toFixed(2)}  dissolve ${drain.dissolved.toFixed(2)}  ${drain.phase}  dist ${dist.toFixed(1)} m`;
+  }
+  camera.position.set(tgt.x + Math.sin(yaw) * Math.cos(pitch) * dist, 1.3 + Math.sin(pitch) * dist * .5, tgt.z + Math.cos(yaw) * Math.cos(pitch) * dist);
+  camera.position.x = Math.max(-1.3, Math.min(1.9, camera.position.x)); camera.position.y = Math.max(.3, Math.min(3, camera.position.y));
+  camera.lookAt(tgt); camera.updateMatrixWorld(true);
+  renderer.render(scene, camera); requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame); window.__lab = { get drain() { return drain; }, scene, camera, renderer, player, set(o) { ({ dist = dist, yaw = yaw, pitch = pitch } = o); } };
+</script>
