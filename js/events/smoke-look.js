@@ -4,15 +4,20 @@
 //    canali R = densita', G = filamenti sottili, B = ombreggiatura; si carica una volta all'avvio come gli occhi, mai durante l'incontro;
 //  - ogni istanza sceglie due tessere diverse e le deforma in continuo (vortice interno, scorrimento di due campi di rumore a scale diverse): niente ripetizioni ne' dischi;
 //  - nucleo nero e denso, masse intermedie turbolente, filamenti esterni grigio scuro piu' leggeri e trasparenti, con un velo di luce sui bordi sottili;
-//  - crepe incandescenti rosso cremisi, rarissime e sottili, dentro la massa: ogni tanto (al massimo 1-3, con pause senza nessuna) un batuffolo del busto ne mostra una; sono calcolate nello stesso
-//    shader del fumo (nessuna mesh o texture in piu'), seguono le correnti perche' stanno nel batuffolo e sono coperte dalle masse davanti;
+//  - 5 venature di energia rosso cremisi, tenui, che attraversano tutta la presenza (testa-piedi) in 3D: ogni vena e' una curva nel corpo (con la sua profondita'), disegnata dentro i batuffoli
+//    di fumo che la attraversano (nessuna mesh o texture in piu'): i batuffoli davanti la coprono a tratti, quindi danno spessore. Un flusso di energia (un impulso con coda) scorre lungo ognuna;
+//    le vene si danno il cambio, mediamente 2 accese alla volta;
 //  - moto interno: rotori a piu' scale sfasati per ogni massa, con masse che si staccano dal corpo e si riuniscono.
 import * as THREE from 'three';
 
 const FRAG = `uniform sampler2D uMap, uNoise, uAtlas; uniform vec3 uColor; uniform float uTime;
-  varying vec2 vUv; varying float vAlpha, vErode, vSeed, vTint, vEmb, vCore, vTile, vCrk, vCs;
+  varying vec2 vUv; varying float vAlpha, vErode, vSeed, vTint, vEmb, vCore, vTile, vVn; varying vec3 vB;
   #include <fog_pars_fragment>
   vec2 rot(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
+  // vene: tracciato spezzato (angoli netti, curve larghe) come le fratture degli occhi, non sinusoidi
+  float tri(float v) { return abs(fract(v) - .5) * 2.0; }
+  float veinX(float y, float fk, float t) { return (fk - 2.0) * .19 + .26 * (tri(y * 1.15 + fk * .37 + t * .02) - .5) + .04 * (tri(y * 6.5 + fk * 1.3 - t * .05) - .5); }
+  float veinZ(float y, float fk, float t) { return .24 * sin(fk * 2.9 + 1.0) + .24 * (tri(y * .9 + fk * .53 + t * .015) - .5); }
   vec4 tile(float id, vec2 uv) {
     vec2 o = vec2(mod(id, 3.0), floor(id / 3.0));
     return texture2D(uAtlas, (o + clamp(uv, .006, .994)) * vec2(.33333, .5));
@@ -55,22 +60,36 @@ const FRAG = `uniform sampler2D uMap, uNoise, uAtlas; uniform vec3 uColor; unifo
     col = mix(col, vec3(.7, .05, .006) * (.9 + 1.8 * burn), clamp(burn * 2.6, 0.0, 1.0));
     a = mix(a, 1.0, burn * .55);
     float aF = min(1.0, a * va);
-    // crepa incandescente: solo dentro il fumo (non sui bordi), sottile almeno ~1 px, spezzata e con un ramo; la coprono i batuffoli disegnati dopo
-    if (vCrk > .004) {
-      vec2 cp = rot(q + w * .9, vCs * 6.2832) - (vec2(fract(vCs * 91.7), fract(vCs * 47.3)) - .5) * .26;
-      float L = .24 + .2 * fract(vCs * 17.3), s1 = vCs * 31.0, s2 = vCs * 57.0;
-      float x = cp.x, yp = .05 * (abs(fract(x * 5.5 + s1) - .5) * 2.0 - .5) + .016 * (abs(fract(x * 19.0 + s2) - .5) * 2.0 - .5);
-      float px = fwidth(vUv.x), hw = max(.0032, .75 * px), aa = max(.0011, .6 * px), thinK = clamp(.0032 / hw, .75, 1.0);
-      float along = abs(x) / L, seg = 1.0 - smoothstep(.55, 1.0, along);
-      seg *= smoothstep(.3, .46, texture2D(uNoise, vec2(x * 3.1 + vCs * 9.0, vCs * 5.0)).r);   // tratti spezzati
-      float cov = (1.0 - smoothstep(hw - aa, hw + aa, abs(cp.y - yp) / 1.35)) * seg;
-      float xb = (fract(vCs * 23.1) - .5) * L * 1.1, yb0 = .05 * (abs(fract(xb * 5.5 + s1) - .5) * 2.0 - .5) + .016 * (abs(fract(xb * 19.0 + s2) - .5) * 2.0 - .5);
-      vec2 pb = rot(cp - vec2(xb, yb0), fract(vCs * 5.7) < .5 ? .75 : -.75);   // un ramo corto
-      float yb = .03 * (abs(fract(pb.x * 9.0 + s2) - .5) * 2.0 - .5);
-      float covB = (1.0 - smoothstep(hw * .7 - aa, hw * .7 + aa, abs(pb.y - yb) / 1.3)) * step(0.0, pb.x) * (1.0 - smoothstep(.4, 1.0, pb.x / (L * .55)));
-      float I = max(cov * (.55 + .45 * (1.0 - along)), covB * .6) * thinK;
-      float ka = clamp(I * vCrk * smoothstep(.06, .34, a), 0.0, 1.0);
-      col = mix(col, vec3(.58, .018, .013), ka); aF = max(aF, ka * .95);
+    // venature di energia (vedi sopra): posizione del punto nel corpo (vB), distanza dalle 5 curve, flusso con coda lungo la vena
+    if (vVn > .004) {
+      vec3 P = vB; vec2 fw = fwidth(P.xy);
+      float sg = max(.022, 1.0 * length(fw)), u = clamp((P.y - .1) / 1.65, 0.0, 1.0);
+      float ends = smoothstep(.08, .3, P.y) * (1.0 - smoothstep(1.5, 1.78, P.y));   // lontane dalla testa: gli occhi restano dominanti
+      vec3 em = vec3(0.0); float eA = 0.0;
+      for (int k = 0; k < 5; k++) {
+        float fk = float(k), per = 12.0 + .9 * fk + .5 * sin(fk * 2.1);
+        float act = smoothstep(.5, .82, .5 + .5 * cos(6.2832 * t / per + fk * 1.2566 + .6));   // a turno: mediamente due accese
+        if (act < .02) continue;
+        float cx = veinX(P.y, fk, t), cz = veinZ(P.y, fk, t);   // ogni vena ha la sua profondita' nel corpo
+        float dz = (P.z - cz) / .34, dxm = (P.x - cx) / (1.3 * sg), g = exp(-(dz * dz + dxm * dxm));
+        // due rami per vena: partono dal tracciato con un angolo netto e si assottigliano
+        for (int b = 0; b < 2; b++) {
+          float fb = float(b), yb = .35 + .55 * fract(fk * .618 + fb * .43) + fb * .5, vy = mod(fk + fb, 2.0) < .5 ? 1.0 : -1.0, sd = mod(fk * 3.0 + fb, 2.0) < .5 ? 1.0 : -1.0;
+          float al = (P.y - yb) * vy, Lb = .3 + .16 * fract(fk * .37 + fb * .71);
+          if (al > 0.0 && al < Lb) {
+            float bx = veinX(yb, fk, t) + sd * (.8 * al + .05 * (tri(al * 8.0 + fk + fb) - .5)), bz = veinZ(yb, fk, t) + .1 * al;
+            float qx = (P.x - bx) / (1.3 * sg), qz = (P.z - bz) / .34;
+            g = max(g, .7 * exp(-(qx * qx + qz * qz)) * (1.0 - smoothstep(.45 * Lb, Lb, al)));
+          }
+        }
+        if (g < .01) continue;
+        float f = fract((mod(fk, 2.0) < .5 ? u : -u) * 1.35 - t * (.1 + .018 * fk) + fk * .37);   // impulso che scorre, con la coda dietro
+        float pk = smoothstep(0.0, .06, f) * pow(1.0 - f, 3.0);
+        float brk = .6 + .4 * sin(P.y * 37.0 + fk * 5.3 + t * .4) * sin(P.y * 13.0 + fk * 2.1);   // intensita' irregolare lungo la vena
+        em += act * g * brk * (.3 + .7 * pk) * mix(vec3(.28, .015, .01), vec3(.5, .08, .03), pk);
+      }
+      float msk = smoothstep(.06, .34, a) * ends * vVn;
+      col += em * msk * .95; aF = max(aF, min(.9, em.r * 3.2 * msk));
     }
     gl_FragColor = vec4(col, aF);
     #include <tonemapping_fragment>
@@ -89,7 +108,7 @@ export function upgradeTunnelSmokeLook(drain) {
       atlas.colorSpace = THREE.NoColorSpace; atlas.wrapS = atlas.wrapT = THREE.ClampToEdgeWrapping;
       atlas.minFilter = THREE.LinearMipmapLinearFilter; atlas.magFilter = THREE.LinearFilter; atlas.generateMipmaps = true; atlas.anisotropy = 1; atlas.name = 'atlante-fumo';
       let vs = m.vertexShader;
-      vs = swap(vs, 'varying vec2 vUv; varying float vAlpha, vErode, vSeed, vTint, vEmb;', 'varying vec2 vUv; varying float vAlpha, vErode, vSeed, vTint, vEmb, vCore, vTile, vCrk, vCs;');
+      vs = swap(vs, 'varying vec2 vUv; varying float vAlpha, vErode, vSeed, vTint, vEmb;', 'varying vec2 vUv; varying float vAlpha, vErode, vSeed, vTint, vEmb, vCore, vTile, vVn; varying vec3 vB;');
       // moto interno: rotori a piu' scale, sfasati per ogni massa; ogni tanto una massa si stacca dal corpo e si riunisce (la posizione della presenza non cambia)
       vs = swap(vs, 'p += turb(p, uTime * 2.4) * ((.22 + .2 * gust) * rise + lo * 1.35 * w);',
         `p += turb(p, uTime * 2.4) * ((.22 + .2 * gust) * rise + lo * 1.35 * w);
@@ -103,23 +122,9 @@ export function upgradeTunnelSmokeLook(drain) {
           : (core > .35 ? (rt < .4 ? 0.0 : (rt < .75 ? 3.0 : 1.0)) : (rt < .3 ? 2.0 : (rt < .55 ? 4.0 : (rt < .85 ? 5.0 : 1.0)))));
         vec3 p; float scale, alpha, erode,`);
       vs = swap(vs, 'vUv = uv; vEmb = emb;', `vUv = uv; vCore = core; vTile = tid; vEmb = emb;
-        // crepe: tre "posti" con periodi diversi (8-19 s); a ogni ciclo, a un istante e con una durata casuali (2.8-5 s), un solo batuffolo del busto (scelto a caso) la mostra;
-        // nascono piano, pulsano appena e si perdono nel fumo; alcuni cicli restano vuoti, quindi capitano pause senza nessuna crepa
-        float crk = 0.0, crs = 0.0;
-        if (kind < .5) {
-          float ii = float(gl_InstanceID);   // i batuffoli si disegnano in ordine di istanza: si scelgono quelli tardi (90-127: busto basso e fianchi), meno coperti da quelli dopo
-          for (int s = 0; s < 3; s++) {
-            float fs = float(s), P = 8.3 + 3.6 * fs + .9 * fs * fs, tt = uTime + 41.0 * fs, n = floor(tt / P), u = tt - n * P;
-            vec3 hh = fract(sin(vec3(n * 12.9898 + fs * 78.233, n * 39.346 + fs * 11.135, n * 26.651 + fs * 52.917)) * 43758.5453);
-            vec2 h2 = fract(sin(vec2(n * 7.13 + fs * 3.1, n * 21.7 + fs * 9.3)) * 24634.6345);
-            float x = (u - P * (.05 + .35 * hh.y)) / (2.8 + 2.2 * hh.z);
-            float env = smoothstep(0.0, .4, x) * (1.0 - smoothstep(.55, 1.0, x)) * step(0.0, x) * step(x, 1.0);
-            float pulse = .7 + .2 * sin(u * 2.1 + h2.y * 6.28) + .1 * sin(u * 4.7 + hh.x * 6.28);
-            float c2 = env * pulse * step(.18, h2.x) * step(abs(ii - (90.0 + floor(hh.x * 38.0))), .5);
-            if (c2 > crk) { crk = c2; crs = fract(hh.y * 13.7 + n * .618 + fs * .31); }
-          }
-        }
-        vCrk = crk * smoothstep(.9, 1.0, uForm) * (1.0 - smoothstep(.0, .25, uDissolve)); vCs = crs;`);
+        // venature: posizione di questo punto nel corpo (senza l'avanzamento e lo spostamento laterale), cosi' le vene stanno nella presenza anche quando si muove
+        vB = transpose(mat3(modelViewMatrix)) * (mvPosition.xyz - modelViewMatrix[3].xyz) - vec3(uLat, 0.0, hist(.22));
+        vVn = smoothstep(.9, 1.0, uForm) * (1.0 - smoothstep(.0, .25, uDissolve));`);
       // il contenuto delle tessere occupa circa il 70% del quadrato: si compensa per mantenere la stessa estensione della presenza
       vs = swap(vs, 'vec2 quad = position.xy * vec2(aspect * (1.0 + spread * .85), 1.0 + spread * .4) * scale;', 'vec2 quad = position.xy * vec2(aspect * (1.0 + spread * .85), 1.0 + spread * .4) * scale * 1.12 * (1.0 + .18 * (1.0 - core) * (1.0 - step(.5, kind)));');
       // contenimento morbido: niente pareti e soffitto netti (prima lo spostamento veniva tagliato in un parallelepipedo)
