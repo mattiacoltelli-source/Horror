@@ -50,7 +50,7 @@ export const CROWD_PALETTES = [
   { name: 'cenere', smoke: [.190, .190, .200], em0: [.50, .27, .16], em1: [.80, .54, .36], vein: .9, eye: .62, w: 2 },     // grigio cenere, brace spenta
 ];
 // Intervalli delle variazioni individuali (tutti sovrascrivibili): proporzioni, densita', ritmo delle volute/pulsazioni, oscillazione del corpo
-export const CROWD_LOOK = { seed: 5821, width: [.9, 1.14], height: [.92, 1.1], density: [.86, 1.2], rate: [.76, 1.32], sway: [.015, .045], swayFreq: [.35, .9], veins: [.55, .85], eyes: [1.1, 1.35], rage: [0, .3], hue: .08, smoke: .15, dens: .4 };   // smoke: guadagno globale del colore del fumo (la sala e' piu' scura del tunnel)
+export const CROWD_LOOK = { seed: 5821, width: [.9, 1.14], height: [.92, 1.1], density: [.86, 1.2], rate: [.76, 1.32], sway: [.015, .045], swayFreq: [.35, .9], veins: [.55, .85], eyes: [1.1, 1.35], rage: [0, .3], hue: .08, smoke: .15, dens: .28 };   // smoke: guadagno globale del colore del fumo (la sala e' piu' scura del tunnel)
 
 export function createHallPortal({ scene, group, audio = null, lights = null, lowQuality = false, reduced = false, palettes = CROWD_PALETTES, look: lookOpts = {} }) {
   const low = lowQuality || !!globalThis.__lowQ;
@@ -300,14 +300,14 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
         vBehind = smoothstep(uPortal.z + .12, uPortal.z - .35, head.z);
         float fog = exp(-pow(uFog * depth, 2.0)); fog = mix(1.0, fog, .55);
         vAlpha = E.x * vis * (1.0 - smoothstep(.22, .72, loose)) * (1.0 - smoothstep(.15, .9, E.y)) * fog * smoothstep(.5, 1.4, depth);
-        if (uHideMon > .5 && aB.z > .5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);   // i mostri hanno gli occhi a texture (sotto)
+        if (uHideMon > .5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);   // con gli occhi a texture (sotto) quelli procedurali (sempre rossi) restano solo come riserva
       }`,
     fragmentShader: EYE_FRAG,
   });
   const eyes = new THREE.Mesh(eyeGeo, eyeMat); eyes.name = 'occhi-rossi-portale'; eyes.frustumCulled = false; eyes.renderOrder = 6.5; group.add(eyes);
 
-  // ---- occhi a texture + fratture dei mostri: la stessa coppia di occhi del mostro del tunnel (un quad per creatura, istanziato), con la brace della creatura ----
-  const mons0 = C.filter((c) => c.tier > 0);
+  // ---- occhi a texture + fratture di tutte le creature: la stessa coppia di occhi del mostro del tunnel (un quad per creatura, istanziato), con la brace della creatura ----
+  const mons0 = C;   // tutte le creature (anche i fumi che escono dal portale): ognuna con la brace della propria tavolozza
   const e2 = new THREE.InstancedBufferGeometry(); e2.index = plane.index; e2.setAttribute('position', plane.attributes.position); e2.setAttribute('uv', plane.attributes.uv);
   e2.setAttribute('aCreature', new THREE.InstancedBufferAttribute(new Float32Array(mons0.map((c) => c.i)), 1)); e2.instanceCount = mons0.length;
   const eye2U = { uState: uniforms.uState, uLook: uniforms.uLook, uNoise: uniforms.uNoise, uTime: uniforms.uTime, uPortal: uniforms.uPortal, uAx: uniforms.uAx, uSprite: uniforms.uSprite, uEye: { value: null }, uCrk: { value: null }, uFog: { value: .04 } };
@@ -338,7 +338,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
         float k = clamp((10.0 - distance(cameraPosition, head)) / 7.5, 0.0, 1.0); vRage = clamp(L4.z + (1.0 - L4.z) * k * k * (3.0 - 2.0 * k), 0.0, 1.0);   // si accende avvicinandosi, come nel tunnel
         vDis = E.y;
         float fog = mix(1.0, exp(-pow(uFog * depth, 2.0)), .55);
-        vAlpha = min(1.0, E.x * .93) * vis * (1.0 - smoothstep(.22, .72, loose)) * fog * smoothstep(.5, 1.4, depth);
+        vAlpha = min(1.0, E.x * .93) * vis * (1.0 - smoothstep(.22, .72, loose)) * fog * smoothstep(.5, 1.4, depth) * (1.0 + 1.1 * smoothstep(10.0, 32.0, depth));   // da lontano (dentro il portale) piu' luminosi: restano leggibili
       }`,
     fragmentShader: hallCrackFrag() });
   const eyes2 = new THREE.Mesh(e2, eye2Mat); eyes2.name = 'occhi-fratture-mostri'; eyes2.frustumCulled = false; eyes2.renderOrder = 6.5; eyes2.visible = false; group.add(eyes2);
