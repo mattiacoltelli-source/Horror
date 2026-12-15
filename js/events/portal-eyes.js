@@ -190,5 +190,6 @@ export function upgradeTunnelSmoke(drain) {
         gl_FragColor = vec4(col, a * vAlpha);`);
     m.vertexShader = vs; m.fragmentShader = fs; m.needsUpdate = true; drain.smokeVanish = true;
   } catch (e) { console.warn(e.message); }
+  import('./smoke-look.js').then((k) => k.upgradeTunnelSmokeLook(drain)).catch((e) => console.warn('Smoke look unavailable; keeping the current smoke', e));
   return drain;
 }
