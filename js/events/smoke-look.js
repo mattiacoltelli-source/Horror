@@ -60,21 +60,14 @@ const FRAG = `uniform sampler2D uMap, uNoise, uAtlas; uniform vec3 uColor; unifo
 
 const swap = (src, a, b) => { if (!src.includes(a)) throw new Error('smoke look patch: ' + a.slice(0, 48)); return src.replace(a, b); };
 
-let atlasPromise = null;
-function loadAtlas() {   // una sola volta, condiviso tra tunnel e sala
-  return atlasPromise || (atlasPromise = new Promise((res) => new THREE.TextureLoader().load(new URL('./smoke-atlas.webp', import.meta.url).href, (atlas) => {
-    atlas.colorSpace = THREE.NoColorSpace; atlas.wrapS = atlas.wrapT = THREE.ClampToEdgeWrapping;
-    atlas.minFilter = THREE.LinearMipmapLinearFilter; atlas.magFilter = THREE.LinearFilter; atlas.generateMipmaps = true; atlas.anisotropy = 1; atlas.name = 'atlante-fumo';
-    res(atlas);
-  }, undefined, () => res(null))));
-}
-
 export function upgradeTunnelSmokeLook(drain) {
   const cloud = drain?.group?.getObjectByName('fumo-istanzato'), m = cloud?.material;
   if (!m || drain.smokeLook || !m.uniforms || !m.fragmentShader.includes('vEmb')) return Promise.resolve(drain);
-  return loadAtlas().then((atlas) => {
+  return new Promise((res) => new THREE.TextureLoader().load(new URL('./smoke-atlas.webp', import.meta.url).href, res, undefined, () => res(null))).then((atlas) => {
     if (!atlas) return drain;
     try {
+      atlas.colorSpace = THREE.NoColorSpace; atlas.wrapS = atlas.wrapT = THREE.ClampToEdgeWrapping;
+      atlas.minFilter = THREE.LinearMipmapLinearFilter; atlas.magFilter = THREE.LinearFilter; atlas.generateMipmaps = true; atlas.anisotropy = 1; atlas.name = 'atlante-fumo';
       let vs = m.vertexShader;
       vs = swap(vs, 'varying vec2 vUv; varying float vAlpha, vErode, vSeed, vTint, vEmb;', 'varying vec2 vUv; varying float vAlpha, vErode, vSeed, vTint, vEmb, vCore, vTile;');
       // moto interno: rotori a piu' scale, sfasati per ogni massa; ogni tanto una massa si stacca dal corpo e si riunisce (la posizione della presenza non cambia)
@@ -99,67 +92,5 @@ export function upgradeTunnelSmokeLook(drain) {
       m.vertexShader = vs; m.fragmentShader = FRAG; m.needsUpdate = true; drain.smokeLook = true;
     } catch (e) { console.warn(e.message); }
     return drain;
-  });
-}
-
-// ---- Sala della Folla: stesso fumo (densita', colore, struttura) sulle creature del portale ----
-// Una sola tessera per massa (niente seconda), per tenere leggere le molte particelle della sala.
-const HALL_FRAG = `uniform sampler2D uMap, uNoise, uAtlas; uniform float uTime; uniform vec4 uPortal; uniform vec2 uAx;
-  varying vec2 vUv; varying float vAlpha, vErode, vSeed, vBehind, vCore, vTile; varying vec3 vWorld, vCol;
-  #include <fog_pars_fragment>
-  vec2 rot(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
-  void main() {
-    float t = uTime;
-    vec2 q = vUv - .5; float r = length(q);
-    float sw = (1.0 - smoothstep(0.0, .6, r)) * (1.5 * sin(t * .19 + vSeed * 40.0) + .7 * sin(t * .43 + vSeed * 17.0));
-    q = rot(q, sw);
-    vec4 n = texture2D(uNoise, q * .8 + vec2(vSeed * 7.1, vSeed * 3.3) + vec2(t * .021, -t * .033));
-    vec2 w = (n.gb - .5) * .20 + (n.rg - .5) * .07;
-    float fl = step(.5, fract(vSeed * 13.7));
-    vec2 ua = q + w; ua.x = mix(ua.x, -ua.x, fl);
-    vec2 o = vec2(mod(vTile, 3.0), floor(vTile / 3.0));
-    vec4 A = texture2D(uAtlas, (o + clamp(ua + .5, .006, .994)) * vec2(.33333, .5));
-    float m = clamp(A.r * 1.1, 0.0, 1.0), fil = A.g, c = n.r;
-    float er = smoothstep(vErode - .28, vErode + .22, c * .8 + m * .45), a = m * er;
-    if (vBehind > .002) {   // dentro il portale si vede solo attraverso il disco
-      vec3 rd = vWorld - cameraPosition; float tt = (uPortal.z - cameraPosition.z) / min(rd.z, -.001);
-      vec2 hp = (cameraPosition + rd * tt).xy - uPortal.xy; vec2 qq = hp / max(uAx, vec2(.02));
-      a *= mix(1.0, 1.0 - smoothstep(.78, .98, length(qq)), vBehind);
-    }
-    a = clamp(a * mix(1.1, 2.0, vCore), 0.0, 1.0);
-    float va = vAlpha * .95 * (1.0 + .7 * vCore);
-    if (a * va < .012) discard;
-    float thin = 1.0 - smoothstep(.15, .75, m);
-    float L = clamp(.85 * fil * (1.0 - .55 * vCore) + (A.b - .45) * 1.5 * (1.0 - .35 * vCore) + .4 * thin * (1.0 - .6 * vCore) + .3 * (c - .5) * m, 0.0, 1.0);
-    L = smoothstep(.26, 1.05, L); L = L * (1.25 - .25 * L);
-    vec3 col = mix(vec3(.016, .018, .022), vCol * 2.09, L);
-    gl_FragColor = vec4(col, min(1.0, a * va));
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-    #include <fog_fragment>
-  }`;
-
-export function upgradeHallSmokeLook(m) {
-  if (!m?.uniforms || m.userData.smokeLook) return Promise.resolve(m);
-  return loadAtlas().then((atlas) => {
-    if (!atlas) return m;
-    try {
-      const decl = 'varying vec2 vUv; varying float vAlpha, vErode, vSeed, vBehind; varying vec3 vWorld, vCol;';
-      let vs = swap(m.vertexShader, decl, 'varying vec2 vUv; varying float vAlpha, vErode, vSeed, vBehind, vCore, vTile; varying vec3 vWorld, vCol;');
-      vs = swap(vs, 'vUv = uv; vAlpha = alpha;', `float hh = clamp((aTarget.y + 1.05) / 2.1, 0.0, 1.0), rt = fract(phase * .159 + aB.w * .173 + .37);
-        float core = kind < .5 ? (1.0 - smoothstep(.05, .6, abs(hh - .45))) * (1.0 - smoothstep(.0, .55, abs(aTarget.x))) : .25;
-        float tid = kind > 1.5 ? 2.0 : (kind > .5 ? (rt < .5 ? 0.0 : 3.0)
-          : (core > .3 ? (rt < .4 ? 0.0 : (rt < .75 ? 3.0 : 1.0)) : (rt < .3 ? 2.0 : (rt < .55 ? 4.0 : (rt < .85 ? 5.0 : 1.0)))));
-        vCore = core; vTile = tid; vUv = uv; vAlpha = alpha;`);
-      vs = swap(vs, 'vec2 quad = position.xy * vec2(aspect * (1.0 + spread * .8), 1.0 + spread * .4) * scale;', 'vec2 quad = position.xy * vec2(aspect * (1.0 + spread * .8), 1.0 + spread * .4) * scale * 1.12;');
-      vs = swap(vs, 'vCol = base + vec3(.24, .12, .4)', 'vCol = base * 5.0 + vec3(.24, .12, .4) * 1.5');
-      // sul pavimento il fumo sfuma invece di tagliarsi in una linea netta
-      const mm = /p\.y = clamp\(p\.y, ([-\d.]+), ([-\d.]+)\);/.exec(vs);
-      if (!mm) throw new Error('smoke look patch: floor clamp');
-      vs = vs.replace(mm[0], mm[0] + ` alpha *= .25 + .75 * smoothstep(${mm[1]}, ${(+mm[1] + .6).toFixed(2)}, p.y);`);
-      m.uniforms.uAtlas = { value: atlas };
-      m.vertexShader = vs; m.fragmentShader = HALL_FRAG; m.needsUpdate = true; m.userData.smokeLook = true;
-    } catch (e) { console.warn(e.message); }
-    return m;
   });
 }

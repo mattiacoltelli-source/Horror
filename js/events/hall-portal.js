@@ -16,7 +16,6 @@ import { createPortalPlasma } from '../world/portal-plasma.js';
 import { Z_END } from '../world/tunnel.js';
 import { REGIONS, getNoiseTexture, TURB_GLSL, turbulence } from './drain-presence-flow.js';
 import { EYE_FRAG } from './portal-eyes.js';
-import { upgradeHallSmokeLook } from './smoke-look.js';
 
 export const PORTAL = { x: 0, y: 2.65, z: -83.5, r: 2.55 };
 const REACH = 4.4;                                                   // mezzo lato del quad del portale (alone compreso)
@@ -203,7 +202,6 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
         #include <fog_fragment>
       }`,
   });
-  upgradeHallSmokeLook(smokeMat).catch((e) => console.warn('Hall smoke look unavailable; keeping the current smoke', e));
   const smoke = new THREE.Mesh(geometry, smokeMat); smoke.name = 'creature-di-fumo-portale'; smoke.frustumCulled = false; smoke.renderOrder = 6; group.add(smoke);
 
   // ---- occhi: istanze separate, prima del fumo; seguono testa e turbolenza ----
