@@ -15,6 +15,7 @@ import { getMistTexture } from '../world/mist-texture.js';
 import { createPortalPlasma } from '../world/portal-plasma.js';
 import { Z_END } from '../world/tunnel.js';
 import { REGIONS, getNoiseTexture, TURB_GLSL, turbulence } from './drain-presence-flow.js';
+import { EYE_FRAG } from './portal-eyes.js';
 
 export const PORTAL = { x: 0, y: 2.65, z: -83.5, r: 2.55 };
 const REACH = 4.4;                                                   // mezzo lato del quad del portale (alone compreso)
@@ -236,45 +237,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
         float fog = exp(-pow(uFog * depth, 2.0)); fog = mix(1.0, fog, .55);
         vAlpha = E.x * vis * (1.0 - smoothstep(.22, .72, loose)) * (1.0 - smoothstep(.15, .9, E.y)) * fog * smoothstep(.5, 1.4, depth);
       }`,
-    fragmentShader: `uniform sampler2D uNoise; uniform float uTime; uniform vec4 uPortal; uniform vec2 uAx;
-      varying vec2 vUv; varying float vAlpha, vSeed, vBehind, vSide; varying vec3 vWorld;
-      float hsh(float x) { return fract(sin(x * 12.9898 + 78.233) * 43758.5453); }
-      void main() {
-        float tk = uTime;
-        vec2 p = (vUv - .5) * 3.2;                                                                     // il quad e' 1.6x l'occhio: il margine ospita fiamme e scintille
-        vec2 q = p; q.y -= q.x * .5 * vSide; q.y = q.y > 0.0 ? q.y * 1.5 : q.y * .9;                   // angolo interno piu' basso: sguardo arrabbiato
-        float edge = 1.0 - smoothstep(.62, .98, length(vUv - .5) * 2.0);
-        vec2 nw = texture2D(uNoise, vec2(p.x * .25 + vSeed * 5.0, p.y * .25 - tk * .5)).gb - .5;
-        vec2 qw = q + nw * .075;                                                                         // il bordo dell'occhio freme come fuoco
-        float flick = 1.0 + .16 * sin(tk * 3.1 + vSeed * 29.0) + .1 * sin(tk * 7.3 + vSeed * 13.0) + .22 * (texture2D(uNoise, vec2(vSeed * 3.0, tk * .4)).r - .5);
-        float lid = min(abs(qw.x), 1.0), hh = (1.0 - pow(lid, 1.5)) * .5 + .004;
-        float mand = (1.0 - smoothstep(hh * .55, hh, abs(qw.y))) * (1.0 - smoothstep(.86, 1.0, lid));   // sagoma a mandorla, bordo netto
-        float inner = .72 + .55 * texture2D(uNoise, vec2(p.x * .45 + tk * .12, p.y * .8 - tk * .35 + vSeed * 4.0)).r;   // il fuoco scorre dentro l'occhio
-        float cx = qw.x + .22 * vSide, ir = exp(-(cx * cx * 3.6 + pow(qw.y / .3, 2.0) * 1.3)), pup = exp(-(cx * cx * 26.0 + pow(qw.y / .24, 2.0) * 2.2));   // nucleo caldo verso il naso
-        float veil = texture2D(uNoise, vec2(vSeed * 7.0 + tk * .05, .3 + tk * .031)).r;
-        float a = vAlpha * smoothstep(.12, .45, veil + .22);
-        if (vBehind > .002) { vec3 rd = vWorld - cameraPosition; float t = (uPortal.z - cameraPosition.z) / min(rd.z, -.001); vec2 hp = (cameraPosition + rd * t).xy - uPortal.xy; a *= mix(1.0, 1.0 - smoothstep(.76, .96, length(hp / max(uAx, vec2(.02)))), vBehind); }
-        float brow = exp(-pow((q.y - .5 + .15 * abs(q.x)) / .17, 2.0)) * (1.0 - smoothstep(.55, .95, abs(q.x)));   // sopracciglio scuro accigliato
-        float sock = (exp(-(q.x * q.x * .8 + q.y * q.y * 1.7)) * .6 + brow * .55) * a * (1.0 - smoothstep(.5, .98, length(q)));                       // orbita scura attorno all'occhio
-        // fiammelle minuscole che salgono dal bordo superiore
-        float fy = max(qw.y - hh, 0.0) / 1.5, n1 = texture2D(uNoise, vec2(p.x * .55 + vSeed * 9.0, p.y * .3 - tk * .8)).r;
-        float H = (.12 + .34 * n1) * (1.0 - smoothstep(.5, 1.15, abs(qw.x)));
-        float fl = smoothstep(H, 0.0, fy) * step(hh, qw.y) * smoothstep(.0, .05, fy) * smoothstep(.42, .7, n1 + .4 * (1.0 - fy / max(H, .01)));   // solo fuori dall'occhio, sul bordo superiore
-        vec3 flame = mix(vec3(1.0, .3, .05), vec3(.7, .04, .02), clamp(fy / max(H, .01), 0.0, 1.0)) * fl * .85;
-        // piccole scariche elettriche demoniache dagli angoli: a raffiche brevi, violacee
-        float ox = p.x * vSide, tick = floor(tk * 12.0 + vSeed * 40.0), h1 = hsh(tick + vSeed * 9.0), h2 = hsh(tick * 1.7 + 3.0 + vSeed * 5.0);
-        float g1 = step(.8, h1), g2 = step(.86, h2);
-        float u1 = clamp((ox - .88) / .62, 0.0, 1.0);
-        float y1 = .44 + u1 * (.16 + .5 * (h1 - .9)) + ((texture2D(uNoise, vec2(u1 * 6.0 + tick * .37, vSeed * 3.0)).r - .5) * .55 + (abs(fract(u1 * 5.0 + h1 * 3.0) - .5) - .25) * .5) * .3 * u1;
-        float d1 = abs(p.y - y1), m1 = g1 * step(.88, ox) * (1.0 - smoothstep(.72, 1.0, u1));
-        float v2 = clamp((p.y - .46) / .62, 0.0, 1.0);
-        float x2 = .3 + .35 * (h2 - .5) * v2 + ((texture2D(uNoise, vec2(v2 * 6.0 + tick * .29, vSeed * 6.0)).r - .5) * .5 + (abs(fract(v2 * 4.0 + h2 * 3.0) - .5) - .25) * .5) * .26 * v2;
-        float d2 = abs(ox - x2), m2 = g2 * step(.46, p.y) * (1.0 - smoothstep(.7, 1.0, v2));
-        vec3 arcs = vec3(.9, .72, 1.0) * (exp(-d1 * d1 * 1800.0) * m1 + exp(-d2 * d2 * 1800.0) * m2) * 1.5 + vec3(.5, .1, .5) * (exp(-d1 * d1 * 140.0) * m1 + exp(-d2 * d2 * 140.0) * m2) * .5;
-        vec3 emit = (vec3(.42, .015, .02) * mand * .6 + vec3(1.0, .06, .03) * ir * mand * 1.35 * flick * inner + vec3(1.0, .82, .6) * pup * mand * 1.25 + vec3(.55, .012, .02) * exp(-(q.x * q.x * .9 + q.y * q.y * 1.3)) * .34 * flick * (1.0 - smoothstep(.5, 1.0, length(q))) + flame + arcs) * a * edge;
-        if (a * edge < .004) discard;
-        gl_FragColor = vec4(emit, sock * edge);
-      }`,
+    fragmentShader: EYE_FRAG,
   });
   const eyes = new THREE.Mesh(eyeGeo, eyeMat); eyes.name = 'occhi-rossi-portale'; eyes.frustumCulled = false; eyes.renderOrder = 6.5; group.add(eyes);
 
