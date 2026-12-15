@@ -88,9 +88,12 @@ const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, u
   float hsh(float x) { return fract(sin(x * 12.9898 + 78.233) * 43758.5453); }
   void main() {
     float t = uTime;
-    vec4 e = texture2D(uEye, vUv);
-    vec3 k = texture2D(uCrk, vUv).rgb;
-    float d = k.r * 16.0, s = k.g, id = k.b;                                           // distanza (texel) dalla crepa piu' vicina, posizione lungo la crepa (0 = occhio), id della crepa
+    // proporzioni: occhi -12% e distanza tra gli occhi -13% (riposizionamento di ciascun occhio attorno al proprio centro); fratture -13% (scala attorno al centro del volto, spessore invariato)
+    vec2 tp = vUv * vec2(768.0, 460.0); float midX = 381.5, left = step(tp.x, midX);
+    vec2 cO = vec2(mix(473.0, 290.0, left), mix(197.0, 196.0, left)), cN = vec2(midX + mix(79.6, -79.6, left), cO.y);
+    vec4 e = texture2D(uEye, (cO + (tp - cN) / .88) / vec2(768.0, 460.0));
+    vec3 k = texture2D(uCrk, (vec2(midX, 196.5) + (tp - vec2(midX, 196.5)) / .87) / vec2(768.0, 460.0)).rgb;
+    float d = k.r * 16.0 * .87, s = k.g, id = k.b;                                           // distanza (texel) dalla crepa piu' vicina, posizione lungo la crepa (0 = occhio), id della crepa
     float tpp = max(fwidth(vUv.x) * 768.0, 1e-3);                                      // texel per pixel: da lontano la linea resta di ~1 pixel e non diventa una macchia
     float w0 = 1.55 * pow(1.0 - s, .75) + .42;                                         // spessore che cala verso l'estremita'
     float hw = max(w0 * .5, .75 * tpp), aa = max(.3, .5 * tpp);                        // da lontano resta ~1.5 px: riconoscibile sullo schermo di uno smartphone, mai una macchia
