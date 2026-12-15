@@ -10,7 +10,7 @@ const base = process.env.CROWD_BASE_URL || 'http://127.0.0.1:8123/';
     const errors = [], requests = [];
     page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('request', (r) => requests.push(r.url()));
-    await page.goto(base + 'labs/sala/?ui=0&t=16&corna=0&debug', { waitUntil: 'load' });
+    await page.goto(base + 'labs/sala/?ui=0&t=16&debug', { waitUntil: 'load' });
     await page.waitForFunction(() => window.__ready === true, null, { timeout: 120000 }); await page.waitForTimeout(1200);
     const r = await page.evaluate(() => {
       const A = __lab.A, d = A.debug, mons = d.C.filter((c) => c.tier > 0), row = (i, k) => Array.from(d.look.slice(i * 20 + k * 4, i * 20 + k * 4 + 4));
@@ -24,7 +24,7 @@ const base = process.env.CROWD_BASE_URL || 'http://127.0.0.1:8123/';
     assert.ok(spread(r.rates) > .2 && spread(r.wid) > .08 && spread(r.hei) > .06 && spread(r.den) > .15 && spread(r.swf) > .2, 'variazioni individuali');
     assert.equal(new Set(r.offs.map((v) => Math.round(v))).size > r.offs.length - 3, true, 'sfasamenti dei tempi tutti diversi: niente sincronia');
     assert.ok(r.smoke.every((c) => Math.max(...c) < .12), 'colori del fumo bassi (scuri, non saturi)');
-    assert.ok(r.m.texturedEyes >= 8 && r.m.drawCalls <= 6 && r.m.instances <= 1500, 'budget istanze: ' + JSON.stringify(r.m));
+    assert.ok(r.m.texturedEyes >= 8 && r.m.drawCalls <= 6 && r.m.instances <= 1800, 'budget istanze: ' + JSON.stringify(r.m));
     assert.ok(r.px < 40, 'immagine prevalentemente scura (luma media ' + r.px.toFixed(1) + ')');
     assert.deepEqual(errors.filter((e) => !/GPU stall|GL Driver/.test(e)), [], 'nessun errore in console');
     // le altre versioni non scaricano la sala di Alice

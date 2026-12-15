@@ -123,7 +123,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
       aB.push(clamp(hh * .62 + (rnd() - .5) * .22, 0, 1), rnd() * .5, rnd(), 0);
     }
   }
-  const HP_N = lookOpts.horns ? (low ? 28 : 56) : 0;   // particelle dedicate alle corna disegnate (solo banco di prova): stesso fumo del corpo, generatore a parte
+  const HP_N = (lookOpts.horns ?? true) ? (low ? 14 : 30) : 0;   // particelle dedicate alle corna disegnate: stesso fumo del corpo, generatore a parte (horns:false = nessuna)
   for (let j = 0; j < NR; j++) { aCreature.push(0); aTarget.push(0, 0, 0); aA.push(.55 + rnd() * .5, .14 + rnd() * .07, rnd() * TAU, 1); aB.push(0, 0, 0, j); }
   for (let j = 0; j < MASS; j++) {
     const d = disc(0, .8); aCreature.push(0); aTarget.push(d[0] - PORTAL.x, d[1] - PORTAL.y, 0);
@@ -152,7 +152,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
   for (let j = 0; j < NR; j++) state[((NC + j) * 6) * 4 + 3] = -1000;
 
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-    uMap: { value: mist }, uNoise: { value: noise }, uState: { value: stateTex }, uLook: { value: lookTex }, uAtlas: { value: null }, uVein: { value: null }, uDens: { value: 1 }, uHorns: { value: 1 }, uTime: { value: 0 }, uMassT: { value: -10 }, uGlow: { value: 0 }, uSprite: { value: 0 },
+    uMap: { value: mist }, uNoise: { value: noise }, uState: { value: stateTex }, uLook: { value: lookTex }, uAtlas: { value: null }, uVein: { value: null }, uDens: { value: 1 }, uHorns: { value: HP_N ? 2 : 1 }, uTime: { value: 0 }, uMassT: { value: -10 }, uGlow: { value: 0 }, uSprite: { value: 0 },
     uPortal: { value: new THREE.Vector4(PORTAL.x, PORTAL.y, PORTAL.z, PORTAL.r) }, uAx: { value: new THREE.Vector2(0, 0) },
   }]);
   uniforms.uMap.value = mist; uniforms.uNoise.value = noise; uniforms.uState.value = stateTex; uniforms.uLook.value = lookTex;   // merge() clona le texture: rimettiamo quelle vere
@@ -188,7 +188,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
           if (F.z > .5) {   // mostri: fumo piu' mosso in basso (meno sagoma umana); sulla testa due piccole corna di fumo
             float lowB = 1.0 - smoothstep(.1, .62, h);
             w += .9 * lowB;
-            // uHorns: 0 spente, 1 corna procedurali (gioco), 2 sagoma delle corna disegnate (banco di prova): sempre le stesse particelle di fumo del corpo
+            // uHorns: 0 spente, 1 corna procedurali (senza particelle dedicate), 2 sagoma delle corna disegnate (gioco): sempre le stesse particelle di fumo del corpo
             if (nh ? hornP : (!hornP && h > .84 && fract(phase * 3.71) < .62 * uHorns)) {   // parte delle particelle della testa si dispone lungo due corna ricurve
               float sd = fract(phase * 5.37) < .5 ? -1.0 : 1.0; hornT = fract(phase * 13.13); hornK = 1.0;
               if (hornP) { sd = mod(aB.w, 2.0) < .5 ? -1.0 : 1.0; hornT = min(aB.y, .999); }
@@ -206,7 +206,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
           p.x += sin(tq * L3.w + phase0(phase)) * L3.z * smoothstep(.15, 1.0, h) * (.4 + .6 * mk); p.z += cos(tq * L3.w * .83 + phase0(phase) * 1.3) * L3.z * .5 * smoothstep(.15, 1.0, h);
           float orb = tq * (.55 + .35 * fract(phase * 2.3)) + phase * 6.1;
           p += vec3(sin(orb) * .07, cos(orb * .83 + phase) * .06, cos(orb * 1.17) * .07) * (1.0 - .8 * hornK);
-          scale = aA.x * (.62 + .38 * S0.w) * (1.0 + loose * .5 + spread * 1.0) * (1.0 + .5 * (F.z > .5 ? 1.0 - smoothstep(.1, .62, h) : 0.0)) * mix(1.0, nh ? .25 + .7 * hornR : .62 - .3 * hornT, hornK);   // in basso fumo piu' gonfio; le corna sono sottili e si assottigliano in punta
+          scale = aA.x * (.62 + .38 * S0.w) * (1.0 + loose * .5 + spread * 1.0) * (1.0 + .5 * (F.z > .5 ? 1.0 - smoothstep(.1, .62, h) : 0.0)) * mix(1.0, nh ? .3 + .8 * hornR : .62 - .3 * hornT, hornK);   // in basso fumo piu' gonfio; le corna sono sottili e si assottigliano in punta
           alpha = L0.w * aA.y * (1.25 + 2.2 * mk) * vis * (1.0 - .42 * loose) * pow(1.0 - spread, 1.4) * mix(1.0, (nh ? 4.6 : 1.5) * (1.0 - .35 * hornT), hornK) * (1.0 - .6 * smoothstep(.72, .88, h) * uSprite * clamp(E.w * .62 + F.w * .38, 0.0, 1.0));   // corna nitide
           erode = .12 + spread * .8 + loose * .36;
           behind = smoothstep(uPortal.z + .12, uPortal.z - .4, p.z) * F.x;
