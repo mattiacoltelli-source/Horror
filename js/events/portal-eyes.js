@@ -87,7 +87,7 @@ const CRACK_VERT = `uniform vec3 uCenter; uniform float uOp; varying vec2 vUv; v
   }`;
 const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, uRage, uDis, uMid; varying vec2 vUv; varying float vAlpha;
   float hsh(float x) { return fract(sin(x * 12.9898 + 78.233) * 43758.5453); }
-  vec3 ember(float i) { return mix(vec3(.8, .07, .03), vec3(1.0, .42, .1), smoothstep(.25, .8, i)); }   // unica tavolozza di occhi, fratture, vene del corpo e braci del fumo (smoke-look.js)
+  vec3 ember(float i) { return mix(vec3(.93, .34, .08), vec3(1.0, .42, .1), smoothstep(.1, .6, i)); }   // unica tavolozza di occhi, fratture, vene del corpo e braci del fumo (smoke-look.js)
   void main() {
     float t = uTime;
     // proporzioni: occhi -12% e distanza tra gli occhi -13% (riposizionamento di ciascun occhio attorno al proprio centro); fratture -13% (scala attorno al centro del volto, spessore invariato)

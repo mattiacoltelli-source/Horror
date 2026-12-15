@@ -14,7 +14,7 @@ import * as THREE from 'three';
 const FRAG = `uniform sampler2D uMap, uNoise, uAtlas, uVein; uniform vec3 uColor; uniform float uTime;
   varying vec2 vUv; varying float vAlpha, vErode, vSeed, vTint, vEmb, vCore, vTile, vVn; varying vec3 vB;
   #include <fog_pars_fragment>
-  vec3 ember(float i) { return mix(vec3(.8, .07, .03), vec3(1.0, .42, .1), smoothstep(.25, .8, i)); }   // stessa tavolozza degli occhi e delle fratture (portal-eyes.js)
+  vec3 ember(float i) { return mix(vec3(.93, .34, .08), vec3(1.0, .42, .1), smoothstep(.1, .6, i)); }   // stessa tavolozza degli occhi e delle fratture (portal-eyes.js)
   vec2 rot(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
   vec4 tile(float id, vec2 uv) {
     vec2 o = vec2(mod(id, 3.0), floor(id / 3.0));
