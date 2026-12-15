@@ -72,51 +72,59 @@ export function upgradeTunnelEyes(drain) {
   return drain;
 }
 
-// ---- Mostro del tunnel: occhi con fratture rosse (texture illustrata, trasparenza dal rosso). Pulsano lentamente, le crepe cambiano intensita',
-// alcune ramificazioni compaiono e spariscono, e piu' il mostro si avvicina piu' le fratture diventano incandescenti. Se la texture non carica restano gli occhi di fuoco procedurali.
+// ---- Mostro del tunnel: occhi di Gemini (texture) + fratture ricostruite a parte. Le fratture sono un campo di distanza (poche crepe sottili, spezzate e ramificate):
+// la linea si disegna nello shader con spessore che cala verso la punta e non si impasta mai in macchie, da vicino come da lontano.
+// Impulsi di energia percorrono le crepe partendo dagli occhi; piu' il mostro e' vicino, piu' le crepe sono lunghe, numerose e incandescenti (sempre meno luminose degli occhi).
+// Se le texture non caricano restano gli occhi di fuoco procedurali.
 const CRACK_VERT = `uniform vec3 uCenter; uniform float uOp; varying vec2 vUv; varying float vAlpha;
   void main() {
     vec4 mv = viewMatrix * vec4(uCenter, 1.0); float depth = -mv.z;
-    float sep = .1 + depth * .007, W = sep * 5.04, H = W * .6;                 // distanza tra i centri degli occhi = 2 * sep (nell'immagine sono 0.397 della larghezza)
-    mv.xy += position.xy * vec2(W, H) + vec2(0.0, .125 * H);                      // gli occhi stanno un po' sotto il centro dell'immagine
+    float sep = .1 + depth * .007, W = sep * 5.6, H = W * .6;                     // centri degli occhi a 2*sep (nell'immagine sono .357 della larghezza)
+    mv.xy += position.xy * vec2(W, H) + vec2(0.0, .109 * H);                      // gli occhi stanno un po' sotto il centro dell'immagine
     gl_Position = projectionMatrix * mv;
     vUv = uv; vAlpha = min(1.0, uOp * 1.45) * smoothstep(.5, 1.4, depth) * mix(1.0, exp(-pow(.04 * depth, 2.0)), .55);
   }`;
-const CRACK_FRAG = `uniform sampler2D uTex, uNoise; uniform float uTime, uRage; varying vec2 vUv; varying float vAlpha;
-  const vec2 EL = vec2(.31, .375), ER = vec2(.68, .38);
+const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, uRage; varying vec2 vUv; varying float vAlpha;
+  float hsh(float x) { return fract(sin(x * 12.9898 + 78.233) * 43758.5453); }
   void main() {
     float t = uTime;
-    vec2 n = texture2D(uNoise, vUv * vec2(3.2, 2.0) + vec2(t * .03, -t * .05)).gb - .5;
-    vec4 tx = texture2D(uTex, vUv + n * .005 * (1.0 + uRage));                       // ondeggio di calore appena percettibile
-    float a = tx.a; if (a < .01) discard;
-    vec3 c = tx.rgb;
-    float heat = smoothstep(.28, .62, c.g);                                           // crepe e vene luminose; il corpo arancio resta piu' scuro (niente bagliore eccessivo)
-    vec2 pl = (vUv - EL) * vec2(1.67, 1.0), pr = (vUv - ER) * vec2(1.67, 1.0);
-    float cs = .883, sn = .469;
-    vec2 ql = vec2(dot(pl, vec2(cs, -sn)), dot(pl, vec2(sn, cs))), qr = vec2(dot(pr, vec2(cs, sn)), dot(pr, vec2(-sn, cs)));
-    float eyeM = 1.0 - smoothstep(.55, 1.0, min(length(ql / vec2(.16, .078)), length(qr / vec2(.16, .078))));
-    float pulse = .5 + .5 * sin(t * .95 + eyeM * 0.0), pulse2 = .5 + .5 * sin(t * .95 + 1.3);
-    float eyeGain = mix(.85, 1.25, mix(pulse, pulse2, step(.5, vUv.x))) * (1.0 + .3 * uRage);   // pulsazione lenta, i due occhi sfasati
-    float fl = texture2D(uNoise, vUv * vec2(3.0, 2.2) + vec2(t * .05, t * .035)).r;
-    float crackGain = .32 + .95 * smoothstep(.22, .78, fl + .38 * uRage);               // intensita' variabile
-    float dE = min(length(pl), length(pr));
-    float grow = .2 + .42 * (.5 + .5 * sin(t * .23 + fl * 6.0)) + .5 * uRage;          // ramificazioni che compaiono e scompaiono, piu' lunghe con la rabbia
-    float vis = 1.0 - smoothstep(grow - .08, grow + .1, dE + (fl - .5) * .28);
-    float gain = mix(crackGain * vis, eyeGain, eyeM);
-    vec3 col = c * mix(.55, 1.2, heat);
-    col = mix(col, vec3(1.0, .62, .3) * (.55 + heat), uRage * heat * .7) + vec3(.3, .15, .04) * uRage * heat;   // incandescenza progressiva
-    col += vec3(.22, .1, .08) * eyeM * eyeGain * .4;
-    float veil = texture2D(uNoise, vUv * vec2(2.1, 1.5) + vec2(-t * .04, t * .03)).r;
-    a *= .7 + .45 * smoothstep(.2, .8, veil);                                          // fumo che passa davanti: gli occhi stanno dentro la sua densita'
-    vec3 emit = min(col * a * gain * vAlpha * .9, vec3(1.05));
-    gl_FragColor = vec4(emit, a * .22 * vAlpha);
+    vec4 e = texture2D(uEye, vUv);
+    vec3 k = texture2D(uCrk, vUv).rgb;
+    float d = k.r * 16.0, s = k.g, id = k.b;                                           // distanza (texel) dalla crepa piu' vicina, posizione lungo la crepa (0 = occhio), id della crepa
+    float tpp = max(fwidth(vUv.x) * 512.0, 1e-3);                                      // texel per pixel: da lontano la linea resta di ~1 pixel e non diventa una macchia
+    float hw = max((1.25 * pow(1.0 - s, .8) + .28) * .5, .55 * tpp), aa = max(.35, .6 * tpp);   // spessore che cala verso l'estremita'
+    float cover = 1.0 - smoothstep(hw - aa, hw + aa, d);
+    float thin = clamp((1.25 * pow(1.0 - s, .8) + .28) * .5 / hw, .5, 1.0);            // se piu' sottile del pixel, un po' meno luminosa
+    // intensita' irregolare lungo ogni crepa
+    float ph = id * 37.0, ns = texture2D(uNoise, vec2(id * 5.0 + s * .6, t * .08)).r;
+    float irr = .6 + .22 * sin(t * (1.3 + id * 1.7) + ph + s * 6.0) + .13 * sin(t * (3.1 + id * 2.3) + ph * 1.7 - s * 9.0) + .25 * (ns - .5);
+    // quali crepe e quanto lunghe: con la rabbia aumentano e si allungano; ogni tanto una si ritira o ricresce
+    float h = fract(id * 7.31 + .17), reach = .58 + .42 * uRage + .14 * sin(t * .21 + ph);
+    float vis = smoothstep(0.0, .1, .52 + .5 * uRage - h) * (1.0 - smoothstep(reach - .08, reach, s));
+    // impulsi di energia: partono dall'occhio e corrono lungo la crepa (e nei suoi rami)
+    float sp = .32 + .4 * fract(id * 3.7) + .35 * uRage, cyc = t * sp + id * 9.0, fr = fract(cyc);
+    float gate = step(.66 - .34 * uRage, hsh(floor(cyc) * 1.7 + id * 13.0));
+    float pulse = exp(-pow((s - fr * 1.45) / (.05 + .035 * s), 2.0)) * gate;
+    float glow = exp(-pow(d / (hw * 2.6 + .45), 2.0)) * .1;                            // alone minimo
+    float ci = cover * thin * irr * (.6 + .4 * (1.0 - s)) * (1.0 + 1.4 * pulse) * (1.2 + .5 * uRage);
+    vec3 hot = mix(vec3(.8, .07, .03), vec3(1.0, .42, .1), smoothstep(.25, .8, ci));
+    hot = mix(hot, vec3(1.0, .72, .42), clamp(.6 * uRage * cover + .55 * pulse, 0.0, 1.0));   // incandescenza progressiva e punta degli impulsi
+    vec3 crack = (hot * ci + vec3(.8, .06, .02) * glow * irr * 1.4) * vis;
+    float veil = texture2D(uNoise, vec2(vUv.x * 2.1 - t * .04, vUv.y * 1.5 + t * .03)).r;
+    float smoke = .72 + .4 * smoothstep(.2, .8, veil);                                 // il fumo che passa velato le attenuta appena
+    float pa = .5 + .5 * sin(t * .95), pb = .5 + .5 * sin(t * .95 + 1.3), pe = mix(pa, pb, step(.5, vUv.x));
+    float eyeGain = mix(.85, 1.25, pe) * (.92 + .1 * sin(t * 2.3 + vUv.x * 9.0)) * (1.0 + .3 * uRage);   // pulsazione lenta e irregolare, i due occhi sfasati
+    vec3 emit = min(crack, vec3(.95)) * smoke * (1.0 - e.a) + e.rgb * e.a * eyeGain * (.9 + .15 * smoke);
+    float alpha = e.a * .35;
+    if (max(emit.r, alpha) < .004) discard;
+    gl_FragColor = vec4(emit * vAlpha, alpha * vAlpha);
   }`;
 
 export function upgradeTunnelCracks(drain) {
   const fire = drain?.fireEyes, sprite = drain?.group?.getObjectByName('occhi-nel-fumo');
   if (!fire || !sprite || drain.crackEyes) return drain;
   const plane = new THREE.PlaneGeometry(1, 1);
-  const u = { uTex: { value: null }, uNoise: fire.material.uniforms.uNoise, uTime: { value: 0 }, uRage: { value: 0 }, uCenter: { value: new THREE.Vector3() }, uOp: { value: 0 } };
+  const u = { uEye: { value: null }, uCrk: { value: null }, uNoise: fire.material.uniforms.uNoise, uTime: { value: 0 }, uRage: { value: 0 }, uCenter: { value: new THREE.Vector3() }, uOp: { value: 0 } };
   const mat = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: true, fog: false,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: CRACK_VERT, fragmentShader: CRACK_FRAG });
   const mesh = new THREE.Mesh(plane, mat); mesh.name = 'occhi-fratture-tunnel'; mesh.frustumCulled = false; mesh.renderOrder = -1; mesh.visible = false;
@@ -128,9 +136,10 @@ export function upgradeTunnelCracks(drain) {
     rage += (target - rage) * Math.min(1, dt * 1.6); u.uRage.value = rage;   // si accende piano quando si avvicina
   };
   mesh.userData.u = u;
-  new THREE.TextureLoader().load(new URL('./portal-cracks.webp', import.meta.url).href, (t) => {
-    t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
-    u.uTex.value = t; mesh.visible = true; fire.visible = false; drain.group.add(mesh); drain.crackEyes = mesh;
-  }, undefined, () => {});
+  const load = (f, setup) => new Promise((res, rej) => new THREE.TextureLoader().load(new URL(f, import.meta.url).href, (t) => { t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; setup(t); res(t); }, undefined, rej));
+  Promise.all([
+    load('./portal-eye.webp', (t) => { t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; }),
+    load('./portal-fractures.webp', (t) => { t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; }),   // campo di distanza: niente mipmap
+  ]).then(([eye, crk]) => { u.uEye.value = eye; u.uCrk.value = crk; mesh.visible = true; fire.visible = false; drain.group.add(mesh); drain.crackEyes = mesh; }).catch(() => {});
   return drain;
 }
