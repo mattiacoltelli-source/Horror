@@ -87,6 +87,7 @@ const CRACK_VERT = `uniform vec3 uCenter; uniform float uOp; varying vec2 vUv; v
   }`;
 const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, uRage, uDis, uMid; varying vec2 vUv; varying float vAlpha;
   float hsh(float x) { return fract(sin(x * 12.9898 + 78.233) * 43758.5453); }
+  vec3 ember(float i) { return mix(vec3(.8, .07, .03), vec3(1.0, .42, .1), smoothstep(.25, .8, i)); }   // unica tavolozza di occhi, fratture, vene del corpo e braci del fumo (smoke-look.js)
   void main() {
     float t = uTime;
     // proporzioni: occhi -12% e distanza tra gli occhi -13% (riposizionamento di ciascun occhio attorno al proprio centro); fratture -13% (scala attorno al centro del volto, spessore invariato)
@@ -94,6 +95,7 @@ const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, u
     vec2 tp = vUv * vec2(768.0, 460.0); float midX = 381.5, left = step(tp.x, midX);
     vec2 cO = vec2(mix(473.0, 290.0, left), mix(197.0, 196.0, left)), cN = vec2(midX + mix(79.6, -79.6, left), cO.y);
     vec2 dv = tp - cN; vec4 e = texture2D(uEye, (cO + dv / .836) / vec2(768.0, 460.0));
+    e.rgb = ember(e.r * 1.4) * e.r;   // occhio nella stessa tavolozza (prima: rosa/giallo)
     vec3 k = texture2D(uCrk, (cO + dv / .8265) / vec2(768.0, 460.0)).rgb;
     float d = k.r * 16.0 * .8265, s = k.g, id = k.b;                                           // distanza (texel) dalla crepa piu' vicina, posizione lungo la crepa (0 = occhio), id della crepa
     float tpp = max(fwidth(vUv.x) * 768.0, 1e-3);                                      // texel per pixel: da lontano la linea resta di ~1 pixel e non diventa una macchia
@@ -115,8 +117,7 @@ const CRACK_FRAG = `uniform sampler2D uEye, uCrk, uNoise; uniform float uTime, u
     float pulse = exp(-pow((s - fr * 1.45) / (.05 + .035 * s), 2.0)) * gate;
     float hwH = max((1.25 * pow(1.0 - s, .8) + .28) * .5, .55 * tpp), glow = exp(-pow(d / (hwH * 2.6 + .45), 2.0)) * .1;   // alone minimo, invariato
     float ci = cover * thin * irr * (.6 + .4 * (1.0 - s)) * (1.0 + 1.5 * pulse) * (1.45 + .5 * uRage);
-    vec3 hot = mix(vec3(.8, .07, .03), vec3(1.0, .42, .1), smoothstep(.25, .8, ci));
-    hot = mix(hot, vec3(1.0, .72, .42), clamp(.6 * uRage * cover + .55 * pulse, 0.0, 1.0));   // incandescenza progressiva e punta degli impulsi
+    vec3 hot = ember(ci);   // stesso colore ovunque: niente punte giallo-bianche
     vec3 crack = (hot * ci + vec3(.8, .06, .02) * glow * irr * 1.4) * vis;
     float veil = texture2D(uNoise, vec2(vUv.x * 2.1 - t * .04, vUv.y * 1.5 + t * .03)).r;
     float smoke = .72 + .4 * smoothstep(.2, .8, veil);                                 // il fumo che passa velato le attenuta appena

@@ -14,6 +14,7 @@ import * as THREE from 'three';
 const FRAG = `uniform sampler2D uMap, uNoise, uAtlas, uVein; uniform vec3 uColor; uniform float uTime;
   varying vec2 vUv; varying float vAlpha, vErode, vSeed, vTint, vEmb, vCore, vTile, vVn; varying vec3 vB;
   #include <fog_pars_fragment>
+  vec3 ember(float i) { return mix(vec3(.8, .07, .03), vec3(1.0, .42, .1), smoothstep(.25, .8, i)); }   // stessa tavolozza degli occhi e delle fratture (portal-eyes.js)
   vec2 rot(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
   vec4 tile(float id, vec2 uv) {
     vec2 o = vec2(mod(id, 3.0), floor(id / 3.0));
@@ -54,7 +55,7 @@ const FRAG = `uniform sampler2D uMap, uNoise, uAtlas, uVein; uniform vec3 uColor
     vec3 col = mix(dark, lightc, L);
     // brace sul bordo che si consuma (dissolvenza invariata)
     float rim = 4.0 * er * (1.0 - er), burn = vEmb * rim * rim * smoothstep(.5, .72, n.b + .15 * c) * smoothstep(.1, .5, m);
-    col = mix(col, vec3(.7, .05, .006) * (.9 + 1.8 * burn), clamp(burn * 2.6, 0.0, 1.0));
+    float ek = clamp(burn * 2.6, 0.0, 1.0);   // brace della dissoluzione: stessa tavolozza, applicata in fondo senza tonemapping
     a = mix(a, 1.0, burn * .55);
     float aF = min(1.0, a * va);
     vec3 vcol = vec3(0.0); float vk = 0.0;   // colore delle vene: stessa formula e stesso percorso di uscita delle fratture degli occhi (niente tonemapping), applicato in fondo
@@ -76,13 +77,15 @@ const FRAG = `uniform sampler2D uMap, uNoise, uAtlas, uVein; uniform vec3 uColor
         float irr = (.65 + .35 * sin(P.y * 29.0 + P.x * 17.0 + fk * 5.3 + t * .4)) * (.74 + .26 * pow(.5 + .5 * sin(t * 2.7 - s * 7.0 + fk * 1.9), 2.0));   // battito che si allontana dal cuore
         float ci = act * exp(-dz * dz) * irr * (.3 + .7 * pk) * (1.0 - .55 * s);   // intensita' (decide il colore); la copertura del bordo decide solo l'opacita'
         vec3 hot = mix(vec3(.8, .07, .03), vec3(1.0, .42, .1), smoothstep(.25, .8, ci * 1.4));   // identico alle fratture degli occhi: brace scura -> arancio
-        float msk = smoothstep(.06, .34, a) * ends * vVn;
-        vcol = min(hot * ci * 1.15, vec3(1.0)); vk = clamp(ci * cover * 3.0 * msk, 0.0, .92); aF = max(aF, vk * .9);
+        // dentro il fumo, sempre: la vena esiste solo dove il fumo c'e' davvero (opacita' finale del batuffolo), e non lo rende piu' opaco di quanto sia
+        float inside = smoothstep(.1, .45, aF), msk = inside * ends * vVn;
+        vcol = min(ember(ci * 1.4) * ci * 1.15, vec3(1.0)); vk = clamp(ci * cover * 3.0 * msk, 0.0, .92); aF = max(aF, min(vk * .9, aF * 2.2));
       }
     }
     gl_FragColor = vec4(col, aF);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
+    if (ek > vk) { vcol = min(ember(.2 + .8 * burn) * (.45 + .5 * burn), vec3(1.0)); vk = ek; }
     gl_FragColor.rgb = mix(gl_FragColor.rgb, vcol, vk);
     #include <fog_fragment>
   }`;
