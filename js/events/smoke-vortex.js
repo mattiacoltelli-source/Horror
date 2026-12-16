@@ -13,7 +13,7 @@ import { CROWD_PALETTES } from './hall-portal.js';
 const TAU = Math.PI * 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t;
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
-export const BUILD = 'v9 fuori -35%';   // mostrata nel banco di prova: serve a capire se si sta vedendo la versione nuova
+export const BUILD = 'v10 scala';   // mostrata nel banco di prova: serve a capire se si sta vedendo la versione nuova
 export const PHASES = { gather: 0, wander: 6, tell: 15, charge: 18.2, engulf: Infinity, release: Infinity, done: Infinity };
 // frasi delle anime (dall'inizio dell'abbraccio): nessuno dice mai al giocatore che al centro c'e' una via; sono loro a dirlo
 export const SOUL_LINES = [
@@ -145,10 +145,10 @@ function veinOnly(f) {
   sw('aF = max(aF, min(vk * .9, aF * 2.2));', 'aF = max(aF, vk * .8);');
   return f;
 }
-export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso', gain = .13, alphaK = .55, params = {} } = {}) {
+export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso', gain = .13, alphaK = .55, size = 1, params = {} } = {}) {
   const low = lowQuality || !!globalThis.__lowQ;
   const pal = CROWD_PALETTES.find((p) => p.name === palette) || CROWD_PALETTES[0];
-  const NV = low ? 700 : 1900, NM = low ? 4 : 6, MP = low ? 34 : 56, NF = low ? 16 : 32, NS = 0;   // niente gonna alla base: il tornado parte stretto e si allarga
+  const SZ = size, NV = Math.round((low ? 700 : 1900) * (SZ > 1 ? 1.5 : 1)), NM = low ? 4 : 6, MP = low ? 34 : 56, NF = Math.round((low ? 16 : 32) * SZ), NS = 0;   // niente gonna alla base: il tornado parte stretto e si allarga
   const group = new THREE.Group(); group.name = 'vortice-di-fumo'; scene.add(group);
   const A = { group, t: 0, phase: 'gather', ready: false, line: '', lineK: 0, sigGlow: 0, fogBoost: 0, eng: 0, tE: -1, tR: -1, done: false, C: new THREE.Vector3(), sigil: new THREE.Vector3(0, 0, -10), walkSpeedK: 1, stats: { particles: NV + NS + NM * MP, eyes: NM + NF } };
   let seed = 4421; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
@@ -158,7 +158,7 @@ export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso
   for (let i = 0; i < NV; i++) {
     const rr = Math.sqrt(rnd()), h = Math.pow(rnd(), .85);
     aP.push(rnd() * TAU, rr, h, rnd());
-    aQ.push((.6 + .5 * rnd()) * (low ? 1.5 : 1), (.17 + .09 * rnd()) * (low ? 1.7 : 1), 0, 0); aT.push(0, 0, 0);
+    aQ.push((.6 + .5 * rnd()) * (low ? 1.5 : 1) * SZ, (.17 + .09 * rnd()) * (low ? 1.7 : 1), 0, 0); aT.push(0, 0, 0);
   }
   for (let i = 0; i < NS; i++) { aP.push(rnd() * TAU, Math.sqrt(rnd()), rnd(), rnd()); aQ.push((.7 + .5 * rnd()) * (low ? 1.4 : 1), (.17 + .08 * rnd()) * (low ? 1.5 : 1), 2, 0); aT.push(0, 0, 0); }
   // sagoma del mostro (come nella sala: testa piccola, spalle, busto, braccia lungo i fianchi, e in basso fumo che si sfilaccia); y 0..2.1
@@ -177,7 +177,7 @@ export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso
   const mist = getMistTexture(), noise = getNoiseTexture();
   const shared = {
     uC: { value: new THREE.Vector3() }, uSig: { value: A.sigil }, uCam: { value: new THREE.Vector3() }, uLean: { value: new THREE.Vector2() },
-    uR: { value: 2.1 }, uH: { value: 10.0 }, uSpin: { value: 0 }, uGrow: { value: 0 }, uEng: { value: 0 }, uFlow: { value: 0 }, uCol: { value: 0 }, uTime: { value: 0 },
+    uR: { value: 2.1 * SZ }, uH: { value: 10.0 * SZ }, uSpin: { value: 0 }, uGrow: { value: 0 }, uEng: { value: 0 }, uFlow: { value: 0 }, uCol: { value: 0 }, uTime: { value: 0 },
     uMon: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uMonB: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 1, 0, 1)) },
     uEm0v: { value: new THREE.Vector3(...pal.em0) }, uEm1v: { value: new THREE.Vector3(...pal.em1) },
   };
@@ -285,7 +285,7 @@ export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso
     else grow = 1;
     const rate = { gather: .9, wander: 1.15, tell: .3, charge: 2.6, engulf: 1.9, release: 3.2, done: .6 }[A.phase];
     spinRate += (rate * (1 + .22 * Math.sin(t * .37) + .12 * Math.sin(t * .91 + 1)) - spinRate) * (1 - Math.exp(-dt * 1.4)); spin += spinRate * dt;
-    shared.uR.value = 2.1 * (1 + .12 * Math.sin(t * .4) + .07 * Math.sin(t * 1.1 + 2)); shared.uH.value = 10 * (1 + .06 * Math.sin(t * .29 + 1));
+    shared.uR.value = 2.1 * SZ * (1 + .12 * Math.sin(t * .4) + .07 * Math.sin(t * 1.1 + 2)); shared.uH.value = 10 * SZ * (1 + .06 * Math.sin(t * .29 + 1));
     eng += ((A.phase === 'engulf' ? 1 : A.phase === 'release' ? 1 - sstep(0, 2.6, colT) : 0) - eng) * (1 - Math.exp(-dt * (A.phase === 'engulf' ? 1.1 : 1.6)));
     col = A.phase === 'release' ? sstep(0, 5, colT) : A.phase === 'done' ? 1 : 0;
     // occhi: nel 'tell' si spengono tutti, poi si aprono insieme e restano fissi su di te
@@ -314,7 +314,7 @@ export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso
       m.th += (.5 + .12 * (i % 3)) * spinRate * dt * (A.phase === 'tell' ? .3 : 1);   // girano con la spirale, non camminano
       let rho = shared.uR.value * (.22 + 1.2 * .32 + 1.5 * eng) * (.7 + .4 * m.rho) * lerp(1, .3, col);
       if (A.phase === 'engulf' && A.tE >= 0) { const te = t - A.tE; if (i === 0) rho = lerp(rho, 1.4, sstep(5, 9, te) * (.5 + .5 * Math.sin(te * .6))); }   // uno si avvicina troppo
-      const hy = (A.phase === 'engulf' || A.phase === 'release' ? .3 : .6) + m.hy * (A.phase === 'engulf' || A.phase === 'release' ? 2.6 : 6.5) + Math.sin(t * .35 + m.ph) * .4;   // in volo dentro il vortice, a quote diverse
+      const hy = (A.phase === 'engulf' || A.phase === 'release' ? .3 : .6) + m.hy * (A.phase === 'engulf' || A.phase === 'release' ? 2.6 * SZ : 6.5 * SZ) + Math.sin(t * .35 + m.ph) * .4;   // in volo dentro il vortice, a quote diverse
       m.x = centre.x + Math.cos(m.th) * rho; m.z = centre.y + Math.sin(m.th) * rho;
       shared.uMon.value[i].set(m.x, hy, m.z, m.body);
       shared.uMonB.value[i].set(m.ph, m.sc, A.phase === 'charge' ? .8 : A.phase === 'engulf' ? .4 : 0, m.vis);
