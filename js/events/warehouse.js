@@ -162,7 +162,7 @@ export function createWarehouse({ scene, mats, player, camera, controls, audio, 
     if (W.state === 'open') { if (gateT === 0) { audio.clatter(); audio.sfx?.('fire_swoosh', { level: 0.5, fade: 0.1 }); player.box = W.bounds; } gateT += dt; if (leaf) leaf.rotation.y = -Math.min(1.7, gateT * 1.1); doorT += dt; const a = Math.min(1.5, doorT * 0.5); if (L) L.rotation.y = a; if (R) R.rotation.y = -a; }
     // uscita senza stacco: con la porta aperta si vede la torre oltre il varco; attraversata la soglia sei dentro
     if (W.state === 'open' && P.z < zFar + 9 && !W.leaving && !W.prev) { W.prev = true; if (W.cap) W.cap.visible = false; W.bx = [W.bounds[0], W.bounds[1]]; story.preview('tower', zFar - TOWER.z0); }
-    if (W.prev && !W.leaving) { const B = W.bounds; B[2] = Math.abs(P.x) < 0.75 ? zFar - 3 : zFar + 1.5; if (P.z < zFar + 0.3) { B[0] = -0.8; B[1] = 0.8; } else { B[0] = W.bx[0]; B[1] = W.bx[1]; } }   // si passa solo dal varco
+    if (W.prev && !W.leaving) { const B = W.bounds; if (P.z < zFar + 1.5) { B[0] = -0.8; B[1] = 0.8; B[2] = zFar - 3; } else { B[0] = W.bx[0]; B[1] = W.bx[1]; B[2] = Math.abs(P.x) < 0.75 ? zFar - 3 : zFar + 1.5; } }   // corridoio del varco continuo da 1,5 m prima della soglia: il limite non cambia mai sotto i piedi (prima, a x tra 0,75 e 0,8 il muro scattava e ti rimandava indietro)   // si passa solo dal varco
     if (W.prev && P.z < zFar - 0.7 && !W.leaving) { W.leaving = true; story.cross('warehouse', 'tower', zFar - TOWER.z0); }
   };
 
