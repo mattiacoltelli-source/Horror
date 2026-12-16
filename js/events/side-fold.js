@@ -243,14 +243,14 @@ export function createSideFold({ scene, tunnel, mats, player, camera, audio, lig
       if(F.departurePending)collapseGate?.update(dt,true);
       // Allow the longer walk and a short pause at the rocks before the same
       // collapse. The short voice still fits; the player remains free to leave.
-      if(F.departurePending&&F.t>10.5&&(!collapseGate||collapseGate.state==='fired')) { F.state = 'flicker'; F.t = 0; audio.swell?.(2.2, 0.4); instab?.push?.(0.6, 6); } return; }
+      if(F.departurePending&&F.t>10.5&&(!collapseGate||collapseGate.state==='fired')) { F.state = 'flicker'; F.t = 0; audio.swell?.(1.4, 0.4); instab?.push?.(0.6, 6); } return; }
     if (st === 'flicker') {   // il cielo sfarfalla come una lampadina difettosa, sempre piu' spezzato
-      flickerT -= dt; if (flickerT <= 0) { flickerT = 0.04 + Math.random() * 0.11; const env = Math.min(1, F.t / 2.2); lv = Math.random() < 0.3 + 0.5 * env ? 0.02 + Math.random() * 0.2 : 0.55 + 0.45 * (1 - env); }
-      sky(lv); if (F.t > 2.2) { F.state = 'dark'; F.t = 0; F.tp = false; sky(0); surface(0); ov().style.transition = 'opacity .1s'; ov().style.opacity = '1'; audio.lightOff?.(); audio.scare?.(); } return; }
+      flickerT -= dt; if (flickerT <= 0) { flickerT = 0.04 + Math.random() * 0.11; const env = Math.min(1, F.t / 1.4); lv = Math.random() < 0.3 + 0.5 * env ? 0.02 + Math.random() * 0.2 : 0.55 + 0.45 * (1 - env); }
+      sky(lv); if (F.t > 1.4) { F.state = 'dark'; F.t = 0; F.tp = false; sky(0); surface(0); ov().style.transition = 'opacity .1s'; ov().style.opacity = '1'; audio.lightOff?.(); audio.scare?.(); } return; }
     if (st === 'dark') {   // buio assoluto: si ripristina tutto e si torna nel corridoio originale (stesso gameplay, nessun caricamento)
       if (F.t > 0.45 && !F.tp) { F.tp = true; PL.visible = false; nearWalls.visible = false; farWalls.visible = false; mainFloor.visible = false; FW.visible = true; ceilFar.visible = true;   // il pianeta non c'e' piu': il passaggio e' un normale corridoio chiuso e ci si ritrova alla stessa profondita', girati verso il tunnel
         signIn.visible = false; signOut.position.set(-W + 0.03, 1.2, ZR); signOut.visible = true; player.yaw += Math.PI; player.pitch = 0; lampAll('on', 1); }
-      if (F.t > 1.1) { F.state = 'exit'; F.t = 0; ov().style.transition = 'opacity .9s'; ov().style.opacity = '0'; audio.lightOn?.(); } return; }
+      if (F.t > .9) { F.state = 'exit'; F.t = 0; ov().style.transition = 'opacity .9s'; ov().style.opacity = '0'; audio.lightOn?.(); } return; }
     if (st === 'exit') { if (F.t > 1.2) { F.state = 'done'; F.done = true; } return; }
   };
   F.applyCamera = () => landscape.followCamera(camera);
