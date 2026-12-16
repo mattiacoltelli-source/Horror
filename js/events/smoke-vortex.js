@@ -13,7 +13,7 @@ import { CROWD_PALETTES } from './hall-portal.js';
 const TAU = Math.PI * 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t;
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
-export const BUILD = 'v7 irregolare+vene';   // mostrata nel banco di prova: serve a capire se si sta vedendo la versione nuova
+export const BUILD = 'v8 lontano -35%';   // mostrata nel banco di prova: serve a capire se si sta vedendo la versione nuova
 export const PHASES = { gather: 0, wander: 6, tell: 15, charge: 18.2, engulf: Infinity, release: Infinity, done: Infinity };
 // frasi delle anime (dall'inizio dell'abbraccio): nessuno dice mai al giocatore che al centro c'e' una via; sono loro a dirlo
 export const SOUL_LINES = [
@@ -87,7 +87,8 @@ const SMOKE_VERT = `attribute vec4 aP, aQ; attribute vec3 aT;
       vein = smoothstep(.2, .7, M.w) * uVeinAmt; erode = .12 + .5 * (1.0 - M.w); emb = smoothstep(.0, .25, 1.0 - M.w) * (1.0 - smoothstep(.25, .75, 1.0 - M.w)) * .8; lit = .35 * M.w;
     }
     vec4 mv = viewMatrix * vec4(p, 1.0); float depth = -mv.z;
-    alpha *= (kind < .5 || kind > 1.5) ? smoothstep(.8, 2.4, depth) : smoothstep(.45, 1.7, depth);   // il fumo del vortice non si addensa mai davanti alla faccia
+    alpha *= (kind < .5 || kind > 1.5) ? smoothstep(.8, 2.4, depth) : smoothstep(.45, 1.7, depth);
+    if (kind < .5) alpha *= mix(1.0, .65, smoothstep(6.0, 16.0, depth));   // da lontano -35% di opacita' (da vicino invariato)   // il fumo del vortice non si addensa mai davanti alla faccia
     scale = min(scale, depth * .3);
     vec2 fv = (viewMatrix * vec4(vel, 0.0)).xy; float fl = length(fv); vec2 dir = fl > .05 ? fv / fl : vec2(0.0, -1.0);
     float spin = (aP.w - .5) * 1.7 + uTime * (.09 + .05 * sin(aP.w * 20.0));
