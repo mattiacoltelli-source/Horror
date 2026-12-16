@@ -24,7 +24,7 @@ const HAZE_FRAG = `uniform sampler2D tScene, uNoise; uniform vec2 uCenter; unifo
     vec2 n1 = texture2D(uNoise, vUv * vec2(2.2, 1.4) * vec2(1.0, 1.0 / uAspect) + vec2(uTime * .02, -uTime * .16)).gb - .5;
     vec2 n2 = texture2D(uNoise, vUv * vec2(5.5, 3.5) * vec2(1.0, 1.0 / uAspect) + vec2(-uTime * .03, -uTime * .28)).rg - .5;
     vec2 off = (n1 * .8 + n2 * .45) * m * .06 * vec2(1.0 / uAspect, 1.0);   // il calore sale e deforma lo sfondo attorno al corpo
-    gl_FragColor = texture2D(tScene, vUv + off);
+    gl_FragColor = vec4(texture2D(tScene, vUv + off).rgb, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
