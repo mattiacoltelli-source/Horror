@@ -17,16 +17,46 @@ const swap = (src, a, b, all = false) => { if (!src.includes(a)) throw new Error
 const ORIG = { ember0: [.93, .34, .08], ember1: [1, .42, .1], veinDark: [.8, .07, .03], crackGlow: [.8, .06, .02], dense: [.052, .057, .068] };
 const DEF = defaultsOf(FLOW_SMOKE_SCHEMA);
 const hex3 = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+// colori dei capillari: tono medio, caldo e base scura; il colore secondario (mix>0) sostituisce toni medio e base (la brace che si spegne)
+function veinColors(hex, hex2, mix) {
+  const vp = emberPair(hex, DEF['fx.veins.color']); if (!(mix > 0)) return vp;
+  const c2 = hex3(hex2), L = (a, b) => a.map((v, i) => v + (b[i] - v) * mix);
+  return [L(vp[0], c2), vp[1], L(vp[2], c2)];
+}
 function emberPair(hex, defHex) {   // [tono medio, tono caldo, base scura]
   if (hex === defHex) return [ORIG.ember0, ORIG.ember1, ORIG.veinDark];
   const c0 = hex3(hex), m = Math.max(...c0, 1e-3), c1 = c0.map((v) => v * .15 + (v / m) * .85);
   return [c0, c1, c0.map((v) => v * .62)];
 }
 
+// Capillari (venature sottili dentro il corpo): stesse patch per il mostro del tunnel e per la folla. Tutti i nuovi uniform sono neutri ai valori di default.
+const VEIN_DECL = 'uniform float uLabVTh, uLabVAct, uLabVSp, uLabVGlow, uLabVDepth, uLabVTail, uLabVPD, uLabVFlick, uLabVSoft, uLabVTaper, uLabVLow, uLabVHigh, uLabVScale, uLabVVar, uLabVWave;';
+const VEIN_UNIFORMS = () => ({ uLabVTh: { value: 1 }, uLabVAct: { value: 0 }, uLabVSp: { value: 1 }, uLabVGlow: { value: 1 }, uLabVDepth: { value: 1 }, uLabVTail: { value: 1 }, uLabVPD: { value: .7 }, uLabVFlick: { value: 1 }, uLabVSoft: { value: 1 }, uLabVTaper: { value: 1 }, uLabVLow: { value: 0 }, uLabVHigh: { value: 0 }, uLabVScale: { value: 1 }, uLabVVar: { value: 0 }, uLabVWave: { value: 1 } });
+function patchCapillaries(f) {
+  f = swap(f, 'max(.0055 * (1.0 - .45 * s), .68 * pw), aa = max(.0023, .3 * pw)', 'max(.0055 * uLabVTh * (1.0 - .45 * s * uLabVTaper), .68 * pw), aa = max(.0023 * uLabVSoft, .3 * pw)');
+  f = swap(f, 'smoothstep(.68, .92, .5 + .5 * cos(6.2832 * t / per + fk * .7854 + .6))', 'smoothstep(.68 - uLabVAct, .92 - uLabVAct * .6, .5 + .5 * cos(6.2832 * t / per + fk * .7854 + .6))');
+  f = swap(f, 'float r = fract(t * (.1 + .012 * fk) - s * 1.7 + fk * .37);', 'float r = fract(t * uLabVSp * (.1 + .012 * fk) - s * 1.7 * uLabVWave + fk * .37);');
+  f = swap(f, 'pow(1.0 - r, 3.0)', 'pow(1.0 - r, 3.0 / uLabVTail)');
+  f = swap(f, 'dz = (P.z - zv) / .55;', 'dz = (P.z - zv) / (.55 * uLabVDepth);');
+  f = swap(f, 'exp(-dz * dz) * irr * (.3 + .7 * pk)', 'exp(-dz * dz) * mix(1.0, irr, uLabVFlick) * (1.0 - uLabVPD + uLabVPD * pk)');
+  f = swap(f, 'float ends = smoothstep(.08, .25, P.y) * (1.0 - smoothstep(1.98, 2.06, P.y));', 'float ends = smoothstep(.08 + uLabVLow, .25 + uLabVLow, P.y) * (1.0 - smoothstep(1.98 + uLabVHigh, 2.06 + uLabVHigh, P.y));');
+  f = swap(f, 'vec2 vu = vec2((P.x + .8) / 1.6, P.y / 2.1);', 'vec2 vu = vec2((P.x / uLabVScale + .8) / 1.6, (1.05 + (P.y - 1.05) / uLabVScale) / 2.1);');
+  f = swap(f, 'float dm = vt.r * .1333;', 'float dm = vt.r * .1333 * uLabVScale;');
+  f = swap(f, 'vcol = min(ember(ci * 1.4) * ci * 1.35, vec3(1.0));', 'vcol = min(ember(ci * 1.4) * ci * 1.35 * uLabVGlow * (1.0 + uLabVVar * .35 * vec3(sin(fk * 1.7), sin(fk * 2.9 + 1.0), sin(fk * 4.1 + 2.0))), vec3(1.0));');
+  return f;
+}
+// Parametri dei capillari -> uniform (U = uniform del materiale del fumo; P = parametri; ids = prefisso: 'fx.veins.' o 'look.veins.')
+function setVeinUniforms(U, P, k) {
+  U.uLabVTh.value = P[k + 'thickness']; U.uLabVAct.value = (P[k + 'sectors'] - 1) * .5; U.uLabVSp.value = P[k + 'pulse']; U.uLabVGlow.value = P[k + 'glow']; U.uLabVDepth.value = P[k + 'depth'];
+  U.uLabVTail.value = P[k + 'tail']; U.uLabVPD.value = P[k + 'pulseDepth']; U.uLabVFlick.value = P[k + 'flicker']; U.uLabVSoft.value = P[k + 'soft']; U.uLabVTaper.value = P[k + 'taper'];
+  U.uLabVLow.value = P[k + 'cutLow']; U.uLabVHigh.value = -P[k + 'cutHigh']; U.uLabVScale.value = P[k + 'scale']; U.uLabVVar.value = P[k + 'variety']; U.uLabVWave.value = P[k + 'wave'];
+}
+
 const VERT_DECL = `uniform float uLabTS, uLabTV, uLabTA, uLabVort, uLabPuff, uLabQty, uLabDisp, uLabLayers, uLabFloat, uLabFloatR, uLabIrr, uLabVein, uLabStreak, uLabStreakLen, uLabTrail, uLabTrailLife, uLabDetA, uLabDetR, uLabPulseA, uLabPulseR, uLabBreathA, uLabBreathR, uLabTwistA, uLabTwistR, uLabPartR;
       uniform vec3 uLabMass, uLabFlow, uLabParts;
       vec3 turb0(vec3 p, float t);`;
-const FRAG_DECL = `uniform float uLabDens, uLabOp, uLabLight, uLabContrast, uLabCav, uLabSwirl, uLabSecMix, uLabVol, uLabDbg, uLabVTh, uLabVAct, uLabVSp, uLabVGlow, uLabVDepth;
+const FRAG_DECL = `uniform float uLabDens, uLabOp, uLabLight, uLabContrast, uLabCav, uLabSwirl, uLabSecMix, uLabVol, uLabDbg;
+  ${VEIN_DECL}
   uniform vec3 uLabDense, uLabSecond, uLabV0, uLabV1, uLabVH; uniform vec3 uLabLD[3]; uniform vec3 uLabLC[3];`;
 const CRACK_DECL = `uniform vec3 uLabE0, uLabE1, uLabC0, uLabC1, uLabCH; uniform float uLabEyeSize, uLabEyeInt, uLabEyeRate, uLabCrk, uLabEyeOn;`;
 
@@ -80,11 +110,7 @@ function patchSmoke(material) {
       col += acc * uLabVol * (.25 + m) * (.4 + .6 * L); }
     col = mix(col, mix(vec3(1.0, .45, .1), vec3(.1, .5, 1.0), clamp(vB.z * .9 + .5, 0.0, 1.0)), uLabDbg);`);
   fs = swap(fs, 'float aF = min(1.0, a * va);', 'float aF = min(1.0, a * va * uLabOp);');
-  fs = swap(fs, 'max(.0055 * (1.0 - .45 * s)', 'max(.0055 * uLabVTh * (1.0 - .45 * s)');
-  fs = swap(fs, 'smoothstep(.68, .92, .5 + .5 * cos(6.2832 * t / per + fk * .7854 + .6))', 'smoothstep(.68 - uLabVAct, .92 - uLabVAct * .6, .5 + .5 * cos(6.2832 * t / per + fk * .7854 + .6))');
-  fs = swap(fs, 'float r = fract(t * (.1 + .012 * fk) - s * 1.7 + fk * .37);', 'float r = fract(t * uLabVSp * (.1 + .012 * fk) - s * 1.7 + fk * .37);');
-  fs = swap(fs, 'dz = (P.z - zv) / .55;', 'dz = (P.z - zv) / (.55 * uLabVDepth);');
-  fs = swap(fs, 'vcol = min(ember(ci * 1.4) * ci * 1.35, vec3(1.0));', 'vcol = min(ember(ci * 1.4) * ci * 1.35 * uLabVGlow, vec3(1.0));');
+  fs = patchCapillaries(fs);
   fs = swap(fs, 'vec3 hot = mix(vec3(.8, .07, .03), vec3(1.0, .42, .1), smoothstep(.25, .8, ci * 1.4));', 'vec3 hot = mix(uLabVH, uLabV1, smoothstep(.25, .8, ci * 1.4));');
   return [vs, fs];
 }
@@ -114,7 +140,7 @@ export async function tuneFlowDrain(drain, { timeout = 8000 } = {}) {
     uLabTS: f1(), uLabTV: f1(), uLabTA: f1(), uLabVort: f1(), uLabPuff: f1(), uLabQty: f1(), uLabDisp: f1(), uLabLayers: f1(), uLabFloat: f1(0), uLabFloatR: f1(.5), uLabIrr: f1(0), uLabVein: f1(),
     uLabStreak: f1(), uLabStreakLen: f1(), uLabTrail: f1(), uLabTrailLife: f1(3.8), uLabDetA: f1(), uLabDetR: f1(), uLabPulseA: f1(0), uLabPulseR: f1(1.2), uLabBreathA: f1(0), uLabBreathR: f1(.25),
     uLabTwistA: f1(0), uLabTwistR: f1(.3), uLabPartR: f1(.6), uLabMass: v3(1, 1, 1), uLabFlow: v3(), uLabParts: v3(),
-    uLabDens: f1(), uLabOp: f1(), uLabLight: f1(), uLabContrast: f1(), uLabCav: f1(0), uLabSwirl: f1(), uLabSecMix: f1(0), uLabVol: f1(0), uLabDbg: f1(0), uLabVTh: f1(), uLabVAct: f1(0), uLabVSp: f1(), uLabVGlow: f1(), uLabVDepth: f1(),
+    uLabDens: f1(), uLabOp: f1(), uLabLight: f1(), uLabContrast: f1(), uLabCav: f1(0), uLabSwirl: f1(), uLabSecMix: f1(0), uLabVol: f1(0), uLabDbg: f1(0), ...VEIN_UNIFORMS(),
     uLabDense: col3(ORIG.dense), uLabSecond: col3(hex3(DEF['look.second'])), uLabV0: col3(ORIG.ember0), uLabV1: col3(ORIG.ember1), uLabVH: col3(ORIG.veinDark),
     uLabLD: { value: [new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 1, 0)] }, uLabLC: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
   };
@@ -157,7 +183,7 @@ export async function tuneFlowDrain(drain, { timeout = 8000 } = {}) {
       S.uLabTwistA.value = T('anim.twist.on') ? T('anim.twist.amp') : 0; S.uLabTwistR.value = T('anim.twist.rate');
       S.uLabDetA.value = T('anim.detach.on') ? T('anim.detach.amount') : 0; S.uLabDetR.value = T('anim.detach.rate');
       const pp = T('anim.parts.on'); S.uLabParts.value.set(pp ? T('anim.parts.head') : 0, pp ? T('anim.parts.torso') : 0, pp ? T('anim.parts.legs') : 0); S.uLabPartR.value = T('anim.parts.rate');
-      S.uLabVein.value = T('fx.veins.on') ? T('fx.veins.intensity') : 0; S.uLabVTh.value = T('fx.veins.thickness'); S.uLabVAct.value = (T('fx.veins.sectors') - 1) * .5; S.uLabVSp.value = T('fx.veins.pulse'); S.uLabVGlow.value = T('fx.veins.glow'); S.uLabVDepth.value = T('fx.veins.depth');
+      S.uLabVein.value = T('fx.veins.on') ? T('fx.veins.intensity') : 0; setVeinUniforms(S, Object.fromEntries(Object.keys(DEF).filter((i) => i.startsWith('fx.veins.')).map((i) => [i, T(i)])), 'fx.veins.');
       S.uLabStreak.value = T('fx.streaks.on') ? T('fx.streaks.amount') : 0; S.uLabStreakLen.value = T('fx.streaks.length');
       S.uLabTrail.value = T('fx.trails.on') ? T('fx.trails.amount') : 0; S.uLabTrailLife.value = Math.min(3.8 * T('fx.trails.life'), ((cloud.geometry.instanceCount > 144 ? 32 : 16) / (6 * Math.max(.01, T('smoke.emission')))) * .95);   // le masse non devono essere riusate prima di finire
       S.uLabCav.value = T('fx.cavities.on') ? T('fx.cavities.amount') * .45 : 0;
@@ -165,7 +191,7 @@ export async function tuneFlowDrain(drain, { timeout = 8000 } = {}) {
       S.uLabVol.value = T('fx.volumetric.on') ? T('fx.volumetric.intensity') : 0; S.uLabDbg.value = ctx?.depthTint ? 1 : 0;
       col(S.uLabSecond, T('look.second'));
       if (T('look.dense') === DEF['look.dense']) S.uLabDense.value.set(...ORIG.dense); else { tmpC.set(T('look.dense')); S.uLabDense.value.set(tmpC.r, tmpC.g, tmpC.b); }   // (Color.set converte da sRGB a lineare)
-      const vp = emberPair(T('fx.veins.color'), DEF['fx.veins.color']); S.uLabV0.value.set(...vp[0]); S.uLabV1.value.set(...vp[1]); S.uLabVH.value.set(...vp[2]);
+      const vp = veinColors(T('fx.veins.color'), T('fx.veins.color2'), T('fx.veins.color2mix')); S.uLabV0.value.set(...vp[0]); S.uLabV1.value.set(...vp[1]); S.uLabVH.value.set(...vp[2]);
       tmpC.set(T('look.main')); U.uColor.value.copy(tmpC).multiplyScalar(.8);   // come l'originale: 0x7d8e96 x .8
       const L = ctx?.lights;
       for (let i = 0; i < 3; i++) { const l = L?.[i]; if (l) { S.uLabLD.value[i].copy(l.dir); S.uLabLC.value[i].set(l.color.x, l.color.y, l.color.z); } else S.uLabLC.value[i].set(0, 0, 0); }
@@ -218,8 +244,8 @@ export async function tuneFlowDrain(drain, { timeout = 8000 } = {}) {
 // ======================= folla della sala (createHallPortal) =======================
 // Stessa idea del mostro del tunnel: nessuna modifica al modulo del gioco. Le patch riguardano solo gli shader dell'istanza ricevuta e sono neutre ai valori di default;
 // gli aspetti individuali (una piccola DataTexture, 5 texel per figura) vengono riscalati a partire da una copia dei valori originali.
-const HALL_VERT_DECL = 'uniform float uLabTA, uLabTV, uLabInner, uLabPuff, uLabAlpha, uLabQty, uLabLight, uLabSmokeMix, uLabVeinMix, uLabVReach; uniform vec3 uLabSmoke, uLabVeinCol;';
-const HALL_FRAG_DECL = 'uniform float uLabVTh, uLabVAct, uLabVSp, uLabVGlow, uLabVDepth;';
+const HALL_VERT_DECL = 'uniform float uLabTA, uLabTV, uLabInner, uLabPuff, uLabAlpha, uLabQty, uLabLight, uLabSmokeMix, uLabVeinMix, uLabVReach, uLabV2Mix; uniform vec3 uLabSmoke, uLabVeinCol, uLabVeinCol2;';
+const HALL_FRAG_DECL = VEIN_DECL;
 const HALL_EYE_DECL = 'uniform float uLabEyeSize, uLabEyeMix; uniform vec3 uLabEyeCol;';
 function patchHallSmoke(src) {
   let v = src;
@@ -231,18 +257,14 @@ function patchHallSmoke(src) {
   v = swap(v, 'if (cull > .5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);', 'if (kind < .5 && fract(phase * 8.713 + aB.z * 5.31) > uLabQty) cull = 1.0;\n        if (cull > .5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);');
   v = swap(v, 'vec3 base = L0.rgb * (.5 + .8 * lit) * (.8 + .4 * fract(phase * 7.3));', 'vec3 base = mix(L0.rgb, uLabSmoke, uLabSmokeMix) * uLabLight * (.5 + .8 * lit) * (.8 + .4 * fract(phase * 7.3));');
   v = swap(v, '(1.0 - smoothstep(14.0, 24.0, dc))', '(1.0 - smoothstep(14.0 * uLabVReach, 24.0 * uLabVReach, dc))');
-  v = swap(v, 'vPal = vCol; vEm0 = L1.rgb; vEm1 = L2.rgb; vTm = L4.xy;', 'vPal = vCol; vEm0 = mix(L1.rgb, uLabVeinCol * .5, uLabVeinMix); vEm1 = mix(L2.rgb, uLabVeinCol, uLabVeinMix); vTm = L4.xy;');
+  v = swap(v, 'vPal = vCol; vEm0 = L1.rgb; vEm1 = L2.rgb; vTm = L4.xy;', 'vPal = vCol; vEm0 = mix(mix(L1.rgb, uLabVeinCol * .5, uLabVeinMix), uLabVeinCol2, uLabV2Mix); vEm1 = mix(L2.rgb, uLabVeinCol, uLabVeinMix); vTm = L4.xy;');
   return v;
 }
 // fragment shader del fumo: nella sala lo assegna A.prepare() (hallLookFrag), dopo l'adapter, quindi la patch si applica a ogni assegnazione
 function patchHallFrag(src) {
   let f = src;
   f = swap(f, 'uniform float uTime; uniform vec4 uPortal; uniform vec2 uAx;', 'uniform float uTime; uniform vec4 uPortal; uniform vec2 uAx;\n  ' + HALL_FRAG_DECL);
-  f = swap(f, 'max(.0055 * (1.0 - .45 * s)', 'max(.0055 * uLabVTh * (1.0 - .45 * s)');
-  f = swap(f, 'smoothstep(.68, .92, .5 + .5 * cos(6.2832 * t / per + fk * .7854 + .6))', 'smoothstep(.68 - uLabVAct, .92 - uLabVAct * .6, .5 + .5 * cos(6.2832 * t / per + fk * .7854 + .6))');
-  f = swap(f, 'float r = fract(t * (.1 + .012 * fk) - s * 1.7 + fk * .37);', 'float r = fract(t * uLabVSp * (.1 + .012 * fk) - s * 1.7 + fk * .37);');
-  f = swap(f, 'dz = (P.z - zv) / .55;', 'dz = (P.z - zv) / (.55 * uLabVDepth);');
-  f = swap(f, 'vcol = min(ember(ci * 1.4) * ci * 1.35, vec3(1.0));', 'vcol = min(ember(ci * 1.4) * ci * 1.35 * uLabVGlow, vec3(1.0));');
+  f = patchCapillaries(f);
   return f;
 }
 function patchHallEyes(src) {
@@ -267,7 +289,7 @@ export function tuneHallCrowd(A) {
   const f1 = (v = 1) => ({ value: v });
   try {
     const vs = patchHallSmoke(sm.vertexShader);
-    Object.assign(U, { uLabTA: f1(), uLabTV: f1(), uLabInner: f1(), uLabPuff: f1(), uLabAlpha: f1(), uLabQty: f1(), uLabLight: f1(), uLabSmokeMix: f1(0), uLabVeinMix: f1(0), uLabVReach: f1(), uLabVTh: f1(), uLabVAct: f1(0), uLabVSp: f1(), uLabVGlow: f1(), uLabVDepth: f1(), uLabSmoke: { value: new THREE.Vector3() }, uLabVeinCol: { value: new THREE.Vector3() } });
+    Object.assign(U, { uLabTA: f1(), uLabTV: f1(), uLabInner: f1(), uLabPuff: f1(), uLabAlpha: f1(), uLabQty: f1(), uLabLight: f1(), uLabSmokeMix: f1(0), uLabVeinMix: f1(0), uLabVReach: f1(), ...VEIN_UNIFORMS(), uLabVeinCol2: { value: new THREE.Vector3() }, uLabV2Mix: f1(0), uLabSmoke: { value: new THREE.Vector3() }, uLabVeinCol: { value: new THREE.Vector3() } });
     sm.vertexShader = vs; sm.needsUpdate = true; cap.smoke = true;
     // il fragment shader con i capillari lo imposta A.prepare() dopo di noi: intercetto l'assegnazione (e, se e' gia' stato assegnato, lo patcho adesso)
     let fsrc = sm.fragmentShader;
@@ -312,7 +334,7 @@ export function tuneHallCrowd(A) {
       U.uLabPuff.value = P['smoke.puffSize']; U.uLabAlpha.value = P['smoke.opacity']; U.uLabQty.value = P['smoke.count'] / 100; U.uLabLight.value = P['look.light'];
       const sc = lin3(P['look.smoke.color']); U.uLabSmoke.value.set(sc[0] * SMOKE_SCALE, sc[1] * SMOKE_SCALE, sc[2] * SMOKE_SCALE); U.uLabSmokeMix.value = P['look.smoke.mix'];
       U.uLabVeinCol.value.set(...lin3(P['look.veins.color'])); U.uLabVeinMix.value = P['look.veins.mix'];
-      U.uLabVReach.value = P['look.veins.reach']; U.uLabVTh.value = P['look.veins.thickness']; U.uLabVAct.value = (P['look.veins.sectors'] - 1) * .5; U.uLabVSp.value = P['look.veins.pulse']; U.uLabVGlow.value = P['look.veins.glow']; U.uLabVDepth.value = P['look.veins.depth'];
+      U.uLabVReach.value = P['look.veins.reach']; setVeinUniforms(U, P, 'look.veins.'); U.uLabVeinCol2.value.set(...lin3(P['look.veins.color2'])); U.uLabV2Mix.value = P['look.veins.color2mix'];
       U.uHorns.value = !P['fx.horns.on'] ? 0 : P['fx.horns.only'] ? 3 : baseHorns;
     }
     if (cap.eyes) { EU.uLabEyeSize.value = P['look.eyes.size']; EU.uLabEyeCol.value.set(...lin3(P['look.eyes.color'])); EU.uLabEyeMix.value = P['look.eyes.mix']; }
@@ -333,7 +355,7 @@ export function tuneHallCrowd(A) {
       for (const p of HALL_CROWD_SCHEMA) {
         if (p.support !== 'game') unsupported.push({ id: p.id, reason: 'non ancora supportato dal motore di gioco (solo laboratorio)' });
         else if (p.id.startsWith('look.eyes') && !cap.eyes) unsupported.push({ id: p.id, reason: 'shader degli occhi non patchabile in questa istanza' });
-        else if (/^look\.veins\.(thickness|sectors|pulse|glow|depth)$/.test(p.id) && A.ready && !cap.capillaries) unsupported.push({ id: p.id, reason: 'shader del fumo con i capillari non disponibile (texture non caricate)' });
+        else if (/^look\.veins\.(thickness|sectors|pulse|glow|depth|scale|taper|soft|cutLow|cutHigh|variety|pulseDepth|tail|wave|flicker)$/.test(p.id) && A.ready && !cap.capillaries) unsupported.push({ id: p.id, reason: 'shader del fumo con i capillari non disponibile (texture non caricate)' });
         else if (!p.id.startsWith('look.eyes') && !p.id.startsWith('fx.') && !cap.smoke) unsupported.push({ id: p.id, reason: 'shader del fumo non patchabile in questa istanza' });
         else applied.push(p.id);
       }
