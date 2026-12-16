@@ -7,7 +7,7 @@
 #sub{position:fixed;left:0;right:0;bottom:calc(86px + env(safe-area-inset-bottom));text-align:center;color:#d9d4cc;font:italic 19px/1.3 Georgia,serif;letter-spacing:.02em;text-shadow:0 0 6px #000,0 0 14px #000;pointer-events:none;opacity:0;padding:0 24px}
 #asc{position:fixed;left:50%;top:42%;transform:translateX(-50%);padding:14px 30px;border:1px solid #c9a46a88;border-radius:2px;background:#0008;color:#e8d3a4;font:600 15px Georgia,serif;letter-spacing:.32em;opacity:0;pointer-events:none;transition:opacity 1.6s}</style>
 <canvas id="c"></canvas><div id="st"></div><div id="sub"></div><div id="asc">ASCENDI</div>
-<div id="ui"><button id="re">Ricomincia</button><button id="nx">Fase successiva</button><button id="walk">Cammina al centro</button><button id="slow">Tempo ×1</button></div>
+<div id="ui"><button id="re">Ricomincia</button><button id="nx">Fase successiva</button><button id="walk">Cammina al centro</button><button id="slow">Tempo ×1</button><button id="upd">Aggiorna</button></div>
 <script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script>
 <script type="module">
 // Banco di prova: vortice di fumo con i mostri dentro, per la cappella (NON e' ancora nel gioco). Navata minimale con il sigillo al centro.
@@ -72,6 +72,11 @@ if (q.has('t')) { if (q.get('walk') !== '1' && +q.get('t') > 24) setWalk(false);
 btn('re').onclick = () => { camera.position.copy(cam0); A.reset(camera); sub.style.opacity = 0; asc.style.opacity = 0; };
 btn('nx').onclick = () => A.skip(camera);
 btn('walk').onclick = () => setWalk(!walking); setWalk(walking);
+btn('upd').onclick = async () => {   // ricarica la pagina saltando ogni cache (pagina, modulo del vortice, service worker)
+  try { for (const k of await caches.keys()) { const c = await caches.open(k); for (const r of await c.keys()) if (/smoke-vortex\.js|\/labs\/vortice\//.test(r.url)) await c.delete(r); } } catch (e) {}
+  try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.update(); } catch (e) {}
+  const u = new URL(location.href); u.searchParams.set('r', Date.now()); location.replace(u.href);
+};
 btn('slow').onclick = e => { speed = speed === 1 ? .35 : 1; e.target.textContent = 'Tempo ×' + speed; };
 let drag = false, lx = 0, ly = 0;
 canvas.addEventListener('pointerdown', e => { drag = true; lx = e.clientX; ly = e.clientY; }); addEventListener('pointerup', () => { drag = false; });
