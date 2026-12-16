@@ -13,7 +13,7 @@ import { CROWD_PALETTES } from './hall-portal.js';
 const TAU = Math.PI * 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t;
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
-export const BUILD = 'v10 scala';   // mostrata nel banco di prova: serve a capire se si sta vedendo la versione nuova
+export const BUILD = 'v11 velocita';   // mostrata nel banco di prova: serve a capire se si sta vedendo la versione nuova
 export const PHASES = { gather: 0, wander: 6, tell: 15, charge: 18.2, engulf: Infinity, release: Infinity, done: Infinity };
 // frasi delle anime (dall'inizio dell'abbraccio): nessuno dice mai al giocatore che al centro c'e' una via; sono loro a dirlo
 export const SOUL_LINES = [
@@ -27,7 +27,7 @@ export const SOUL_LINES = [
 ];
 
 const VORTEX_GLSL = `
-  uniform vec3 uC, uSig, uCam; uniform vec2 uLean; uniform float uR, uH, uSpin, uGrow, uEng, uFlow, uCol, uTime;
+  uniform vec3 uC, uSig, uCam; uniform vec2 uLean; uniform float uRotK, uTimeR, uR, uH, uSpin, uGrow, uEng, uFlow, uCol, uTime;
   vec3 vortexPos(float ang0, float rr, float h, float seed, float tq) {
     float prof = .16 + 1.45 * pow(h, 1.25);
     prof += 1.5 * uEng;                                  // abbracciato: il vortice e' largo anche all'altezza della camera
@@ -52,14 +52,14 @@ const SMOKE_VERT = `attribute vec4 aP, aQ; attribute vec3 aT;
     float kind = aQ.z; int mi = int(aQ.w + .5);
     vec3 p; float scale, alpha, erode = .12, core = 0.0, vein = 0.0, emb = 0.0, lit = .1, flowK = 0.0; vec3 vel = vec3(0.0); vec4 M = vec4(0.0), MB = vec4(1.0);
     if (kind < .5) {
-      float hh = fract(aP.z + uTime * (.03 + .035 * aP.w));   // ogni particella sale lungo la spirale e si rinnova: il fumo scorre, non resta a macchie
+      float hh = fract(aP.z + uTimeR * (.03 + .035 * aP.w));   // ogni particella sale lungo la spirale e si rinnova: il fumo scorre, non resta a macchie
       p = vortexPos(aP.x, aP.y, hh, aP.w, uTime);
       float isFlow = step(aP.w, .24) * uFlow;                // una parte del fumo scorre dal giocatore verso il sigillo: il fiume che indica la via
       float f = fract(aP.x * .159 + uTime * (.1 + .09 * aP.y));
       vec3 a0 = uCam + vec3(0.0, -.5, 0.0), a1 = uSig + vec3(0.0, .45, 0.0);
       vec3 fp = mix(a0, a1, f); float bell = sin(3.14159 * f);
       fp += turb(fp * .6 + vec3(aP.w * 9.0), uTime * .7) * .55 * bell + vec3(cos(aP.x * 7.0 + f * 9.0), .35 * sin(aP.y * 9.0), sin(aP.x * 7.0 + f * 9.0)) * .5 * bell;
-      vec3 pa = vortexPos(aP.x + .07, aP.y, hh, aP.w, uTime);      // un passo avanti lungo la spirale: il fumo si allunga nel verso della rotazione (nastri, non macchie)
+      vec3 pa = vortexPos(aP.x + .07 * uRotK, aP.y, hh, aP.w, uTime);      // un passo avanti lungo la spirale: il fumo si allunga nel verso della rotazione (nastri, non macchie)
       p = mix(p, fp, isFlow); vel = mix((pa - p) * 14.0, (fp - mix(a0, a1, fract(f - .02))) * 12.0, isFlow); flowK = mix(.95, isFlow, isFlow);
       scale = aQ.x * (.8 + 1.4 * hh) * (.7 + .6 * aP.y) * mix(1.0, .5, isFlow);
       alpha = aQ.y * uAlphaK * uGrow * smoothstep(0.0, .16, hh) * (1.0 - smoothstep(.62, 1.0, hh)) * (1.0 - .5 * uCol) * mix(1.0, 1.7, isFlow) * (1.0 - uCol * smoothstep(.55, .9, hh) * .4);
@@ -150,8 +150,8 @@ export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso
   const pal = CROWD_PALETTES.find((p) => p.name === palette) || CROWD_PALETTES[0];
   const SZ = size, NV = Math.round((low ? 700 : 1900) * (SZ > 1 ? 1.5 : 1)), NM = low ? 4 : 6, MP = low ? 34 : 56, NF = Math.round((low ? 16 : 32) * SZ), NS = 0;   // niente gonna alla base: il tornado parte stretto e si allarga
   const group = new THREE.Group(); group.name = 'vortice-di-fumo'; scene.add(group);
-  const A = { group, t: 0, phase: 'gather', ready: false, line: '', lineK: 0, sigGlow: 0, fogBoost: 0, eng: 0, tE: -1, tR: -1, done: false, C: new THREE.Vector3(), sigil: new THREE.Vector3(0, 0, -10), walkSpeedK: 1, stats: { particles: NV + NS + NM * MP, eyes: NM + NF } };
-  let seed = 4421; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const A = { group, t: 0, phase: 'gather', ready: false, line: '', lineK: 0, sigGlow: 0, fogBoost: 0, eng: 0, tE: -1, tR: -1, done: false, C: new THREE.Vector3(), sigil: new THREE.Vector3(0, 0, -10), walkSpeedK: 1, rotK: params.rotK ?? 1, stats: { particles: NV + NS + NM * MP, eyes: NM + NF } };
+  let timeR = 0; let seed = 4421; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
 
   // ---- particelle: vortice + mostri ----
   const aP = [], aQ = [], aT = [];
@@ -177,7 +177,7 @@ export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso
   const mist = getMistTexture(), noise = getNoiseTexture();
   const shared = {
     uC: { value: new THREE.Vector3() }, uSig: { value: A.sigil }, uCam: { value: new THREE.Vector3() }, uLean: { value: new THREE.Vector2() },
-    uR: { value: 2.1 * SZ }, uH: { value: 10.0 * SZ }, uSpin: { value: 0 }, uGrow: { value: 0 }, uEng: { value: 0 }, uFlow: { value: 0 }, uCol: { value: 0 }, uTime: { value: 0 },
+    uRotK: { value: 1 }, uTimeR: { value: 0 }, uR: { value: 2.1 * SZ }, uH: { value: 10.0 * SZ }, uSpin: { value: 0 }, uGrow: { value: 0 }, uEng: { value: 0 }, uFlow: { value: 0 }, uCol: { value: 0 }, uTime: { value: 0 },
     uMon: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uMonB: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 1, 0, 1)) },
     uEm0v: { value: new THREE.Vector3(...pal.em0) }, uEm1v: { value: new THREE.Vector3(...pal.em1) },
   };
@@ -237,7 +237,7 @@ export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso
   function begin(ph) { A.phase = ph; if (ph === 'engulf') A.tE = A.t; if (ph === 'release') { A.tR = A.t; colT = 0; } }
 
   function sync(camera, dt) {
-    shared.uTime.value = A.t; shared.uCam.value.copy(camera.position);
+    shared.uTime.value = A.t; shared.uRotK.value = A.rotK; timeR += dt * A.rotK; shared.uTimeR.value = timeR; shared.uCam.value.copy(camera.position);
     shared.uC.value.set(centre.x, 0, centre.y); A.C.set(centre.x, 0, centre.y);
     shared.uSpin.value = spin; shared.uGrow.value = grow; shared.uEng.value = eng; shared.uFlow.value = flow; shared.uCol.value = col; shared.uLean.value.set(clamp(-vel.x * .22, -2.2, 2.2), clamp(-vel.y * .22, -2.2, 2.2));
     eyeU.uHush.value = hush; eyeU.uAll.value = all; veinU.value = .5 * sstep(0, 1, grow);
@@ -284,7 +284,7 @@ export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso
     else if (A.phase === 'done') grow = Math.max(0, grow - dt * .3);
     else grow = 1;
     const rate = { gather: .9, wander: 1.15, tell: .3, charge: 2.6, engulf: 1.9, release: 3.2, done: .6 }[A.phase];
-    spinRate += (rate * (1 + .22 * Math.sin(t * .37) + .12 * Math.sin(t * .91 + 1)) - spinRate) * (1 - Math.exp(-dt * 1.4)); spin += spinRate * dt;
+    spinRate += (rate * A.rotK * (1 + .22 * Math.sin(t * .37) + .12 * Math.sin(t * .91 + 1)) - spinRate) * (1 - Math.exp(-dt * 1.4)); spin += spinRate * dt;
     shared.uR.value = 2.1 * SZ * (1 + .12 * Math.sin(t * .4) + .07 * Math.sin(t * 1.1 + 2)); shared.uH.value = 10 * SZ * (1 + .06 * Math.sin(t * .29 + 1));
     eng += ((A.phase === 'engulf' ? 1 : A.phase === 'release' ? 1 - sstep(0, 2.6, colT) : 0) - eng) * (1 - Math.exp(-dt * (A.phase === 'engulf' ? 1.1 : 1.6)));
     col = A.phase === 'release' ? sstep(0, 5, colT) : A.phase === 'done' ? 1 : 0;
