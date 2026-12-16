@@ -19,7 +19,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
   // Vortice di fumo con le anime (solo versione Alice): si forma nella navata, ti avvolge e ti dice di andare al centro, dove c'e' ASCENDI.
   let V=null,glow=null,vortexStarted=false;
   const vortexReady=vortex?import('./smoke-vortex.js').then(m=>{
-    V=m.createSmokeVortex({scene:C.group,lowQuality:!!globalThis.__lowQ,palette:'abisso'});V.setSigil(CHAPEL_FINAL_SIGIL[0],0,CHAPEL_FINAL_SIGIL[2]);
+    V=m.createSmokeVortex({scene:C.group,lowQuality:!!globalThis.__lowQ,palette:'abisso',size:2,params:{rotK:3}});V.setSigil(CHAPEL_FINAL_SIGIL[0],0,CHAPEL_FINAL_SIGIL[2]);
     const cv=document.createElement('canvas');cv.width=cv.height=128;const g=cv.getContext('2d'),gr=g.createRadialGradient(64,64,6,64,64,62);gr.addColorStop(0,'rgba(255,255,255,.55)');gr.addColorStop(.55,'rgba(255,255,255,.22)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,128,128);
     glow=new THREE.Mesh(new THREE.PlaneGeometry(4.2,4.2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),color:0xd89a52,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
     glow.rotation.x=-Math.PI/2;glow.position.set(CHAPEL_FINAL_SIGIL[0],.04,CHAPEL_FINAL_SIGIL[2]);glow.visible=false;glow.name='alone-sigillo';C.group.add(glow);return V;
