@@ -289,6 +289,14 @@ export function buildUI(app) {
     if (t === 'stats') { const s = d; $('#fps').replaceChildren(el('b', { text: s.fps.toFixed(0) + ' fps' }), el('small', { text: s.quality })); $('#fps').style.color = s.fps >= 50 ? 'var(--ok)' : s.fps >= 30 ? 'var(--warn)' : '#ff7a6a'; if (ui.tab === 'info') ui.updateStats(s); if (app.ab.on) drawLabels(); }
     if (t === 'dirty' || t === 'presets') if (app.ab.on) drawLabels();
   });
+  // barra di stato: nome della configurazione + «Azzera tutto» sempre a portata di mano
+  const stName = $('#stName'), stPaint = () => { stName.replaceChildren(el('b', { text: app.currentName() }), app.dirty ? el('span', { class: 'pill', text: 'modificato' }) : el('span', { class: 'pill ok', text: 'iniziale/salvato' })); };
+  app.on((t) => { if (['params', 'dirty', 'presets'].includes(t)) stPaint(); }); stPaint();
+  $('#resetAll').addEventListener('click', async () => {
+    if (!await confirmBox(`Azzerare tutto? Parametri, scena, luci e vista tornano ai valori iniziali di «${app.presetById('orig').name}». I preset che hai salvato restano.`)) return;
+    await app.resetAll(); toast('Tutto azzerato');
+  });
+  app.on((t) => { if (t === 'reset') $('#closeBtn').classList.remove('on'); });
   ui.toast = toast;
   return ui;
 }

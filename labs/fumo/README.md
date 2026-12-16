@@ -21,10 +21,14 @@ Parametri **solo lab** (non supportati nel gioco, dichiarati): `fx.embers.*` (mi
 
 ## Folla della sala (`?c=hall-crowd`)
 Secondo tipo del registro, scelto dal menu in alto (cambia pagina con `?c=` e ricorda l'ultima scelta). Usa `createHallPortal()` del gioco senza modifiche di comportamento (aggiunto solo `A.dispose()`, mai chiamato dal gioco) con un giocatore logico fermo in (0.1, 1.62, −51).
-- Schema `HALL_CROWD_SCHEMA` (29 parametri: fumo, movimento, aspetto, interruttori) in `creature-config.js`; stesso JSON, `creature: "hall-crowd"`.
+- Schema `HALL_CROWD_SCHEMA` (35 parametri: fumo, movimento, aspetto, capillari, interruttori) in `creature-config.js`; stesso JSON, `creature: "hall-crowd"`.
 - Adapter: `tuneHallCrowd(A)` (patch degli shader del fumo e degli occhi, riscrittura della texture `uLook` da una copia di base) e `hallCrowdCreateOptions(params)` (il seme `look.seed` si applica solo alla creazione: nel lab cambiarlo ricostruisce la folla). `applyCreatureConfig(A, json)` riconosce da solo il tipo.
 - Ambiente «Sala» (pareti, tre lampade calde, nebbia del gioco), vista predefinita dall'ingresso a ~21 m, «Invasione» salta a 12,3 s, «Ripeti» fa ricominciare la sequenza (23,8 s) senza ricostruire.
-- Nessun parametro solo-lab: tutti i 29 sono applicabili dal gioco, che però **non chiama ancora** l'adapter.
+- Nessun parametro solo-lab: tutti i 35 sono applicabili dal gioco, che però **non chiama ancora** l'adapter.
+
+## Capillari e azzeramento
+- Capillari (le venature sottili dentro il fumo): tunnel `fx.veins.*` (+ `glow` luminosità, `depth` profondità nella massa); folla `look.veins.*` (spessore, quanti se ne accendono, velocità impulsi, luminosità, profondità, distanza di visibilità). Nella sala il fragment shader lo assegna `A.prepare()` dopo l'adapter: `tuneHallCrowd` intercetta l'assegnazione di `fragmentShader` e lo patcha (`cap.capillaries`).
+- «↺ Azzera tutto» (barra sopra le schede, sempre visibile): parametri al preset iniziale, scena/luci/nebbia, vista camera; la creatura riparte. I preset salvati restano.
 
 ## Storage
 Solo `localStorage` (`ng_creature_lab_v1`): preset utente, ultima configurazione, scena, qualità.

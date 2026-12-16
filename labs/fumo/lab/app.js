@@ -20,7 +20,7 @@ export class LabApp {
     this.params = defaultsOf(this.schema); this.presetId = 'orig'; this.baseId = 'orig'; this.dirty = false;
     // ogni creatura ricorda la propria scena (ambiente, luci, nebbia); la prima volta parte dall'ambiente adatto
     const sv = saved.scenes?.[this.creatureId] || (this.creatureId === 'flow-smoke' ? saved.scene : null) || null;
-    const dflt = (env) => ({ env, ...clone(ENV_DEFAULTS[env]), customBg: false, grid: true, depthTint: false });
+    const dflt = (env) => this.freshScene(env);
     const base = dflt(sv && this.type.envs.includes(sv.env) ? sv.env : this.type.envs[0]);
     this.scene = { ...base, ...(sv && this.type.envs.includes(sv.env) ? sv : {}) };
     for (const k of ['fog', 'hemi', 'torch', 'side', 'back']) this.scene[k] = { ...base[k], ...((sv && this.type.envs.includes(sv.env) ? sv[k] : null) || {}) };
@@ -40,6 +40,7 @@ export class LabApp {
     this.stage.applySettings(this.scene);
     this.lightsTmp = []; this.lastT = performance.now(); this.statsT = 0; this.raf = 0; this._running = false;
   }
+  freshScene(env = this.type.envs[0]) { return { env, ...clone(ENV_DEFAULTS[env]), customBg: false, grid: true, depthTint: false }; }
   on(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   emit(type, data) { for (const fn of this.listeners) fn(type, data); }
 
@@ -78,6 +79,12 @@ export class LabApp {
   presetById(id) { return this.presets().find((p) => p.id === id); }
   loadPreset(id) { const p = this.presetById(id); if (!p) return false; this.setParams(p.params, { presetId: id, baseId: id, dirty: false }); return true; }
   resetToInitial() { return this.loadPreset('orig'); }
+  // azzera tutto: parametri (preset iniziale), scena (ambiente, luci, nebbia), vista della camera, e la creatura riparte. I preset salvati dall'utente non si toccano.
+  resetAll() {
+    this.loadPreset('orig');
+    this.scene = this.freshScene(); this.stage.applySettings(this.scene); this.stage.setViewDef(this.type.view || {});
+    this._persist(); this.emit('scene'); this.emit('reset'); return this.restart();
+  }
   resetToBase() { return this.loadPreset(this.baseId) || this.resetToInitial(); }
   currentName() { return this.presetId === 'imported' ? (this.importedName || 'Importato') : (this.presetById(this.presetId)?.name || 'Senza nome'); }
   saveCurrent() {   // sovrascrive il preset dell'utente attivo

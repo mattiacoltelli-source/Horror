@@ -26,7 +26,7 @@ function emberPair(hex, defHex) {   // [tono medio, tono caldo, base scura]
 const VERT_DECL = `uniform float uLabTS, uLabTV, uLabTA, uLabVort, uLabPuff, uLabQty, uLabDisp, uLabLayers, uLabFloat, uLabFloatR, uLabIrr, uLabVein, uLabStreak, uLabStreakLen, uLabTrail, uLabTrailLife, uLabDetA, uLabDetR, uLabPulseA, uLabPulseR, uLabBreathA, uLabBreathR, uLabTwistA, uLabTwistR, uLabPartR;
       uniform vec3 uLabMass, uLabFlow, uLabParts;
       vec3 turb0(vec3 p, float t);`;
-const FRAG_DECL = `uniform float uLabDens, uLabOp, uLabLight, uLabContrast, uLabCav, uLabSwirl, uLabSecMix, uLabVol, uLabDbg, uLabVTh, uLabVAct, uLabVSp;
+const FRAG_DECL = `uniform float uLabDens, uLabOp, uLabLight, uLabContrast, uLabCav, uLabSwirl, uLabSecMix, uLabVol, uLabDbg, uLabVTh, uLabVAct, uLabVSp, uLabVGlow, uLabVDepth;
   uniform vec3 uLabDense, uLabSecond, uLabV0, uLabV1, uLabVH; uniform vec3 uLabLD[3]; uniform vec3 uLabLC[3];`;
 const CRACK_DECL = `uniform vec3 uLabE0, uLabE1, uLabC0, uLabC1, uLabCH; uniform float uLabEyeSize, uLabEyeInt, uLabEyeRate, uLabCrk, uLabEyeOn;`;
 
@@ -83,6 +83,8 @@ function patchSmoke(material) {
   fs = swap(fs, 'max(.0055 * (1.0 - .45 * s)', 'max(.0055 * uLabVTh * (1.0 - .45 * s)');
   fs = swap(fs, 'smoothstep(.68, .92, .5 + .5 * cos(6.2832 * t / per + fk * .7854 + .6))', 'smoothstep(.68 - uLabVAct, .92 - uLabVAct * .6, .5 + .5 * cos(6.2832 * t / per + fk * .7854 + .6))');
   fs = swap(fs, 'float r = fract(t * (.1 + .012 * fk) - s * 1.7 + fk * .37);', 'float r = fract(t * uLabVSp * (.1 + .012 * fk) - s * 1.7 + fk * .37);');
+  fs = swap(fs, 'dz = (P.z - zv) / .55;', 'dz = (P.z - zv) / (.55 * uLabVDepth);');
+  fs = swap(fs, 'vcol = min(ember(ci * 1.4) * ci * 1.35, vec3(1.0));', 'vcol = min(ember(ci * 1.4) * ci * 1.35 * uLabVGlow, vec3(1.0));');
   fs = swap(fs, 'vec3 hot = mix(vec3(.8, .07, .03), vec3(1.0, .42, .1), smoothstep(.25, .8, ci * 1.4));', 'vec3 hot = mix(uLabVH, uLabV1, smoothstep(.25, .8, ci * 1.4));');
   return [vs, fs];
 }
@@ -112,7 +114,7 @@ export async function tuneFlowDrain(drain, { timeout = 8000 } = {}) {
     uLabTS: f1(), uLabTV: f1(), uLabTA: f1(), uLabVort: f1(), uLabPuff: f1(), uLabQty: f1(), uLabDisp: f1(), uLabLayers: f1(), uLabFloat: f1(0), uLabFloatR: f1(.5), uLabIrr: f1(0), uLabVein: f1(),
     uLabStreak: f1(), uLabStreakLen: f1(), uLabTrail: f1(), uLabTrailLife: f1(3.8), uLabDetA: f1(), uLabDetR: f1(), uLabPulseA: f1(0), uLabPulseR: f1(1.2), uLabBreathA: f1(0), uLabBreathR: f1(.25),
     uLabTwistA: f1(0), uLabTwistR: f1(.3), uLabPartR: f1(.6), uLabMass: v3(1, 1, 1), uLabFlow: v3(), uLabParts: v3(),
-    uLabDens: f1(), uLabOp: f1(), uLabLight: f1(), uLabContrast: f1(), uLabCav: f1(0), uLabSwirl: f1(), uLabSecMix: f1(0), uLabVol: f1(0), uLabDbg: f1(0), uLabVTh: f1(), uLabVAct: f1(0), uLabVSp: f1(),
+    uLabDens: f1(), uLabOp: f1(), uLabLight: f1(), uLabContrast: f1(), uLabCav: f1(0), uLabSwirl: f1(), uLabSecMix: f1(0), uLabVol: f1(0), uLabDbg: f1(0), uLabVTh: f1(), uLabVAct: f1(0), uLabVSp: f1(), uLabVGlow: f1(), uLabVDepth: f1(),
     uLabDense: col3(ORIG.dense), uLabSecond: col3(hex3(DEF['look.second'])), uLabV0: col3(ORIG.ember0), uLabV1: col3(ORIG.ember1), uLabVH: col3(ORIG.veinDark),
     uLabLD: { value: [new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 1, 0)] }, uLabLC: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
   };
@@ -155,7 +157,7 @@ export async function tuneFlowDrain(drain, { timeout = 8000 } = {}) {
       S.uLabTwistA.value = T('anim.twist.on') ? T('anim.twist.amp') : 0; S.uLabTwistR.value = T('anim.twist.rate');
       S.uLabDetA.value = T('anim.detach.on') ? T('anim.detach.amount') : 0; S.uLabDetR.value = T('anim.detach.rate');
       const pp = T('anim.parts.on'); S.uLabParts.value.set(pp ? T('anim.parts.head') : 0, pp ? T('anim.parts.torso') : 0, pp ? T('anim.parts.legs') : 0); S.uLabPartR.value = T('anim.parts.rate');
-      S.uLabVein.value = T('fx.veins.on') ? T('fx.veins.intensity') : 0; S.uLabVTh.value = T('fx.veins.thickness'); S.uLabVAct.value = (T('fx.veins.sectors') - 1) * .5; S.uLabVSp.value = T('fx.veins.pulse');
+      S.uLabVein.value = T('fx.veins.on') ? T('fx.veins.intensity') : 0; S.uLabVTh.value = T('fx.veins.thickness'); S.uLabVAct.value = (T('fx.veins.sectors') - 1) * .5; S.uLabVSp.value = T('fx.veins.pulse'); S.uLabVGlow.value = T('fx.veins.glow'); S.uLabVDepth.value = T('fx.veins.depth');
       S.uLabStreak.value = T('fx.streaks.on') ? T('fx.streaks.amount') : 0; S.uLabStreakLen.value = T('fx.streaks.length');
       S.uLabTrail.value = T('fx.trails.on') ? T('fx.trails.amount') : 0; S.uLabTrailLife.value = Math.min(3.8 * T('fx.trails.life'), ((cloud.geometry.instanceCount > 144 ? 32 : 16) / (6 * Math.max(.01, T('smoke.emission')))) * .95);   // le masse non devono essere riusate prima di finire
       S.uLabCav.value = T('fx.cavities.on') ? T('fx.cavities.amount') * .45 : 0;
@@ -216,7 +218,8 @@ export async function tuneFlowDrain(drain, { timeout = 8000 } = {}) {
 // ======================= folla della sala (createHallPortal) =======================
 // Stessa idea del mostro del tunnel: nessuna modifica al modulo del gioco. Le patch riguardano solo gli shader dell'istanza ricevuta e sono neutre ai valori di default;
 // gli aspetti individuali (una piccola DataTexture, 5 texel per figura) vengono riscalati a partire da una copia dei valori originali.
-const HALL_VERT_DECL = 'uniform float uLabTA, uLabTV, uLabInner, uLabPuff, uLabAlpha, uLabQty, uLabLight, uLabSmokeMix, uLabVeinMix; uniform vec3 uLabSmoke, uLabVeinCol;';
+const HALL_VERT_DECL = 'uniform float uLabTA, uLabTV, uLabInner, uLabPuff, uLabAlpha, uLabQty, uLabLight, uLabSmokeMix, uLabVeinMix, uLabVReach; uniform vec3 uLabSmoke, uLabVeinCol;';
+const HALL_FRAG_DECL = 'uniform float uLabVTh, uLabVAct, uLabVSp, uLabVGlow, uLabVDepth;';
 const HALL_EYE_DECL = 'uniform float uLabEyeSize, uLabEyeMix; uniform vec3 uLabEyeCol;';
 function patchHallSmoke(src) {
   let v = src;
@@ -227,8 +230,20 @@ function patchHallSmoke(src) {
   v = swap(v, 'alpha *= smoothstep(.5, 1.9, depth) * uDens *', 'alpha *= smoothstep(.5, 1.9, depth) * uLabAlpha * uDens *');
   v = swap(v, 'if (cull > .5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);', 'if (kind < .5 && fract(phase * 8.713 + aB.z * 5.31) > uLabQty) cull = 1.0;\n        if (cull > .5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);');
   v = swap(v, 'vec3 base = L0.rgb * (.5 + .8 * lit) * (.8 + .4 * fract(phase * 7.3));', 'vec3 base = mix(L0.rgb, uLabSmoke, uLabSmokeMix) * uLabLight * (.5 + .8 * lit) * (.8 + .4 * fract(phase * 7.3));');
+  v = swap(v, '(1.0 - smoothstep(14.0, 24.0, dc))', '(1.0 - smoothstep(14.0 * uLabVReach, 24.0 * uLabVReach, dc))');
   v = swap(v, 'vPal = vCol; vEm0 = L1.rgb; vEm1 = L2.rgb; vTm = L4.xy;', 'vPal = vCol; vEm0 = mix(L1.rgb, uLabVeinCol * .5, uLabVeinMix); vEm1 = mix(L2.rgb, uLabVeinCol, uLabVeinMix); vTm = L4.xy;');
   return v;
+}
+// fragment shader del fumo: nella sala lo assegna A.prepare() (hallLookFrag), dopo l'adapter, quindi la patch si applica a ogni assegnazione
+function patchHallFrag(src) {
+  let f = src;
+  f = swap(f, 'uniform float uTime; uniform vec4 uPortal; uniform vec2 uAx;', 'uniform float uTime; uniform vec4 uPortal; uniform vec2 uAx;\n  ' + HALL_FRAG_DECL);
+  f = swap(f, 'max(.0055 * (1.0 - .45 * s)', 'max(.0055 * uLabVTh * (1.0 - .45 * s)');
+  f = swap(f, 'smoothstep(.68, .92, .5 + .5 * cos(6.2832 * t / per + fk * .7854 + .6))', 'smoothstep(.68 - uLabVAct, .92 - uLabVAct * .6, .5 + .5 * cos(6.2832 * t / per + fk * .7854 + .6))');
+  f = swap(f, 'float r = fract(t * (.1 + .012 * fk) - s * 1.7 + fk * .37);', 'float r = fract(t * uLabVSp * (.1 + .012 * fk) - s * 1.7 + fk * .37);');
+  f = swap(f, 'dz = (P.z - zv) / .55;', 'dz = (P.z - zv) / (.55 * uLabVDepth);');
+  f = swap(f, 'vcol = min(ember(ci * 1.4) * ci * 1.35, vec3(1.0));', 'vcol = min(ember(ci * 1.4) * ci * 1.35 * uLabVGlow, vec3(1.0));');
+  return f;
 }
 function patchHallEyes(src) {
   let v = src;
@@ -247,13 +262,18 @@ export function hallCrowdCreateOptions(params = {}) { return { look: { seed: Mat
 export function tuneHallCrowd(A) {
   const D = A?.debug;
   if (!D?.uniforms || !D.look || !D.meshes?.smoke || !D.meshes?.eyes2) throw new Error('tuneHallCrowd: istanza di createHallPortal non valida');
-  const cap = { smoke: false, eyes: false, errors: [] };
+  const cap = { smoke: false, eyes: false, capillaries: false, errors: [] };
   const sm = D.meshes.smoke.material, ey = D.meshes.eyes2.material, U = sm.uniforms, EU = ey.uniforms, mesh = D.meshes;
   const f1 = (v = 1) => ({ value: v });
   try {
     const vs = patchHallSmoke(sm.vertexShader);
-    Object.assign(U, { uLabTA: f1(), uLabTV: f1(), uLabInner: f1(), uLabPuff: f1(), uLabAlpha: f1(), uLabQty: f1(), uLabLight: f1(), uLabSmokeMix: f1(0), uLabVeinMix: f1(0), uLabSmoke: { value: new THREE.Vector3() }, uLabVeinCol: { value: new THREE.Vector3() } });
+    Object.assign(U, { uLabTA: f1(), uLabTV: f1(), uLabInner: f1(), uLabPuff: f1(), uLabAlpha: f1(), uLabQty: f1(), uLabLight: f1(), uLabSmokeMix: f1(0), uLabVeinMix: f1(0), uLabVReach: f1(), uLabVTh: f1(), uLabVAct: f1(0), uLabVSp: f1(), uLabVGlow: f1(), uLabVDepth: f1(), uLabSmoke: { value: new THREE.Vector3() }, uLabVeinCol: { value: new THREE.Vector3() } });
     sm.vertexShader = vs; sm.needsUpdate = true; cap.smoke = true;
+    // il fragment shader con i capillari lo imposta A.prepare() dopo di noi: intercetto l'assegnazione (e, se e' gia' stato assegnato, lo patcho adesso)
+    let fsrc = sm.fragmentShader;
+    const fpatch = (src) => { if (src.includes('uLabVTh') || !src.includes('uVein')) return src; try { const o = patchHallFrag(src); cap.capillaries = true; return o; } catch (e) { cap.errors.push(e.message); return src; } };
+    fsrc = fpatch(fsrc);
+    Object.defineProperty(sm, 'fragmentShader', { configurable: true, enumerable: true, get: () => fsrc, set: (v) => { fsrc = fpatch(v); } });
   } catch (e) { cap.errors.push(e.message); }
   try {
     const vs = patchHallEyes(ey.vertexShader);
@@ -292,6 +312,7 @@ export function tuneHallCrowd(A) {
       U.uLabPuff.value = P['smoke.puffSize']; U.uLabAlpha.value = P['smoke.opacity']; U.uLabQty.value = P['smoke.count'] / 100; U.uLabLight.value = P['look.light'];
       const sc = lin3(P['look.smoke.color']); U.uLabSmoke.value.set(sc[0] * SMOKE_SCALE, sc[1] * SMOKE_SCALE, sc[2] * SMOKE_SCALE); U.uLabSmokeMix.value = P['look.smoke.mix'];
       U.uLabVeinCol.value.set(...lin3(P['look.veins.color'])); U.uLabVeinMix.value = P['look.veins.mix'];
+      U.uLabVReach.value = P['look.veins.reach']; U.uLabVTh.value = P['look.veins.thickness']; U.uLabVAct.value = (P['look.veins.sectors'] - 1) * .5; U.uLabVSp.value = P['look.veins.pulse']; U.uLabVGlow.value = P['look.veins.glow']; U.uLabVDepth.value = P['look.veins.depth'];
       U.uHorns.value = !P['fx.horns.on'] ? 0 : P['fx.horns.only'] ? 3 : baseHorns;
     }
     if (cap.eyes) { EU.uLabEyeSize.value = P['look.eyes.size']; EU.uLabEyeCol.value.set(...lin3(P['look.eyes.color'])); EU.uLabEyeMix.value = P['look.eyes.mix']; }
@@ -312,6 +333,7 @@ export function tuneHallCrowd(A) {
       for (const p of HALL_CROWD_SCHEMA) {
         if (p.support !== 'game') unsupported.push({ id: p.id, reason: 'non ancora supportato dal motore di gioco (solo laboratorio)' });
         else if (p.id.startsWith('look.eyes') && !cap.eyes) unsupported.push({ id: p.id, reason: 'shader degli occhi non patchabile in questa istanza' });
+        else if (/^look\.veins\.(thickness|sectors|pulse|glow|depth)$/.test(p.id) && A.ready && !cap.capillaries) unsupported.push({ id: p.id, reason: 'shader del fumo con i capillari non disponibile (texture non caricate)' });
         else if (!p.id.startsWith('look.eyes') && !p.id.startsWith('fx.') && !cap.smoke) unsupported.push({ id: p.id, reason: 'shader del fumo non patchabile in questa istanza' });
         else applied.push(p.id);
       }

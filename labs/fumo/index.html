@@ -48,6 +48,10 @@ button{cursor:pointer}
 #panel{display:flex;flex-direction:column;min-height:0;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 #grab{height:20px;flex:none;border:0;background:none;display:grid;place-items:center;padding:0}
 #grab::before{content:"";width:44px;height:4px;border-radius:2px;background:#3a414d}
+#statusbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;padding:0 10px 6px;min-height:40px}
+#stName{font-size:12px;color:var(--dim);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#stName b{color:var(--txt);font-weight:600}
+#resetAll{flex:none;min-height:36px;padding:0 12px;font-size:13px}
 #tabs{display:flex;gap:2px;overflow-x:auto;flex:none;padding:0 6px 6px;scrollbar-width:none;border-bottom:1px solid var(--line)}
 #tabs::-webkit-scrollbar{display:none}
 .tab{flex:none;height:38px;padding:0 13px;border-radius:8px;border:0;background:none;color:var(--dim);font-size:13px;white-space:nowrap}
@@ -171,6 +175,7 @@ ul.plain{margin:4px 0 0;padding-left:18px;font-size:12px;color:var(--dim)}
   </main>
   <section id="panel">
     <button id="grab" aria-label="Altezza del pannello"></button>
+    <div id="statusbar"><span id="stName"></span><button id="resetAll" class="btn" type="button">↺ Azzera tutto</button></div>
     <nav id="tabs" role="tablist"></nav>
     <div id="pages"></div>
   </section>
