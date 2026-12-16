@@ -15,7 +15,7 @@ const el = (tag, props = {}, ...kids) => {
 const fmt = (v, step, unit = '') => { const d = step >= 1 ? 0 : step >= .1 ? 1 : step >= .01 ? 2 : 3; return (+v).toFixed(d) + (unit && unit !== '%' ? ' ' + unit : unit === '%' ? '%' : ''); };
 
 const ENV_LABEL = { black: 'Nero', tunnel: 'Tunnel horror', neutral: 'Neutro', hall: 'Sala' };
-const TABS = [['smoke', 'Fumo'], ['anim', 'Movimento'], ['look', 'Aspetto'], ['fx', 'Effetti'], ['scene', 'Scena'], ['presets', 'Preset'], ['game', 'Gioco'], ['info', 'Info']];
+const TABS = [['smoke', 'Fumo'], ['anim', 'Movimento'], ['look', 'Aspetto'], ['veins', 'Capillari'], ['fx', 'Effetti'], ['scene', 'Scena'], ['presets', 'Preset'], ['game', 'Gioco'], ['info', 'Info']];
 
 export function buildUI(app) {
   const ui = { sync: [], toastT: 0 };
@@ -62,6 +62,8 @@ export function buildUI(app) {
 
   // ---------- pagine generate dallo schema ----------
   const P = () => app.params;
+  // tutte le venature/capillari (tunnel e folla) stanno in un'unica scheda
+  const tabOf = (p) => (/\.veins\./.test(p.id) ? 'veins' : p.tab);
   function schemaPage(tab) {
     const page = el('div', { class: 'page', id: 'page-' + tab, role: 'tabpanel', hidden: true }); pages.append(page);
     if (tab === 'anim') {
@@ -71,7 +73,7 @@ export function buildUI(app) {
       page.append(s.el);
     }
     const groups = new Map();
-    for (const p of app.schema.filter((x) => x.tab === tab)) { if (!groups.has(p.section)) groups.set(p.section, []); groups.get(p.section).push(p); }
+    for (const p of app.schema.filter((x) => tabOf(x) === tab)) { if (!groups.has(p.section)) groups.set(p.section, []); groups.get(p.section).push(p); }
     let first = tab !== 'fx' && tab !== 'anim';
     for (const [title, params] of groups) {
       const lead = params[0], hasHead = lead.type === 'toggle' && lead.label === title;
@@ -249,7 +251,7 @@ export function buildUI(app) {
   }
 
   // ---------- montaggio ----------
-  for (const t of ['smoke', 'anim', 'look', 'fx']) schemaPage(t);
+  for (const t of ['smoke', 'anim', 'look', 'veins', 'fx']) schemaPage(t);
   scenePage(); presetsPage(); gamePage(); infoPage();
   const tabEls = TABS.map(([id, label]) => el('button', { class: 'tab', role: 'tab', id: 'tab-' + id, 'aria-controls': 'page-' + id, 'aria-selected': 'false', text: label, onclick: () => select(id) }));
   tabs.append(...tabEls);
