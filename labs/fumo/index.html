@@ -9,10 +9,10 @@
 :root{--bg:#07080a;--panel:#0e1013;--panel2:#14171c;--panel3:#1a1e25;--line:#252a33;--txt:#d9dde4;--dim:#8b94a3;--faint:#5b6371;--acc:#e5532b;--acc2:#ff8a4d;--ok:#5fbf8a;--warn:#e0b44a;--r:10px;--sheet:46dvh;
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;overflow:clip;overscroll-behavior:none}
 button,select,input{font:inherit;color:inherit}
 button{cursor:pointer}
-#app{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) var(--sheet);height:100dvh;padding-top:env(safe-area-inset-top)}
+#app{overflow:hidden;overflow:clip;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) var(--sheet);height:100dvh;padding-top:env(safe-area-inset-top)}
 #app[data-sheet="peek"]{--sheet:54px}#app[data-sheet="half"]{--sheet:46dvh}#app[data-sheet="full"]{--sheet:82dvh}
 /* ---- barra ---- */
 #bar{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);min-height:48px}
@@ -84,7 +84,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
 input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#f1f3f6;border:3px solid var(--acc)}
 .sw{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
 .sw>span{flex:1;font-size:13px}
-.sw input{position:absolute;opacity:0;pointer-events:none}
+.sw{position:relative}
+.sw input{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none}   /* dentro il proprio interruttore: un input fuori posto fa scorrere l'intera pagina quando prende il focus */
 .sw i{width:44px;height:26px;border-radius:13px;background:#2c323c;position:relative;transition:.15s;flex:none}
 .sw i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#aab2bf;transition:.15s}
 .sw input:checked+i{background:var(--acc)}
