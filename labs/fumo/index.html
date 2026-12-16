@@ -18,13 +18,13 @@ button{cursor:pointer}
 #bar{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);min-height:48px}
 .brand{display:flex;flex-direction:column;line-height:1.05;margin-right:auto;white-space:nowrap}
 .brand b{font-size:12px;letter-spacing:.16em;font-weight:700}
-.brand span{font-size:10px;color:var(--acc);letter-spacing:.2em;text-transform:uppercase}
+.brand span{font-size:11px;color:var(--acc);letter-spacing:.2em;text-transform:uppercase}
 #creatureSel{background:var(--panel3);border:1px solid var(--line);border-radius:8px;height:36px;padding:0 6px;max-width:27vw;min-width:0;font-size:12px}
 .chip{height:36px;min-width:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel3);color:var(--txt);display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
 .chip.on{background:var(--acc);border-color:var(--acc);color:#120805;font-weight:700}
 .mono{font-family:var(--mono);font-size:11px}
 #fps{color:var(--ok);min-width:0;padding:0 8px;flex-direction:column;gap:0;line-height:1.1}
-#fps b{font-size:12px}#fps small{font-size:9px;letter-spacing:.1em;color:var(--dim)}
+#fps b{font-size:12px}#fps small{font-size:11px;letter-spacing:.1em;color:var(--dim)}
 /* ---- palco ---- */
 #stage{position:relative;min-height:0;overflow:hidden;background:#000}
 #c{position:absolute;inset:0;display:block;touch-action:none;outline:none}
@@ -104,8 +104,8 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .chips .btn{min-height:40px;font-weight:500}
 .plist{display:flex;flex-direction:column;gap:6px;margin:6px 0}
 .pitem{display:flex;align-items:center;gap:10px;min-height:46px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--panel3);text-align:left;width:100%}
-.pitem[aria-current=true]{border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}
-.pitem .tag{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin-left:auto}
+.pitem[aria-current=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.pitem .tag{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin-left:auto}
 .note{font-size:12px;color:var(--dim);margin:6px 2px}
 .note b{color:var(--txt)}
 .pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11px;background:#3a2a10;color:var(--warn);margin-left:6px}
