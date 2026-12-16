@@ -270,7 +270,9 @@ export function buildUI(app) {
   speed.addEventListener('click', () => { app.speed = SPEEDS[(SPEEDS.indexOf(app.speed) + 1) % SPEEDS.length]; speed.textContent = app.speed + '×'; });
   $('#restartBtn').addEventListener('click', () => app.restart());
   $('#dissolveBtn').addEventListener('click', () => app.dissolve());
-  const auto = $('#autoBtn'); auto.classList.toggle('on', app.auto); auto.addEventListener('click', () => { app.auto = !app.auto; auto.classList.toggle('on', app.auto); });
+  const auto = $('#autoBtn'); auto.classList.toggle('on', app.auto); auto.addEventListener('click', () => { app._setAuto(!app.auto); auto.classList.toggle('on', app.auto); });
+  app.on((t) => { if (t === 'auto') { auto.classList.toggle('on', app.auto); auto.setAttribute('aria-pressed', String(app.auto)); } });
+  if (app.type.ui.restart) $('#restartBtn').textContent = '↻ ' + app.type.ui.restart;
   for (const b of document.querySelectorAll('[data-view]')) b.addEventListener('click', () => { const v = b.dataset.view; v === 'reset' ? app.stage.resetView() : app.stage.setView(v); $('#closeBtn').classList.remove('on'); });
   $('#closeBtn').addEventListener('click', (e) => { e.currentTarget.classList.toggle('on', app.stage.toggleClose()); });
   $('#zoomIn').addEventListener('click', () => app.stage.zoom(.8)); $('#zoomOut').addEventListener('click', () => app.stage.zoom(1.25));

@@ -49,6 +49,7 @@ export class LabApp {
     this.loading = true; this.emit('loading', true);
     this.B?.dispose(); this.A?.dispose(); this.B = this.A = null;
     const lowQuality = QUALITY[this.quality].creature === 'low', ctx = { scene: this.stage.scene, renderer: this.stage.renderer, camera: this.stage.camera, lowQuality };
+    ctx.pose = this.auto;
     const B = this.type.create(ctx, this.params), A = this.ab.on ? this.type.create(ctx, this.paramsA()) : null;
     this._builtKey = this._rkey();
     await Promise.all([B.ready, A?.ready]);
@@ -56,7 +57,7 @@ export class LabApp {
     this.B = B; this.A = A; this.loading = false; this.hold = 0; this.goneT = 0; this.emit('loading', false); this.emit('creature');
   }
   restart() {   // le creature che sanno ricominciare da sole (la folla) non vengono ricostruite
-    if (!this.loading && this.B?.actions.restart && (!this.A || this.A.actions.restart)) { this.B.actions.restart(); this.A?.actions.restart(); this.hold = 0; return Promise.resolve(); }
+    if (!this.loading && this.B?.actions.restart && (!this.A || this.A.actions.restart)) { if (this.B.setPose) this._setAuto(false); this.B.actions.restart(); this.A?.actions.restart(); this.hold = 0; return Promise.resolve(); }
     return this.rebuild();
   }
   // i parametri con rebuild:true (es. il seme della folla) si applicano solo alla creazione: se cambiano, ricostruisco (con un attimo di pausa, cosi' uno slider non ricostruisce a ogni pixel)
@@ -65,7 +66,8 @@ export class LabApp {
     if (this._rkey() === this._builtKey) return;
     clearTimeout(this._rt); this._rt = setTimeout(() => { if (this._disposed) return; if (this.loading) return this._checkRebuild(); if (this._rkey() !== this._builtKey) this.rebuild(); }, 350);
   }
-  dissolve() { this.B?.actions.dissolve(); this.A?.actions.dissolve(); }
+  _setAuto(v) { if (this.auto !== v) { this.auto = v; this.emit('auto'); } }
+  dissolve() { if (this.B?.setPose) this._setAuto(false); this.B?.actions.dissolve(); this.A?.actions.dissolve(); }
 
   // ---------- parametri ----------
   setParam(id, v) { this.params[id] = v; this._touch(); this._checkRebuild(); }
@@ -193,7 +195,10 @@ export class LabApp {
     const env = { lights: st.smokeLights(center, this.lightsTmp), depthTint: this.scene.depthTint, pixelRatio: st.pixelRatio, time: this.clock };
     this.clock += sdt;
     B.update(sdt, this.params, env); if (A) A.update(sdt, this.paramsA(), env);
-    if (this.auto && this.play && B.autoStep) B.autoStep(sdt);   // la folla: a fine sequenza ricomincia da sola
+    if (B.setPose) {   // la folla: «auto» = posa fissa (tutte le figure fuori e ferme); spento = sequenza, a fine corsa si torna alla posa
+      B.setPose(this.auto); A?.setPose(this.auto);
+      if (!this.auto && this.play && B.autoStep(sdt)) this._setAuto(true);
+    }
     else if (this.auto && this.play) {   // ciclo automatico: forma -> tiene ~12 s -> dissolve -> riparte
       const s = B.drain?.state;
       if (s === 'formed') { this.hold += sdt; if (this.hold > 12) { this.dissolve(); this.hold = 0; } } else this.hold = 0;

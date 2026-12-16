@@ -72,17 +72,18 @@ function createFlowSmoke({ scene, renderer, camera, lowQuality }) {
 
 
 // Folla della sala: createHallPortal() del gioco cosi' com'e', con il giocatore logico fermo all'ingresso della sala (come nel gioco, dove la camera e' li').
-const HALL_PLAYER_Z = -51, HALL_SKIP_T = 12.3;
-function createHallCrowd({ scene, renderer, camera, lowQuality }, params = {}) {
+// Posa fissa: la sequenza resta ferma poco prima dell'invasione (t = 10,7 s: tutte le figure sono gia' fuori, con gli occhi accesi) e il tempo oscilla appena (±0,18 s) per tenere vivo il respiro senza ripetizioni
+const HALL_PLAYER_Z = -51, HALL_SKIP_T = 12.3, POSE_T = 10.7;
+function createHallCrowd({ scene, renderer, camera, lowQuality, pose: pose0 = true }, params = {}) {
   const group = new THREE.Group(); group.name = 'folla-sala-laboratorio'; scene.add(group);
   const player = { position: new THREE.Vector3(.1, 1.62, HALL_PLAYER_Z) };
   const A = createHallPortal({ scene, group, audio: null, lights: null, lowQuality, look: hallCrowdCreateOptions(params) });
-  let tuner = null, disposed = false, doneT = 0;
+  let tuner = null, disposed = false, doneT = 0, pose = !!pose0, clock = 0;
   const begin = () => { A.enable(); A.start(); doneT = 0; };
   const ready = (async () => {
     tuner = tuneHallCrowd(A);
     try { await A.prepare(renderer, camera); } catch (e) { console.warn('prepare', e); }
-    if (!disposed) begin();
+    if (!disposed) { begin(); if (pose) self.advance(POSE_T); }
     return true;
   })();
   const step = (dt) => { A.update(dt, player); };
@@ -93,13 +94,16 @@ function createHallCrowd({ scene, renderer, camera, lowQuality }, params = {}) {
     get gone() { return A.done; },
     update(dt, P) {
       if (disposed || !tuner) return;
+      if (pose && !A.done) { clock += dt; A.forceTime(POSE_T + .18 * Math.sin(clock * .48)); }
       step(dt); tuner.update(dt, P);
     },
+    get pose() { return pose; },
+    setPose(v) { v = !!v; if (v === pose) return; pose = v; if (v) { begin(); self.advance(POSE_T); } },
     // avanza la simulazione senza disegnare (serve a saltare alle fasi successive)
     advance(t, dt = .05) { if (!A.live || A.done) begin(); let n = 0; while (A.t < t && !A.done && n++ < 1200) step(dt); },
-    actions: { dissolve: () => self.advance(HALL_SKIP_T), restart: () => begin() },
-    autoStep(dt) { if (!A.done) { doneT = 0; return; } doneT += dt; if (doneT > 2) begin(); },
-    status() { return { phase: A.phase + ' · ' + A.t.toFixed(1) + ' s', formed: Math.min(1, A.open ?? 0), dissolved: A.invading ? 1 : 0, particles: A.metrics.instances, lowQuality }; },
+    actions: { dissolve: () => { pose = false; self.advance(HALL_SKIP_T); }, restart: () => { pose = false; begin(); } },
+    autoStep(dt) { if (!A.done) { doneT = 0; return false; } doneT += dt; return doneT > 1.5; },   // true = la sequenza e' finita: il laboratorio torna alla posa fissa
+    status() { return { phase: pose ? 'posa fissa' : A.phase + ' · ' + A.t.toFixed(1) + ' s', formed: Math.min(1, A.open ?? 0), dissolved: A.invading ? 1 : 0, particles: A.metrics.instances, lowQuality }; },
     report: (P) => tuner ? tuner.report(P) : { applied: [], unsupported: [], errors: ['non pronto'] },
     get capabilities() { return tuner?.capabilities; },
     dispose() {
@@ -122,5 +126,5 @@ export const CREATURE_TYPES = {
     ui: { dissolve: 'Dissolvi', auto: 'Ciclo auto', tabs: ['smoke', 'anim', 'look', 'fx'] } },
   'hall-crowd': { id: 'hall-crowd', label: 'Folla della sala', schema: HALL_CROWD_SCHEMA, create: createHallCrowd, envs: ['hall', 'black'], target: { x: 0, z: -72 },
     view: { dist: 21, pitch: -.018, ty: 2, panLimit: 4, maxDist: 60, close: { dist: 12, panY: -.2, panZ: -1, pitch: 0 } }, motion: MOTION_HALL,
-    ui: { dissolve: 'Invasione', auto: 'Ripeti', tabs: ['smoke', 'anim', 'look', 'fx'] } },
+    ui: { dissolve: 'Invasione', auto: 'Posa fissa', restart: 'Sequenza', tabs: ['smoke', 'anim', 'look', 'fx'] } },
 };
