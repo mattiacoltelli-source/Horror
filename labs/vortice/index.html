@@ -49,7 +49,7 @@ const sigMat = new THREE.MeshBasicMaterial({ map: sigTex, color: 0xd89a52, trans
 const sig = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4), sigMat); sig.rotation.x = -Math.PI / 2; sig.position.set(SIG.x, .02, SIG.z); scene.add(sig);
 const sigLight = new THREE.PointLight(0xffa64d, 0, 12, 2); sigLight.position.set(SIG.x, 1.2, SIG.z); scene.add(sigLight);
 
-const A = createSmokeVortex({ scene, lowQuality: q.get('q') === 'low', palette: q.get('pal') || 'abisso', gain: q.has('gain') ? +q.get('gain') : .24 });
+const A = createSmokeVortex({ scene, lowQuality: q.get('q') === 'low', palette: q.get('pal') || 'abisso', ...(q.has('gain') ? { gain: +q.get('gain') } : {}) });
 A.setSigil(SIG.x, SIG.y, SIG.z);
 const cam0 = new THREE.Vector3(.1, 1.62, 6); camera.position.copy(cam0);
 let yaw = +(q.get('yaw') || 0), pitch = +(q.get('pitch') || 0), speed = 1, walking = q.get('walk') === '1';
