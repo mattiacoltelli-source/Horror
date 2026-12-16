@@ -1,0 +1,161 @@
+// Configurazione delle creature: schema dei parametri + importazione/esportazione JSON versionata.
+// Solo dati serializzabili (numeri, booleani, stringhe colore): nessun oggetto Three.js, nessuna funzione, nessuna risorsa runtime.
+// Lo usano il laboratorio (labs/fumo) e l'adapter di gioco (creature-tuning.js). Ogni creatura ha un proprio schema.
+//
+// support: 'game' = lo applica anche il motore del gioco tramite l'adapter; 'lab' = esiste solo nel laboratorio (viene dichiarato come non supportato).
+export const CONFIG_FORMAT = 'horror-creature-config';
+export const CONFIG_VERSION = 1;
+
+const r = (id, tab, section, label, min, max, step, def, extra = {}) => ({ id, tab, section, label, type: 'range', min, max, step, def, support: 'game', ...extra });
+const t = (id, tab, section, label, def, extra = {}) => ({ id, tab, section, label, type: 'toggle', def, support: 'game', ...extra });
+const c = (id, tab, section, label, def, extra = {}) => ({ id, tab, section, label, type: 'color', def, support: 'game', ...extra });
+
+// Mostro di fumo del tunnel (createFlowDrain). I valori di default riproducono esattamente il mostro originale del gioco.
+export const FLOW_SMOKE_SCHEMA = [
+  // ---- FUMO ----
+  r('smoke.mass', 'smoke', 'Massa', 'Dimensione massa complessiva', .5, 1.8, .01, 1),
+  r('smoke.expansion', 'smoke', 'Massa', 'Larghezza (espansione)', .5, 1.8, .01, 1),
+  r('smoke.depth', 'smoke', 'Massa', 'Profondità', .3, 2.5, .01, 1),
+  r('smoke.layers', 'smoke', 'Massa', 'Stratificazione', 0, 1, .01, 0, { hint: 'Dispone le volute su piani a profondità diverse con densità diverse.' }),
+  r('smoke.puffSize', 'smoke', 'Massa', 'Dimensione delle volute', .4, 2.2, .01, 1),
+  r('smoke.count', 'smoke', 'Massa', 'Quantità di particelle', 10, 100, 1, 100, { unit: '%' }),
+  r('smoke.density', 'smoke', 'Densità', 'Densità', .2, 2.5, .01, 1),
+  r('smoke.opacity', 'smoke', 'Densità', 'Opacità', 0, 1.5, .01, 1, { hint: 'Sotto 1 il fumo diventa più trasparente.' }),
+  r('smoke.speed', 'smoke', 'Movimento', 'Velocità di movimento', 0, 3, .01, 1),
+  r('smoke.turbulence', 'smoke', 'Movimento', 'Turbolenza', 0, 3, .01, 1),
+  r('smoke.turbScale', 'smoke', 'Movimento', 'Scala della turbolenza', .4, 2.5, .01, 1),
+  r('smoke.vortex', 'smoke', 'Movimento', 'Intensità dei vortici', 0, 3, .01, 1),
+  r('smoke.emission', 'smoke', 'Movimento', 'Velocità di emissione', 0, 2, .01, 1, { hint: 'Frequenza con cui il corpo lascia masse di fumo dietro di sé.' }),
+  r('smoke.flowAngle', 'smoke', 'Flusso', 'Direzione del flusso', 0, 360, 1, 0, { unit: '°' }),
+  r('smoke.flowForce', 'smoke', 'Flusso', 'Forza del flusso', 0, 1.5, .01, 0),
+  r('smoke.dispersion', 'smoke', 'Flusso', 'Dispersione', 0, 1, .01, 0),
+  r('smoke.fade', 'smoke', 'Flusso', 'Dissolvenza', 0, 1, .01, 0, { hint: 'Dissolve il corpo come nel gioco (0 = integro, 1 = svanito).' }),
+  // ---- ANIMAZIONE ----
+  t('anim.float.on', 'anim', 'Fluttuazione lenta', 'Fluttuazione lenta', false),
+  r('anim.float.amp', 'anim', 'Fluttuazione lenta', 'Ampiezza', .02, .5, .01, .12, { dep: 'anim.float.on' }),
+  r('anim.float.rate', 'anim', 'Fluttuazione lenta', 'Ritmo', .1, 3, .01, .5, { dep: 'anim.float.on' }),
+  t('anim.irregular.on', 'anim', 'Movimento irregolare', 'Movimento irregolare', false),
+  r('anim.irregular.amp', 'anim', 'Movimento irregolare', 'Intensità', 0, 1.5, .01, .5, { dep: 'anim.irregular.on' }),
+  t('anim.pulse.on', 'anim', 'Pulsazione del corpo', 'Pulsazione del corpo', false),
+  r('anim.pulse.amp', 'anim', 'Pulsazione del corpo', 'Ampiezza', 0, .3, .005, .08, { dep: 'anim.pulse.on' }),
+  r('anim.pulse.rate', 'anim', 'Pulsazione del corpo', 'Frequenza', .2, 4, .01, 1.2, { dep: 'anim.pulse.on', unit: 'Hz' }),
+  t('anim.breath.on', 'anim', 'Espansione e contrazione', 'Espansione e contrazione', false),
+  r('anim.breath.amp', 'anim', 'Espansione e contrazione', 'Ampiezza', 0, .5, .01, .15, { dep: 'anim.breath.on' }),
+  r('anim.breath.rate', 'anim', 'Espansione e contrazione', 'Frequenza', .05, 1, .01, .25, { dep: 'anim.breath.on', unit: 'Hz' }),
+  t('anim.twist.on', 'anim', 'Vortici interni', 'Vortici interni', false, { hint: 'Il corpo si torce su se stesso in una spirale.' }),
+  r('anim.twist.amp', 'anim', 'Vortici interni', 'Torsione', 0, 1.5, .01, .5, { dep: 'anim.twist.on' }),
+  r('anim.twist.rate', 'anim', 'Vortici interni', 'Ritmo', .05, 2, .01, .3, { dep: 'anim.twist.on' }),
+  t('anim.aggr.on', 'anim', 'Movimento aggressivo', 'Movimento aggressivo', false),
+  r('anim.aggr.amp', 'anim', 'Movimento aggressivo', 'Aggressività', 0, 1, .01, .6, { dep: 'anim.aggr.on' }),
+  t('anim.disint.on', 'anim', 'Disgregazione', 'Disgregazione', false),
+  r('anim.disint.amount', 'anim', 'Disgregazione', 'Quantità', 0, 1, .01, .6, { dep: 'anim.disint.on' }),
+  t('anim.disint.cycle', 'anim', 'Disgregazione', 'Si ricompone da sola', true, { dep: 'anim.disint.on' }),
+  r('anim.disint.period', 'anim', 'Disgregazione', 'Durata del ciclo', 2, 30, .5, 10, { dep: 'anim.disint.on', unit: 's' }),
+  t('anim.dissolve.on', 'anim', 'Dissoluzione e ricomposizione', 'Dissoluzione e ricomposizione', false),
+  r('anim.dissolve.amount', 'anim', 'Dissoluzione e ricomposizione', 'Quanto svanisce', 0, 1, .01, .8, { dep: 'anim.dissolve.on' }),
+  r('anim.dissolve.period', 'anim', 'Dissoluzione e ricomposizione', 'Durata del ciclo', 4, 40, .5, 14, { dep: 'anim.dissolve.on', unit: 's' }),
+  t('anim.detach.on', 'anim', 'Filamenti che si staccano', 'Filamenti che si staccano e vengono riassorbiti', true),
+  r('anim.detach.amount', 'anim', 'Filamenti che si staccano', 'Quantità', 0, 3, .01, 1, { dep: 'anim.detach.on' }),
+  r('anim.detach.rate', 'anim', 'Filamenti che si staccano', 'Frequenza', .2, 4, .01, 1, { dep: 'anim.detach.on' }),
+  t('anim.parts.on', 'anim', 'Testa, busto, parti basse', 'Movimento indipendente di testa, busto e parti basse', false),
+  r('anim.parts.head', 'anim', 'Testa, busto, parti basse', 'Testa', 0, .5, .005, .1, { dep: 'anim.parts.on' }),
+  r('anim.parts.torso', 'anim', 'Testa, busto, parti basse', 'Busto', 0, .5, .005, .06, { dep: 'anim.parts.on' }),
+  r('anim.parts.legs', 'anim', 'Testa, busto, parti basse', 'Parti basse', 0, .5, .005, .08, { dep: 'anim.parts.on' }),
+  r('anim.parts.rate', 'anim', 'Testa, busto, parti basse', 'Ritmo', .1, 3, .01, .6, { dep: 'anim.parts.on' }),
+  // ---- ASPETTO ----
+  c('look.main', 'look', 'Fumo', 'Colore principale', '#7d8e96'),
+  c('look.second', 'look', 'Fumo', 'Colore secondario', '#6a7f9a'),
+  r('look.secondMix', 'look', 'Fumo', 'Quantità colore secondario', 0, 1, .01, 0),
+  c('look.dense', 'look', 'Fumo', 'Colore delle zone dense', '#404449'),
+  r('look.light', 'look', 'Fumo', 'Intensità luminosa', .3, 2.5, .01, 1),
+  r('look.contrast', 'look', 'Fumo', 'Contrasto', .5, 2, .01, 1),
+  t('look.eyes.on', 'look', 'Occhi', 'Occhi', true),
+  c('look.eyes.color', 'look', 'Occhi', 'Colore degli occhi', '#ed5614', { dep: 'look.eyes.on' }),
+  r('look.eyes.size', 'look', 'Occhi', 'Dimensione', .5, 1.8, .01, 1, { dep: 'look.eyes.on' }),
+  r('look.eyes.intensity', 'look', 'Occhi', 'Intensità luminosa', 0, 2.5, .01, 1, { dep: 'look.eyes.on' }),
+  r('look.eyes.rate', 'look', 'Occhi', 'Frequenza delle pulsazioni', 0, 4, .01, 1, { dep: 'look.eyes.on' }),
+  t('look.eyes.always', 'look', 'Occhi', 'Sempre aperti', false, { dep: 'look.eyes.on', hint: 'Disattiva le sparizioni casuali degli occhi.' }),
+  t('look.rage.manual', 'look', 'Occhi', 'Rabbia manuale', false, { dep: 'look.eyes.on', hint: 'Senza: le crepe crescono quando la camera si avvicina (regola del gioco).' }),
+  r('look.rage.value', 'look', 'Occhi', 'Rabbia', 0, 1, .01, .6, { dep: 'look.rage.manual' }),
+  // ---- EFFETTI ----
+  t('fx.veins.on', 'fx', 'Venature incandescenti', 'Venature incandescenti', true),
+  c('fx.veins.color', 'fx', 'Venature incandescenti', 'Colore', '#ed5614', { dep: 'fx.veins.on' }),
+  r('fx.veins.intensity', 'fx', 'Venature incandescenti', 'Intensità', 0, 2.5, .01, 1, { dep: 'fx.veins.on' }),
+  r('fx.veins.thickness', 'fx', 'Venature incandescenti', 'Spessore', .4, 2.5, .01, 1, { dep: 'fx.veins.on' }),
+  r('fx.veins.sectors', 'fx', 'Venature incandescenti', 'Settori accesi', 0, 2, .01, 1, { dep: 'fx.veins.on' }),
+  r('fx.veins.pulse', 'fx', 'Venature incandescenti', 'Velocità degli impulsi', 0, 3, .01, 1, { dep: 'fx.veins.on' }),
+  t('fx.cracks.on', 'fx', 'Fratture del volto', 'Fratture del volto', true),
+  r('fx.cracks.intensity', 'fx', 'Fratture del volto', 'Intensità', 0, 2, .01, 1, { dep: 'fx.cracks.on' }),
+  t('fx.embers.on', 'fx', 'Microbraci', 'Microbraci', false, { support: 'lab', hint: 'Scintille che salgono dal corpo. Solo laboratorio: il gioco non le ha ancora.' }),
+  c('fx.embers.color', 'fx', 'Microbraci', 'Colore', '#ff6a1a', { support: 'lab', dep: 'fx.embers.on' }),
+  r('fx.embers.count', 'fx', 'Microbraci', 'Quantità', 10, 400, 1, 120, { support: 'lab', dep: 'fx.embers.on' }),
+  r('fx.embers.size', 'fx', 'Microbraci', 'Dimensione', .3, 3, .01, 1, { support: 'lab', dep: 'fx.embers.on' }),
+  r('fx.embers.speed', 'fx', 'Microbraci', 'Velocità', .1, 3, .01, 1, { support: 'lab', dep: 'fx.embers.on' }),
+  r('fx.embers.spread', 'fx', 'Microbraci', 'Dispersione', .2, 2, .01, 1, { support: 'lab', dep: 'fx.embers.on' }),
+  t('fx.streaks.on', 'fx', 'Filamenti sul pavimento', 'Filamenti sul pavimento', true),
+  r('fx.streaks.amount', 'fx', 'Filamenti sul pavimento', 'Quantità', 0, 2, .01, 1, { dep: 'fx.streaks.on' }),
+  r('fx.streaks.length', 'fx', 'Filamenti sul pavimento', 'Lunghezza', .3, 2.5, .01, 1, { dep: 'fx.streaks.on' }),
+  t('fx.trails.on', 'fx', 'Scie di fumo', 'Scie di fumo', true, { hint: 'Masse di fumo che il corpo lascia dietro quando si sposta.' }),
+  r('fx.trails.amount', 'fx', 'Scie di fumo', 'Intensità', 0, 2, .01, 1, { dep: 'fx.trails.on' }),
+  r('fx.trails.life', 'fx', 'Scie di fumo', 'Durata', .2, 1, .01, 1, { dep: 'fx.trails.on' }),
+  t('fx.cavities.on', 'fx', 'Cavità e zone semitrasparenti', 'Cavità e zone semitrasparenti', false),
+  r('fx.cavities.amount', 'fx', 'Cavità e zone semitrasparenti', 'Quantità', 0, 1, .01, .5, { dep: 'fx.cavities.on' }),
+  t('fx.haze.on', 'fx', 'Distorsione dell’aria', 'Distorsione dell’aria', false, { support: 'lab', hint: 'Calore che deforma lo sfondo attorno al corpo. Solo laboratorio, costa FPS.' }),
+  r('fx.haze.strength', 'fx', 'Distorsione dell’aria', 'Forza', 0, 1, .01, .5, { support: 'lab', dep: 'fx.haze.on' }),
+  r('fx.haze.radius', 'fx', 'Distorsione dell’aria', 'Raggio', .3, 2, .01, 1, { support: 'lab', dep: 'fx.haze.on' }),
+  t('fx.volumetric.on', 'fx', 'Luce volumetrica finta', 'Luce volumetrica finta', false, { hint: 'Il fumo prende luce dalle luci dell’ambiente (senza, il fumo ignora le luci).' }),
+  r('fx.volumetric.intensity', 'fx', 'Luce volumetrica finta', 'Intensità', 0, 2, .01, .8, { dep: 'fx.volumetric.on' }),
+];
+
+export const CREATURE_SCHEMAS = { 'flow-smoke': FLOW_SMOKE_SCHEMA };
+
+export const defaultsOf = (schema) => Object.fromEntries(schema.map((p) => [p.id, p.def]));
+export const paramById = (schema) => new Map(schema.map((p) => [p.id, p]));
+
+// Ripulisce una configurazione qualsiasi: valori fuori scala riportati nei limiti, tipi sbagliati ignorati, parametri sconosciuti elencati.
+export function normalizeParams(schema, raw) {
+  const out = defaultsOf(schema), by = paramById(schema), warnings = [], unknown = [];
+  for (const [id, v] of Object.entries(raw && typeof raw === 'object' ? raw : {})) {
+    const p = by.get(id);
+    if (!p) { unknown.push(id); continue; }
+    if (p.type === 'range') {
+      const n = typeof v === 'number' ? v : Number.NaN;
+      if (!Number.isFinite(n)) { warnings.push(`${id}: valore non numerico, uso il predefinito`); continue; }
+      const q = Math.min(p.max, Math.max(p.min, n));
+      if (q !== n) warnings.push(`${id}: ${n} fuori scala, portato a ${q}`);
+      out[id] = Math.round(q * 1e4) / 1e4;
+    } else if (p.type === 'toggle') {
+      if (typeof v !== 'boolean') { warnings.push(`${id}: atteso true/false`); continue; }
+      out[id] = v;
+    } else if (p.type === 'color') {
+      if (typeof v !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(v)) { warnings.push(`${id}: colore non valido`); continue; }
+      out[id] = v.toLowerCase();
+    }
+  }
+  return { params: out, warnings, unknown };
+}
+
+export function supportSummary(schema) {
+  const game = schema.filter((p) => p.support === 'game').map((p) => p.id), lab = schema.filter((p) => p.support !== 'game').map((p) => p.id);
+  return { game, lab };
+}
+
+// Documento esportabile: JSON puro, versionato. 'support' dichiara quali parametri il motore di gioco non applica ancora.
+export function serializeConfig(creature, schema, params, name = '') {
+  const clean = normalizeParams(schema, params).params;
+  return { format: CONFIG_FORMAT, version: CONFIG_VERSION, creature, name: String(name || ''), params: clean, support: { labOnly: supportSummary(schema).lab } };
+}
+
+// Legge un documento (stringa o oggetto). Restituisce { ok, creature, name, params, warnings, unknown } oppure { ok:false, error }.
+export function parseConfig(input, schemas = CREATURE_SCHEMAS) {
+  let doc = input;
+  if (typeof input === 'string') { try { doc = JSON.parse(input); } catch (e) { return { ok: false, error: 'JSON non valido: ' + e.message }; } }
+  if (!doc || typeof doc !== 'object') return { ok: false, error: 'Il documento non è un oggetto.' };
+  if (doc.format !== CONFIG_FORMAT) return { ok: false, error: 'Non è una configurazione di creatura (format mancante o diverso).' };
+  if (!Number.isInteger(doc.version) || doc.version < 1) return { ok: false, error: 'Versione mancante.' };
+  if (doc.version > CONFIG_VERSION) return { ok: false, error: `Versione ${doc.version} più recente di quella supportata (${CONFIG_VERSION}).` };
+  const schema = schemas[doc.creature];
+  if (!schema) return { ok: false, error: `Creatura sconosciuta: ${doc.creature}` };
+  const n = normalizeParams(schema, doc.params);
+  return { ok: true, creature: doc.creature, name: typeof doc.name === 'string' ? doc.name : '', params: n.params, warnings: n.warnings, unknown: n.unknown };
+}

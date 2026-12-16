@@ -315,7 +315,7 @@ export function createFlowDrain({ scene, tunnel = null, player, lights, audio, g
   };
   const emit = (dt) => {   // masse lasciate indietro: nascono dove il corpo e' adesso
     // pochi residui, che durano: l'anello di slot si riusa solo dopo la loro vita (RESIDUE_LIFE)
-    const rate = (act.kind === 'surge' ? (act.t < act.wait ? 2.2 : 6) : act.kind === 'creep' ? 1.6 : (loose > .25 ? 1 : .55)) * (slots / RESIDUES);
+    const rate = (act.kind === 'surge' ? (act.t < act.wait ? 2.2 : 6) : act.kind === 'creep' ? 1.6 : (loose > .25 ? 1 : .55)) * (slots / RESIDUES) * (D.tune?.emit ?? 1);   // D.tune: ritocchi opzionali del laboratorio (creature-tuning.js); senza, vale 1 e nulla cambia
     emit.acc += rate * dt;
     while (emit.acc >= 1) {
       emit.acc -= 1; const slot = emit.slot = (emit.slot + 1) % slots, i = Math.floor(rnd() * BODY) * 3, j = i / 3;
