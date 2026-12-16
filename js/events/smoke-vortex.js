@@ -36,6 +36,7 @@ const VORTEX_GLSL = `
     vec3 p = vec3(cos(a) * r, h * uH * (1.0 + .5 * uCol), sin(a) * r);
     p.xz += uLean * (h * h) * uH * .3;
     p += turb(vec3(p.x * .5, p.y * .4, p.z * .5) + vec3(seed * 3.0), tq * .6) * (.25 + .5 * h);
+    p += turb(p * 1.5 + vec3(seed * 7.0), tq * 1.3) * (.1 + .22 * h);   // secondo livello, piu' fine: i bordi si arricciano
     return uC + p;
   }`;
 
@@ -50,17 +51,18 @@ const SMOKE_VERT = `attribute vec4 aP, aQ; attribute vec3 aT;
     float kind = aQ.z; int mi = int(aQ.w + .5);
     vec3 p; float scale, alpha, erode = .12, core = 0.0, vein = 0.0, emb = 0.0, lit = .1, flowK = 0.0; vec3 vel = vec3(0.0); vec4 M = vec4(0.0), MB = vec4(1.0);
     if (kind < .5) {
-      p = vortexPos(aP.x, aP.y, aP.z, aP.w, uTime);
+      float hh = fract(aP.z + uTime * (.03 + .035 * aP.w));   // ogni particella sale lungo la spirale e si rinnova: il fumo scorre, non resta a macchie
+      p = vortexPos(aP.x, aP.y, hh, aP.w, uTime);
       float isFlow = step(aP.w, .24) * uFlow;                // una parte del fumo scorre dal giocatore verso il sigillo: il fiume che indica la via
       float f = fract(aP.x * .159 + uTime * (.1 + .09 * aP.y));
       vec3 a0 = uCam + vec3(0.0, -.5, 0.0), a1 = uSig + vec3(0.0, .45, 0.0);
       vec3 fp = mix(a0, a1, f); float bell = sin(3.14159 * f);
       fp += turb(fp * .6 + vec3(aP.w * 9.0), uTime * .7) * .55 * bell + vec3(cos(aP.x * 7.0 + f * 9.0), .35 * sin(aP.y * 9.0), sin(aP.x * 7.0 + f * 9.0)) * .5 * bell;
-      vec3 pa = vortexPos(aP.x + .07, aP.y, aP.z, aP.w, uTime);      // un passo avanti lungo la spirale: il fumo si allunga nel verso della rotazione (nastri, non macchie)
+      vec3 pa = vortexPos(aP.x + .07, aP.y, hh, aP.w, uTime);      // un passo avanti lungo la spirale: il fumo si allunga nel verso della rotazione (nastri, non macchie)
       p = mix(p, fp, isFlow); vel = mix((pa - p) * 14.0, (fp - mix(a0, a1, fract(f - .02))) * 12.0, isFlow); flowK = mix(.95, isFlow, isFlow);
-      scale = aQ.x * (.9 + 1.5 * aP.z) * (.7 + .6 * aP.y) * mix(1.0, .5, isFlow);
-      alpha = aQ.y * uGrow * smoothstep(0.0, .1, aP.z) * (1.0 - smoothstep(.8, 1.0, aP.z)) * (1.0 - .5 * uCol) * mix(1.0, 1.7, isFlow) * (1.0 - uCol * smoothstep(.55, .9, aP.z) * .4);
-      core = (1.0 - aP.y) * (1.0 - aP.z) * .22; erode = .3 + .3 * aP.z + .4 * uCol; lit = .05 + .22 * isFlow;
+      scale = aQ.x * (.8 + 1.4 * hh) * (.7 + .6 * aP.y) * mix(1.0, .5, isFlow);
+      alpha = aQ.y * uGrow * smoothstep(0.0, .16, hh) * (1.0 - smoothstep(.62, 1.0, hh)) * (1.0 - .5 * uCol) * mix(1.0, 1.7, isFlow) * (1.0 - uCol * smoothstep(.55, .9, hh) * .4);
+      core = (1.0 - aP.y) * (1.0 - hh) * .15; erode = .36 + .3 * hh + .4 * uCol; lit = .05 + .22 * isFlow;
     } else {
       M = uMon[mi]; MB = uMonB[mi];
       float h = clamp(aT.y / 2.1, 0.0, 1.0), lowB = 1.0 - smoothstep(.1, .62, h);
@@ -86,7 +88,7 @@ const SMOKE_VERT = `attribute vec4 aP, aQ; attribute vec3 aT;
     gl_Position = projectionMatrix * mvPosition;
     vWorld = p + vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]) * off.x + vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]) * off.y;
     float rt = fract(aP.w * .159 + aQ.x * 3.7 + .37);
-    vTile = kind < .5 ? (core > .35 ? (rt < .4 ? 0.0 : (rt < .75 ? 3.0 : 1.0)) : (rt < .3 ? 2.0 : (rt < .55 ? 4.0 : (rt < .85 ? 5.0 : 1.0))))
+    vTile = kind < .5 ? (rt < .34 ? 4.0 : (rt < .68 ? 5.0 : (rt < .86 ? 1.0 : 2.0)))
                       : (core > .35 ? (rt < .4 ? 0.0 : (rt < .75 ? 3.0 : 1.0)) : (rt < .3 ? 2.0 : (rt < .55 ? 4.0 : (rt < .85 ? 5.0 : 1.0))));
     vUv = uv; vAlpha = alpha; vErode = clamp(erode, 0.0, 1.0); vSeed = fract(aP.w * 7.13 + aP.x * .159); vBehind = 0.0;
     vPal = uSmoke * (.5 + .8 * lit) * (.8 + .4 * fract(aP.w * 7.3));
@@ -95,7 +97,7 @@ const SMOKE_VERT = `attribute vec4 aP, aQ; attribute vec3 aT;
     #include <fog_vertex>
   }`;
 
-const EYE_VERT = `attribute vec4 aE; uniform vec4 uMon[8], uMonB[8]; uniform float uFog, uHush, uAll, uEyes; uniform vec3 uEm0v, uEm1v;
+const EYE_VERT = `attribute vec4 aE; uniform vec4 uMon[8], uMonB[8]; uniform float uFog, uHush, uAll, uEyes, uMonEyes; uniform vec3 uEm0v, uEm1v;
   varying vec2 vUv, vTm; varying float vAlpha, vTw, vRage, vDis, vMid, vBehind; varying vec3 vWorld, vEm0, vEm1;
   ${TURB_GLSL}
   ${VORTEX_GLSL}
@@ -104,9 +106,9 @@ const EYE_VERT = `attribute vec4 aE; uniform vec4 uMon[8], uMonB[8]; uniform flo
     vec3 head; float vis;
     if (aE.x < .5) {                                       // occhi dei mostri: sulla testa della figura
       int mi = int(aE.y + .5); vec4 M = uMon[mi], MB = uMonB[mi];
-      head = M.xyz + vec3(sin(uTime * .8 + MB.x) * .1, 1.78 * MB.y, MB.z * .6 * .5); vis = M.w * MB.w;
+      head = M.xyz + vec3(sin(uTime * .8 + MB.x) * .1, 1.78 * MB.y, MB.z * .6 * .5); vis = M.w * MB.w * uMonEyes;
     } else {                                               // occhi liberi: compaiono in un punto del vortice, si spostano con lui, svaniscono; al ciclo dopo sono altrove
-      float cyc0 = uTime * aE.z + aE.y * 13.7, cyc = floor(cyc0), life = cyc0 - cyc;
+      float cyc0 = uTime * aE.z + (aE.x - 1.0), cyc = floor(cyc0), life = cyc0 - cyc;
       float s1 = hs(cyc * 7.31 + aE.y * 91.7), s2 = hs(cyc * 3.17 + aE.y * 17.3), s3 = hs(cyc * 5.51 + aE.y * 41.9);
       head = vortexPos(s1 * 6.2832, .3 + .7 * s2, .07 + .86 * clamp(aE.y + (s3 - .5) * 1.3 / 32.0, 0.0, 1.0), aE.y, uTime);   // ogni occhio ha la sua fascia d'altezza: sempre distribuiti lungo tutto il vortice
       float bl = 1.0 - (1.0 - smoothstep(.0, .035, abs(life - .62))) * .0;
@@ -127,7 +129,7 @@ const EYE_VERT = `attribute vec4 aE; uniform vec4 uMon[8], uMonB[8]; uniform flo
 export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso', gain = .24, params = {} } = {}) {
   const low = lowQuality || !!globalThis.__lowQ;
   const pal = CROWD_PALETTES.find((p) => p.name === palette) || CROWD_PALETTES[0];
-  const NV = low ? 520 : 1250, NM = low ? 4 : 6, MP = low ? 34 : 56, NF = low ? 16 : 32;
+  const NV = low ? 700 : 1900, NM = low ? 4 : 6, MP = low ? 34 : 56, NF = low ? 16 : 32;
   const group = new THREE.Group(); group.name = 'vortice-di-fumo'; scene.add(group);
   const A = { group, t: 0, phase: 'gather', ready: false, line: '', lineK: 0, sigGlow: 0, fogBoost: 0, eng: 0, tE: -1, tR: -1, done: false, C: new THREE.Vector3(), sigil: new THREE.Vector3(0, 0, -10), walkSpeedK: 1, stats: { particles: NV + NM * MP, eyes: NM + NF } };
   let seed = 4421; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
@@ -137,7 +139,7 @@ export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso
   for (let i = 0; i < NV; i++) {
     const rr = Math.sqrt(rnd()), h = Math.pow(rnd(), .85);
     aP.push(rnd() * TAU, rr, h, rnd());
-    aQ.push((.75 + .6 * rnd()) * (low ? 1.5 : 1), (.2 + .11 * rnd()) * (low ? 1.7 : 1), 0, 0); aT.push(0, 0, 0);
+    aQ.push((.6 + .5 * rnd()) * (low ? 1.5 : 1), (.17 + .09 * rnd()) * (low ? 1.7 : 1), 0, 0); aT.push(0, 0, 0);
   }
   // sagoma del mostro (come nella sala: testa piccola, spalle, busto, braccia lungo i fianchi, e in basso fumo che si sfilaccia); y 0..2.1
   const body = [];
@@ -155,7 +157,7 @@ export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso
   const mist = getMistTexture(), noise = getNoiseTexture();
   const shared = {
     uC: { value: new THREE.Vector3() }, uSig: { value: A.sigil }, uCam: { value: new THREE.Vector3() }, uLean: { value: new THREE.Vector2() },
-    uR: { value: 2.1 }, uH: { value: 8.0 }, uSpin: { value: 0 }, uGrow: { value: 0 }, uEng: { value: 0 }, uFlow: { value: 0 }, uCol: { value: 0 }, uTime: { value: 0 },
+    uR: { value: 2.1 }, uH: { value: 10.0 }, uSpin: { value: 0 }, uGrow: { value: 0 }, uEng: { value: 0 }, uFlow: { value: 0 }, uCol: { value: 0 }, uTime: { value: 0 },
     uMon: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uMonB: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 1, 0, 1)) },
     uEm0v: { value: new THREE.Vector3(...pal.em0) }, uEm1v: { value: new THREE.Vector3(...pal.em1) },
   };
@@ -178,10 +180,10 @@ export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso
   // ---- occhi: monsters + liberi ----
   const eE = [];
   for (let m = 0; m < NM; m++) eE.push(0, m, 0, 1.0);
-  for (let i = 0; i < NF; i++) eE.push(1, (i * 7 % NF + .5) / NF, .06 + .05 * rnd(), .62 + .5 * rnd());
+  for (let i = 0; i < NF; i++) eE.push(1 + ((i * .618034) % 1), (i * 7 % NF + .5) / NF, .072 + .012 * rnd(), .62 + .5 * rnd());   // x = 1 + fase: gli occhi accesi in ogni momento sono distribuiti in tutte le fasce d'altezza
   const eg = new THREE.InstancedBufferGeometry(); eg.index = plane.index; eg.setAttribute('position', plane.attributes.position); eg.setAttribute('uv', plane.attributes.uv);
   eg.setAttribute('aE', new THREE.InstancedBufferAttribute(new Float32Array(eE), 4)); eg.instanceCount = eE.length / 4;
-  const eyeU = { uEye: { value: null }, uCrk: { value: null }, uNoise: { value: noise }, uPortal: { value: new THREE.Vector4(0, 0, 1e4, 1) }, uAx: { value: new THREE.Vector2(1, 1) }, uFog: { value: .04 }, uHush: { value: 0 }, uAll: { value: 0 }, uEyes: { value: 1 } };
+  const eyeU = { uEye: { value: null }, uCrk: { value: null }, uNoise: { value: noise }, uPortal: { value: new THREE.Vector4(0, 0, 1e4, 1) }, uAx: { value: new THREE.Vector2(1, 1) }, uFog: { value: .04 }, uHush: { value: 0 }, uMonEyes: { value: .3 }, uAll: { value: 0 }, uEyes: { value: 1 } };
   for (const k of Object.keys(shared)) eyeU[k] = shared[k];
   const eyeMat = new THREE.ShaderMaterial({ uniforms: eyeU, transparent: true, depthWrite: false, depthTest: true, fog: false,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: EYE_VERT, fragmentShader: hallCrackFrag() });
@@ -265,6 +267,7 @@ export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso
     col = A.phase === 'release' ? sstep(0, 5, colT) : A.phase === 'done' ? 1 : 0;
     // occhi: nel 'tell' si spengono tutti, poi si aprono insieme e restano fissi su di te
     const tt = t - PHASES.tell; hush = A.phase === 'tell' ? sstep(0, .5, tt) * (1 - sstep(1.7, 1.75, tt)) : 0; all = A.phase === 'tell' ? sstep(1.75, 1.95, tt) : A.phase === 'charge' ? 1 : A.phase === 'engulf' ? 1 - sstep(.5, 3.5, t - A.tE) * .55 : 0;
+    eyeU.uMonEyes.value = A.phase === 'charge' || A.phase === 'engulf' ? .75 : .3;
     eyeU.uEyes.value = A.phase === 'release' || A.phase === 'done' ? 1 - sstep(0, 3.5, colT) : 1;
     // ---- le anime ----
     let text = '', k = 0;
