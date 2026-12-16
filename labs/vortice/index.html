@@ -1,0 +1,88 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Vortice di fumo</title>
+<style>html,body{margin:0;background:#000;height:100%;overflow:hidden;touch-action:none;font:13px system-ui,sans-serif}canvas{display:block;width:100vw;height:100vh}
+#ui{position:fixed;left:0;right:0;bottom:0;padding:8px 8px calc(8px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:6px;justify-content:center;background:linear-gradient(transparent,#000a)}
+#ui button{min-height:44px;min-width:44px;padding:0 14px;border:1px solid #fff3;border-radius:10px;background:#111c;color:#ddd;font:inherit}
+#ui button.on{background:#5a1a1acc}
+#st{position:fixed;top:6px;left:8px;color:#8a8;font:11px ui-monospace,monospace;pointer-events:none;text-shadow:0 0 3px #000}
+#sub{position:fixed;left:0;right:0;bottom:calc(86px + env(safe-area-inset-bottom));text-align:center;color:#d9d4cc;font:italic 19px/1.3 Georgia,serif;letter-spacing:.02em;text-shadow:0 0 6px #000,0 0 14px #000;pointer-events:none;opacity:0;padding:0 24px}
+#asc{position:fixed;left:50%;top:42%;transform:translateX(-50%);padding:14px 30px;border:1px solid #c9a46a88;border-radius:2px;background:#0008;color:#e8d3a4;font:600 15px Georgia,serif;letter-spacing:.32em;opacity:0;pointer-events:none;transition:opacity 1.6s}</style>
+<canvas id="c"></canvas><div id="st"></div><div id="sub"></div><div id="asc">ASCENDI</div>
+<div id="ui"><button id="re">Ricomincia</button><button id="nx">Fase successiva</button><button id="walk">Cammina al centro</button><button id="slow">Tempo ×1</button></div>
+<script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script>
+<script type="module">
+// Banco di prova: vortice di fumo con i mostri dentro, per la cappella (NON e' ancora nel gioco). Navata minimale con il sigillo al centro.
+// Trascina per guardarti attorno. Parametri: ?t=22 (parte da quel secondo, con avanzamento a passi), ?walk=1 (cammina da solo verso il sigillo), ?yaw=, ?pitch=, ?ui=0, ?q=low, ?pal=abisso|notte|viola|petrolio|bordeaux|cenere, ?gain=0.38, ?debug.
+import * as THREE from 'three';
+import { createSmokeVortex } from '../../js/events/smoke-vortex.js';
+const q = new URLSearchParams(location.search);
+const canvas = document.getElementById('c'), st = document.getElementById('st'), sub = document.getElementById('sub'), asc = document.getElementById('asc');
+if (q.get('ui') === '0') document.getElementById('ui').style.display = 'none';
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q.has('dpr') ? +q.get('dpr') : 2)); renderer.setSize(innerWidth, innerHeight, false);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.debug.checkShaderErrors = q.has('debug');
+const FOG0 = .0065 * 2.2;   // come la cappella, un po' piu' densa per la navata ridotta
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b1018); scene.fog = new THREE.FogExp2(0x0e141e, FOG0);
+const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.05, 120); camera.rotation.order = 'YXZ';
+scene.add(new THREE.HemisphereLight(0xc1ccdf, 0x77705e, 1.7));
+// ---- navata: pavimento, pareti, soffitto, due file di colonne, altare in fondo, finestre fredde in alto (controluce per il fumo), sigillo a terra
+const stone = new THREE.MeshStandardMaterial({ color: 0x6a6b72, roughness: .93 });
+const mk = (w, h, x, y, z, rx, ry, m = stone) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.position.set(x, y, z); o.rotation.set(rx, ry, 0); scene.add(o); return o; };
+const L = 70, ZC = -22, W = 11;
+mk(W, L, 0, 0, ZC, -Math.PI / 2, 0); mk(W, L, 0, 9, ZC, Math.PI / 2, 0); mk(L, 9, -W / 2, 4.5, ZC, 0, Math.PI / 2); mk(L, 9, W / 2, 4.5, ZC, 0, -Math.PI / 2); mk(W, 9, 0, 4.5, ZC - L / 2, 0, 0); mk(W, 9, 0, 4.5, ZC + L / 2, 0, Math.PI);
+const colG = new THREE.CylinderGeometry(.42, .5, 9, 10);
+for (let z = 14; z > -52; z -= 7) for (const x of [-3.6, 3.6]) { const c = new THREE.Mesh(colG, stone); c.position.set(x, 4.5, z); scene.add(c); }
+const glow = new THREE.MeshBasicMaterial({ color: 0x9fb4d6 });
+for (let z = 8; z > -50; z -= 14) for (const sx of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 5.2), glow); w.position.set(sx * (W / 2 - .02), 5.4, z); w.rotation.y = -sx * Math.PI / 2; scene.add(w); }
+const altar = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.1, 1.4), stone); altar.position.set(0, .55, -54); scene.add(altar);
+const back = new THREE.Mesh(new THREE.PlaneGeometry(5, 7), glow); back.position.set(0, 5, -56.9); scene.add(back);
+// sigillo: due cerchi, stella a otto punte; emissivo, piu' forte quando le anime lo indicano
+const SIG = new THREE.Vector3(0, 0, -10);
+const cv = document.createElement('canvas'); cv.width = cv.height = 512; const cx = cv.getContext('2d'); cx.translate(256, 256); cx.strokeStyle = '#fff'; cx.lineWidth = 7;
+for (const r of [236, 196]) { cx.beginPath(); cx.arc(0, 0, r, 0, 7); cx.stroke(); }
+cx.lineWidth = 5; cx.beginPath(); for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, r = i % 2 ? 90 : 196; cx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } cx.closePath(); cx.stroke();
+cx.beginPath(); cx.arc(0, 0, 34, 0, 7); cx.stroke();
+const sigTex = new THREE.CanvasTexture(cv);
+const sigMat = new THREE.MeshBasicMaterial({ map: sigTex, color: 0xd89a52, transparent: true, opacity: .3, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+const sig = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4), sigMat); sig.rotation.x = -Math.PI / 2; sig.position.set(SIG.x, .02, SIG.z); scene.add(sig);
+const sigLight = new THREE.PointLight(0xffa64d, 0, 12, 2); sigLight.position.set(SIG.x, 1.2, SIG.z); scene.add(sigLight);
+
+const A = createSmokeVortex({ scene, lowQuality: q.get('q') === 'low', palette: q.get('pal') || 'abisso', gain: q.has('gain') ? +q.get('gain') : .24 });
+A.setSigil(SIG.x, SIG.y, SIG.z);
+const cam0 = new THREE.Vector3(.1, 1.62, 6); camera.position.copy(cam0);
+let yaw = +(q.get('yaw') || 0), pitch = +(q.get('pitch') || 0), speed = 1, walking = q.get('walk') === '1';
+await A.prepare(renderer, camera);
+A.reset(camera);
+const btn = id => document.getElementById(id);
+const setWalk = (on) => { walking = on; btn('walk').classList.toggle('on', on); };
+const step = (dt) => {
+  camera.rotation.set(pitch, yaw, 0); camera.updateMatrixWorld(true);
+  if (walking && (A.phase === 'engulf' || A.phase === 'release' || A.phase === 'done')) {   // cammina verso il sigillo (rallentato dal fumo)
+    const dx = SIG.x - camera.position.x, dz = SIG.z - camera.position.z, d = Math.hypot(dx, dz);
+    if (d > 1.2) { const v = Math.min(d - 1.2, dt * 1.7 * (A.phase === 'engulf' ? .55 + .45 * (1 - A.eng) : 1)); camera.position.x += dx / d * v; camera.position.z += dz / d * v; }
+  }
+  A.update(dt, camera);
+  scene.fog.density = FOG0 + A.fogBoost*.5;
+  sigMat.opacity = .28 + .34 * A.sigGlow; sigLight.intensity = A.sigGlow * 14;
+};
+const fwd = (t) => { for (let s = 0; s < t; s += .05) step(.05); };
+if (q.has('t')) { if (q.get('walk') !== '1' && +q.get('t') > 24) setWalk(false); fwd(+q.get('t')); }
+btn('re').onclick = () => { camera.position.copy(cam0); A.reset(camera); sub.style.opacity = 0; asc.style.opacity = 0; };
+btn('nx').onclick = () => A.skip(camera);
+btn('walk').onclick = () => setWalk(!walking); setWalk(walking);
+btn('slow').onclick = e => { speed = speed === 1 ? .35 : 1; e.target.textContent = 'Tempo ×' + speed; };
+let drag = false, lx = 0, ly = 0;
+canvas.addEventListener('pointerdown', e => { drag = true; lx = e.clientX; ly = e.clientY; }); addEventListener('pointerup', () => { drag = false; });
+addEventListener('pointermove', e => { if (!drag) return; yaw -= (e.clientX - lx) * .005; pitch = Math.max(-.8, Math.min(.8, pitch - (e.clientY - ly) * .004)); lx = e.clientX; ly = e.clientY; });
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+let last = performance.now(), frames = 0, acc = 0, fps = 0, lastLine = '';
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now; frames++; acc += dt; if (acc > .5) { fps = frames / acc; frames = 0; acc = 0; }
+  step(dt * speed); window.__ready = true;
+  if (A.line !== lastLine && A.line) sub.textContent = A.line; lastLine = A.line || lastLine; sub.style.opacity = A.lineK.toFixed(2);
+  asc.style.opacity = A.phase === 'release' && A.t - A.tR > 2.5 || A.phase === 'done' ? 1 : 0;
+  st.textContent = `${A.phase}  t ${A.t.toFixed(1)} s  ${fps.toFixed(0)} fps  chiamate ${renderer.info.render.calls}  particelle ${A.stats.particles}`;
+  renderer.render(scene, camera); requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame); window.__lab = { A, scene, camera, renderer, fwd, step, set(y, p) { yaw = y; pitch = p; } };
+</script>

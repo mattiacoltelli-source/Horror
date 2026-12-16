@@ -1,0 +1,299 @@
+// Vortice di fumo con i mostri dentro (banco di prova, per la cappella): stesso fumo, stessi occhi e stesse venature del mostro del tunnel e della sala della folla.
+// Coreografia: gather (si forma lontano) -> wander (vaga, occhi che si accendono e svaniscono) -> tell (silenzio: gli occhi si spengono, poi si aprono tutti insieme)
+// -> charge (ti viene addosso) -> engulf (ti avvolge: sei nell'occhio del vortice) -> le anime ti dicono di andare al centro (dov'e' il sigillo, nessuno lo dice mai)
+// -> release (il vortice si richiude sul sigillo in una colonna e si spegne).
+// Tutto il moto delle particelle e' nello shader (nessun lavoro per particella sulla CPU): la CPU muove solo il centro del vortice, 6 mostri e qualche numero.
+import * as THREE from 'three';
+import { getNoiseTexture, TURB_GLSL } from './drain-presence-flow.js';
+import { getMistTexture } from '../world/mist-texture.js';
+import { hallLookFrag, loadSmokeLookTextures } from './smoke-look.js';
+import { hallCrackFrag, loadEyeTextures } from './portal-eyes.js';
+import { CROWD_PALETTES } from './hall-portal.js';
+
+const TAU = Math.PI * 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t;
+const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+export const PHASES = { gather: 0, wander: 6, tell: 15, charge: 18.2, engulf: Infinity, release: Infinity, done: Infinity };
+// frasi delle anime (dall'inizio dell'abbraccio): nessuno dice mai al giocatore che al centro c'e' una via; sono loro a dirlo
+export const SOUL_LINES = [
+  [1.2, 'sei arrivato.'],
+  [4.4, 'non abbiamo più un posto dove andare.'],
+  [8.2, 'vai al centro.'],
+  [11.4, 'dove la pietra è incisa.'],
+  [14.8, 'da lì si esce.'],
+  [21.0, 'al centro…'],
+  [28.0, 'non fermarti.'],
+];
+
+const VORTEX_GLSL = `
+  uniform vec3 uC, uSig, uCam; uniform vec2 uLean; uniform float uR, uH, uSpin, uGrow, uEng, uFlow, uCol, uTime;
+  vec3 vortexPos(float ang0, float rr, float h, float seed, float tq) {
+    float prof = .16 + 1.45 * pow(h, 1.25);
+    prof += .9 * uEng;                                  // abbracciato: il vortice e' largo anche all'altezza della camera
+    float R = uR * prof * mix(1.0, .3, uCol) * (1.55 - .55 * uGrow);
+    float r = R * (.30 + .70 * rr);
+    float a = ang0 + uSpin * (1.5 - 1.0 * rr) + h * 2.4 - uCol * h * 3.0;   // dentro gira piu' in fretta, e si avvita verso l'alto
+    vec3 p = vec3(cos(a) * r, h * uH * (1.0 + .5 * uCol), sin(a) * r);
+    p.xz += uLean * (h * h) * uH * .3;
+    p += turb(vec3(p.x * .5, p.y * .4, p.z * .5) + vec3(seed * 3.0), tq * .6) * (.25 + .5 * h);
+    return uC + p;
+  }`;
+
+const SMOKE_VERT = `attribute vec4 aP, aQ; attribute vec3 aT;
+  uniform vec4 uMon[8], uMonB[8]; uniform vec3 uSmoke; uniform float uVeinAmt;
+  varying vec2 vUv, vTm; varying float vAlpha, vErode, vSeed, vBehind, vTint, vEmb, vCore, vTile, vVn, vLod; varying vec3 vWorld, vB, vPal, vEm0, vEm1;
+  uniform vec3 uEm0v, uEm1v;
+  #include <fog_pars_vertex>
+  ${TURB_GLSL}
+  ${VORTEX_GLSL}
+  void main() {
+    float kind = aQ.z; int mi = int(aQ.w + .5);
+    vec3 p; float scale, alpha, erode = .12, core = 0.0, vein = 0.0, emb = 0.0, lit = .1, flowK = 0.0; vec3 vel = vec3(0.0); vec4 M = vec4(0.0), MB = vec4(1.0);
+    if (kind < .5) {
+      p = vortexPos(aP.x, aP.y, aP.z, aP.w, uTime);
+      float isFlow = step(aP.w, .24) * uFlow;                // una parte del fumo scorre dal giocatore verso il sigillo: il fiume che indica la via
+      float f = fract(aP.x * .159 + uTime * (.1 + .09 * aP.y));
+      vec3 a0 = uCam + vec3(0.0, -.5, 0.0), a1 = uSig + vec3(0.0, .45, 0.0);
+      vec3 fp = mix(a0, a1, f); float bell = sin(3.14159 * f);
+      fp += turb(fp * .6 + vec3(aP.w * 9.0), uTime * .7) * .55 * bell + vec3(cos(aP.x * 7.0 + f * 9.0), .35 * sin(aP.y * 9.0), sin(aP.x * 7.0 + f * 9.0)) * .5 * bell;
+      p = mix(p, fp, isFlow); vel = (fp - mix(a0, a1, fract(f - .02))) * 12.0 * isFlow; flowK = isFlow;
+      scale = aQ.x * (1.1 + 1.7 * aP.z) * (.7 + .6 * aP.y) * mix(1.0, .5, isFlow);
+      alpha = aQ.y * uGrow * smoothstep(0.0, .1, aP.z) * (1.0 - smoothstep(.8, 1.0, aP.z)) * (1.0 - .5 * uCol) * mix(1.0, 1.7, isFlow) * (1.0 - uCol * smoothstep(.55, .9, aP.z) * .4);
+      core = (1.0 - aP.y) * (1.0 - aP.z) * .9; erode = .14 + .3 * aP.z + .4 * uCol; lit = .05 + .22 * isFlow;
+    } else {
+      M = uMon[mi]; MB = uMonB[mi];
+      float h = clamp(aT.y / 2.1, 0.0, 1.0), lowB = 1.0 - smoothstep(.1, .62, h);
+      p = M.xyz + vec3(aT.x, aT.y, aT.z) * MB.y;
+      float gust = .5 + .5 * sin(uTime * .31 + MB.x * 2.0) * sin(uTime * .173 + MB.x);
+      p += turb(p * .9 + vec3(MB.x), uTime * 2.4) * (.12 + .12 * gust + .5 * lowB + .35 * (1.0 - M.w));
+      p.xz += uLean * .05 * h + vec2(sin(uTime * .8 + MB.x), cos(uTime * .7 + MB.x)) * .1 * h;
+      p.z += MB.z * h * h * .6;                              // si protende verso il giocatore quando carica
+      scale = aQ.x * (1.0 + .5 * lowB) * (.8 + .2 * M.w);
+      alpha = aQ.y * M.w * 3.45;
+      core = (1.0 - smoothstep(.0, .62, abs(aT.x))) * (1.0 - smoothstep(.12, .62, abs(h - .5)));
+      vein = smoothstep(.2, .7, M.w) * uVeinAmt; erode = .12 + .5 * (1.0 - M.w); emb = smoothstep(.0, .25, 1.0 - M.w) * (1.0 - smoothstep(.25, .75, 1.0 - M.w)) * .8; lit = .35 * M.w;
+    }
+    vec4 mv = viewMatrix * vec4(p, 1.0); float depth = -mv.z;
+    alpha *= smoothstep(.45, 1.7, depth);
+    scale = min(scale, depth * .3);
+    vec2 fv = (viewMatrix * vec4(vel, 0.0)).xy; float fl = length(fv); vec2 dir = fl > .05 ? fv / fl : vec2(0.0, -1.0);
+    float spin = (aP.w - .5) * 1.7 + uTime * (.09 + .05 * sin(aP.w * 20.0));
+    float ang = mix(spin, atan(dir.y, dir.x), clamp(flowK * 1.5 * clamp(fl * .8, 0.0, 1.0), 0.0, 1.0));
+    float cs = cos(ang), sn = sin(ang);
+    vec2 quad = position.xy * vec2(1.0 + clamp(fl * .1, 0.0, 1.6) * flowK, 1.0) * scale; vec2 off = mat2(cs, -sn, sn, cs) * quad;
+    vec4 mvPosition = vec4(mv.xy + off, mv.z, 1.0);
+    gl_Position = projectionMatrix * mvPosition;
+    vWorld = p + vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]) * off.x + vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]) * off.y;
+    float rt = fract(aP.w * .159 + aQ.x * 3.7 + .37);
+    vTile = kind < .5 ? (core > .35 ? (rt < .4 ? 0.0 : (rt < .75 ? 3.0 : 1.0)) : (rt < .3 ? 2.0 : (rt < .55 ? 4.0 : (rt < .85 ? 5.0 : 1.0))))
+                      : (core > .35 ? (rt < .4 ? 0.0 : (rt < .75 ? 3.0 : 1.0)) : (rt < .3 ? 2.0 : (rt < .55 ? 4.0 : (rt < .85 ? 5.0 : 1.0))));
+    vUv = uv; vAlpha = alpha; vErode = clamp(erode, 0.0, 1.0); vSeed = fract(aP.w * 7.13 + aP.x * .159); vBehind = 0.0;
+    vPal = uSmoke * (.5 + .8 * lit) * (.8 + .4 * fract(aP.w * 7.3));
+    vEm0 = uEm0v; vEm1 = uEm1v; vTm = vec2(.8 + .5 * fract(aP.w * 5.0), aP.w * 240.0); vTint = .88 + .24 * fract(aP.w * 3.7); vLod = 0.0; vVn = vein; vEmb = emb; vCore = core;
+    vB = (vWorld - M.xyz) / max(MB.y, .2);
+    #include <fog_vertex>
+  }`;
+
+const EYE_VERT = `attribute vec4 aE; uniform vec4 uMon[8], uMonB[8]; uniform float uFog, uHush, uAll, uEyes; uniform vec3 uEm0v, uEm1v;
+  varying vec2 vUv, vTm; varying float vAlpha, vTw, vRage, vDis, vMid, vBehind; varying vec3 vWorld, vEm0, vEm1;
+  ${TURB_GLSL}
+  ${VORTEX_GLSL}
+  float hs(float x) { return fract(sin(x * 12.9898 + 78.233) * 43758.5453); }
+  void main() {
+    vec3 head; float vis;
+    if (aE.x < .5) {                                       // occhi dei mostri: sulla testa della figura
+      int mi = int(aE.y + .5); vec4 M = uMon[mi], MB = uMonB[mi];
+      head = M.xyz + vec3(sin(uTime * .8 + MB.x) * .1, 1.78 * MB.y, MB.z * .6 * .5); vis = M.w * MB.w;
+    } else {                                               // occhi liberi: compaiono in un punto del vortice, si spostano con lui, svaniscono; al ciclo dopo sono altrove
+      float cyc0 = uTime * aE.z + aE.y * 13.7, cyc = floor(cyc0), life = cyc0 - cyc;
+      float s1 = hs(cyc * 7.31 + aE.y * 91.7), s2 = hs(cyc * 3.17 + aE.y * 17.3), s3 = hs(cyc * 5.51 + aE.y * 41.9);
+      head = vortexPos(s1 * 6.2832, .3 + .7 * s2, .06 + .72 * s3, aE.y, uTime);
+      float bl = 1.0 - (1.0 - smoothstep(.0, .035, abs(life - .62))) * .0;
+      vis = smoothstep(.0, .035, life) * (1.0 - smoothstep(.17, .3, life)) * (.55 + .45 * smoothstep(.0, .05, abs(sin(life * 90.0 + aE.y * 20.0)) - .05));   // si accende, esita (sfarfalla), svanisce
+      vis = mix(vis, 1.0, uAll) * (1.0 - uHush) * uEyes * uGrow;
+    }
+    vec4 mv = viewMatrix * vec4(head, 1.0); float depth = -mv.z;
+    float sep = (.1 + depth * .007) * aE.w, W = sep * 8.4, H = W * .599;
+    mv.xy += position.xy * vec2(W, H) + vec2(0.0, .074 * H);
+    gl_Position = projectionMatrix * mv;
+    vUv = uv; vTw = W / 768.0; vWorld = head; vBehind = 0.0; vEm0 = uEm0v; vEm1 = uEm1v; vMid = .8; vTm = vec2(1.0, aE.y * 240.0);
+    float k = clamp((10.0 - distance(cameraPosition, head)) / 7.5, 0.0, 1.0); vRage = clamp(.25 + .75 * k * k * (3.0 - 2.0 * k) + uEng * .3, 0.0, 1.0);
+    vDis = (1.0 - vis) * .7;
+    float fog = mix(1.0, exp(-pow(uFog * depth, 2.0)), .55);
+    vAlpha = clamp(vis, 0.0, 1.0) * fog * smoothstep(.5, 1.4, depth) * (1.0 + 1.1 * smoothstep(10.0, 32.0, depth));
+  }`;
+
+export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso', gain = .24, params = {} } = {}) {
+  const low = lowQuality || !!globalThis.__lowQ;
+  const pal = CROWD_PALETTES.find((p) => p.name === palette) || CROWD_PALETTES[0];
+  const NV = low ? 420 : 880, NM = low ? 4 : 6, MP = low ? 34 : 56, NF = low ? 12 : 24;
+  const group = new THREE.Group(); group.name = 'vortice-di-fumo'; scene.add(group);
+  const A = { group, t: 0, phase: 'gather', ready: false, line: '', lineK: 0, sigGlow: 0, fogBoost: 0, eng: 0, tE: -1, tR: -1, done: false, C: new THREE.Vector3(), sigil: new THREE.Vector3(0, 0, -10), walkSpeedK: 1, stats: { particles: NV + NM * MP, eyes: NM + NF } };
+  let seed = 4421; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+
+  // ---- particelle: vortice + mostri ----
+  const aP = [], aQ = [], aT = [];
+  for (let i = 0; i < NV; i++) {
+    const rr = Math.sqrt(rnd()), h = Math.pow(rnd(), .85);
+    aP.push(rnd() * TAU, rr, h, rnd());
+    aQ.push((.85 + .7 * rnd()) * (low ? 1.3 : 1), (.36 + .2 * rnd()) * (low ? 1.5 : 1), 0, 0); aT.push(0, 0, 0);
+  }
+  // sagoma del mostro (come nella sala: testa piccola, spalle, busto, braccia lungo i fianchi, e in basso fumo che si sfilaccia); y 0..2.1
+  const body = [];
+  { const n = MP, nh = Math.round(n * .14), nt = Math.round(n * .34), na = Math.round(n * .26), nl = n - nh - nt - na;
+    for (let k = 0; k < nh; k++) { const a = rnd() * TAU, r = .12 * Math.sqrt(rnd()), y = 1.78 + (rnd() - .5) * .26; body.push([Math.cos(a) * r, y, Math.sin(a) * r * .8, .17 + .04 * rnd()]); }
+    for (let k = 0; k < nt; k++) { const y = .75 + 1.0 * rnd(), w = .22 + .16 * sstep(.75, 1.7, y), a = rnd() * TAU, r = w * Math.sqrt(rnd()); body.push([Math.cos(a) * r, y, Math.sin(a) * r * .55, .27 + .1 * rnd()]); }
+    for (let k = 0; k < na; k++) { const s = k % 2 ? 1 : -1, y = .4 + 1.2 * rnd(); body.push([s * (.34 + .06 * Math.sin(y * 3)), y, (rnd() - .5) * .16, .2 + .07 * rnd()]); }
+    for (let k = 0; k < nl; k++) { const y = .75 * rnd(), a = rnd() * TAU, r = (.12 + .32 * (1 - y / .75)) * Math.sqrt(rnd()); body.push([Math.cos(a) * r, y, Math.sin(a) * r * .8, .3 + .12 * rnd()]); } }
+  for (let m = 0; m < NM; m++) for (let k = 0; k < MP; k++) { const b = body[k % body.length]; aP.push(rnd() * TAU, 0, 0, rnd()); aQ.push(b[3], (.12 + .09 * rnd()) * 1.15 * (low ? 1.2 : 1), 1, m); aT.push(b[0], b[1], b[2]); }
+  const plane = new THREE.PlaneGeometry(1, 1);
+  const geo = new THREE.InstancedBufferGeometry(); geo.index = plane.index; geo.setAttribute('position', plane.attributes.position); geo.setAttribute('uv', plane.attributes.uv);
+  geo.setAttribute('aP', new THREE.InstancedBufferAttribute(new Float32Array(aP), 4)); geo.setAttribute('aQ', new THREE.InstancedBufferAttribute(new Float32Array(aQ), 4)); geo.setAttribute('aT', new THREE.InstancedBufferAttribute(new Float32Array(aT), 3));
+  geo.instanceCount = NV + NM * MP;
+
+  const mist = getMistTexture(), noise = getNoiseTexture();
+  const shared = {
+    uC: { value: new THREE.Vector3() }, uSig: { value: A.sigil }, uCam: { value: new THREE.Vector3() }, uLean: { value: new THREE.Vector2() },
+    uR: { value: 2.1 }, uH: { value: 8.0 }, uSpin: { value: 0 }, uGrow: { value: 0 }, uEng: { value: 0 }, uFlow: { value: 0 }, uCol: { value: 0 }, uTime: { value: 0 },
+    uMon: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uMonB: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 1, 0, 1)) },
+    uEm0v: { value: new THREE.Vector3(...pal.em0) }, uEm1v: { value: new THREE.Vector3(...pal.em1) },
+  };
+  const smoke = pal.smoke.map((v) => v * gain);
+  const smokeMat = new THREE.ShaderMaterial({
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uMap: { value: mist }, uNoise: { value: noise }, uAtlas: { value: null }, uVein: { value: null }, uPortal: { value: new THREE.Vector4(0, 0, 1e4, 1) }, uAx: { value: new THREE.Vector2(1, 1) }, uSmoke: { value: new THREE.Vector3(...smoke) }, uVeinAmt: { value: 0 } }]),
+    transparent: true, depthWrite: false, depthTest: true, fog: true, vertexShader: SMOKE_VERT,
+    fragmentShader: `uniform sampler2D uMap, uNoise; uniform float uTime; varying vec2 vUv; varying float vAlpha, vErode, vSeed; varying vec3 vPal; #include <fog_pars_fragment>
+      void main() { float c = texture2D(uNoise, vUv * .7 + vec2(vSeed * 7.1, vSeed * 3.3) + vec2(uTime * .03, -uTime * .045)).r; float a = texture2D(uMap, vUv).a * smoothstep(vErode - .28, vErode + .22, c * .8 + .3); if (a * vAlpha < .004) discard; gl_FragColor = vec4(vPal * 2.5, a * vAlpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+  });
+  // uniformi condivisi: stessi oggetti (non copie) tra i due materiali
+  for (const k of Object.keys(shared)) smokeMat.uniforms[k] = shared[k];
+  const veinU = smokeMat.uniforms.uVeinAmt;
+  const mesh = new THREE.Mesh(geo, smokeMat); mesh.name = 'fumo-vortice'; mesh.frustumCulled = false; mesh.renderOrder = 6; group.add(mesh);
+
+  // ---- occhi: monsters + liberi ----
+  const eE = [];
+  for (let m = 0; m < NM; m++) eE.push(0, m, 0, 1.0);
+  for (let i = 0; i < NF; i++) eE.push(1, rnd(), .06 + .05 * rnd(), .62 + .5 * rnd());
+  const eg = new THREE.InstancedBufferGeometry(); eg.index = plane.index; eg.setAttribute('position', plane.attributes.position); eg.setAttribute('uv', plane.attributes.uv);
+  eg.setAttribute('aE', new THREE.InstancedBufferAttribute(new Float32Array(eE), 4)); eg.instanceCount = eE.length / 4;
+  const eyeU = { uEye: { value: null }, uCrk: { value: null }, uNoise: { value: noise }, uPortal: { value: new THREE.Vector4(0, 0, 1e4, 1) }, uAx: { value: new THREE.Vector2(1, 1) }, uFog: { value: .04 }, uHush: { value: 0 }, uAll: { value: 0 }, uEyes: { value: 1 } };
+  for (const k of Object.keys(shared)) eyeU[k] = shared[k];
+  const eyeMat = new THREE.ShaderMaterial({ uniforms: eyeU, transparent: true, depthWrite: false, depthTest: true, fog: false,
+    blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: EYE_VERT, fragmentShader: hallCrackFrag() });
+  const eyes = new THREE.Mesh(eg, eyeMat); eyes.name = 'occhi-vortice'; eyes.frustumCulled = false; eyes.renderOrder = 6.5; eyes.visible = false; group.add(eyes);
+
+  // ---- mostri (CPU: 6 posizioni) ----
+  const mons = Array.from({ length: NM }, (_, i) => ({ th: i / NM * TAU + rnd(), rho: .5 + .3 * rnd(), w: (.35 + .3 * rnd()) * (i % 2 ? -1 : 1), off: i * 2.3 + rnd() * 3, per: 9 + 5 * rnd(), ph: rnd() * 40, sc: .95 + .25 * rnd(), vis: 0, hy: 0 }));
+
+  // ---- stato ----
+  const camXZ = new THREE.Vector2(), tmp = new THREE.Vector3();
+  const centre = new THREE.Vector2(), vel = new THREE.Vector2(); let spin = 0, spinRate = 1, chargeSpeed = 0, grow = 0, cam0 = null, hush = 0, all = 0, sigGlow = 0, flow = 0, col = 0, eng = 0, colT = 0, lineIdx = -1, lastLine = '';
+  const path = (t, c0) => {   // percorso di avvicinamento: ondeggia davanti alla navata, poi si ferma a distanza
+    const s = sstep(PHASES.wander, PHASES.tell - 1, t), x = c0.x + 3.4 * Math.sin(t * .33) * (.5 + .5 * sstep(0, 8, t)), z = lerp(c0.z - 27, c0.z - 14, s);
+    return [x, z];
+  };
+  A.setSigil = (x, y, z) => A.sigil.set(x, y, z);
+  A.reset = (camera) => {
+    A.t = 0; A.phase = 'gather'; A.done = false; A.tE = A.tR = -1; lineIdx = -1; A.line = ''; A.lineK = 0; spin = 0; grow = 0; hush = all = sigGlow = flow = col = eng = 0; chargeSpeed = 0; colT = 0;
+    cam0 = new THREE.Vector3().copy(camera.position); const [x, z] = path(0, cam0); centre.set(x, z); vel.set(0, 0);
+    for (const m of mons) m.vis = 0;
+    sync(camera, 0);
+  };
+  A.skip = (camera) => {   // salta alla fase successiva
+    const order = ['gather', 'wander', 'tell', 'charge', 'engulf', 'release'];
+    const i = order.indexOf(A.phase);
+    if (i < 0 || i >= order.length - 1) return;
+    const nx = order[i + 1];
+    if (nx === 'engulf') { centre.set(camera.position.x, camera.position.z); begin('engulf'); } else if (nx === 'release') begin('release'); else { A.t = PHASES[nx]; A.phase = nx; }
+  };
+  function begin(ph) { A.phase = ph; if (ph === 'engulf') A.tE = A.t; if (ph === 'release') { A.tR = A.t; colT = 0; } }
+
+  function sync(camera, dt) {
+    shared.uTime.value = A.t; shared.uCam.value.copy(camera.position);
+    shared.uC.value.set(centre.x, 0, centre.y); A.C.set(centre.x, 0, centre.y);
+    shared.uSpin.value = spin; shared.uGrow.value = grow; shared.uEng.value = eng; shared.uFlow.value = flow; shared.uCol.value = col; shared.uLean.value.set(clamp(-vel.x * .22, -2.2, 2.2), clamp(-vel.y * .22, -2.2, 2.2));
+    eyeU.uHush.value = hush; eyeU.uAll.value = all; veinU.value = .75 * sstep(0, 1, grow);
+    A.sigGlow = sigGlow; A.fogBoost = eng * .055 * (1 - col * .8); A.eng = eng;
+  }
+  A.prepare = async (renderer, camera) => {
+    const [look, eyeT] = await Promise.all([loadSmokeLookTextures().catch(() => null), loadEyeTextures().catch(() => null)]);
+    renderer.initTexture?.(mist); renderer.initTexture?.(noise);
+    if (look) { smokeMat.uniforms.uAtlas.value = look.atlas; smokeMat.uniforms.uVein.value = look.veins; renderer.initTexture?.(look.atlas); renderer.initTexture?.(look.veins); smokeMat.fragmentShader = hallLookFrag(); smokeMat.needsUpdate = true; A.look = true; }
+    if (eyeT) { eyeU.uEye.value = eyeT[0]; eyeU.uCrk.value = eyeT[1]; renderer.initTexture?.(eyeT[0]); renderer.initTexture?.(eyeT[1]); eyes.visible = true; A.eyesTex = true; }
+    try { await (renderer.compileAsync ? renderer.compileAsync(group, camera, scene) : renderer.compile(group, camera, scene)); } catch (e) { console.warn(e.message); }
+    A.ready = true;
+  };
+
+  A.update = (dt, camera) => {
+    if (!cam0) A.reset(camera);
+    A.t += dt; const t = A.t;
+    camXZ.set(camera.position.x, camera.position.z);
+    // ---- fasi ----
+    if (A.phase === 'gather' && t >= PHASES.wander) A.phase = 'wander';
+    if (A.phase === 'wander' && t >= PHASES.tell) A.phase = 'tell';
+    if (A.phase === 'tell' && t >= PHASES.charge) A.phase = 'charge';
+    const px0 = centre.x, pz0 = centre.y;
+    if (A.phase === 'gather' || A.phase === 'wander' || A.phase === 'tell') {
+      const [x, z] = path(Math.min(t, PHASES.tell), cam0); const k = 1 - Math.exp(-dt * 1.6);
+      centre.x += (x - centre.x) * k; centre.y += (z - centre.y) * k;
+    } else if (A.phase === 'charge') {
+      const d = centre.distanceTo(camXZ), tc = t - PHASES.charge;
+      chargeSpeed = Math.min(15, chargeSpeed + dt * (3 + 6 * tc)); const step = Math.min(d, chargeSpeed * dt);
+      centre.x += (camXZ.x - centre.x) / Math.max(d, .01) * step; centre.y += (camXZ.y - centre.y) / Math.max(d, .01) * step;
+      if (d < 2.4) begin('engulf');
+    } else if (A.phase === 'engulf') {
+      const k = 1 - Math.exp(-dt * 2.2); centre.x += (camXZ.x - centre.x) * k; centre.y += (camXZ.y - centre.y) * k;   // segue il giocatore dovunque vada
+      if (camXZ.distanceTo(tmp2.set(A.sigil.x, A.sigil.z)) < 1.8 && t - A.tE > 4) begin('release');
+    } else if (A.phase === 'release') {
+      colT += dt; const k = 1 - Math.exp(-dt * 1.8); centre.x += (A.sigil.x - centre.x) * k; centre.y += (A.sigil.z - centre.y) * k;
+      if (colT > 9.5) { A.phase = 'done'; A.done = true; }
+    }
+    vel.set((centre.x - px0) / Math.max(dt, 1e-3), (centre.y - pz0) / Math.max(dt, 1e-3));
+    // ---- parametri continui ----
+    if (A.phase === 'gather') grow = Math.min(1, t / 5.5);
+    else if (A.phase === 'release') grow = colT > 4.5 ? Math.max(0, grow - dt * .22) : 1;
+    else if (A.phase === 'done') grow = Math.max(0, grow - dt * .3);
+    else grow = 1;
+    const rate = { gather: .9, wander: 1.15, tell: .3, charge: 2.6, engulf: 1.9, release: 3.2, done: .6 }[A.phase];
+    spinRate += (rate - spinRate) * (1 - Math.exp(-dt * 1.4)); spin += spinRate * dt;
+    eng += ((A.phase === 'engulf' ? 1 : A.phase === 'release' ? 1 - sstep(0, 2.6, colT) : 0) - eng) * (1 - Math.exp(-dt * (A.phase === 'engulf' ? 1.1 : 1.6)));
+    col = A.phase === 'release' ? sstep(0, 5, colT) : A.phase === 'done' ? 1 : 0;
+    // occhi: nel 'tell' si spengono tutti, poi si aprono insieme e restano fissi su di te
+    const tt = t - PHASES.tell; hush = A.phase === 'tell' ? sstep(0, .5, tt) * (1 - sstep(1.7, 1.75, tt)) : 0; all = A.phase === 'tell' ? sstep(1.75, 1.95, tt) : A.phase === 'charge' ? 1 : A.phase === 'engulf' ? 1 - sstep(.5, 3.5, t - A.tE) * .85 : 0;
+    eyeU.uEyes.value = A.phase === 'release' || A.phase === 'done' ? 1 - sstep(0, 3.5, colT) : 1;
+    // ---- le anime ----
+    let text = '', k = 0;
+    if (A.phase === 'engulf' && A.tE >= 0) {
+      const te = t - A.tE; for (let i = SOUL_LINES.length - 1; i >= 0; i--) if (te >= SOUL_LINES[i][0]) { text = SOUL_LINES[i][1]; k = sstep(0, .9, te - SOUL_LINES[i][0]) * (1 - sstep(3.4, 4.6, te - SOUL_LINES[i][0])); lineIdx = i; break; }
+      // dopo 'vai al centro' il fumo scorre verso il sigillo e il sigillo si accende
+      flow = Math.max(flow, sstep(8.2, 11.5, te)); sigGlow = Math.max(sigGlow, sstep(9.5, 14, te) * .8);
+      if (te >= 28) { const lt = (te - 28) % 6; text = Math.floor((te - 28) / 6) % 2 ? 'non fermarti.' : 'al centro…'; k = sstep(0, .9, lt) * (1 - sstep(3.4, 4.6, lt)); }
+    } else { flow = Math.max(0, flow - dt * .35); }
+    if (A.phase === 'release') { sigGlow = Math.min(1, sigGlow + dt * .35); flow = Math.max(0, flow - dt * .5); if (colT > 1.2 && colT < 5) { text = 'ora.'; k = sstep(1.2, 2, colT) * (1 - sstep(3.6, 5, colT)); } }
+    if (A.phase === 'done') { sigGlow = Math.max(.55, sigGlow - dt * .05); flow = 0; }
+    A.line = text; A.lineK = k;
+    // ---- mostri ----
+    const eg = A.phase === 'charge' || A.phase === 'engulf';
+    mons.forEach((m, i) => {
+      // ogni mostro emerge a turno dal fumo, resta un poco e si dissolve; in carica e nell'abbraccio sono tutti presenti
+      const cyc = ((t + m.off) % m.per) / m.per, cycVis = sstep(.05, .22, cyc) * (1 - sstep(.55, .75, cyc)) * (A.phase === 'gather' ? sstep(3.5, 6, t) : 1);
+      const want = A.phase === 'release' ? 1 - sstep(.3, 3.2, colT) : A.phase === 'done' ? 0 : eg ? (A.phase === 'charge' ? .55 + .45 * cycVis : 1) : A.phase === 'tell' ? cycVis * (1 - hush) : cycVis;
+      m.vis += (want - m.vis) * (1 - Math.exp(-dt * 2.2));
+      m.th += (m.w * (A.phase === 'tell' ? .1 : 1) * (.55 + .45 * spinRate)) * dt;
+      let rho = shared.uR.value * (.22 + 1.2 * .32 + .9 * eng) * (.75 + .4 * m.rho) * lerp(1, .3, col);
+      if (A.phase === 'engulf' && A.tE >= 0) { const te = t - A.tE; if (i === 0) rho = lerp(rho, 1.15, sstep(5, 9, te) * (.5 + .5 * Math.sin(te * .6))); }   // uno si avvicina troppo
+      mons[i].x = centre.x + Math.cos(m.th) * rho; mons[i].z = centre.y + Math.sin(m.th) * rho;
+      shared.uMon.value[i].set(mons[i].x, 0, mons[i].z, m.vis);
+      shared.uMonB.value[i].set(m.ph, m.sc, A.phase === 'charge' ? .8 : A.phase === 'engulf' ? .4 : 0, m.vis);
+    });
+    sync(camera, dt);
+  };
+  const tmp2 = new THREE.Vector2();
+  A.dispose = () => { scene.remove(group); geo.dispose(); eg.dispose(); smokeMat.dispose(); eyeMat.dispose(); };
+  A.debug = { shared, eyeU, smokeMat, eyeMat, mons, mesh, eyes };
+  return A;
+}
