@@ -17,11 +17,11 @@ export function createVortexAudio(ctx, noise, output, reverb) {
   const send = gain(.32); pan.connect(send); if (reverb) send.connect(reverb);
 
   // letto del vento: sub cupo, "whoom" che pulsa con il giro, ruggito largo, sibilo
-  const rumble = loop(.3, 1.1), rlp = filter('lowpass', 120, .8), rumbleG = gain(0); rumble.connect(rlp); rlp.connect(rumbleG); rumbleG.connect(mix); lfo(.09, .04, rumbleG.gain);
+  const rumble = loop(.3, 1.1), rlp = filter('lowpass', 120, .8), rumbleG = gain(0); rumble.connect(rlp); rlp.connect(rumbleG); rumbleG.connect(mix); lfo(.09, .04, rumbleG.gain); lfo(.043, .05, rumbleG.gain);
   const sub = osc(43), subG = gain(0); sub.connect(subG); subG.connect(mix);
   const whoosh = loop(.75, 2.3), wbp = filter('bandpass', 420, .8), whooshG = gain(.5); whoosh.connect(wbp); wbp.connect(whooshG); const wOut = gain(0); whooshG.connect(wOut); wOut.connect(mix);
-  const spinLfo = osc(.5), spinD = gain(.38); spinLfo.connect(spinD); spinD.connect(whooshG.gain); lfo(.17, 140, wbp.frequency);
-  const roar = loop(1.2, 3.7), rbp = filter('bandpass', 900, .45), roarG = gain(0); roar.connect(rbp); rbp.connect(roarG); roarG.connect(mix); lfo(.23, 260, rbp.frequency);
+  const spinLfo = osc(.5), spinD = gain(.24); spinLfo.connect(spinD); spinD.connect(whooshG.gain); lfo(.17, 140, wbp.frequency); lfo(.061, .09, whooshG.gain); lfo(.037, .07, whooshG.gain);
+  const roar = loop(1.2, 3.7), rbp = filter('bandpass', 900, .45), roarG = gain(0); roar.connect(rbp); rbp.connect(roarG); roarG.connect(mix); lfo(.23, 260, rbp.frequency); lfo(.071, .05, roarG.gain);
   const hiss = loop(2.2, 0.7), hhp = filter('highpass', 3200, .6), hissG = gain(0); hiss.connect(hhp); hhp.connect(hissG); hissG.connect(mix);
 
   // coro: quattro voci basse (saw) su due formanti che scivolano piano, vibrato lento
@@ -61,19 +61,22 @@ export function createVortexAudio(ctx, noise, output, reverb) {
       o.start(t); o.stop(t + d + .1);
     }
   }
+  const sm = { level: 0, wind: 0, souls: 0, rot: 1, init: false };   // livelli smussati: i cambi di intensita' scorrono invece di scattare
   let acc = 0, last = now();
   return {
     // s: { x, y, z (centro del vortice), level 0..1, wind 0..1 (ruggito), souls 0..1 (coro e sussurri), rot (rad/s) }
     update(s) {
       if (!live) return; const t = now(), dt = Math.min(.5, Math.max(0, t - last)); last = t;
+      if (!sm.init) { sm.level = s.level; sm.wind = s.wind; sm.souls = s.souls; sm.rot = s.rot; sm.init = true; }
+      const k = 1 - Math.exp(-dt / 1.1); sm.level += (s.level - sm.level) * k; sm.wind += (s.wind - sm.wind) * k; sm.souls += (s.souls - sm.souls) * k; sm.rot += (s.rot - sm.rot) * (1 - Math.exp(-dt / 1.6));
       pan.positionX.setTargetAtTime(s.x, t, .1); pan.positionY.setTargetAtTime(s.y, t, .1); pan.positionZ.setTargetAtTime(s.z, t, .1);
-      master.gain.setTargetAtTime(s.level, t, .25);
-      const w = s.wind;
-      rumbleG.gain.setTargetAtTime(.16 + .5 * w, t, .35); subG.gain.setTargetAtTime(.022 + .05 * w, t, .4);
-      wOut.gain.setTargetAtTime(.1 + .26 * w, t, .3); spinLfo.frequency.setTargetAtTime(Math.max(.12, s.rot * .32), t, .4); wbp.frequency.setTargetAtTime(280 + 320 * w, t, .5);
-      roarG.gain.setTargetAtTime(.02 + .14 * w, t, .4); hissG.gain.setTargetAtTime(.006 + .03 * w, t, .4);
-      choirG.gain.setTargetAtTime(.05 * s.souls, t, .6);
-      acc += dt * s.souls * 1.5; while (acc >= 1) { acc -= 1; whisper(.05 + .06 * s.souls); }
+      master.gain.setTargetAtTime(sm.level, t, .3);
+      const w = sm.wind;
+      rumbleG.gain.setTargetAtTime(.16 + .5 * w, t, .5); subG.gain.setTargetAtTime(.022 + .05 * w, t, .5);
+      wOut.gain.setTargetAtTime(.1 + .26 * w, t, .5); spinLfo.frequency.setTargetAtTime(Math.max(.12, sm.rot * .32), t, .6); wbp.frequency.setTargetAtTime(280 + 320 * w, t, .6);
+      roarG.gain.setTargetAtTime(.02 + .14 * w, t, .5); hissG.gain.setTargetAtTime(.006 + .03 * w, t, .5);
+      choirG.gain.setTargetAtTime(.05 * sm.souls, t, .7);
+      acc += dt * sm.souls * 1.5; while (acc >= 1) { acc -= 1; whisper(.05 + .06 * sm.souls); }
     },
     hit(kind) { if (kind === 'open') boom(.75, 1.6, 64, 30); else if (kind === 'engulf') { boom(.9, 2.6, 80, 22); for (let i = 0; i < 5; i++) setTimeout(() => whisper(.09), 150 + i * 160); } else if (kind === 'release') bell(); },
     stop(fade = 1.5) {
