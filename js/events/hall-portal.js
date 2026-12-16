@@ -723,6 +723,12 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
       eye2U.uEye.value = eyeT[0]; eye2U.uCrk.value = eyeT[1]; renderer.initTexture?.(eyeT[0]); renderer.initTexture?.(eyeT[1]);
       eyeMat.uniforms.uHideMon.value = 1; eyes2Ok = true; eyes2.visible = A.live; A.eyesTex = true;
     }
+    // compila adesso i programmi del portale e delle creature: sono nascosti fino all'apertura e il precaricamento generale non li vede,
+    // quindi al primo frame visibile la sala si bloccava per ~1 s (misurato su telefono)
+    try {
+      const objs = [smoke, eyes, eyes2, portal, spill, tallFog, spriteFace], vis = objs.map((o) => o.visible); objs.forEach((o) => { o.visible = true; });
+      try { await (renderer.compileAsync ? renderer.compileAsync(group, camera, scene) : renderer.compile(group, camera, scene)); } finally { objs.forEach((o, i) => { o.visible = vis[i]; }); }
+    } catch (e) { console.warn('Hall portal shader warm-up skipped', e?.message || e); }
     A.ready = true;
   };
   A.release = () => { if (!A.live) return; A.live = false; sndRumble?.stop?.(1.5); movers.forEach((m) => m.b.stop(1.2)); sndRumble = null; movers.length = 0; for (const o of [smoke, eyes, eyes2, portal, spill, tallFog, spriteFace]) o.visible = false; };
