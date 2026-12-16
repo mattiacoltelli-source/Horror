@@ -29,7 +29,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
   let countEl=null,lastBeat=-1,swelled=false;
   const countText=left=>{const n=Math.min(COUNT,Math.ceil(left));return '0:'+String(Math.max(0,n)).padStart(2,'0');};
   const ensureCount=()=>{if(countEl)return countEl;countEl=document.createElement('div');countEl.id='chapel-count';countEl.setAttribute('aria-hidden','true');
-    countEl.style.cssText='position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 13%);text-align:center;z-index:4;pointer-events:none;font:600 26px Georgia,serif;letter-spacing:.42em;text-indent:.42em;color:#e0c898;opacity:0;transition:opacity 1.6s,color .8s;text-shadow:0 0 10px #000,0 0 22px rgba(0,0,0,.9)';
+    countEl.style.cssText='position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 7%);text-align:center;z-index:4;pointer-events:none;font:500 15px Georgia,serif;letter-spacing:.5em;text-indent:.5em;color:#e0c898;opacity:0;transition:opacity 1.6s,color .8s;text-shadow:0 0 10px #000,0 0 22px rgba(0,0,0,.9)';
     document.body.appendChild(countEl);return countEl;};
   const hideCount=()=>{if(countEl)countEl.style.opacity=0;};
   const canAscend=()=>!V||V.phase==='release'||V.phase==='done';
@@ -41,7 +41,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
   const countdownStep=()=>{
     if(!V||!C.finale||vortexStarted)return;
     const el=ensureCount(),t=C.time,left=COUNT_AT+COUNT-t;
-    if(t>COUNT_AT-.8){el.textContent=countText(left);el.style.opacity=left>0?(left<6?.95:.78):0;el.style.color=left<6?'#e0845c':'#e0c898';}
+    if(t>COUNT_AT-.8){el.textContent=countText(left);el.style.opacity=left>0?(left<6?.7:.38):0;el.style.color=left<6?'#e0845c':'#e0c898';}
     let text='';for(const [t0,line] of NARRATION)if(t>=t0&&t<t0+3.8)text=line;
     if(text){subtitle.textContent=text;subtitle.style.whiteSpace='pre-line';subtitle.style.opacity=1;}else if(subtitle.dataset.cd==='1')subtitle.style.opacity=0;
     subtitle.dataset.cd=text?'1':'0';
