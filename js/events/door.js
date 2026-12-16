@@ -55,6 +55,7 @@ export function createDoorEvent({ scene, player, audio, lights, instab, say, cam
           go('burst'); openT = 0; audio.doorBang(doorPos, 1); audio.duck(0.12, 0.2); player.addShake(1.1);
           player.zMin = Z_END - 2.4; lights.lamp(3, 'flicker', 1.4); lights.torchStutter(0.5); instab.set(0.8, 10);
           hall?.enable(); hall?.setDist(PHASES[0].d);
+          if (portal) { say(ROOM_LINES.hall.join('\n'), 6000, 'note'); rgbPulse(1); }   // versione con il portale: la nota si legge nel buio dopo il colpo, prima che il portale si apra
         }
         break;
       case 'burst': {
@@ -65,7 +66,7 @@ export function createDoorEvent({ scene, player, audio, lights, instab, say, cam
       }
       case 'void':
         // buio e silenzio: ti aspetti qualcosa
-        if (portal && E.t > TIMING.reveal) { go('portal', TIMING.reveal); say(ROOM_LINES.hall.join('\n'), 6000, 'note'); rgbPulse(1); instab.set(0.5, 8); portal.start(); break; }
+        if (portal && E.t > TIMING.reveal) { go('portal', TIMING.reveal); instab.set(0.5, 8); portal.start(); break; }
         if (E.t > TIMING.reveal) { ph = 0; go('lit', TIMING.reveal); pressure ??= audio.hallPressure?.(); reveal(); say(ROOM_LINES.hall.join('\n'), 6000, 'note'); rgbPulse(1); drone ??= audio.crowdDrone(0.28, { gaps: false }); drone?.setLevel(0.28, 0.6); }
         break;
       case 'portal':
