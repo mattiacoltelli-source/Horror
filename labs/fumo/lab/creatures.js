@@ -1,12 +1,13 @@
 // Registro delle creature del laboratorio. Ogni tipo espone la stessa interfaccia, cosi' il laboratorio non dipende da createFlowDrain:
 //
-//   type = { id, label, schema, create(ctx) }            ctx = { scene, renderer, camera, lowQuality }
+//   type = { id, label, schema, create(ctx, params), envs, view, motion, ui }   ctx = { scene, renderer, camera, lowQuality }
 //   instance = {
 //     objects[]            oggetti Three.js che appartengono alla creatura (per mostrarla/nasconderla in A/B)
 //     ready                Promise: la creatura e' pronta (shader compilati, risorse caricate)
 //     position             {x, z}: dove si trova adesso (la camera la segue)
 //     update(dt, params, env)   aggiorna logica e uniform; env = { lights, depthTint, time }
-//     actions              { name: () => void } azioni esposte alla UI (es. dissolvi)
+//     actions              { name: () => void } azioni esposte alla UI (dissolve = azione principale, restart = ricomincia senza ricostruire)
+//     autoStep(dt)         (facoltativo) ciclo automatico: ricomincia da sola quando ha finito
 //     status()             { phase, particles, ... } per il pannello informazioni
 //     report(params)       cosa e' stato applicato e cosa no
 //     dispose()            rilascia geometrie, materiali e texture proprie
@@ -16,8 +17,9 @@
 import * as THREE from 'three';
 import { createFlowDrain } from '../../../js/events/drain-presence-flow.js';
 import { upgradeTunnelEyes } from '../../../js/events/portal-eyes.js';
-import { tuneFlowDrain } from '../../../js/events/creature-tuning.js';
-import { FLOW_SMOKE_SCHEMA } from '../../../js/events/creature-config.js';
+import { createHallPortal } from '../../../js/events/hall-portal.js';
+import { tuneFlowDrain, tuneHallCrowd, hallCrowdCreateOptions } from '../../../js/events/creature-tuning.js';
+import { FLOW_SMOKE_SCHEMA, HALL_CROWD_SCHEMA } from '../../../js/events/creature-config.js';
 import { createEmbers } from './embers.js';
 
 const disposeTree = (root) => {
@@ -68,6 +70,57 @@ function createFlowSmoke({ scene, renderer, camera, lowQuality }) {
   return self;
 }
 
+
+// Folla della sala: createHallPortal() del gioco cosi' com'e', con il giocatore logico fermo all'ingresso della sala (come nel gioco, dove la camera e' li').
+const HALL_PLAYER_Z = -51, HALL_SKIP_T = 12.3;
+function createHallCrowd({ scene, renderer, camera, lowQuality }, params = {}) {
+  const group = new THREE.Group(); group.name = 'folla-sala-laboratorio'; scene.add(group);
+  const player = { position: new THREE.Vector3(.1, 1.62, HALL_PLAYER_Z) };
+  const A = createHallPortal({ scene, group, audio: null, lights: null, lowQuality, look: hallCrowdCreateOptions(params) });
+  let tuner = null, disposed = false, doneT = 0;
+  const begin = () => { A.enable(); A.start(); doneT = 0; };
+  const ready = (async () => {
+    tuner = tuneHallCrowd(A);
+    try { await A.prepare(renderer, camera); } catch (e) { console.warn('prepare', e); }
+    if (!disposed) begin();
+    return true;
+  })();
+  const step = (dt) => { A.update(dt, player); };
+  const self = {
+    id: 'hall-crowd', hall: A, objects: [group], ready,
+    position: { x: 0, z: -72 },
+    get tuner() { return tuner; },
+    get gone() { return A.done; },
+    update(dt, P) {
+      if (disposed || !tuner) return;
+      step(dt); tuner.update(dt, P);
+    },
+    // avanza la simulazione senza disegnare (serve a saltare alle fasi successive)
+    advance(t, dt = .05) { if (!A.live || A.done) begin(); let n = 0; while (A.t < t && !A.done && n++ < 1200) step(dt); },
+    actions: { dissolve: () => self.advance(HALL_SKIP_T), restart: () => begin() },
+    autoStep(dt) { if (!A.done) { doneT = 0; return; } doneT += dt; if (doneT > 2) begin(); },
+    status() { return { phase: A.phase + ' · ' + A.t.toFixed(1) + ' s', formed: Math.min(1, A.open ?? 0), dissolved: A.invading ? 1 : 0, particles: A.metrics.instances, lowQuality }; },
+    report: (P) => tuner ? tuner.report(P) : { applied: [], unsupported: [], errors: ['non pronto'] },
+    get capabilities() { return tuner?.capabilities; },
+    dispose() {
+      if (disposed) return; disposed = true;
+      tuner?.dispose(); A.dispose(); group.parent?.remove(group); disposeTree(group);
+    },
+  };
+  return self;
+}
+
+const MOTION_HALL = {
+  calm: { name: 'Calma', over: { 'anim.rate': .6, 'anim.sway': .7, 'anim.swayRate': .7, 'anim.rage': 0 } },
+  restless: { name: 'Irrequieta', over: { 'anim.rate': 1.3, 'anim.sway': 1.4, 'anim.swayRate': 1.3, 'anim.rage': .35 } },
+  hostile: { name: 'Ostile', over: { 'anim.rate': 1.6, 'anim.sway': 1.7, 'anim.swayRate': 1.5, 'anim.rage': .8 } },
+  frenzy: { name: 'Furia', over: { 'anim.rate': 2.2, 'anim.sway': 2.2, 'anim.swayRate': 2, 'anim.rage': 1 } },
+};
+
 export const CREATURE_TYPES = {
-  'flow-smoke': { id: 'flow-smoke', label: 'Mostro di fumo (tunnel)', schema: FLOW_SMOKE_SCHEMA, create: createFlowSmoke },
+  'flow-smoke': { id: 'flow-smoke', label: 'Mostro di fumo (tunnel)', schema: FLOW_SMOKE_SCHEMA, create: createFlowSmoke, envs: ['tunnel', 'black', 'neutral'], view: null, motion: null,
+    ui: { dissolve: 'Dissolvi', auto: 'Ciclo auto', tabs: ['smoke', 'anim', 'look', 'fx'] } },
+  'hall-crowd': { id: 'hall-crowd', label: 'Folla della sala', schema: HALL_CROWD_SCHEMA, create: createHallCrowd, envs: ['hall', 'black'], target: { x: 0, z: -72 },
+    view: { dist: 21, pitch: -.018, ty: 2, panLimit: 4, maxDist: 60, close: { dist: 12, panY: -.2, panZ: -1, pitch: 0 } }, motion: MOTION_HALL,
+    ui: { dissolve: 'Invasione', auto: 'Ripeti', tabs: ['smoke', 'anim', 'look', 'fx'] } },
 };

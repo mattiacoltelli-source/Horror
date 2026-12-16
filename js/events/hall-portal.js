@@ -783,5 +783,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
   A.metrics = { palettes: C.map((c) => c.look.palette), creatures: NC, instances, eyeInstances: eA.length, texturedEyes: mons0.length, fogWisps: FOG, residues: NR, mass: MASS, drawCalls: 6, tiers: TIERS.map((t) => `${t.name}:${t.n}x${t.parts}`) };
   A.debug = { C, look, uniforms, portalU, state, get tInv() { return tInv; }, TIMELINE, meshes: { smoke, eyes, eyes2, portal, spill, tallFog, spriteFace } };
   A.forceTime = (t) => { A.t = t; };
+  // rilascio delle risorse GPU proprie dell'istanza (il gioco non lo chiama: serve al banco di prova, che ricostruisce la folla piu' volte)
+  A.dispose = () => { A.release(); plasmaObj?.dispose?.(); plasmaObj = null; lookTex.dispose(); stateTex.dispose(); spriteU.uTex.value?.dispose?.(); };
   return A;
 }

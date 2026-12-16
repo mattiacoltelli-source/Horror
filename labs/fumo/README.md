@@ -4,7 +4,7 @@ Strumento di sviluppo creature. Pagina: `labs/fumo/index.html` (la vecchia pagin
 
 ## Architettura
 - `lab/main.js` bootstrap · `lab/app.js` stato, preset, A/B, qualità · `lab/ui.js` UI generata dallo schema · `lab/stage.js` camera, ambienti, luci, post · `lab/creatures.js` registro creature (interfaccia comune: `objects/ready/position/update/actions/status/report/dispose`) · `lab/presets.js` preset e movimenti · `lab/embers.js` microbraci (solo lab).
-- Lato gioco (dati puri + adapter): `js/events/creature-config.js` (schema 89 parametri, formato JSON versionato `horror-creature-config` v1, `normalizeParams`, `parseConfig`) e `js/events/creature-tuning.js` (`tuneFlowDrain`, `applyCreatureConfig`).
+- Lato gioco (dati puri + adapter): `js/events/creature-config.js` (schema 89 parametri per il mostro del tunnel + `HALL_CROWD_SCHEMA`, formato JSON versionato `horror-creature-config` v1, `normalizeParams`, `parseConfig`) e `js/events/creature-tuning.js` (`tuneFlowDrain`, `applyCreatureConfig`).
 - Il mostro originale (`createFlowDrain`) non cambia comportamento: l'unico hook è `D.tune?.emit ?? 1` sull'emissione dei residui. Gli shader dell'istanza vengono patchati a runtime come già fanno `upgradeTunnel*`; ai valori di default i nuovi uniform sono neutri.
 
 ## Config JSON
@@ -18,6 +18,13 @@ applyCreatureConfig(drain, json);      // parse + patch
 drain.tuner.update(dt, drain.tuneParams);
 ```
 Parametri **solo lab** (non supportati nel gioco, dichiarati): `fx.embers.*` (microbraci) e `fx.haze.*` (distorsione aria). Il tab "Gioco" li elenca e verifica l'adapter su un drain di serie.
+
+## Folla della sala (`?c=hall-crowd`)
+Secondo tipo del registro, scelto dal menu in alto (cambia pagina con `?c=` e ricorda l'ultima scelta). Usa `createHallPortal()` del gioco senza modifiche di comportamento (aggiunto solo `A.dispose()`, mai chiamato dal gioco) con un giocatore logico fermo in (0.1, 1.62, −51).
+- Schema `HALL_CROWD_SCHEMA` (29 parametri: fumo, movimento, aspetto, interruttori) in `creature-config.js`; stesso JSON, `creature: "hall-crowd"`.
+- Adapter: `tuneHallCrowd(A)` (patch degli shader del fumo e degli occhi, riscrittura della texture `uLook` da una copia di base) e `hallCrowdCreateOptions(params)` (il seme `look.seed` si applica solo alla creazione: nel lab cambiarlo ricostruisce la folla). `applyCreatureConfig(A, json)` riconosce da solo il tipo.
+- Ambiente «Sala» (pareti, tre lampade calde, nebbia del gioco), vista predefinita dall'ingresso a ~21 m, «Invasione» salta a 12,3 s, «Ripeti» fa ricominciare la sequenza (23,8 s) senza ricostruire.
+- Nessun parametro solo-lab: tutti i 29 sono applicabili dal gioco, che però **non chiama ancora** l'adapter.
 
 ## Storage
 Solo `localStorage` (`ng_creature_lab_v1`): preset utente, ultima configurazione, scena, qualità.

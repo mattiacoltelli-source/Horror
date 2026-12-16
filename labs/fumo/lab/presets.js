@@ -14,6 +14,15 @@ export const BUILTIN = {
     { id: 'dissolving', name: 'Dissolving Entity', over: { 'anim.dissolve.on': true, 'anim.dissolve.amount': .9, 'anim.dissolve.period': 12, 'anim.disint.on': true, 'anim.disint.amount': .5, 'anim.detach.amount': 2, 'smoke.opacity': .8, 'fx.cavities.on': true, 'fx.cavities.amount': .6, 'look.main': '#9aa6ad', 'fx.embers.on': true, 'fx.embers.count': 160, 'fx.embers.speed': .8 } },
     { id: 'minimal', name: 'Minimal Whisper', over: { 'smoke.density': .7, 'smoke.opacity': .75, 'smoke.count': 55, 'fx.veins.on': false, 'fx.cracks.on': false, 'fx.streaks.on': false, 'fx.trails.on': false } },
   ],
+  'hall-crowd': [
+    { id: 'orig', name: 'Folla Originale', over: {} },
+    { id: 'dense', name: 'Folla Fitta', over: { 'smoke.density': 1.5, 'smoke.opacity': 1.15, 'smoke.puffSize': 1.2, 'smoke.turbulence': 1.3, 'look.light': .8, 'look.veins.intensity': 1.4, 'look.eyes.intensity': 1.3 } },
+    { id: 'tunnel', name: 'Qualità tunnel (prova)', over: { 'smoke.density': 1.6, 'smoke.opacity': 1.2, 'smoke.puffSize': 1.1, 'smoke.variety': 1.4, 'smoke.turbulence': 1.5, 'smoke.turbSpeed': 1.2, 'smoke.inner': 1.5, 'look.light': .7, 'look.veins.intensity': 1.8, 'look.veins.color': '#ff6a3c', 'look.veins.mix': .7, 'look.eyes.intensity': 1.5, 'look.eyes.size': 1.25, 'anim.sway': 1.3, 'anim.rage': .3 } },
+    { id: 'night', name: 'Notte Blu', over: { 'look.smoke.color': '#3f5f95', 'look.smoke.mix': .65, 'look.veins.color': '#3f8cff', 'look.veins.mix': .9, 'look.eyes.color': '#8fd0ff', 'look.eyes.mix': .9, 'look.light': 1.3, 'smoke.opacity': .9 } },
+    { id: 'ember', name: 'Brace', over: { 'look.smoke.color': '#2a2018', 'look.smoke.mix': .6, 'look.veins.intensity': 2.2, 'look.veins.color': '#ff7a1a', 'look.veins.mix': 1, 'look.eyes.color': '#ffb02a', 'look.eyes.mix': 1, 'look.eyes.intensity': 1.4, 'anim.rage': .7 } },
+    { id: 'ghosts', name: 'Spettri', over: { 'smoke.opacity': .55, 'smoke.density': .8, 'smoke.count': 70, 'look.smoke.color': '#9aa6b0', 'look.smoke.mix': .8, 'look.veins.intensity': .3, 'look.eyes.size': 1.4, 'anim.rate': .7, 'anim.sway': 1.6, 'anim.swayRate': .6 } },
+    { id: 'horde', name: 'Orda Ostile', over: { 'smoke.width': 1.25, 'smoke.height': 1.2, 'smoke.turbulence': 1.8, 'smoke.turbSpeed': 1.5, 'anim.rate': 1.8, 'anim.sway': 2, 'anim.swayRate': 1.6, 'anim.rage': 1, 'look.eyes.intensity': 1.6, 'look.veins.intensity': 1.6 } },
+  ],
 };
 
 // Preset di movimento: toccano solo i parametri 'anim.*' (prima li riportano tutti al valore iniziale)
@@ -27,10 +36,10 @@ export const MOTION_PRESETS = {
 };
 
 export const paramsFor = (schema, over) => ({ ...defaultsOf(schema), ...over });
-export function applyMotion(schema, params, key) {
+export function applyMotion(schema, params, key, table = MOTION_PRESETS) {
   const d = defaultsOf(schema), next = { ...params };
   for (const id of Object.keys(d)) if (id.startsWith('anim.')) next[id] = d[id];
-  return Object.assign(next, MOTION_PRESETS[key].over);
+  return Object.assign(next, table[key].over);
 }
 
 // ---- archivio locale (nessun servizio esterno) ----

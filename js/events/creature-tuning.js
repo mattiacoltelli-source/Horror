@@ -9,7 +9,7 @@
 //
 // 'params' e' l'oggetto piatto di creature-config.js ({ 'smoke.density': 1, ... }).
 import * as THREE from 'three';
-import { FLOW_SMOKE_SCHEMA, defaultsOf } from './creature-config.js';
+import { FLOW_SMOKE_SCHEMA, HALL_CROWD_SCHEMA, defaultsOf } from './creature-config.js';
 
 const swap = (src, a, b, all = false) => { if (!src.includes(a)) throw new Error('patch non applicabile: ' + a.slice(0, 56)); return all ? src.split(a).join(b) : src.replace(a, b); };
 
@@ -213,12 +213,128 @@ export async function tuneFlowDrain(drain, { timeout = 8000 } = {}) {
   return API;
 }
 
-// Applica una configurazione importata (documento JSON del laboratorio) a un mostro del gioco gia' creato. Restituisce il rapporto di applicazione.
+// ======================= folla della sala (createHallPortal) =======================
+// Stessa idea del mostro del tunnel: nessuna modifica al modulo del gioco. Le patch riguardano solo gli shader dell'istanza ricevuta e sono neutre ai valori di default;
+// gli aspetti individuali (una piccola DataTexture, 5 texel per figura) vengono riscalati a partire da una copia dei valori originali.
+const HALL_VERT_DECL = 'uniform float uLabTA, uLabTV, uLabInner, uLabPuff, uLabAlpha, uLabQty, uLabLight, uLabSmokeMix, uLabVeinMix; uniform vec3 uLabSmoke, uLabVeinCol;';
+const HALL_EYE_DECL = 'uniform float uLabEyeSize, uLabEyeMix; uniform vec3 uLabEyeCol;';
+function patchHallSmoke(src) {
+  let v = src;
+  v = swap(v, 'uniform float uTime, uMassT, uGlow, uSprite, uDens, uHorns; uniform vec4 uPortal;', 'uniform float uTime, uMassT, uGlow, uSprite, uDens, uHorns; uniform vec4 uPortal;\n      ' + HALL_VERT_DECL);
+  v = swap(v, 'turb(p * .9 + vec3(phase), tq * 2.4) * ((.13', 'turb(p * .9 + vec3(phase), tq * 2.4 * uLabTV) * uLabTA * ((.13');
+  v = swap(v, '.2 * sepa) * mon * mk', '.2 * sepa) * uLabInner * mon * mk');
+  v = swap(v, 'scale = min(scale, depth * .3);', 'scale = min(scale * uLabPuff, depth * .3);');
+  v = swap(v, 'alpha *= smoothstep(.5, 1.9, depth) * uDens *', 'alpha *= smoothstep(.5, 1.9, depth) * uLabAlpha * uDens *');
+  v = swap(v, 'if (cull > .5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);', 'if (kind < .5 && fract(phase * 8.713 + aB.z * 5.31) > uLabQty) cull = 1.0;\n        if (cull > .5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);');
+  v = swap(v, 'vec3 base = L0.rgb * (.5 + .8 * lit) * (.8 + .4 * fract(phase * 7.3));', 'vec3 base = mix(L0.rgb, uLabSmoke, uLabSmokeMix) * uLabLight * (.5 + .8 * lit) * (.8 + .4 * fract(phase * 7.3));');
+  v = swap(v, 'vPal = vCol; vEm0 = L1.rgb; vEm1 = L2.rgb; vTm = L4.xy;', 'vPal = vCol; vEm0 = mix(L1.rgb, uLabVeinCol * .5, uLabVeinMix); vEm1 = mix(L2.rgb, uLabVeinCol, uLabVeinMix); vTm = L4.xy;');
+  return v;
+}
+function patchHallEyes(src) {
+  let v = src;
+  v = swap(v, 'uniform sampler2D uState, uLook; uniform float uTime, uSprite, uFog; uniform vec4 uPortal;', 'uniform sampler2D uState, uLook; uniform float uTime, uSprite, uFog; uniform vec4 uPortal;\n      ' + HALL_EYE_DECL);
+  v = swap(v, 'W = sep * 8.4, H = W * .599;', 'W = sep * 8.4 * uLabEyeSize, H = W * .599;');
+  v = swap(v, 'vEm0 = L1.rgb; vEm1 = L2.rgb; vMid = L2.w; vTm = L4.xy;', 'vEm0 = mix(L1.rgb, uLabEyeCol * .5, uLabEyeMix); vEm1 = mix(L2.rgb, uLabEyeCol, uLabEyeMix); vMid = L2.w; vTm = L4.xy;');
+  return v;
+}
+const HALL_DEF = defaultsOf(HALL_CROWD_SCHEMA);
+const lin3 = (hex) => { const c = new THREE.Color().set(hex); return [c.r, c.g, c.b]; };
+const SMOKE_SCALE = .15;   // CROWD_LOOK.smoke: il fumo delle tavolozze e' moltiplicato per questo valore
+
+// Opzioni da passare a createHallPortal({ ..., look }) per i parametri che si applicano solo alla creazione (il seme degli aspetti).
+export function hallCrowdCreateOptions(params = {}) { return { look: { seed: Math.round(params['look.seed'] ?? HALL_DEF['look.seed']) } }; }
+
+export function tuneHallCrowd(A) {
+  const D = A?.debug;
+  if (!D?.uniforms || !D.look || !D.meshes?.smoke || !D.meshes?.eyes2) throw new Error('tuneHallCrowd: istanza di createHallPortal non valida');
+  const cap = { smoke: false, eyes: false, errors: [] };
+  const sm = D.meshes.smoke.material, ey = D.meshes.eyes2.material, U = sm.uniforms, EU = ey.uniforms, mesh = D.meshes;
+  const f1 = (v = 1) => ({ value: v });
+  try {
+    const vs = patchHallSmoke(sm.vertexShader);
+    Object.assign(U, { uLabTA: f1(), uLabTV: f1(), uLabInner: f1(), uLabPuff: f1(), uLabAlpha: f1(), uLabQty: f1(), uLabLight: f1(), uLabSmokeMix: f1(0), uLabVeinMix: f1(0), uLabSmoke: { value: new THREE.Vector3() }, uLabVeinCol: { value: new THREE.Vector3() } });
+    sm.vertexShader = vs; sm.needsUpdate = true; cap.smoke = true;
+  } catch (e) { cap.errors.push(e.message); }
+  try {
+    const vs = patchHallEyes(ey.vertexShader);
+    Object.assign(EU, { uLabEyeSize: f1(), uLabEyeMix: f1(0), uLabEyeCol: { value: new THREE.Vector3() } });
+    ey.vertexShader = vs; ey.needsUpdate = true; cap.eyes = true;
+  } catch (e) { cap.errors.push(e.message); }
+  const lookTex = U.uLook.value, data = D.look, base = Float32Array.from(data), rows = base.length / 20;
+  const monRow = (r) => base[r * 20 + 7] > 0, baseHorns = U.uHorns.value;
+  const mean = (col, only) => { let sum = 0, n = 0; for (let r = 0; r < rows; r++) if (!only || monRow(r)) { sum += base[r * 20 + col]; n++; } return n ? sum / n : 1; };
+  const means = { dens: mean(3), w: mean(12, true), h: mean(13, true), sway: mean(14), swayF: mean(15), rate: mean(16) };
+  let lastKey = '';
+  const saved = { sprite: { u: null, vis: null }, eyes: { vis: [] } };
+  function rewrite(P) {
+    const key = [P['smoke.density'], P['smoke.width'], P['smoke.height'], P['smoke.variety'], P['look.veins.intensity'], P['look.eyes.intensity'], P['anim.rate'], P['anim.sway'], P['anim.swayRate'], P['anim.rage']].join('|');
+    if (key === lastKey) return; lastKey = key;
+    const k = P['smoke.variety'], spread = (v, m) => (k === 1 ? v : Math.max(0, m + (v - m) * k));
+    for (let r = 0; r < rows; r++) {
+      const o = r * 20, mon = monRow(r);
+      data[o + 3] = spread(base[o + 3], means.dens) * P['smoke.density'];
+      data[o + 7] = base[o + 7] * P['look.veins.intensity'];
+      data[o + 11] = base[o + 11] * P['look.eyes.intensity'];
+      data[o + 12] = mon ? spread(base[o + 12], means.w) * P['smoke.width'] : base[o + 12];
+      data[o + 13] = mon ? spread(base[o + 13], means.h) * P['smoke.height'] : base[o + 13];
+      data[o + 14] = spread(base[o + 14], means.sway) * P['anim.sway'];
+      data[o + 15] = spread(base[o + 15], means.swayF) * P['anim.swayRate'];
+      data[o + 16] = spread(base[o + 16], means.rate) * P['anim.rate'];
+      data[o + 18] = base[o + 18] + (1 - base[o + 18]) * P['anim.rage'];
+    }
+    lookTex.needsUpdate = true;
+  }
+  function apply(P) {
+    P = { ...HALL_DEF, ...P };
+    if (cap.smoke) {
+      rewrite(P);
+      U.uLabTA.value = P['smoke.turbulence']; U.uLabTV.value = P['smoke.turbSpeed']; U.uLabInner.value = P['smoke.inner'];
+      U.uLabPuff.value = P['smoke.puffSize']; U.uLabAlpha.value = P['smoke.opacity']; U.uLabQty.value = P['smoke.count'] / 100; U.uLabLight.value = P['look.light'];
+      const sc = lin3(P['look.smoke.color']); U.uLabSmoke.value.set(sc[0] * SMOKE_SCALE, sc[1] * SMOKE_SCALE, sc[2] * SMOKE_SCALE); U.uLabSmokeMix.value = P['look.smoke.mix'];
+      U.uLabVeinCol.value.set(...lin3(P['look.veins.color'])); U.uLabVeinMix.value = P['look.veins.mix'];
+      U.uHorns.value = !P['fx.horns.on'] ? 0 : P['fx.horns.only'] ? 3 : baseHorns;
+    }
+    if (cap.eyes) { EU.uLabEyeSize.value = P['look.eyes.size']; EU.uLabEyeCol.value.set(...lin3(P['look.eyes.color'])); EU.uLabEyeMix.value = P['look.eyes.mix']; }
+    // interruttori di visibilita': il gioco accende e spegne questi oggetti da solo (enable/release/fine), qui si ricorda lo stato e lo si impone solo finche' sono OFF
+    const running = A.live && !A.done;
+    const sf = mesh.spriteFace;
+    if (!P['fx.face.on']) { if (U.uSprite.value !== 0) { saved.sprite.u = U.uSprite.value; U.uSprite.value = 0; } if (sf.visible) { saved.sprite.vis = true; sf.visible = false; } }
+    else if (saved.sprite.u !== null || saved.sprite.vis !== null) { if (saved.sprite.u !== null) U.uSprite.value = saved.sprite.u; if (saved.sprite.vis !== null) sf.visible = running; saved.sprite.u = saved.sprite.vis = null; }
+    const eyeMeshes = [mesh.eyes, mesh.eyes2];
+    if (!P['fx.eyes.on']) { eyeMeshes.forEach((m, i) => { if (m.visible) { saved.eyes.vis[i] = true; m.visible = false; } }); }
+    else if (saved.eyes.vis.some(Boolean)) { eyeMeshes.forEach((m, i) => { if (saved.eyes.vis[i]) m.visible = running; }); saved.eyes.vis = []; }
+  }
+  const API = {
+    capabilities: cap, uniforms: U, eyeUniforms: EU, apply,
+    update(dt, P) { apply(P); },
+    report() {
+      const applied = [], unsupported = [];
+      for (const p of HALL_CROWD_SCHEMA) {
+        if (p.support !== 'game') unsupported.push({ id: p.id, reason: 'non ancora supportato dal motore di gioco (solo laboratorio)' });
+        else if (p.id.startsWith('look.eyes') && !cap.eyes) unsupported.push({ id: p.id, reason: 'shader degli occhi non patchabile in questa istanza' });
+        else if (!p.id.startsWith('look.eyes') && !p.id.startsWith('fx.') && !cap.smoke) unsupported.push({ id: p.id, reason: 'shader del fumo non patchabile in questa istanza' });
+        else applied.push(p.id);
+      }
+      return { applied, unsupported, errors: cap.errors.slice() };
+    },
+    dispose() { /* nessuna risorsa propria: texture e materiali sono della creatura */ },
+  };
+  apply(HALL_DEF);
+  return API;
+}
+
+// Applica una configurazione importata (documento JSON del laboratorio) a una creatura del gioco gia' creata. Restituisce il rapporto di applicazione.
+// flow-smoke: istanza di createFlowDrain · hall-crowd: istanza di createHallPortal (il seme degli aspetti si passa alla creazione: hallCrowdCreateOptions).
 export async function applyCreatureConfig(drain, doc) {
   const { parseConfig } = await import('./creature-config.js');
   const cfg = parseConfig(doc);
   if (!cfg.ok) return { ok: false, error: cfg.error };
-  if (cfg.creature !== 'flow-smoke') return { ok: false, error: 'questo adapter gestisce solo flow-smoke' };
+  if (cfg.creature === 'hall-crowd') {
+    const tuner = tuneHallCrowd(drain); tuner.apply(cfg.params);
+    drain.tuner = tuner; drain.tuneParams = cfg.params;   // il gioco chiama drain.tuner.update(dt, drain.tuneParams) dopo drain.update(dt, camera)
+    return { ok: true, ...tuner.report(cfg.params), warnings: cfg.warnings, unknown: cfg.unknown };
+  }
+  if (cfg.creature !== 'flow-smoke') return { ok: false, error: 'adapter non disponibile per: ' + cfg.creature };
   const tuner = await tuneFlowDrain(drain); tuner.apply(cfg.params, null);
   drain.tuner = tuner; drain.tuneParams = cfg.params;   // il gioco chiama drain.tuner.update(dt, drain.tuneParams) dopo drain.update(dt)
   return { ok: true, ...tuner.report(cfg.params), warnings: cfg.warnings, unknown: cfg.unknown };

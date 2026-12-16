@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { Stage, QUALITY, ENV_DEFAULTS, defaultScene } from './stage.js';
 import { CREATURE_TYPES } from './creatures.js';
 import { defaultsOf, normalizeParams, serializeConfig, parseConfig } from '../../../js/events/creature-config.js';
-import { listPresets, loadStore, saveStore, uid, applyMotion, paramsFor, BUILTIN } from './presets.js';
-import { applyCreatureConfig } from '../../../js/events/creature-tuning.js';
+import { listPresets, loadStore, saveStore, uid, applyMotion, paramsFor, BUILTIN, MOTION_PRESETS } from './presets.js';
+import { applyCreatureConfig, tuneHallCrowd, hallCrowdCreateOptions } from '../../../js/events/creature-tuning.js';
+import { createHallPortal } from '../../../js/events/hall-portal.js';
 import { createFlowDrain } from '../../../js/events/drain-presence-flow.js';
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -13,11 +14,16 @@ export class LabApp {
   constructor(canvas, query) {
     this.q = query; this.canvas = canvas; this.listeners = new Set();
     this.store = loadStore();
-    this.creatureId = 'flow-smoke'; this.type = CREATURE_TYPES[this.creatureId]; this.schema = this.type.schema;
     const saved = this.store.state || {};
+    const want = query.get('c') || saved.creature;
+    this.creatureId = CREATURE_TYPES[want] ? want : 'flow-smoke'; if (query.get('c') && saved.creature !== this.creatureId) { this.store.state = { ...saved, creature: this.creatureId }; saveStore(this.store); } this.type = CREATURE_TYPES[this.creatureId]; this.schema = this.type.schema;
     this.params = defaultsOf(this.schema); this.presetId = 'orig'; this.baseId = 'orig'; this.dirty = false;
-    this.scene = { ...defaultScene(), ...(saved.scene || {}) };
-    for (const k of ['fog', 'hemi', 'torch', 'side', 'back']) this.scene[k] = { ...defaultScene()[k], ...(saved.scene?.[k] || {}) };
+    // ogni creatura ricorda la propria scena (ambiente, luci, nebbia); la prima volta parte dall'ambiente adatto
+    const sv = saved.scenes?.[this.creatureId] || (this.creatureId === 'flow-smoke' ? saved.scene : null) || null;
+    const dflt = (env) => ({ env, ...clone(ENV_DEFAULTS[env]), customBg: false, grid: true, depthTint: false });
+    const base = dflt(sv && this.type.envs.includes(sv.env) ? sv.env : this.type.envs[0]);
+    this.scene = { ...base, ...(sv && this.type.envs.includes(sv.env) ? sv : {}) };
+    for (const k of ['fog', 'hemi', 'torch', 'side', 'back']) this.scene[k] = { ...base[k], ...((sv && this.type.envs.includes(sv.env) ? sv[k] : null) || {}) };
     this.quality = QUALITY[saved.quality] ? saved.quality : 'medium'; this.adaptive = saved.adaptive !== false;
     this.play = true; this.speed = 1; this.auto = query.get('auto') !== '0'; this.depthTint = false;
     this.ab = { on: false, source: 'orig', snap: null };
@@ -29,6 +35,7 @@ export class LabApp {
     this.B = null; this.A = null; this.loading = true; this.hold = 0; this.goneT = 0; this.clock = 0;
     this.stage = new Stage(canvas, { onContextLost: () => this._lost(true), onContextRestored: () => this._lost(false) });
     this.stage.adaptive = this.adaptive; this.stage.quality = this.quality;
+    if (this.type.view) this.stage.setViewDef(this.type.view);
     if (query.get('d')) this.stage.rig.goal.dist = this.stage.rig.dist = +query.get('d');
     this.stage.applySettings(this.scene);
     this.lightsTmp = []; this.lastT = performance.now(); this.statsT = 0; this.raf = 0; this._running = false;
@@ -41,20 +48,30 @@ export class LabApp {
     this.loading = true; this.emit('loading', true);
     this.B?.dispose(); this.A?.dispose(); this.B = this.A = null;
     const lowQuality = QUALITY[this.quality].creature === 'low', ctx = { scene: this.stage.scene, renderer: this.stage.renderer, camera: this.stage.camera, lowQuality };
-    const B = this.type.create(ctx), A = this.ab.on ? this.type.create(ctx) : null;
+    const B = this.type.create(ctx, this.params), A = this.ab.on ? this.type.create(ctx, this.paramsA()) : null;
+    this._builtKey = this._rkey();
     await Promise.all([B.ready, A?.ready]);
     if (this._disposed) { B.dispose(); A?.dispose(); return; }
     this.B = B; this.A = A; this.loading = false; this.hold = 0; this.goneT = 0; this.emit('loading', false); this.emit('creature');
   }
-  restart() { return this.rebuild(); }
+  restart() {   // le creature che sanno ricominciare da sole (la folla) non vengono ricostruite
+    if (!this.loading && this.B?.actions.restart && (!this.A || this.A.actions.restart)) { this.B.actions.restart(); this.A?.actions.restart(); this.hold = 0; return Promise.resolve(); }
+    return this.rebuild();
+  }
+  // i parametri con rebuild:true (es. il seme della folla) si applicano solo alla creazione: se cambiano, ricostruisco (con un attimo di pausa, cosi' uno slider non ricostruisce a ogni pixel)
+  _rkey() { const ids = this.schema.filter((p) => p.rebuild).map((p) => p.id); return !ids.length ? '' : ids.map((i) => this.params[i]).join(',') + (this.ab.on ? '|' + ids.map((i) => this.paramsA()[i]).join(',') : ''); }
+  _checkRebuild() {
+    if (this._rkey() === this._builtKey) return;
+    clearTimeout(this._rt); this._rt = setTimeout(() => { if (this._disposed) return; if (this.loading) return this._checkRebuild(); if (this._rkey() !== this._builtKey) this.rebuild(); }, 350);
+  }
   dissolve() { this.B?.actions.dissolve(); this.A?.actions.dissolve(); }
 
   // ---------- parametri ----------
-  setParam(id, v) { this.params[id] = v; this._touch(); }
+  setParam(id, v) { this.params[id] = v; this._touch(); this._checkRebuild(); }
   setParams(p, { presetId, baseId, dirty = false } = {}) {
     this.params = normalizeParams(this.schema, p).params;
     if (presetId !== undefined) this.presetId = presetId; if (baseId !== undefined) this.baseId = baseId;
-    this.dirty = dirty; this._persist(); this.emit('params');
+    this.dirty = dirty; this._persist(); this.emit('params'); this._checkRebuild();
   }
   _touch() { if (!this.dirty) { this.dirty = true; this.emit('dirty'); } this._persistSoon(); }
   presets() { return listPresets(this.creatureId, this.schema, this.store); }
@@ -82,19 +99,35 @@ export class LabApp {
     if (this.presetId === id) { this.presetId = 'orig'; this.baseId = 'orig'; this.dirty = true; }
     this._persist(); this.emit('presets'); return true;
   }
-  motion(key) { this.params = applyMotion(this.schema, this.params, key); this._touch(); this.emit('params'); }
+  motionTable() { return this.type.motion || MOTION_PRESETS; }
+  motion(key) { this.params = applyMotion(this.schema, this.params, key, this.motionTable()); this._touch(); this.emit('params'); }
 
   // ---------- esportazione / importazione ----------
   exportDoc(params = this.params) { return serializeConfig(this.creatureId, this.schema, params, this.currentName()); }
   exportText() { return JSON.stringify(this.exportDoc(), null, 2); }
   importText(text) {
     const r = parseConfig(text); if (!r.ok) return r;
-    this.creatureId = r.creature; this.type = CREATURE_TYPES[r.creature]; this.schema = this.type.schema;
+    if (r.creature !== this.creatureId) {   // JSON di un'altra creatura: lo salvo come configurazione di lavoro di quella e passo a lei
+      const st = this.store.state ||= {}; (st.creatures ||= {})[r.creature] = { params: r.params, presetId: 'imported', baseId: 'orig', dirty: true, importedName: r.name };
+      this.persistOk = saveStore(this.store); r.switching = true; this.switchTo(r.creature, 300); return r;
+    }
     this.setParams(r.params, { presetId: 'imported', baseId: 'orig', dirty: true }); this.importedName = r.name;
     return r;
   }
+  // cambio creatura: ricarico la pagina con ?c=<id> (UI, schema, vista e scena si rigenerano da zero: piu' robusto che rimontare tutto a caldo)
+  switchTo(id, delay = 0) {
+    if (!CREATURE_TYPES[id] || id === this.creatureId) return false;
+    this._persist(); this.store.state.creature = id; saveStore(this.store); this._running = false;
+    const u = new URL(location.href); u.searchParams.set('c', id); u.searchParams.delete('d');
+    setTimeout(() => { location.href = u.toString(); }, delay); return true;
+  }
   // verifica l'adapter usato dal gioco su una creatura nuova (non mostrata): applica la configurazione e restituisce il rapporto
   async verifyGameAdapter() {
+    if (this.creatureId === 'hall-crowd') {
+      const scene = new THREE.Scene(), group = new THREE.Group(); scene.add(group);
+      const A = createHallPortal({ scene, group, lowQuality: true, look: hallCrowdCreateOptions(this.params) });
+      try { return await applyCreatureConfig(A, this.exportDoc()); } finally { A.release?.(); group.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); scene.remove(group); }
+    }
     const scene = new THREE.Scene(), player = { pos: new THREE.Vector3(.3, 1.62, -21), forward: new THREE.Vector3(0, 0, -1) };
     const d = createFlowDrain({ scene, tunnel: null, player, lights: { lamps: [0, 0, 0, 1], lamp() {} }, audio: {}, glass: { done: true }, lowQuality: true });
     try {
@@ -110,8 +143,8 @@ export class LabApp {
   }
   defaultsA() { return this.presetById(this.ab.source)?.params || defaultsOf(this.schema); }
   paramsA() { return this.ab.source === 'snap' ? this.ab.snap : (this.presetById(this.ab.source)?.params || defaultsOf(this.schema)); }
-  setSnapshot() { this.ab.snap = clone(this.params); this.ab.source = 'snap'; this.emit('ab'); }
-  setSourceA(id) { this.ab.source = id; this.emit('ab'); }
+  setSnapshot() { this.ab.snap = clone(this.params); this.ab.source = 'snap'; this.emit('ab'); this._checkRebuild(); }
+  setSourceA(id) { this.ab.source = id; this.emit('ab'); this._checkRebuild(); }
 
   // ---------- scena e qualita' ----------
   setEnv(env) {
@@ -129,7 +162,7 @@ export class LabApp {
   _persistSoon() { clearTimeout(this._pt); this._pt = setTimeout(() => this._persist(), 400); }
   _persist() {
     clearTimeout(this._pt);
-    this.store.state = { scene: this.scene, quality: this.quality, adaptive: this.adaptive, creatures: { ...(this.store.state?.creatures || {}), [this.creatureId]: { params: this.params, presetId: this.presetId, baseId: this.baseId, dirty: this.dirty, importedName: this.importedName || '' } } };
+    this.store.state = { creature: this.creatureId, scene: this.creatureId === 'flow-smoke' ? this.scene : this.store.state?.scene, scenes: { ...(this.store.state?.scenes || {}), [this.creatureId]: this.scene }, quality: this.quality, adaptive: this.adaptive, creatures: { ...(this.store.state?.creatures || {}), [this.creatureId]: { params: this.params, presetId: this.presetId, baseId: this.baseId, dirty: this.dirty, importedName: this.importedName || '' } } };
     this.persistOk = saveStore(this.store);
   }
   _lost(v) {
@@ -148,12 +181,13 @@ export class LabApp {
   frame(now) {
     const dt = Math.min(.05, (now - this.lastT) / 1000); this.lastT = now;
     const B = this.B, A = this.A, st = this.stage;
-    if (!B || this.loading || st.lost) { st.render(dt, now, { x: .3, z: -45 }, []); return; }
+    if (!B || this.loading || st.lost) { st.render(dt, now, this.type.target || { x: .3, z: -45 }, []); return; }
     const sdt = this.play ? dt * this.speed : 0, center = new THREE.Vector3(B.position.x, 1.2, B.position.z);
     const env = { lights: st.smokeLights(center, this.lightsTmp), depthTint: this.scene.depthTint, pixelRatio: st.pixelRatio, time: this.clock };
     this.clock += sdt;
     B.update(sdt, this.params, env); if (A) A.update(sdt, this.paramsA(), env);
-    if (this.auto && this.play) {   // ciclo automatico: forma -> tiene ~12 s -> dissolve -> riparte
+    if (this.auto && this.play && B.autoStep) B.autoStep(sdt);   // la folla: a fine sequenza ricomincia da sola
+    else if (this.auto && this.play) {   // ciclo automatico: forma -> tiene ~12 s -> dissolve -> riparte
       const s = B.drain?.state;
       if (s === 'formed') { this.hold += sdt; if (this.hold > 12) { this.dissolve(); this.hold = 0; } } else this.hold = 0;
       if (s === 'gone') { this.goneT += sdt; if (this.goneT > 2 && !this._restarting) { this._restarting = true; this.restart().finally(() => { this._restarting = false; }); } } else this.goneT = 0;

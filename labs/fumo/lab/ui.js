@@ -1,6 +1,7 @@
 // Interfaccia del laboratorio: pannelli generati dallo schema della creatura (nessun controllo scritto a mano per parametro),
 // sezioni richiudibili, preset, confronto A/B, esportazione/importazione, informazioni tecniche.
 import { QUALITY } from './stage.js';
+import { CREATURE_TYPES } from './creatures.js';
 import { MOTION_PRESETS } from './presets.js';
 import { supportSummary } from '../../../js/events/creature-config.js';
 
@@ -13,6 +14,7 @@ const el = (tag, props = {}, ...kids) => {
 };
 const fmt = (v, step, unit = '') => { const d = step >= 1 ? 0 : step >= .1 ? 1 : step >= .01 ? 2 : 3; return (+v).toFixed(d) + (unit && unit !== '%' ? ' ' + unit : unit === '%' ? '%' : ''); };
 
+const ENV_LABEL = { black: 'Nero', tunnel: 'Tunnel horror', neutral: 'Neutro', hall: 'Sala' };
 const TABS = [['smoke', 'Fumo'], ['anim', 'Movimento'], ['look', 'Aspetto'], ['fx', 'Effetti'], ['scene', 'Scena'], ['presets', 'Preset'], ['game', 'Gioco'], ['info', 'Info']];
 
 export function buildUI(app) {
@@ -65,7 +67,7 @@ export function buildUI(app) {
     if (tab === 'anim') {
       const s = section('Preset di movimento', { open: true });
       s.body.append(el('p', { class: 'note', text: 'Impostano insieme i comportamenti qui sotto (gli altri parametri non cambiano).' }),
-        el('div', { class: 'chips' }, Object.entries(MOTION_PRESETS).map(([k, m]) => btn(m.name, () => { app.motion(k); toast('Movimento: ' + m.name); }))));
+        el('div', { class: 'chips' }, Object.entries(app.motionTable()).map(([k, m]) => btn(m.name, () => { app.motion(k); toast('Movimento: ' + m.name); }))));
       page.append(s.el);
     }
     const groups = new Map();
@@ -99,9 +101,9 @@ export function buildUI(app) {
     const S = () => app.scene, upd = () => app.sceneChanged();
     const env = section('Ambiente', { open: true });
     env.body.append(
-      seg([['black', 'Nero'], ['tunnel', 'Tunnel horror'], ['neutral', 'Neutro']], () => S().env, (v) => app.setEnv(v)).el,
-      el('p', { class: 'note', html: '' }, el('b', { text: 'Neutro' }), ': sfondo grigio, griglia da 1 m, anelli di distanza e righello. Serve a capire se il fumo ha volume senza farsi ingannare dalle luci.'),
-      toggle('Griglia, anelli e righello', () => S().grid, (v) => { S().grid = v; upd(); }).el,
+      seg(app.type.envs.map((e) => [e, ENV_LABEL[e]]), () => S().env, (v) => app.setEnv(v)).el,
+      app.type.envs.includes('neutral') ? el('p', { class: 'note' }, el('b', { text: 'Neutro' }), ': sfondo grigio, griglia da 1 m, anelli di distanza e righello. Serve a capire se il fumo ha volume senza farsi ingannare dalle luci.') : el('p', { class: 'note' }, el('b', { text: 'Sala' }), ': pareti, soffitto e le tre lampade calde della sala della folla, con la nebbia del gioco.'),
+      app.type.envs.includes('neutral') ? toggle('Griglia, anelli e righello', () => S().grid, (v) => { S().grid = v; upd(); }).el : null,
       toggle('Vista profondità (vicino = caldo, lontano = freddo)', () => S().depthTint, (v) => { S().depthTint = v; upd(); }).el,
       toggle('Sfondo personalizzato', () => S().customBg, (v) => { S().customBg = v; upd(); }).el,
       color('Colore sfondo', () => S().bg, (v) => { S().bg = v; S().customBg = true; upd(); ui.syncAll(); }).el);
@@ -138,12 +140,12 @@ export function buildUI(app) {
     const isUser = () => !app.presetById(app.presetId)?.builtin && app.presetById(app.presetId);
     const askName = (title, v) => ask(title, v);
     act.append(
-      btn('Salva', async () => { if (isUser()) { app.saveCurrent(); toast('Salvato'); } else { const n = await askName('Salva come', app.currentName() === 'Smoke Original' ? 'Nuova creatura' : app.currentName() + ' mod'); if (n) { app.saveAs(n); toast('Salvato: ' + n); } } }, 'pri'),
+      btn('Salva', async () => { if (isUser()) { app.saveCurrent(); toast('Salvato'); } else { const n = await askName('Salva come', app.currentName() === app.presetById('orig').name ? 'Nuova creatura' : app.currentName() + ' mod'); if (n) { app.saveAs(n); toast('Salvato: ' + n); } } }, 'pri'),
       btn('Salva come…', async () => { const n = await askName('Salva come', app.currentName() + ' mod'); if (n) { app.saveAs(n); toast('Salvato: ' + n); } }),
       btn('Duplica', () => { const id = app.duplicate(app.presetId === 'imported' ? 'orig' : app.presetId); toast(id ? 'Duplicato' : 'Niente da duplicare'); }),
       btn('Rinomina', async () => { const p = isUser(); if (!p) return toast('I preset iniziali non si rinominano'); const n = await askName('Rinomina', p.name); if (n) app.rename(app.presetId, n); }),
       btn('Elimina', async () => { const p = isUser(); if (!p) return toast('I preset iniziali non si eliminano'); if (await confirmBox(`Eliminare «${p.name}»?`)) { app.remove(app.presetId); toast('Eliminato'); } }, 'danger'),
-      btn('Ripristina iniziale', async () => { if (!app.dirty || await confirmBox('Tornare a «Smoke Original»? Le modifiche non salvate andranno perse.')) { app.resetToInitial(); toast('Configurazione iniziale'); } }));
+      btn('Ripristina iniziale', async () => { if (!app.dirty || await confirmBox(`Tornare a «${app.presetById('orig').name}»? Le modifiche non salvate andranno perse.`)) { app.resetToInitial(); toast('Configurazione iniziale'); } }));
     s.body.append(act, btn('Annulla modifiche (torna al preset caricato)', () => { app.resetToBase(); toast('Modifiche annullate'); }));
     s.body.lastChild.style.cssText = 'width:100%;margin-top:2px';
     page.append(s.el);
@@ -258,7 +260,9 @@ export function buildUI(app) {
   app.on((t) => { if (t === 'params' || t === 'scene') ui.syncAll(); });
 
   // barra superiore e overlay
-  const sel = $('#creatureSel'); sel.replaceChildren(el('option', { value: app.creatureId, text: app.type.label }));
+  const sel = $('#creatureSel'); sel.replaceChildren(...Object.values(CREATURE_TYPES).map((t) => el('option', { value: t.id, text: t.label }))); sel.value = app.creatureId;
+  sel.addEventListener('change', () => { if (!app.switchTo(sel.value)) sel.value = app.creatureId; });
+  $('#dissolveBtn').textContent = app.type.ui.dissolve; $('#autoBtn').textContent = app.type.ui.auto;
   $('#abBtn').addEventListener('click', () => app.setAB(!app.ab.on));
   app.on((t) => { if (t === 'ab') { $('#abBtn').classList.toggle('on', app.ab.on); $('#abBtn').setAttribute('aria-pressed', String(app.ab.on)); ui.syncAll(); drawLabels(); } });
   const play = $('#playBtn'), speed = $('#speedBtn'), SPEEDS = [.25, .5, 1, 2];

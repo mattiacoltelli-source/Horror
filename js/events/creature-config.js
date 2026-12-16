@@ -107,7 +107,45 @@ export const FLOW_SMOKE_SCHEMA = [
   r('fx.volumetric.intensity', 'fx', 'Luce volumetrica finta', 'Intensità', 0, 2, .01, .8, { dep: 'fx.volumetric.on' }),
 ];
 
-export const CREATURE_SCHEMAS = { 'flow-smoke': FLOW_SMOKE_SCHEMA };
+// Folla della sala (createHallPortal): le creature di fumo che attraversano il portale. Default = valori del gioco (la configurazione iniziale non cambia nulla).
+// Gli aspetti individuali (larghezza, densità, ritmo…) vengono riscalati senza rigenerare la folla; 'seed' va invece passato alla creazione (hallCrowdCreateOptions).
+export const HALL_CROWD_SCHEMA = [
+  // ---- FUMO ----
+  r('smoke.density', 'smoke', 'Densità e corpo', 'Densità', .2, 2.5, .01, 1),
+  r('smoke.opacity', 'smoke', 'Densità e corpo', 'Opacità', 0, 1.6, .01, 1, { hint: 'Sotto 1 le figure diventano più trasparenti.' }),
+  r('smoke.puffSize', 'smoke', 'Densità e corpo', 'Dimensione delle volute', .4, 2.2, .01, 1),
+  r('smoke.count', 'smoke', 'Densità e corpo', 'Quantità di particelle', 10, 100, 1, 100, { unit: '%' }),
+  r('smoke.width', 'smoke', 'Sagoma', 'Larghezza delle figure', .6, 1.7, .01, 1),
+  r('smoke.height', 'smoke', 'Sagoma', 'Altezza delle figure', .6, 1.5, .01, 1),
+  r('smoke.variety', 'smoke', 'Sagoma', 'Varietà tra una figura e l’altra', 0, 2.5, .01, 1, { hint: '0 = tutte uguali, 1 = come nel gioco, oltre = più diverse tra loro (larghezza, altezza, densità, ritmo, oscillazione).' }),
+  r('smoke.turbulence', 'smoke', 'Movimento del fumo', 'Turbolenza', 0, 3, .01, 1),
+  r('smoke.turbSpeed', 'smoke', 'Movimento del fumo', 'Velocità della turbolenza', 0, 3, .01, 1),
+  r('smoke.inner', 'smoke', 'Movimento del fumo', 'Moto interno (volute che si staccano)', 0, 3, .01, 1),
+  // ---- MOVIMENTO ----
+  r('anim.rate', 'anim', 'Ritmo', 'Ritmo proprio di ogni figura', .2, 3, .01, 1),
+  r('anim.sway', 'anim', 'Oscillazione', 'Oscillazione del corpo', 0, 4, .01, 1),
+  r('anim.swayRate', 'anim', 'Oscillazione', 'Frequenza dell’oscillazione', .2, 3, .01, 1),
+  r('anim.rage', 'anim', 'Occhi e rabbia', 'Rabbia minima (occhi più accesi)', 0, 1, .01, 0, { hint: 'Di norma gli occhi si accendono avvicinandosi: qui li accendi sempre.' }),
+  // ---- ASPETTO ----
+  r('look.light', 'look', 'Luce del fumo', 'Luminosità del fumo', .2, 4, .01, 1),
+  c('look.smoke.color', 'look', 'Colore del fumo', 'Colore del fumo', '#596070'),
+  r('look.smoke.mix', 'look', 'Colore del fumo', 'Quanto sostituire il colore di ogni figura', 0, 1, .01, 0, { hint: '0 = ogni figura mantiene la sua tavolozza (abisso, notte, viola…); 1 = tutta la folla dello stesso colore.' }),
+  r('look.veins.intensity', 'look', 'Venature', 'Intensità delle venature', 0, 3, .01, 1),
+  c('look.veins.color', 'look', 'Venature', 'Colore delle venature', '#e05a3c'),
+  r('look.veins.mix', 'look', 'Venature', 'Quanto sostituire il colore', 0, 1, .01, 0),
+  r('look.eyes.intensity', 'look', 'Occhi', 'Intensità degli occhi', 0, 2.5, .01, 1),
+  r('look.eyes.size', 'look', 'Occhi', 'Dimensione degli occhi', .5, 2.2, .01, 1),
+  c('look.eyes.color', 'look', 'Occhi', 'Colore degli occhi', '#ff3a2a'),
+  r('look.eyes.mix', 'look', 'Occhi', 'Quanto sostituire il colore', 0, 1, .01, 0),
+  r('look.seed', 'look', 'Folla', 'Sorteggio degli aspetti (seme)', 1, 9999, 1, 5821, { rebuild: true, hint: 'Rigenera la folla (tavolozze e proporzioni diverse): la scena riparte.' }),
+  // ---- EFFETTI ----
+  t('fx.horns.on', 'fx', 'Corna', 'Corna', true),
+  t('fx.horns.only', 'fx', 'Corna', 'Solo corna (verifica della forma)', false, { dep: 'fx.horns.on' }),
+  t('fx.eyes.on', 'fx', 'Occhi e fratture', 'Occhi e fratture', true),
+  t('fx.face.on', 'fx', 'Volto illustrato', 'Volto illustrato di fumo', true, { hint: 'Il volto disegnato sulla testa dei mostri grandi.' }),
+];
+
+export const CREATURE_SCHEMAS = { 'flow-smoke': FLOW_SMOKE_SCHEMA, 'hall-crowd': HALL_CROWD_SCHEMA };
 
 export const defaultsOf = (schema) => Object.fromEntries(schema.map((p) => [p.id, p.def]));
 export const paramById = (schema) => new Map(schema.map((p) => [p.id, p]));
