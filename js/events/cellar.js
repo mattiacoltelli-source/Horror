@@ -337,7 +337,7 @@ export function createCellar({ scene, mats, player, camera, renderer, audio, lig
     // uscita senza stacco: la porta si apre da sola mentre ti avvicini e oltre si vede il reparto; attraversata la soglia sei nel corridoio
     if (C.apDone && P.z < CELLAR.z0 - CELLAR.l + 9 && C.state === 'play') {
       if (!C.exitStarted) { C.exitStarted = true; exT = 0; if (exCap) exCap.visible = false; C.bx = [C.bounds[0], C.bounds[1]]; story.preview('ward', (CELLAR.z0 - CELLAR.l) - WARD.z0); audio.squeak?.(1.4, new THREE.Vector3(0, 1, CELLAR.z0 - CELLAR.l)); }
-      { const B = C.bounds, zf = CELLAR.z0 - CELLAR.l; B[2] = Math.abs(P.x) < 0.75 ? zf - 3 : zf + 1.4; if (P.z < zf + 0.3) { B[0] = -0.8; B[1] = 0.8; } else if (C.bx) { B[0] = C.bx[0]; B[1] = C.bx[1]; } }   // si passa solo dal varco (largo 2 m)
+      { const B = C.bounds, zf = CELLAR.z0 - CELLAR.l; if (P.z < zf + 1.4) { B[0] = -0.8; B[1] = 0.8; B[2] = zf - 3; } else { if (C.bx) { B[0] = C.bx[0]; B[1] = C.bx[1]; } B[2] = Math.abs(P.x) < 0.75 ? zf - 3 : zf + 1.4; } }   // si passa solo dal varco; corridoio continuo da 1,4 m prima della soglia (il limite non scatta piu' sotto i piedi)
       exT += dt; const a = Math.min(1.5, exT * 0.55); if (exL) exL.rotation.y = a; if (exR) exR.rotation.y = -a;
     }
     if (C.exitStarted && P.z < CELLAR.z0 - CELLAR.l - 0.7 && C.state === 'play') { C.state = 'leaving'; story.cross('cellar', 'ward', (CELLAR.z0 - CELLAR.l) - WARD.z0); }
