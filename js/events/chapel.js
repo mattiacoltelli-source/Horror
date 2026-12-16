@@ -59,7 +59,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
     const el=ensureCount(),t=C.time,left=COUNT_AT+COUNT-t;
     if(t>COUNT_AT-.8){el.textContent=countText(left);el.style.opacity=left>0?(left<6?.7:.38):0;el.style.color=left<6?'#e0845c':'#e0c898';}
     let text='';for(const [t0,line] of NARRATION)if(t>=t0&&t<t0+3.8)text=line;
-    if(text){subtitle.textContent=text;subtitle.style.whiteSpace='pre-line';subtitle.style.opacity=1;}else if(subtitle.dataset.cd==='1')subtitle.style.opacity=0;
+    if(text){plain();subtitle.textContent=text;subtitle.style.whiteSpace='pre-line';subtitle.style.opacity=1;}else if(subtitle.dataset.cd==='1')subtitle.style.opacity=0;
     subtitle.dataset.cd=text?'1':'0';
     if(left<6&&!swelled){swelled=true;audio.swell?.(6,.6);}
     if(left<5.2&&left>0){const b=Math.floor(left);if(b!==lastBeat){lastBeat=b;audio.heartbeat?.(.35+.12*(5-b));}}
@@ -73,7 +73,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
       if(V.eyesOpen&&!vOpen){vOpen=true;vAudio.hit('open');}}
     if(scene.fog?.isFogExp2)scene.fog.density=.0065+V.fogBoost*.3;
     if(glow){glow.material.opacity=.9*V.sigGlow;glow.visible=V.sigGlow>.01;}
-    if(V.lineK>.01){subtitle.textContent=V.line;subtitle.style.opacity=V.lineK.toFixed(2);}else if(V.line===''&&subtitle.style.opacity!=='0')subtitle.style.opacity=0;
+    if(V.lineK>.01){plain();subtitle.textContent=V.line;subtitle.style.opacity=V.lineK.toFixed(2);}else if(V.line===''&&subtitle.style.opacity!=='0')subtitle.style.opacity=0;
   };
   const ascent=C.ascent=createChapelAscent({view:C,scene,camera,player,controls,audio,fade,soleLight,reduced,onCross:stopSun});
   const onSigil=()=>Math.hypot(player.pos.x-CHAPEL_FINAL_SIGIL[0],player.pos.z-CHAPEL_FINAL_SIGIL[2])<1.45&&Math.abs(player.pos.y-CHAPEL_FINAL_SIGIL[1])<.5;
@@ -81,6 +81,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
   C.prepare=()=>prepared??=(async()=>{await Promise.all([C.ready,ascent.ready]);if(vortexReady){const v=await vortexReady;await v?.prepare(renderer,camera,{compile:false});}await prepare?.({roots:[C.group,ascent.realm,...(C.monument?.fracture.root.children||[])]});await C.monument?.fracture.prepare(renderer,camera);C.prepared=true;})();
   C.invalidate=()=>{prepared=null;C.prepared=false;};
   const facing=(target,range,dot)=>{direction.copy(target).sub(player.pos);const distance=direction.length();return distance<range&&distance>.03&&direction.multiplyScalar(1/distance).dot(player.forward)>dot;};
+  const plain=()=>subtitle.classList.remove('urgent','note');   // le scritte della cappella hanno il look comune (come quelle dell'universo), non quello grande di suor Agnese
   const hideCaption=()=>{subtitle.style.opacity=0;};
   const save=()=>({
     roots:scene.children.filter(o=>!o.isLight&&o!==camera&&o!==C.group).map(root=>({root,visible:root.visible})),
