@@ -13,7 +13,7 @@ import { CROWD_PALETTES } from './hall-portal.js';
 const TAU = Math.PI * 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t;
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
-export const BUILD = 'v4 base+occhi';   // mostrata nel banco di prova: serve a capire se si sta vedendo la versione nuova
+export const BUILD = 'v5 senza gonna';   // mostrata nel banco di prova: serve a capire se si sta vedendo la versione nuova
 export const PHASES = { gather: 0, wander: 6, tell: 15, charge: 18.2, engulf: Infinity, release: Infinity, done: Infinity };
 // frasi delle anime (dall'inizio dell'abbraccio): nessuno dice mai al giocatore che al centro c'e' una via; sono loro a dirlo
 export const SOUL_LINES = [
@@ -139,7 +139,7 @@ const EYE_VERT = `attribute vec4 aE; uniform vec4 uMon[8], uMonB[8]; uniform flo
 export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso', gain = .24, params = {} } = {}) {
   const low = lowQuality || !!globalThis.__lowQ;
   const pal = CROWD_PALETTES.find((p) => p.name === palette) || CROWD_PALETTES[0];
-  const NV = low ? 700 : 1900, NM = low ? 4 : 6, MP = low ? 34 : 56, NF = low ? 16 : 32, NS = low ? 110 : 300;
+  const NV = low ? 700 : 1900, NM = low ? 4 : 6, MP = low ? 34 : 56, NF = low ? 16 : 32, NS = 0;   // niente gonna alla base: il tornado parte stretto e si allarga
   const group = new THREE.Group(); group.name = 'vortice-di-fumo'; scene.add(group);
   const A = { group, t: 0, phase: 'gather', ready: false, line: '', lineK: 0, sigGlow: 0, fogBoost: 0, eng: 0, tE: -1, tR: -1, done: false, C: new THREE.Vector3(), sigil: new THREE.Vector3(0, 0, -10), walkSpeedK: 1, stats: { particles: NV + NS + NM * MP, eyes: NM + NF } };
   let seed = 4421; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
