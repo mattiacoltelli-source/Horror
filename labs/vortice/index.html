@@ -13,7 +13,9 @@
 // Banco di prova: vortice di fumo con i mostri dentro, per la cappella (NON e' ancora nel gioco). Navata minimale con il sigillo al centro.
 // Trascina per guardarti attorno. Parametri: ?t=22 (parte da quel secondo, con avanzamento a passi), ?walk=1 (cammina da solo verso il sigillo), ?yaw=, ?pitch=, ?ui=0, ?q=low, ?pal=abisso|notte|viola|petrolio|bordeaux|cenere, ?gain=0.38, ?debug.
 import * as THREE from 'three';
-import { createSmokeVortex } from '../../js/events/smoke-vortex.js';
+// il service worker serve i file in cache: tolgo dalla cache solo il modulo del vortice (e la pagina) e lo ricarico con un parametro nuovo, cosi' si vede sempre l'ultima versione
+try { for (const k of await caches.keys()) { const c = await caches.open(k); for (const r of await c.keys()) if (/smoke-vortex\.js|\/labs\/vortice\//.test(r.url)) await c.delete(r); } } catch (e) {}
+const { createSmokeVortex, BUILD } = await import('../../js/events/smoke-vortex.js?v=' + Date.now());
 const q = new URLSearchParams(location.search);
 const canvas = document.getElementById('c'), st = document.getElementById('st'), sub = document.getElementById('sub'), asc = document.getElementById('asc');
 if (q.get('ui') === '0') document.getElementById('ui').style.display = 'none';
@@ -81,7 +83,7 @@ function frame(now) {
   step(dt * speed); window.__ready = true;
   if (A.line !== lastLine && A.line) sub.textContent = A.line; lastLine = A.line || lastLine; sub.style.opacity = A.lineK.toFixed(2);
   asc.style.opacity = A.phase === 'release' && A.t - A.tR > 2.5 || A.phase === 'done' ? 1 : 0;
-  st.textContent = `${A.phase}  t ${A.t.toFixed(1)} s  ${fps.toFixed(0)} fps  chiamate ${renderer.info.render.calls}  particelle ${A.stats.particles}`;
+  st.textContent = `[${BUILD}] ${A.phase}  t ${A.t.toFixed(1)} s  ${fps.toFixed(0)} fps  chiamate ${renderer.info.render.calls}  particelle ${A.stats.particles}`;
   renderer.render(scene, camera); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame); window.__lab = { A, scene, camera, renderer, fwd, step, set(y, p) { yaw = y; pitch = p; } };
