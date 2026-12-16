@@ -40,7 +40,7 @@ export function createDoorEvent({ scene, player, audio, lights, instab, say, cam
     if (E.state === 'over') stopPressure();
     const pz = player.pos.z; E.t += dt;
     // il portone si richiude alle tue spalle appena sei dentro la sala (come le altre porte: dietro non si torna)
-    if (!E.shut && E.curA != null && pz < Z_END - 1.3 && E.state !== 'burst' && E.state !== 'hush' && E.state !== 'idle') { E.shut = true; E.shutT = 0; audio.doorBang(doorPos, 0.9); player.addShake(0.5); instab.push(0.7, 4); }
+    if (!E.shut && E.curA != null && pz < Z_END - 1.3 && E.state !== 'burst' && E.state !== 'hush' && E.state !== 'idle') { E.shut = true; E.shutT = 0; player.zMax = Z_END - 0.55; audio.doorBang(doorPos, 0.9); player.addShake(0.5); instab.push(0.7, 4); }
     if (E.shut && E.shutT < 1) {
       E.shutT += dt * 2.2; const k = Math.min(1, E.shutT), a = E.curA * (1 - k * k) + (k > 0.85 ? 0.08 * Math.sin((k - 0.85) * 40) * (1 - k) : 0);
       if (left) left.rotation.y = -Math.max(0, a); if (right) right.rotation.y = Math.max(0, a);

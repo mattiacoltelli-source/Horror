@@ -8,7 +8,7 @@ export function createPlayer(camera, controls, audio) {
   const p = {
     pos: new THREE.Vector3(0.1, EYE, 1.2), yaw: 0, pitch: 0,
     shake: 0, frozen: false, bobT: 0, speedNow: 0, lastStep: 0,
-    forward: new THREE.Vector3(0, 0, -1), lookMul: 1, speedMul: 1, zMin: Z_END + 0.5,
+    forward: new THREE.Vector3(0, 0, -1), lookMul: 1, speedMul: 1, zMin: Z_END + 0.5, zMax: Z_START - 0.4,   // zMax: limite verso l'ingresso (la sala della folla lo porta contro il portone chiuso)
     addShake(a) { p.shake = Math.min(1.5, p.shake + a); },
   };
   const f = new THREE.Vector3(), r = new THREE.Vector3(), tmp = new THREE.Vector3();
@@ -38,7 +38,7 @@ export function createPlayer(camera, controls, audio) {
       } else {
         const xl = p.pos.z < Z_END - 1.2 ? 5.4 : p.pos.z < Z_END + 0.3 ? 0.62 : W - RADIUS;   // oltre il portone la sala è larga
         p.pos.x = THREE.MathUtils.clamp(p.pos.x + tmp.x, -xl, xl);
-        p.pos.z = THREE.MathUtils.clamp(p.pos.z + tmp.z, p.zMin, Z_START - 0.4);
+        p.pos.z = THREE.MathUtils.clamp(p.pos.z + tmp.z, p.zMin, p.zMax);
       }
     }
     // head-bob + passi
