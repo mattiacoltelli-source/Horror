@@ -6,9 +6,9 @@ import { createChapelView, CHAPEL, CHAPEL_PRACTICAL_LIGHTS } from '../world/impo
 
 export const CHAPEL_DOOR={x:-1.68,y:1.04,z:-487.5};
 export const CHAPEL_FINAL_SIGIL=CHAPEL.sigil;
-export function createImpossibleChapel(options){return createChapelVisit({...options,view:createChapelView({mats:options.mats,reduced:options.reduced,planetSky:options.planetSky,lowQuality:!!globalThis.__lowQ})});}
+export function createImpossibleChapel(options){return createChapelVisit({...options,vortex:!!options.vortex&&!options.reduced,view:createChapelView({mats:options.mats,reduced:options.reduced,planetSky:options.planetSky,lowQuality:!!globalThis.__lowQ})});}
 
-export function createChapelVisit({view,scene,camera,player,lights,audio,story,prepare,renderer,controls,actBtn,fade,subtitle,stopVoices=()=>{},getCellar=()=>null,soleLight,reduced=false}){
+export function createChapelVisit({view,scene,camera,player,lights,audio,story,prepare,renderer,controls,actBtn,fade,subtitle,stopVoices=()=>{},getCellar=()=>null,soleLight,reduced=false,vortex=false}){
   const C={...view,state:'idle',near:false,occupied:false,requestStart:false,time:0,finale:false},direction=new THREE.Vector3(),position=new THREE.Vector3(),baseFov=camera.fov;
   const hemi=scene.children.find(o=>o.isHemisphereLight),lookTarget=new THREE.Vector3(CHAPEL_DOOR.x,CHAPEL_DOOR.y,CHAPEL_DOOR.z);
   const cuePosition=[0,24,-861];
@@ -16,10 +16,25 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
   let solarAudio=null,solarLight=null;
   const stopSun=()=>{solarAudio?.stop();solarAudio=null;C.monument?.candles.setLevel(1);if(soleLight&&solarLight){soleLight.position.copy(solarLight.position);soleLight.color.copy(solarLight.color);soleLight.intensity=solarLight.intensity;soleLight.distance=solarLight.distance;soleLight.decay=solarLight.decay;solarLight=null;}};
   scene.add(C.group);
+  // Vortice di fumo con le anime (solo versione Alice): si forma nella navata, ti avvolge e ti dice di andare al centro, dove c'e' ASCENDI.
+  let V=null,glow=null,vortexStarted=false;
+  const vortexReady=vortex?import('./smoke-vortex.js').then(m=>{
+    V=m.createSmokeVortex({scene:C.group,lowQuality:!!globalThis.__lowQ,palette:'abisso'});V.setSigil(CHAPEL_FINAL_SIGIL[0],0,CHAPEL_FINAL_SIGIL[2]);
+    const cv=document.createElement('canvas');cv.width=cv.height=128;const g=cv.getContext('2d'),gr=g.createRadialGradient(64,64,6,64,64,62);gr.addColorStop(0,'rgba(255,255,255,.55)');gr.addColorStop(.55,'rgba(255,255,255,.22)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,128,128);
+    glow=new THREE.Mesh(new THREE.PlaneGeometry(4.2,4.2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),color:0xd89a52,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
+    glow.rotation.x=-Math.PI/2;glow.position.set(CHAPEL_FINAL_SIGIL[0],.04,CHAPEL_FINAL_SIGIL[2]);glow.visible=false;glow.name='alone-sigillo';C.group.add(glow);return V;
+  }).catch(()=>null):null;
+  const vortexStep=(dt)=>{
+    if(!V||!vortexStarted)return;
+    V.update(dt,camera);
+    if(scene.fog?.isFogExp2)scene.fog.density=.0065+V.fogBoost*.3;
+    if(glow){glow.material.opacity=.9*V.sigGlow;glow.visible=V.sigGlow>.01;}
+    if(V.lineK>.01){subtitle.textContent=V.line;subtitle.style.opacity=V.lineK.toFixed(2);}else if(V.line===''&&subtitle.style.opacity!=='0')subtitle.style.opacity=0;
+  };
   const ascent=C.ascent=createChapelAscent({view:C,scene,camera,player,controls,audio,fade,soleLight,reduced,onCross:stopSun});
   const onSigil=()=>Math.hypot(player.pos.x-CHAPEL_FINAL_SIGIL[0],player.pos.z-CHAPEL_FINAL_SIGIL[2])<1.45&&Math.abs(player.pos.y-CHAPEL_FINAL_SIGIL[1])<.5;
   const prompt=value=>{if(value===C.near)return;const owned=C.near;C.near=value;if(value){actBtn.textContent=C.finale?'ASCENDI':'APRI';actBtn.classList.remove('hidden');}else if(owned)actBtn.classList.add('hidden');};
-  C.prepare=()=>prepared??=(async()=>{await Promise.all([C.ready,ascent.ready]);await prepare?.({roots:[C.group,ascent.realm,...(C.monument?.fracture.root.children||[])]});await C.monument?.fracture.prepare(renderer,camera);C.prepared=true;})();
+  C.prepare=()=>prepared??=(async()=>{await Promise.all([C.ready,ascent.ready]);if(vortexReady){const v=await vortexReady;await v?.prepare(renderer,camera,{compile:false});}await prepare?.({roots:[C.group,ascent.realm,...(C.monument?.fracture.root.children||[])]});await C.monument?.fracture.prepare(renderer,camera);C.prepared=true;})();
   C.invalidate=()=>{prepared=null;C.prepared=false;};
   const facing=(target,range,dot)=>{direction.copy(target).sub(player.pos);const distance=direction.length();return distance<range&&distance>.03&&direction.multiplyScalar(1/distance).dot(player.forward)>dot;};
   const hideCaption=()=>{subtitle.style.opacity=0;};
@@ -42,7 +57,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
     for(const lamp of lights.lamps){lamp.mode='steady';lamp.dip=0;}
     player.pos.set(.1,1.62,-802.8);player.yaw=0;player.pitch=C.finale?.28:.10;player.box=C.bounds;player.speedNow=0;
     player.constrainMove=(x,z)=>C.move(x,z,player.pos);camera.fov=68;camera.far=240;camera.updateProjectionMatrix();
-    C.time=0;rumbleDone=false;C.resetArt?.();
+    C.time=0;rumbleDone=false;C.resetArt?.();vortexStarted=false;if(glow)glow.visible=false;
     const sun=C.monument?.sun;if(sun){solarAudio=audio.blackSun?.(sun.group.position.toArray());if(soleLight){solarLight={position:soleLight.position.clone(),color:soleLight.color.clone(),intensity:soleLight.intensity,distance:soleLight.distance,decay:soleLight.decay};soleLight.position.copy(sun.group.position);soleLight.color.setHex(0xffcf9a);soleLight.intensity=65;soleLight.distance=95;soleLight.decay=2;}}
   };
   const restore=()=>{
@@ -74,7 +89,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
     prompt(false);C.state='leaving';age=0;committed=false;player.frozen=true;rumble?.stop?.();rumble=null;stopSun();audio.duck?.(.2,.4);return true;
   };
   C.cancel=()=>{
-    ascent.cancel();stopSun();
+    ascent.cancel();vortexStarted=false;if(glow)glow.visible=false;if(V)V.group.visible=true;stopSun();
     if(C.occupied){C.group.visible=false;player.constrainMove=snapshot?.move;player.frozen=false;camera.fov=baseFov;camera.updateProjectionMatrix();hideCaption();}
     rumble?.stop?.();rumble=null;prompt(false);C.state='idle';C.occupied=false;C.requestStart=false;C.finale=false;conclude=null;snapshot=null;
   };
@@ -99,14 +114,14 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
   C.update=(dt,time)=>{
     if(!C.occupied||!(dt>0)||!Number.isFinite(dt))return;
     if(story?.busy()){C.cancel();return;}
-    if(C.state==='ascending'){hideCaption();ascent.update(dt);if(C.group.visible)C.updateView?.(dt,time,camera);return;}
+    if(C.state==='ascending'){if(!V?.line)hideCaption();vortexStep(dt);ascent.update(dt);if(C.group.visible)C.updateView?.(dt,time,camera);return;}
     age+=dt;
     if(C.state==='entering'||C.state==='leaving'){
       hideCaption();fade.style.opacity=age<.45?Math.min(1,age/.45):age<.60?1:Math.max(0,1-(age-.60)/.65);
       if(age>=.45&&!committed){committed=true;if(C.state==='entering')inside();else restore();}
       if(age>=1.25){const returning=C.state==='leaving';player.frozen=returning?snapshot.frozen:false;fade.style.opacity=0;C.state=returning?'idle':'inside';if(returning){subtitle.style.opacity=snapshot.caption;C.occupied=false;snapshot=null;cooldown=.8;}else audio.duck?.(.68,1.2);}
     }else if(C.state==='inside'){
-      C.time+=dt;prompt(!player.frozen&&(C.finale?onSigil():facing(position.set(...CHAPEL.entry),2.1,.5)));
+      C.time+=dt;if(V&&C.finale&&!vortexStarted&&C.time>3.5){V.reset(camera);vortexStarted=true;}vortexStep(dt);prompt(!player.frozen&&(C.finale?onSigil():facing(position.set(...CHAPEL.entry),2.1,.5)));
       // One quiet positional cue; never a loop or a delayed room callback.
       if(!rumbleDone&&C.time>12&&player.pos.z<-838){rumbleDone=true;rumble=audio.ambientCue?.('vent',cuePosition);}
     }

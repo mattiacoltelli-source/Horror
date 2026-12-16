@@ -13,7 +13,7 @@ import { CROWD_PALETTES } from './hall-portal.js';
 const TAU = Math.PI * 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t;
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
-export const BUILD = 'v5 senza gonna';   // mostrata nel banco di prova: serve a capire se si sta vedendo la versione nuova
+export const BUILD = 'v6 cappella';   // mostrata nel banco di prova: serve a capire se si sta vedendo la versione nuova
 export const PHASES = { gather: 0, wander: 6, tell: 15, charge: 18.2, engulf: Infinity, release: Infinity, done: Infinity };
 // frasi delle anime (dall'inizio dell'abbraccio): nessuno dice mai al giocatore che al centro c'e' una via; sono loro a dirlo
 export const SOUL_LINES = [
@@ -233,12 +233,12 @@ export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso
     eyeU.uHush.value = hush; eyeU.uAll.value = all; veinU.value = .75 * sstep(0, 1, grow);
     A.sigGlow = sigGlow; A.fogBoost = eng * .055 * (1 - col * .8); A.eng = eng;
   }
-  A.prepare = async (renderer, camera) => {
+  A.prepare = async (renderer, camera, { compile = true } = {}) => {
     const [look, eyeT] = await Promise.all([loadSmokeLookTextures().catch(() => null), loadEyeTextures().catch(() => null)]);
     renderer.initTexture?.(mist); renderer.initTexture?.(noise);
     if (look) { smokeMat.uniforms.uAtlas.value = look.atlas; smokeMat.uniforms.uVein.value = look.veins; renderer.initTexture?.(look.atlas); renderer.initTexture?.(look.veins); smokeMat.fragmentShader = hallLookFrag(); smokeMat.needsUpdate = true; A.look = true; }
     if (eyeT) { eyeU.uEye.value = eyeT[0]; eyeU.uCrk.value = eyeT[1]; renderer.initTexture?.(eyeT[0]); renderer.initTexture?.(eyeT[1]); eyes.visible = true; A.eyesTex = true; }
-    try { await (renderer.compileAsync ? renderer.compileAsync(group, camera, scene) : renderer.compile(group, camera, scene)); } catch (e) { console.warn(e.message); }
+    if (compile) try { await (renderer.compileAsync ? renderer.compileAsync(group, camera, scene) : renderer.compile(group, camera, scene)); } catch (e) { console.warn(e.message); }
     A.ready = true;
   };
 
