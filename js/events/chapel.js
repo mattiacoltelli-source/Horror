@@ -24,6 +24,31 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
     glow=new THREE.Mesh(new THREE.PlaneGeometry(4.2,4.2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),color:0xd89a52,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
     glow.rotation.x=-Math.PI/2;glow.position.set(CHAPEL_FINAL_SIGIL[0],.04,CHAPEL_FINAL_SIGIL[2]);glow.visible=false;glow.name='alone-sigillo';C.group.add(glow);return V;
   }).catch(()=>null):null;
+  // Conto alla rovescia (solo Alice, con il vortice): 30 secondi, le candele della cappella si consumano; quando l'ultima si spegne arrivano. Fino ad allora ASCENDI non c'e'.
+  const COUNT=30,COUNT_AT=2.5,NARRATION=[[1.2,'le candele sono contate.'],[5.6,'quando l’ultima si spegne,\narrivano.'],[11.5,'non andare via.\naspetta.']];
+  let countEl=null,lastBeat=-1,swelled=false;
+  const countText=left=>{const n=Math.min(COUNT,Math.ceil(left));return '0:'+String(Math.max(0,n)).padStart(2,'0');};
+  const ensureCount=()=>{if(countEl)return countEl;countEl=document.createElement('div');countEl.id='chapel-count';countEl.setAttribute('aria-hidden','true');
+    countEl.style.cssText='position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 13%);text-align:center;z-index:4;pointer-events:none;font:600 26px Georgia,serif;letter-spacing:.42em;text-indent:.42em;color:#e0c898;opacity:0;transition:opacity 1.6s,color .8s;text-shadow:0 0 10px #000,0 0 22px rgba(0,0,0,.9)';
+    document.body.appendChild(countEl);return countEl;};
+  const hideCount=()=>{if(countEl)countEl.style.opacity=0;};
+  const canAscend=()=>!V||V.phase==='release'||V.phase==='done';
+  const candleLevel=()=>{
+    if(!V||!C.finale||!C.monument?.candles)return;
+    const lv=!vortexStarted?1-.9*Math.min(1,Math.max(0,(C.time-COUNT_AT)/COUNT)):.1+.6*V.sigGlow;   // si consumano per 30 s, poi un filo di fiamma finche' il sigillo non si accende
+    C.monument.candles.setLevel(lv);
+  };
+  const countdownStep=()=>{
+    if(!V||!C.finale||vortexStarted)return;
+    const el=ensureCount(),t=C.time,left=COUNT_AT+COUNT-t;
+    if(t>COUNT_AT-.8){el.textContent=countText(left);el.style.opacity=left>0?(left<6?.95:.78):0;el.style.color=left<6?'#e0845c':'#e0c898';}
+    let text='';for(const [t0,line] of NARRATION)if(t>=t0&&t<t0+3.8)text=line;
+    if(text){subtitle.textContent=text;subtitle.style.whiteSpace='pre-line';subtitle.style.opacity=1;}else if(subtitle.dataset.cd==='1')subtitle.style.opacity=0;
+    subtitle.dataset.cd=text?'1':'0';
+    if(left<6&&!swelled){swelled=true;audio.swell?.(6,.6);}
+    if(left<5.2&&left>0){const b=Math.floor(left);if(b!==lastBeat){lastBeat=b;audio.heartbeat?.(.35+.12*(5-b));}}
+    if(left<=0){V.reset(camera);vortexStarted=true;hideCount();subtitle.style.opacity=0;subtitle.dataset.cd='0';subtitle.style.whiteSpace='';}
+  };
   const vortexStep=(dt)=>{
     if(!V||!vortexStarted)return;
     V.update(dt,camera);
@@ -57,7 +82,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
     for(const lamp of lights.lamps){lamp.mode='steady';lamp.dip=0;}
     player.pos.set(.1,1.62,-802.8);player.yaw=0;player.pitch=C.finale?.28:.10;player.box=C.bounds;player.speedNow=0;
     player.constrainMove=(x,z)=>C.move(x,z,player.pos);camera.fov=68;camera.far=240;camera.updateProjectionMatrix();
-    C.time=0;rumbleDone=false;C.resetArt?.();vortexStarted=false;if(glow)glow.visible=false;
+    C.time=0;rumbleDone=false;C.resetArt?.();vortexStarted=false;lastBeat=-1;swelled=false;hideCount();if(glow)glow.visible=false;
     const sun=C.monument?.sun;if(sun){solarAudio=audio.blackSun?.(sun.group.position.toArray());if(soleLight){solarLight={position:soleLight.position.clone(),color:soleLight.color.clone(),intensity:soleLight.intensity,distance:soleLight.distance,decay:soleLight.decay};soleLight.position.copy(sun.group.position);soleLight.color.setHex(0xffcf9a);soleLight.intensity=65;soleLight.distance=95;soleLight.decay=2;}}
   };
   const restore=()=>{
@@ -89,7 +114,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
     prompt(false);C.state='leaving';age=0;committed=false;player.frozen=true;rumble?.stop?.();rumble=null;stopSun();audio.duck?.(.2,.4);return true;
   };
   C.cancel=()=>{
-    ascent.cancel();vortexStarted=false;if(glow)glow.visible=false;if(V)V.group.visible=true;stopSun();
+    ascent.cancel();hideCount();vortexStarted=false;if(glow)glow.visible=false;if(V)V.group.visible=true;stopSun();
     if(C.occupied){C.group.visible=false;player.constrainMove=snapshot?.move;player.frozen=false;camera.fov=baseFov;camera.updateProjectionMatrix();hideCaption();}
     rumble?.stop?.();rumble=null;prompt(false);C.state='idle';C.occupied=false;C.requestStart=false;C.finale=false;conclude=null;snapshot=null;
   };
@@ -121,12 +146,12 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
       if(age>=.45&&!committed){committed=true;if(C.state==='entering')inside();else restore();}
       if(age>=1.25){const returning=C.state==='leaving';player.frozen=returning?snapshot.frozen:false;fade.style.opacity=0;C.state=returning?'idle':'inside';if(returning){subtitle.style.opacity=snapshot.caption;C.occupied=false;snapshot=null;cooldown=.8;}else audio.duck?.(.68,1.2);}
     }else if(C.state==='inside'){
-      C.time+=dt;if(V&&C.finale&&!vortexStarted&&C.time>3.5){V.reset(camera);vortexStarted=true;}vortexStep(dt);prompt(!player.frozen&&(C.finale?onSigil():facing(position.set(...CHAPEL.entry),2.1,.5)));
+      C.time+=dt;countdownStep();vortexStep(dt);prompt(!player.frozen&&(C.finale?(onSigil()&&canAscend()):facing(position.set(...CHAPEL.entry),2.1,.5)));
       // One quiet positional cue; never a loop or a delayed room callback.
       if(!rumbleDone&&C.time>12&&player.pos.z<-838){rumbleDone=true;rumble=audio.ambientCue?.('vent',cuePosition);}
     }
     if(C.group.visible){
-      C.updateView?.(C.state==='inside'?dt:0,time,camera);
+      C.updateView?.(C.state==='inside'?dt:0,time,camera);if(C.state==='inside')candleLevel();
       const sun=C.monument?.sun;if(sun&&C.state==='inside'){
         if(soleLight&&solarLight)soleLight.intensity=65*sun.state.radiance;
         solarAudio?.update();
