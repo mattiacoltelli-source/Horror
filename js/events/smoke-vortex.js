@@ -150,7 +150,7 @@ export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso
   const pal = CROWD_PALETTES.find((p) => p.name === palette) || CROWD_PALETTES[0];
   const SZ = size, NV = Math.round((low ? 700 : 1900) * (SZ > 1 ? 1.5 : 1)), NM = low ? 4 : 6, MP = low ? 34 : 56, NF = Math.round((low ? 16 : 32) * SZ), NS = 0;   // niente gonna alla base: il tornado parte stretto e si allarga
   const group = new THREE.Group(); group.name = 'vortice-di-fumo'; scene.add(group);
-  const A = { group, t: 0, phase: 'gather', ready: false, line: '', lineK: 0, sigGlow: 0, fogBoost: 0, eng: 0, tE: -1, tR: -1, done: false, C: new THREE.Vector3(), sigil: new THREE.Vector3(0, 0, -10), walkSpeedK: 1, rotK: params.rotK ?? 1, stats: { particles: NV + NS + NM * MP, eyes: NM + NF } };
+  const A = { group, t: 0, phase: 'gather', ready: false, line: '', lineK: 0, sigGlow: 0, fogBoost: 0, eng: 0, tE: -1, tR: -1, done: false, C: new THREE.Vector3(), sigil: new THREE.Vector3(0, 0, -10), walkSpeedK: 1, snd: { x: 0, y: 3, z: 0, level: 0, wind: 0, souls: 0, rot: 1 }, eyesOpen: false, rotK: params.rotK ?? 1, stats: { particles: NV + NS + NM * MP, eyes: NM + NF } };
   let timeR = 0; let seed = 4421; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
 
   // ---- particelle: vortice + mostri ----
@@ -319,6 +319,14 @@ export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso
       shared.uMon.value[i].set(m.x, hy, m.z, m.body);
       shared.uMonB.value[i].set(m.ph, m.sc, A.phase === 'charge' ? .8 : A.phase === 'engulf' ? .4 : 0, m.vis);
     });
+    {   // stato per il suono: livello, vento, anime, giri (il vortice e' una sorgente nello spazio; il livello segue la regia)
+      const ph = A.phase, tc = t - PHASES.charge, te = A.tE >= 0 ? t - A.tE : 0;
+      const level = ph === 'gather' ? .35 * grow : ph === 'wander' ? .5 : ph === 'tell' ? .45 * (1 - hush) + .45 * all : ph === 'charge' ? .6 + .4 * Math.min(1, tc / 3) : ph === 'engulf' ? 1 : ph === 'release' ? 1 - sstep(0, 7, colT) : 0;
+      const wind = ph === 'gather' ? .25 * grow : ph === 'wander' ? .35 : ph === 'tell' ? .2 : ph === 'charge' ? .7 : ph === 'engulf' ? .9 : ph === 'release' ? .9 * (1 - sstep(0, 6, colT)) : 0;
+      const souls = ph === 'engulf' ? sstep(0, 3, te) : ph === 'release' ? 1 - sstep(0, 4, colT) : ph === 'charge' ? .3 * sstep(0, 3, tc) : 0;
+      A.snd.x = centre.x; A.snd.y = 3; A.snd.z = centre.y; A.snd.level = level; A.snd.wind = wind; A.snd.souls = souls; A.snd.rot = spinRate;
+      A.eyesOpen = ph === 'tell' && all > .5;
+    }
     sync(camera, dt);
   };
   const tmp2 = new THREE.Vector2();

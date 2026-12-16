@@ -8,6 +8,7 @@ import { createBlackSunAudio } from './black-sun.js';
 import { createCollapseAudio } from './collapse.js';
 import { createSmokeBreathAudio } from './smoke-breath.js';
 import { createPortalAudio } from './hall-portal.js';
+import { createVortexAudio } from './vortex.js';
 
 const vib = (p) => { try { navigator.vibrate?.(p); } catch (_) {} };   // solo Android; altrove non fa nulla
 
@@ -20,6 +21,7 @@ export function createAudio() {
     get ambienceAllowed() { return ok && duckLevel > 0.5; },
     blackSun(position){return ok?createBlackSunAudio(ctx,noiseBuf,master,verbSend,position):null;},
     collapseScene(position){return ok?createCollapseAudio(ctx,noiseBuf,master,verbSend,position):null;},
+    vortex(){return ok&&!silenced&&!paused?createVortexAudio(ctx,noiseBuf,master,verbSend):null;},
     portalHall(position){return ok&&!silenced&&!paused?createPortalAudio(ctx,noiseBuf,master,verbSend,position):null;},
     smokeBreath(position){return ok&&!silenced&&!paused?createSmokeBreathAudio(ctx,noiseBuf,master,verbSend,position):null;},
     // A single short cloth movement, reserved for Agnese's acknowledgement.
