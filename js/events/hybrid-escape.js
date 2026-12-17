@@ -19,7 +19,7 @@ export function createHybridEscape({group,mats,bridge,player,controls,camera,aud
  let original=null,worldSnapshot=null,deathDetails=[],detailsRetired=false,bed=null,fallSound=null,stride=0,fallSide=1,visibleCue=-1,pointer=null,downX=0,downY=0,gestureMoved=false,swipe=null,lastPressure=-1,lastGuide='';
  const run=createRun();
  const hud=document.createElement('section');hud.id='escape-hud';hud.className='escape-hud hidden';hud.setAttribute('aria-label','Fuga');
- hud.innerHTML='<div class="escape-progress" aria-hidden="true"></div><div class="escape-pad"><button id="escape-qte" type="button"><span class="escape-symbol" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><path d="M5 16H27M19 8L27 16L19 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"/></svg></span><span class="escape-word"></span></button><div class="escape-time"><i></i></div></div><div class="escape-message" role="status" aria-live="polite"></div><div class="escape-blink"></div><div class="escape-dust" aria-hidden="true"></div><div class="escape-edge l" aria-hidden="true"><svg viewBox="0 0 48 96"><path d="M40 8L10 48L40 88M40 8" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="square"/></svg></div><div class="escape-edge r" aria-hidden="true"><svg viewBox="0 0 48 96"><path d="M8 8L38 48L8 88" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="square"/></svg></div><div class="escape-lanes hidden" aria-hidden="true"><div class="escape-cells"><i></i><i></i><i></i></div><div class="escape-turn"><svg viewBox="0 0 32 32" focusable="false"><path d="M5 16H27M19 8L27 16L19 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></svg><span></span></div></div>';
+ hud.innerHTML='<div class="escape-progress" aria-hidden="true"></div><div class="escape-pad"><button id="escape-qte" type="button"><span class="escape-symbol" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><path d="M5 16H27M19 8L27 16L19 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"/></svg></span><span class="escape-word"></span></button><div class="escape-time"><i></i></div></div><div class="escape-message" role="status" aria-live="polite"></div><div class="escape-blink"></div><div class="escape-dust" aria-hidden="true"></div><div class="escape-edge l" aria-hidden="true"><svg viewBox="0 0 48 96"><path d="M40 8L10 48L40 88M40 8" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="square"/></svg></div><div class="escape-edge r" aria-hidden="true"><svg viewBox="0 0 48 96"><path d="M8 8L38 48L8 88" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="square"/></svg></div><div class="escape-lanes hidden" aria-hidden="true"><div class="escape-cells"><i></i><i></i><i></i></div><div class="escape-turn"><b class="swipe" aria-hidden="true"><i></i></b><span></span></div></div>';
  document.body.appendChild(hud);
  const pad=hud.querySelector('.escape-pad'),button=hud.querySelector('button'),symbol=hud.querySelector('.escape-symbol'),word=hud.querySelector('.escape-word'),bar=hud.querySelector('i'),message=hud.querySelector('.escape-message'),blink=hud.querySelector('.escape-blink'),dustVeil=hud.querySelector('.escape-dust'),lanesEl=hud.querySelector('.escape-lanes'),edgeL=hud.querySelector('.escape-edge.l'),edgeR=hud.querySelector('.escape-edge.r'),cells=[...hud.querySelectorAll('.escape-cells i')],turnEl=hud.querySelector('.escape-turn'),turnWord=turnEl.querySelector('span'),progress=hud.querySelector('.escape-progress');
  const allowed=()=>controls.enabled&&E.active;
@@ -50,7 +50,7 @@ export function createHybridEscape({group,mats,bridge,player,controls,camera,aud
  pad.addEventListener('pointerdown',e=>{if(!allowed())return;gestureMoved=false;pointer=e.pointerId;downX=e.clientX;downY=e.clientY;try{button.setPointerCapture(pointer);}catch(_){}e.stopPropagation();});
  pad.addEventListener('pointermove',e=>{if(e.pointerId!==pointer)return;e.stopPropagation();if(Math.hypot(e.clientX-downX,e.clientY-downY)>15)gestureMoved=true;});
  const up=e=>{if(e.pointerId===pointer)pointer=null;};pad.addEventListener('pointerup',up);pad.addEventListener('pointercancel',up);
- // Comandi: swipe sinistra/destra = corsia, su = salta, giu' = abbassati; un tocco a meta' schermo cambia corsia. Tastiera: A/D/frecce, W/su/Spazio, S/giu'.
+ // Comandi: swipe sinistra/destra = corsia (un tocco non fa nulla: si scorre), su = salta, giu' = abbassati. Tastiera: A/D/frecce, W/su/Spazio, S/giu'.
  function move(dir){if(!allowed()||model.state!=='running'||!LANE_STAGES.has(model.stage.id))return;if(run.lane.move(dir)){try{navigator.vibrate?.(8);}catch(_){}}}
  function act(action,source){return allowed()&&model.state==='running'&&submit(action,source);}
  addEventListener('keydown',e=>{
@@ -64,13 +64,12 @@ export function createHybridEscape({group,mats,bridge,player,controls,camera,aud
  document.addEventListener('pointermove',e=>{
   if(!swipe||e.pointerId!==swipe.id||!allowed())return;
   const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y;
-  if(Math.abs(dx)>=SWIPE&&Math.abs(dx)>=Math.abs(dy)*.8){move(dx>0?1:-1);swipe.x=e.clientX;swipe.y=e.clientY;swipe.used=true;}
+  if(Math.abs(dx)>=SWIPE&&Math.abs(dx)>=Math.abs(dy)*.8){for(let n=Math.min(2,Math.floor(Math.abs(dx)/SWIPE));n>0;n--)move(dx>0?1:-1);swipe.x=e.clientX;swipe.y=e.clientY;swipe.used=true;}
   else if(Math.abs(dy)>=SWIPE&&Math.abs(dy)>Math.abs(dx)){act(dy<0?'jump':'duck','swipe');swipe.x=e.clientX;swipe.y=e.clientY;swipe.used=true;}
  },true);
  const endSwipe=e=>{
   if(!swipe||e.pointerId!==swipe.id)return;
   const s0=swipe;swipe=null;
-  if(e.type==='pointerup'&&!s0.used&&allowed()&&performance.now()-s0.t<350&&Math.hypot(e.clientX-s0.x,e.clientY-s0.y)<14)move(e.clientX<innerWidth/2?-1:1);
  };
  document.addEventListener('pointerup',endSwipe,true);document.addEventListener('pointercancel',endSwipe,true);
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&E.active){pointer=null;swipe=null;controls.reset?.();}});
@@ -123,7 +122,7 @@ export function createHybridEscape({group,mats,bridge,player,controls,camera,aud
    lastGuide=key;lanesEl.classList.toggle('hidden',!key);
    if(key){cells.forEach((c,l)=>{c.className=(adv.blocked[l]?'x ':'')+((demo>=0?demo:adv.lane)===l?'me':'');});
     lanesEl.classList.toggle('calm',!adv.any);
-    const dir=demo>=0?0:adv.dir,then=demo>=0?0:adv.then,W=['A SINISTRA','','A DESTRA'];turnEl.classList.toggle('on',dir!==0||then!==0||demo>=0);turnEl.dataset.dir=dir;turnWord.textContent=dir!==0?'SPOSTATI '+W[dir+1]:then!==0?'RESTA QUI · POI '+W[then+1]:demo>=0?'SCORRI DI LATO':'';
+    const dir=demo>=0?0:adv.dir,then=demo>=0?0:adv.then,W=['A SINISTRA','','A DESTRA'];turnEl.classList.toggle('on',dir!==0||then!==0||demo>=0);turnEl.dataset.dir=dir||(demo>=0?'demo':'0');turnWord.textContent=dir!==0?'SCORRI '+W[dir+1]:then!==0?'RESTA QUI · POI SCORRI '+W[then+1]:demo>=0?'SCORRI IL DITO DI LATO':'';
     edgeL.classList.toggle('on',dir<0&&demo<0);edgeR.classList.toggle('on',dir>0&&demo<0);}
   }
   if(Math.abs(run.pressure-lastPressure)>.02){lastPressure=run.pressure;dustVeil.style.opacity=Math.min(.85,run.pressure*1.1);}
@@ -147,7 +146,7 @@ export function createHybridEscape({group,mats,bridge,player,controls,camera,aud
    if(t>2.7&&!detailsRetired){for(const r of deathDetails)r.object.visible=false;detailsRetired=true;}
    ui();director.fall(model,dt);return;
   }
-  if(model.stage.id==='warning'&&model.state==='running'){const text=model.elapsed<4?'Scorri il dito a sinistra o a destra per cambiare corsia':'';if(message.textContent!==text)message.textContent=text;}
+  if(model.stage.id==='warning'&&model.state==='running'){const text=model.elapsed<4?'Per cambiare corsia fai scorrere il dito a sinistra o a destra (non serve toccare le caselle)':'';if(message.textContent!==text)message.textContent=text;}
   else if(model.stage.id==='approach'&&message.textContent)message.textContent='';
   else if(model.stage.id==='revelation'&&message.textContent)message.textContent='';
   for(const [at,metal]of[[4.1+Math.sqrt(4.66/1.62),true],[(model.marks['impossible-run']??Infinity)+JOINT_TELE+JOINT_FALL,false],[(model.marks['approach-left']??Infinity)+JOINT_TELE+JOINT_FALL,false]])if(previousAge<at&&model.age>=at)bed?.impact(.85,metal);

@@ -64,9 +64,9 @@ const early=expert.replace("if(id==='last-run'&&s.elapsed>1.05)once('jump2',()=>
   ({c,p}=await open());await p.evaluate(src=>__bot.start(src),expert);
   const word=()=>p.evaluate(()=>document.querySelector('.escape-turn span').textContent);
   for(let i=0;i<600;i++){r=await adv(p,.05);if(r.state!=='running'||r.d>=15.0)break;}
-  const w1=await word();console.log('guida a 15 m:',w1,JSON.stringify(r.x));assert.equal(w1,'RESTA QUI · POI A SINISTRA');
+  const w1=await word();console.log('guida a 15 m:',w1,JSON.stringify(r.x));assert.equal(w1,'RESTA QUI · POI SCORRI A SINISTRA');
   for(let i=0;i<600;i++){r=await adv(p,.05);if(r.state!=='running'||r.d>=16.75)break;}
-  const w2=await word();console.log('guida a 16,75 m:',w2);assert.equal(w2,'SPOSTATI A SINISTRA');
+  const w2=await word();console.log('guida a 16,75 m:',w2);assert.equal(w2,'SCORRI A SINISTRA');
   r=await adv(p,20);console.log('esperto',JSON.stringify(r));summary.expert=r;
   assert.equal(r.state,'complete');assert.deepEqual(r.actions,['duck','jump','jump']);assert.ok(r.minChase>=4.9,'giocatore esperto non inciampa');
   await c.close();
@@ -82,7 +82,7 @@ const early=expert.replace("if(id==='last-run'&&s.elapsed>1.05)once('jump2',()=>
   ({c,p}=await open());await p.evaluate(src=>__bot.start(src),centre);
   for(let i=0;i<400;i++){r=await adv(p,.05);if(r.state!=='running'||(r.stage==='impossible-run'&&r.d>14.4))break;}
   const guide=await p.evaluate(()=>{const l=document.querySelector('.escape-lanes');return{hidden:l.classList.contains('hidden'),cells:[...l.querySelectorAll('.escape-cells i')].map(i=>i.className),turn:l.querySelector('.escape-turn').dataset.dir,word:l.querySelector('.escape-turn span').textContent};});
-  console.log('guida',JSON.stringify(guide));assert.equal(guide.hidden,false);assert.equal(guide.word,'SPOSTATI A DESTRA');assert.ok(guide.cells[0].includes('x')&&guide.cells[1].includes('x')&&!guide.cells[2].includes('x'));
+  console.log('guida',JSON.stringify(guide));assert.equal(guide.hidden,false);assert.equal(guide.word,'SCORRI A DESTRA');assert.ok(guide.cells[0].includes('x')&&guide.cells[1].includes('x')&&!guide.cells[2].includes('x'));
   await shot(p,'09-guida-corsia');
   r=await adv(p,40);console.log('centro',JSON.stringify(r));summary.centre=r;
   assert.ok(r.dead&&r.reason==='crushed','due colpi ravvicinati = caduta');await c.close();
