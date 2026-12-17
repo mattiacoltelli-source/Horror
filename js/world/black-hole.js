@@ -187,7 +187,7 @@ export function createBlackHoleLens({ shadowRadius = 4.6, quality = 'high', redu
     uniforms.uCam.value.copy(camera.position);
     // il quadrato sta un po' dietro al centro (lungo la visuale: stessa immagine, scala compensata): cosi' non viene tagliato dalla sfera nera
     // e non si sovrappone alle colonne che stanno dietro al buco; le colonne davanti lo coprono normalmente
-    const cl = tmp.a.copy(camera.position).applyMatrix4(tmp.m), dist = Math.max(cl.length(), 1e-3), off = Math.max(P.push * shadowR, P.far - dist);
+    const cl = tmp.a.copy(camera.position).applyMatrix4(tmp.m), dist = Math.max(cl.length(), 1e-3), ws = tmp.b.setFromMatrixScale(parent.matrixWorld).x || 1, off = Math.max(P.push * shadowR, P.far / ws - dist);   // far e' in metri del mondo: con la crescita il gruppo si ingrandisce e il quadrato non deve uscire dal piano lontano della camera
     mesh.position.copy(cl).multiplyScalar(-off / dist); mesh.lookAt(camera.position); mesh.scale.setScalar(2 * ext() * rs * (dist + off) / dist);
   };
   L.apply();

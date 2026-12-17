@@ -39,22 +39,22 @@ export function createBlackSun({parent,quality='high',reduced=false}){
    }`}));disc.name='sole-nero-disco-gas';disc.rotation.set(-Math.PI/2+.065,.10,.12);disc.renderOrder=1;group.add(disc);
  // Aspetto realistico (lente gravitazionale a raggi + polvere): per ora solo nella versione Alice (?per=alice) e nel banco di prova.
  // ?buconero=new lo forza in ogni versione, ?buconero=orig riporta alone e disco di prima.
- let lens=null,dust=null;
+ let lens=null,dust=null,visual=VISUAL_SCALE;
  const lensBase={bright:1.8,rout:8.2,density:1.25,far:150};   // far: il buco nero si disegna oltre ogni colonna e muro, le colonne lo coprono sempre
  try{const qs=new URLSearchParams(globalThis.location?.search||''),flag=qs.get('buconero'),on=flag==='new'||(flag!=='orig'&&(qs.get('per')||'').trim().toLowerCase()==='alice');if(on){
-  group.position.y+=23;group.position.z-=11.5;   // piu' indietro e piu' in alto lungo la visuale dalla navata: l'immagine e' piu' piccola (~78%) e sta tra le colonne
+  group.position.y+=38;group.position.z-=22;visual=VISUAL_SCALE*2.4;   // molto piu' lontano e in alto, dietro le colonne, e ingrandito per restare grande sullo schermo
   lens=createBlackHoleLens({shadowRadius:radius,quality:low?'low':quality==='mid'?'medium':'high',reduced,params:lensBase});
   // la cappella lo guarda dalla navata (z -815), dal basso: il disco resta quasi di taglio come in Interstellar
   lens.setReferenceView(new THREE.Vector3(0,1.62-group.position.y,-815-group.position.z));
   group.add(lens.mesh);halo.visible=false;disc.visible=false;core.visible=false;   // l'ombra nera la disegna gia' la lente (la sfera tagliava la parte anteriore del disco)
-  dust=createBlackHoleDust({parent,center:group.position,quality:low?'low':'high',reduced});
+  dust=createBlackHoleDust({parent,center:group.position,quality:low?'low':'high',reduced,origin:{y:6,yr:26,z:-846,zr:26}});
  }}catch(e){lens=null;dust=null;halo.visible=true;disc.visible=true;core.visible=true;}
  const discInverse=new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(disc.quaternion.clone().invert()));
  const reflection={position:{value:group.position.clone()},radius:{value:radius},inverse:{value:discInverse},strength,time};
  const status={loaded:true,error:false,procedural:true},state={enabled:true,age:0,level:1,radiance:1,phase:'quiet',absorption:0,scale:1};
  // Visible horizon area follows swallowed mass, giving the first fragments a
  // clearer response without a timer, pulse or sudden size jump.
- const setAbsorption=value=>{state.absorption=THREE.MathUtils.clamp(Number.isFinite(value)?value:0,0,1);state.scale=Math.sqrt(1+(BLACK_SUN.maxAbsorptionScale**2-1)*state.absorption);group.scale.setScalar(state.scale*VISUAL_SCALE);reflection.radius.value=radius*state.scale*VISUAL_SCALE;if(lens){const a=state.absorption;lens.uniforms.uBright.value=lens.params.bright*(1+.5*a);lens.uniforms.uSpeed.value=lens.params.speed*(1+1.2*a);lens.uniforms.uGrain.value=lens.params.grain*(1+.35*a);dust?.setEnergy(a);}};setAbsorption(0);
+ const setAbsorption=value=>{state.absorption=THREE.MathUtils.clamp(Number.isFinite(value)?value:0,0,1);state.scale=Math.sqrt(1+(BLACK_SUN.maxAbsorptionScale**2-1)*state.absorption);group.scale.setScalar(state.scale*visual);reflection.radius.value=radius*state.scale*visual;if(lens){const a=state.absorption;lens.uniforms.uBright.value=lens.params.bright*(1+.5*a);lens.uniforms.uSpeed.value=lens.params.speed*(1+1.2*a);lens.uniforms.uGrain.value=lens.params.grain*(1+.35*a);dust?.setEnergy(a);}};setAbsorption(0);
  return{group,core,halo,disc,lens,dust,reflection,status,state,setAbsorption,get radius(){return reflection.radius.value;},ready:Promise.resolve(),
   reset(){state.age=0;time.value=0;state.level=1;state.radiance=state.enabled?1:0;setAbsorption(0);},
   trim(){},
