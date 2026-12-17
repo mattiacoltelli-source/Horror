@@ -136,6 +136,9 @@ void main() {
   // viraggio per canale + contrasto (equivalente leggero del color grading finale)
   rgb = pow(max(rgb, vec3(0.0)), vec3(1.0 + .3 * uGrade, 1.0 + .2 * uGrade, 1.0 + .02 * uGrade)) * (1.0 + .18 * uGrade);
   rgb = clamp(rgb, 0.0, 1.0); rgb = mix(rgb, rgb * rgb * (3.0 - 2.0 * rgb), clamp(uContrast, 0.0, 1.0));
+  #ifdef BEHIND
+  if (alpha < .02) discard;
+  #endif
   gl_FragColor = vec4(rgb, alpha);
   #include <colorspace_fragment>
 }`;
@@ -151,12 +154,13 @@ export function createBlackHoleLens({ shadowRadius = 4.6, quality = 'high', redu
     uRing: { value: P.ring }, uHalo: { value: P.halo }, uWarm: { value: P.warm }, uDens: { value: P.density }, uFade: { value: 1 }, uFil: { value: P.fil }, uSwirl: { value: P.swirl }, uGrade: { value: P.grade }, uContrast: { value: P.contrast }, uExt: { value: 12 },
   };
   const material = new THREE.ShaderMaterial({
-    uniforms, vertexShader: VERT, fragmentShader: FRAG, defines: { STEPS: steps }, transparent: !behind, depthWrite: false, depthTest: !behind, fog: false, toneMapped: false, side: THREE.DoubleSide,
+    uniforms, vertexShader: VERT, fragmentShader: FRAG, defines: behind ? { STEPS: steps, BEHIND: 1 } : { STEPS: steps }, transparent: !behind, depthWrite: behind, depthTest: true, fog: false, toneMapped: false, side: THREE.DoubleSide,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   });
   const ext = () => Math.max(P.rout * 1.7, 12);
   const geometry = new THREE.PlaneGeometry(1, 1);
-  const mesh = new THREE.Mesh(geometry, material); mesh.name = 'buco-nero-lente'; mesh.renderOrder = behind ? -12 : 2;   // behind: disegnato subito dopo il cielo, prima di ogni altra cosa, senza prova di profondita': qualunque elemento della scena lo copre mesh.frustumCulled = false;
+  const mesh = new THREE.Mesh(geometry, material); mesh.name = 'buco-nero-lente'; mesh.renderOrder = behind ? -12 : 2; mesh.frustumCulled = false;
+  // behind: disegnato nel passo opaco subito dopo il cielo e scrive la profondita': ogni elemento piu' vicino lo copre, stelle e nebulose piu' lontane restano nascoste dall'ombra
   const tmp = { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), m: new THREE.Matrix4(), ref: new THREE.Vector3(0, 0, 1) };
   const shadowR = shadowRadius;
   const L = { mesh, uniforms, material, params: P, rs, time: 0, dispose() { geometry.dispose(); material.dispose(); } };
