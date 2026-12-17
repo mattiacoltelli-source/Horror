@@ -6,10 +6,10 @@ const smooth=(a,b,t)=>THREE.MathUtils.smoothstep(t,a,b),noise=n=>{const f=Math.s
 export const ROOF_BAYS=[
  {id:'beam',z:9.15,w:6.7,d:2.3,at:4.1},
  {id:'gap',z:12.0,w:8.1,d:2.65,stage:'approach-gap',pre:'under-beam',delay:.8},
- {id:'left',z:16,w:8.8,d:2.8,stage:'impossible-run',pre:'revelation',delay:.2},
- {id:'right',z:18.75,w:9.2,d:2.6,stage:'approach-left',pre:'past-left-debris',delay:.2},
- {id:'last',z:21.7,w:9.6,d:2.65,stage:'last-run',pre:'past-right-debris',delay:.65},
- {id:'arrival',z:24.7,w:9.2,d:2.8,stage:'last-run',pre:'past-right-debris',delay:3.85},
+ {id:'left',z:16,w:8.8,d:2.8,stage:'impossible-run',pre:'revelation',delay:.3},
+ {id:'right',z:18.75,w:9.2,d:2.6,stage:'approach-left',pre:'none',delay:.3},
+ {id:'last',z:21.7,w:9.6,d:2.65,stage:'last-run',pre:'none',delay:.65},
+ {id:'arrival',z:24.7,w:9.2,d:2.8,stage:'last-run',pre:'none',delay:3.85},
 ];
 export function roofRelease(s,b){if(b.at!=null)return b.at;const m=s.marks||{};return m[b.stage]!=null?m[b.stage]+b.delay:m[b.pre]!=null?m[b.pre]+ESCAPE_STAGES[ESCAPE_INDEX[b.pre]].duration+b.delay:Infinity;}
 const PROFILE=[[-.98,-.66],[-.91,-.94],[-.53,-.90],[-.34,-1],[-.04,-.91],[.24,-.98],[.55,-.89],[.83,-.96],[.98,-.65],[.92,-.22],[1,.09],[.94,.69],[.69,.95],[.34,.88],[.12,1],[-.22,.93],[-.56,.99],[-.89,.83],[-1,.42],[-.93,.01]];

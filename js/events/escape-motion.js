@@ -28,7 +28,7 @@ export function createEscapeMotion({z0,eye=1.62}){
    // The dodge must establish its safe lane before reaching the structural
    // joint. A longer .76 authored-second slide softens the rapid lane change
    // while retaining clearance at both existing collision thresholds.
-   const lateral=stage.id==='past-left-debris'||stage.id==='past-right-debris';
+   const lateral=false;
    const lateralSeconds=lateral?Math.min(duration,.76/escapeRate(stage)):duration;
    xSpan=span(position.x,endX,velocity.x,harmonic((endX-position.x)/lateralSeconds,nextX),lateralSeconds);
    zSpan=span(position.z,endZ,velocity.z,harmonic((endZ-position.z)/duration,nextZ),duration);

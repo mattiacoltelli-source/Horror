@@ -3,6 +3,8 @@ import { mergeGeometries } from '../../vendor/three/utils/BufferGeometryUtils.js
 import { escapeProgress, ESCAPE_INDEX } from '../events/hybrid-escape-state.js';
 import { createEscapeCeiling } from './escape-ceiling.js';
 import { abyssMaterial } from './abyss-material.js';
+import { JOINTS as RUN_JOINTS, SLABS as RUN_SLABS, LANES as RUN_LANES } from '../events/escape-run.js';
+export const JOINT_TELE=.55,JOINT_FALL=.8;   // giunti del soffitto: avviso (crepe, polvere, ombra), poi caduta
 
 const clamp=THREE.MathUtils.clamp,smooth=(a,b,t)=>THREE.MathUtils.smoothstep(t,a,b);
 const noise=n=>{const x=Math.sin(n*127.1+31.7)*43758.5453;return x-Math.floor(x);};
@@ -74,7 +76,7 @@ export function createHybridEscapeArt({parent,mats,bridge,z0,wallPanels=[],ceili
  const obstacle=new THREE.Group();obstacle.add(new THREE.Mesh(columnGeometry,jointConcrete),new THREE.Mesh(rebarGeometry,metal));obstacle.name='giunto-strutturale-sinistro';group.add(obstacle);
  const rightObstacle=new THREE.Group();rightObstacle.add(new THREE.Mesh(columnGeometry,jointConcrete),new THREE.Mesh(rebarGeometry,metal));rightObstacle.name='giunto-strutturale-destro';group.add(rightObstacle);
  const joints=[[obstacle,'impossible-run',-.52,16,1],[rightObstacle,'approach-left',.52,18.75,-1]].map(([mesh,stage,x,z,side])=>({mesh,stage,x,z,side,rest:new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI/2*side,.10*side,-.035*side)),landing:new THREE.Quaternion().setFromEuler(new THREE.Euler(.035*side,.10*side,-.035*side))}));
- const poseJoints=state=>{for(const j of joints){const begin=state.marks?.[j.stage],t=begin===undefined?-1:Math.max(0,state.age-begin-.20),fallTime=1.35,hit=Math.max(0,t-fallTime),flight=Math.max(0,t)/fallTime;
+ const poseJoints=state=>{for(const j of joints){const begin=state.marks?.[j.stage],t=begin===undefined?-1:Math.max(0,state.age-begin-JOINT_TELE),fallTime=JOINT_FALL,hit=Math.max(0,t-fallTime),flight=Math.max(0,t)/fallTime;
   j.mesh.visible=true;j.mesh.position.set(j.x,t<fallTime?6.83-(6.83-.75)*flight*flight:.75+.035*Math.exp(-hit*8)*Math.sin(hit*23),z0-j.z);j.mesh.quaternion.slerpQuaternions(j.rest,j.landing,smooth(.08,.98,flight));
  }};
  const skirts=bridge.config.breaks.map(b=>{const s=breakSkirt(b,mats.stone);group.add(s.mesh);return s;});
@@ -93,6 +95,14 @@ export function createHybridEscapeArt({parent,mats,bridge,z0,wallPanels=[],ceili
  }
  const cg=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(cracks,3)).setAttribute('color',new THREE.Float32BufferAttribute(crackColour,3));cg.computeVertexNormals();cg.computeBoundingSphere();
  const crackMesh=new THREE.Mesh(cg,new THREE.MeshBasicMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));crackMesh.name='crepe-progressive';group.add(crackMesh);
+ // Corsa: ombre di avviso a terra, polvere che cade dal punto dell'impatto e macerie piccole (inciampo). Tutto nel gruppo del crollo: esiste solo durante la fuga.
+ const shadowTex=(()=>{const n=64,d=new Uint8Array(n*n*4);for(let y=0;y<n;y++)for(let x=0;x<n;x++){const u=(x+.5)/n*2-1,v=(y+.5)/n*2-1,r=Math.min(1,Math.hypot(u,v)),a=Math.pow(1-r*r,1.6),i=(y*n+x)*4;d[i]=d[i+1]=d[i+2]=0;d[i+3]=Math.round(255*a);}const t=new THREE.DataTexture(d,n,n,THREE.RGBAFormat);t.magFilter=t.minFilter=THREE.LinearFilter;t.needsUpdate=true;return t;})();
+ const spots=[...RUN_JOINTS.map(j=>({x:j.x,d:j.d,w:1.35,l:1.7,joint:true})),...RUN_SLABS.map(h=>({x:RUN_LANES[h.lane],d:h.d,w:1.25,l:1.1,joint:false}))];
+ for(const sp of spots){sp.material=new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,opacity:0,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,fog:false});sp.mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),sp.material);sp.mesh.rotation.x=-Math.PI/2;sp.mesh.position.set(sp.x,.03,z0-sp.d);sp.mesh.scale.set(sp.w,sp.l,1);sp.mesh.visible=false;sp.mesh.renderOrder=3;group.add(sp.mesh);}
+ const teleN=8,teleGeo=new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(spots.length*teleN*3),3).setUsage(THREE.DynamicDrawUsage));
+ const teleDust=new THREE.Points(teleGeo,new THREE.PointsMaterial({color:0x9c907e,size:.075,sizeAttenuation:true,transparent:true,opacity:0,depthWrite:false,fog:false}));teleDust.frustumCulled=false;teleDust.name='polvere-avviso';teleDust.visible=false;group.add(teleDust);
+ const slabGeo=slab(1.0,.84,.30,41),slabMeshes=RUN_SLABS.map((h,i)=>{const m=new THREE.Mesh(slabGeo,[floorSkin,fracture]);m.name='macerie-corsa-'+h.id;m.visible=false;m.rotation.set(0,i*1.7,0);group.add(m);return m;});
+ const warn=new Float32Array(spots.length);
  const roof=createEscapeCeiling({parent:ceiling?.parent||parent,ceiling,z0,metal,low,reduced});
  const wingPivots=[];for(const side of[-1,1]){const pivot=new THREE.Group();pivot.position.set(side*6,6.22,z0-9.15);const wing=new THREE.Mesh(beam.geometry,metal);wing.scale.x=4.3/3.4;wing.position.x=-side*2.15;pivot.add(wing);roof.root.add(pivot);wingPivots.push({pivot,side});}
  const ribParts=[],supportAngles={value:new THREE.Vector4()};let supportIndex=0;
@@ -141,20 +151,36 @@ export function createHybridEscapeArt({parent,mats,bridge,z0,wallPanels=[],ceili
    // view. One small pass, bounded lifetime, no large translucent cards.
    let burstAge=age-1.8,originX=0,originY=3.0,originZ=z0-8.5;
    const beamHit=4.1+Math.sqrt(4.66/1.62);if(age>=beamHit){burstAge=age-beamHit;originY=1.45;originZ=z0-9.15;}
-   if(marks['impossible-run']!==undefined){burstAge=age-marks['impossible-run']-1.55;originX=-.52;originY=.35;originZ=z0-16.0;}
-   if(marks['approach-left']!==undefined){burstAge=age-marks['approach-left']-1.55;originX=.52;originY=.35;originZ=z0-18.75;}
+   if(marks['impossible-run']!==undefined){burstAge=age-marks['impossible-run']-(JOINT_TELE+JOINT_FALL);originX=-.52;originY=.35;originZ=z0-16.0;}
+   if(marks['approach-left']!==undefined){burstAge=age-marks['approach-left']-(JOINT_TELE+JOINT_FALL);originX=.52;originY=.35;originZ=z0-18.75;}
    const roofDust=roof.dust(state),ceilingDust=roofDust&&(burstAge<0||burstAge>1.3);if(ceilingDust){burstAge=roofDust.age;originX=roofDust.x;originY=roofDust.y;originZ=roofDust.z;}
    dustGeometry.setDrawRange(0,globalThis.__lowQ?Math.min(20,dustCount):dustCount);dust.visible=burstAge>=0&&burstAge<2.8;dustMaterial.uniforms.uOpacity.value=(globalThis.__lowQ?.09:.13)*smooth(0,.15,burstAge)*(1-smooth(.5,2.8,burstAge));
    for(let i=0;i<dustCount;i++){const t=Math.max(0,burstAge-noise(i)*.15);dustPosition[i*3]=originX+(noise(i+31)-.5)*(1+t*.9);dustPosition[i*3+1]=ceilingDust?originY-.1-noise(i+47)*.25-t*.9-t*t*.22:originY+noise(i+47)*.7+t*.18;dustPosition[i*3+2]=originZ+(noise(i+79)-.5)*(1+t*.8);}dustGeometry.attributes.position.needsUpdate=true;
    cg.setDrawRange(0,Math.floor(Math.min(1,age/6)*cracks.length/9)*3);
   },
   // La fuga e' finita: il crollo resta com'e'. Solo la polvere del crollo si dirada, il resto non si muove piu'.
+  // Corsa: avviso a terra (ombra + polvere) per giunti e macerie piccole, e macerie piccole in caduta. Chiamare ogni frame dopo run.update().
+  updateRun(run,state){
+   const marks=state?.marks||{},age=state?.age||0,pos=teleGeo.attributes.position.array;let live=false;
+   for(let k=0;k<spots.length;k++){
+    const sp=spots[k];let w=0,tt=0,active=false;
+    if(sp.joint){const b=marks[RUN_JOINTS[k].stage];if(b!==undefined){tt=age-b;w=smooth(0,JOINT_TELE*.8,tt)*(1-smooth(JOINT_TELE+JOINT_FALL,JOINT_TELE+JOINT_FALL+.6,tt));active=tt>=0&&tt<JOINT_TELE+JOINT_FALL;}}
+    else{const st=run?.slabs_?.[k-RUN_JOINTS.length];if(st?.pose){w=st.pose.warn;tt=run.time-st.t0;active=st.pose.phase==='warn'||st.pose.phase==='fall';}}
+    sp.mesh.visible=w>.01;sp.material.opacity=.75*w;
+    for(let n=0;n<teleN;n++){const i=(k*teleN+n)*3,fallT=(tt*1.9+noise(k*13+n*7)*3)%1;pos[i]=sp.x+(noise(k*31+n*5)-.5)*sp.w*.8;pos[i+1]=active?6-5.9*fallT*fallT:-9;pos[i+2]=z0-sp.d+(noise(k*17+n*3)-.5)*sp.l*.7;}
+    live||=active;
+   }
+   teleGeo.attributes.position.needsUpdate=true;teleDust.visible=live;teleDust.material.opacity=.55;
+   RUN_SLABS.forEach((h,i)=>{const pose=run?.slabs_?.[i]?.pose,m=slabMeshes[i];if(!pose||pose.phase==='warn'||pose.phase==='idle'){m.visible=false;return;}
+    const f=pose.phase==='fall'?(6.2-pose.y)/5.9:1;m.visible=true;m.position.set(RUN_LANES[h.lane],pose.phase==='fall'?pose.y:.15,z0-h.d);m.rotation.x=(1-f)*.5+.05;m.rotation.z=(1-f)*-.35+.04;});
+  },
+  hideRun(){for(const sp of spots){sp.mesh.visible=false;sp.material.opacity=0;}teleDust.visible=false;for(const m of slabMeshes)m.visible=false;},
   settle(){dust.visible=false;flyingSlab.visible=false;deepSlab.visible=false;},
   beginRestore(){restoreMeshes.forEach((m,i)=>restoreY[i]=m.position.y);for(let i=0;i<rocks.count;i++){rocks.getMatrixAt(i,pose.matrix);restoreRockY[i]=pose.matrix.elements[13];}},
   restore(factor){wallsPose(factor);restoreMeshes.forEach((m,i)=>m.position.y=THREE.MathUtils.lerp(-2.2,restoreY[i],factor));for(let i=0;i<rocks.count;i++){rocks.getMatrixAt(i,pose.matrix);pose.matrix.elements[13]=restoreRockY[i]-(1-factor)*6;rocks.setMatrixAt(i,pose.matrix);}rocks.instanceMatrix.needsUpdate=true;cg.setDrawRange(0,Math.floor(factor*cracks.length/9)*3);},
   restoreSkirts(){for(let i=0;i<skirts.length;i++){const d=bridge.breakDepth.getComponent(i);skirts[i].mesh.position.y=-d;skirts[i].depth.value=d;}},
   resetWalls(){for(const p of panels){p.pivot.position.copy(p.base);p.pivot.rotation.set(0,0,0);}},
   restoreWalls(factor){wallsPose(factor);},
-  hide(){group.visible=false;this.resetWalls();},
+  hide(){group.visible=false;this.hideRun();this.resetWalls();},
  };
 }
