@@ -40,12 +40,12 @@ export function createBlackSun({parent,quality='high',reduced=false}){
  // Aspetto realistico (lente gravitazionale a raggi + polvere): per ora solo nella versione Alice (?per=alice) e nel banco di prova.
  // ?buconero=new lo forza in ogni versione, ?buconero=orig riporta alone e disco di prima.
  let lens=null,dust=null;
- const lensBase={bright:1.8,rout:9,density:1.25,far:150};   // far: il buco nero si disegna oltre ogni colonna e muro, le colonne lo coprono sempre
+ const lensBase={bright:1.8,rout:8.2,density:1.25,far:150};   // far: il buco nero si disegna oltre ogni colonna e muro, le colonne lo coprono sempre
  try{const qs=new URLSearchParams(globalThis.location?.search||''),flag=qs.get('buconero'),on=flag==='new'||(flag!=='orig'&&(qs.get('per')||'').trim().toLowerCase()==='alice');if(on){
-  group.position.y+=6;   // un poco piu' in alto e lontano: libero dalle colonne
+  group.position.y+=23;group.position.z-=11.5;   // piu' indietro e piu' in alto lungo la visuale dalla navata: l'immagine e' piu' piccola (~78%) e sta tra le colonne
   lens=createBlackHoleLens({shadowRadius:radius,quality:low?'low':quality==='mid'?'medium':'high',reduced,params:lensBase});
   // la cappella lo guarda dalla navata (z -815), dal basso: il disco resta quasi di taglio come in Interstellar
-  lens.setReferenceView(new THREE.Vector3(0,1.62-BLACK_SUN.position[1],-815-BLACK_SUN.position[2]));
+  lens.setReferenceView(new THREE.Vector3(0,1.62-group.position.y,-815-group.position.z));
   group.add(lens.mesh);halo.visible=false;disc.visible=false;core.visible=false;   // l'ombra nera la disegna gia' la lente (la sfera tagliava la parte anteriore del disco)
   dust=createBlackHoleDust({parent,center:group.position,quality:low?'low':'high',reduced});
  }}catch(e){lens=null;dust=null;halo.visible=true;disc.visible=true;core.visible=true;}
