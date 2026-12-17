@@ -46,7 +46,7 @@ function build() {
 function show() { lens.mesh.visible = mode === 'new'; old.group.visible = mode === 'old'; for (const [id, m] of [['new', 'new'], ['old', 'old']]) document.getElementById(id).classList.toggle('on', mode === m); }
 // ---- cursori ----
 const SL = [['incl', 'Inclinazione', 60, 90, 1], ['roll', 'Rotazione', -40, 40, 1], ['rin', 'Bordo interno', 2.6, 5, .05], ['rout', 'Bordo esterno', 4, 14, .1], ['bright', 'Luminosità', .2, 3, .01], ['doppler', 'Doppler', 0, 1.5, .01],
-  ['speed', 'Velocità', 0, 4, .01], ['grain', 'Granulosità', 0, 1.5, .01], ['density', 'Densità gas', .2, 2, .01], ['fil', 'Filamenti', 0, 2, .01], ['swirl', 'Spirali', 0, 2, .01], ['grade', 'Viraggio caldo', 0, 1.5, .01], ['contrast', 'Contrasto', 0, 1, .01], ['ring', 'Anello di luce', 0, 3, .01], ['halo', 'Bagliore', 0, 4, .01], ['warm', 'Caldo (+) / bianco (−)', -1, 1, .01]];
+  ['speed', 'Velocità', 0, 4, .01], ['grain', 'Granulosità', 0, 1.5, .01], ['density', 'Densità gas', .2, 2, .01], ['fil', 'Filamenti', 0, 2, .01], ['swirl', 'Spirali', 0, 2, .01], ['grade', 'Viraggio caldo', 0, 1.5, .01], ['contrast', 'Contrasto', 0, 1, .01], ['hor', 'Orizzonte (alone)', 0, 1.5, .01], ['micro', 'Dettagli fini', 0, 1.5, .01], ['ring', 'Anello di luce', 0, 3, .01], ['halo', 'Bagliore', 0, 4, .01], ['warm', 'Caldo (+) / bianco (−)', -1, 1, .01]];
 const rows = document.getElementById('rows');
 const stored = (() => { try { return JSON.parse(localStorage.getItem('ng_bh_lab') || 'null'); } catch { return null; } })();
 build(); if (stored) { Object.assign(lens.params, stored); lens.apply(); }

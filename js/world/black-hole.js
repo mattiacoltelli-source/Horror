@@ -23,6 +23,8 @@ export const BLACK_HOLE_DEFAULTS = {
   fil: 1.0,        // filamenti e nodi incandescenti nel disco
   swirl: 1.0,      // spirali di gas e polvere attorno al buco
   grade: 1.0,      // viraggio per canale: blu e verde calano piu' del rosso (oro-ambra acceso)
+  hor: 1.0,        // orizzonte: alone sottile a tratti e leggera separazione fra ombra e gas (0 = come prima)
+  micro: 1.0,      // dettagli fini del disco: fibre di plasma, ondulazioni, zone calde, pulsazioni lente (0 = come prima)
   contrast: 0.6,   // curva di contrasto finale
   far: 0,          // se > 0: il quadrato si disegna a questa distanza dalla camera (oltre colonne e muri), cosi' ogni cosa davanti lo copre
   push: 2.2,       // di quanto il quadrato viene spostato dietro al centro (in raggi dell'ombra), lungo la visuale
@@ -33,7 +35,8 @@ void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Pos
 
 const FRAG = `precision highp float;
 varying vec3 vWorld;
-uniform mat4 uWorldToHole; uniform mat3 uFrame; uniform vec3 uCam; uniform float uRs, uTime, uIn, uOut, uBright, uDop, uSpeed, uGrain, uRing, uHalo, uWarm, uDens, uFade, uFil, uSwirl, uExt, uGrade, uContrast;
+uniform mat4 uWorldToHole; uniform mat3 uFrame; uniform vec3 uCam; uniform float uRs, uTime, uIn, uOut, uBright, uDop, uSpeed, uGrain, uRing, uHalo, uWarm, uDens, uFade, uFil, uSwirl, uExt, uGrade, uContrast, uHor, uMicro;
+float gT = .5;   // temperatura locale del gas (0..1), scritta da gas() e letta dal colore
 float hash(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vnoise(vec3 x) {
   vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -43,6 +46,8 @@ float vnoise(vec3 x) {
 // gas del disco in (raggio rr in rs, angolo a): rotazione differenziale (dentro piu' veloce), striature lungo l'orbita, grumi
 float gas(float rr, float a, float g) {
   float w = .55 * pow(rr / 3.0, -1.5) * uSpeed, aa = a - w * uTime;
+  // ondulazioni: il raggio viene deformato lentamente, quindi bande e filamenti non sono cerchi perfetti
+  rr += (vnoise(vec3(cos(aa) * 1.1, sin(aa) * 1.1, rr * .9 + uTime * .02)) - .5) * .24 * uMicro;
   vec3 q1 = vec3(cos(aa) * rr * .9, sin(aa) * rr * .9, rr * 2.2), q2 = vec3(cos(aa * 1.0 - w * uTime * .35) * rr * 2.6, sin(aa - w * uTime * .35) * rr * 2.6, rr * 9.0);
   float n = vnoise(q1) * .6 + vnoise(q2) * .4;
   float bands = .5 + .5 * sin(rr * 21.0 + 4.0 * vnoise(q1 * .7));
@@ -56,7 +61,16 @@ float gas(float rr, float a, float g) {
   float fil = pow(r1, 7.0) * .95 + pow(r2, 9.0) * .7;
   // nodi incandescenti
   float knot = pow(vnoise(vec3(cos(aa) * 3.4, sin(aa) * 3.4, rr * 2.4 + uTime * .03)), 5.0) * 3.0;
-  return d * mass * (1.0 + uFil * (fil * 2.3 + knot));
+  // dettagli fini: fibre di plasma sottili lungo l'orbita (strette in raggio, lunghe in angolo), irregolarita' di densita', zone piu' calde, pulsazioni lente
+  vec3 q3 = vec3(cos(aa) * rr * .30, sin(aa) * rr * .30, rr * 34.0);
+  float fib = pow(1.0 - abs(2.0 * vnoise(q3) - 1.0), 9.0);
+  float fib2 = pow(1.0 - abs(2.0 * vnoise(vec3(cos(aa + .8) * rr * .5, sin(aa + .8) * rr * .5, rr * 58.0 - uTime * .04 * uSpeed)) - 1.0), 12.0);
+  float irr = .6 + .8 * vnoise(vec3(cos(aa) * rr * 1.7, sin(aa) * rr * 1.7, rr * 5.0 + uTime * .03));
+  gT = vnoise(vec3(cos(aa) * 1.6, sin(aa) * 1.6, rr * 1.8 + 5.0 + uTime * .015));
+  float ph = vnoise(vec3(cos(aa) * 2.1, sin(aa) * 2.1, rr * 1.3 + 9.0));
+  float pulse = 1.0 + .16 * sin(uTime * (.28 + .5 * ph) + 6.283 * vnoise(vec3(cos(aa) * 3.0, sin(aa) * 3.0, rr * 2.0 + 3.0))) * smoothstep(.35, .7, gT);
+  float micro = mix(1.0, irr * (1.0 + fib * 1.1 + fib2 * .8) * pulse, clamp(uMicro, 0.0, 1.5));
+  return d * mass * (1.0 + uFil * (fil * 2.3 + knot)) * micro;
 }
 void main() {
   vec3 pw = (uWorldToHole * vec4(vWorld, 1.0)).xyz / uRs;
@@ -96,6 +110,7 @@ void main() {
         float cth = dot(tg, -v), D = sqrt(1.0 - beta * beta) / (1.0 - beta * cth);
         float dopp = mix(1.0, pow(D, 3.0), uDop);
         col = mix(col * vec3(1.0, .78, .6), col * vec3(1.08, 1.04, 1.0), clamp(mix(.5, D * .6, uDop), 0.0, 1.0));
+        col *= mix(vec3(1.0), mix(vec3(1.0, .84, .62), vec3(1.07, 1.02, .88), gT), clamp(uMicro, 0.0, 1.0));   // zone piu' ambra / piu' oro
         float red = sqrt(max(1.0 - 1.0 / rr, .0));          // rosso gravitazionale
         float I = prof * dens * dopp * red * uBright * (cross_n == 0 ? 1.0 : (cross_n == 1 ? .78 : .5));
         float al = clamp(prof * 1.6 * dens * uDens, 0.0, .92);
@@ -111,6 +126,10 @@ void main() {
   float shadow = 1.0 - smoothstep(2.598 - w, 2.598 + w, b);
   float cov = cap ? 1.0 : 0.0; cov = max(cov * (1.0 - smoothstep(2.598 + w, 2.598 + 3.0 * w, b)), shadow);
   vec3 add = vec3(0.0);
+  float th0 = atan(sc.y, sc.x);
+  // orizzonte: alone presente solo in alcune porzioni del bordo, quasi fermo; e una lieve fascia piu' scura fra l'ombra e il gas incandescente
+  float azp = smoothstep(.2, .8, vnoise(vec3(cos(th0) * 1.4, sin(th0) * 1.4, uTime * .01)));
+  acc *= 1.0 - clamp(uHor, 0.0, 1.0) * .42 * exp(-pow((b - 2.86) / .17, 2.0)) * (.55 + .45 * (1.0 - azp));
   // spirali esterne: bracci di gas e polvere illuminati dal disco, che si avvolgono attorno al buco
   float th = atan(sc.y, sc.x), sp = th * 2.0 + log(max(rho, 1.0)) * 3.4 - uTime * .035 * uSpeed;
   float arms = pow(.5 + .5 * sin(sp), 3.2);
@@ -122,8 +141,9 @@ void main() {
   if (!cap) {
     // anello fotonico: i raggi che sfiorano r = 1,5 prima di scappare; piu' fine e luminoso dell'alone
     float ring = exp(-pow((minR - 1.56) / .09, 2.0)) * smoothstep(2.4, 2.9, b);
-    float ring2 = exp(-pow((b - 2.64) / (.05 + w), 2.0));
-    add += vec3(1.0, .74, .38) * (ring * .55 + ring2 * .6) * uRing;
+    float ring2 = mix(exp(-pow((b - 2.64) / (.05 + w), 2.0)) * .6,
+      (exp(-pow((b - 2.655) / (.045 + w), 2.0)) * .3 + exp(-pow((b - 2.76) / .22, 2.0)) * .3) * (.25 + 1.25 * azp), clamp(uHor, 0.0, 1.0));   // sfumato, a tratti, niente linea continua
+    add += mix(vec3(1.0, .74, .38), vec3(1.0, .64, .3), clamp(uHor, 0.0, 1.0)) * (ring * .55 * mix(1.0, .3 + 1.1 * azp, clamp(uHor, 0.0, 1.0)) + ring2) * uRing;
     add += vec3(.95, .55, .22) * exp(-(b - 2.6) * 1.15) * smoothstep(2.55, 3.1, b) * .085 * uHalo;
     // alone volumetrico: luce del gas vicino all'orizzonte vista da lontano (forma chiusa della somma lungo il raggio: niente bloom a piu' passaggi, nessun bordo)
     add += vec3(1.0, .56, .2) * (exp(-b * .14) / sqrt(b * b + 1.0)) * .3 * uHalo * (1.0 - cov);   // mai dentro l'ombra
@@ -151,7 +171,7 @@ export function createBlackHoleLens({ shadowRadius = 4.6, quality = 'high', redu
   const uniforms = {
     uWorldToHole: { value: new THREE.Matrix4() }, uFrame: { value: new THREE.Matrix3() }, uCam: { value: new THREE.Vector3() }, uRs: { value: rs }, uTime: { value: 0 },
     uIn: { value: P.rin }, uOut: { value: P.rout }, uBright: { value: P.bright }, uDop: { value: P.doppler }, uSpeed: { value: P.speed }, uGrain: { value: P.grain },
-    uRing: { value: P.ring }, uHalo: { value: P.halo }, uWarm: { value: P.warm }, uDens: { value: P.density }, uFade: { value: 1 }, uFil: { value: P.fil }, uSwirl: { value: P.swirl }, uGrade: { value: P.grade }, uContrast: { value: P.contrast }, uExt: { value: 12 },
+    uRing: { value: P.ring }, uHalo: { value: P.halo }, uWarm: { value: P.warm }, uDens: { value: P.density }, uFade: { value: 1 }, uFil: { value: P.fil }, uSwirl: { value: P.swirl }, uGrade: { value: P.grade }, uContrast: { value: P.contrast }, uHor: { value: P.hor }, uMicro: { value: P.micro }, uExt: { value: 12 },
   };
   const material = new THREE.ShaderMaterial({
     uniforms, vertexShader: VERT, fragmentShader: FRAG, defines: behind ? { STEPS: steps, BEHIND: 1 } : { STEPS: steps }, transparent: !behind, depthWrite: behind, depthTest: true, fog: false, toneMapped: false, side: THREE.DoubleSide,
@@ -180,7 +200,7 @@ export function createBlackHoleLens({ shadowRadius = 4.6, quality = 'high', redu
   };
   L.apply = () => {
     uniforms.uIn.value = P.rin; uniforms.uOut.value = Math.max(P.rout, P.rin + .4); uniforms.uBright.value = P.bright; uniforms.uDop.value = P.doppler; uniforms.uSpeed.value = P.speed;
-    uniforms.uGrain.value = P.grain; uniforms.uRing.value = P.ring; uniforms.uHalo.value = P.halo; uniforms.uWarm.value = P.warm; uniforms.uDens.value = P.density; uniforms.uFil.value = P.fil; uniforms.uSwirl.value = P.swirl; uniforms.uGrade.value = P.grade; uniforms.uContrast.value = P.contrast; uniforms.uExt.value = ext(); L.orient();
+    uniforms.uGrain.value = P.grain; uniforms.uRing.value = P.ring; uniforms.uHalo.value = P.halo; uniforms.uWarm.value = P.warm; uniforms.uDens.value = P.density; uniforms.uFil.value = P.fil; uniforms.uSwirl.value = P.swirl; uniforms.uGrade.value = P.grade; uniforms.uContrast.value = P.contrast; uniforms.uHor.value = P.hor; uniforms.uMicro.value = P.micro; uniforms.uExt.value = ext(); L.orient();
   };
   // chiamare ad ogni fotogramma: il quadrato guarda la camera e lo shader riceve la matrice del gruppo
   L.update = (dt, camera) => {
