@@ -156,6 +156,13 @@ const drainPresence = new URLSearchParams(location.search).get('fumo') === 'orig
 const drainFlowReady = import('./events/drain-presence-laya.js')
   .then(({refineLayaDrain})=>refineLayaDrain(drainPresence))
   .catch(error=>console.warn('Smoke flow unavailable; keeping the original effect',error));
+// Aspetto del mostro del tunnel scelto nel Creature Lab (js/events/creature-saved.js). ?mostro=orig: l'aspetto originale. Solo il fumo "materia viva" (la versione ferma non ha le patch).
+const drainTuneReady = drainPresence.engine === 'flow-2' && q.get('mostro') !== 'orig'
+  ? drainFlowReady.then(() => Promise.all([import('./events/creature-tuning.js'), import('./events/creature-saved.js')]))
+    .then(([t, c]) => t.applyCreatureConfig(drainPresence, c.TUNNEL_MONSTER))
+    .then(r => { if (!r.ok) console.warn('Tunnel monster config rejected; keeping the original', r.error); })
+    .catch(error => console.warn('Tunnel monster config unavailable; keeping the original', error))
+  : Promise.resolve();
 // Mostro del tunnel: occhi di fuoco, fratture e fumo cinematografico approvati nella versione Alice, ora uguali in tutte le versioni
 import('./events/portal-eyes.js').then(m => m.upgradeTunnelEyes(drainPresence)).catch(error => console.warn('Fire eyes unavailable; keeping the original eyes', error));
 // Sala della folla: il portale con le creature di fumo (approvato in Alice) vale per tutte le versioni; ?sala=orig o "riduci movimento" restano sull'evento originale.
@@ -324,6 +331,7 @@ async function enter() {
   await Promise.all([environmentReady, materialsReady(), decorReady(tunnelG), votiveNiche.ready, doorEvent.ready, tunnelBake.ready, ...initialResources]);
   if (sideFold.enabled) await sideFold.prepare(renderer);   // texture GPU e shader del paesaggio pronti prima di lasciare il menu
   await drainFlowReady;
+  await Promise.race([drainTuneReady, new Promise(r => setTimeout(r, 6000))]);   // se gli occhi non si caricano si parte comunque con l'aspetto originale
   await drainPresence.prepare(renderer, camera);
   await assets.settled();
   // Include late GLTF attachments and the tunnel rat after their callbacks.
@@ -425,6 +433,7 @@ function tick(dt, hallDt = dt) {
   if (ward?.bend?.active) ward.bend.applyCamera(dt);   // ?piega=1: la camera segue il reparto piegato
   audio.setListener(camera);
   drainPresence.update(dt);
+  drainPresence.tuner?.update(dt, drainPresence.tuneParams);
   lights.update(hall?.active ? hallDt : dt, time, player.pos.z, player.pos.x);
   glassEvent.update(dt, time);
   narrativeStep(dt);
