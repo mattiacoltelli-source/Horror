@@ -4,23 +4,24 @@ import { createEscapeDirector } from './escape-director.js';
 import { createEscapeMotion } from './escape-motion.js';
 import { prepareEscapeBuffers } from '../render/escape-preparation.js';
 import { createHybridEscapeArt, JOINT_TELE, JOINT_FALL } from '../world/hybrid-escape-art.js';
-import { createRun } from './escape-run.js';
+import { createRun, laneAdvice, JOINTS } from './escape-run.js';
 
 const clamp=THREE.MathUtils.clamp,smooth=(a,b,t)=>THREE.MathUtils.smoothstep(t,a,b);
 const LABEL={duck:['↓','ABBASSATI'],jump:['↑','SALTA']};
 const LANE_STAGES=new Set(['warning','approach','duck','under-beam','approach-gap','impossible-run','approach-left','last-run']);   // qui il giocatore sceglie la corsia; negli altri la camera e' d'autore
 const SWIPE=26;
+const CAUSE={obstacle:'Il blocco ti ha schiacciato: cambia corsia.',crushed:'Il crollo ti ha raggiunto: evita le macerie.',miss:'Troppo lento.'};
 export function createHybridEscape({group,mats,bridge,player,controls,camera,audio,z0,scene,structure,onDeath=()=>{},wallPanels=[],ceiling,renderer,reduced=false}){
  const art=createHybridEscapeArt({parent:group,mats,bridge,z0,wallPanels,ceiling,reduced}),E={prepared:false,completed:false,dead:false,art};
  const motion=createEscapeMotion({z0}),fallStart=new THREE.Vector3(),euler=new THREE.Euler(0,0,0,'YXZ'),director=createEscapeDirector({camera,player,art,z0,reduced}),universe=bridge.group?.userData.universe;
  const deathKeep=new Set([structure,bridge.group,art.group,art.wallRoot,art.ceiling.root]);
  let lastCue=null,lastAllowed=null,lastProgress='',lastBar=-1;
- let original=null,worldSnapshot=null,deathDetails=[],detailsRetired=false,bed=null,fallSound=null,stride=0,fallSide=1,visibleCue=-1,pointer=null,downX=0,downY=0,gestureMoved=false,swipe=null,lastPressure=-1;
+ let original=null,worldSnapshot=null,deathDetails=[],detailsRetired=false,bed=null,fallSound=null,stride=0,fallSide=1,visibleCue=-1,pointer=null,downX=0,downY=0,gestureMoved=false,swipe=null,lastPressure=-1,lastGuide='';
  const run=createRun();
  const hud=document.createElement('section');hud.id='escape-hud';hud.className='escape-hud hidden';hud.setAttribute('aria-label','Fuga');
- hud.innerHTML='<div class="escape-progress" aria-hidden="true"></div><div class="escape-pad"><button id="escape-qte" type="button"><span class="escape-symbol" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><path d="M5 16H27M19 8L27 16L19 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"/></svg></span><span class="escape-word"></span></button><div class="escape-time"><i></i></div></div><div class="escape-message" role="status" aria-live="polite"></div><div class="escape-blink"></div><div class="escape-dust" aria-hidden="true"></div>';
+ hud.innerHTML='<div class="escape-progress" aria-hidden="true"></div><div class="escape-pad"><button id="escape-qte" type="button"><span class="escape-symbol" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><path d="M5 16H27M19 8L27 16L19 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"/></svg></span><span class="escape-word"></span></button><div class="escape-time"><i></i></div></div><div class="escape-message" role="status" aria-live="polite"></div><div class="escape-blink"></div><div class="escape-dust" aria-hidden="true"></div><div class="escape-lanes hidden" aria-hidden="true"><div class="escape-cells"><i></i><i></i><i></i></div><div class="escape-turn"><svg viewBox="0 0 32 32" focusable="false"><path d="M5 16H27M19 8L27 16L19 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></svg><span></span></div></div>';
  document.body.appendChild(hud);
- const pad=hud.querySelector('.escape-pad'),button=hud.querySelector('button'),symbol=hud.querySelector('.escape-symbol'),word=hud.querySelector('.escape-word'),bar=hud.querySelector('i'),message=hud.querySelector('.escape-message'),blink=hud.querySelector('.escape-blink'),dustVeil=hud.querySelector('.escape-dust'),progress=hud.querySelector('.escape-progress');
+ const pad=hud.querySelector('.escape-pad'),button=hud.querySelector('button'),symbol=hud.querySelector('.escape-symbol'),word=hud.querySelector('.escape-word'),bar=hud.querySelector('i'),message=hud.querySelector('.escape-message'),blink=hud.querySelector('.escape-blink'),dustVeil=hud.querySelector('.escape-dust'),lanesEl=hud.querySelector('.escape-lanes'),cells=[...hud.querySelectorAll('.escape-cells i')],turnEl=hud.querySelector('.escape-turn'),turnWord=turnEl.querySelector('span'),progress=hud.querySelector('.escape-progress');
  const allowed=()=>controls.enabled&&E.active;
  const vibration=()=>{try{navigator.vibrate?.(25);}catch(_){}};
  const release=()=>{
@@ -39,7 +40,7 @@ export function createHybridEscape({group,mats,bridge,player,controls,camera,aud
   },
   onStep(dt,state){const x=player.pos.x;player.speedNow=motion.sample(state.stage,state.elapsed,player.pos).speed;if(LANE_STAGES.has(state.stage.id))player.pos.x=x;},   // nei tratti a corsie la x e' del giocatore
   onAction(){message.textContent='';vibration();},
-  onFail(reason){E.failReason=reason;fallStart.copy(player.pos);fallSide=player.pos.x<-.2?-1:1;deathDetails=structure?group.children.filter(o=>!deathKeep.has(o)&&!o.isLight).map(object=>({object,visible:object.visible})):[];director.beginFall();bed?.impact(.85);bed?.level(.32,true);fallSound=audio.space?.(3.2,.18);dustVeil.style.opacity=0;message.textContent='';controls.reset?.();camera.far=220;camera.updateProjectionMatrix();},
+  onFail(reason){E.failReason=reason;fallStart.copy(player.pos);fallSide=player.pos.x<-.2?-1:1;deathDetails=structure?group.children.filter(o=>!deathKeep.has(o)&&!o.isLight).map(object=>({object,visible:object.visible})):[];director.beginFall();bed?.impact(.85);bed?.level(.32,true);fallSound=audio.space?.(3.2,.18);dustVeil.style.opacity=0;lanesEl.classList.add('hidden');lastGuide='';message.textContent=CAUSE[reason]||'';controls.reset?.();camera.far=220;camera.updateProjectionMatrix();},
   onDeath(){E.dead=true;hud.classList.add('hidden');release();player.frozen=true;onDeath();},
   onFinish(){E.completed=true;hud.classList.add('hidden');release();restoreWorld();art.settle();bridge.finishManual();},
  });
@@ -89,9 +90,9 @@ export function createHybridEscape({group,mats,bridge,player,controls,camera,aud
  E.start=()=>{
   if(!E.prepared||E.active||E.completed||E.dead)return false;
   bridge.beginManual();original={owner:player.motionOwner??null,speed:player.speedMul??1,look:player.lookMul??1,lookOnly:controls.lookOnly??false,frozen:player.frozen,fov:camera.fov};
-  worldSnapshot={fog:scene?.fog,density:scene?.fog?.density,far:camera.far,universeY:universe?.position.y||0};director.start();motion.reset();stride=0;controls.reset?.();controls.lookOnly=true;player.motionOwner=E;player.frozen=false;art.group.visible=true;document.body.classList.add('escape-cinematic');hud.classList.remove('hidden');message.textContent='';bed=audio.collapseScene?.([0,2,z0-13]);run.reset(player.pos.x);lastFree=-1;lastPressure=-1;dustVeil.style.opacity=0;swipe=null;model.start();ui();return true;
+  worldSnapshot={fog:scene?.fog,density:scene?.fog?.density,far:camera.far,universeY:universe?.position.y||0};director.start();motion.reset();stride=0;controls.reset?.();controls.lookOnly=true;player.motionOwner=E;player.frozen=false;art.group.visible=true;document.body.classList.add('escape-cinematic');hud.classList.remove('hidden');message.textContent='';bed=audio.collapseScene?.([0,2,z0-13]);run.reset(player.pos.x);lastFree=-1;lastPressure=-1;lastGuide='';lanesEl.classList.add('hidden');dustVeil.style.opacity=0;swipe=null;model.start();ui();return true;
  };
- E.cancel=()=>{model.cancel();run.reset(0);dustVeil.style.opacity=0;swipe=null;hud.classList.add('hidden');document.body.classList.remove('escape-cinematic');release();restoreWorld();art.hide();art.ceiling.reset();bridge.setRoofOpen?.(0);pointer=null;};
+ E.cancel=()=>{model.cancel();run.reset(0);lastGuide='';lanesEl.classList.add('hidden');dustVeil.style.opacity=0;swipe=null;hud.classList.add('hidden');document.body.classList.remove('escape-cinematic');release();restoreWorld();art.hide();art.ceiling.reset();bridge.setRoofOpen?.(0);pointer=null;};
  E.reset=()=>{E.cancel();E.completed=E.dead=false;};
  E.update=enabled=>{
   if(!enabled&&E.active){E.cancel();bridge.leave();}
@@ -113,6 +114,14 @@ export function createHybridEscape({group,mats,bridge,player,controls,camera,aud
    else if(e.type==='stumble'){vibration();bed?.impact(.7,true);director.kick();dustVeil.classList.remove('hit');void dustVeil.offsetWidth;dustVeil.classList.add('hit');}
    else if(e.type==='crush'&&E.active){E.failIndex=e.index;model.fail('obstacle');return;}
    else if(e.type==='caught'&&E.active){model.fail('crushed');return;}
+  }
+  // Guida: quali corsie sono bloccate dagli ostacoli gia' annunciati e dove spostarsi
+  const adv=free?laneAdvice(run,d,i=>model.marks[JOINTS[i].stage]!==undefined):null;
+  const key=adv?.any?adv.blocked.map(Number).join('')+adv.lane+(adv.dir):'';
+  if(key!==lastGuide){
+   lastGuide=key;lanesEl.classList.toggle('hidden',!key);
+   if(key){cells.forEach((c,l)=>{c.className=(adv.blocked[l]?'x ':'')+(adv.lane===l?'me':'');});
+    turnEl.classList.toggle('on',adv.dir!==0);turnEl.dataset.dir=adv.dir;turnWord.textContent=adv.dir<0?'A SINISTRA':adv.dir>0?'A DESTRA':'';}
   }
   if(Math.abs(run.pressure-lastPressure)>.02){lastPressure=run.pressure;dustVeil.style.opacity=Math.min(.85,run.pressure*1.1);}
  }

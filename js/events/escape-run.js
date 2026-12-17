@@ -63,3 +63,15 @@ export function createRun({joints=JOINTS,slabs=SLABS}={}){
  };
  return R;
 }
+
+// Guida alla corsia: per ogni corsia dice se nei prossimi LOOK metri c'e' un ostacolo gia' annunciato (ombra a terra) e dove andare.
+// jointOn(i) = il giunto i e' gia' in avviso/caduta. Ritorna {blocked:[bool x3], lane, safe (indice corsia libera piu' vicina o -1), dir (-1,0,1)}.
+export const LOOK=3.6;
+export function laneAdvice(run,d,jointOn=()=>false){
+ const blocked=[false,false,false];let any=false;
+ run.joints.forEach((j,i)=>{if(!jointOn(i)||d>j.d+DEPTH+.25||j.d-d>LOOK)return;any=true;LANES.forEach((x,l)=>{if(Math.abs(x-j.x)<JOINT_REACH+.04)blocked[l]=true;});});
+ run.slabs.forEach((sl,i)=>{const st=run.slabs_[i];if(st.t0===null||d>sl.d+DEPTH+.25||sl.d-d>LOOK)return;any=true;if(!st.hit)blocked[sl.lane]=true;});
+ const lane=run.lane.index;let safe=-1;
+ if(any&&blocked[lane]){let best=9;for(let l=0;l<3;l++)if(!blocked[l]&&Math.abs(l-lane)<best){best=Math.abs(l-lane);safe=l;}}
+ return{any,blocked,lane,safe,dir:safe<0?0:Math.sign(safe-lane)};
+}

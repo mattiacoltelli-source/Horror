@@ -65,9 +65,19 @@ const early=expert.replace("if(id==='last-run'&&s.elapsed>1.05)once('jump2',()=>
   await c.close();
   // 2) nessun comando
   ({c,p}=await open());await p.evaluate(src=>__bot.start(src),'function(a){}');r=await adv(p,30);console.log('fermo',JSON.stringify(r));summary.idle=r;
-  assert.ok(r.dead&&r.reason==='miss');assert.ok(r.t<9,'caduta e fine entro ~9 s totali');await c.close();
+  assert.ok(r.dead&&r.reason==='miss');assert.ok(r.t<9,'caduta e fine entro ~9 s totali');
+  // dopo la morte si ricomincia da solo dall'ingresso del magazzino, senza schermata di fine, e si puo' rigiocare tutto
+  await p.waitForFunction(()=>__g.story.current()==='warehouse'&&!__g.story.busy()&&!__g.wh.escape.dead&&__g.wh.escape.state.state==='idle',null,{timeout:60000});
+  const back=await p.evaluate(()=>({end:!document.getElementById('end').classList.contains('hidden'),z:__g.player.pos.z,cinematic:document.body.classList.contains('escape-cinematic'),active:__g.wh.escape.active,fade:getComputedStyle(document.getElementById('fade')).opacity,vis:__g.wh.escape.group.visible}));
+  console.log('rinascita',JSON.stringify(back));assert.equal(back.end,false);assert.ok(Math.abs(back.z-(-401.6))<.2);assert.equal(back.cinematic,false);assert.equal(back.active,false);assert.equal(back.vis,false);
+  await p.evaluate(src=>__bot.start(src),expert);r=await adv(p,40);console.log('rigiocata',JSON.stringify(r).slice(0,160));summary.replay=r;assert.equal(r.state,'complete');await c.close();
   // 3) corsia centrale: muore (giunto sinistro) -- con le macerie saltate
-  ({c,p}=await open());await p.evaluate(src=>__bot.start(src),centre);r=await adv(p,40);console.log('centro',JSON.stringify(r));summary.centre=r;
+  ({c,p}=await open());await p.evaluate(src=>__bot.start(src),centre);
+  for(let i=0;i<400;i++){r=await adv(p,.05);if(r.state!=='running'||(r.stage==='impossible-run'&&r.d>14.4))break;}
+  const guide=await p.evaluate(()=>{const l=document.querySelector('.escape-lanes');return{hidden:l.classList.contains('hidden'),cells:[...l.querySelectorAll('.escape-cells i')].map(i=>i.className),turn:l.querySelector('.escape-turn').dataset.dir,word:l.querySelector('.escape-turn span').textContent};});
+  console.log('guida',JSON.stringify(guide));assert.equal(guide.hidden,false);assert.equal(guide.word,'A DESTRA');assert.ok(guide.cells[0].includes('x')&&guide.cells[1].includes('x')&&!guide.cells[2].includes('x'));
+  await shot(p,'09-guida-corsia');
+  r=await adv(p,40);console.log('centro',JSON.stringify(r));summary.centre=r;
   assert.ok(r.dead&&['obstacle','crushed'].includes(r.reason));await c.close();
   // 4) inciampo: recuperabile
   ({c,p}=await open());await p.evaluate(src=>__bot.start(src),stumble);r=await adv(p,40);console.log('inciampo',JSON.stringify(r));summary.stumble=r;
