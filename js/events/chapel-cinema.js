@@ -1,9 +1,9 @@
 // Cinematica del sigillo (circa 9,7 s): esci dal tuo corpo (la camera si stacca e guarda il sigillo a terra dall'alto), sali sopra la cappella, la vedi da fuori diventare un buco nero, e ripiombi nella cappella, dal punto da cui sei partito, rientrando nel corpo.
 // Niente di nuovo da caricare: la lente del buco nero gia' usata dal gioco, due velature CSS, la camera guidata a mano.
+// Niente rgbPulse (aberrazione cromatica): disegna la scena su una texture e compila di colpo decine di shader (nel report di un Android: scatti di 1,3 s dentro la cinematica).
 // Il conto alla rovescia lo tiene fermo chi la chiama (C.holdTimer('cinema')).
 import * as THREE from 'three';
 import { createBlackHoleLens } from '../world/black-hole.js';
-import { rgbPulse } from '../ui/rgbshift.js';
 
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const ss = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
@@ -150,14 +150,14 @@ export function createChapelCinema({ view, scene, camera, player, controls, audi
   K.update = (dt) => {
     if (K.state !== 'play') return;
     K.t += Math.min(.1, Math.max(0, dt)); const t = K.t, T = CINEMA;
-    once('beat', 0, t, () => { audio.heartbeat?.(.9); rgbPulse(1.3); });
+    once('beat', 0, t, () => { audio.heartbeat?.(.9); });
     once('bed', T.squeeze - .1, t, () => { bed = audio.space?.(T.reEnd - T.squeeze, .32) || null; });
     once('out', T.squeeze + .3, t, () => audio.swell?.(2.2, .55));
-    once('launch', T.outEnd, t, () => { rgbPulse(.9); hit?.impact?.(.5); });
-    once('bloom', T.bloom, t, () => { rgbPulse(1.5); hit?.impact?.(.95); audio.heartbeat?.(.7); });
-    once('plunge', T.plunge, t, () => { hit?.impact?.(.55); rgbPulse(.8); });
+    once('launch', T.outEnd, t, () => { hit?.impact?.(.5); });
+    once('bloom', T.bloom, t, () => { hit?.impact?.(.95); audio.heartbeat?.(.7); });
+    once('plunge', T.plunge, t, () => { hit?.impact?.(.55); });
     once('dive', T.dive - .25, t, () => { audio.heartbeat?.(.6); hit?.impact?.(.4); });
-    once('land', T.reEnd, t, () => { rgbPulse(1.8); hit?.impact?.(1); audio.heartbeat?.(1); player.addShake?.(.9); });
+    once('land', T.reEnd, t, () => { hit?.impact?.(1); audio.heartbeat?.(1); player.addShake?.(.9); });
     caption(t);
     if (t >= T.end) { const cb = done; done = null; finish(); cb?.(); return; }
     K.pose(); if (hole.visible) lens.update(dt, camera);
