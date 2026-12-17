@@ -25,7 +25,7 @@ const fail = []; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m)
     const timeline = [];
     for (const m of marks) {
       while (t < m - 1e-6) { const d = Math.min(.05, m - t); await G((d) => __g.sim(d, 1 / 60), d); t += d; }
-      const s = await G(() => ({ st: __g.chapel.state, t: __g.chapel.cinema.t, y: +__g.camera.position.y.toFixed(1), fov: +__g.camera.fov.toFixed(1), held: __g.chapel.held, time: __g.chapel.time, hole: __g.chapel.cinema.lens.uniforms.uFade.value, sub: document.getElementById('subtitle')?.textContent, subo: document.getElementById('subtitle')?.style.opacity }));
+      const s = await G(() => ({ st: __g.chapel.state, t: __g.chapel.cinema.t, y: +__g.camera.position.y.toFixed(1), fov: +__g.camera.fov.toFixed(1), held: __g.chapel.held, time: __g.chapel.time, hole: __g.chapel.cinema.lens.uniforms.uFade.value, fb: __g.chapel.monument.seal.floorBoost, sub: document.getElementById('subtitle')?.textContent, subo: document.getElementById('subtitle')?.style.opacity }));
       timeline.push(s);
       await page.waitForTimeout(250); await page.screenshot({ path: path.join(out, 'c' + String(m.toFixed(2)).replace('.', '_') + '.png') });
     }
@@ -33,15 +33,16 @@ const fail = []; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m)
     ok(timeline.slice(0, 13).every((s) => s.st === 'cinema'), 'resta in cinema fino all\'atterraggio');
     ok(timeline[0].time === before.time, 'durante la cinematica il conto alla rovescia e\' fermo (' + before.time.toFixed(2) + ' -> ' + timeline[12].time.toFixed(2) + ')');
     ok(timeline[5].y > 100 && timeline[7].y > 120, 'la camera sale sopra la cappella (y ' + timeline[5].y + ' / ' + timeline[7].y + ')');
+    ok(timeline.some((s) => s.fb > .5), 'il sigillo a terra si accende durante l\'uscita dal corpo');
     ok(timeline[8].hole > .9 && timeline[9].hole > .95, 'il buco nero e\' completo a 6,9-7,7 s');
     ok(timeline.some((s) => s.subo === '1' && /buco nero/.test(s.sub || '')), 'sottotitolo "è un buco nero"');
-    const end = await G(() => ({ st: __g.chapel.state, held: __g.chapel.held, fov: __g.camera.fov, far: __g.camera.far, near: __g.camera.near, fog: __g.scene.fog.density, hemi: __g.scene.children.find((o) => o.isHemisphereLight).intensity, frozen: __g.player.frozen, owner: !!__g.player.motionOwner, cam: __g.camera.position.toArray(), pos: __g.player.pos.toArray(), holds: [...__g.chapel.holds], cin: __g.chapel.cinema.state, body: __g.chapel.cinema.body.visible, vig: document.getElementById('chapel-cinema-vig')?.style.opacity, flash: document.getElementById('chapel-cinema-flash')?.style.opacity }));
+    const end = await G(() => ({ st: __g.chapel.state, held: __g.chapel.held, fov: __g.camera.fov, far: __g.camera.far, near: __g.camera.near, fog: __g.scene.fog.density, hemi: __g.scene.children.find((o) => o.isHemisphereLight).intensity, frozen: __g.player.frozen, owner: !!__g.player.motionOwner, cam: __g.camera.position.toArray(), pos: __g.player.pos.toArray(), holds: [...__g.chapel.holds], cin: __g.chapel.cinema.state, vig: document.getElementById('chapel-cinema-vig')?.style.opacity, flash: document.getElementById('chapel-cinema-flash')?.style.opacity }));
     console.log(JSON.stringify(end));
     ok(end.st === 'inside' && end.cin === 'idle', 'a fine cinematica si torna nello stato inside');
     ok(Math.abs(end.fov - before.fov) < .01 && end.far === before.far && Math.abs(end.fog - before.fog) < 1e-6 && Math.abs(end.hemi - before.hemi) < 1e-6, 'fov, far, nebbia e luce ripristinati');
     ok(!end.frozen && !end.owner && end.holds.length === 0, 'controllo restituito e blocco del timer tolto');
     ok(end.cam.every((v, i) => Math.abs(v - end.pos[i]) < .2 || i === 1), 'la camera e\' di nuovo nel corpo');
-    ok(!end.body && +end.vig === 0 && +end.flash === 0, 'figura e velature spente');
+    ok(+end.vig === 0 && +end.flash === 0 && (await G(() => __g.chapel.monument.seal.floorBoost)) === 0, 'velature spente e sigillo a terra tornato com\'era');
     await G(() => { for (let i = 0; i < 20; i++) __g.sim(.05, 1 / 60); });
     ok(await G(() => __g.chapel.time) > before.time + .5 && !(await G(() => __g.chapel.held)), 'il conto alla rovescia riparte dopo la cinematica');
     ok(await G(() => { const e = new CustomEvent('ritual:complete'); __g.chapel.monument.seal.events.dispatchEvent(e); for (let i = 0; i < 40; i++) __g.sim(.05, 1 / 60); return __g.chapel.state; }) === 'inside', 'la cinematica parte una sola volta');

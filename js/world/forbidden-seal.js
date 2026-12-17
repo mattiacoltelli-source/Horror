@@ -159,7 +159,7 @@ export function createForbiddenSeal({ hintAfter = 6, viewDistance = 4.8, spotRad
     if (!(dt > 0) || !Number.isFinite(dt)) return;
     S.mist?.update(dt, S.group.visible);
     floorSeal.visible = S.group.visible;
-    { const F = S.floorGlow; F.k += ((S.inSpot ? F.inside : F.base) - F.k) * Math.min(1, dt * 1.2); floorMat.emissiveIntensity = F.k; }
+    { const F = S.floorGlow; F.k += ((S.inSpot ? F.inside : F.base) - F.k) * Math.min(1, dt * 1.2); floorMat.emissiveIntensity = F.k + (S.floorBoost || 0); }
     S.time += dt; U.uSlT.value = S.time;
     S.pointer?.update(dt);
     if (S.state !== 'complete') ritual.update(dt);
