@@ -4,7 +4,7 @@ Strumento di sviluppo creature. Pagina: `labs/fumo/index.html` (la vecchia pagin
 
 ## Architettura
 - `lab/main.js` bootstrap · `lab/app.js` stato, preset, A/B, qualità · `lab/ui.js` UI generata dallo schema · `lab/stage.js` camera, ambienti, luci, post · `lab/creatures.js` registro creature (interfaccia comune: `objects/ready/position/update/actions/status/report/dispose`) · `lab/presets.js` preset e movimenti · `lab/embers.js` microbraci (solo lab).
-- Lato gioco (dati puri + adapter): `js/events/creature-config.js` (schema 89 parametri per il mostro del tunnel + `HALL_CROWD_SCHEMA`, formato JSON versionato `horror-creature-config` v1, `normalizeParams`, `parseConfig`) e `js/events/creature-tuning.js` (`tuneFlowDrain`, `applyCreatureConfig`).
+- Lato gioco (dati puri + adapter): `js/events/creature-config.js` (schema 91 parametri per il mostro del tunnel + `HALL_CROWD_SCHEMA`, formato JSON versionato `horror-creature-config` v1, `normalizeParams`, `parseConfig`) e `js/events/creature-tuning.js` (`tuneFlowDrain`, `applyCreatureConfig`).
 - Il mostro originale (`createFlowDrain`) non cambia comportamento: l'unico hook è `D.tune?.emit ?? 1` sull'emissione dei residui. Gli shader dell'istanza vengono patchati a runtime come già fanno `upgradeTunnel*`; ai valori di default i nuovi uniform sono neutri.
 
 ## Config JSON
@@ -21,13 +21,14 @@ Parametri **solo lab** (non supportati nel gioco, dichiarati): `fx.embers.*` (mi
 
 ## Folla della sala (`?c=hall-crowd`)
 Secondo tipo del registro, scelto dal menu in alto (cambia pagina con `?c=` e ricorda l'ultima scelta). Usa `createHallPortal()` del gioco senza modifiche di comportamento (aggiunto solo `A.dispose()`, mai chiamato dal gioco) con un giocatore logico fermo in (0.1, 1.62, −51).
-- Schema `HALL_CROWD_SCHEMA` (47 parametri: fumo, movimento, aspetto, capillari, interruttori) in `creature-config.js`; stesso JSON, `creature: "hall-crowd"`.
+- Schema `HALL_CROWD_SCHEMA` (49 parametri: fumo, movimento, aspetto, capillari, interruttori) in `creature-config.js`; stesso JSON, `creature: "hall-crowd"`.
 - Adapter: `tuneHallCrowd(A)` (patch degli shader del fumo e degli occhi, riscrittura della texture `uLook` da una copia di base) e `hallCrowdCreateOptions(params)` (il seme `look.seed` si applica solo alla creazione: nel lab cambiarlo ricostruisce la folla). `applyCreatureConfig(A, json)` riconosce da solo il tipo.
 - Ambiente «Sala» (pareti, tre lampade calde, nebbia del gioco), vista predefinita dall'ingresso a ~21 m, «Invasione» salta a 12,3 s, «Ripeti» fa ricominciare la sequenza (23,8 s) senza ricostruire.
 - Nessun parametro solo-lab: tutti i 47 sono applicabili dal gioco, che però **non chiama ancora** l'adapter.
 
 ## Capillari e azzeramento
 - Posa fissa (default nella folla, tasto "Posa fissa"): la sequenza non gira in loop; la folla resta ferma a t≈10,7 s (`POSE_T`, tutti i fantasmi già apparsi, occhi accesi, prima dell'invasione) con un respiro lento ±0,18 s, così si giudicano le modifiche. Spegnendo il tasto la sequenza parte da lì; "↻ Sequenza" riparte da 0; "Invasione" salta a 12,3 s; a fine sequenza si torna alla posa. `?auto=0` parte dalla sequenza.
+- Scheda **Colore**: "colore unico" per occhi, crepe degli occhi e capillari di tutte le creature (stato in `store.state.unified`, localStorage). Si riscrive nei parametri a ogni caricamento (`LabApp._applyUnified`: preset, azzera, cambio creatura, importazione) e imposta i mix a 1. Le crepe hanno ora un colore proprio (`fx.cracks.color/mix` nel tunnel, `look.cracks.color/mix` nella folla; mix 0 = comportamento del gioco).
 - Nel lab tutti i controlli di venature e capillari (tunnel `fx.veins.*`, folla `look.veins.*`) stanno nella scheda **Capillari**.
 - Capillari (le venature sottili dentro il fumo): tunnel `fx.veins.*` (+ `glow` luminosità, `depth` profondità nella massa); folla `look.veins.*` (spessore, quanti se ne accendono, velocità impulsi, luminosità, profondità, distanza di visibilità). Nella sala il fragment shader lo assegna `A.prepare()` dopo l'adapter: `tuneHallCrowd` intercetta l'assegnazione di `fragmentShader` e lo patcha (`cap.capillaries`).
 - Capillari, controlli aggiunti (tunnel `fx.veins.*`, folla `look.veins.*`; shader condiviso in `patchCapillaries`, neutri ai default): scala della rete, assottigliamento dei rami, morbidezza dei bordi, esclusione parte bassa/alta, colore secondario (brace che si spegne) + quanto usarlo, varietà di colore tra le vene, profondità del battito, coda e lunghezza d'onda dell'impulso, irregolarità. Nella folla la visibilità dipende dalla distanza dal giocatore logico (fermo a z −51): più i mostri sono vicini a lui, più si vedono; `reach` allarga/restringe quella distanza.

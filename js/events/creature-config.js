@@ -100,6 +100,8 @@ export const FLOW_SMOKE_SCHEMA = [
   r('fx.veins.flicker', 'fx', 'Capillari: colore e battito', 'Irregolarità del battito', 0, 2, 0.01, 1, { dep: 'fx.veins.on' }),
   t('fx.cracks.on', 'fx', 'Fratture del volto', 'Fratture del volto', true),
   r('fx.cracks.intensity', 'fx', 'Fratture del volto', 'Intensità', 0, 2, .01, 1, { dep: 'fx.cracks.on' }),
+  c('fx.cracks.color', 'fx', 'Fratture del volto', 'Colore delle crepe', '#ed5614', { dep: 'fx.cracks.on' }),
+  r('fx.cracks.mix', 'fx', 'Fratture del volto', 'Quanto sostituire il colore', 0, 1, .01, 0, { dep: 'fx.cracks.on', hint: '0 = le crepe seguono il colore delle venature (come nel gioco), 1 = usano questo colore.' }),
   t('fx.embers.on', 'fx', 'Microbraci', 'Microbraci', false, { support: 'lab', hint: 'Piccole braci che nascono nel corpo, salgono piano e si spengono. Solo laboratorio: il gioco non le ha ancora.' }),
   c('fx.embers.color', 'fx', 'Microbraci', 'Colore', '#ff6a1a', { support: 'lab', dep: 'fx.embers.on' }),
   r('fx.embers.count', 'fx', 'Microbraci', 'Quantità', 10, 400, 1, 80, { support: 'lab', dep: 'fx.embers.on' }),
@@ -169,6 +171,8 @@ export const HALL_CROWD_SCHEMA = [
   r('look.eyes.size', 'look', 'Occhi', 'Dimensione degli occhi', .5, 2.2, .01, 1),
   c('look.eyes.color', 'look', 'Occhi', 'Colore degli occhi', '#ff3a2a'),
   r('look.eyes.mix', 'look', 'Occhi', 'Quanto sostituire il colore', 0, 1, .01, 0),
+  c('look.cracks.color', 'look', 'Occhi', 'Colore delle crepe degli occhi', '#ff3a2a'),
+  r('look.cracks.mix', 'look', 'Occhi', 'Quanto sostituire il colore delle crepe', 0, 1, .01, 0, { hint: '0 = le crepe hanno il colore degli occhi (come nel gioco).' }),
   r('look.seed', 'look', 'Folla', 'Sorteggio degli aspetti (seme)', 1, 9999, 1, 5821, { rebuild: true, hint: 'Rigenera la folla (tavolozze e proporzioni diverse): la scena riparte.' }),
   // ---- EFFETTI ----
   t('fx.horns.on', 'fx', 'Corna', 'Corna', true),

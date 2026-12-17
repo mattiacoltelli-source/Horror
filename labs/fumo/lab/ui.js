@@ -15,7 +15,7 @@ const el = (tag, props = {}, ...kids) => {
 const fmt = (v, step, unit = '') => { const d = step >= 1 ? 0 : step >= .1 ? 1 : step >= .01 ? 2 : 3; return (+v).toFixed(d) + (unit && unit !== '%' ? ' ' + unit : unit === '%' ? '%' : ''); };
 
 const ENV_LABEL = { black: 'Nero', tunnel: 'Tunnel horror', neutral: 'Neutro', hall: 'Sala' };
-const TABS = [['smoke', 'Fumo'], ['anim', 'Movimento'], ['look', 'Aspetto'], ['veins', 'Capillari'], ['fx', 'Effetti'], ['scene', 'Scena'], ['presets', 'Preset'], ['game', 'Gioco'], ['info', 'Info']];
+const TABS = [['color', 'Colore'], ['smoke', 'Fumo'], ['anim', 'Movimento'], ['look', 'Aspetto'], ['veins', 'Capillari'], ['fx', 'Effetti'], ['scene', 'Scena'], ['presets', 'Preset'], ['game', 'Gioco'], ['info', 'Info']];
 
 export function buildUI(app) {
   const ui = { sync: [], toastT: 0 };
@@ -96,6 +96,21 @@ export function buildUI(app) {
     return page;
   }
   ui.deps = []; const refreshDeps = () => ui.deps.forEach((f) => f());
+
+  // ---------- colore unico ----------
+  function colorPage() {
+    const page = el('div', { class: 'page', id: 'page-color', role: 'tabpanel', hidden: true }); pages.append(page);
+    const s = section('Colore unico', { open: true });
+    const SW = [['Brace', '#ed5614'], ['Rosso', '#d11a0c'], ['Ghiaccio', '#7fd0ff'], ['Verde', '#3be07a'], ['Viola', '#b04bff'], ['Giallo', '#ffc21a']];
+    const col = color('Colore di occhi, crepe e capillari', () => app.unified().color, (v) => app.setUnified({ color: v, on: true }));
+    s.body.append(
+      el('p', { class: 'note', text: 'Un solo colore per gli occhi, le crepe degli occhi e i capillari. Vale per tutte le creature, resta quando carichi un preset o cambi creatura e viene ricordato anche alla prossima apertura.' }),
+      toggle('Usa il colore unico', () => app.unified().on, (v) => { app.setUnified({ on: v }); toast(v ? 'Colore unico attivo' : 'Colore unico spento: ricarica un preset per tornare ai suoi colori'); }).el,
+      col.el,
+      el('div', { class: 'chips' }, SW.map(([n, h]) => { const b = btn(n, () => { app.setUnified({ color: h, on: true }); }); b.style.borderBottom = '3px solid ' + h; return b; })),
+      el('p', { class: 'hint', text: 'Per dare colori diversi a occhi, crepe o capillari usa le schede Aspetto, Capillari ed Effetti (lì cambia solo quel pezzo).' }));
+    page.append(s.el);
+  }
 
   // ---------- scena ----------
   function scenePage() {
@@ -252,14 +267,14 @@ export function buildUI(app) {
 
   // ---------- montaggio ----------
   for (const t of ['smoke', 'anim', 'look', 'veins', 'fx']) schemaPage(t);
-  scenePage(); presetsPage(); gamePage(); infoPage();
+  colorPage(); scenePage(); presetsPage(); gamePage(); infoPage();
   const tabEls = TABS.map(([id, label]) => el('button', { class: 'tab', role: 'tab', id: 'tab-' + id, 'aria-controls': 'page-' + id, 'aria-selected': 'false', text: label, onclick: () => select(id) }));
   tabs.append(...tabEls);
   function select(id) { tabEls.forEach((b, i) => b.setAttribute('aria-selected', String(TABS[i][0] === id))); for (const [pid] of TABS) $('#page-' + pid).hidden = pid !== id; pages.scrollTop = 0; ui.tab = id; if (root.dataset.sheet === 'peek' && matchMedia('(max-aspect-ratio:1/1), (max-width:699px)').matches) root.dataset.sheet = 'half'; }
   select('smoke');
   ui.syncAll = () => { ui.sync.forEach((f) => f()); refreshDeps(); };
   refreshDeps();
-  app.on((t) => { if (t === 'params' || t === 'scene') ui.syncAll(); });
+  app.on((t) => { if (t === 'params' || t === 'scene' || t === 'unified') ui.syncAll(); });
 
   // barra superiore e overlay
   const sel = $('#creatureSel'); sel.replaceChildren(...Object.values(CREATURE_TYPES).map((t) => el('option', { value: t.id, text: t.label }))); sel.value = app.creatureId;

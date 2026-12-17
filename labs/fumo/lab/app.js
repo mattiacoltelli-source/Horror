@@ -31,6 +31,7 @@ export class LabApp {
     // ripristino dell'ultima configurazione di lavoro
     const last = saved.creatures?.[this.creatureId];
     if (last) { this.params = normalizeParams(this.schema, last.params).params; this.presetId = last.presetId || 'orig'; this.baseId = last.baseId || this.presetId; this.dirty = !!last.dirty; this.importedName = last.importedName || ''; }
+    this._applyUnified();
     if (query.get('rage') === '1') { this.params['look.rage.manual'] = true; this.params['look.rage.value'] = 1; }
     this.B = null; this.A = null; this.loading = true; this.hold = 0; this.goneT = 0; this.clock = 0;
     this.stage = new Stage(canvas, { onContextLost: () => this._lost(true), onContextRestored: () => this._lost(false) });
@@ -72,9 +73,24 @@ export class LabApp {
   // ---------- parametri ----------
   setParam(id, v) { this.params[id] = v; this._touch(); this._checkRebuild(); }
   setParams(p, { presetId, baseId, dirty = false } = {}) {
-    this.params = normalizeParams(this.schema, p).params;
+    this.params = normalizeParams(this.schema, p).params; this._applyUnified();
     if (presetId !== undefined) this.presetId = presetId; if (baseId !== undefined) this.baseId = baseId;
     this.dirty = dirty; this._persist(); this.emit('params'); this._checkRebuild();
+  }
+  // Colore unico: un solo colore per occhi, crepe degli occhi e capillari, valido per tutte le creature e ricordato tra una sessione e l'altra.
+  // Si riscrive nei parametri ogni volta che se ne caricano di nuovi (preset, azzera, cambio creatura, importazione).
+  unified() { const u = this.store.state?.unified; return { on: !!u?.on, color: /^#[0-9a-f]{6}$/i.test(u?.color) ? u.color.toLowerCase() : '#ed5614' }; }
+  _applyUnified() {
+    const u = this.unified(); if (!u.on) return false;
+    const has = (id) => this.schema.some((p) => p.id === id);
+    for (const id of ['look.eyes.color', 'look.veins.color', 'fx.veins.color', 'look.cracks.color', 'fx.cracks.color']) if (has(id)) this.params[id] = u.color;
+    for (const id of ['look.eyes.mix', 'look.veins.mix', 'look.cracks.mix', 'fx.cracks.mix']) if (has(id)) this.params[id] = 1;
+    return true;
+  }
+  setUnified(patch) {
+    this.store.state = { ...this.store.state, unified: { ...this.unified(), ...patch } };
+    if (this._applyUnified()) { this._touch(); this.emit('params'); }
+    this._persist(); this.emit('unified');
   }
   _touch() { if (!this.dirty) { this.dirty = true; this.emit('dirty'); } this._persistSoon(); }
   presets() { return listPresets(this.creatureId, this.schema, this.store); }
@@ -171,7 +187,7 @@ export class LabApp {
   _persistSoon() { clearTimeout(this._pt); this._pt = setTimeout(() => this._persist(), 400); }
   _persist() {
     clearTimeout(this._pt);
-    this.store.state = { creature: this.creatureId, scene: this.creatureId === 'flow-smoke' ? this.scene : this.store.state?.scene, scenes: { ...(this.store.state?.scenes || {}), [this.creatureId]: this.scene }, quality: this.quality, adaptive: this.adaptive, creatures: { ...(this.store.state?.creatures || {}), [this.creatureId]: { params: this.params, presetId: this.presetId, baseId: this.baseId, dirty: this.dirty, importedName: this.importedName || '' } } };
+    this.store.state = { creature: this.creatureId, scene: this.creatureId === 'flow-smoke' ? this.scene : this.store.state?.scene, scenes: { ...(this.store.state?.scenes || {}), [this.creatureId]: this.scene }, unified: this.store.state?.unified, quality: this.quality, adaptive: this.adaptive, creatures: { ...(this.store.state?.creatures || {}), [this.creatureId]: { params: this.params, presetId: this.presetId, baseId: this.baseId, dirty: this.dirty, importedName: this.importedName || '' } } };
     this.persistOk = saveStore(this.store);
   }
   _lost(v) {

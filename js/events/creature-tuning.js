@@ -198,8 +198,11 @@ export async function tuneFlowDrain(drain, { timeout = 8000 } = {}) {
     }
     if (cap.eyes) {
       const ep = emberPair(T('look.eyes.color'), DEF['look.eyes.color']), vp = emberPair(T('fx.veins.color'), DEF['fx.veins.color']);
-      C.uLabE0.value.set(...ep[0]); C.uLabE1.value.set(...ep[1]); C.uLabC0.value.set(...vp[0]); C.uLabC1.value.set(...vp[1]);
-      if (T('fx.veins.color') === DEF['fx.veins.color']) C.uLabCH.value.set(...ORIG.crackGlow); else C.uLabCH.value.set(...vp[2]);
+      // le crepe seguono il colore delle venature; con fx.cracks.mix > 0 tendono al loro colore (stesso schema degli occhi nella folla)
+      const km = T('fx.cracks.mix') || 0, kp = km > 0 ? emberPair(T('fx.cracks.color'), DEF['fx.cracks.color']) : vp, L = (a, b) => a.map((v, i) => v + (b[i] - v) * km);
+      const kH = (T('fx.veins.color') === DEF['fx.veins.color']) ? ORIG.crackGlow : vp[2], kk = km > 0 ? L(kH, (T('fx.cracks.color') === DEF['fx.cracks.color']) ? ORIG.crackGlow : kp[2]) : kH;
+      C.uLabE0.value.set(...ep[0]); C.uLabE1.value.set(...ep[1]); C.uLabC0.value.set(...(km > 0 ? L(vp[0], kp[0]) : vp[0])); C.uLabC1.value.set(...(km > 0 ? L(vp[1], kp[1]) : vp[1]));
+      C.uLabCH.value.set(...kk);
       C.uLabEyeSize.value = T('look.eyes.size'); C.uLabEyeInt.value = T('look.eyes.intensity'); C.uLabEyeRate.value = T('look.eyes.rate');
       C.uLabCrk.value = T('fx.cracks.on') ? T('fx.cracks.intensity') : 0; C.uLabEyeOn.value = T('look.eyes.on') ? 1 : 0;
       clock.eyeFloor = T('look.eyes.on') && T('look.eyes.always') ? .56 : 0;
@@ -228,7 +231,7 @@ export async function tuneFlowDrain(drain, { timeout = 8000 } = {}) {
     report(P) {
       const applied = [], unsupported = [];
       for (const p of FLOW_SMOKE_SCHEMA) {
-        const group = p.id.startsWith('look.eyes') || p.id.startsWith('look.rage') || p.id === 'fx.cracks.on' || p.id === 'fx.cracks.intensity' ? 'eyes' : 'smoke';
+        const group = p.id.startsWith('look.eyes') || p.id.startsWith('look.rage') || p.id.startsWith('fx.cracks.') ? 'eyes' : 'smoke';
         if (p.support !== 'game') unsupported.push({ id: p.id, reason: 'non ancora supportato dal motore di gioco (solo laboratorio)' });
         else if (!cap[group]) unsupported.push({ id: p.id, reason: 'risorse non disponibili in questa istanza' });
         else applied.push(p.id);
@@ -247,6 +250,7 @@ export async function tuneFlowDrain(drain, { timeout = 8000 } = {}) {
 const HALL_VERT_DECL = 'uniform float uLabTA, uLabTV, uLabInner, uLabPuff, uLabAlpha, uLabQty, uLabLight, uLabSmokeMix, uLabVeinMix, uLabVReach, uLabV2Mix; uniform vec3 uLabSmoke, uLabVeinCol, uLabVeinCol2;';
 const HALL_FRAG_DECL = VEIN_DECL;
 const HALL_EYE_DECL = 'uniform float uLabEyeSize, uLabEyeMix; uniform vec3 uLabEyeCol;';
+const HALL_CRACK_DECL = 'uniform float uLabKMix; uniform vec3 uLabK0, uLabK1, uLabKH;';
 function patchHallSmoke(src) {
   let v = src;
   v = swap(v, 'uniform float uTime, uMassT, uGlow, uSprite, uDens, uHorns; uniform vec4 uPortal;', 'uniform float uTime, uMassT, uGlow, uSprite, uDens, uHorns; uniform vec4 uPortal;\n      ' + HALL_VERT_DECL);
@@ -300,6 +304,13 @@ export function tuneHallCrowd(A) {
   try {
     const vs = patchHallEyes(ey.vertexShader);
     Object.assign(EU, { uLabEyeSize: f1(), uLabEyeMix: f1(0), uLabEyeCol: { value: new THREE.Vector3() } });
+    // crepe con colore proprio (neutro con look.cracks.mix = 0): si patcha il fragment shader delle fratture
+    let fs = ey.fragmentShader;
+    fs = swap(fs, 'uniform vec4 uPortal; uniform vec2 uAx;', 'uniform vec4 uPortal; uniform vec2 uAx; ' + HALL_CRACK_DECL);
+    fs = swap(fs, 'vec3 hot = ember(ci);', 'vec3 hot = mix(ember(ci), mix(uLabK0, uLabK1, smoothstep(.1, .6, ci)), uLabKMix);');
+    fs = swap(fs, 'vec3 crack = (hot * ci + vec3(.8, .06, .02) * glow * irr * 1.4) * vis;', 'vec3 crack = (hot * ci + mix(vec3(.8, .06, .02), uLabKH, uLabKMix) * glow * irr * 1.4) * vis;');
+    Object.assign(EU, { uLabKMix: f1(0), uLabK0: { value: new THREE.Vector3() }, uLabK1: { value: new THREE.Vector3() }, uLabKH: { value: new THREE.Vector3() } });
+    ey.fragmentShader = fs;
     ey.vertexShader = vs; ey.needsUpdate = true; cap.eyes = true;
   } catch (e) { cap.errors.push(e.message); }
   const lookTex = U.uLook.value, data = D.look, base = Float32Array.from(data), rows = base.length / 20;
@@ -337,7 +348,8 @@ export function tuneHallCrowd(A) {
       U.uLabVReach.value = P['look.veins.reach']; setVeinUniforms(U, P, 'look.veins.'); U.uLabVeinCol2.value.set(...lin3(P['look.veins.color2'])); U.uLabV2Mix.value = P['look.veins.color2mix'];
       U.uHorns.value = !P['fx.horns.on'] ? 0 : P['fx.horns.only'] ? 3 : baseHorns;
     }
-    if (cap.eyes) { EU.uLabEyeSize.value = P['look.eyes.size']; EU.uLabEyeCol.value.set(...lin3(P['look.eyes.color'])); EU.uLabEyeMix.value = P['look.eyes.mix']; }
+    if (cap.eyes) { EU.uLabEyeSize.value = P['look.eyes.size']; EU.uLabEyeCol.value.set(...lin3(P['look.eyes.color'])); EU.uLabEyeMix.value = P['look.eyes.mix'];
+      const kc = lin3(P['look.cracks.color']); EU.uLabKMix.value = P['look.cracks.mix']; EU.uLabK0.value.set(kc[0] * .5, kc[1] * .5, kc[2] * .5); EU.uLabK1.value.set(...kc); EU.uLabKH.value.set(kc[0] * .62, kc[1] * .62, kc[2] * .62); }
     // interruttori di visibilita': il gioco accende e spegne questi oggetti da solo (enable/release/fine), qui si ricorda lo stato e lo si impone solo finche' sono OFF
     const running = A.live && !A.done;
     const sf = mesh.spriteFace;
@@ -354,9 +366,9 @@ export function tuneHallCrowd(A) {
       const applied = [], unsupported = [];
       for (const p of HALL_CROWD_SCHEMA) {
         if (p.support !== 'game') unsupported.push({ id: p.id, reason: 'non ancora supportato dal motore di gioco (solo laboratorio)' });
-        else if (p.id.startsWith('look.eyes') && !cap.eyes) unsupported.push({ id: p.id, reason: 'shader degli occhi non patchabile in questa istanza' });
+        else if ((p.id.startsWith('look.eyes') || p.id.startsWith('look.cracks')) && !cap.eyes) unsupported.push({ id: p.id, reason: 'shader degli occhi non patchabile in questa istanza' });
         else if (/^look\.veins\.(thickness|sectors|pulse|glow|depth|scale|taper|soft|cutLow|cutHigh|variety|pulseDepth|tail|wave|flicker)$/.test(p.id) && A.ready && !cap.capillaries) unsupported.push({ id: p.id, reason: 'shader del fumo con i capillari non disponibile (texture non caricate)' });
-        else if (!p.id.startsWith('look.eyes') && !p.id.startsWith('fx.') && !cap.smoke) unsupported.push({ id: p.id, reason: 'shader del fumo non patchabile in questa istanza' });
+        else if (!p.id.startsWith('look.eyes') && !p.id.startsWith('look.cracks') && !p.id.startsWith('fx.') && !cap.smoke) unsupported.push({ id: p.id, reason: 'shader del fumo non patchabile in questa istanza' });
         else applied.push(p.id);
       }
       return { applied, unsupported, errors: cap.errors.slice() };
