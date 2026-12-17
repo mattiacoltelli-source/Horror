@@ -166,7 +166,7 @@ export function createHall({ scene, mats, lights, alice = null }) {   // alice: 
     glowMat.opacity = Math.min(1, v) * 0.38;
     rimU.value = Math.min(1, v) * (0.5 + 0.5 * lampPulse());
     if (AL) {   // Alice: niente folla; nebbia sempre piena, lampioni guidati dal portale
-      floorMist.update(dt, 1, 1); AL.update(dt, cam);
+      floorMist.update(dt, 1, 1); AL.update(dt, cam); AL.tuner?.update(dt, AL.tuneParams);
       lights?.lamps?.forEach((L, i) => { const lv = L.level ?? 0; if (lampGlows[i]) { lampGlows[i].material.opacity = Math.min(1, lv) * 0.85; lampBulbs[i].material.color.setRGB(1, 0.78 + 0.1 * lv, 0.45 + 0.3 * lv).multiplyScalar(0.25 + 0.9 * lv); } });
       scene.fog.density += (0.034 - scene.fog.density) * Math.min(1, dt * 2);
       return;

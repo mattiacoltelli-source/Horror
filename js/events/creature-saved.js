@@ -126,3 +126,65 @@ export const TUNNEL_MONSTER = {
     ]
   }
 };
+
+// Folla della sala (versione Alice, valida per tutte le versioni): configurazione scelta nel Creature Lab (?c=hall-crowd). ?mostro=orig la salta.
+export const HALL_CROWD = {
+  "format": "horror-creature-config",
+  "version": 1,
+  "creature": "hall-crowd",
+  "name": "Folla della sala",
+  "params": {
+    "smoke.density": 1,
+    "smoke.opacity": 1,
+    "smoke.puffSize": 1,
+    "smoke.count": 100,
+    "smoke.width": 1,
+    "smoke.height": 1,
+    "smoke.variety": 1,
+    "smoke.turbulence": 1,
+    "smoke.turbSpeed": 1,
+    "smoke.inner": 1,
+    "anim.rate": 1,
+    "anim.sway": 1,
+    "anim.swayRate": 1,
+    "anim.rage": 0,
+    "look.light": 1,
+    "look.smoke.color": "#596070",
+    "look.smoke.mix": 0,
+    "look.veins.intensity": 1.38,
+    "look.veins.color": "#990000",
+    "look.veins.mix": 0,
+    "look.veins.thickness": 1,
+    "look.veins.sectors": 1,
+    "look.veins.pulse": 1,
+    "look.veins.glow": 1.12,
+    "look.veins.depth": 1,
+    "look.veins.reach": 1,
+    "look.veins.scale": 1,
+    "look.veins.taper": 1,
+    "look.veins.soft": 1,
+    "look.veins.cutLow": 0,
+    "look.veins.cutHigh": 0,
+    "look.veins.color2": "#d11a0c",
+    "look.veins.color2mix": 0,
+    "look.veins.variety": 0,
+    "look.veins.pulseDepth": 0.7,
+    "look.veins.tail": 1,
+    "look.veins.wave": 1,
+    "look.veins.flicker": 1,
+    "look.eyes.intensity": 1,
+    "look.eyes.size": 1,
+    "look.eyes.color": "#990000",
+    "look.eyes.mix": 1,
+    "look.cracks.color": "#990000",
+    "look.cracks.mix": 1,
+    "look.seed": 5821,
+    "fx.horns.on": true,
+    "fx.horns.only": false,
+    "fx.eyes.on": true,
+    "fx.face.on": true
+  },
+  "support": {
+    "labOnly": []
+  }
+};

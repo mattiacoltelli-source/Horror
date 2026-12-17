@@ -168,7 +168,12 @@ import('./events/portal-eyes.js').then(m => m.upgradeTunnelEyes(drainPresence)).
 // Sala della folla: il portale con le creature di fumo (approvato in Alice) vale per tutte le versioni; ?sala=orig o "riduci movimento" restano sull'evento originale.
 const hallPortalOn = q.get('sala') !== 'orig' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 let hallPortalModule = null;
-const hallPortalReady = hallPortalOn ? import('./events/hall-portal.js').then(m => { hallPortalModule = m; }).catch(error => console.warn('Hall portal unavailable; keeping the original hall', error)) : Promise.resolve();
+// Aspetto della folla scelto nel Creature Lab (js/events/creature-saved.js, HALL_CROWD). ?mostro=orig: aspetto originale. I moduli si caricano prima, cosi' l'applicazione e' sincrona e avviene prima di prepare().
+let hallTune = null;
+const hallTuneReady = hallPortalOn && q.get('mostro') !== 'orig'
+  ? Promise.all([import('./events/creature-tuning.js'), import('./events/creature-config.js'), import('./events/creature-saved.js')]).then(([t, c, s]) => { hallTune = { t, cfg: c.parseConfig(s.HALL_CROWD) }; }).catch(error => console.warn('Hall crowd look unavailable; keeping the default look', error))
+  : Promise.resolve();
+const hallPortalReady = hallPortalOn ? Promise.all([import('./events/hall-portal.js').then(m => { hallPortalModule = m; }), hallTuneReady]).then(() => {}).catch(error => console.warn('Hall portal unavailable; keeping the original hall', error)) : Promise.resolve();
 // porta laterale del tunnel + passaggio che si piega (?porta=0 la spegne; i varchi restano chiusi dai tamponi)
 const sideFold = createSideFold({ scene, tunnel: tunnelG, mats, player, camera, audio, lights, instab, gaze, getSpace: () => space, say: (...a) => say(...a) });
 if (new URLSearchParams(location.search).get('porta') === '0') { sideFold.enabled = false; sideFold.group.visible = false; player.constrainMove = null; tunnelG.userData.plugs[0].visible = true; }
@@ -270,9 +275,15 @@ function ensureCombat(){
   combat.assetRoots=[...scene.children.filter(o=>!sceneBefore.has(o)),...camera.children.filter(o=>!cameraBefore.has(o))];
   combat.actBtn=$('act');return combat;
 }
+function tuneHallAlice(A) {
+  if (!hallTune?.cfg.ok) return A;
+  try { const tuner = hallTune.t.tuneHallCrowd(A); tuner.apply(hallTune.cfg.params); A.tuner = tuner; A.tuneParams = hallTune.cfg.params; }
+  catch (error) { console.warn('Hall crowd look not applied', error); }
+  return A;
+}
 function detail(id,value){decorateRoom(id,value.group,{mats,rats,room:value});return value;}
 assets.register('combat',ensureCombat);
-assets.register('hall',()=>{hall = createHall({ scene, mats, lights, alice: hallPortalModule ? (o) => hallPortalModule.createHallPortal({ ...o, audio, lowQuality: QUAL === 'low' }) : null }); return detail('hall',hall);});
+assets.register('hall',()=>{hall = createHall({ scene, mats, lights, alice: hallPortalModule ? (o) => tuneHallAlice(hallPortalModule.createHallPortal({ ...o, audio, lowQuality: QUAL === 'low' })) : null }); return detail('hall',hall);});
 assets.register('space',()=>{space = createSpaceFall({ renderer, camera, player, audio, say }); space.assetRoots=[space.scene];space.invalidate=()=>{space.prepared=space.compiled=false;};return space;});
 assets.register('cellar',()=>{
   space=assets.get('space');cellar = createCellar({ scene, mats, player, camera, renderer, audio, lights, instab, say, hall, flags, story, flash, warm, space, gaze, actBtn: $('act'), onSave: () => saveCkpt('cellar') });
