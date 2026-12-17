@@ -11,10 +11,12 @@ const sss = (x) => { x = clamp01(x); return x * x * x * (x * (x * 6 - 15) + 10);
 const lerp = (a, b, t) => a + (b - a) * t;
 
 // tempi (s)
-export const CINEMA = { squeeze: .6, outEnd: 2.8, launchEnd: 5.2, swingEnd: 7.7, plunge: 8.0, land: 9.0, end: 9.7 };
-const LINES = [[1.0, 'stai uscendo da te.'], [4.1, 'da fuori non è una chiesa.'], [6.0, 'è un buco nero.'], [7.95, 'torna giù.']];
+export const CINEMA = { squeeze: .6, outEnd: 2.6, launchEnd: 4.3, showEnd: 6.2, swingEnd: 8.0, plunge: 8.3, land: 9.2, end: 9.9, bloom: 6.4 };
+const LINES = [[1.0, 'stai uscendo da te.'], [3.9, 'da fuori non è una chiesa.'], [6.5, 'è un buco nero.'], [8.25, 'torna giù.']];
 const HOLE = new THREE.Vector3(0, 10, -836);          // centro della cappella (il buco nero nasce qui)
 const HOLE_DIR = new THREE.Vector3(0, .33, .944);      // da dove lo si guarda alla fine (il disco resta quasi di taglio)
+// luce ambiente (emisferica, solo un numero: niente luci nuove) quando la cappella e' vista da fuori
+const HEMI_SHOW = 6;
 const AZ = -.95;                                       // quanto gira la camera attorno al buco nero
 const dirAt = (w) => new THREE.Vector3().copy(HOLE_DIR).applyAxisAngle(new THREE.Vector3(0, 1, 0), AZ * ss(w));
 const HOLE_DIST = 520;                                // distanza finale; durante la ripresa si parte da piu' lontano e ci si avvicina piano
@@ -39,6 +41,9 @@ export function createChapelCinema({ view, scene, camera, player, controls, audi
   };
   // --- stato del volo
   const seal = view.monument?.seal; let sunLens = null;
+  const PS = new THREE.Vector3();
+  // posizione nella ripresa "cappella da fuori": parte sopra l'ingresso e gira piano attorno al centro salendo un poco (v 0..1)
+  const showPose = (v, out) => { const a = -.6 * v, r = 64; return out.set(Math.sin(a) * r, lerp(125, 170, v), -836 + Math.cos(a) * r); };
   const SP = new THREE.Vector3(), E = new THREE.Vector3(), F = new THREE.Vector3(), BACK = new THREE.Vector3(), PB = new THREE.Vector3(), PC = new THREE.Vector3(), PD = new THREE.Vector3(), CQ = new THREE.Vector3(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), tgt = new THREE.Vector3();
   const qP = new THREE.Quaternion(), qL = new THREE.Quaternion(), qR = new THREE.Quaternion(), m4 = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(0, 0, -1), euler = new THREE.Euler(0, 0, 0, 'YXZ');
   let saved = null, done = null, bed = null, hit = null, fired = new Set(), lineIx = -1, owner = null, ownerSaved = null, baseHemi = 1;
@@ -80,7 +85,7 @@ export function createChapelCinema({ view, scene, camera, player, controls, audi
     E.copy(player.pos); qP.setFromEuler(euler.set(player.pitch, player.yaw, 0));
     F.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)); BACK.copy(F).negate();
     PB.copy(E).addScaledVector(BACK, 4.5).add(tmp.set(0, 7, 0));
-    PC.set(0, 170, -772); PD.copy(HOLE).addScaledVector(dirAt(1), HOLE_DIST);
+    PC.set(0, 125, -772); PD.copy(HOLE).addScaledVector(dirAt(1), HOLE_DIST);
     CQ.set(E.x, 260, E.z + 8);
     const sp = view.monument?.seal?.spot; SP.set(sp?.x ?? E.x, 0, sp?.z ?? E.z); sunLens = view.monument?.sun?.lens || null;
     if (sunLens?.uniforms.uSkyOn.value > .5 && !lens.sky) { lens.sky = true; lens.setSky({ texture: sunLens.uniforms.uSkyTex.value, object: view.group.getObjectByName('cappella-cielo-condiviso'), brightness: .85 }); }   // il buco piega anche stelle e nebulose
@@ -106,12 +111,16 @@ export function createChapelCinema({ view, scene, camera, player, controls, audi
     } else if (t < T.launchEnd) {   // lancio verticale: i muri scorrono via, la cappella si apre sotto
       const u = (t - T.outEnd) / (T.launchEnd - T.outEnd), v = sss(u);
       outP.lerpVectors(PB, PC, v); tgt.copy(SP).lerp(tmp2.set(0, 0, -836), ss(u * 1.3)); aim(outP, tgt, outQ);
-      fov = 72 + 24 * Math.sin(Math.PI * u) + 6 * v; roll = -.5 * Math.sin(Math.PI * u); vg = .18 - .1 * ss(u); hemiK = 1.9 + .8 * ss(u);
+      fov = 72 + 24 * Math.sin(Math.PI * u) + 6 * v; roll = -.5 * Math.sin(Math.PI * u); vg = .18 - .1 * ss(u); hemiK = lerp(1.9, HEMI_SHOW, ss(u));
       near = outP.y > 30 ? 1 : .06;
+    } else if (t < T.showEnd) {   // la cappella vista da fuori: piano, maestosa, con il tempo di guardarla (muri, colonne, altare, sigillo ancora acceso)
+      const u = (t - T.launchEnd) / (T.showEnd - T.launchEnd), v = ss(u);
+      showPose(v, outP); aim(outP, tgt.set(0, 0, -836), outQ);
+      fov = lerp(78, 74, v); roll = -.06 * Math.sin(Math.PI * u); near = 1; vg = .1; hemiK = HEMI_SHOW;
     } else if (t < T.plunge) {   // si allarga: la cappella vista da fuori, poi il buco nero la inghiotte
-      const u = sss((t - T.launchEnd) / (T.swingEnd - T.launchEnd)), w = (t - T.launchEnd) / (T.plunge - T.launchEnd);   // w: avvicinamento lento fino al tuffo
-      tmp.copy(HOLE).addScaledVector(dirAt(w), lerp(640, HOLE_DIST, w)); outP.lerpVectors(PC, tmp, u); outP.y += 40 * Math.sin(Math.PI * u); aim(outP, tmp2.set(0, 10 * u, -836), outQ);
-      fov = lerp(78, 62, u); roll = .16 * Math.sin(Math.PI * u) + .05 * Math.sin(w * 3); near = 4; vg = .08 + .2 * ss((t - 6.8) / 1.2); hemiK = 2.7;
+      const u = sss((t - T.showEnd) / (T.swingEnd - T.showEnd)), w = (t - T.showEnd) / (T.plunge - T.showEnd);   // w: avvicinamento lento fino al tuffo
+      tmp.copy(HOLE).addScaledVector(dirAt(w), lerp(640, HOLE_DIST, w)); showPose(1, PS); outP.lerpVectors(PS, tmp, u); outP.y += 40 * Math.sin(Math.PI * u); aim(outP, tmp2.set(0, 10 * u, -836), outQ);
+      fov = lerp(74, 62, u); roll = .16 * Math.sin(Math.PI * u) + .05 * Math.sin(w * 3); near = 4; vg = .08 + .2 * ss((t - 7.2) / 1.2); hemiK = lerp(HEMI_SHOW, 2.7, ss((t - 6.4) / 1.2));
     } else if (t < T.land) {   // il tuffo: dal buco nero dritti nel corpo
       const s = (t - T.plunge) / (T.land - T.plunge), ps = Math.pow(s, 2.4);
       tmp.copy(PD).multiplyScalar((1 - ps) * (1 - ps)).addScaledVector(CQ, 2 * ps * (1 - ps)).addScaledVector(E, ps * ps); outP.copy(tmp);
@@ -123,10 +132,10 @@ export function createChapelCinema({ view, scene, camera, player, controls, audi
       outP.copy(E); outQ.copy(qP); fov = lerp(112, 68, 1 - Math.pow(1 - u, 3)); vg = .9 * (1 - ss(u * 1.3)); fl = .95 * Math.exp(-u * 5.5);
     }
     // il sigillo a terra si accende (sangue vivo) mentre esci, poi si spegne
-    if (seal) seal.floorBoost = .85 * ss((t - .15) / 1.3) * (1 - ss((t - 4.4) / 1.4));
+    if (seal) seal.floorBoost = .85 * ss((t - .15) / 1.3) * (1 - ss((t - 4.6) / 1.6));
     // lente: sboccia mentre la cappella si allontana, sparisce nel tuffo
-    let lf = ss((t - 5.6) / 1.3) * (1 - ss((t - T.plunge - .45) / .4));   // il buco resta mentre si cade e si apre solo sull'ultimo tratto
-    if (t < T.plunge && t > 5.55 && t < 5.95) fl = Math.max(fl, .35 * (1 - (t - 5.55) / .4));
+    let lf = ss((t - T.bloom - .1) / 1.2) * (1 - ss((t - T.plunge - .45) / .4));   // il buco resta mentre si cade e si apre solo sull'ultimo tratto
+    if (t < T.plunge && t > T.bloom && t < T.bloom + .4) fl = Math.max(fl, .35 * (1 - (t - T.bloom) / .4));
     hole.visible = lf > .001; lens.uniforms.uFade.value = lf;
     const sun = view.monument?.sun; if (sun?.group) sun.group.visible = lf < .02;
     if (scene.fog?.isFogExp2) scene.fog.density = lerp(saved.fog, .0005, clamp01((outP.y - 4) / 60));
@@ -140,7 +149,7 @@ export function createChapelCinema({ view, scene, camera, player, controls, audi
     once('bed', T.squeeze - .1, t, () => { bed = audio.space?.(T.land - T.squeeze, .32) || null; });
     once('out', T.squeeze + .3, t, () => audio.swell?.(2.2, .55));
     once('launch', T.outEnd, t, () => { rgbPulse(.9); hit?.impact?.(.5); });
-    once('bloom', 5.55, t, () => { rgbPulse(1.5); hit?.impact?.(.95); audio.heartbeat?.(.7); });
+    once('bloom', T.bloom, t, () => { rgbPulse(1.5); hit?.impact?.(.95); audio.heartbeat?.(.7); });
     once('plunge', T.plunge, t, () => { hit?.impact?.(.55); rgbPulse(.8); });
     once('land', T.land, t, () => { rgbPulse(1.8); hit?.impact?.(1); audio.heartbeat?.(1); player.addShake?.(.9); });
     caption(t);
