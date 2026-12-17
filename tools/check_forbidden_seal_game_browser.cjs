@@ -60,7 +60,9 @@ const fail = []; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m)
     for (const [t, n] of [[500, '3a'], [2500, '3b'], [3500, '3c']]) { await page.waitForTimeout(t); await G(() => __g.sim(.01, 1 / 60)); await page.screenshot({ path: path.join(out, n + '-fine.png') }); }
     ok((await st()).status === 'on', 'shader attivo a fine rito');
     // l'uscita dalla cappella funziona e il sigillo e' inerte fuori
-    ok(await G(() => __g.chapel.state) === 'inside', 'la cinematica non e\' partita (la cappella resta in stato inside)');
+    ok(await G(() => __g.chapel.state) === 'inside', 'a rito appena finito la parete si accende prima della cinematica (ancora inside)');
+    await G(() => { for (let i = 0; i < 30; i++) __g.sim(.06, 1 / 60); });
+    ok(await G(() => __g.chapel.state) === 'cinema', 'dopo ~1,2 s parte la cinematica');
     ok(errs.length === 0, 'console senza errori ' + JSON.stringify(errs.slice(0, 3)));
   } finally { await browser.close(); await server.close(); }
   console.log(fail.length ? '\nFALLITI: ' + fail.length : '\nTUTTO OK'); process.exit(fail.length ? 1 : 0);
