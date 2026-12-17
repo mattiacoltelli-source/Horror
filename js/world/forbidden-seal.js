@@ -174,11 +174,11 @@ export function createForbiddenSeal({ hintAfter = 6, viewDistance = 4.8, spotRad
     // scintilla-guida: dopo qualche secondo di tocchi senza progressi mostra il gesto, e tace appena il rito avanza
     const prog = ritual.progress();
     if (S.viewing) S.viewTime += dt; else S.viewTime = 0;
-    const guided = S.viewing && !hint.touched;   // sul punto, prima ancora di toccare: un accenno appena visibile del gesto
     if (prog > hint.last + .002) hint.idle = 0; else if ((hint.touched || S.viewing) && S.state !== 'complete' && S.group.visible) hint.idle += dt;
     hint.last = prog;
-    const want = S.state === 'complete' ? 0 : hint.touched ? (hint.idle > hint.after ? 1 : 0) : (guided && S.viewTime > 2.2 ? .6 : 0);
-    hint.strength += (want - hint.strength) * Math.min(1, dt * (want ? .8 : 4));
+    // sul punto la guida e' subito li' e segue il rito: finito un giro mostra al volo il successivo (anello esterno, interno, occhio)
+    const want = S.state === 'complete' ? 0 : S.viewing ? (S.viewTime > .3 ? .7 : 0) : hint.touched ? (hint.idle > hint.after ? 1 : 0) : 0;
+    hint.strength += (want - hint.strength) * Math.min(1, dt * (want ? 3 : 4));
     if (hint.strength > want + .01 && want > 0) hint.strength = Math.max(want, hint.strength - dt * .3);
     const k = ritual.current(), core = k >= SEAL_RINGS.length, ringK = SEAL_RINGS[Math.min(k, SEAL_RINGS.length - 1)], head = U.uSlH.value;
     hint.ring = k;
