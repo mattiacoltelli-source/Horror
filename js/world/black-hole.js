@@ -24,6 +24,7 @@ export const BLACK_HOLE_DEFAULTS = {
   swirl: 1.0,      // spirali di gas e polvere attorno al buco
   grade: 1.0,      // viraggio per canale: blu e verde calano piu' del rosso (oro-ambra acceso)
   contrast: 0.6,   // curva di contrasto finale
+  far: 0,          // se > 0: il quadrato si disegna a questa distanza dalla camera (oltre colonne e muri), cosi' ogni cosa davanti lo copre
   push: 2.2,       // di quanto il quadrato viene spostato dietro al centro (in raggi dell'ombra), lungo la visuale
 };
 
@@ -68,7 +69,9 @@ void main() {
   // coordinate sul piano dello schermo (in rs): servono alle spirali esterne e a saltare i raggi lontanissimi dal disco
   vec3 fw = normalize(-ro), up0 = abs(fw.y) > .95 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
   vec3 rgt = normalize(cross(fw, up0)), upv = cross(rgt, fw);
-  vec2 sc = vec2(dot(pw, rgt), dot(pw, upv)); float rho = length(sc);
+  // punto dove il raggio incontra il piano del centro (il quadrato puo' essere spostato dietro: si usa la direzione del raggio, non la sua posizione)
+  float tc = length(ro) / max(dot(rd, fw), 1e-3);
+  vec2 sc = vec2(dot(rd, rgt), dot(rd, upv)) * tc; float rho = length(sc);
   bool far = rho > uOut * 1.3;
   if (!far) for (int i = 0; i < STEPS; i++) {
     float r = length(p); minR = min(minR, r);
@@ -151,7 +154,7 @@ export function createBlackHoleLens({ shadowRadius = 4.6, quality = 'high', redu
     uniforms, vertexShader: VERT, fragmentShader: FRAG, defines: { STEPS: steps }, transparent: true, depthWrite: false, depthTest: true, fog: false, toneMapped: false, side: THREE.DoubleSide,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   });
-  const ext = () => Math.max(P.rout * 1.5, 10);
+  const ext = () => Math.max(P.rout * 1.7, 12);
   const geometry = new THREE.PlaneGeometry(1, 1);
   const mesh = new THREE.Mesh(geometry, material); mesh.name = 'buco-nero-lente'; mesh.renderOrder = 2; mesh.frustumCulled = false;
   const tmp = { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), m: new THREE.Matrix4(), ref: new THREE.Vector3(0, 0, 1) };
@@ -184,7 +187,7 @@ export function createBlackHoleLens({ shadowRadius = 4.6, quality = 'high', redu
     uniforms.uCam.value.copy(camera.position);
     // il quadrato sta un po' dietro al centro (lungo la visuale: stessa immagine, scala compensata): cosi' non viene tagliato dalla sfera nera
     // e non si sovrappone alle colonne che stanno dietro al buco; le colonne davanti lo coprono normalmente
-    const cl = tmp.a.copy(camera.position).applyMatrix4(tmp.m), dist = Math.max(cl.length(), 1e-3), off = P.push * shadowR;
+    const cl = tmp.a.copy(camera.position).applyMatrix4(tmp.m), dist = Math.max(cl.length(), 1e-3), off = Math.max(P.push * shadowR, P.far - dist);
     mesh.position.copy(cl).multiplyScalar(-off / dist); mesh.lookAt(camera.position); mesh.scale.setScalar(2 * ext() * rs * (dist + off) / dist);
   };
   L.apply();
