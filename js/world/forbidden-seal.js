@@ -107,19 +107,30 @@ export function createForbiddenSeal({ hintAfter = 6, viewDistance = 4.8, spotRad
   const spot = S.spot = { x: position[0] + Math.sin(rotationY) * viewDistance, z: position[2] + Math.cos(rotationY) * viewDistance, r: spotRadius };
   S.viewing = false; S.inSpot = false; S.viewTime = 0;
   if (mist) S.mist = createGroundMist({ parent, x: spot.x, z: spot.z, y: floorY, radius: spotRadius, height: .6, count: low ? 22 : 34, base: .3, opacity: .7, reduced });
-  // luce minima sul pavimento, sotto il fumo: un alone freddo con un bordo appena piu' chiaro che respira lento. Dice "fermati qui" senza dirlo.
-  // Calma e piu' bassa quando ci stai sopra (hai capito), un po' piu' viva quando sei lontano.
+  // LUCE DIVINA sul punto: una colonna di luce pallida e blanda che scende dall'alto fino al fumo, con una macchia morbida sul pavimento (niente contorni).
+  // E' il segnale "fermati qui": si vede da lontano. Quando ci sei dentro cala (non copre il sigillo), fuori e' un po' piu' presente. Respira lenta.
+  const beamH = 11, tint = new THREE.Color(1, .93, .8);
+  const beamMat = new THREE.ShaderMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide,
+    uniforms: { uT: { value: 0 }, uK: { value: 1 }, uCol: { value: tint } },
+    vertexShader: `varying vec3 vW, vN; varying float vH; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vH = uv.y; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `precision mediump float; uniform float uT, uK; uniform vec3 uCol; varying vec3 vW, vN; varying float vH;
+      void main() { vec3 V = normalize(cameraPosition - vW); float fr = pow(abs(dot(normalize(vN), V)), 1.7);
+        float vert = pow(1.0 - vH, 1.7) * smoothstep(0.0, .05, vH);
+        float nearF = smoothstep(.7, 2.4, length(cameraPosition - vW));
+        float ang = atan(vW.z - ${spot.z.toFixed(3)}, vW.x - ${spot.x.toFixed(3)});
+        float streak = .82 + .18 * sin(ang * 7.0 + uT * .17) * sin(vH * 9.0 - uT * .3 + ang * 3.0);
+        float breathe = .86 + .14 * sin(uT * .7);
+        gl_FragColor = vec4(uCol * fr * vert * nearF * streak * breathe * uK * .16, 1.0); }` });
+  const beam = S.beam = new THREE.Mesh(new THREE.CylinderGeometry(spotRadius * 1.2, spotRadius * 1.05, beamH, 28, 1, true), beamMat);
+  beam.name = 'sigillo-luce'; beam.position.set(spot.x, floorY + beamH / 2, spot.z); beam.renderOrder = 4; beam.frustumCulled = false; parent.add(beam);
   const glowMat = new THREE.ShaderMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    uniforms: { uT: { value: 0 }, uK: { value: 1 }, uCol: { value: new THREE.Color(.5, .62, .78) } },
-    vertexShader: `varying vec2 vP; void main() { vP = position.xy / ${(spotRadius * 1.05).toFixed(3)}; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    uniforms: { uT: { value: 0 }, uK: { value: 1 }, uCol: { value: tint } },
+    vertexShader: `varying vec2 vP; void main() { vP = position.xy / ${(spotRadius * 1.3).toFixed(3)}; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `precision mediump float; uniform float uT, uK; uniform vec3 uCol; varying vec2 vP;
-      void main() { float r = length(vP), a = atan(vP.y, vP.x);
-        float e = r * (1.0 + .05 * sin(a * 5.0 + uT * .25) + .03 * sin(a * 9.0 - uT * .4));
-        float fill = (1.0 - smoothstep(.0, .98, e)) * .05, ring = exp(-pow((e - .9) / .075, 2.0)) * .11;
-        float breathe = .72 + .28 * sin(uT * .9);
-        float v = (fill + ring) * breathe * uK * (1.0 - smoothstep(.96, 1.04, e));
+      void main() { float r = length(vP), a = atan(vP.y, vP.x), e = r * (1.0 + .06 * sin(a * 5.0 + uT * .2) + .04 * sin(a * 9.0 - uT * .3));
+        float v = pow(1.0 - smoothstep(.0, 1.0, e), 1.6) * .1 * (.86 + .14 * sin(uT * .7)) * uK;
         gl_FragColor = vec4(uCol * v, 1.0); }` });
-  const glow = S.glow = new THREE.Mesh(new THREE.PlaneGeometry(spotRadius * 2.1, spotRadius * 2.1), glowMat); glow.name = 'sigillo-alone-terra'; glow.rotation.x = -Math.PI / 2; glow.position.set(spot.x, floorY + .012, spot.z); glow.renderOrder = 2; glow.frustumCulled = false; parent.add(glow);
+  const glow = S.glow = new THREE.Mesh(new THREE.PlaneGeometry(spotRadius * 2.6, spotRadius * 2.6), glowMat); glow.name = 'sigillo-macchia-luce'; glow.rotation.x = -Math.PI / 2; glow.position.set(spot.x, floorY + .012, spot.z); glow.renderOrder = 2; glow.frustumCulled = false; parent.add(glow);
   const emit = (type, detail = {}) => { S.events.dispatchEvent(new CustomEvent(type, { detail: { seal: S, ...detail } })); };
   const burst = (r, n = 5, k = 1.25) => { for (let i = 0; i < n; i++) { const a = i / n * TAU + Math.random() * .6; surf.touch(.5 + Math.cos(a) * r / 2, .5 + Math.sin(a) * r / 2, k); } };
   ritual.on((type, d) => {
@@ -160,7 +171,9 @@ export function createForbiddenSeal({ hintAfter = 6, viewDistance = 4.8, spotRad
   S.update = (dt) => {
     if (!(dt > 0) || !Number.isFinite(dt)) return;
     S.mist?.update(dt, S.group.visible);
-    glow.visible = S.group.visible; glowMat.uniforms.uT.value = S.time; glowMat.uniforms.uK.value += ((S.inSpot ? .55 : 1) - glowMat.uniforms.uK.value) * Math.min(1, dt * 1.5);
+    glow.visible = beam.visible = S.group.visible; glowMat.uniforms.uT.value = beamMat.uniforms.uT.value = S.time;
+    glowMat.uniforms.uK.value += ((S.inSpot ? .55 : 1) - glowMat.uniforms.uK.value) * Math.min(1, dt * 1.5);
+    beamMat.uniforms.uK.value += ((S.inSpot ? .3 : 1) - beamMat.uniforms.uK.value) * Math.min(1, dt * 1.5);
     S.time += dt; U.uSlT.value = S.time;
     S.pointer?.update(dt);
     if (S.state !== 'complete') ritual.update(dt);
@@ -198,6 +211,6 @@ export function createForbiddenSeal({ hintAfter = 6, viewDistance = 4.8, spotRad
   S.suppress = (b) => { S.group.visible = !b; wallMesh.visible = !b && S.doneT >= 0; };
   S.progress = () => (S.state === 'complete' ? 1 : ritual.progress());
   S.ready = Promise.all(jobs);
-  S.dispose = () => { S.mist?.dispose(); glow.geometry.dispose(); glowMat.dispose(); parent.remove(glow); S.pointer?.dispose(); surf.dispose(); wallMat.dispose(); wallMesh.geometry.dispose(); mesh.geometry.dispose(); for (const t of [albedo, normal, data]) t.dispose(); parent.remove(S.group, wallMesh); };
+  S.dispose = () => { S.mist?.dispose(); glow.geometry.dispose(); glowMat.dispose(); parent.remove(glow); beam.geometry.dispose(); beamMat.dispose(); parent.remove(beam); S.pointer?.dispose(); surf.dispose(); wallMat.dispose(); wallMesh.geometry.dispose(); mesh.geometry.dispose(); for (const t of [albedo, normal, data]) t.dispose(); parent.remove(S.group, wallMesh); };
   return S;
 }

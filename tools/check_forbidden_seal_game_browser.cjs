@@ -27,7 +27,7 @@ const fail = []; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m)
     const h0 = await G(() => __g.chapel.monument.seal.hint.strength); ok(h0 > .2 && h0 < .7, 'guida appena visibile sul punto (forza ' + h0.toFixed(2) + ', massimo .6)');
     ok(await G(() => __g.chapel.monument.seal.mist.live) > 10, 'fumo basso attivo (' + await G(() => __g.chapel.monument.seal.mist.live) + ' particelle)');
     ok(await G(() => { const m = __g.chapel.monument.seal.mist; let y = 0; const a = m.mesh.geometry.attributes.iPos.array; for (let i = 0; i < a.length / 3; i++) y = Math.max(y, a[i * 3 + 1]); return y; }) <= .75, 'il fumo non supera ~60 cm (50 + 20%)');
-    ok(await G(() => { const s = __g.chapel.monument.seal; return s.glow.visible && s.glow.material.uniforms.uK.value < .7; }), 'alone di luce sotto il fumo presente (piu\' basso quando ci stai sopra)');
+    ok(await G(() => { const s = __g.chapel.monument.seal; return s.glow.visible && s.beam.visible && s.glow.material.uniforms.uK.value < .7 && s.beam.material.uniforms.uK.value < .5; }), 'luce dall\'alto sul punto presente (piu\' bassa quando ci stai sopra)');
     // sogno: dentro il fumo il conto alla rovescia e' fermo, fuori riparte
     const tm = await G(() => { const g = __g, c = g.chapel, t0 = c.time; g.sim(2, 1 / 60); const t1 = c.time, held = c.held; const sp = c.monument.seal.spot; g.player.pos.set(sp.x - 4, 1.62, sp.z + 1); g.sim(.1, 1 / 60); const t2 = c.time; g.sim(1, 1 / 60); const t3 = c.time; g.player.pos.set(sp.x, 1.62, sp.z); g.player.yaw = Math.PI; g.sim(.1, 1 / 60); return { t0, t1, held, t2, t3, back: c.held }; });
     ok(Math.abs(tm.t1 - tm.t0) < 1e-6 && tm.held, 'dentro il fumo il conto alla rovescia e\' fermo (' + tm.t0.toFixed(2) + ' -> ' + tm.t1.toFixed(2) + ')');
