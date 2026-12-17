@@ -12,6 +12,7 @@ export const BLACK_HOLE_DEFAULTS = {
   roll: 9,         // rotazione del disco sullo schermo (gradi)
   rin: 3.0,        // bordo interno del disco (rs)
   rout: 7.5,       // bordo esterno (rs)
+  tail: 0,         // coda sottile oltre il bordo esterno (rs): allunga le due estremita' del disco come nei buchi neri visti di taglio (0 = come prima)
   bright: 1.0,     // luminosita' del disco
   doppler: 1.0,    // quanto il lato che si avvicina e' piu' luminoso
   speed: 1.0,      // velocita' di rotazione
@@ -35,7 +36,7 @@ void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Pos
 
 const FRAG = `precision highp float;
 varying vec3 vWorld;
-uniform mat4 uWorldToHole; uniform mat3 uFrame; uniform vec3 uCam; uniform float uRs, uTime, uIn, uOut, uBright, uDop, uSpeed, uGrain, uRing, uHalo, uWarm, uDens, uFade, uFil, uSwirl, uExt, uGrade, uContrast, uHor, uMicro, uSkyOn, uSkyBr;
+uniform mat4 uWorldToHole; uniform mat3 uFrame; uniform vec3 uCam; uniform float uRs, uTime, uIn, uOut, uTail, uBright, uDop, uSpeed, uGrain, uRing, uHalo, uWarm, uDens, uFade, uFil, uSwirl, uExt, uGrade, uContrast, uHor, uMicro, uSkyOn, uSkyBr;
 uniform sampler2D uSkyTex; uniform mat3 uToSky;
 float gT = .5;   // temperatura locale del gas (0..1), scritta da gas() e letta dal colore
 float hash(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -104,7 +105,10 @@ void main() {
   // punto dove il raggio incontra il piano del centro (il quadrato puo' essere spostato dietro: si usa la direzione del raggio, non la sua posizione)
   float tc = length(ro) / max(dot(rd, fw), 1e-3);
   vec2 sc = vec2(dot(rd, rgt), dot(rd, upv)) * tc; float rho = length(sc);
-  bool far = rho > uOut * 1.3;
+  // con la coda il disco arriva molto lontano ai lati, ma resta una fascia sottile: fuori dalla fascia non si marcia nessun raggio
+  vec3 nh = vec3(uFrame[0][1], uFrame[1][1], uFrame[2][1]); vec2 nS = vec2(dot(nh, rgt), dot(nh, upv)); float nl = length(nS), cI = abs(dot(nh, fw)), outE = uOut + uTail;
+  bool thin = uTail > 0.0 && rho > 9.0 && nl > .05 && abs(dot(sc, nS / nl)) > outE * cI / nl * 1.15 + 3.5;
+  bool far = rho > outE * 1.3 || thin;
   if (!far) for (int i = 0; i < STEPS; i++) {
     float r = length(p); minR = min(minR, r);
     if (r < 1.0) { cap = true; break; }
@@ -114,14 +118,20 @@ void main() {
     vec3 v1 = normalize(v + a * dt); vec3 p1 = p + v1 * dt;
     if ((p.y > 0.0) != (p1.y > 0.0) && cross_n < 3) {
       float k = p.y / (p.y - p1.y); vec3 q = mix(p, p1, k); float rr = length(q.xz);
-      if (rr > uIn && rr < uOut) {
+      if (rr > uIn && rr < uOut + uTail) {
         float t = (rr - uIn) / (uOut - uIn), ang = atan(q.z, q.x);
         float dens = gas(rr, ang, uGrain);
         // profilo: piu' luminoso dentro, si spegne verso fuori; bordo interno morbido
         float prof = pow(uIn / rr, 2.5) * smoothstep(0.0, .04, t) * (1.0 - smoothstep(.45, 1.0, t));
+        if (uTail > 0.0) {   // coda: cala piano e lascia due punte lunghe e sottili ai lati
+          float tt = clamp((rr - uOut + 2.0) / (uTail + 2.0), 0.0, 1.0);
+          prof = max(prof, pow(uIn / rr, 1.1) * .34 * pow(1.0 - tt, 2.1) * smoothstep(.3, .6, t));
+          dens = mix(dens, .85, smoothstep(.75, 1.25, t) * .7);   // fibre e grumi si distendono: la punta e' una linea liscia, non un fascio di righe
+        }
         // colore: oro-bianco dentro -> arancio -> rosso bruciato fuori
         vec3 hot = vec3(1.0, .84, .55), mid = vec3(.98, .48, .13), cold = vec3(.5, .12, .035);
         vec3 col = mix(mix(hot, mid, smoothstep(.0, .42, t)), cold, smoothstep(.35, .95, t));
+        if (uTail > 0.0) col = mix(col, vec3(.98, .5, .17), smoothstep(.7, 1.3, t) * .75);   // punte arancio, non rosso spento
         col = mix(col, col * vec3(1.0, .72, .52), clamp(uWarm, 0.0, 1.0)); col = mix(col, vec3(dot(col, vec3(.33))) * vec3(1.0, .96, .9), clamp(-uWarm, 0.0, 1.0));
         // Doppler + beaming: tangente di rotazione (antioraria vista da +y), verso la camera = -v
         vec3 tg = normalize(vec3(-q.z, 0.0, q.x)); float beta = min(.62, sqrt(.5 / max(rr - 1.0, .3)));
@@ -205,14 +215,14 @@ export function createBlackHoleLens({ shadowRadius = 4.6, quality = 'high', redu
   const steps = quality === 'low' ? 56 : quality === 'medium' ? 80 : 110;
   const uniforms = {
     uWorldToHole: { value: new THREE.Matrix4() }, uFrame: { value: new THREE.Matrix3() }, uCam: { value: new THREE.Vector3() }, uRs: { value: rs }, uTime: { value: 0 },
-    uIn: { value: P.rin }, uOut: { value: P.rout }, uBright: { value: P.bright }, uDop: { value: P.doppler }, uSpeed: { value: P.speed }, uGrain: { value: P.grain },
+    uIn: { value: P.rin }, uOut: { value: P.rout }, uTail: { value: P.tail }, uBright: { value: P.bright }, uDop: { value: P.doppler }, uSpeed: { value: P.speed }, uGrain: { value: P.grain },
     uRing: { value: P.ring }, uHalo: { value: P.halo }, uWarm: { value: P.warm }, uDens: { value: P.density }, uFade: { value: 1 }, uFil: { value: P.fil }, uSwirl: { value: P.swirl }, uGrade: { value: P.grade }, uContrast: { value: P.contrast }, uHor: { value: P.hor }, uMicro: { value: P.micro }, uSkyOn: { value: 0 }, uSkyBr: { value: .85 }, uSkyTex: { value: null }, uToSky: { value: new THREE.Matrix3() }, uExt: { value: 12 },
   };
   const material = new THREE.ShaderMaterial({
     uniforms, vertexShader: VERT, fragmentShader: FRAG, defines: behind ? { STEPS: steps, BEHIND: 1 } : { STEPS: steps }, transparent: !behind, depthWrite: behind, depthTest: true, fog: false, toneMapped: false, side: THREE.DoubleSide,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   });
-  const ext = () => Math.max(P.rout * 1.7, 12);
+  const ext = () => Math.max((P.rout + P.tail) * 1.7, 12);
   const geometry = new THREE.PlaneGeometry(1, 1);
   const mesh = new THREE.Mesh(geometry, material); mesh.name = 'buco-nero-lente'; mesh.renderOrder = behind ? -12 : 2; mesh.frustumCulled = false;
   // behind: disegnato nel passo opaco subito dopo il cielo e scrive la profondita': ogni elemento piu' vicino lo copre, stelle e nebulose piu' lontane restano nascoste dall'ombra
@@ -234,8 +244,8 @@ export function createBlackHoleLens({ shadowRadius = 4.6, quality = 'high', redu
     uniforms.uFrame.value.setFromMatrix4(R);
   };
   L.apply = () => {
-    uniforms.uIn.value = P.rin; uniforms.uOut.value = Math.max(P.rout, P.rin + .4); uniforms.uBright.value = P.bright; uniforms.uDop.value = P.doppler; uniforms.uSpeed.value = P.speed;
-    uniforms.uGrain.value = P.grain; uniforms.uRing.value = P.ring; uniforms.uHalo.value = P.halo; uniforms.uWarm.value = P.warm; uniforms.uDens.value = P.density; uniforms.uFil.value = P.fil; uniforms.uSwirl.value = P.swirl; uniforms.uGrade.value = P.grade; uniforms.uContrast.value = P.contrast; uniforms.uHor.value = P.hor; uniforms.uMicro.value = P.micro; uniforms.uExt.value = ext(); L.orient();
+    uniforms.uIn.value = P.rin; uniforms.uOut.value = Math.max(P.rout, P.rin + .4); uniforms.uTail.value = P.tail; uniforms.uBright.value = P.bright; uniforms.uDop.value = P.doppler; uniforms.uSpeed.value = P.speed;
+    uniforms.uGrain.value = P.grain; uniforms.uRing.value = P.ring; uniforms.uHalo.value = P.halo; uniforms.uWarm.value = P.warm; uniforms.uDens.value = P.density; uniforms.uFil.value = P.fil; uniforms.uSwirl.value = P.swirl; uniforms.uGrade.value = P.grade; uniforms.uContrast.value = P.contrast; uniforms.uHor.value = P.hor; uniforms.uMicro.value = P.micro; uniforms.uExt.value = Math.max(P.rout * 1.7, 12); L.orient();
   };
   // chiamare ad ogni fotogramma: il quadrato guarda la camera e lo shader riceve la matrice del gruppo
   L.update = (dt, camera) => {
