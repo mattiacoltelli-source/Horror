@@ -52,7 +52,9 @@ export const CROWD_PALETTES = [
 // Intervalli delle variazioni individuali (tutti sovrascrivibili): proporzioni, densita', ritmo delle volute/pulsazioni, oscillazione del corpo
 export const CROWD_LOOK = { seed: 5821, width: [.9, 1.14], height: [.9, 1.12], density: [.86, 1.2], rate: [.76, 1.32], sway: [.015, .045], swayFreq: [.35, .9], veins: [.55, .85], eyes: [1.1, 1.35], rage: [0, .3], hue: .08, smoke: .15, dens: .42, lod: [14, 45], veinFade: [28, 52] };   // dens/lod/veinFade: qualita' del fumo come nel tunnel (piu' denso e dettagliato anche a distanza)   // smoke: guadagno globale del colore del fumo (la sala e' piu' scura del tunnel)
 
-export function createHallPortal({ scene, group, audio = null, lights = null, lowQuality = false, reduced = false, palettes = CROWD_PALETTES, look: lookOpts = {} }) {
+// Fumo "di sigaretta" delle creature (tutti 0..1; 0 = aspetto di prima, `?sala=orig` li azzera): trasparenza, volute allungate, movimento di salita, emissione continua.
+export const SMOKE_FLOW = { trans: .8, stretch: .8, flow: .7, emit: .55 };
+export function createHallPortal({ scene, group, audio = null, lights = null, lowQuality = false, reduced = false, palettes = CROWD_PALETTES, look: lookOpts = {}, smoke: smokeOpts = {} }) {
   const low = lowQuality || !!globalThis.__lowQ;
   const A = { live: false, started: false, done: false, t: 0, phase: 'idle', open: 0, energy: 0, glow: 0, invading: false, tInvade: -1, ready: false, variant: 'portal-1', stats: null };
   let seed = 90417; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
@@ -89,6 +91,8 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
   // ---- aspetto individuale: generatore a parte (non tocca la sequenza casuale della regia) -> una piccola texture statica, 5 texel per creatura ----
   // texel0: fumo.rgb, densita'  texel1: brace0.rgb, venature  texel2: brace1.rgb, occhi  texel3: larghezza, altezza, oscillazione, freq.  texel4: velocita' del tempo, sfasamento, rabbia
   const LK = { ...CROWD_LOOK, ...lookOpts };
+  const orig = reduced || (typeof location !== 'undefined' && new URLSearchParams(location.search).get('sala') === 'orig');
+  const SM = orig ? { trans: 0, stretch: 0, flow: 0, emit: 0 } : { ...SMOKE_FLOW, ...smokeOpts };
   const look = new Float32Array(5 * (NC + 1) * 4);
   {
     let ls = LK.seed >>> 0; const lr = () => ((ls = (Math.imul(ls, 1664525) + 1013904223) >>> 0) / 4294967296), rr = (r) => lerp(r[0], r[1], lr());
@@ -157,13 +161,14 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
   for (let j = 0; j < NR; j++) state[((NC + j) * 6) * 4 + 3] = -1000;
 
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-    uMap: { value: mist }, uNoise: { value: noise }, uState: { value: stateTex }, uLook: { value: lookTex }, uAtlas: { value: null }, uVein: { value: null }, uDens: { value: 1 }, uHorns: { value: HP_N ? 2 : 1 }, uTime: { value: 0 }, uMassT: { value: -10 }, uGlow: { value: 0 }, uSprite: { value: 0 },
+    uMap: { value: mist }, uNoise: { value: noise }, uState: { value: stateTex }, uLook: { value: lookTex }, uAtlas: { value: null }, uVein: { value: null }, uSmk: { value: new THREE.Vector4(SM.trans, SM.stretch, SM.flow, SM.emit) }, uDens: { value: 1 }, uHorns: { value: HP_N ? 2 : 1 }, uTime: { value: 0 }, uMassT: { value: -10 }, uGlow: { value: 0 }, uSprite: { value: 0 },
     uPortal: { value: new THREE.Vector4(PORTAL.x, PORTAL.y, PORTAL.z, PORTAL.r) }, uAx: { value: new THREE.Vector2(0, 0) },
   }]);
   uniforms.uMap.value = mist; uniforms.uNoise.value = noise; uniforms.uState.value = stateTex; uniforms.uLook.value = lookTex;   // merge() clona le texture: rimettiamo quelle vere
   const smokeMat = new THREE.ShaderMaterial({ uniforms, transparent: true, depthWrite: false, depthTest: true, fog: true,
     vertexShader: `attribute float aCreature; attribute vec3 aTarget; attribute vec4 aA, aB;
       uniform sampler2D uState, uLook; uniform float uTime, uMassT, uGlow, uSprite, uDens, uHorns; uniform vec4 uPortal;
+      uniform vec4 uSmk;   // fumo di sigaretta: x trasparenza, y volute allungate, z movimento, w emissione
       varying vec2 vUv, vTm; varying float vAlpha, vErode, vSeed, vBehind, vTint, vEmb, vCore, vTile, vVn, vLod; varying vec3 vWorld, vCol, vB, vPal, vEm0, vEm1;
       #include <fog_pars_vertex>
       ${TURB_GLSL}
@@ -173,7 +178,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
       // sagoma delle corna (una corna, 8 punti dalla base alla punta): scostamento laterale/altezza in larghezze della coppia, raggio relativo
       const float HORN_X[8] = float[8](.23, .26, .31, .37, .39, .34, .32, .34), HORN_Y[8] = float[8](0., .085, .16, .23, .31, .39, .48, .55), HORN_R[8] = float[8](1., 1.05, .9, .73, .55, .4, .25, .11);
       void main() {
-        float kind = aA.w, phase = aA.z; vec3 p, vel = vec3(0.0); float scale, alpha, erode = .12, aspect = 1.0, behind = 0.0, lit = .0, spread = 0.0, flowK = 0.0;
+        float spinUp = 0.0; float kind = aA.w, phase = aA.z; vec3 p, vel = vec3(0.0); float scale, alpha, erode = .12, aspect = 1.0, behind = 0.0, lit = .0, spread = 0.0, flowK = 0.0;
         int lrow = kind < .5 ? int(aCreature + .5) : ${NC};
         vec4 L0 = lk(0, lrow), L1 = lk(1, lrow), L2 = lk(2, lrow), L3 = lk(3, lrow), L4 = lk(4, lrow);   // aspetto individuale (static)
         float tq = uTime * L4.x + L4.y;                                                                  // tempo proprio della creatura: volute e battiti mai sincronizzati
@@ -222,6 +227,21 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
           emb = mon * smoothstep(.0, .25, spread) * (1.0 - smoothstep(.25, .75, spread)) * .8;
           scale *= 1.0 - .4 * exp(-pow((p.z - uPortal.z) / .45, 2.0)) * (1.0 - behind);   // la membrana comprime chi la attraversa
           aspect = 1.0 + clamp(sp * .2, 0.0, 2.4) * (.4 + .6 * (1.0 - h)) * (1.0 - .72 * mk);   // i mostri tengono la sagoma: poca scia
+          // FUMO DI SIGARETTA (uSmk): una quota delle particelle sono "volute" che nascono dalla figura, salgono stirandosi (laminari in basso, turbolente in alto) e svaniscono; il resto e' il corpo, piu' trasparente e allungato
+          if (uSmk.w + uSmk.z + uSmk.y > .001) {
+            float wsel = step(fract(phase * 4.31 + aB.z * 2.7), (.42 + .2 * mon) * uSmk.w * 1.6) * (1.0 - hornK), wl = fract(tq * (.15 + .1 * fract(phase * 3.1)) * (.55 + .9 * uSmk.z) + fract(phase * 9.17 + aB.z * 3.9));
+            vec3 cur = turb(p * 1.3 + vec3(phase * 2.0, 0.0, phase), tq * .65 + wl * 2.0);
+            float lift = wl * (.5 + 1.3 * smoothstep(.0, .9, h)) * (.55 + .7 * uSmk.z), turbk = .05 + .6 * wl * wl;
+            p.y += wsel * lift;
+            p.xz += wsel * (cur.xz * turbk + vec2(sin(wl * 7.0 + phase * 3.0), cos(wl * 5.5 + phase * 2.0)) * .2 * wl * wl) * (.5 + uSmk.z);   // volute a S che si aprono salendo
+            p.x += (1.0 - wsel) * cur.x * .05 * uSmk.z * smoothstep(.2, 1.0, h);   // anche il corpo ondeggia piano, come fumo fermo
+            vel = mix(vel, vec3(cur.x * .5, 1.3, cur.z * .5), wsel); flowK = mix(flowK, 1.0, wsel * clamp(uSmk.y * 1.4, 0.0, 1.0));
+            float kb = 1.0 + .9 * uSmk.y, aw = 1.0 + (2.2 + 2.4 * wl) * uSmk.y;
+            aspect = mix(aspect * kb, aw, wsel);   // allungare non deve costare riempimento: l'area del quad resta circa la stessa (piu' sottile, piu' alto)
+            scale *= mix(inversesqrt(kb), (.5 + .75 * wl) * 1.5 * inversesqrt(aw), wsel); alpha *= mix(1.0 - .3 * uSmk.x, (.5 + 1.1 * uSmk.x) * smoothstep(.0, .14, wl) * pow(1.0 - wl, 1.35), wsel); erode += wsel * .16 * wl;
+            lit = mix(lit, .45, wsel * .6);
+            if (wsel < .5) spinUp = uSmk.y;   // il corpo si orienta in verticale
+          }
         } else if (kind < 1.5) {
           int row = ${NC} + int(aB.w + .5); vec4 R0 = st(0, row), R1 = st(1, row);
           float age = uTime - R0.w, u = clamp(age / ${RES_LIFE.toFixed(2)}, 0.0, 1.0);
@@ -252,6 +272,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
         vec2 dir = fl > .05 ? fv / fl : vec2(0.0, -1.0);
         float spin = (phase - 3.14159) * .16 + uTime * (.09 + .05 * sin(phase));
         float ang = mix(spin, atan(dir.y, dir.x), clamp(flowK * 1.5 * clamp(fl * .8, 0.0, 1.0), 0.0, 1.0));
+        ang = mix(ang, 1.5708 + .45 * sin(phase * 3.0 + uTime * .3), spinUp * .6);   // volute verticali
         float cs = cos(ang), sn = sin(ang);
         vec2 quad = position.xy * vec2(aspect * (1.0 + spread * .8), 1.0 + spread * .4) * scale;
         mvPosition.xy += mat2(cs, -sn, sn, cs) * quad;
@@ -789,6 +810,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
     if (t >= TIMELINE.end) { A.done = true; A.phase = 'done'; sndRumble?.stop?.(2.4); movers.forEach((m) => m.b.stop(1.4)); sndRumble = null; movers.length = 0; for (const o of [smoke, eyes, eyes2, portal, spill, spriteFace]) o.visible = false; }
   };
   A.metrics = { palettes: C.map((c) => c.look.palette), creatures: NC, instances, eyeInstances: eA.length, texturedEyes: mons0.length, fogWisps: FOG, residues: NR, mass: MASS, drawCalls: 6, tiers: TIERS.map((t) => `${t.name}:${t.n}x${t.parts}`) };
+  A.smoke = { get params() { const v = uniforms.uSmk.value; return { trans: v.x, stretch: v.y, flow: v.z, emit: v.w }; }, set(o) { const v = uniforms.uSmk.value; if (o.trans !== undefined) v.x = o.trans; if (o.stretch !== undefined) v.y = o.stretch; if (o.flow !== undefined) v.z = o.flow; if (o.emit !== undefined) v.w = o.emit; } };
   A.debug = { C, look, uniforms, portalU, state, get tInv() { return tInv; }, TIMELINE, meshes: { smoke, eyes, eyes2, portal, spill, tallFog, spriteFace } };
   A.forceTime = (t) => { A.t = t; };
   // rilascio delle risorse GPU proprie dell'istanza (il gioco non lo chiama: serve al banco di prova, che ricostruisce la folla piu' volte)

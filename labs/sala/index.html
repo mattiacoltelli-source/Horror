@@ -2,8 +2,18 @@
 <style>html,body{margin:0;background:#000;height:100%;overflow:hidden;touch-action:none;font:13px system-ui,sans-serif}canvas{display:block;width:100vw;height:100vh}
 #ui{position:fixed;left:0;right:0;bottom:0;padding:8px 8px calc(8px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:6px;justify-content:center;background:linear-gradient(transparent,#000a)}
 #ui button{min-height:44px;min-width:44px;padding:0 14px;border:1px solid #fff3;border-radius:10px;background:#111c;color:#ddd;font:inherit}
+#smk{position:fixed;top:26px;left:8px;right:8px;max-width:340px;color:#cfd;font:12px system-ui,sans-serif;background:#000b;border:1px solid #fff2;border-radius:10px;padding:6px 10px}
+#smk summary{min-height:32px;display:flex;align-items:center;color:#9c9}
+#smk label{display:grid;grid-template-columns:96px 1fr 34px;align-items:center;gap:6px;min-height:32px}#smk input[type=range]{width:100%}
+#smk .row{display:flex;gap:6px;margin:6px 0 2px}#smk button{min-height:36px;flex:1;border:1px solid #fff3;border-radius:8px;background:#111c;color:#ddd;font:inherit}
 #st{position:fixed;top:6px;left:8px;color:#8a8;font:11px ui-monospace,monospace;pointer-events:none;text-shadow:0 0 3px #000}</style>
 <canvas id="c"></canvas><div id="st"></div>
+<details id="smk"><summary>Fumo di sigaretta (prova)</summary>
+<label>Trasparenza<input type="range" id="s-trans" min="0" max="1" step=".05"><span></span></label>
+<label>Allungamento<input type="range" id="s-stretch" min="0" max="1" step=".05"><span></span></label>
+<label>Movimento<input type="range" id="s-flow" min="0" max="1" step=".05"><span></span></label>
+<label>Emissione<input type="range" id="s-emit" min="0" max="1" step=".05"><span></span></label>
+<div class="row"><button id="s-orig">Originale (tutto 0)</button><button id="s-def">Predefinito</button></div></details>
 <div id="ui"><button id="re">Ricomincia</button><button id="inv">Salta all'invasione</button><button id="slow">Tempo ×1</button><button id="horn">Corna</button></div>
 <script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script>
 <script type="module">
@@ -41,6 +51,13 @@ const fwd = (t) => { camera.updateMatrixWorld(true); for (let s = 0; s < t; s +=
 if (ff0) fwd(ff0);
 if (q.has('cz')) camera.position.set(+(q.get('cx') || .1), +(q.get('cy') || 1.62), +q.get('cz'));   // dopo l'avanzamento: per guardare una creatura da vicino
 const btn = id => document.getElementById(id);
+// fumo di sigaretta: slider su A.smoke (trans, stretch, flow, emit); ?trans=&stretch=&flow=&emit= li impostano da URL; ?ui=0 nasconde il pannello
+{ const keys = ['trans', 'stretch', 'flow', 'emit'], DEF = { ...A.smoke.params }, panel = btn('smk');
+  if (q.get('ui') === '0') panel.style.display = 'none';
+  const from = {}; for (const k of keys) if (q.has(k)) from[k] = +q.get(k); if (Object.keys(from).length) A.smoke.set(from);
+  const sync = () => { const p = A.smoke.params; for (const k of keys) { btn('s-' + k).value = p[k]; btn('s-' + k).nextElementSibling.textContent = p[k].toFixed(2); } };
+  for (const k of keys) btn('s-' + k).oninput = e => { A.smoke.set({ [k]: +e.target.value }); sync(); };
+  btn('s-orig').onclick = () => { A.smoke.set({ trans: 0, stretch: 0, flow: 0, emit: 0 }); sync(); }; btn('s-def').onclick = () => { A.smoke.set(DEF); sync(); }; sync(); }
 btn('re').onclick = () => { A.done = false; restart(); }; btn('inv').onclick = () => fwd(Math.max(0, 12.3 - A.t));
 btn('horn').onclick = () => setHorns(!hornsOn);
 setHorns(hornsOn);

@@ -117,10 +117,15 @@ export function hallLookFrag() {
   let f = FRAG;
   f = swap(f, 'uniform vec3 uColor; uniform float uTime;', 'uniform float uTime; uniform vec4 uPortal; uniform vec2 uAx;');
   f = swap(f, 'varying vec2 vUv; varying float vAlpha, vErode, vSeed, vTint, vEmb, vCore, vTile, vVn; varying vec3 vB;',
-    'varying vec2 vUv; varying float vAlpha, vErode, vSeed, vTint, vEmb, vCore, vTile, vVn, vLod, vBehind; varying vec3 vB, vPal, vEm0, vEm1, vWorld; varying vec2 vTm;');
+    'uniform vec4 uSmk; varying vec2 vUv; varying float vAlpha, vErode, vSeed, vTint, vEmb, vCore, vTile, vVn, vLod, vBehind; varying vec3 vB, vPal, vEm0, vEm1, vWorld; varying vec2 vTm;');
   f = swap(f, 'vec3 ember(float i) { return mix(vec3(.93, .34, .08), vec3(1.0, .42, .1), smoothstep(.1, .6, i)); }   // stessa tavolozza degli occhi e delle fratture (portal-eyes.js)',
     'vec3 ember(float i) { return mix(vEm0, vEm1, smoothstep(.1, .6, i)); }   // brace della creatura: stessa funzione del tunnel, colori propri');
   f = swap(f, 'float t = uTime;', 'float t = vTm.y + uTime * vTm.x;');
+  // fumo di sigaretta (uSmk, nullo = look di prima): piu' filamenti e meno massa piena, densita' e alfa piu' basse, bordi piu' sfumati, grigio piu' chiaro
+  f = swap(f, 'float c = n.r;', 'float eA = 1.0 - smoothstep(.3, .5, max(abs(ua.x), abs(ua.y)));   // i filamenti non arrivano al bordo della tessera: niente rettangoli\n    m = mix(m, clamp(max(m * .5, fil * 1.15 * eA), 0.0, 1.0), uSmk.y * .55) * mix(1.0, eA, uSmk.y);\n    float c = n.r;');
+  f = swap(f, 'float dens = mix(1.5, 3.4, vCore);', 'float dens = mix(1.5, 3.4, vCore) * mix(1.0, .5, uSmk.x);');
+  f = swap(f, 'float va = vAlpha * 1.77 * (1.0 + 1.1 * vCore);', 'float va = vAlpha * 1.77 * (1.0 + 1.1 * vCore) * mix(1.0, .62, uSmk.x);');
+  f = swap(f, 'vec3 col = mix(dark, lightc, L);', 'vec3 col = mix(dark, lightc, L); col = mix(col, col * 1.2 + vec3(.028, .032, .042), uSmk.x * .55);');
   f = swap(f, 'vec4 B = tile(tb, ub + .5);', 'vec4 B = vLod > .14 ? vec4(0.0) : tile(tb, ub + .5);   // lontano: una sola tessera');
   f = swap(f, 'vec3 dark = vec3(.052, .057, .068), lightc = mix(vec3(dot(uColor, vec3(.333))), uColor, .45) * (2.094 * vTint);',
     'vec3 dark = vec3(.052, .057, .068) * .55 + vPal * .22, lightc = mix(vec3(dot(vPal, vec3(.333))), vPal, .85) * (2.094 * vTint);');
