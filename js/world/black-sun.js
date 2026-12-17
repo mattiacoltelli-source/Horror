@@ -40,8 +40,9 @@ export function createBlackSun({parent,quality='high',reduced=false}){
  // Aspetto realistico (lente gravitazionale a raggi + polvere): per ora solo nella versione Alice (?per=alice) e nel banco di prova.
  // ?buconero=new lo forza in ogni versione, ?buconero=orig riporta alone e disco di prima.
  let lens=null,dust=null;
- const lensBase={bright:1.8,rout:9,density:1.25};
+ const lensBase={bright:1.9,rout:5.8,density:1.3};   // disco piu' raccolto (raggio visivo ~10 m): non arriva alle colonne
  try{const qs=new URLSearchParams(globalThis.location?.search||''),flag=qs.get('buconero'),on=flag==='new'||(flag!=='orig'&&(qs.get('per')||'').trim().toLowerCase()==='alice');if(on){
+  group.position.y+=8;   // un poco piu' in alto e lontano: libero dalle colonne
   lens=createBlackHoleLens({shadowRadius:radius,quality:low?'low':quality==='mid'?'medium':'high',reduced,params:lensBase});
   // la cappella lo guarda dalla navata (z -815), dal basso: il disco resta quasi di taglio come in Interstellar
   lens.setReferenceView(new THREE.Vector3(0,1.62-BLACK_SUN.position[1],-815-BLACK_SUN.position[2]));
