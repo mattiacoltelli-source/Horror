@@ -32,9 +32,12 @@ export function createNarration({ element, blocked = () => false }) {
     const elapsed = Math.max(0, dt) * 1000; clock += elapsed;
     const quiet = blocked();
     if (quiet && active && active.style !== 'urgent' && active.style !== 'dialogue') {
-      queue.unshift(active); active = null; hide();
+      // una nota gia' letta per qualche secondo non torna da capo dopo lo spettacolo (prima il registro del tunnel si ripeteva identico a fine corridoio)
+      if (active.style === 'note' && active.shown >= 4000) endActive(true); else queue.unshift(active);
+      active = null; hide();
     }
     if (active) {
+      active.shown = (active.shown || 0) + elapsed;
       active.remaining -= elapsed;
       if (active.remaining <= 0) { endActive(true); gap = 350; hide(); }
     } else gap = Math.max(0, gap - elapsed);
