@@ -187,7 +187,7 @@ ul.plain{margin:4px 0 0;padding-left:18px;font-size:12px;color:var(--dim)}
 // Il service worker del gioco tiene in cache i file già visti (cache-first): senza questo passaggio il telefono continuerebbe a
 // usare una vecchia versione del banco di prova. Prima di caricarlo si tolgono dalla cache i soli file del lab e dei suoi moduli.
 try {
-  const mine = /\/(labs\/fumo\/|js\/events\/(creature-config|creature-tuning|drain-presence-flow|hall-portal|portal-eyes)\.js)/;
+  const mine = /\/(labs\/fumo\/|js\/events\/(creature-config|creature-tuning|drain-presence-flow|hall-portal|portal-eyes|smoke-vortex|smoke-look)\.js)/;
   for (const k of await caches.keys()) { const c = await caches.open(k); for (const r of await c.keys()) if (mine.test(new URL(r.url).pathname)) await c.delete(r); }
 } catch (_) {}
 await import('./lab/main.js');

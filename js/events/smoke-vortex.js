@@ -151,6 +151,7 @@ export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso
   const SZ = size, NV = Math.round((low ? 700 : 1900) * (SZ > 1 ? 1.5 : 1)), NM = low ? 4 : 6, MP = low ? 34 : 56, NF = Math.round((low ? 16 : 32) * SZ), NS = 0;   // niente gonna alla base: il tornado parte stretto e si allarga
   const group = new THREE.Group(); group.name = 'vortice-di-fumo'; scene.add(group);
   const A = { group, t: 0, phase: 'gather', ready: false, line: '', lineK: 0, sigGlow: 0, fogBoost: 0, eng: 0, tE: -1, tR: -1, done: false, C: new THREE.Vector3(), sigil: new THREE.Vector3(0, 0, -10), walkSpeedK: 1, snd: { x: 0, y: 3, z: 0, level: 0, wind: 0, souls: 0, rot: 1 }, eyesOpen: false, rotK: params.rotK ?? 1, stats: { particles: NV + NS + NM * MP, eyes: NM + NF } };
+  A.tune = { radius: 1, height: 1, rise: 1 };   // ritocchi del banco di prova (Creature Lab): 1 = vortice originale
   let timeR = 0; let seed = 4421; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
 
   // ---- particelle: vortice + mostri ----
@@ -237,7 +238,7 @@ export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso
   function begin(ph) { A.phase = ph; if (ph === 'engulf') A.tE = A.t; if (ph === 'release') { A.tR = A.t; colT = 0; } }
 
   function sync(camera, dt) {
-    shared.uTime.value = A.t; shared.uRotK.value = A.rotK; timeR += dt * A.rotK; shared.uTimeR.value = timeR; shared.uCam.value.copy(camera.position);
+    shared.uTime.value = A.t; shared.uRotK.value = A.rotK; timeR += dt * A.rotK * A.tune.rise; shared.uTimeR.value = timeR; shared.uCam.value.copy(camera.position);
     shared.uC.value.set(centre.x, 0, centre.y); A.C.set(centre.x, 0, centre.y);
     shared.uSpin.value = spin; shared.uGrow.value = grow; shared.uEng.value = eng; shared.uFlow.value = flow; shared.uCol.value = col; shared.uLean.value.set(clamp(-vel.x * .22, -2.2, 2.2), clamp(-vel.y * .22, -2.2, 2.2));
     eyeU.uHush.value = hush; eyeU.uAll.value = all; veinU.value = .5 * sstep(0, 1, grow);
@@ -285,7 +286,7 @@ export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso
     else grow = 1;
     const rate = { gather: .9, wander: 1.15, tell: .3, charge: 2.6, engulf: 1.9, release: 3.2, done: .6 }[A.phase];
     spinRate += (rate * A.rotK * (1 + .22 * Math.sin(t * .37) + .12 * Math.sin(t * .91 + 1)) - spinRate) * (1 - Math.exp(-dt * 1.4)); spin += spinRate * dt;
-    shared.uR.value = 2.1 * SZ * (1 + .12 * Math.sin(t * .4) + .07 * Math.sin(t * 1.1 + 2)); shared.uH.value = 10 * SZ * (1 + .06 * Math.sin(t * .29 + 1));
+    shared.uR.value = 2.1 * SZ * A.tune.radius * (1 + .12 * Math.sin(t * .4) + .07 * Math.sin(t * 1.1 + 2)); shared.uH.value = 10 * SZ * A.tune.height * (1 + .06 * Math.sin(t * .29 + 1));
     eng += ((A.phase === 'engulf' ? 1 : A.phase === 'release' ? 1 - sstep(0, 2.6, colT) : 0) - eng) * (1 - Math.exp(-dt * (A.phase === 'engulf' ? 1.1 : 1.6)));
     col = A.phase === 'release' ? sstep(0, 5, colT) : A.phase === 'done' ? 1 : 0;
     // occhi: nel 'tell' si spengono tutti, poi si aprono insieme e restano fissi su di te

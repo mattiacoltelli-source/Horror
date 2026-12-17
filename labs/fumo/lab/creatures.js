@@ -18,8 +18,9 @@ import * as THREE from 'three';
 import { createFlowDrain } from '../../../js/events/drain-presence-flow.js';
 import { upgradeTunnelEyes } from '../../../js/events/portal-eyes.js';
 import { createHallPortal } from '../../../js/events/hall-portal.js';
-import { tuneFlowDrain, tuneHallCrowd, hallCrowdCreateOptions } from '../../../js/events/creature-tuning.js';
-import { FLOW_SMOKE_SCHEMA, HALL_CROWD_SCHEMA } from '../../../js/events/creature-config.js';
+import { createSmokeVortex } from '../../../js/events/smoke-vortex.js';
+import { tuneFlowDrain, tuneHallCrowd, tuneSmokeVortex, hallCrowdCreateOptions } from '../../../js/events/creature-tuning.js';
+import { FLOW_SMOKE_SCHEMA, HALL_CROWD_SCHEMA, SMOKE_VORTEX_SCHEMA } from '../../../js/events/creature-config.js';
 import { createEmbers } from './embers.js';
 
 const disposeTree = (root) => {
@@ -114,6 +115,56 @@ function createHallCrowd({ scene, renderer, camera, lowQuality, pose: pose0 = tr
   return self;
 }
 
+// Tornado della cappella: createSmokeVortex() del gioco com'e' (grandezza 2 e giri 3, come in chiesa), con il giocatore logico fermo davanti.
+// Posa fissa: il tornado ti ha gia' inghiottito (fase "engulf": figure con corpo e vene, occhi accesi, vortice largo attorno a te) e continua a girare senza fine.
+// Sequenza: ricomincia da capo (si forma, vaga, silenzio, carica, ti avvolge); Rilascio: la colonna si richiude sul sigillo e, finita, si torna alla posa.
+const VORTEX_PLAYER = { x: .1, y: 1.62, z: 6 };
+function createVortexLab({ scene, renderer, camera, lowQuality, pose: pose0 = true }) {
+  const player = { position: new THREE.Vector3(VORTEX_PLAYER.x, VORTEX_PLAYER.y, VORTEX_PLAYER.z) };
+  const A = createSmokeVortex({ scene, lowQuality, palette: 'abisso', size: 2, params: { rotK: 3 } });
+  let tuner = null, disposed = false, doneT = 0, pose = !!pose0;
+  const begin = () => { A.reset(player); doneT = 0; };
+  const toEngulf = () => {   // salta alle fasi successive e lascia girare 4 s: raggio, spin e occhi arrivano a regime
+    begin(); for (let n = 0; n < 6 && A.phase !== 'engulf'; n++) A.skip(player);
+    for (let i = 0; i < 80; i++) A.update(.05, player);
+  };
+  const ready = (async () => {
+    tuner = tuneSmokeVortex(A);
+    try { await A.prepare(renderer, camera); } catch (e) { console.warn('prepare', e); }
+    if (!disposed) { begin(); if (pose) toEngulf(); }
+    return true;
+  })();
+  const self = {
+    id: 'smoke-vortex', vortex: A, objects: [A.group], ready,
+    get position() { return A.C; },
+    get tuner() { return tuner; },
+    get gone() { return A.done; },
+    update(dt, P) {
+      if (disposed || !tuner) return;
+      A.update(dt, player); tuner.update(dt, P);
+    },
+    get pose() { return pose; },
+    setPose(v) { v = !!v; if (v === pose) return; pose = v; if (v) toEngulf(); },
+    actions: { dissolve: () => { pose = false; for (let n = 0; n < 6 && A.phase !== 'release' && A.phase !== 'done'; n++) A.skip(player); }, restart: () => { pose = false; begin(); } },
+    autoStep(dt) { if (!A.done) { doneT = 0; return false; } doneT += dt; return doneT > 1.5; },   // true = il rilascio e' finito: si torna alla posa
+    status() { return { phase: pose ? 'posa fissa · inghiottito' : A.phase + ' · ' + A.t.toFixed(1) + ' s', formed: Math.min(1, A.eng ?? 0), dissolved: A.done ? 1 : 0, particles: A.debug.mesh.geometry.instanceCount, lowQuality }; },
+    report: (P) => tuner ? tuner.report(P) : { applied: [], unsupported: [], errors: ['non pronto'] },
+    get capabilities() { return tuner?.capabilities; },
+    dispose() {
+      if (disposed) return; disposed = true;
+      tuner?.dispose(); A.dispose();
+    },
+  };
+  return self;
+}
+
+const MOTION_VORTEX = {
+  calm: { name: 'Lento', over: { 'anim.spin': 1.6, 'anim.rise': .6 } },
+  game: { name: 'Come in chiesa', over: { 'anim.spin': 3, 'anim.rise': 1 } },
+  fast: { name: 'Veloce', over: { 'anim.spin': 4.2, 'anim.rise': 1.7 } },
+  frenzy: { name: 'Furia', over: { 'anim.spin': 5, 'anim.rise': 2.6 } },
+};
+
 const MOTION_HALL = {
   calm: { name: 'Calma', over: { 'anim.rate': .6, 'anim.sway': .7, 'anim.swayRate': .7, 'anim.rage': 0 } },
   restless: { name: 'Irrequieta', over: { 'anim.rate': 1.3, 'anim.sway': 1.4, 'anim.swayRate': 1.3, 'anim.rage': .35 } },
@@ -127,4 +178,7 @@ export const CREATURE_TYPES = {
   'hall-crowd': { id: 'hall-crowd', label: 'Folla della sala', schema: HALL_CROWD_SCHEMA, create: createHallCrowd, envs: ['hall', 'black'], target: { x: 0, z: -72 },
     view: { dist: 21, pitch: -.018, ty: 2, panLimit: 4, maxDist: 60, close: { dist: 12, panY: -.2, panZ: -1, pitch: 0 } }, motion: MOTION_HALL,
     ui: { dissolve: 'Invasione', auto: 'Posa fissa', restart: 'Sequenza', tabs: ['smoke', 'anim', 'look', 'fx'] } },
+  'smoke-vortex': { id: 'smoke-vortex', label: 'Tornado di fumo (cappella)', schema: SMOKE_VORTEX_SCHEMA, create: createVortexLab, envs: ['black', 'hall', 'neutral'], target: { x: VORTEX_PLAYER.x, z: VORTEX_PLAYER.z },
+    view: { dist: 30, pitch: .06, ty: 7, panLimit: 4, maxDist: 80, close: { dist: 1.5, panY: -5.4, panZ: 0, pitch: .1 } }, motion: MOTION_VORTEX,
+    ui: { dissolve: 'Rilascio', auto: 'Posa fissa', restart: 'Sequenza', tabs: ['smoke', 'anim', 'look', 'fx'] } },
 };

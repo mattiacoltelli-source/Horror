@@ -24,7 +24,14 @@ Secondo tipo del registro, scelto dal menu in alto (cambia pagina con `?c=` e ri
 - Schema `HALL_CROWD_SCHEMA` (49 parametri: fumo, movimento, aspetto, capillari, interruttori) in `creature-config.js`; stesso JSON, `creature: "hall-crowd"`.
 - Adapter: `tuneHallCrowd(A)` (patch degli shader del fumo e degli occhi, riscrittura della texture `uLook` da una copia di base) e `hallCrowdCreateOptions(params)` (il seme `look.seed` si applica solo alla creazione: nel lab cambiarlo ricostruisce la folla). `applyCreatureConfig(A, json)` riconosce da solo il tipo.
 - Ambiente «Sala» (pareti, tre lampade calde, nebbia del gioco), vista predefinita dall'ingresso a ~21 m, «Invasione» salta a 12,3 s, «Ripeti» fa ricominciare la sequenza (23,8 s) senza ricostruire.
-- Nessun parametro solo-lab: tutti i 47 sono applicabili dal gioco, che però **non chiama ancora** l'adapter.
+- Nessun parametro solo-lab: tutti sono applicabili dal gioco: `js/events/creature-saved.js` (`HALL_CROWD`) viene applicato alla versione Alice in `main.js` (`tuneHallAlice`, prima di `prepare()`; `?mostro=orig` lo salta) e `hall.js` chiama `AL.tuner.update` dopo `AL.update`.
+
+## Tornado di fumo (`?c=smoke-vortex`)
+Terzo tipo del registro: `createSmokeVortex()` della cappella (grandezza 2, giri 3) com'è, con il giocatore logico fermo davanti (0,1; 1,62; 6).
+- Schema `SMOKE_VORTEX_SCHEMA` (43 parametri, tutti applicabili dal gioco) in `creature-config.js`: fumo (densità, opacità, volute, quantità, turbolenza), forma (larghezza, altezza, avvitamento, inclinazione), figure interne (dimensione), rotazione e salita, colore del fumo, capillari/occhi/crepe (gli stessi controlli della folla: il tornado usa lo stesso fumo, gli stessi occhi e le stesse venature), occhi liberi (quantità). JSON con `creature: "smoke-vortex"`.
+- Adapter `tuneSmokeVortex(A)` in `creature-tuning.js`: patch agli shader dell'istanza (neutre ai default: a parità di parametri i pixel sono identici al tornado di serie) + `A.tune {radius, height, rise}` e `A.rotK`, letti dal modulo (le figure orbitano alla stessa larghezza del vortice). Dopo `A.update(dt, camera)` il gioco deve chiamare `A.tuner.update(dt, A.tuneParams)` (scala le vene e le figure, che il modulo riscrive a ogni passo).
+- Posa fissa = il tornado ti ha già inghiottito (fase `engulf`, gira senza fine); «Sequenza» riparte da capo (si forma, vaga, silenzio, carica, avvolge); «Rilascio» richiude la colonna sul sigillo e poi torna alla posa. «Da vicino» = vista dal punto del giocatore, dentro il vortice.
+- Il gioco **non** applica ancora nessuna configurazione al tornado (la cappella lo crea con i valori di serie).
 
 ## Capillari e azzeramento
 - Posa fissa (default nella folla, tasto "Posa fissa"): la sequenza non gira in loop; la folla resta ferma a t≈17 s (`POSE_T`: invasione in corso, tutti i fantasmi fuori dal portale e schierati nella sala, occhi accesi) con un respiro lento ±0,06 s, così si giudicano le modifiche. Spegnendo il tasto la sequenza parte da lì; "↻ Sequenza" riparte da 0; "Invasione" salta a 12,3 s; a fine sequenza si torna alla posa. `?auto=0` parte dalla sequenza.

@@ -14,6 +14,12 @@ export const BUILTIN = {
     { id: 'dissolving', name: 'Dissolving Entity', over: { 'anim.dissolve.on': true, 'anim.dissolve.amount': .9, 'anim.dissolve.period': 12, 'anim.disint.on': true, 'anim.disint.amount': .5, 'anim.detach.amount': 2, 'smoke.opacity': .8, 'fx.cavities.on': true, 'fx.cavities.amount': .6, 'look.main': '#9aa6ad', 'fx.embers.on': true, 'fx.embers.count': 160, 'fx.embers.speed': .8 } },
     { id: 'minimal', name: 'Minimal Whisper', over: { 'smoke.density': .7, 'smoke.opacity': .75, 'smoke.count': 55, 'fx.veins.on': false, 'fx.cracks.on': false, 'fx.streaks.on': false, 'fx.trails.on': false } },
   ],
+  'smoke-vortex': [
+    { id: 'orig', name: 'Tornado Originale', over: {} },
+    { id: 'dense', name: 'Tornado Fitto', over: { 'smoke.density': 1.5, 'smoke.opacity': 1.25, 'smoke.puffSize': 1.2, 'smoke.turbulence': 1.3, 'look.veins.intensity': 1.4, 'look.eyes.intensity': 1.2 } },
+    { id: 'ghost', name: 'Spettrale', over: { 'smoke.opacity': .6, 'smoke.density': .8, 'smoke.count': 70, 'look.light': 1.3, 'look.veins.intensity': .5, 'anim.spin': 2.2 } },
+    { id: 'tunnel', name: 'Qualità tunnel (prova)', over: { 'smoke.density': 1.6, 'smoke.opacity': 1.2, 'smoke.puffSize': 1.1, 'smoke.turbulence': 1.4, 'look.veins.intensity': 1.38, 'look.veins.glow': 1.12, 'look.veins.color': '#990000', 'look.veins.mix': 1, 'look.eyes.color': '#990000', 'look.eyes.mix': 1, 'look.cracks.color': '#990000', 'look.cracks.mix': 1 } },
+  ],
   'hall-crowd': [
     { id: 'orig', name: 'Folla Originale', over: {} },
     { id: 'dense', name: 'Folla Fitta', over: { 'smoke.density': 1.5, 'smoke.opacity': 1.15, 'smoke.puffSize': 1.2, 'smoke.turbulence': 1.3, 'look.light': .8, 'look.veins.intensity': 1.4, 'look.eyes.intensity': 1.3 } },

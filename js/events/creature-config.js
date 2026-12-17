@@ -181,7 +181,33 @@ export const HALL_CROWD_SCHEMA = [
   t('fx.face.on', 'fx', 'Volto illustrato', 'Volto illustrato di fumo', true, { hint: 'Il volto disegnato sulla testa dei mostri grandi.' }),
 ];
 
-export const CREATURE_SCHEMAS = { 'flow-smoke': FLOW_SMOKE_SCHEMA, 'hall-crowd': HALL_CROWD_SCHEMA };
+// Tornado di fumo con i mostri dentro (createSmokeVortex: cappella impossibile). Gli ultimi controlli (capillari, occhi, crepe) sono gli stessi della folla della sala:
+// il vortice usa lo stesso fumo, gli stessi occhi e le stesse venature. I valori di default riproducono esattamente il tornado del gioco.
+const hall = (ids) => HALL_CROWD_SCHEMA.filter((p) => ids.includes(p.id) || (ids.includes('look.veins.*') && p.id.startsWith('look.veins.') && p.id !== 'look.veins.reach'));
+export const SMOKE_VORTEX_SCHEMA = [
+  // ---- FUMO ----
+  ...hall(['smoke.density', 'smoke.opacity', 'smoke.puffSize', 'smoke.count']),
+  r('vortex.radius', 'smoke', 'Forma del vortice', 'Larghezza', .5, 1.8, .01, 1),
+  r('vortex.height', 'smoke', 'Forma del vortice', 'Altezza', .5, 1.6, .01, 1),
+  r('vortex.twist', 'smoke', 'Forma del vortice', 'Avvitamento della colonna', 0, 2.5, .01, 1),
+  r('vortex.lean', 'smoke', 'Forma del vortice', 'Inclinazione quando si sposta', 0, 3, .01, 1),
+  ...hall(['smoke.turbulence']),
+  r('monsters.scale', 'smoke', 'Figure dentro il vortice', 'Dimensione delle figure', .6, 1.7, .01, 1),
+  // ---- MOVIMENTO ----
+  r('anim.spin', 'anim', 'Rotazione', 'Velocità di rotazione', .3, 5, .01, 3, { hint: 'Nel gioco (cappella) è 3.' }),
+  r('anim.rise', 'anim', 'Rotazione', 'Velocità del fumo che sale', 0, 3, .01, 1),
+  // ---- ASPETTO ----
+  ...hall(['look.light']),
+  c('look.smoke.color', 'look', 'Colore del fumo', 'Colore del fumo', '#595b63'),
+  r('look.smoke.mix', 'look', 'Colore del fumo', 'Quanto sostituire il colore della tavolozza', 0, 1, .01, 0, { hint: '0 = tavolozza «abisso» del gioco; 1 = tutto il fumo del colore scelto.' }),
+  ...hall(['look.veins.intensity', 'look.veins.color', 'look.veins.mix', 'look.veins.*']),
+  ...hall(['look.eyes.intensity', 'look.eyes.size', 'look.eyes.color', 'look.eyes.mix', 'look.cracks.color', 'look.cracks.mix']),
+  // ---- EFFETTI ----
+  ...hall(['fx.eyes.on']),
+  r('fx.eyes.free', 'fx', 'Occhi e fratture', 'Occhi liberi nel vortice (quantità)', 0, 100, 1, 100, { unit: '%', dep: 'fx.eyes.on', hint: 'Gli occhi che compaiono e svaniscono lungo il vortice; quelli delle figure restano.' }),
+];
+
+export const CREATURE_SCHEMAS = { 'flow-smoke': FLOW_SMOKE_SCHEMA, 'hall-crowd': HALL_CROWD_SCHEMA, 'smoke-vortex': SMOKE_VORTEX_SCHEMA };
 
 export const defaultsOf = (schema) => Object.fromEntries(schema.map((p) => [p.id, p.def]));
 export const paramById = (schema) => new Map(schema.map((p) => [p.id, p]));

@@ -9,7 +9,7 @@
 //
 // 'params' e' l'oggetto piatto di creature-config.js ({ 'smoke.density': 1, ... }).
 import * as THREE from 'three';
-import { FLOW_SMOKE_SCHEMA, HALL_CROWD_SCHEMA, defaultsOf } from './creature-config.js';
+import { FLOW_SMOKE_SCHEMA, HALL_CROWD_SCHEMA, SMOKE_VORTEX_SCHEMA, defaultsOf } from './creature-config.js';
 
 const swap = (src, a, b, all = false) => { if (!src.includes(a)) throw new Error('patch non applicabile: ' + a.slice(0, 56)); return all ? src.split(a).join(b) : src.replace(a, b); };
 
@@ -379,6 +379,119 @@ export function tuneHallCrowd(A) {
   return API;
 }
 
+// ======================= tornado di fumo (createSmokeVortex) =======================
+// Stesso schema delle altre due creature: patch agli shader dell'istanza ricevuta, neutre ai valori di default. Larghezza, altezza, velocita' del fumo e rotazione
+// passano da A.tune / A.rotK (letti dal modulo del gioco: le figure orbitano alla stessa larghezza del vortice); il resto e' nello shader.
+const VORTEX_DEF = defaultsOf(SMOKE_VORTEX_SCHEMA);
+const VORTEX_SMOKE_GAIN = .13;   // createSmokeVortex({ gain }): la tavolozza del fumo e' moltiplicata per questo valore
+function patchVortexCommon(v) {   // VORTEX_GLSL: lo stesso testo e' incluso nei due vertex shader (fumo e occhi)
+  v = swap(v, 'uniform vec3 uC, uSig, uCam; uniform vec2 uLean;', 'uniform vec3 uC, uSig, uCam; uniform vec2 uLean; uniform float uLabTA, uLabTwist, uLabLean;');
+  v = swap(v, 'p.xz += uLean * (h * h) * uH * .3;', 'p.xz += uLean * uLabLean * (h * h) * uH * .3;');
+  v = swap(v, 'h * 2.4 - uCol * h * 3.0;', 'h * 2.4 * uLabTwist - uCol * h * 3.0;');
+  v = swap(v, 'tq * .6) * (.25 + .5 * h);', 'tq * .6) * uLabTA * (.25 + .5 * h);');
+  v = swap(v, 'tq * 1.3) * (.1 + .22 * h);', 'tq * 1.3) * uLabTA * (.1 + .22 * h);');
+  return v;
+}
+function patchVortexSmoke(src) {
+  let v = patchVortexCommon(src);
+  v = swap(v, 'uniform vec3 uEm0v, uEm1v;', 'uniform vec3 uEm0v, uEm1v; uniform float uLabAlpha, uLabQty, uLabPuff, uLabLight, uLabVeinMix, uLabV2Mix; uniform vec3 uLabVeinCol, uLabVeinCol2;');
+  v = swap(v, 'scale = min(scale, depth * .3);', 'scale = min((kind > .5 && kind < 1.5) ? scale : scale * uLabPuff, depth * .3);');
+  v = swap(v, 'if (kind < .5) alpha *= mix(.65, 1.0, uEng);', 'if (kind < .5) alpha *= mix(.65, 1.0, uEng) * uLabAlpha;');
+  v = swap(v, 'vPal = uSmoke * (.5 + .8 * lit)', 'vPal = uSmoke * uLabLight * (.5 + .8 * lit)');
+  v = swap(v, 'gl_Position = projectionMatrix * mvPosition;', 'gl_Position = projectionMatrix * mvPosition;\n    if (kind < .5 && aP.w > uLabQty) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);');
+  v = swap(v, 'vEm0 = uEm0v; vEm1 = uEm1v; vTm = vec2(.8', 'vEm0 = mix(mix(uEm0v, uLabVeinCol * .5, uLabVeinMix), uLabVeinCol2, uLabV2Mix); vEm1 = mix(uEm1v, uLabVeinCol, uLabVeinMix); vTm = vec2(.8');
+  return v;
+}
+function patchVortexEyes(src) {
+  let v = patchVortexCommon(src);
+  v = swap(v, 'uniform vec3 uEm0v, uEm1v;', 'uniform vec3 uEm0v, uEm1v; uniform float uLabEyeSize, uLabEyeInt, uLabEyeMix, uLabEyeQty; uniform vec3 uLabEyeCol;');
+  v = swap(v, 'W = sep * 8.4, H = W * .599;', 'W = sep * 8.4 * uLabEyeSize, H = W * .599;');
+  v = swap(v, 'vEm0 = uEm0v; vEm1 = uEm1v; vMid = .36;', 'vEm0 = mix(uEm0v, uLabEyeCol * .5, uLabEyeMix); vEm1 = mix(uEm1v, uLabEyeCol, uLabEyeMix); vMid = .36;');
+  v = swap(v, 'vAlpha = clamp(vis, 0.0, 1.0) * fog *', 'vAlpha = clamp(vis, 0.0, 1.0) * uLabEyeInt * fog *');
+  v = swap(v, 'vis = mix(vis, 1.0, uAll) * (1.0 - uHush) * uEyes * uGrow;', 'vis = mix(vis, 1.0, uAll) * (1.0 - uHush) * uEyes * uGrow * step(aE.y, uLabEyeQty);');
+  return v;
+}
+
+export function tuneSmokeVortex(A) {
+  const D = A?.debug;
+  if (!D?.shared || !D.smokeMat || !D.eyeMat || !D.eyeU || !A.tune) throw new Error('tuneSmokeVortex: istanza di createSmokeVortex non valida');
+  const cap = { smoke: false, eyes: false, capillaries: false, errors: [] };
+  const sm = D.smokeMat, ey = D.eyeMat, U = sm.uniforms, EU = ey.uniforms, f1 = (v = 1) => ({ value: v });
+  const baseSmoke = U.uSmoke.value.clone();
+  try {
+    const vs = patchVortexSmoke(sm.vertexShader);
+    Object.assign(U, { uLabTA: f1(), uLabTwist: f1(), uLabLean: f1(), uLabAlpha: f1(), uLabQty: f1(), uLabPuff: f1(), uLabLight: f1(), uLabVeinMix: f1(0), uLabV2Mix: f1(0), uLabDens: f1(), ...VEIN_UNIFORMS(),
+      uLabVeinCol: { value: new THREE.Vector3() }, uLabVeinCol2: { value: new THREE.Vector3() } });
+    sm.vertexShader = vs; sm.needsUpdate = true; cap.smoke = true;
+    // il fragment shader con i capillari lo imposta A.prepare() dopo di noi: intercetto l'assegnazione (e, se e' gia' stato assegnato, lo patcho adesso)
+    let fsrc = sm.fragmentShader;
+    const fpatch = (src) => {
+      if (src.includes('uLabVTh') || !src.includes('uVein')) return src;
+      try {
+        let o = patchHallFrag(src);
+        o = swap(o, 'uniform float uLabVTh,', 'uniform float uLabDens; uniform float uLabVTh,');
+        o = swap(o, 'float va = vAlpha * 1.77 *', 'float va = vAlpha * uLabDens * 1.77 *');
+        cap.capillaries = true; return o;
+      } catch (e) { cap.errors.push(e.message); return src; }
+    };
+    fsrc = fpatch(fsrc);
+    Object.defineProperty(sm, 'fragmentShader', { configurable: true, enumerable: true, get: () => fsrc, set: (v) => { fsrc = fpatch(v); } });
+  } catch (e) { cap.errors.push(e.message); }
+  try {
+    const vs = patchVortexEyes(ey.vertexShader);
+    Object.assign(EU, { uLabTA: f1(), uLabTwist: f1(), uLabLean: f1(), uLabEyeSize: f1(), uLabEyeInt: f1(), uLabEyeMix: f1(0), uLabEyeQty: f1(), uLabEyeCol: { value: new THREE.Vector3() } });
+    let fs = ey.fragmentShader;
+    fs = swap(fs, 'uniform vec4 uPortal; uniform vec2 uAx;', 'uniform vec4 uPortal; uniform vec2 uAx; ' + HALL_CRACK_DECL);
+    fs = swap(fs, 'vec3 hot = ember(ci);', 'vec3 hot = mix(ember(ci), mix(uLabK0, uLabK1, smoothstep(.1, .6, ci)), uLabKMix);');
+    fs = swap(fs, 'vec3 crack = (hot * ci + vec3(.8, .06, .02) * glow * irr * 1.4) * vis;', 'vec3 crack = (hot * ci + mix(vec3(.8, .06, .02), uLabKH, uLabKMix) * glow * irr * 1.4) * vis;');
+    Object.assign(EU, { uLabKMix: f1(0), uLabK0: { value: new THREE.Vector3() }, uLabK1: { value: new THREE.Vector3() }, uLabKH: { value: new THREE.Vector3() } });
+    ey.fragmentShader = fs; ey.vertexShader = vs; ey.needsUpdate = true; cap.eyes = true;
+  } catch (e) { cap.errors.push(e.message); }
+  let eyesHidden = false;
+  function apply(P) {
+    P = { ...VORTEX_DEF, ...P };
+    A.tune.radius = P['vortex.radius']; A.tune.height = P['vortex.height']; A.tune.rise = P['anim.rise']; A.rotK = P['anim.spin'];
+    if (cap.smoke) {
+      U.uLabTA.value = EU.uLabTA.value = P['smoke.turbulence']; U.uLabTwist.value = EU.uLabTwist.value = P['vortex.twist']; U.uLabLean.value = EU.uLabLean.value = P['vortex.lean'];
+      U.uLabAlpha.value = P['smoke.opacity']; U.uLabDens.value = P['smoke.density']; U.uLabPuff.value = P['smoke.puffSize']; U.uLabQty.value = P['smoke.count'] / 100; U.uLabLight.value = P['look.light'];
+      const sc = lin3(P['look.smoke.color']), k = P['look.smoke.mix'];
+      U.uSmoke.value.set(baseSmoke.x + (sc[0] * VORTEX_SMOKE_GAIN - baseSmoke.x) * k, baseSmoke.y + (sc[1] * VORTEX_SMOKE_GAIN - baseSmoke.y) * k, baseSmoke.z + (sc[2] * VORTEX_SMOKE_GAIN - baseSmoke.z) * k);
+      U.uLabVeinCol.value.set(...lin3(P['look.veins.color'])); U.uLabVeinMix.value = P['look.veins.mix']; setVeinUniforms(U, P, 'look.veins.');
+      U.uLabVeinCol2.value.set(...lin3(P['look.veins.color2'])); U.uLabV2Mix.value = P['look.veins.color2mix'];
+    }
+    if (cap.eyes) {
+      EU.uLabEyeSize.value = P['look.eyes.size']; EU.uLabEyeInt.value = P['look.eyes.intensity']; EU.uLabEyeCol.value.set(...lin3(P['look.eyes.color'])); EU.uLabEyeMix.value = P['look.eyes.mix'];
+      EU.uLabEyeQty.value = P['fx.eyes.free'] / 100;
+      const kc = lin3(P['look.cracks.color']); EU.uLabKMix.value = P['look.cracks.mix']; EU.uLabK0.value.set(kc[0] * .5, kc[1] * .5, kc[2] * .5); EU.uLabK1.value.set(...kc); EU.uLabKH.value.set(kc[0] * .62, kc[1] * .62, kc[2] * .62);
+    }
+    // A.prepare() accende la mesh degli occhi dopo il caricamento delle texture: si impone lo stato solo finche' l'interruttore e' OFF
+    if (!P['fx.eyes.on']) { D.eyes.visible = false; eyesHidden = true; } else if (eyesHidden) { eyesHidden = false; D.eyes.visible = !!A.eyesTex; }
+  }
+  const API = {
+    capabilities: cap, uniforms: U, eyeUniforms: EU, apply,
+    // dopo A.update(dt, camera): il modulo riscrive questi valori a ogni passo, qui si scalano una volta sola
+    update(dt, P) {
+      apply(P);
+      D.shared.uMonB.value.forEach((m) => { m.y *= P['monsters.scale'] ?? 1; });
+      U.uVeinAmt.value *= P['look.veins.intensity'] ?? 1;
+    },
+    report() {
+      const applied = [], unsupported = [];
+      for (const p of SMOKE_VORTEX_SCHEMA) {
+        if (p.support !== 'game') unsupported.push({ id: p.id, reason: 'non ancora supportato dal motore di gioco (solo laboratorio)' });
+        else if ((p.id.startsWith('look.eyes') || p.id.startsWith('look.cracks') || p.id === 'fx.eyes.free') && !cap.eyes) unsupported.push({ id: p.id, reason: 'shader degli occhi non patchabile in questa istanza' });
+        else if (/^look\.veins\.(thickness|sectors|pulse|glow|depth|scale|taper|soft|cutLow|cutHigh|variety|pulseDepth|tail|wave|flicker)$/.test(p.id) && A.ready && !cap.capillaries) unsupported.push({ id: p.id, reason: 'shader del fumo con i capillari non disponibile (texture non caricate)' });
+        else if (!p.id.startsWith('look.eyes') && !p.id.startsWith('look.cracks') && !p.id.startsWith('fx.') && !cap.smoke) unsupported.push({ id: p.id, reason: 'shader del fumo non patchabile in questa istanza' });
+        else applied.push(p.id);
+      }
+      return { applied, unsupported, errors: cap.errors.slice() };
+    },
+    dispose() { /* nessuna risorsa propria */ },
+  };
+  apply(VORTEX_DEF);
+  return API;
+}
+
 // Applica una configurazione importata (documento JSON del laboratorio) a una creatura del gioco gia' creata. Restituisce il rapporto di applicazione.
 // flow-smoke: istanza di createFlowDrain · hall-crowd: istanza di createHallPortal (il seme degli aspetti si passa alla creazione: hallCrowdCreateOptions).
 export async function applyCreatureConfig(drain, doc) {
@@ -388,6 +501,11 @@ export async function applyCreatureConfig(drain, doc) {
   if (cfg.creature === 'hall-crowd') {
     const tuner = tuneHallCrowd(drain); tuner.apply(cfg.params);
     drain.tuner = tuner; drain.tuneParams = cfg.params;   // il gioco chiama drain.tuner.update(dt, drain.tuneParams) dopo drain.update(dt, camera)
+    return { ok: true, ...tuner.report(cfg.params), warnings: cfg.warnings, unknown: cfg.unknown };
+  }
+  if (cfg.creature === 'smoke-vortex') {
+    const tuner = tuneSmokeVortex(drain); tuner.apply(cfg.params);
+    drain.tuner = tuner; drain.tuneParams = cfg.params;   // il gioco chiama drain.tuner.update(dt, drain.tuneParams) dopo A.update(dt, camera)
     return { ok: true, ...tuner.report(cfg.params), warnings: cfg.warnings, unknown: cfg.unknown };
   }
   if (cfg.creature !== 'flow-smoke') return { ok: false, error: 'adapter non disponibile per: ' + cfg.creature };

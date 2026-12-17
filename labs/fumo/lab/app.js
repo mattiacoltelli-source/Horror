@@ -5,6 +5,7 @@ import { CREATURE_TYPES } from './creatures.js';
 import { defaultsOf, normalizeParams, serializeConfig, parseConfig } from '../../../js/events/creature-config.js';
 import { listPresets, loadStore, saveStore, uid, applyMotion, paramsFor, BUILTIN, MOTION_PRESETS } from './presets.js';
 import { applyCreatureConfig, tuneHallCrowd, hallCrowdCreateOptions } from '../../../js/events/creature-tuning.js';
+import { createSmokeVortex } from '../../../js/events/smoke-vortex.js';
 import { createHallPortal } from '../../../js/events/hall-portal.js';
 import { createFlowDrain } from '../../../js/events/drain-presence-flow.js';
 
@@ -152,6 +153,10 @@ export class LabApp {
       const scene = new THREE.Scene(), group = new THREE.Group(); scene.add(group);
       const A = createHallPortal({ scene, group, lowQuality: true, look: hallCrowdCreateOptions(this.params) });
       try { return await applyCreatureConfig(A, this.exportDoc()); } finally { A.release?.(); group.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); scene.remove(group); }
+    }
+    if (this.creatureId === 'smoke-vortex') {
+      const scene = new THREE.Scene(), A = createSmokeVortex({ scene, lowQuality: true, size: 2, params: { rotK: 3 } });
+      try { return await applyCreatureConfig(A, this.exportDoc()); } finally { A.dispose(); }
     }
     const scene = new THREE.Scene(), player = { pos: new THREE.Vector3(.3, 1.62, -21), forward: new THREE.Vector3(0, 0, -1) };
     const d = createFlowDrain({ scene, tunnel: null, player, lights: { lamps: [0, 0, 0, 1], lamp() {} }, audio: {}, glass: { done: true }, lowQuality: true });
