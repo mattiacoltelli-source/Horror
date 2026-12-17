@@ -44,3 +44,9 @@ Terzo tipo del registro: `createSmokeVortex()` della cappella (grandezza 2, giri
 
 ## Storage
 Solo `localStorage` (`ng_creature_lab_v1`): preset utente, ultima configurazione, scena, qualità.
+
+## Atlante del fumo v2 (prova)
+
+- `?atlante=2` (o il tasto **v2** in alto) carica `js/events/smoke-atlas-v2.webp` al posto dell'atlante attuale, per mostro del tunnel, folla e tornado. Ricarica la pagina; il gioco non lo usa.
+- Generato da `python3 tools/build_smoke_atlas_v2.py` (solo numpy + Pillow, deterministico): stesso formato (6 tessere 512², R densità, G filamenti, B ombreggiatura), con filamenti continui sottili, più dettaglio fine e luce dal gradiente della densità.
+- Per metterlo nel gioco basta sostituire `smoke-atlas.webp` (o cambiare il percorso in `smoke-look.js`) dopo averlo approvato.

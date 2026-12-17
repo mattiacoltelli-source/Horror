@@ -149,6 +149,7 @@ ul.plain{margin:4px 0 0;padding-left:18px;font-size:12px;color:var(--dim)}
     <div class="brand"><b>CREATURE LAB</b><span>Horror</span></div>
     <select id="creatureSel" aria-label="Tipo di creatura"></select>
     <button id="abBtn" class="chip" aria-pressed="false" title="Confronto A/B">A/B</button>
+    <button id="atlBtn" class="chip" title="Atlante del fumo: attuale / nuovo (v2). Ricarica la pagina">v2</button>
     <div id="fps" class="chip mono" title="FPS e livello di qualità">—</div>
   </header>
   <main id="stage">
@@ -187,7 +188,7 @@ ul.plain{margin:4px 0 0;padding-left:18px;font-size:12px;color:var(--dim)}
 // Il service worker del gioco tiene in cache i file già visti (cache-first): senza questo passaggio il telefono continuerebbe a
 // usare una vecchia versione del banco di prova. Prima di caricarlo si tolgono dalla cache i soli file del lab e dei suoi moduli.
 try {
-  const mine = /\/(labs\/fumo\/|js\/events\/(creature-config|creature-tuning|drain-presence-flow|hall-portal|portal-eyes|smoke-vortex|smoke-look)\.js)/;
+  const mine = /\/(labs\/fumo\/|js\/events\/(creature-config|creature-tuning|drain-presence-flow|hall-portal|portal-eyes|smoke-vortex|smoke-look)\.js|js\/events\/smoke-atlas[^/]*)/;
   for (const k of await caches.keys()) { const c = await caches.open(k); for (const r of await c.keys()) if (mine.test(new URL(r.url).pathname)) await c.delete(r); }
 } catch (_) {}
 await import('./lab/main.js');

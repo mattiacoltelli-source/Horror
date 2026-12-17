@@ -92,12 +92,13 @@ export const FRAG = `uniform sampler2D uMap, uNoise, uAtlas, uVein; uniform vec3
 
 const swap = (src, a, b) => { if (!src.includes(a)) throw new Error('smoke look patch: ' + a.slice(0, 48)); return src.replace(a, b); };
 
+// `globalThis.__smokeAtlasUrl` (solo Creature Lab, ?atlante=2) sostituisce l'atlante con js/events/smoke-atlas-v2.webp; il gioco non lo imposta mai.
 // Risorse GPU condivise (atlante del fumo e rete di venature): le caricano sia il mostro del tunnel sia le creature della sala, una volta sola.
 let texturesP = null;
 export function loadSmokeLookTextures() {
   return texturesP ??= (() => {
     const load = (f) => new Promise((res) => new THREE.TextureLoader().load(new URL(f, import.meta.url).href, res, undefined, () => res(null)));
-    return Promise.all([load('./smoke-atlas.webp'), load('./smoke-veins.webp')]).then(([atlas, veins]) => {
+    return Promise.all([load(globalThis.__smokeAtlasUrl || './smoke-atlas.webp'), load('./smoke-veins.webp')]).then(([atlas, veins]) => {
       if (!atlas) { texturesP = null; return null; }   // offline senza cache: si riprova la prossima volta
       atlas.colorSpace = THREE.NoColorSpace; atlas.wrapS = atlas.wrapT = THREE.ClampToEdgeWrapping;
       atlas.minFilter = THREE.LinearMipmapLinearFilter; atlas.magFilter = THREE.LinearFilter; atlas.generateMipmaps = true; atlas.anisotropy = 1; atlas.name = 'atlante-fumo';
