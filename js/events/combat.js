@@ -35,7 +35,7 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
   K.giveAxe = () => { K.armed = true; K.weapon = 'axe'; axeG.visible = true; gun.visible = false; };
   // il mostro
   const mon = new THREE.Group(); mon.visible = false; scene.add(mon); let monModel = null;
-  const smoke = createAgneseSmoke({ camera, lights, flash, count: lowQuality ? 36 : 56 }); if (smoke.mesh) scene.add(smoke.mesh);   // fumo che si stacca da lei (js/world/agnese-smoke.js)
+  const smoke = createAgneseSmoke({ camera, lights, flash, count: lowQuality ? 30 : 44 }); if (smoke.mesh) scene.add(smoke.mesh);   // fumo che si stacca da lei (js/world/agnese-smoke.js)
   let monsterLoading = null, actor = null, beginGeneration = 0;
   K.setMonster = (kind) => monsterLoading ||= (async () => {
     const loader = new GLTFLoader();
@@ -80,7 +80,7 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
 
   K.mon = mon;
   K.prepare = async () => {
-    await Promise.all([gunReady, axeReady, scare?.loading]);
+    await Promise.all([gunReady, axeReady, scare?.loading, smoke.loading]);
     try { await K.setMonster('nurse'); } catch (e) { console.warn('combat preparation', e); }
     return [gun, axeG, mon, muzzle, scare?.ent, smoke.mesh].filter(Boolean);
   };

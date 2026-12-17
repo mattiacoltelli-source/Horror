@@ -11,7 +11,8 @@ const root=path.resolve(__dirname,'..'),out=process.env.AGNESE_SMOKE_OUT||'/tmp/
   await page.evaluate(async()=>{await __g.scare.loading;await __g.combat.prepare();});
   await session.pose([0,1.62,-305.5],0,0);
   await page.evaluate(async()=>{await __g.combat.begin('ahead','',new __g.THREE.Vector3(0,0,-309),60,null,true);});
-  await session.advance(3.9);
+  await session.advance(.25);const w0=await page.evaluate(()=>__g.combat.smoke.live);console.log('live at 0.25s (pre-riscaldamento)',w0);assert.ok(w0>=25,'il fumo c\'e\' subito, senza attesa');await session.shot('smoke-0s','agnese-smoke','appena compare');
+  await session.advance(3.65);
   const a=await page.evaluate(()=>{const s=__g.combat.smoke;return {has:!!s?.mesh,live:s.live,vis:s.mesh.visible,inScene:!!s.mesh.parent};});
   console.log('after 3.9s',JSON.stringify(a));
   assert.ok(a.has&&a.inScene&&a.live>10&&a.vis,'il fumo nasce e sale');
