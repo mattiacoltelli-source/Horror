@@ -6,8 +6,9 @@ from scipy import ndimage as ndi
 src = sys.argv[1]; OUT = 'assets/tex/chapel/'; S = 1024
 im = Image.open(src).convert('RGB'); a = np.asarray(im).astype(np.float32) / 255
 lum = a @ np.array([.299, .587, .114], np.float32)
-# disco: pietra scura contro fondo grigio chiaro
-m = ndi.gaussian_filter(lum, 3) < .43
+# disco: distanza dal colore del fondo (grigio piatto negli angoli)
+bg = np.median(np.concatenate([a[:30, :30].reshape(-1, 3), a[-30:, -30:].reshape(-1, 3), a[:30, -30:].reshape(-1, 3), a[-30:, :30].reshape(-1, 3)]), axis=0)
+m = ndi.gaussian_filter(np.sqrt(((a - bg) ** 2).sum(-1)), 2) > .085
 m = ndi.binary_closing(m, iterations=6); m = ndi.binary_fill_holes(m)
 lab, n = ndi.label(m); sizes = ndi.sum(m, lab, range(1, n + 1)); m = lab == (1 + int(np.argmax(sizes)))
 ys, xs = np.nonzero(m); cx, cy = xs.mean(), ys.mean(); R = np.sqrt(m.sum() / np.pi)
@@ -35,7 +36,7 @@ Image.fromarray((nrm * 255).astype(np.uint8)).save(OUT + 'seal-normal.webp', qua
 # incisione: sotto la media locale e scuro (glifi, linee, fessure)
 eng = np.clip((base - lum) * 5.5 - .06, 0, 1); eng = ndi.gaussian_filter(eng, .7) * alpha
 # vene rosse: canale rosso dominante
-rd = a[..., 0] - (a[..., 1] + a[..., 2]) * .5; vein = np.clip((rd - .045) * 9, 0, 1); vein = ndi.gaussian_filter(vein, .8) * alpha
+rd = a[..., 0] - np.maximum(a[..., 1], a[..., 2]); vein = np.clip((rd - .06) * 8, 0, 1); vein = ndi.gaussian_filter(vein, .8) * alpha
 vein = np.clip(vein * 1.6, 0, 1)
 Image.fromarray((np.dstack([eng, vein, h]) * 255).astype(np.uint8)).save(OUT + 'seal-data.webp', quality=86, method=6)
 print('ok')

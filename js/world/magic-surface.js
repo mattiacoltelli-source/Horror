@@ -90,7 +90,7 @@ function patch(material, N, uniforms, opt = {}) {
       float hc = msF.x / (1.0 + .8 * abs(msF.x)), ridge = smoothstep(.06, .55, abs(hc));
       #ifdef MS_GLOW
       // le onde scorrono dentro le incisioni: la luce segue i solchi e le vene gia' presenti nella pietra
-      msAdd += uMsAsh * (.12 + 1.6 * gm.r) * ridge * en * .7 + uMsEmber * (vein * .25 + gm.g * 1.5 * smoothstep(.08, .55, en)) * uMsQ.z * .7;
+      msAdd += uMsAsh * (.06 + 1.5 * smoothstep(.5, 1.0, gm.r)) * ridge * en * .7 + uMsEmber * (vein * .25 + gm.g * 1.5 * smoothstep(.08, .55, en)) * uMsQ.z * .7;
       #else
       msAdd += uMsAsh * (.45 + .9 * (1.0 - lum)) * ridge * en * .55 + uMsEmber * vein * uMsQ.z * (.5 + .8 * (1.0 - lum)) * .5;
       #endif

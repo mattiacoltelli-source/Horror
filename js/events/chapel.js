@@ -170,7 +170,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
       if(age>=.45&&!committed){committed=true;if(C.state==='entering')inside();else restore();}
       if(age>=1.25){const returning=C.state==='leaving';player.frozen=returning?snapshot.frozen:false;fade.style.opacity=0;C.state=returning?'idle':'inside';if(returning){subtitle.style.opacity=snapshot.caption;C.occupied=false;snapshot=null;cooldown=.8;}else audio.duck?.(.68,1.2);}
     }else if(C.state==='inside'){
-      C.time+=dt;countdownStep();vortexStep(dt);prompt(!player.frozen&&(C.finale?(onSigil()&&canAscend()):facing(position.set(...CHAPEL.entry),2.1,.5)));
+      C.time+=dt;seal?.setViewer(player.pos,player.forward);countdownStep();vortexStep(dt);prompt(!player.frozen&&(C.finale?(onSigil()&&canAscend()):facing(position.set(...CHAPEL.entry),2.1,.5)));
       // One quiet positional cue; never a loop or a delayed room callback.
       if(!rumbleDone&&C.time>12&&player.pos.z<-838){rumbleDone=true;rumble=audio.ambientCue?.('vent',cuePosition);}
     }

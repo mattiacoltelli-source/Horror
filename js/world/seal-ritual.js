@@ -1,9 +1,9 @@
 // RITO DEL SIGILLO: logica pura (nessun three.js), separata da grafica e cinematica. Coordinate locali del sigillo: x destra, y alto, 0 al centro, 1 = mezza larghezza della texture.
-// Il gesto da scoprire: la spirale al centro "avvita" verso l'interno. Si traccia con il dito un giro (quasi) completo in senso ORARIO su ciascuno dei tre anelli di rune,
-// partendo dall'esterno; ogni anello si accende mentre lo si percorre. Quando i tre anelli sono accesi, si tiene il dito sul nucleo finche' pulsa. Nel senso sbagliato
+// Il gesto da scoprire: la spirale al centro "avvita" verso l'interno. Si traccia con il dito un giro (quasi) completo in senso ORARIO sui due anelli del sigillo (i medaglioni, poi le rune attorno al pentagramma),
+// partendo dall'esterno; ogni anello si accende mentre lo si percorre. Quando i due anelli sono accesi, si tiene il dito sull'occhio al centro finche' pulsa. Nel senso sbagliato
 // l'anello si spegne, e se si lascia a meta' l'arco si ritira lentamente: muovere il dito a caso non completa mai il rito.
-export const SEAL_RINGS = [{ r0: .72, r1: .97 }, { r0: .52, r1: .72 }, { r0: .30, r1: .52 }];
-export const SEAL_CORE = .30;
+export const SEAL_RINGS = [{ r0: .52, r1: .74 }, { r0: .295, r1: .45 }];   // anello dei medaglioni, anello di rune attorno al pentagramma
+export const SEAL_CORE = .27;                                              // l'occhio al centro del pentagramma
 export const SEAL_OPTS = { need: 4.9, tolerance: .025, coreHold: 1.4, maxStep: .5, maxRadial: .14, decayDelay: 1.2, decay: .14, coreDecay: .5 };
 
 const TAU = Math.PI * 2;

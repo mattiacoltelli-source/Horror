@@ -7,13 +7,14 @@
 import * as THREE from 'three';
 import { applyMagicSurface, attachMagicPointer } from './magic-surface.js';
 import { createSealRitual, SEAL_RINGS, SEAL_CORE } from './seal-ritual.js';
+import { createGroundMist } from './ground-mist.js';
 
 const TAU = Math.PI * 2;
 export const SEAL_ASSETS = { albedo: 'assets/tex/chapel/seal-albedo.webp', normal: 'assets/tex/chapel/seal-normal.webp', data: 'assets/tex/chapel/seal-data.webp' };
 export const SEAL_DISC = .965;   // raggio del disco in unita' texture (1 = mezza larghezza)
 
 const EXTRA_DECL = `
-uniform float uSlT, uSlCore, uSlDone, uSlRest, uSlAwake; uniform vec4 uSlR[3], uSlH;
+uniform float uSlT, uSlCore, uSlDone, uSlRest, uSlAwake; uniform vec4 uSlR[${SEAL_RINGS.length}], uSlH;
 float slBand(float r, float a, float b) { return smoothstep(a - .012, a + .012, r) * (1.0 - smoothstep(b - .012, b + .012, r)); }
 vec3 slEmit(vec2 uv, vec4 gm) {
   vec2 c = (uv - .5) * 2.0; float r = length(c), a = atan(c.y, c.x);
@@ -33,18 +34,18 @@ vec3 slEmit(vec2 uv, vec4 gm) {
   float allLit = spread;
   float breathe = .55 + .45 * sin(uSlT * .8 + vein * 30.0 + r * 7.0);
   float rest = uSlRest * (1.0 + uSlAwake * 1.2) * (vein * .1 * breathe + eng * .004 * (.5 + .5 * sin(uSlT * .45 + a * 2.0)));
-  float ge = smoothstep(.32, .95, eng); float glyph = ge * .85 + vein * .7 + .012;
-  float L = clamp(lit + allLit, 0.0, 1.0) * glyph + head * (ge * .55 + vein * .6 + .03) * .7;
+  float ge = smoothstep(.55, 1.0, eng); float glyph = ge * .8 + vein * .7 + .008;
+  float L = clamp(lit + allLit, 0.0, 1.0) * glyph + head * (ge * .5 + vein * .6 + .02) * .7;
   vec3 ash = vec3(.78, .74, .67), ember = vec3(1.0, .26, .08);
   vec3 col = ash * L * (1.0 - vein * .55) + ember * (vein * L * 1.25 + vein * rest * 1.6) + ash * rest * .35;
-  col += mix(ash, ember, .3) * coreLit * (.1 + 1.0 * smoothstep(.3, .95, eng) + .8 * vein) * .6;
+  col += mix(ash, ember, .3) * coreLit * (.06 + 1.0 * ge + .8 * vein) * .42;
   // scintilla-guida: mostra il gesto (giro orario sull'anello da fare, poi pressione sul nucleo)
   if (uSlH.z > .001) {
     float hs = 0.0;
     if (uSlH.w > .5) hs = core * (.5 + .5 * sin(uSlT * 3.2)) * uSlH.z * .7;
     else { float ds = mod(a - uSlH.x + 3.14159265, 6.2831853) - 3.14159265, dr = (r - uSlH.y) / .05;
       hs = (exp(-ds * 3.2) * step(0.0, ds) * step(ds, 2.4) * .8 + exp(-ds * ds * 160.0)) * exp(-dr * dr) * uSlH.z; }
-    col += mix(ash, ember, .25) * hs * 1.5 * (.5 + 1.2 * smoothstep(.3, .95, eng) + vein * .8);
+    col += mix(ash, ember, .25) * hs * 1.0 * (.5 + 1.2 * ge + vein * .8);
   }
   return col * disc;
 }`;
@@ -72,7 +73,7 @@ void main() {
   gl_FragColor = vec4(col * uFade, 1.0);
 }`;
 
-export function createForbiddenSeal({ hintAfter = 6, parent, position = [0, 2.2, -800.012], rotationY = Math.PI, diameter = 2.6, low = false, reduced = false, wall = { width: 44, height: 40, center: [0, 20], offset: .028 }, assets = SEAL_ASSETS } = {}) {
+export function createForbiddenSeal({ hintAfter = 6, viewDistance = 4.8, spotRadius = 1, floorY = 0, mist = true, parent, position = [0, 2.2, -800.012], rotationY = Math.PI, diameter = 2.6, low = false, reduced = false, wall = { width: 44, height: 40, center: [0, 20], offset: .028 }, assets = SEAL_ASSETS } = {}) {
   const S = { group: new THREE.Group(), events: new EventTarget(), state: 'dormant', failed: false, time: 0, doneT: -1, diameter };
   S.group.name = 'sigillo-proibito'; S.group.position.set(...position); S.group.rotation.y = rotationY; parent.add(S.group);
   const loader = new THREE.TextureLoader(), jobs = [], load = (url, srgb) => {
@@ -102,6 +103,10 @@ export function createForbiddenSeal({ hintAfter = 6, parent, position = [0, 2.2,
   wallMesh.updateMatrixWorld(true); S.group.updateMatrixWorld(true);
   { const c = wallMesh.worldToLocal(S.group.getWorldPosition(new THREE.Vector3())); wallMat.uniforms.uC.value.set(c.x, c.y); }
 
+  // punto di osservazione: a viewDistance dal muro, dove il disco sta intero nello schermo anche in verticale. Una foschia bassa lo segna sul pavimento.
+  const spot = S.spot = { x: position[0] + Math.sin(rotationY) * viewDistance, z: position[2] + Math.cos(rotationY) * viewDistance, r: spotRadius };
+  S.viewing = false; S.viewTime = 0;
+  if (mist) S.mist = createGroundMist({ parent, x: spot.x, z: spot.z, y: floorY, radius: spotRadius * 1.1, count: low ? 22 : 34, base: .3, opacity: .7, reduced });
   const emit = (type, detail = {}) => { S.events.dispatchEvent(new CustomEvent(type, { detail: { seal: S, ...detail } })); };
   const burst = (r, n = 5, k = 1.25) => { for (let i = 0; i < n; i++) { const a = i / n * TAU + Math.random() * .6; surf.touch(.5 + Math.cos(a) * r / 2, .5 + Math.sin(a) * r / 2, k); } };
   ritual.on((type, d) => {
@@ -117,7 +122,7 @@ export function createForbiddenSeal({ hintAfter = 6, parent, position = [0, 2.2,
     emit('ritual:complete', detail);
     try { globalThis.dispatchEvent?.(new CustomEvent('forbidden-seal:complete', { detail: { ...detail, seal: S } })); } catch (_) { /* ambienti senza CustomEvent globale */ }
   };
-  S.reset = () => { hint.idle = 0; hint.last = 0; hint.strength = 0; hint.touched = false; U.uSlH.value.z = 0; ritual.reset(); S.state = 'dormant'; S.doneT = -1; wallMesh.visible = false; wallMat.uniforms.uT.value = 0; surf.clear(); for (const v of U.uSlR.value) v.set(0, 0, 0, 0); U.uSlCore.value = U.uSlDone.value = U.uSlAwake.value = 0; shown.fill(0); doneShown.fill(0); };
+  S.reset = () => { S.viewTime = 0; hint.idle = 0; hint.last = 0; hint.strength = 0; hint.touched = false; U.uSlH.value.z = 0; ritual.reset(); S.state = 'dormant'; S.doneT = -1; wallMesh.visible = false; wallMat.uniforms.uT.value = 0; surf.clear(); for (const v of U.uSlR.value) v.set(0, 0, 0, 0); U.uSlCore.value = U.uSlDone.value = U.uSlAwake.value = 0; shown.fill(0); doneShown.fill(0); };
   const hint = S.hint = { idle: 0, last: 0, strength: 0, touched: false, after: hintAfter, ring: 0 };
   const shown = new Float32Array(SEAL_RINGS.length), doneShown = new Float32Array(SEAL_RINGS.length);
 
@@ -131,8 +136,16 @@ export function createForbiddenSeal({ hintAfter = 6, parent, position = [0, 2.2,
     });
     S.pointer = ptr; return ptr;
   };
+  // chi guarda: sul punto di osservazione e con lo sguardo sul disco (la cappella lo chiama ogni frame con la posizione e la direzione del giocatore)
+  const vTo = new THREE.Vector3(), vSeal = new THREE.Vector3();
+  S.setViewer = (pos, forward) => {
+    S.group.getWorldPosition(vSeal); vTo.copy(vSeal).sub(pos); const d = vTo.length() || 1;
+    const near = Math.hypot(pos.x - spot.x, pos.z - spot.z) < spot.r + (S.viewing ? .3 : 0);
+    S.viewing = near && vTo.multiplyScalar(1 / d).dot(forward) > (S.viewing ? .78 : .86);
+  };
   S.update = (dt) => {
     if (!(dt > 0) || !Number.isFinite(dt)) return;
+    S.mist?.update(dt, S.group.visible);
     S.time += dt; U.uSlT.value = S.time;
     S.pointer?.update(dt);
     if (S.state !== 'complete') ritual.update(dt);
@@ -146,10 +159,13 @@ export function createForbiddenSeal({ hintAfter = 6, parent, position = [0, 2.2,
     U.uSlCore.value = ritual.core;
     // scintilla-guida: dopo qualche secondo di tocchi senza progressi mostra il gesto, e tace appena il rito avanza
     const prog = ritual.progress();
-    if (prog > hint.last + .002) hint.idle = 0; else if (hint.touched && S.state !== 'complete' && S.group.visible) hint.idle += dt;
+    if (S.viewing) S.viewTime += dt; else S.viewTime = 0;
+    const guided = S.viewing && !hint.touched;   // sul punto, prima ancora di toccare: un accenno appena visibile del gesto
+    if (prog > hint.last + .002) hint.idle = 0; else if ((hint.touched || S.viewing) && S.state !== 'complete' && S.group.visible) hint.idle += dt;
     hint.last = prog;
-    const want = S.state !== 'complete' && hint.touched && hint.idle > hint.after ? 1 : 0;
+    const want = S.state === 'complete' ? 0 : hint.touched ? (hint.idle > hint.after ? 1 : 0) : (guided && S.viewTime > 2.2 ? .6 : 0);
     hint.strength += (want - hint.strength) * Math.min(1, dt * (want ? .8 : 4));
+    if (hint.strength > want + .01 && want > 0) hint.strength = Math.max(want, hint.strength - dt * .3);
     const k = ritual.current(), core = k >= SEAL_RINGS.length, ringK = SEAL_RINGS[Math.min(k, SEAL_RINGS.length - 1)], head = U.uSlH.value;
     hint.ring = k;
     const phase = (S.time * 1.45) % (TAU + 1.8);   // un giro, poi una pausa
@@ -167,6 +183,6 @@ export function createForbiddenSeal({ hintAfter = 6, parent, position = [0, 2.2,
   S.suppress = (b) => { S.group.visible = !b; wallMesh.visible = !b && S.doneT >= 0; };
   S.progress = () => (S.state === 'complete' ? 1 : ritual.progress());
   S.ready = Promise.all(jobs);
-  S.dispose = () => { S.pointer?.dispose(); surf.dispose(); wallMat.dispose(); wallMesh.geometry.dispose(); mesh.geometry.dispose(); for (const t of [albedo, normal, data]) t.dispose(); parent.remove(S.group, wallMesh); };
+  S.dispose = () => { S.mist?.dispose(); S.pointer?.dispose(); surf.dispose(); wallMat.dispose(); wallMesh.geometry.dispose(); mesh.geometry.dispose(); for (const t of [albedo, normal, data]) t.dispose(); parent.remove(S.group, wallMesh); };
   return S;
 }

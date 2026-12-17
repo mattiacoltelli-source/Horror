@@ -22,13 +22,15 @@ renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q.has('dpr') ? +q.get('dp
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.debug.checkShaderErrors = q.has('debug');
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x05070c); scene.fog = new THREE.FogExp2(0x05070c, .0065);
 const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, .05, 240);
-camera.position.set(5.4, 1.62, -4.6); camera.lookAt(5.4, 2.0, 0);
+camera.position.set(5.4, 1.62, -4.8); camera.lookAt(5.4, 2.0, 0);
 scene.add(new THREE.HemisphereLight(0xc1ccdf, 0x77705e, .825 * 1.13));
 const lamp = new THREE.PointLight(0xffa45d, 10, 0, 2); lamp.position.set(-4.8, 1.1, -5); scene.add(lamp);
 // muro d'ingresso: pietra invecchiata come nella cappella
 const tex = new THREE.TextureLoader().load('../../assets/tex/chapel/ashlar-stone.webp'); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(7, 7);
 const wallMat = new THREE.MeshLambertMaterial({ map: tex, color: 0xb3b6b9 });
 const wall = new THREE.Mesh(new THREE.PlaneGeometry(44, 40), wallMat); wall.position.set(0, 20, 0); wall.rotation.y = Math.PI; scene.add(wall);
+// pavimento scuro, perche' si veda la foschia bassa
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(44, 40), new THREE.MeshLambertMaterial({ color: 0x2a2724 })); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, -20); scene.add(floor);
 const seal = createForbiddenSeal({ parent: scene, position: [5.4, 2.2, -.012], rotationY: Math.PI, low: q.get('low') === '1', assets: { albedo: '../../assets/tex/chapel/seal-albedo.webp', normal: '../../assets/tex/chapel/seal-normal.webp', data: '../../assets/tex/chapel/seal-data.webp' } });
 seal.surface.watch(renderer);
 seal.attach({ domElement: canvas, camera, listenOn: canvas });
@@ -41,14 +43,16 @@ const project = (u, v) => { const p = seal.mesh.localToWorld(new THREE.Vector3((
 const uvAt = (x, y) => { const r = canvas.getBoundingClientRect(), rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2((x - r.left) / r.width * 2 - 1, -((y - r.top) / r.height) * 2 + 1), camera); const h = rc.intersectObject(seal.mesh, false)[0]; return h?.uv ? { u: h.uv.x, v: h.uv.y } : null; };
 let auto = null;
 function autoRun() { const pts = []; const ring = (r, turns, a0) => { for (let i = 0; i <= 120; i++) { const a = a0 - turns * 2 * Math.PI * i / 120; pts.push([.5 + Math.cos(a) * r / 2, .5 + Math.sin(a) * r / 2]); } };
-  ring(.85, .95, 1); ring(.62, .95, 1); ring(.41, .95, 1); for (let i = 0; i < 100; i++) pts.push([.5 + .01, .5 + .01]); auto = { pts, i: 0 }; }
+  ring(.63, .95, 1); ring(.37, .95, 1); for (let i = 0; i < 100; i++) pts.push([.5 + .01, .5 + .01]); auto = { pts, i: 0 }; }
 window.__lab = { seal, camera, renderer, scene, project, uvAt, canvas, autoRun };
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 let last = performance.now(), frames = 0, acc = 0;
 seal.ready.then(() => { window.__ready = true; });
+if (q.has('view')) { seal.setViewer(camera.position, new THREE.Vector3(0, .1, 1).normalize()); }
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   if (auto) { const p = auto.pts[auto.i]; if (p) { const h = project(p[0], p[1]); seal.pointer.hit(h.x, h.y); const r = seal.ritual; r.feed((p[0] - .5) * 2, (p[1] - .5) * 2); seal.surface.touch(p[0], p[1], .8); auto.i++; } else { seal.ritual.release(); auto = null; } }
+  if (q.has('view')) seal.setViewer(camera.position, new THREE.Vector3(0, .1, 1).normalize());
   seal.update(dt); renderer.render(scene, camera);
   frames++; acc += dt; if (acc > .5) { const r = seal.ritual; st.textContent = `${seal.state} · anelli ${r.rings.map((x) => x.done ? '●' : Math.round(x.swept / r.options.need * 100) + '%').join(' ')} · nucleo ${Math.round(r.core * 100)}% · onde ${seal.surface.active} · ${Math.round(frames / acc)} fps`; frames = 0; acc = 0; }
 });

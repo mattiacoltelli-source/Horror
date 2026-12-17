@@ -8,7 +8,7 @@ import { getMistTexture } from './mist-texture.js';
 import { getNoiseTexture } from '../events/drain-presence-flow.js';
 import { loadSmokeLookTextures } from '../events/smoke-look.js';
 
-const VERT = `
+export const SMOKE_VERT = `
   attribute vec3 iPos; attribute vec4 iA; attribute vec2 iB;
   uniform vec3 uFwd; uniform vec3 uLight;   // sguardo della camera; x = torcia, y = lampo, z = base
   varying vec2 vUv; varying vec4 vC; varying vec3 vS;
@@ -32,7 +32,7 @@ const VERT = `
     float pick = fract(seed * 7.13); vS = vec3(seed, life, pick < .3 ? 2. : pick < .55 ? 4. : pick < .8 ? 5. : 3.);   // ciuffi, velo, filamenti, turbolento
   }`;
 
-const FRAG_ATLAS = `
+export const SMOKE_FRAG_ATLAS = `
   uniform sampler2D uAtlas, uNoise; uniform float uTime, uOpacity;
   varying vec2 vUv; varying vec4 vC; varying vec3 vS;
   vec2 rot(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
@@ -71,7 +71,7 @@ const FRAG_ATLAS = `
   }`;
 
 // riserva (offline senza atlante): la vecchia foschia condivisa
-const FRAG_MIST = `
+export const SMOKE_FRAG_MIST = `
   uniform sampler2D uTex; uniform float uTime, uOpacity;
   varying vec2 vUv; varying vec4 vC; varying vec3 vS;
   void main() {
@@ -93,11 +93,11 @@ export function createAgneseSmoke({ camera, lights, flash, count = 44, reduced =
   // stato per particella (non va alla GPU)
   const age = new Float32Array(N).fill(2), dur = new Float32Array(N).fill(1), vy = new Float32Array(N), sw = new Float32Array(N * 3), ox = new Float32Array(N), oz = new Float32Array(N), grow = new Float32Array(N), base = new Float32Array(N);
   const u = { uFwd: { value: new THREE.Vector3(0, 0, -1) }, uLight: { value: new THREE.Vector3(0, 0, .1) }, uTex: { value: getMistTexture() }, uAtlas: { value: null }, uNoise: { value: getNoiseTexture() }, uTime: { value: 0 }, uOpacity: { value: .65 } };
-  const mat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: FRAG_MIST, transparent: true, depthWrite: false, depthTest: true, fog: false, side: THREE.DoubleSide });
+  const mat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: SMOKE_VERT, fragmentShader: SMOKE_FRAG_MIST, transparent: true, depthWrite: false, depthTest: true, fog: false, side: THREE.DoubleSide });
   S.u = u; S.base = .1;
   const mesh = S.mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = 6; mesh.visible = false;
   // atlante del fumo (condiviso con tunnel e sala, caricato una volta): se manca resta la foschia di riserva
-  S.loading = loadSmokeLookTextures().then((tex) => { if (tex?.atlas) { u.uAtlas.value = tex.atlas; mat.fragmentShader = FRAG_ATLAS; mat.needsUpdate = true; S.atlas = true; } }).catch(() => {});
+  S.loading = loadSmokeLookTextures().then((tex) => { if (tex?.atlas) { u.uAtlas.value = tex.atlas; mat.fragmentShader = SMOKE_FRAG_ATLAS; mat.needsUpdate = true; S.atlas = true; } }).catch(() => {});
 
   let cursor = 0, acc = 0, time = 0, seed = 1, last = { x: 0, z: 0, ok: false };
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };

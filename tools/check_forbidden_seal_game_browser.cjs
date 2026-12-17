@@ -18,9 +18,15 @@ const fail = []; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m)
     const G = (f, a) => page.evaluate(f, a);
     const st = () => G(() => { const g = __g, s = g.chapel.monument.seal, r = s.ritual; return { state: s.state, done: r.rings.map((x) => x.done), swept: r.rings.map((x) => +(x.swept / r.options.need).toFixed(2)), core: +r.core.toFixed(2), active: s.surface.active, status: s.surface.status, yaw: +g.player.yaw.toFixed(4), pitch: +g.player.pitch.toFixed(4), visible: s.group.visible, flag: !!g.chapel.sealComplete }; });
     // posizione: davanti al sigillo, a 4.6 m, guardando il muro d'ingresso (+z)
-    await G(() => { const g = __g; g.hold = true; g.player.pos.set(5.6, 1.62, -804.6); g.player.yaw = Math.PI; g.player.pitch = .22; g.sim(.5, 1 / 60); });
+    await G(() => { const g = __g; g.hold = true; const sp = g.chapel.monument.seal.spot; g.player.pos.set(sp.x, 1.62, sp.z); g.player.yaw = Math.PI; g.player.pitch = .12; g.sim(.5, 1 / 60); });
     await page.waitForTimeout(600);
     let s = await st(); ok(s.visible && s.status === 'on', 'sigillo presente nella cappella, shader attivo');
+    ok(await G(() => __g.chapel.monument.seal.viewing), 'sul punto di osservazione e guardando il disco: viewing');
+    ok(await G(() => { const g = __g, s = g.chapel.monument.seal, h = g.player.pitch, y = g.player.yaw; g.player.yaw = 0; g.sim(.1, 1 / 60); const a = s.viewing; g.player.yaw = y; g.sim(.1, 1 / 60); return !a; }), 'guardando altrove non e\' viewing');
+    await G(() => { const g = __g; for (let i = 0; i < 40; i++) g.sim(.1, 1 / 60); });
+    const h0 = await G(() => __g.chapel.monument.seal.hint.strength); ok(h0 > .2 && h0 < .7, 'guida appena visibile sul punto (forza ' + h0.toFixed(2) + ', massimo .6)');
+    ok(await G(() => __g.chapel.monument.seal.mist.live) > 10, 'fumo basso attivo (' + await G(() => __g.chapel.monument.seal.mist.live) + ' particelle)');
+    ok(await G(() => { const m = __g.chapel.monument.seal.mist; let y = 0; const a = m.mesh.geometry.attributes.iPos.array; for (let i = 0; i < a.length / 3; i++) y = Math.max(y, a[i * 3 + 1]); return y; }) <= .62, 'il fumo non supera ~50 cm');
     await page.screenshot({ path: path.join(out, '1-riposo.png') });
     const uvScreen = (P) => G((P) => { const g = __g, s = g.chapel.monument.seal, cam = g.camera; cam.updateMatrixWorld(true); return P.map(([u, v]) => { const p = s.mesh.localToWorld(new (cam.position.constructor)((u - .5) * s.diameter, (v - .5) * s.diameter, 0)); p.project(cam); return { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight }; }); }, P);
     const ring = (r, turns, a0, n = 100) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 - turns * 2 * Math.PI * i / n; return [.5 + Math.cos(a) * r / 2, .5 + Math.sin(a) * r / 2]; });
@@ -29,7 +35,7 @@ const fail = []; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m)
     const sc0 = await uvScreen([[.5, .5], [.1, .5], [.9, .5]]);
     ok(sc0.every((p) => p.x > -20 && p.x < 410 && p.y > 0 && p.y < 844) || (sc0[0].x > 0 && sc0[0].x < 390), 'il disco e\' inquadrato a 4.6 m ' + JSON.stringify(sc0.map((p) => [Math.round(p.x), Math.round(p.y)])));
     // il tocco sul disco non muove la camera
-    const before = await st(); await touch(ring(.85, .45, 1)); s = await st();
+    const before = await st(); await touch(ring(.63, .45, 1)); s = await st();
     ok(Math.abs(s.yaw - before.yaw) < 1e-6 && Math.abs(s.pitch - before.pitch) < 1e-6, 'camera ferma mentre si traccia sul disco (yaw ' + before.yaw + ' -> ' + s.yaw + ')');
     ok(s.swept[0] > .3, 'in gioco: il tocco avanza l\'anello esterno ' + JSON.stringify(s.swept));
     // il trascinamento fuori dal disco muove la camera (controlli normali)
@@ -39,7 +45,7 @@ const fail = []; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m)
     await G(() => __g.sim(.3, 1 / 60)); const y1 = (await st()).yaw; ok(Math.abs(y1 - y0) > .01, 'fuori dal disco il trascinamento ruota ancora la camera (' + y0 + ' -> ' + y1 + ')');
     // rito completo
     await G(() => __g.chapel.monument.seal.reset()); await G(() => { __g.player.yaw = Math.PI; __g.player.pitch = .22; __g.sim(.2, 1 / 60); });
-    await touch(ring(.85, .98, 1.2, 110)); await touch(ring(.62, .98, 1, 110)); await touch(ring(.41, .98, 1, 110)); s = await st(); ok(s.done.every(Boolean), 'in gioco: tre anelli accesi ' + JSON.stringify(s.done));
+    await touch(ring(.63, .98, 1.2, 110)); await touch(ring(.37, .98, 1, 110)); s = await st(); ok(s.done.every(Boolean), 'in gioco: due anelli accesi ' + JSON.stringify(s.done));
     await page.screenshot({ path: path.join(out, '2-anelli.png') });
     await G(() => { window.__ev = 0; window.addEventListener('forbidden-seal:complete', () => { window.__ev++; }); });
     await touch([[.5, .5], [.505, .5]], 2000); await G(() => __g.sim(.1, 1 / 60)); s = await st();
