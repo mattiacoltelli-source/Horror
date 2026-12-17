@@ -19,9 +19,9 @@ export function createHybridEscape({group,mats,bridge,player,controls,camera,aud
  let original=null,worldSnapshot=null,deathDetails=[],detailsRetired=false,bed=null,fallSound=null,stride=0,fallSide=1,visibleCue=-1,pointer=null,downX=0,downY=0,gestureMoved=false,swipe=null,lastPressure=-1,lastGuide='';
  const run=createRun();
  const hud=document.createElement('section');hud.id='escape-hud';hud.className='escape-hud hidden';hud.setAttribute('aria-label','Fuga');
- hud.innerHTML='<div class="escape-progress" aria-hidden="true"></div><div class="escape-pad"><button id="escape-qte" type="button"><span class="escape-symbol" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><path d="M5 16H27M19 8L27 16L19 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"/></svg></span><span class="escape-word"></span></button><div class="escape-time"><i></i></div></div><div class="escape-message" role="status" aria-live="polite"></div><div class="escape-blink"></div><div class="escape-dust" aria-hidden="true"></div><div class="escape-lanes hidden" aria-hidden="true"><div class="escape-cells"><i></i><i></i><i></i></div><div class="escape-turn"><svg viewBox="0 0 32 32" focusable="false"><path d="M5 16H27M19 8L27 16L19 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></svg><span></span></div></div>';
+ hud.innerHTML='<div class="escape-progress" aria-hidden="true"></div><div class="escape-pad"><button id="escape-qte" type="button"><span class="escape-symbol" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><path d="M5 16H27M19 8L27 16L19 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"/></svg></span><span class="escape-word"></span></button><div class="escape-time"><i></i></div></div><div class="escape-message" role="status" aria-live="polite"></div><div class="escape-blink"></div><div class="escape-dust" aria-hidden="true"></div><div class="escape-edge l" aria-hidden="true"><svg viewBox="0 0 48 96"><path d="M40 8L10 48L40 88M40 8" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="square"/></svg></div><div class="escape-edge r" aria-hidden="true"><svg viewBox="0 0 48 96"><path d="M8 8L38 48L8 88" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="square"/></svg></div><div class="escape-lanes hidden" aria-hidden="true"><div class="escape-cells"><i></i><i></i><i></i></div><div class="escape-turn"><svg viewBox="0 0 32 32" focusable="false"><path d="M5 16H27M19 8L27 16L19 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></svg><span></span></div></div>';
  document.body.appendChild(hud);
- const pad=hud.querySelector('.escape-pad'),button=hud.querySelector('button'),symbol=hud.querySelector('.escape-symbol'),word=hud.querySelector('.escape-word'),bar=hud.querySelector('i'),message=hud.querySelector('.escape-message'),blink=hud.querySelector('.escape-blink'),dustVeil=hud.querySelector('.escape-dust'),lanesEl=hud.querySelector('.escape-lanes'),cells=[...hud.querySelectorAll('.escape-cells i')],turnEl=hud.querySelector('.escape-turn'),turnWord=turnEl.querySelector('span'),progress=hud.querySelector('.escape-progress');
+ const pad=hud.querySelector('.escape-pad'),button=hud.querySelector('button'),symbol=hud.querySelector('.escape-symbol'),word=hud.querySelector('.escape-word'),bar=hud.querySelector('i'),message=hud.querySelector('.escape-message'),blink=hud.querySelector('.escape-blink'),dustVeil=hud.querySelector('.escape-dust'),lanesEl=hud.querySelector('.escape-lanes'),edgeL=hud.querySelector('.escape-edge.l'),edgeR=hud.querySelector('.escape-edge.r'),cells=[...hud.querySelectorAll('.escape-cells i')],turnEl=hud.querySelector('.escape-turn'),turnWord=turnEl.querySelector('span'),progress=hud.querySelector('.escape-progress');
  const allowed=()=>controls.enabled&&E.active;
  const vibration=()=>{try{navigator.vibrate?.(25);}catch(_){}};
  const release=()=>{
@@ -51,7 +51,7 @@ export function createHybridEscape({group,mats,bridge,player,controls,camera,aud
  pad.addEventListener('pointermove',e=>{if(e.pointerId!==pointer)return;e.stopPropagation();if(Math.hypot(e.clientX-downX,e.clientY-downY)>15)gestureMoved=true;});
  const up=e=>{if(e.pointerId===pointer)pointer=null;};pad.addEventListener('pointerup',up);pad.addEventListener('pointercancel',up);
  // Comandi: swipe sinistra/destra = corsia, su = salta, giu' = abbassati; un tocco a meta' schermo cambia corsia. Tastiera: A/D/frecce, W/su/Spazio, S/giu'.
- function move(dir){if(!allowed()||model.state!=='running'||!LANE_STAGES.has(model.stage.id))return;run.lane.move(dir);}
+ function move(dir){if(!allowed()||model.state!=='running'||!LANE_STAGES.has(model.stage.id))return;if(run.lane.move(dir)){try{navigator.vibrate?.(8);}catch(_){}}}
  function act(action,source){return allowed()&&model.state==='running'&&submit(action,source);}
  addEventListener('keydown',e=>{
   if(!allowed()||e.repeat)return;
@@ -115,13 +115,16 @@ export function createHybridEscape({group,mats,bridge,player,controls,camera,aud
    else if(e.type==='crush'&&E.active){E.failIndex=e.index;model.fail('obstacle');return;}
    else if(e.type==='caught'&&E.active){model.fail('crushed');return;}
   }
-  // Guida: quali corsie sono bloccate dagli ostacoli gia' annunciati e dove spostarsi
+  // Guida: le 3 corsie sono sempre visibili nei tratti liberi (il pallino segue il dito); le corsie colpite sono rosse e una grande freccia dice dove andare
   const adv=free?laneAdvice(run,d,i=>model.marks[JOINTS[i].stage]!==undefined):null;
-  const key=adv?.any?adv.blocked.map(Number).join('')+adv.lane+(adv.dir):'';
+  const demo=free&&model.stage.id==='warning'?[1,0,1,2][Math.floor(model.realAge*1.3)%4]:-1;   // all'inizio il pallino fa vedere le corsie da solo
+  const key=!free?'':adv.blocked.map(Number).join('')+(demo>=0?'d'+demo:adv.lane)+adv.dir+(adv.any?'a':'-');
   if(key!==lastGuide){
    lastGuide=key;lanesEl.classList.toggle('hidden',!key);
-   if(key){cells.forEach((c,l)=>{c.className=(adv.blocked[l]?'x ':'')+(adv.lane===l?'me':'');});
-    turnEl.classList.toggle('on',adv.dir!==0);turnEl.dataset.dir=adv.dir;turnWord.textContent=adv.dir<0?'A SINISTRA':adv.dir>0?'A DESTRA':'';}
+   if(key){cells.forEach((c,l)=>{c.className=(adv.blocked[l]?'x ':'')+((demo>=0?demo:adv.lane)===l?'me':'');});
+    lanesEl.classList.toggle('calm',!adv.any);
+    const dir=demo>=0?0:adv.dir;turnEl.classList.toggle('on',dir!==0||demo>=0);turnEl.dataset.dir=dir;turnWord.textContent=dir<0?'SPOSTATI A SINISTRA':dir>0?'SPOSTATI A DESTRA':demo>=0?'SCORRI DI LATO':'';
+    edgeL.classList.toggle('on',dir<0&&demo<0);edgeR.classList.toggle('on',dir>0&&demo<0);}
   }
   if(Math.abs(run.pressure-lastPressure)>.02){lastPressure=run.pressure;dustVeil.style.opacity=Math.min(.85,run.pressure*1.1);}
  }
@@ -143,7 +146,7 @@ export function createHybridEscape({group,mats,bridge,player,controls,camera,aud
    if(t>2.7&&!detailsRetired){for(const r of deathDetails)r.object.visible=false;detailsRetired=true;}
    ui();director.fall(model,dt);return;
   }
-  if(model.stage.id==='warning'&&model.state==='running'){const text=model.elapsed<4?'Scorri di lato per cambiare corsia':'';if(message.textContent!==text)message.textContent=text;}
+  if(model.stage.id==='warning'&&model.state==='running'){const text=model.elapsed<4?'Scorri il dito a sinistra o a destra per cambiare corsia':'';if(message.textContent!==text)message.textContent=text;}
   else if(model.stage.id==='approach'&&message.textContent)message.textContent='';
   else if(model.stage.id==='revelation'&&message.textContent)message.textContent='';
   for(const [at,metal]of[[4.1+Math.sqrt(4.66/1.62),true],[(model.marks['impossible-run']??Infinity)+JOINT_TELE+JOINT_FALL,false],[(model.marks['approach-left']??Infinity)+JOINT_TELE+JOINT_FALL,false]])if(previousAge<at&&model.age>=at)bed?.impact(.85,metal);

@@ -75,7 +75,7 @@ const early=expert.replace("if(id==='last-run'&&s.elapsed>1.05)once('jump2',()=>
   ({c,p}=await open());await p.evaluate(src=>__bot.start(src),centre);
   for(let i=0;i<400;i++){r=await adv(p,.05);if(r.state!=='running'||(r.stage==='impossible-run'&&r.d>14.4))break;}
   const guide=await p.evaluate(()=>{const l=document.querySelector('.escape-lanes');return{hidden:l.classList.contains('hidden'),cells:[...l.querySelectorAll('.escape-cells i')].map(i=>i.className),turn:l.querySelector('.escape-turn').dataset.dir,word:l.querySelector('.escape-turn span').textContent};});
-  console.log('guida',JSON.stringify(guide));assert.equal(guide.hidden,false);assert.equal(guide.word,'A DESTRA');assert.ok(guide.cells[0].includes('x')&&guide.cells[1].includes('x')&&!guide.cells[2].includes('x'));
+  console.log('guida',JSON.stringify(guide));assert.equal(guide.hidden,false);assert.equal(guide.word,'SPOSTATI A DESTRA');assert.ok(guide.cells[0].includes('x')&&guide.cells[1].includes('x')&&!guide.cells[2].includes('x'));
   await shot(p,'09-guida-corsia');
   r=await adv(p,40);console.log('centro',JSON.stringify(r));summary.centre=r;
   assert.ok(r.dead&&['obstacle','crushed'].includes(r.reason));await c.close();

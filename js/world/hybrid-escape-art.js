@@ -96,7 +96,7 @@ export function createHybridEscapeArt({parent,mats,bridge,z0,wallPanels=[],ceili
  const cg=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(cracks,3)).setAttribute('color',new THREE.Float32BufferAttribute(crackColour,3));cg.computeVertexNormals();cg.computeBoundingSphere();
  const crackMesh=new THREE.Mesh(cg,new THREE.MeshBasicMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));crackMesh.name='crepe-progressive';group.add(crackMesh);
  // Corsa: ombre di avviso a terra, polvere che cade dal punto dell'impatto e macerie piccole (inciampo). Tutto nel gruppo del crollo: esiste solo durante la fuga.
- const shadowTex=(()=>{const n=64,d=new Uint8Array(n*n*4);for(let y=0;y<n;y++)for(let x=0;x<n;x++){const u=(x+.5)/n*2-1,v=(y+.5)/n*2-1,r=Math.min(1,Math.hypot(u,v)),a=Math.pow(1-r*r,1.6),i=(y*n+x)*4;d[i]=d[i+1]=d[i+2]=0;d[i+3]=Math.round(255*a);}const t=new THREE.DataTexture(d,n,n,THREE.RGBAFormat);t.magFilter=t.minFilter=THREE.LinearFilter;t.needsUpdate=true;return t;})();
+ const shadowTex=(()=>{const n=64,d=new Uint8Array(n*n*4);for(let y=0;y<n;y++)for(let x=0;x<n;x++){const u=(x+.5)/n*2-1,v=(y+.5)/n*2-1,r=Math.min(1,Math.hypot(u,v)),a=Math.pow(1-r*r,1.6),i=(y*n+x)*4;d[i]=150;d[i+1]=26;d[i+2]=16;d[i+3]=Math.round(255*a);}const t=new THREE.DataTexture(d,n,n,THREE.RGBAFormat);t.magFilter=t.minFilter=THREE.LinearFilter;t.needsUpdate=true;return t;})();
  const spots=[...RUN_JOINTS.map(j=>({x:j.x,d:j.d,w:1.35,l:1.7,joint:true})),...RUN_SLABS.map(h=>({x:RUN_LANES[h.lane],d:h.d,w:1.25,l:1.1,joint:false}))];
  for(const sp of spots){sp.material=new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,opacity:0,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,fog:false});sp.mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),sp.material);sp.mesh.rotation.x=-Math.PI/2;sp.mesh.position.set(sp.x,.03,z0-sp.d);sp.mesh.scale.set(sp.w,sp.l,1);sp.mesh.visible=false;sp.mesh.renderOrder=3;group.add(sp.mesh);}
  const teleN=8,teleGeo=new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(spots.length*teleN*3),3).setUsage(THREE.DynamicDrawUsage));
@@ -166,7 +166,7 @@ export function createHybridEscapeArt({parent,mats,bridge,z0,wallPanels=[],ceili
     const sp=spots[k];let w=0,tt=0,active=false;
     if(sp.joint){const b=marks[RUN_JOINTS[k].stage];if(b!==undefined){tt=age-b;w=smooth(0,JOINT_TELE*.8,tt)*(1-smooth(JOINT_TELE+JOINT_FALL,JOINT_TELE+JOINT_FALL+.6,tt));active=tt>=0&&tt<JOINT_TELE+JOINT_FALL;}}
     else{const st=run?.slabs_?.[k-RUN_JOINTS.length];if(st?.pose){w=st.pose.warn;tt=run.time-st.t0;active=st.pose.phase==='warn'||st.pose.phase==='fall';}}
-    sp.mesh.visible=w>.01;sp.material.opacity=.75*w;
+    sp.mesh.visible=w>.01;sp.material.opacity=.85*w;
     for(let n=0;n<teleN;n++){const i=(k*teleN+n)*3,fallT=(tt*1.9+noise(k*13+n*7)*3)%1;pos[i]=sp.x+(noise(k*31+n*5)-.5)*sp.w*.8;pos[i+1]=active?6-5.9*fallT*fallT:-9;pos[i+2]=z0-sp.d+(noise(k*17+n*3)-.5)*sp.l*.7;}
     live||=active;
    }
