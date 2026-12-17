@@ -72,8 +72,8 @@ function createFlowSmoke({ scene, renderer, camera, lowQuality }) {
 
 
 // Folla della sala: createHallPortal() del gioco cosi' com'e', con il giocatore logico fermo all'ingresso della sala (come nel gioco, dove la camera e' li').
-// Posa fissa: la sequenza resta ferma poco prima dell'invasione (t = 10,7 s: tutte le figure sono gia' fuori, con gli occhi accesi) e il tempo oscilla appena (±0,18 s) per tenere vivo il respiro senza ripetizioni
-const HALL_PLAYER_Z = -51, HALL_SKIP_T = 12.3, POSE_T = 10.7;
+// Posa fissa: la sequenza resta ferma a t = 17 s (invasione in corso: tutte le figure sono fuori dal portale, schierate nella sala, con gli occhi accesi) e il tempo oscilla appena (±0,06 s) per tenere vivo il respiro del fumo senza spostare le figure.
+const HALL_PLAYER_Z = -51, HALL_SKIP_T = 12.3, POSE_T = 17;
 function createHallCrowd({ scene, renderer, camera, lowQuality, pose: pose0 = true }, params = {}) {
   const group = new THREE.Group(); group.name = 'folla-sala-laboratorio'; scene.add(group);
   const player = { position: new THREE.Vector3(.1, 1.62, HALL_PLAYER_Z) };
@@ -94,7 +94,7 @@ function createHallCrowd({ scene, renderer, camera, lowQuality, pose: pose0 = tr
     get gone() { return A.done; },
     update(dt, P) {
       if (disposed || !tuner) return;
-      if (pose && !A.done) { clock += dt; A.forceTime(POSE_T + .18 * Math.sin(clock * .48)); }
+      if (pose && !A.done) { clock += dt; A.forceTime(POSE_T + .06 * Math.sin(clock * .48)); }
       step(dt); tuner.update(dt, P);
     },
     get pose() { return pose; },
