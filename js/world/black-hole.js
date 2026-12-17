@@ -22,6 +22,8 @@ export const BLACK_HOLE_DEFAULTS = {
   density: 1.0,    // opacita' del gas
   fil: 1.0,        // filamenti e nodi incandescenti nel disco
   swirl: 1.0,      // spirali di gas e polvere attorno al buco
+  grade: 1.0,      // viraggio per canale: blu e verde calano piu' del rosso (oro-ambra acceso)
+  contrast: 0.6,   // curva di contrasto finale
 };
 
 const VERT = `varying vec3 vWorld;
@@ -29,7 +31,7 @@ void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Pos
 
 const FRAG = `precision highp float;
 varying vec3 vWorld;
-uniform mat4 uWorldToHole; uniform mat3 uFrame; uniform vec3 uCam; uniform float uRs, uTime, uIn, uOut, uBright, uDop, uSpeed, uGrain, uRing, uHalo, uWarm, uDens, uFade, uFil, uSwirl, uExt;
+uniform mat4 uWorldToHole; uniform mat3 uFrame; uniform vec3 uCam; uniform float uRs, uTime, uIn, uOut, uBright, uDop, uSpeed, uGrain, uRing, uHalo, uWarm, uDens, uFade, uFil, uSwirl, uExt, uGrade, uContrast;
 float hash(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vnoise(vec3 x) {
   vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -119,12 +121,17 @@ void main() {
     float ring2 = exp(-pow((b - 2.64) / (.05 + w), 2.0));
     add += vec3(1.0, .74, .38) * (ring * .55 + ring2 * .6) * uRing;
     add += vec3(.95, .55, .22) * exp(-(b - 2.6) * 1.15) * smoothstep(2.55, 3.1, b) * .085 * uHalo;
+    // alone volumetrico: luce del gas vicino all'orizzonte vista da lontano (forma chiusa della somma lungo il raggio: niente bloom a piu' passaggi, nessun bordo)
+    add += vec3(1.0, .56, .2) * (exp(-b * .14) / sqrt(b * b + 1.0)) * .3 * uHalo;
   }
   vec3 rgb = (acc + add) * uFade;
   float alpha = clamp(max(cov, 1.0 - T), 0.0, 1.0) * uFade;
   // curva morbida che conserva il colore: i toni alti vanno verso l'oro, non verso il bianco bruciato
   float Lm = max(max(rgb.r, rgb.g), rgb.b); float mm = 1.0 - exp(-Lm * 1.25); vec3 hue = rgb / max(Lm, 1e-4);
   rgb = mix(hue, vec3(1.0, .84, .58), smoothstep(.5, 1.0, mm) * .55) * mm;
+  // viraggio per canale + contrasto (equivalente leggero del color grading finale)
+  rgb = pow(max(rgb, vec3(0.0)), vec3(1.0 + .3 * uGrade, 1.0 + .2 * uGrade, 1.0 + .02 * uGrade)) * (1.0 + .18 * uGrade);
+  rgb = clamp(rgb, 0.0, 1.0); rgb = mix(rgb, rgb * rgb * (3.0 - 2.0 * rgb), clamp(uContrast, 0.0, 1.0));
   gl_FragColor = vec4(rgb, alpha);
   #include <colorspace_fragment>
 }`;
@@ -137,7 +144,7 @@ export function createBlackHoleLens({ shadowRadius = 4.6, quality = 'high', redu
   const uniforms = {
     uWorldToHole: { value: new THREE.Matrix4() }, uFrame: { value: new THREE.Matrix3() }, uCam: { value: new THREE.Vector3() }, uRs: { value: rs }, uTime: { value: 0 },
     uIn: { value: P.rin }, uOut: { value: P.rout }, uBright: { value: P.bright }, uDop: { value: P.doppler }, uSpeed: { value: P.speed }, uGrain: { value: P.grain },
-    uRing: { value: P.ring }, uHalo: { value: P.halo }, uWarm: { value: P.warm }, uDens: { value: P.density }, uFade: { value: 1 }, uFil: { value: P.fil }, uSwirl: { value: P.swirl }, uExt: { value: 12 },
+    uRing: { value: P.ring }, uHalo: { value: P.halo }, uWarm: { value: P.warm }, uDens: { value: P.density }, uFade: { value: 1 }, uFil: { value: P.fil }, uSwirl: { value: P.swirl }, uGrade: { value: P.grade }, uContrast: { value: P.contrast }, uExt: { value: 12 },
   };
   const material = new THREE.ShaderMaterial({
     uniforms, vertexShader: VERT, fragmentShader: FRAG, defines: { STEPS: steps }, transparent: true, depthWrite: false, depthTest: true, fog: false, toneMapped: false, side: THREE.DoubleSide,
@@ -164,7 +171,7 @@ export function createBlackHoleLens({ shadowRadius = 4.6, quality = 'high', redu
   };
   L.apply = () => {
     uniforms.uIn.value = P.rin; uniforms.uOut.value = Math.max(P.rout, P.rin + .4); uniforms.uBright.value = P.bright; uniforms.uDop.value = P.doppler; uniforms.uSpeed.value = P.speed;
-    uniforms.uGrain.value = P.grain; uniforms.uRing.value = P.ring; uniforms.uHalo.value = P.halo; uniforms.uWarm.value = P.warm; uniforms.uDens.value = P.density; uniforms.uFil.value = P.fil; uniforms.uSwirl.value = P.swirl; uniforms.uExt.value = ext(); L.orient();
+    uniforms.uGrain.value = P.grain; uniforms.uRing.value = P.ring; uniforms.uHalo.value = P.halo; uniforms.uWarm.value = P.warm; uniforms.uDens.value = P.density; uniforms.uFil.value = P.fil; uniforms.uSwirl.value = P.swirl; uniforms.uGrade.value = P.grade; uniforms.uContrast.value = P.contrast; uniforms.uExt.value = ext(); L.orient();
   };
   // chiamare ad ogni fotogramma: il quadrato guarda la camera e lo shader riceve la matrice del gruppo
   L.update = (dt, camera) => {
