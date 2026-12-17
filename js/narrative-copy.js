@@ -69,6 +69,10 @@ export const ENDINGS = {
   BLADE: 'Agnese è scomparsa nella luce.\nfuori non c’è più nessuno\na dirti di non girarti.',
 };
 
+// Last page of the register, only after the two standard endings. It fills the blank
+// left in the warehouse entry; the blade ending keeps that name unknown.
+export const CODA = ['il cancello era chiuso da dentro.', 'nel verbale ho lasciato vuoto il nome.', 'era il mio.'];
+
 // Agnese acknowledges choices already made. Keep the original A/B prefix and
 // ambiguous final lines; no score, new ending or explanation of the smoke.
 export function agneseEnding(base, flags = {}) {

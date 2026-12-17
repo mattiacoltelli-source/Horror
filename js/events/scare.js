@@ -4,7 +4,7 @@ import { grimeNun } from '../world/nun.js';
 import { loadAgnese, createAgnesePresence } from '../world/agnese-presence.js';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
 
-export function createScare({ scene, camera, player, audio, lights, instab, finish }) {
+export function createScare({ scene, camera, player, audio, lights, instab, finish, say }) {
   const S = { active: false, kind: null, t: 0, ready: false };
   const ent = new THREE.Group(); ent.visible = false; scene.add(ent); S.ent = ent;
   let actor = null;
@@ -84,7 +84,7 @@ export function createScare({ scene, camera, player, audio, lights, instab, fini
       const flicker = legacyMaterials ? 14 : 4;
       const low = legacyMaterials ? 2 : 0.6;
       if (!S.cut) lights.override = e < 0.14 ? peak : (Math.sin(e * 110) > 0 ? flicker : low);
-      if (e > 0.42 && !S.cut) { S.cut = true; ent.visible = false; actor?.stop(); lights.override = 0; audio.cut(0.03); }
+      if (e > 0.42 && !S.cut) { S.cut = true; ent.visible = false; actor?.stop(); lights.override = 0; audio.cut(0.03); say?.('ti porto via.', 1100, 'urgent'); }   // la stessa frase della cripta: nel buio dopo il colpo, il gesto del salvataggio
       if (e > 1.6 && !S.done) {
         S.done = true; S.active = false; ent.visible = false; actor?.stop(); camera.fov = baseFov(); camera.updateProjectionMatrix();
         finish(S.text || (S.kind === 'behind' ? 'ti sei girato.' : 'non ti sei girato.'), true);

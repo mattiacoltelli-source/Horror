@@ -2,7 +2,7 @@ import { createBakedLighting } from './world/baked-lighting.js';
 import * as THREE from 'three';
 import { P, stopWhispers, whisperLine } from './personal.js';
 import { createGazeDirector } from './gaze-director.js';
-import { ENDINGS } from './narrative-copy.js';
+import { ENDINGS, CODA } from './narrative-copy.js';
 import { createNarration } from './narration.js';
 import { createNarrativeDirector } from './narrative-director.js';
 import { GLTFLoader } from '../vendor/three/loaders/GLTFLoader.js';
@@ -270,7 +270,7 @@ function roomChanged(name){saveCkpt(name);assets.keep(ROOM_WINDOW[name]||[name])
 function ensureCombat(){
   if(combat)return combat;
   const sceneBefore=new Set(scene.children),cameraBefore=new Set(camera.children);
-  scare = createScare({ scene, camera, player, audio, lights, instab, finish: (m, f) => (dawn ? dawn.start(m) : finish(m, f)) });
+  scare = createScare({ scene, camera, player, audio, lights, instab, say, finish: (m, f) => (dawn ? dawn.start(m) : finish(m, f)) });
   combat = createCombat({ scene, camera, player, audio, lights, instab, say, flash, scare, lowQuality: QUAL === 'low', ui: { aimAll: (b) => { controls.aimAll = b; if (b) { controls.move.x = controls.move.y = 0; $('stick').style.opacity = 0; } }, label: (t) => ($('fire').textContent = t), cool: (b) => $('fire').classList.toggle('cool', b), show: (b) => { $('fire').classList.toggle('hidden', !b); $('dot').classList.toggle('hidden', !b); } } });
   combat.assetRoots=[...scene.children.filter(o=>!sceneBefore.has(o)),...camera.children.filter(o=>!cameraBefore.has(o))];
   combat.actBtn=$('act');return combat;
@@ -412,6 +412,13 @@ function finish(msg, fast = false, light = false, room = null) {
   restartRoom=room;$('again').textContent=room?'SCEGLI STANZA':'RIPROVA';
   const n = /^non ti sei girat/.test(msg || '') ? 1 : /^ti sei girat/.test(msg || '') ? 2 : 0;
   $('endsub').textContent = (n ? `finale ${n} di 2` : '');
+  // coda del registro: solo nei due finali standard, una riga alla volta; RIPROVA ricompare dopo l'ultima
+  const coda = $('endcoda'), again = $('again'); coda.replaceChildren(); again.classList.remove('wait');
+  if (n) {
+    again.classList.add('wait');
+    CODA.forEach((line, i) => { const sp = document.createElement('span'); sp.textContent = line; sp.style.display = 'block'; coda.append(sp); setTimeout(() => sp.classList.add('on'), (fast ? 2400 : 3800) + i * 2300); });
+    setTimeout(() => again.classList.remove('wait'), (fast ? 2400 : 3800) + CODA.length * 2300 + 800);
+  }
   setTimeout(() => audio.duck(0, 1.5), 400);
   $('fade').style.background = light ? '#dfe8e2' : '#000'; $('fade').style.transition = fast ? 'opacity .25s' : 'opacity 3s'; $('fade').style.opacity = 1;
   setTimeout(() => $('end').classList.remove('hidden'), fast ? 1800 : 3200);

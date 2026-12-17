@@ -20,6 +20,17 @@ Il titolo cambia significato senza cambiare la scelta del giocatore. La prima
 volta indica un pericolo alle spalle. Alla fine può indicare la notte che si
 continua a evitare. Guardare o non guardare non basta a stabilire la verità.
 
+## Le due porte (chiave di lettura)
+
+Prima porta: la casa. Seconda porta: il cancello del magazzino, chiuso da
+dentro da Agnese. Entrambe sono gesti di protezione che hanno chiuso qualcuno
+dall'altra parte. Il gioco non lo dichiara: lo suggeriscono il registro, la
+frase «ti porto via» (cripta e buio dopo il colpo in torre) e la coda dei
+finali standard, che completa la riga «nel verbale ho lasciato vuoto il nome»
+con «era il mio». Il cosmico resta senza volontà né spiegazione: è come appare
+da fuori una porta chiusa su qualcuno. La colpa del protagonista rimane umana e
+irrisolta (vale per i profili con nome reale).
+
 ## Sequenza effettiva e associazioni
 
 La sequenza deriva dai moduli di gioco, non dall'ordine storico del README.
@@ -38,7 +49,7 @@ presupporre che siano stati osservati tutti.
 | Obitorio | Strumento che cade quando gli si danno le spalle, impronte, sedia che cambia orientamento quando non osservata, nicchia dell'ascensore fuori servizio, porte rossa e del respiro. | Il corpo ricorda ciò che il registro non conclude. Le due porte permettono di scegliere come proseguire, ma nessuna garantisce un'uscita dal passato. L'ascensore resta una presenza statica. |
 | Magazzino | Pavimento che si apre ai lati di un ponte, universo sottostante con rotazione e pulsazione, presenza nebulosa quasi indistinguibile; televisore, figura sotto il faro, sorella, carrello con pistola/ascia, cancello. | Il registro nomina il secondo incendio e il cancello chiuso da dentro. Il ponte è un collegamento fragile; la presenza può essere colpa o qualcosa che esiste indipendentemente dal protagonista. La sorella dà forma al ricordo che non rimane più sullo sfondo. |
 | Torre | Camera bruciata della sorella, giocattoli e segni di altezza, busto e carrozzina; porta finale, Suor Agnese e confronto. | Un ricordo domestico dentro la struttura ospedaliera avvicina il dubbio alla sua massima intensità. Il salvataggio di Agnese non equivale alla promessa di essere al sicuro. |
-| Epilogo | Risveglio sotto le stelle, immobilità e libera osservazione, vento che si interrompe, respiro e oscurità finale. | Il cielo esterno richiama quello impossibile. Il ritorno del respiro impedisce di certificare una liberazione, anche dopo la scomparsa di Agnese nel percorso segreto. |
+| Epilogo | La torre porta alla Cappella Impossibile ([dopo Agnese](chapel-afterlife.md)): rito sul sigillo, vortice delle anime, ASCENDI, Sole Nero e visione cosmica; poi finale A/B. | Il cancello chiuso da dentro si completa nella coda di registro dei due finali standard. La cappella è l'unica stanza senza registro di Agnese: è la porta vista da fuori. Il finale della lama lascia il nome vuoto. |
 
 Queste sono associazioni di regia, non didascalie da mostrare una per evento.
 Fuoco, porte, appello e sguardi ricorrono in pochi testi e in molte immagini già
