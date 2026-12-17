@@ -4,11 +4,12 @@
 import * as THREE from 'three';
 import { grimeNun } from '../world/nun.js';
 import { loadAgnese, createAgnesePresence } from '../world/agnese-presence.js';
+import { createAgneseSmoke } from '../world/agnese-smoke.js';
 import { P, whisperTurn } from '../personal.js';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
 
 const keepSingle = (root) => root.traverse((o) => { if (o.isMesh && /(_b$|magazine_empty|bullet)/.test(o.name)) o.visible = false; });   // il modello ha due versioni sovrapposte: ne tengo una
-export function createCombat({ scene, camera, player, audio, lights, instab, say, flash, scare, ui }) {
+export function createCombat({ scene, camera, player, audio, lights, instab, say, flash, scare, ui, lowQuality = false }) {
   const K = { armed: false, active: false, ammo: 4, aim: 0, aiming: false, state: 'off', t: 0, hits: 0, D: 13, recoil: 0, kick: 0, held: false };
   const gunMats = [];
   const gun = new THREE.Group(); camera.add(gun); gun.visible = false;
@@ -34,6 +35,7 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
   K.giveAxe = () => { K.armed = true; K.weapon = 'axe'; axeG.visible = true; gun.visible = false; };
   // il mostro
   const mon = new THREE.Group(); mon.visible = false; scene.add(mon); let monModel = null;
+  const smoke = createAgneseSmoke({ camera, lights, flash, count: lowQuality ? 36 : 56 }); if (smoke.mesh) scene.add(smoke.mesh);   // fumo che si stacca da lei (js/world/agnese-smoke.js)
   let monsterLoading = null, actor = null, beginGeneration = 0;
   K.setMonster = (kind) => monsterLoading ||= (async () => {
     const loader = new GLTFLoader();
@@ -80,7 +82,7 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
   K.prepare = async () => {
     await Promise.all([gunReady, axeReady, scare?.loading]);
     try { await K.setMonster('nurse'); } catch (e) { console.warn('combat preparation', e); }
-    return [gun, axeG, mon, muzzle, scare?.ent].filter(Boolean);
+    return [gun, axeG, mon, muzzle, scare?.ent, smoke.mesh].filter(Boolean);
   };
   K.begin = async (kind, text, from, limit = 20, calm = null, unarmed = false) => {
     if (K.active || K.starting) return;
@@ -251,5 +253,8 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
     }
     if (K.active && mon.visible) actor?.update(dt,K.fin?'rush':'watch');
   };
+  K.smoke = smoke;
+  const baseUpdate = K.update;
+  K.update = (dt, time) => { baseUpdate(dt, time); smoke.update(dt, mon, K.active && mon.visible && K.state !== 'over', K.fin ? 1.4 : 1); if (!K.active && smoke.live) smoke.clear(); };
   return K;
 }

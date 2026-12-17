@@ -271,7 +271,7 @@ function ensureCombat(){
   if(combat)return combat;
   const sceneBefore=new Set(scene.children),cameraBefore=new Set(camera.children);
   scare = createScare({ scene, camera, player, audio, lights, instab, finish: (m, f) => (dawn ? dawn.start(m) : finish(m, f)) });
-  combat = createCombat({ scene, camera, player, audio, lights, instab, say, flash, scare, ui: { aimAll: (b) => { controls.aimAll = b; if (b) { controls.move.x = controls.move.y = 0; $('stick').style.opacity = 0; } }, label: (t) => ($('fire').textContent = t), cool: (b) => $('fire').classList.toggle('cool', b), show: (b) => { $('fire').classList.toggle('hidden', !b); $('dot').classList.toggle('hidden', !b); } } });
+  combat = createCombat({ scene, camera, player, audio, lights, instab, say, flash, scare, lowQuality: QUAL === 'low', ui: { aimAll: (b) => { controls.aimAll = b; if (b) { controls.move.x = controls.move.y = 0; $('stick').style.opacity = 0; } }, label: (t) => ($('fire').textContent = t), cool: (b) => $('fire').classList.toggle('cool', b), show: (b) => { $('fire').classList.toggle('hidden', !b); $('dot').classList.toggle('hidden', !b); } } });
   combat.assetRoots=[...scene.children.filter(o=>!sceneBefore.has(o)),...camera.children.filter(o=>!cameraBefore.has(o))];
   combat.actBtn=$('act');return combat;
 }
