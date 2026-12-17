@@ -1,6 +1,6 @@
 import { createBakedLighting } from './world/baked-lighting.js';
 import * as THREE from 'three';
-import { P, PKEY, stopWhispers, whisperLine } from './personal.js';
+import { P, stopWhispers, whisperLine } from './personal.js';
 import { createGazeDirector } from './gaze-director.js';
 import { ENDINGS } from './narrative-copy.js';
 import { createNarration } from './narration.js';
@@ -168,9 +168,9 @@ import('./events/portal-eyes.js').then(m => m.upgradeTunnelEyes(drainPresence)).
 // Sala della folla: il portale con le creature di fumo (approvato in Alice) vale per tutte le versioni; ?sala=orig o "riduci movimento" restano sull'evento originale.
 const hallPortalOn = q.get('sala') !== 'orig' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 let hallPortalModule = null;
-// Aspetto della folla scelto nel Creature Lab (js/events/creature-saved.js, HALL_CROWD): SOLO nella versione Alice (?per=alice). ?mostro=orig: aspetto originale. I moduli si caricano prima, cosi' l'applicazione e' sincrona e avviene prima di prepare().
+// Aspetto della folla scelto nel Creature Lab (js/events/creature-saved.js, HALL_CROWD). ?mostro=orig: aspetto originale. I moduli si caricano prima, cosi' l'applicazione e' sincrona e avviene prima di prepare().
 let hallTune = null;
-const hallTuneReady = hallPortalOn && PKEY === 'alice' && q.get('mostro') !== 'orig'
+const hallTuneReady = hallPortalOn && q.get('mostro') !== 'orig'
   ? Promise.all([import('./events/creature-tuning.js'), import('./events/creature-config.js'), import('./events/creature-saved.js')]).then(([t, c, s]) => { hallTune = { t, cfg: c.parseConfig(s.HALL_CROWD) }; }).catch(error => console.warn('Hall crowd look unavailable; keeping the default look', error))
   : Promise.resolve();
 const hallPortalReady = hallPortalOn ? Promise.all([import('./events/hall-portal.js').then(m => { hallPortalModule = m; }), hallTuneReady]).then(() => {}).catch(error => console.warn('Hall portal unavailable; keeping the original hall', error)) : Promise.resolve();
