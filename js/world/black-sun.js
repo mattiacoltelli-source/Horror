@@ -37,11 +37,10 @@ export function createBlackSun({parent,quality='high',reduced=false}){
    void main(){vec4 gas=blackHoleGas(vLocal,uRadius,uTime);if(gas.a<.004)discard;gl_FragColor=vec4(gas.rgb,gas.a*uStrength);
     #include <colorspace_fragment>
    }`}));disc.name='sole-nero-disco-gas';disc.rotation.set(-Math.PI/2+.065,.10,.12);disc.renderOrder=1;group.add(disc);
- // Aspetto realistico (lente gravitazionale a raggi + polvere): per ora solo nella versione Alice (?per=alice) e nel banco di prova.
- // ?buconero=new lo forza in ogni versione, ?buconero=orig riporta alone e disco di prima.
+ // Aspetto realistico (lente gravitazionale a raggi + polvere): in tutte le versioni. ?buconero=orig riporta alone e disco di prima.
  let lens=null,dust=null,visual=VISUAL_SCALE;
  const lensBase={bright:1.8,rout:8.2,density:1.25,far:150};   // far: il buco nero si disegna oltre ogni colonna e muro, le colonne lo coprono sempre
- try{const qs=new URLSearchParams(globalThis.location?.search||''),flag=qs.get('buconero'),on=flag==='new'||(flag!=='orig'&&(qs.get('per')||'').trim().toLowerCase()==='alice');if(on){
+ try{const qs=new URLSearchParams(globalThis.location?.search||''),on=qs.get('buconero')!=='orig';if(on){
   group.position.y+=38;group.position.z-=22;visual=VISUAL_SCALE*2.4;   // molto piu' lontano e in alto, dietro le colonne, e ingrandito per restare grande sullo schermo
   lens=createBlackHoleLens({shadowRadius:radius,quality:low?'low':quality==='mid'?'medium':'high',reduced,params:lensBase,behind:true});
   // la cappella lo guarda dalla navata (z -815), dal basso: il disco resta quasi di taglio come in Interstellar

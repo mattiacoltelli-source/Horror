@@ -11,7 +11,7 @@ const {serve,launch}=require('./visual-qa/browser.cjs');
    await c.route('**/js/render/quality.js',async route=>{const r=await route.fetch(),body=(await r.text()).replace('export function createAdaptiveResolution(','function originalAdaptiveResolution(')+'\nexport function createAdaptiveResolution(...args){const a=originalAdaptiveResolution(...args);return {...a,sample:()=>null};}';await route.fulfill({response:r,body});});
    if(version==='before')await c.route('**/js/world/black-sun.js',route=>route.fulfill({contentType:'text/javascript',body:old}));
    const p=await c.newPage(),requests=[];p.on('pageerror',e=>result.errors.push(e.message));p.on('console',m=>{if(m.type()==='error')result.errors.push(m.text());});p.on('request',r=>{if(r.url().includes('/assets/'))requests.push(r.url());});
-   await p.goto(server.base+'?base=1&debug=1&start=cappella',{waitUntil:'networkidle',timeout:180000});await p.locator('#enter').click({timeout:300000});await p.waitForFunction(()=>__g.chapel?.state==='inside',null,{timeout:240000});
+   await p.goto(server.base+'?base=1&debug=1&start=cappella&buconero=orig',{waitUntil:'networkidle',timeout:180000});await p.locator('#enter').click({timeout:300000});await p.waitForFunction(()=>__g.chapel?.state==='inside',null,{timeout:240000});
    await p.evaluate(async()=>{__g.hold=true;await __g.assets.settled();await __g.assets.trim();__g.renderer.setPixelRatio(.8);__g.player.pos.set(0,1.62,-839);__g.player.yaw=0;__g.player.pitch=.45;__g.sim(.05,1/120);});requests.length=0;
    const run={version,shots:[]};
    const step=seconds=>p.evaluate(seconds=>{for(let i=0;i<Math.round(seconds*120);i++)__g.sim(1/120,1/120);},seconds);

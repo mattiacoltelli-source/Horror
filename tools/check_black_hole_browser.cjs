@@ -1,11 +1,11 @@
-// Controllo mirato del buco nero realistico (lente + polvere): attivo solo in ?per=alice o ?buconero=new, disattivabile con ?buconero=orig.
+// Controllo mirato del buco nero realistico (lente + polvere): attivo in tutte le versioni, disattivabile con ?buconero=orig.
 // Verifica: presenza/assenza, nucleo nero invariato, assorbimento (crescita + intensita'), qualita' bassa, nessun errore in console.
 const path=require('node:path'),assert=require('node:assert/strict');
 const {serve,launch}=require('./visual-qa/browser.cjs');
 (async()=>{
  const server=await serve(path.resolve(__dirname,'..')),browser=await launch(),errors=[];
  try{
-  for(const [name,query,quality,expectLens]of[['standard','',  'high',false],['alice','&per=alice','high',true],['alice-low','&per=alice','low',true],['alice-orig','&per=alice&buconero=orig','high',false],['forzato','&buconero=new','high',true]]){
+  for(const [name,query,quality,expectLens]of[['standard','',  'high',true],['standard-orig','&buconero=orig','high',false],['alice','&per=alice','high',true],['alice-low','&per=alice','low',true],['alice-orig','&per=alice&buconero=orig','high',false],['forzato','&buconero=new','high',true]]){
    const context=await browser.newContext({viewport:{width:360,height:800},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'});await context.addInitScript(q=>localStorage.setItem('ng_quality',q),quality);
    const page=await context.newPage();page.on('pageerror',e=>errors.push(name+': '+e.message));page.on('console',m=>{if(m.type()==='error')errors.push(name+': '+m.text());});
    await page.goto(server.base+'?base=1&debug=1&start=cappella'+query,{waitUntil:'networkidle',timeout:180000});await page.waitForFunction(()=>window.__g,null,{timeout:180000});await page.locator('#enter').click({timeout:300000});await page.waitForFunction(()=>__g.chapel?.state==='inside',null,{timeout:180000});
