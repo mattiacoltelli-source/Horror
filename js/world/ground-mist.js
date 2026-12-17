@@ -7,7 +7,10 @@ import { getNoiseTexture } from '../events/drain-presence-flow.js';
 import { loadSmokeLookTextures } from '../events/smoke-look.js';
 import { SMOKE_VERT, SMOKE_FRAG_ATLAS, SMOKE_FRAG_MIST } from './agnese-smoke.js';
 
-export function createGroundMist({ parent, x, z, y = 0, radius = 1, height = .5, count = 34, opacity = .55, base = .13, seed: seed0 = 7, reduced = false }) {
+// bioluminescenza fredda +20% rispetto al fumo di Agnese (stessa forma, appena percettibile)
+const BIO_FRAG = SMOKE_FRAG_ATLAS.replace('bio * .55', 'bio * .66').replace('bio * a * .16', 'bio * a * .192');
+
+export function createGroundMist({ parent, x, z, y = 0, radius = 1, height = .6, count = 34, opacity = .55, base = .13, seed: seed0 = 7, reduced = false }) {
   const S = { mesh: null, live: 0, loading: Promise.resolve(), center: [x, z], radius, height };
   if (new URLSearchParams(location.search).get('fumoterra') === '0') { S.update = () => {}; S.dispose = () => {}; return S; }
   const N = count, quad = new THREE.PlaneGeometry(1, 1);
@@ -20,7 +23,7 @@ export function createGroundMist({ parent, x, z, y = 0, radius = 1, height = .5,
   const mat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: SMOKE_VERT.replace('vec3(.13, .135, .16)', 'vec3(.5, .52, .58)'),   // piu' chiaro del fumo di Agnese: sul pavimento nero deve leggersi appena
      fragmentShader: SMOKE_FRAG_MIST, transparent: true, depthWrite: false, depthTest: true, fog: false, side: THREE.DoubleSide });
   const mesh = S.mesh = new THREE.Mesh(g, mat); mesh.name = 'fumo-basso'; mesh.frustumCulled = false; mesh.renderOrder = 5; parent.add(mesh);
-  S.loading = loadSmokeLookTextures().then((tex) => { if (tex?.atlas) { u.uAtlas.value = tex.atlas; mat.fragmentShader = SMOKE_FRAG_ATLAS; mat.needsUpdate = true; S.atlas = true; } }).catch(() => {});
+  S.loading = loadSmokeLookTextures().then((tex) => { if (tex?.atlas) { u.uAtlas.value = tex.atlas; mat.fragmentShader = BIO_FRAG; mat.needsUpdate = true; S.atlas = true; } }).catch(() => {});
   let seed = seed0, time = 0, acc = 0, cursor = 0;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   // la vita e la velocita' sono tarate perche' la particella arrivi a ~height proprio quando si dissolve

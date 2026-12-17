@@ -73,7 +73,7 @@ void main() {
   gl_FragColor = vec4(col * uFade, 1.0);
 }`;
 
-export function createForbiddenSeal({ hintAfter = 6, viewDistance = 4.8, spotRadius = 1, floorY = 0, mist = true, parent, position = [0, 2.2, -800.012], rotationY = Math.PI, diameter = 2.6, low = false, reduced = false, wall = { width: 44, height: 40, center: [0, 20], offset: .028 }, assets = SEAL_ASSETS } = {}) {
+export function createForbiddenSeal({ hintAfter = 6, viewDistance = 4.8, spotRadius = 1.1, floorY = 0, mist = true, parent, position = [0, 2.2, -800.012], rotationY = Math.PI, diameter = 2.6, low = false, reduced = false, wall = { width: 44, height: 40, center: [0, 20], offset: .028 }, assets = SEAL_ASSETS } = {}) {
   const S = { group: new THREE.Group(), events: new EventTarget(), state: 'dormant', failed: false, time: 0, doneT: -1, diameter };
   S.group.name = 'sigillo-proibito'; S.group.position.set(...position); S.group.rotation.y = rotationY; parent.add(S.group);
   const loader = new THREE.TextureLoader(), jobs = [], load = (url, srgb) => {
@@ -105,8 +105,8 @@ export function createForbiddenSeal({ hintAfter = 6, viewDistance = 4.8, spotRad
 
   // punto di osservazione: a viewDistance dal muro, dove il disco sta intero nello schermo anche in verticale. Una foschia bassa lo segna sul pavimento.
   const spot = S.spot = { x: position[0] + Math.sin(rotationY) * viewDistance, z: position[2] + Math.cos(rotationY) * viewDistance, r: spotRadius };
-  S.viewing = false; S.viewTime = 0;
-  if (mist) S.mist = createGroundMist({ parent, x: spot.x, z: spot.z, y: floorY, radius: spotRadius * 1.1, count: low ? 22 : 34, base: .3, opacity: .7, reduced });
+  S.viewing = false; S.inSpot = false; S.viewTime = 0;
+  if (mist) S.mist = createGroundMist({ parent, x: spot.x, z: spot.z, y: floorY, radius: spotRadius, height: .6, count: low ? 22 : 34, base: .3, opacity: .7, reduced });
   const emit = (type, detail = {}) => { S.events.dispatchEvent(new CustomEvent(type, { detail: { seal: S, ...detail } })); };
   const burst = (r, n = 5, k = 1.25) => { for (let i = 0; i < n; i++) { const a = i / n * TAU + Math.random() * .6; surf.touch(.5 + Math.cos(a) * r / 2, .5 + Math.sin(a) * r / 2, k); } };
   ritual.on((type, d) => {
@@ -140,7 +140,8 @@ export function createForbiddenSeal({ hintAfter = 6, viewDistance = 4.8, spotRad
   const vTo = new THREE.Vector3(), vSeal = new THREE.Vector3();
   S.setViewer = (pos, forward) => {
     S.group.getWorldPosition(vSeal); vTo.copy(vSeal).sub(pos); const d = vTo.length() || 1;
-    const near = Math.hypot(pos.x - spot.x, pos.z - spot.z) < spot.r + (S.viewing ? .3 : 0);
+    const inside = Math.hypot(pos.x - spot.x, pos.z - spot.z) < spot.r + (S.inSpot ? .2 : 0), near = inside;
+    S.inSpot = inside;   // dentro il fumo (anche senza guardare il disco): la cappella ferma il conto alla rovescia
     S.viewing = near && vTo.multiplyScalar(1 / d).dot(forward) > (S.viewing ? .78 : .86);
   };
   S.update = (dt) => {

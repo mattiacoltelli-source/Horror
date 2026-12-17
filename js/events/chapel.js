@@ -18,6 +18,9 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
   scene.add(C.group);
   // Sigillo proibito: dito/mouse sul disco accendono le onde e il rito; un tocco che parte sul disco non muove la camera. Fuori dalla visita e in pausa e' inerte.
   const seal=C.monument?.seal;
+  // Sogno: dentro il fumo del sigillo il conto alla rovescia si ferma (e con lui le candele); fuori riparte. Anche la cinematica futura puo' tenerlo fermo con C.holdTimer('nome',true).
+  C.holds=new Set();C.holdTimer=(name,on=true)=>{on?C.holds.add(name):C.holds.delete(name);};
+  const timerHeld=()=>C.holds.size>0||(!!seal?.inSpot&&!vortexStarted);
   if(seal){seal.surface.watch(renderer);seal.attach({domElement:renderer.domElement,camera,listenOn:window,enabled:()=>C.occupied&&C.state==='inside'&&!story?.busy()&&document.getElementById('pause')?.classList.contains('hidden')!==false});
     seal.events.addEventListener('ritual:complete',e=>{C.sealComplete=true;C.sealEvent=e.detail;});}
   // Vortice di fumo con le anime (solo versione Alice): si forma nella navata, ti avvolge e ti dice di andare al centro, dove c'e' ASCENDI.
@@ -61,7 +64,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
   const countdownStep=()=>{
     if(!V||!C.finale||vortexStarted)return;
     const el=ensureCount(),t=C.time,left=COUNT_AT+COUNT-t;
-    if(t>COUNT_AT-.8){el.textContent=countText(left);el.style.opacity=left>0?(left<6?.7:.38):0;el.style.color=left<6?'#e0845c':'#e0c898';}
+    if(t>COUNT_AT-.8){el.textContent=countText(left);el.style.opacity=left>0?(left<6?.7:.38):0;el.style.color=C.held?'#9db3c9':left<6?'#e0845c':'#e0c898';}
     let text='';for(const [t0,line] of NARRATION)if(t>=t0&&t<t0+3.8)text=line;
     if(text){plain();subtitle.textContent=text;subtitle.style.whiteSpace='pre-line';subtitle.style.opacity=1;}else if(subtitle.dataset.cd==='1')subtitle.style.opacity=0;
     subtitle.dataset.cd=text?'1':'0';
@@ -106,7 +109,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
     for(const lamp of lights.lamps){lamp.mode='steady';lamp.dip=0;}
     player.pos.set(.1,1.62,-802.8);player.yaw=0;player.pitch=C.finale?.28:.10;player.box=C.bounds;player.speedNow=0;
     player.constrainMove=(x,z)=>C.move(x,z,player.pos);camera.fov=68;camera.far=240;camera.updateProjectionMatrix();
-    C.time=0;rumbleDone=false;C.resetArt?.();candleReset();vortexStarted=false;lastBeat=-1;swelled=false;hideCount();if(glow)glow.visible=false;
+    C.time=0;C.holds?.clear();rumbleDone=false;C.resetArt?.();candleReset();vortexStarted=false;lastBeat=-1;swelled=false;hideCount();if(glow)glow.visible=false;
     const sun=C.monument?.sun;if(sun){solarAudio=audio.blackSun?.(sun.group.position.toArray());if(soleLight){solarLight={position:soleLight.position.clone(),color:soleLight.color.clone(),intensity:soleLight.intensity,distance:soleLight.distance,decay:soleLight.decay};soleLight.position.copy(sun.group.position);soleLight.color.setHex(0xffcf9a);soleLight.intensity=65;soleLight.distance=95;soleLight.decay=2;}}
   };
   const restore=()=>{
@@ -170,7 +173,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
       if(age>=.45&&!committed){committed=true;if(C.state==='entering')inside();else restore();}
       if(age>=1.25){const returning=C.state==='leaving';player.frozen=returning?snapshot.frozen:false;fade.style.opacity=0;C.state=returning?'idle':'inside';if(returning){subtitle.style.opacity=snapshot.caption;C.occupied=false;snapshot=null;cooldown=.8;}else audio.duck?.(.68,1.2);}
     }else if(C.state==='inside'){
-      C.time+=dt;seal?.setViewer(player.pos,player.forward);countdownStep();vortexStep(dt);prompt(!player.frozen&&(C.finale?(onSigil()&&canAscend()):facing(position.set(...CHAPEL.entry),2.1,.5)));
+      seal?.setViewer(player.pos,player.forward);C.held=timerHeld();if(!C.held)C.time+=dt;countdownStep();vortexStep(dt);prompt(!player.frozen&&(C.finale?(onSigil()&&canAscend()):facing(position.set(...CHAPEL.entry),2.1,.5)));
       // One quiet positional cue; never a loop or a delayed room callback.
       if(!rumbleDone&&C.time>12&&player.pos.z<-838){rumbleDone=true;rumble=audio.ambientCue?.('vent',cuePosition);}
     }
