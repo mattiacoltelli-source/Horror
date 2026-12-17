@@ -63,7 +63,7 @@ const FRAG_ATLAS = `
     float pulse = .5 + .5 * sin(t * .55 + seed * 31.0 + n.b * 4.0);
     float bio = smoothstep(.5, .9, fil * (.55 + .9 * B.g)) * pulse * pulse * (1.0 - life) * smoothstep(0.0, .2, life);
     col += vec3(.02, .17, .24) * bio * .55;
-    float aF = max(a * vC.a * uOpacity, bio * a * .16);
+    float aF = max(a * vC.a, bio * a * .16) * uOpacity;   // uOpacity .65 = 35% piu' trasparente
     if (aF < .006) discard;
     gl_FragColor = vec4(col, aF);
     #include <tonemapping_fragment>
@@ -92,7 +92,7 @@ export function createAgneseSmoke({ camera, lights, flash, count = 44, reduced =
   g.setAttribute('iPos', aPos); g.setAttribute('iA', aA); g.setAttribute('iB', aB); g.instanceCount = N;
   // stato per particella (non va alla GPU)
   const age = new Float32Array(N).fill(2), dur = new Float32Array(N).fill(1), vy = new Float32Array(N), sw = new Float32Array(N * 3), ox = new Float32Array(N), oz = new Float32Array(N), grow = new Float32Array(N), base = new Float32Array(N);
-  const u = { uFwd: { value: new THREE.Vector3(0, 0, -1) }, uLight: { value: new THREE.Vector3(0, 0, .1) }, uTex: { value: getMistTexture() }, uAtlas: { value: null }, uNoise: { value: getNoiseTexture() }, uTime: { value: 0 }, uOpacity: { value: 1 } };
+  const u = { uFwd: { value: new THREE.Vector3(0, 0, -1) }, uLight: { value: new THREE.Vector3(0, 0, .1) }, uTex: { value: getMistTexture() }, uAtlas: { value: null }, uNoise: { value: getNoiseTexture() }, uTime: { value: 0 }, uOpacity: { value: .65 } };
   const mat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: FRAG_MIST, transparent: true, depthWrite: false, depthTest: true, fog: false, side: THREE.DoubleSide });
   S.u = u; S.base = .1;
   const mesh = S.mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = 6; mesh.visible = false;
