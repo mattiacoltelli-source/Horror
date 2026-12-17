@@ -8,6 +8,7 @@ const fail = []; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m)
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, deviceScaleFactor: 1 });
   const page = await ctx.newPage(); const errs = [];
   page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); }); page.on('pageerror', (e) => errs.push('PE ' + e.message));
+  require('fs').mkdirSync('/tmp/horror-seal/', { recursive: true });
   await page.goto(base + 'labs/sigillo/?debug=1&ui=0'); await page.waitForFunction(() => window.__ready, null, { timeout: 40000 }); await page.waitForTimeout(800);
   const cdp = await ctx.newCDPSession(page);
   const L = (f, a) => page.evaluate(f, a);
@@ -36,6 +37,14 @@ const fail = []; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m)
   await page.mouse.up(); await page.waitForTimeout(500); const afterUp = await st(); ok(afterUp.active > 0, 'le onde persistono dopo aver sollevato il dito (' + afterUp.active + ')');
   await page.waitForTimeout(3600); const gone = await st(); ok(gone.active === 0, 'le onde si spengono da sole (attive ' + gone.active + ')');
   await L(() => window.__lab.seal.reset());
+  // scintilla-guida: solo dopo un tocco e qualche secondo senza progressi; sparisce quando il rito avanza
+  await L(() => { const S = window.__lab.seal; S.reset(); S.hint.after = 1.2; }); await page.waitForTimeout(2200);
+  ok((await L(() => window.__lab.seal.hint.strength)) < .01, 'scintilla: non compare se non hai mai toccato il disco');
+  await page.mouse.move(s0[0].x, s0[0].y); await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(3600);
+  const h1 = await L(() => ({ s: window.__lab.seal.hint.strength, ring: window.__lab.seal.hint.ring })); ok(h1.s > .3 && h1.ring === 0, 'scintilla: dopo un tocco senza progressi mostra il gesto sull\'anello esterno ' + JSON.stringify(h1));
+  await page.screenshot({ path: '/tmp/horror-seal/hint.png' });
+  await mouseDrag(ringPts(.85, .5, 1)); await page.mouse.up(); await page.waitForTimeout(500); const h2 = await L(() => window.__lab.seal.hint.strength); ok(h2 < .3, 'scintilla: si spegne quando il rito avanza (' + h2.toFixed(2) + ')');
+  await L(() => window.__lab.seal.reset());
   // 3) gesti casuali e linea retta: nessun completamento
   const rnd = (() => { let x = 7; return () => (x = (x * 16807) % 2147483647) / 2147483647; })();
   await touchDrag(Array.from({ length: 140 }, () => [.15 + rnd() * .7, .15 + rnd() * .7]));
@@ -49,7 +58,7 @@ const fail = []; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m)
   ok(s.state !== 'complete', 'senza il nucleo il rito non e\' compiuto');
   await touchDrag([[.5, .5], [.505, .5]], 1900); await page.waitForTimeout(300); s = await st();
   ok(s.state === 'complete' && s.completed === 1, 'nucleo tenuto: rito compiuto, evento emesso una sola volta (' + s.completed + ')');
-  const shots = '/tmp/horror-seal/'; require('fs').mkdirSync(shots, { recursive: true });
+  const shots = '/tmp/horror-seal/';
   for (const [t, n] of [[300, 'a'], [1800, 'b'], [3500, 'c'], [3500, 'd']]) { await page.waitForTimeout(t); await page.screenshot({ path: shots + 'done_' + n + '.png' }); }
   ok(await L(() => window.__lab.seal.wallWave.visible), 'onda sul muro attiva dopo il rito');
   ok((await st()).status === 'on', 'lo shader e\' ancora attivo a fine rito (nessun fallback spurio)');
