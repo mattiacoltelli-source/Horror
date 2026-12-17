@@ -43,7 +43,7 @@ export function createBlackSun({parent,quality='high',reduced=false}){
  const lensBase={bright:1.8,rout:8.2,density:1.25,far:150};   // far: il buco nero si disegna oltre ogni colonna e muro, le colonne lo coprono sempre
  try{const qs=new URLSearchParams(globalThis.location?.search||''),flag=qs.get('buconero'),on=flag==='new'||(flag!=='orig'&&(qs.get('per')||'').trim().toLowerCase()==='alice');if(on){
   group.position.y+=38;group.position.z-=22;visual=VISUAL_SCALE*2.4;   // molto piu' lontano e in alto, dietro le colonne, e ingrandito per restare grande sullo schermo
-  lens=createBlackHoleLens({shadowRadius:radius,quality:low?'low':quality==='mid'?'medium':'high',reduced,params:lensBase});
+  lens=createBlackHoleLens({shadowRadius:radius,quality:low?'low':quality==='mid'?'medium':'high',reduced,params:lensBase,behind:true});
   // la cappella lo guarda dalla navata (z -815), dal basso: il disco resta quasi di taglio come in Interstellar
   lens.setReferenceView(new THREE.Vector3(0,1.62-group.position.y,-815-group.position.z));
   group.add(lens.mesh);halo.visible=false;disc.visible=false;core.visible=false;   // l'ombra nera la disegna gia' la lente (la sfera tagliava la parte anteriore del disco)
