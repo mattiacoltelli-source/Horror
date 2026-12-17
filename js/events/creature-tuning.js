@@ -260,7 +260,7 @@ function patchHallSmoke(src) {
   v = swap(v, 'alpha *= smoothstep(.5, 1.9, depth) * uDens *', 'alpha *= smoothstep(.5, 1.9, depth) * uLabAlpha * uDens *');
   v = swap(v, 'if (cull > .5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);', 'if (kind < .5 && fract(phase * 8.713 + aB.z * 5.31) > uLabQty) cull = 1.0;\n        if (cull > .5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);');
   v = swap(v, 'vec3 base = L0.rgb * (.5 + .8 * lit) * (.8 + .4 * fract(phase * 7.3));', 'vec3 base = mix(L0.rgb, uLabSmoke, uLabSmokeMix) * uLabLight * (.5 + .8 * lit) * (.8 + .4 * fract(phase * 7.3));');
-  v = swap(v, '(1.0 - smoothstep(14.0, 24.0, dc))', '(1.0 - smoothstep(14.0 * uLabVReach, 24.0 * uLabVReach, dc))');
+  { const o = v.replace(/\(1\.0 - smoothstep\(([\d.]+), ([\d.]+), dc\)\)/, (m, a, b) => `(1.0 - smoothstep(${a} * uLabVReach, ${b} * uLabVReach, dc))`); if (o === v) throw new Error('patch non applicabile: distanza delle venature'); v = o; }   // la distanza di fade dei capillari e' un parametro di CROWD_LOOK
   v = swap(v, 'vPal = vCol; vEm0 = L1.rgb; vEm1 = L2.rgb; vTm = L4.xy;', 'vPal = vCol; vEm0 = mix(mix(L1.rgb, uLabVeinCol * .5, uLabVeinMix), uLabVeinCol2, uLabV2Mix); vEm1 = mix(L2.rgb, uLabVeinCol, uLabVeinMix); vTm = L4.xy;');
   return v;
 }

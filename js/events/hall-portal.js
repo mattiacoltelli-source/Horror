@@ -50,15 +50,17 @@ export const CROWD_PALETTES = [
   { name: 'cenere', smoke: [.190, .190, .200], em0: [.50, .27, .16], em1: [.80, .54, .36], vein: .9, eye: .62, w: 2 },     // grigio cenere, brace spenta
 ];
 // Intervalli delle variazioni individuali (tutti sovrascrivibili): proporzioni, densita', ritmo delle volute/pulsazioni, oscillazione del corpo
-export const CROWD_LOOK = { seed: 5821, width: [.9, 1.14], height: [.92, 1.1], density: [.86, 1.2], rate: [.76, 1.32], sway: [.015, .045], swayFreq: [.35, .9], veins: [.55, .85], eyes: [1.1, 1.35], rage: [0, .3], hue: .08, smoke: .15, dens: .28 };   // smoke: guadagno globale del colore del fumo (la sala e' piu' scura del tunnel)
+export const CROWD_LOOK = { seed: 5821, width: [.9, 1.14], height: [.9, 1.12], density: [.86, 1.2], rate: [.76, 1.32], sway: [.015, .045], swayFreq: [.35, .9], veins: [.55, .85], eyes: [1.1, 1.35], rage: [0, .3], hue: .08, smoke: .15, dens: .42, lod: [14, 45], veinFade: [28, 52] };   // dens/lod/veinFade: qualita' del fumo come nel tunnel (piu' denso e dettagliato anche a distanza)   // smoke: guadagno globale del colore del fumo (la sala e' piu' scura del tunnel)
 
 export function createHallPortal({ scene, group, audio = null, lights = null, lowQuality = false, reduced = false, palettes = CROWD_PALETTES, look: lookOpts = {} }) {
   const low = lowQuality || !!globalThis.__lowQ;
   const A = { live: false, started: false, done: false, t: 0, phase: 'idle', open: 0, energy: 0, glow: 0, invading: false, tInvade: -1, ready: false, variant: 'portal-1', stats: null };
   let seed = 90417; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   const mist = getMistTexture(), noise = getNoiseTexture();
-  const TIERS = low ? [{ name: 'far', n: 8, parts: 8, h: [1.8, 2.6] }, { name: 'mid', n: 6, parts: 48, h: [2, 2.4] }, { name: 'hero', n: 2, parts: 64, h: [2.2, 2.6] }]
-    : [{ name: 'far', n: 12, parts: 10, h: [1.8, 2.6] }, { name: 'mid', n: 8, parts: 96, h: [2, 2.4] }, { name: 'hero', n: 3, parts: 128, h: [2.2, 2.6] }];
+  const TIERS = low ? [{ name: 'far', n: 8, parts: 8, h: [1.8, 2.6] }, { name: 'mid', n: 6, parts: 48, h: [1.85, 2.65] }, { name: 'hero', n: 2, parts: 64, h: [2.1, 2.8] }]
+    : [{ name: 'far', n: 12, parts: 10, h: [1.8, 2.6] }, { name: 'mid', n: 8, parts: 96, h: [1.85, 2.65] }, { name: 'hero', n: 3, parts: 128, h: [2.1, 2.8] }];
+  // altezze ben distinte: ogni creatura prende una fascia diversa dell'intervallo (stratificate, poi mescolate con un passo coprimo), con il suo scarto casuale dentro la fascia
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a), strideOf = (n) => { let s = Math.max(1, Math.round(n * .618)); while (gcd(s, n) !== 1) s++; return s % n || 1; };
   const NC = TIERS.reduce((s, t) => s + t.n, 0), NR = low ? 32 : 56, MASS = low ? 24 : 40, ROWS = NC + NR;
   const plane = new THREE.PlaneGeometry(1, 1);
 
@@ -73,7 +75,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
   TIERS.forEach((tier, ti) => {
     const midKinds = kindsMid.slice(), heroKinds = kindsHero.slice();
     for (let k = 0; k < tier.n; k++) {
-      const h = lerp(tier.h[0], tier.h[1], rnd()), depth = ti === 2 ? .35 + rnd() * 1.0 : ti === 1 ? .3 + rnd() * 2.2 : .8 + rnd() * 3.6;
+      const hu = rnd(), h = lerp(tier.h[0], tier.h[1], tier.n > 2 ? ((k * strideOf(tier.n)) % tier.n + hu) / tier.n : hu), depth = ti === 2 ? .35 + rnd() * 1.0 : ti === 1 ? .3 + rnd() * 2.2 : .8 + rnd() * 3.6;
       const kind = ti === 0 ? 'burst' : ti === 1 ? midKinds[k % midKinds.length] : heroKinds[k % heroKinds.length];
       C.push({ i: C.length, tier: ti, kind, sy: h / 2.1, sx: lerp(.85, 1.25, rnd()), home: disc(depth, ti === 2 ? .55 : .86), depth, seed: rnd() * TAU,
         side: rnd() < .5 ? -1 : 1, appear: lerp(2.6, 7.2, rnd()), eyeAt: 0, delay: 0, path: null, T: 1, vis: 0, loose: .1, spread: 0, gate: 0, eye: 0,
@@ -94,7 +96,10 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
     const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(lr() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     const nMon = C.filter((c) => c.tier > 0).length, monBag = [];   // i mostri pescano da un sacchetto mescolato: ogni tavolozza compare, senza ripetizioni ravvicinate
     while (monBag.length < nMon) monBag.push(...shuffle(bag.slice()));
-    let mi = 0;
+    let mi = 0, mi0 = 0;
+    // forme delle corna, tutte diverse tra loro: l'ordine dei mostri (medi prima, poi i grandi) ruota con il seme; il guardiano (primo dei grandi) ha sempre le due corna
+    const HORN_MODES = [1, 0, 2, 3, 0, 1, 3, 2], HERO_MODES = [0, 1, 2], nMid = C.filter((c) => c.tier === 1).length, rot = LK.seed % 8;
+    const hornModeOf = (n) => (n < nMid ? HORN_MODES[(n + rot) % 8] : HERO_MODES[(n - nMid) % 3]);
     const put = (row, pal, mon) => {
       const o = row * 20, d = rr(LK.density), hue = () => 1 + (lr() - .5) * 2 * LK.hue, br = .88 + .24 * lr();
       const sm = pal.smoke, e0 = pal.em0, e1 = pal.em1, hk = [hue(), hue(), hue()];
@@ -102,7 +107,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
         Math.min(1, e0[0] * hk[0]), Math.min(1, e0[1] * hk[1]), Math.min(1, e0[2] * hk[2]), mon ? pal.vein * rr(LK.veins) : 0,
         Math.min(1, e1[0] * hk[0]), Math.min(1, e1[1] * hk[1]), Math.min(1, e1[2] * hk[2]), pal.eye * rr(LK.eyes),
         mon ? rr(LK.width) : 1, mon ? rr(LK.height) : 1, rr(LK.sway), rr(LK.swayFreq),
-        rr(LK.rate), lr() * 240, mon ? rr(LK.rage) : 0, 0], o);
+        rr(LK.rate), lr() * 240, mon ? rr(LK.rage) : 0, mon ? hornModeOf(mi0++) : 0], o);   // L4.w: forma delle corna (0 due, 1 una centrale, 2 solo sinistra, 3 solo destra)
     };
     for (const c of C) { const pal = palettes[c.tier > 0 ? monBag[mi++] : Math.floor(lr() * palettes.length)]; c.look = { palette: pal.name }; put(c.i, pal, c.tier > 0); }
     put(NC, palettes[0], false);   // riga neutra: residui e massa che esce dal portale
@@ -184,18 +189,18 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
           mon = F.z > .5 ? 1.0 : 0.0; cc = S1.xyz; sxw = max(S1.w * L3.x, .2); syw = max(S0.w * L3.y, .2);
           p = c + vec3(aTarget.x * S1.w * L3.x, (aTarget.y + 1.05) * syw - 1.05 * S0.w, aTarget.z * S1.w);   // larghezza e altezza individuali, piedi fermi a terra
           float gust = .5 + .5 * sin(tq * .31 + phase * 2.0) * sin(tq * .173 + phase);
-          float w = .55 + .45 * smoothstep(.1, .45, h), hornK = 0.0, hornT = 0.0, hornR = 0.0; bool nh = uHorns > 1.5, hornP = aTarget.y > 40.0;
+          float w = .55 + .45 * smoothstep(.1, .45, h), hornK = 0.0, hornT = 0.0, hornR = 0.0; bool nh = uHorns > 1.5, hornP = aTarget.y > 40.0; float hm = L4.w;
           if (F.z > .5) {   // mostri: fumo piu' mosso in basso (meno sagoma umana); sulla testa due piccole corna di fumo
             float lowB = 1.0 - smoothstep(.1, .62, h);
             w += .9 * lowB;
             // uHorns: 0 spente, 1 corna procedurali (senza particelle dedicate), 2 sagoma delle corna disegnate (gioco): sempre le stesse particelle di fumo del corpo
             if (nh ? hornP : (!hornP && h > .84 && fract(phase * 3.71) < .62 * uHorns)) {   // parte delle particelle della testa si dispone lungo due corna ricurve
               float sd = fract(phase * 5.37) < .5 ? -1.0 : 1.0; hornT = fract(phase * 13.13); hornK = 1.0;
-              if (hornP) { sd = mod(aB.w, 2.0) < .5 ? -1.0 : 1.0; hornT = min(aB.y, .999); }
+              if (hornP) { sd = hm > 2.5 ? 1.0 : hm > 1.5 ? -1.0 : hm > .5 ? 0.0 : (mod(aB.w, 2.0) < .5 ? -1.0 : 1.0); hornT = min(aB.y, .999); }
               if (nh) {
                 float hf = hornT * 7.0, hfi = floor(min(hf, 6.99)); int hi = int(hfi); float hfr = hf - hfi;
                 float hx = mix(HORN_X[hi], HORN_X[hi + 1], hfr), hy = mix(HORN_Y[hi], HORN_Y[hi + 1], hfr); hornR = mix(HORN_R[hi], HORN_R[hi + 1], hfr);
-                p = c + vec3(sd * hx * .85 * syw * sxw, .95 * syw + hy * .85 * syw, -.03 * sxw * hornT);
+                p = c + vec3(sd * hx * .85 * syw * sxw, .95 * syw + hy * .85 * syw * (hm > .5 && hm < 1.5 ? 1.15 : 1.0), -.03 * sxw * hornT);
               } else p = c + vec3(sd * (.09 + .2 * sin(hornT * 1.9)) * S1.w * L3.x, (.93 + .42 * hornT) * syw, -.02 * S1.w * hornT);
             }
           }
@@ -207,13 +212,13 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
           float orb = tq * (.55 + .35 * fract(phase * 2.3)) + phase * 6.1;
           p += vec3(sin(orb) * .07, cos(orb * .83 + phase) * .06, cos(orb * 1.17) * .07) * (1.0 - .8 * hornK);
           scale = aA.x * (.62 + .38 * S0.w) * (1.0 + loose * .5 + spread * 1.0) * (1.0 + .5 * (F.z > .5 ? 1.0 - smoothstep(.1, .62, h) : 0.0)) * mix(1.0, nh ? .3 + .8 * hornR : .62 - .3 * hornT, hornK);   // in basso fumo piu' gonfio; le corna sono sottili e si assottigliano in punta
-          alpha = L0.w * aA.y * (1.25 + 2.2 * mk) * vis * (1.0 - .42 * loose) * pow(1.0 - spread, 1.4) * mix(1.0, (nh ? 2.17 : 1.5) * (1.0 - .35 * hornT), hornK) * (1.0 - .6 * smoothstep(.72, .88, h) * uSprite * clamp(E.w * .62 + F.w * .38, 0.0, 1.0));   // corna nitide
+          alpha = L0.w * aA.y * (1.25 + 2.2 * mk) * vis * (1.0 - .42 * loose) * pow(1.0 - spread, 1.4) * mix(1.0, (nh ? 2.17 : 1.5) * (1.0 - .35 * hornT) * (hornP && hm > .5 ? .62 : 1.0), hornK) * (1.0 - .6 * smoothstep(.72, .88, h) * uSprite * clamp(E.w * .62 + F.w * .38, 0.0, 1.0));   // corna nitide
           erode = .12 + spread * .8 + loose * .36;
           behind = smoothstep(uPortal.z + .12, uPortal.z - .4, p.z) * F.x;
           float dc = distance(cameraPosition, c);
-          lod = mon * smoothstep(7.0, 22.0, dc);                                                     // LOD: lontano meno particelle (piu' grandi), una sola tessera, niente venature
-          cull = step(mix(1.0, .3, lod), aB.z) * step(.001, lod); scale *= mix(1.0, 1.3, lod) * (uDens < .99 ? .84 : 1.0); if (hornP ? !nh : uHorns > 2.5) cull = 1.0;   // uHorns 3: solo le corna (verifica della forma) alpha *= mix(1.0, 1.7, lod);   // lontano: meta' delle particelle, un po' piu' grandi e piu' piene (meno sovrapposizione = meno lavoro per pixel)   // con la grafica a tessere le particelle sono un po' piu' piccole: figure piu' leggibili
-          vein = mon * mk * smoothstep(.15, .6, vis) * (1.0 - smoothstep(.25, .7, spread)) * (1.0 - smoothstep(14.0, 24.0, dc)) * L1.w;
+          lod = mon * smoothstep(${LK.lod[0].toFixed(1)}, ${LK.lod[1].toFixed(1)}, dc);                                                     // LOD: lontano meno particelle (piu' grandi), una sola tessera, niente venature
+          cull = step(mix(1.0, .3, lod), aB.z) * step(.001, lod); scale *= mix(1.0, 1.3, lod) * (uDens < .99 ? .84 : 1.0); if (hornP ? (!nh || uSprite > .5) : uHorns > 2.5) cull = 1.0;   // uHorns 3: solo le corna (verifica della forma) alpha *= mix(1.0, 1.7, lod);   // lontano: meta' delle particelle, un po' piu' grandi e piu' piene (meno sovrapposizione = meno lavoro per pixel)   // con la grafica a tessere le particelle sono un po' piu' piccole: figure piu' leggibili
+          vein = mon * mk * smoothstep(.15, .6, vis) * (1.0 - smoothstep(.25, .7, spread)) * (1.0 - smoothstep(${LK.veinFade[0].toFixed(1)}, ${LK.veinFade[1].toFixed(1)}, dc)) * L1.w;
           emb = mon * smoothstep(.0, .25, spread) * (1.0 - smoothstep(.25, .75, spread)) * .8;
           scale *= 1.0 - .4 * exp(-pow((p.z - uPortal.z) / .45, 2.0)) * (1.0 - behind);   // la membrana comprime chi la attraversa
           aspect = 1.0 + clamp(sp * .2, 0.0, 2.4) * (.4 + .6 * (1.0 - h)) * (1.0 - .72 * mk);   // i mostri tengono la sagoma: poca scia
@@ -362,35 +367,38 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
   // ---- volto illustrato di fumo (luminosita' = trasparenza): billboard verticale sulla testa dei mostri. Il corpo resta fumo a particelle; gli occhi rossi restano nostri, animati ----
   const spriteU = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTex: { value: null }, uLook: { value: null } }]);
   const spriteVS = `attribute float aCreature; attribute vec4 aB; uniform sampler2D uState, uLook; uniform float uTime, uGlow; uniform vec4 uPortal;
-    varying vec2 vUv; varying float vA, vSeed, vSp, vMat; varying vec3 vCol;
+    varying vec2 vUv; varying float vA, vSeed, vSp, vMat, vHm; varying vec3 vCol;
     #include <fog_pars_vertex>
     void main() {
       int row = int(aCreature + .5);
       vec4 S0 = texelFetch(uState, ivec2(0, row), 0), S1 = texelFetch(uState, ivec2(1, row), 0), S2 = texelFetch(uState, ivec2(2, row), 0), S3 = texelFetch(uState, ivec2(3, row), 0), E = texelFetch(uState, ivec2(4, row), 0), F = texelFetch(uState, ivec2(5, row), 0);
       float sy = S0.w, sx = S1.w, mat = F.w, spread = E.y, fs = clamp(E.w * .62 + mat * .38, 0.0, 1.0);
-      vec4 L0 = texelFetch(uLook, ivec2(0, row), 0), L3 = texelFetch(uLook, ivec2(3, row), 0);
+      vec4 L0 = texelFetch(uLook, ivec2(0, row), 0), L3 = texelFetch(uLook, ivec2(3, row), 0), L4 = texelFetch(uLook, ivec2(4, row), 0);
       vec3 c = mix(S1.xyz, S2.xyz, .12) + vec3(.08 * sx * L3.x, 1.91 * sy * L3.y - 1.05 * sy, 0.0);
       vec3 d = cameraPosition - c; vec3 right = normalize(vec3(d.z, 0.0, -d.x) + vec3(1e-4, 0.0, 0.0));
       float dist = length(d), fsz = 1.15 * (1.0 + dist * .03) * (.94 + .1 * sy);
       float breath = 1.0 + .014 * sin(uTime * .9 + aB.x * 9.0);
-      vec3 wp = c + right * (position.x * fsz * breath) + vec3(0.0, (position.y * breath - .008) * fsz, 0.0);
+      vec3 wp = c + right * (position.x * fsz * breath) + vec3(0.0, (position.y * breath * 2.232 + .012) * fsz, 0.0);   // immagini alte 1:2,232: il volto (occhi al centro del quadro) resta dove stava
       vec4 mvPosition = modelViewMatrix * vec4(wp, 1.0);
       gl_Position = projectionMatrix * mvPosition;
-      vUv = uv; vSeed = fract(aB.x * .173); vSp = spread; vMat = mat;
+      vUv = uv; vSeed = fract(aB.x * .173); vSp = spread; vMat = mat; vHm = L4.w;
       vA = S3.w * fs * smoothstep(.5, 1.6, -mvPosition.z);
-      float pd = length(c - uPortal.xyz); vCol = L0.rgb * .52 + vec3(.2, .1, .34) * exp(-pd / 9.0) * uGlow * .45 * .7;
+      float pd = length(c - uPortal.xyz); vCol = (L0.rgb * .52 + vec3(.075, .08, .095)) * 2.4 + vec3(.2, .1, .34) * exp(-pd / 9.0) * uGlow * .45 * .7;   // volti e corna piu' leggibili: fumo chiaro, appena tinto dalla tavolozza
       #include <fog_vertex>
     }`;
-  const spriteFS = `uniform sampler2D uTex, uNoise; uniform float uTime; varying vec2 vUv; varying float vA, vSeed, vSp, vMat; varying vec3 vCol;
+  const spriteFS = `uniform sampler2D uTex, uNoise; uniform float uTime; varying vec2 vUv; varying float vA, vSeed, vSp, vMat, vHm; varying vec3 vCol;
     #include <fog_pars_fragment>
     void main() {
-      float top = smoothstep(.4, .9, vUv.y), ag = .045 + .035 * (1.0 - smoothstep(.55, 1.0, vMat)) + .04 * vSp + .05 * top;   // top: corna e fronte piu' sfocate e mosse dal fumo                        // il fumo scorre piu' forte mentre si forma e quando si scioglie
+      float top = smoothstep(.55, .92, vUv.y), ag = .045 + .035 * (1.0 - smoothstep(.55, 1.0, vMat)) + .04 * vSp + .02 * top;   // top: corna e fronte piu' sfocate e mosse dal fumo                        // il fumo scorre piu' forte mentre si forma e quando si scioglie
       vec2 n = texture2D(uNoise, vUv * 1.7 + vec2(vSeed * 7.0 + uTime * .05, -uTime * .08)).gb - .5;
-      float a = mix(texture2D(uTex, vUv + n * ag, 2.2).r, texture2D(uTex, vUv + n * ag * 1.6, 4.0).r, .55 + .3 * top);
+      // atlante di tre volti con corna diverse (0 una centrale, 1 due lunghe, 2 una sola): vHm = forma scelta per la creatura (0 due, 1 centrale, 2 solo sinistra = la terza specchiata, 3 solo destra)
+      float tile = vHm > .5 && vHm < 1.5 ? 0.0 : vHm > 1.5 ? 2.0 : 1.0, fu = vHm > 1.5 && vHm < 2.5 ? 1.0 - vUv.x : vUv.x;
+      vec2 f1 = clamp(vec2(fu, vUv.y) + n * ag, .004, .996), f2 = clamp(vec2(fu, vUv.y) + n * ag * 1.6, .004, .996);
+      float a = mix(texture2D(uTex, vec2((tile + f1.x) / 3.0, f1.y), 1.2).r, texture2D(uTex, vec2((tile + f2.x) / 3.0, f2.y), 3.0).r, .55 + .3 * top);
       float nz = texture2D(uNoise, vUv * 2.3 + vec2(vSeed * 5.0, -uTime * .1)).r;
-      float ero = max(vSp, .6 * (1.0 - smoothstep(.0, 1.0, vMat))) * 1.35 + .32 * top;                           // formazione e dissolvenza: erosione a rumore
+      float ero = max(vSp, .6 * (1.0 - smoothstep(.0, 1.0, vMat))) * 1.35 + .1 * top;                           // formazione e dissolvenza: erosione a rumore
       a *= smoothstep(ero - .35, ero, nz * 1.1 + .02);
-      a = clamp(a * 1.0, 0.0, 1.0) * vA * (1.0 - .4 * top) * .85;
+      a = clamp(a * 1.0, 0.0, 1.0) * vA * (1.0 - .15 * top) * .85;
       if (a < .004) discard;
       vec3 col = vCol * mix(1.8, 4.6, smoothstep(.1, .85, a / max(vA, .001)));                          // volute dense piu' chiare, bordi scuri
       gl_FragColor = vec4(col, a);
@@ -408,7 +416,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
   let spritesOk = false, spritesP = null;
   function loadSprites() {   // se l'immagine non carica (offline senza cache) resta il fumo a particelle con le corna procedurali
     return spritesP ??= new Promise((res) => {
-      new THREE.TextureLoader().load(new URL('./portal-face.webp', import.meta.url).href, (t) => {
+      new THREE.TextureLoader().load(new URL('./portal-faces.webp', import.meta.url).href, (t) => {
         t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
         spriteU.uTex.value = t; uniforms.uSprite.value = 1; spritesOk = true; res(true);
       }, undefined, () => res(false));
