@@ -29,7 +29,7 @@ alb = np.clip(alb * .88, 0, 1)
 rng = np.random.default_rng(7)
 def nz(sig): n = ndi.gaussian_filter(rng.standard_normal((S, S)).astype(np.float32), sig); return n / (n.std() + 1e-6)
 crust = np.clip(.5 + .22 * nz(1.2) + .3 * nz(6), 0, 1)
-blood = np.stack([.30 + .16 * crust, .035 + .02 * crust, .03 + .015 * crust], -1)
+blood = np.stack([.15 + .08 * crust, .02 + .01 * crust, .016 + .008 * crust], -1)
 bm = np.clip(ndi.gaussian_filter(glow, 1.0) * 1.5, 0, 1)[..., None]
 alb = alb * (1 - bm * .96) + blood * bm * .96
 Image.fromarray((np.dstack([alb * alpha[..., None], alpha]) * 255).astype(np.uint8), 'RGBA').save(OUT + 'seal-floor-albedo.webp', quality=82, method=6)

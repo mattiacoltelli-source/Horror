@@ -117,7 +117,7 @@ export function createForbiddenSeal({ hintAfter = 6, viewDistance = 4.8, spotRad
     emissive: new THREE.Color(.8, .16, .1), emissiveMap: fGlow, emissiveIntensity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const floorSeal = S.floorSeal = new THREE.Mesh(new THREE.PlaneGeometry(FLOOR_D * 1.04, FLOOR_D * 1.04), floorMat);
   floorSeal.name = 'sigillo-a-terra'; floorSeal.rotation.set(-Math.PI / 2, 0, rotationY + Math.PI); floorSeal.position.set(spot.x, floorY + .012, spot.z); floorSeal.renderOrder = 1; parent.add(floorSeal);
-  S.floorGlow = { base: .07, inside: .1, k: .07 };
+  S.floorGlow = { base: .03, inside: .045, k: .03 };
   const emit = (type, detail = {}) => { S.events.dispatchEvent(new CustomEvent(type, { detail: { seal: S, ...detail } })); };
   const burst = (r, n = 5, k = 1.25) => { for (let i = 0; i < n; i++) { const a = i / n * TAU + Math.random() * .6; surf.touch(.5 + Math.cos(a) * r / 2, .5 + Math.sin(a) * r / 2, k); } };
   ritual.on((type, d) => {
