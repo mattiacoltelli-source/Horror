@@ -107,6 +107,19 @@ export function createForbiddenSeal({ hintAfter = 6, viewDistance = 4.8, spotRad
   const spot = S.spot = { x: position[0] + Math.sin(rotationY) * viewDistance, z: position[2] + Math.cos(rotationY) * viewDistance, r: spotRadius };
   S.viewing = false; S.inSpot = false; S.viewTime = 0;
   if (mist) S.mist = createGroundMist({ parent, x: spot.x, z: spot.z, y: floorY, radius: spotRadius, height: .6, count: low ? 22 : 34, base: .3, opacity: .7, reduced });
+  // luce minima sul pavimento, sotto il fumo: un alone freddo con un bordo appena piu' chiaro che respira lento. Dice "fermati qui" senza dirlo.
+  // Calma e piu' bassa quando ci stai sopra (hai capito), un po' piu' viva quando sei lontano.
+  const glowMat = new THREE.ShaderMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    uniforms: { uT: { value: 0 }, uK: { value: 1 }, uCol: { value: new THREE.Color(.5, .62, .78) } },
+    vertexShader: `varying vec2 vP; void main() { vP = position.xy / ${(spotRadius * 1.05).toFixed(3)}; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `precision mediump float; uniform float uT, uK; uniform vec3 uCol; varying vec2 vP;
+      void main() { float r = length(vP), a = atan(vP.y, vP.x);
+        float e = r * (1.0 + .05 * sin(a * 5.0 + uT * .25) + .03 * sin(a * 9.0 - uT * .4));
+        float fill = (1.0 - smoothstep(.0, .98, e)) * .05, ring = exp(-pow((e - .9) / .075, 2.0)) * .11;
+        float breathe = .72 + .28 * sin(uT * .9);
+        float v = (fill + ring) * breathe * uK * (1.0 - smoothstep(.96, 1.04, e));
+        gl_FragColor = vec4(uCol * v, 1.0); }` });
+  const glow = S.glow = new THREE.Mesh(new THREE.PlaneGeometry(spotRadius * 2.1, spotRadius * 2.1), glowMat); glow.name = 'sigillo-alone-terra'; glow.rotation.x = -Math.PI / 2; glow.position.set(spot.x, floorY + .012, spot.z); glow.renderOrder = 2; glow.frustumCulled = false; parent.add(glow);
   const emit = (type, detail = {}) => { S.events.dispatchEvent(new CustomEvent(type, { detail: { seal: S, ...detail } })); };
   const burst = (r, n = 5, k = 1.25) => { for (let i = 0; i < n; i++) { const a = i / n * TAU + Math.random() * .6; surf.touch(.5 + Math.cos(a) * r / 2, .5 + Math.sin(a) * r / 2, k); } };
   ritual.on((type, d) => {
@@ -147,6 +160,7 @@ export function createForbiddenSeal({ hintAfter = 6, viewDistance = 4.8, spotRad
   S.update = (dt) => {
     if (!(dt > 0) || !Number.isFinite(dt)) return;
     S.mist?.update(dt, S.group.visible);
+    glow.visible = S.group.visible; glowMat.uniforms.uT.value = S.time; glowMat.uniforms.uK.value += ((S.inSpot ? .55 : 1) - glowMat.uniforms.uK.value) * Math.min(1, dt * 1.5);
     S.time += dt; U.uSlT.value = S.time;
     S.pointer?.update(dt);
     if (S.state !== 'complete') ritual.update(dt);
@@ -184,6 +198,6 @@ export function createForbiddenSeal({ hintAfter = 6, viewDistance = 4.8, spotRad
   S.suppress = (b) => { S.group.visible = !b; wallMesh.visible = !b && S.doneT >= 0; };
   S.progress = () => (S.state === 'complete' ? 1 : ritual.progress());
   S.ready = Promise.all(jobs);
-  S.dispose = () => { S.mist?.dispose(); S.pointer?.dispose(); surf.dispose(); wallMat.dispose(); wallMesh.geometry.dispose(); mesh.geometry.dispose(); for (const t of [albedo, normal, data]) t.dispose(); parent.remove(S.group, wallMesh); };
+  S.dispose = () => { S.mist?.dispose(); glow.geometry.dispose(); glowMat.dispose(); parent.remove(glow); S.pointer?.dispose(); surf.dispose(); wallMat.dispose(); wallMesh.geometry.dispose(); mesh.geometry.dispose(); for (const t of [albedo, normal, data]) t.dispose(); parent.remove(S.group, wallMesh); };
   return S;
 }
