@@ -16,6 +16,10 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
   let solarAudio=null,solarLight=null;
   const stopSun=()=>{solarAudio?.stop();solarAudio=null;C.monument?.candles.setLevel(1);if(soleLight&&solarLight){soleLight.position.copy(solarLight.position);soleLight.color.copy(solarLight.color);soleLight.intensity=solarLight.intensity;soleLight.distance=solarLight.distance;soleLight.decay=solarLight.decay;solarLight=null;}};
   scene.add(C.group);
+  // Sigillo proibito: dito/mouse sul disco accendono le onde e il rito; un tocco che parte sul disco non muove la camera. Fuori dalla visita e in pausa e' inerte.
+  const seal=C.monument?.seal;
+  if(seal){seal.surface.watch(renderer);seal.attach({domElement:renderer.domElement,camera,listenOn:window,enabled:()=>C.occupied&&C.state==='inside'&&!story?.busy()&&document.getElementById('pause')?.classList.contains('hidden')!==false});
+    seal.events.addEventListener('ritual:complete',e=>{C.sealComplete=true;C.sealEvent=e.detail;});}
   // Vortice di fumo con le anime (solo versione Alice): si forma nella navata, ti avvolge e ti dice di andare al centro, dove c'e' ASCENDI.
   let V=null,glow=null,vortexStarted=false,vAudio=null,vPhase='',vOpen=false;
   const vortexReady=vortex?import('./smoke-vortex.js').then(m=>{

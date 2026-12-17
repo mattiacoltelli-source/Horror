@@ -1,0 +1,91 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Superficie magica</title><link rel="icon" href="data:,">
+<style>html,body{margin:0;background:#000;height:100%;overflow:hidden;touch-action:none;font:13px system-ui,sans-serif;-webkit-user-select:none;user-select:none}canvas{display:block;width:100vw;height:100vh;touch-action:none}
+#st{position:fixed;top:6px;left:8px;color:#8a8;font:11px ui-monospace,monospace;pointer-events:none;text-shadow:0 0 3px #000}
+#hint{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));text-align:center;color:#aaa8;font:12px system-ui,sans-serif;pointer-events:none;transition:opacity 1.2s}
+#ui{position:fixed;left:0;right:0;bottom:0;padding:8px 8px calc(8px + env(safe-area-inset-bottom));display:flex;gap:6px;justify-content:center;background:linear-gradient(transparent,#000a)}
+#ui button{min-height:44px;min-width:44px;padding:0 14px;border:1px solid #fff3;border-radius:10px;background:#111c;color:#ddd;font:inherit}
+#pan{position:fixed;top:26px;left:8px;right:8px;max-width:340px;color:#cdd;font:12px system-ui,sans-serif;background:#000b;border:1px solid #fff2;border-radius:10px;padding:2px 10px}
+#pan summary{min-height:36px;display:flex;align-items:center;color:#9aa}
+#pan label{display:grid;grid-template-columns:96px 1fr 38px;align-items:center;gap:6px;min-height:34px}#pan input[type=range]{width:100%}</style>
+<canvas id="c"></canvas><div id="st"></div><div id="hint">trascina il dito sul murales</div>
+<details id="pan"><summary>Parametri</summary>
+<label>Intensità<input type="range" id="p-intensity" min="0" max="2.5" step=".05"><span></span></label>
+<label>Velocità<input type="range" id="p-speed" min=".2" max="1.4" step=".05"><span></span></label>
+<label>Dimensione<input type="range" id="p-wavelength" min=".12" max=".7" step=".02"><span></span></label>
+<label>Durata<input type="range" id="p-life" min="1" max="7" step=".1"><span></span></label>
+<label>Distorsione<input type="range" id="p-distortion" min="0" max="3" step=".05"><span></span></label>
+<label>Venature<input type="range" id="p-veins" min="0" max="2.5" step=".05"><span></span></label>
+<label>Pulsazione<input type="range" id="p-pulse" min="0" max="2" step=".05"><span></span></label></details>
+<div id="ui"><button id="demo">Onde di prova</button><button id="clr">Spegni</button><button id="off">Senza effetto</button></div>
+<script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script>
+<script type="module">
+// Banco di prova delle superfici magiche (js/world/magic-surface.js): un antico murales con sigilli su pietra. Trascina il dito (o il mouse) sulla superficie:
+// le onde nascono sotto i simboli e si spengono da sole. Parametri URL: ?ui=0 (nasconde il pannello), ?dpr=1, ?debug (errori shader in console).
+import * as THREE from 'three';
+import { applyMagicSurface, attachMagicPointer, MAGIC_DEFAULTS } from '../../js/world/magic-surface.js';
+const q = new URLSearchParams(location.search);
+const canvas = document.getElementById('c'), st = document.getElementById('st');
+if (q.get('ui') === '0') for (const id of ['pan', 'ui', 'hint']) document.getElementById(id).style.display = 'none';
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q.has('dpr') ? +q.get('dpr') : 2)); renderer.setSize(innerWidth, innerHeight, false);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.35; renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.debug.checkShaderErrors = q.has('debug');
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x000000);
+const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.05, 40);
+scene.add(new THREE.HemisphereLight(0x8a92a8, 0x1a1612, 1.1));
+const lamp = new THREE.PointLight(0xffc088, 16, 12, 1.4); lamp.position.set(-1.3, .9, 2.4); scene.add(lamp);
+
+// ---- parete: pietra a conci + murales (assets del gioco) + tre sigilli, composti in una sola texture ----
+const W = 4.4, loadImg = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+const [stone, mural, sigil] = await Promise.all([loadImg('../../assets/tex/chapel/ashlar-stone.webp'), loadImg('../../assets/tex/pic_mural_ritual.webp'), loadImg('../../assets/tex/wr_sigil.png')]);
+const cv = document.createElement('canvas'); cv.width = cv.height = 2048; const g = cv.getContext('2d');
+g.fillStyle = '#26231f'; g.fillRect(0, 0, 2048, 2048);
+if (stone) { for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.save(); g.translate(x * 512 + (x & 1 ? 512 : 0), y * 512 + (y & 1 ? 512 : 0)); g.scale(x & 1 ? -1 : 1, y & 1 ? -1 : 1); g.drawImage(stone, 0, 0, 512, 512); g.restore(); } g.fillStyle = 'rgba(8,7,6,.38)'; g.fillRect(0, 0, 2048, 2048); }
+if (mural) { const mw = 1900, mh = mw * mural.height / mural.width; g.drawImage(mural, (2048 - mw) / 2, 250, mw, mh); }
+if (sigil) for (const [x, s, a] of [[380, 330, .75], [1024, 400, .9], [1668, 330, .75]]) { g.globalAlpha = a; g.drawImage(sigil, x - s * .42, 1560, s * .84, s); }
+g.globalAlpha = 1;
+const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.name = 'murales-di-prova';
+const wall = new THREE.Mesh(new THREE.PlaneGeometry(W, W), new THREE.MeshStandardMaterial({ map, roughness: .95, metalness: 0 }));
+scene.add(wall);
+
+const surf = applyMagicSurface(wall, { wavelength: +(q.get('wl') || MAGIC_DEFAULTS.wavelength) }).watch(renderer);
+const ptr = attachMagicPointer({ domElement: canvas, camera, surfaces: [surf] });
+
+function fit() {
+  renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight;
+  const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), d = Math.max(W / 2 / t, W / 2 / (t * camera.aspect)) * 1.04;
+  camera.position.set(0, 0, d); camera.lookAt(0, 0, 0); camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+}
+fit(); addEventListener('resize', fit);
+
+// ---- pannello ----
+for (const k of ['intensity', 'speed', 'wavelength', 'life', 'distortion', 'veins', 'pulse']) {
+  const el = document.getElementById('p-' + k), out = el.nextElementSibling, set = (v) => { surf.set({ [k]: +v }); out.textContent = (+v).toFixed(2); };
+  const init = q.has(k) ? +q.get(k) : surf.params[k]; el.value = init; set(init);
+  el.addEventListener('input', () => set(el.value));
+}
+let demo = 0;
+document.getElementById('demo').onclick = () => { demo = demo > 0 ? 0 : 1; if (demo) demoT = 0; };
+document.getElementById('clr').onclick = () => surf.clear();
+document.getElementById('off').onclick = (e) => { const on = surf.status === 'on'; if (on) { surf.clear(); surf.status = 'off'; surf.update(0); } else if (surf.status === 'off') surf.status = 'on'; e.target.style.background = surf.status === 'off' ? '#422c' : '#111c'; };
+let demoT = 0;
+const hint = document.getElementById('hint'); canvas.addEventListener('pointerdown', () => { hint.style.opacity = 0; }, { once: true });
+// traiettoria di prova (un serpentone lento attraverso il murales)
+const demoPath = (t) => [.5 + .36 * Math.sin(t * .9), .5 + .26 * Math.sin(t * 1.7 + 1)];
+let lastDemo = null;
+
+// ganci per i test
+window.__ms = { surf, ptr, camera, wall, renderer, scene, uvAt: (x, y) => { const h = ptr.hit(x, y); return h && { u: h.u, v: h.v }; },
+  project: (u, v) => { const p = new THREE.Vector3((u - .5) * W, (v - .5) * W, 0).project(camera), r = canvas.getBoundingClientRect(); return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height }; },
+  bench(n = 20) { const t0 = performance.now(); for (let i = 0; i < n; i++) renderer.render(scene, camera); const gl = renderer.getContext(), px = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return (performance.now() - t0) / n; } };
+window.__ready = true;
+
+let last = performance.now(), fAcc = 0, fN = 0;
+renderer.setAnimationLoop((now) => {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (demo) { demoT += dt; const p = demoPath(demoT); const cur = { u: p[0], v: p[1] }; if (!lastDemo || Math.hypot((cur.u - lastDemo.u) * W, (cur.v - lastDemo.v) * W) > .16) { surf.touch(cur.u, cur.v, .9); lastDemo = cur; } }
+  surf.update(dt); ptr.update(dt);
+  renderer.render(scene, camera);
+  fAcc += dt; fN++; if (fAcc > .5) { st.textContent = Math.round(fN / fAcc) + ' fps · onde ' + surf.active + ' · ' + surf.status; fAcc = 0; fN = 0; }
+});
+</script>

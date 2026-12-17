@@ -18,6 +18,7 @@ import { createChapelFracture } from './chapel-fracture.js';
 import { artifactTexture } from './artifact-textures.js';
 import { sculpturalBacking, reliefGeometry, installRitualIncisions } from './architectural-art.js';
 import { createBlackSun } from './black-sun.js';
+import { createForbiddenSeal } from './forbidden-seal.js';
 import { installLocalLensing } from './local-lensing.js';
 export { CHAPEL_CANDLES, CHAPEL_PRACTICAL_LIGHTS, CHAPEL_CANDLE_FIXTURES } from './chapel-candles.js';
 
@@ -285,13 +286,15 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   const lectern=createRitualLectern({parent:group,stoneMap:agedStone});
   const confessional=createSealedConfessional({parent:group,low:lowQuality});
   const souls=createColumnSouls({parent:group,stoneMap:agedStone,low:lowQuality});
+  // Sigillo proibito sul muro d'ingresso (a destra della porta): un solo mesh, onde analitiche nello shader, rito separato dalla grafica.
+  const seal=createForbiddenSeal({parent:group,position:[5.6,2.2,-800.012],low:lowQuality,reduced});
   const stainedWindows=CHAPEL_SIDE_WINDOWS.map(spec=>createCursedWindow({parent:group,spec,stoneMaterial:materials.stone}));
   const stainedWindow=stainedWindows[0];
   const skyQuaternion=skyGroup.quaternion.clone().multiply(sky.quaternion).invert();
   const skyRotation=new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(skyQuaternion));
   const water=createChapelWater({parent:group,texture:panorama.target.texture,skyRotation,bounce:candles.bounce,blackHole:sun.reflection,low:lowQuality,reduced});
   let detailTrimmed=lowQuality;
-  jobs.push(roses.ready,statue.ready,sun.ready,lectern.ready,confessional.ready,souls.ready,...stainedWindows.map(w=>w.ready),...reliefs.map(r=>r.ready));
+  jobs.push(seal.ready,roses.ready,statue.ready,sun.ready,lectern.ready,confessional.ready,souls.ready,...stainedWindows.map(w=>w.ready),...reliefs.map(r=>r.ready));
   const ready=Promise.all(jobs).then(()=>{
     if(surfaceStatus.errors.includes('stone'))materials.stone.map=materials.spire.map=materials.plinth.map=materials.plinth.emissiveMap=mats.stone.map;
     if(surfaceStatus.errors.includes('floor'))materials.floor.map=mats.floorB.map;
@@ -303,12 +306,12 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
     for(const relief of reliefs)relief.group.traverse(o=>{if(o.isMesh)candles.bounce.install(o.material);});
     fracture.attachScene({statue:statue.group,sky:skyGroup,sun:sun.group,water});
   });
-  const result={group,ready,artStatus,surfaceStatus,columns,bounds:[-21.6,21.6,-871.6,-801],altar:CHAPEL.altar,prepared:false,monument:{statue,roses,candles,water,reliefs,sun,lectern,confessional,souls,stainedWindow,stainedWindows,fracture},
+  const result={group,ready,artStatus,surfaceStatus,columns,bounds:[-21.6,21.6,-871.6,-801],altar:CHAPEL.altar,prepared:false,monument:{seal,statue,roses,candles,water,reliefs,sun,lectern,confessional,souls,stainedWindow,stainedWindows,fracture},
     resetArt(){water.reset();sun.reset();candles.setLevel(1);fracture.reset();},
     update(dt,time,camera){
       if(!group.visible)return;skyGroup.position.copy(camera.position);
       if(globalThis.__lowQ&&!detailTrimmed){candles.trim();water.trim();sun.trim();detailTrimmed=true;}
-      lensing.update(camera);sun.update(dt,camera);candles.setLevel(sun.state.level);stainedWindows.forEach(w=>w.update(time));
+      seal.suppress(fracture.active);seal.update(dt);lensing.update(camera);sun.update(dt,camera);candles.setLevel(sun.state.level);stainedWindows.forEach(w=>w.update(time));
       water.update(dt);
     },
     move:null,
