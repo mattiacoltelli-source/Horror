@@ -24,6 +24,7 @@ export const BLACK_HOLE_DEFAULTS = {
   swirl: 1.0,      // spirali di gas e polvere attorno al buco
   grade: 1.0,      // viraggio per canale: blu e verde calano piu' del rosso (oro-ambra acceso)
   contrast: 0.6,   // curva di contrasto finale
+  push: 2.2,       // di quanto il quadrato viene spostato dietro al centro (in raggi dell'ombra), lungo la visuale
 };
 
 const VERT = `varying vec3 vWorld;
@@ -122,7 +123,7 @@ void main() {
     add += vec3(1.0, .74, .38) * (ring * .55 + ring2 * .6) * uRing;
     add += vec3(.95, .55, .22) * exp(-(b - 2.6) * 1.15) * smoothstep(2.55, 3.1, b) * .085 * uHalo;
     // alone volumetrico: luce del gas vicino all'orizzonte vista da lontano (forma chiusa della somma lungo il raggio: niente bloom a piu' passaggi, nessun bordo)
-    add += vec3(1.0, .56, .2) * (exp(-b * .14) / sqrt(b * b + 1.0)) * .3 * uHalo;
+    add += vec3(1.0, .56, .2) * (exp(-b * .14) / sqrt(b * b + 1.0)) * .3 * uHalo * (1.0 - cov);   // mai dentro l'ombra
   }
   vec3 rgb = (acc + add) * uFade;
   float alpha = clamp(max(cov, 1.0 - T), 0.0, 1.0) * uFade;
@@ -154,6 +155,7 @@ export function createBlackHoleLens({ shadowRadius = 4.6, quality = 'high', redu
   const geometry = new THREE.PlaneGeometry(1, 1);
   const mesh = new THREE.Mesh(geometry, material); mesh.name = 'buco-nero-lente'; mesh.renderOrder = 2; mesh.frustumCulled = false;
   const tmp = { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), m: new THREE.Matrix4(), ref: new THREE.Vector3(0, 0, 1) };
+  const shadowR = shadowRadius;
   const L = { mesh, uniforms, material, params: P, rs, time: 0, dispose() { geometry.dispose(); material.dispose(); } };
   // direzione (dal buco verso il punto da cui lo si guarda di solito, in coordinate locali del gruppo): serve a orientare il disco
   L.setReferenceView = (dirLocal) => { tmp.ref.copy(dirLocal).normalize(); L.orient(); };
@@ -180,7 +182,10 @@ export function createBlackHoleLens({ shadowRadius = 4.6, quality = 'high', redu
     parent.updateWorldMatrix(true, false);
     tmp.m.copy(parent.matrixWorld).invert(); uniforms.uWorldToHole.value.copy(tmp.m);
     uniforms.uCam.value.copy(camera.position);
-    mesh.position.set(0, 0, 0); mesh.lookAt(camera.position); mesh.scale.setScalar(2 * ext() * rs);
+    // il quadrato sta un po' dietro al centro (lungo la visuale: stessa immagine, scala compensata): cosi' non viene tagliato dalla sfera nera
+    // e non si sovrappone alle colonne che stanno dietro al buco; le colonne davanti lo coprono normalmente
+    const cl = tmp.a.copy(camera.position).applyMatrix4(tmp.m), dist = Math.max(cl.length(), 1e-3), off = P.push * shadowR;
+    mesh.position.copy(cl).multiplyScalar(-off / dist); mesh.lookAt(camera.position); mesh.scale.setScalar(2 * ext() * rs * (dist + off) / dist);
   };
   L.apply();
   return L;

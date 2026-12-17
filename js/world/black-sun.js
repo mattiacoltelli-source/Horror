@@ -45,9 +45,9 @@ export function createBlackSun({parent,quality='high',reduced=false}){
   lens=createBlackHoleLens({shadowRadius:radius,quality:low?'low':quality==='mid'?'medium':'high',reduced,params:lensBase});
   // la cappella lo guarda dalla navata (z -815), dal basso: il disco resta quasi di taglio come in Interstellar
   lens.setReferenceView(new THREE.Vector3(0,1.62-BLACK_SUN.position[1],-815-BLACK_SUN.position[2]));
-  group.add(lens.mesh);halo.visible=false;disc.visible=false;
+  group.add(lens.mesh);halo.visible=false;disc.visible=false;core.visible=false;   // l'ombra nera la disegna gia' la lente (la sfera tagliava la parte anteriore del disco)
   dust=createBlackHoleDust({parent,center:group.position,quality:low?'low':'high',reduced});
- }}catch(e){lens=null;dust=null;halo.visible=true;disc.visible=true;}
+ }}catch(e){lens=null;dust=null;halo.visible=true;disc.visible=true;core.visible=true;}
  const discInverse=new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(disc.quaternion.clone().invert()));
  const reflection={position:{value:group.position.clone()},radius:{value:radius},inverse:{value:discInverse},strength,time};
  const status={loaded:true,error:false,procedural:true},state={enabled:true,age:0,level:1,radiance:1,phase:'quiet',absorption:0,scale:1};
