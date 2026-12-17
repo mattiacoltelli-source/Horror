@@ -1,0 +1,155 @@
+// Buco nero realistico (stile Gargantua): ogni pixel segue un raggio di luce piegato dalla gravita' di Schwarzschild.
+// Ne escono da soli: l'ombra nera con il bordo netto, il disco di gas che si incurva sopra e sotto l'ombra (seconda immagine), l'anello di luce sottile,
+// l'effetto Doppler (il lato che si avvicina e' molto piu' luminoso) e il rosso gravitazionale. Un solo quadrato con shader che guarda sempre la camera:
+// nessuna texture, nessuna particella; il costo e' fisso (numero di passi), non dipende da quanto e' grande a schermo piu' di tanto.
+//
+// Unita' dello shader: 1 = raggio di Schwarzschild (rs). L'ombra ha raggio 2,598 rs; l'ultima orbita stabile del disco e' a 3 rs.
+// `shadowRadius` (metri locali) e' il raggio visibile dell'ombra: rs = shadowRadius / 2,598.
+import * as THREE from 'three';
+
+export const BLACK_HOLE_DEFAULTS = {
+  incl: 83,        // inclinazione del disco rispetto alla visuale (90 = di taglio)
+  roll: 9,         // rotazione del disco sullo schermo (gradi)
+  rin: 3.0,        // bordo interno del disco (rs)
+  rout: 7.5,       // bordo esterno (rs)
+  bright: 1.0,     // luminosita' del disco
+  doppler: 1.0,    // quanto il lato che si avvicina e' piu' luminoso
+  speed: 1.0,      // velocita' di rotazione
+  grain: 1.0,      // granulosita' e striature
+  ring: 1.0,       // anello di luce attorno all'ombra
+  halo: 1.0,       // bagliore morbido attorno
+  warm: 0.0,       // 0 = oro caldo, + piu' rosso, - piu' bianco
+  density: 1.0,    // opacita' del gas
+};
+
+const VERT = `varying vec3 vWorld;
+void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+
+const FRAG = `precision highp float;
+varying vec3 vWorld;
+uniform mat4 uWorldToHole; uniform mat3 uFrame; uniform vec3 uCam; uniform float uRs, uTime, uIn, uOut, uBright, uDop, uSpeed, uGrain, uRing, uHalo, uWarm, uDens, uFade;
+float hash(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float vnoise(vec3 x) {
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+// gas del disco in (raggio rr in rs, angolo a): rotazione differenziale (dentro piu' veloce), striature lungo l'orbita, grumi
+float gas(float rr, float a, float g) {
+  float w = .55 * pow(rr / 3.0, -1.5) * uSpeed, aa = a - w * uTime;
+  vec3 q1 = vec3(cos(aa) * rr * .9, sin(aa) * rr * .9, rr * 2.2), q2 = vec3(cos(aa * 1.0 - w * uTime * .35) * rr * 2.6, sin(aa - w * uTime * .35) * rr * 2.6, rr * 9.0);
+  float n = vnoise(q1) * .6 + vnoise(q2) * .4;
+  float bands = .5 + .5 * sin(rr * 21.0 + 4.0 * vnoise(q1 * .7));
+  return mix(.82, clamp(n * 1.35 * (.65 + .55 * bands), 0.0, 1.4), g);
+}
+void main() {
+  vec3 pw = (uWorldToHole * vec4(vWorld, 1.0)).xyz / uRs;
+  vec3 ro = (uWorldToHole * vec4(uCam, 1.0)).xyz / uRs;
+  vec3 rd = normalize(pw - ro);
+  // al sistema del disco (y = normale)
+  vec3 p = uFrame * ro, v = uFrame * rd;
+  float b = length(cross(p, v)), h2 = b * b;
+  float T = 1.0, minR = 1e3; vec3 acc = vec3(0.0); int cross_n = 0; bool cap = false;
+  for (int i = 0; i < STEPS; i++) {
+    float r = length(p); minR = min(minR, r);
+    if (r < 1.0) { cap = true; break; }
+    if (r > 36.0 && dot(p, v) > 0.0) break;
+    float dt = clamp(.075 * (r - .85), .018, 1.7);
+    vec3 a = -1.5 * h2 * p / (r * r * r * r * r);
+    vec3 v1 = normalize(v + a * dt); vec3 p1 = p + v1 * dt;
+    if ((p.y > 0.0) != (p1.y > 0.0) && cross_n < 3) {
+      float k = p.y / (p.y - p1.y); vec3 q = mix(p, p1, k); float rr = length(q.xz);
+      if (rr > uIn && rr < uOut) {
+        float t = (rr - uIn) / (uOut - uIn), ang = atan(q.z, q.x);
+        float dens = gas(rr, ang, uGrain);
+        // profilo: piu' luminoso dentro, si spegne verso fuori; bordo interno morbido
+        float prof = pow(uIn / rr, 2.5) * smoothstep(0.0, .04, t) * (1.0 - smoothstep(.45, 1.0, t));
+        // colore: oro-bianco dentro -> arancio -> rosso bruciato fuori
+        vec3 hot = vec3(1.0, .84, .55), mid = vec3(.98, .48, .13), cold = vec3(.5, .12, .035);
+        vec3 col = mix(mix(hot, mid, smoothstep(.0, .42, t)), cold, smoothstep(.35, .95, t));
+        col = mix(col, col * vec3(1.0, .72, .52), clamp(uWarm, 0.0, 1.0)); col = mix(col, vec3(dot(col, vec3(.33))) * vec3(1.0, .96, .9), clamp(-uWarm, 0.0, 1.0));
+        // Doppler + beaming: tangente di rotazione (antioraria vista da +y), verso la camera = -v
+        vec3 tg = normalize(vec3(-q.z, 0.0, q.x)); float beta = min(.62, sqrt(.5 / max(rr - 1.0, .3)));
+        float cth = dot(tg, -v), D = sqrt(1.0 - beta * beta) / (1.0 - beta * cth);
+        float dopp = mix(1.0, pow(D, 3.0), uDop);
+        col = mix(col * vec3(1.0, .78, .6), col * vec3(1.08, 1.04, 1.0), clamp(mix(.5, D * .6, uDop), 0.0, 1.0));
+        float red = sqrt(max(1.0 - 1.0 / rr, .0));          // rosso gravitazionale
+        float I = prof * dens * dopp * red * uBright * (cross_n == 0 ? 1.0 : (cross_n == 1 ? .78 : .5));
+        float al = clamp(prof * 1.6 * dens * uDens, 0.0, .92);
+        acc += T * col * I * 2.0;
+        T *= 1.0 - al;
+      }
+      cross_n++;
+    }
+    p = p1; v = v1;
+  }
+  // bordo dell'ombra senza scalini: usa il parametro d'impatto (raggio critico 2,598)
+  float w = max(fwidth(b), .012);
+  float shadow = 1.0 - smoothstep(2.598 - w, 2.598 + w, b);
+  float cov = cap ? 1.0 : 0.0; cov = max(cov * (1.0 - smoothstep(2.598 + w, 2.598 + 3.0 * w, b)), shadow);
+  vec3 add = vec3(0.0);
+  if (!cap) {
+    // anello fotonico: i raggi che sfiorano r = 1,5 prima di scappare; piu' fine e luminoso dell'alone
+    float ring = exp(-pow((minR - 1.56) / .09, 2.0)) * smoothstep(2.4, 2.9, b);
+    float ring2 = exp(-pow((b - 2.64) / (.05 + w), 2.0));
+    add += vec3(1.0, .74, .38) * (ring * .55 + ring2 * .6) * uRing;
+    add += vec3(.95, .55, .22) * exp(-(b - 2.6) * 1.15) * smoothstep(2.55, 3.1, b) * .085 * uHalo;
+  }
+  vec3 rgb = (acc + add) * uFade;
+  float alpha = clamp(max(cov, 1.0 - T), 0.0, 1.0) * uFade;
+  // curva morbida che conserva il colore: i toni alti vanno verso l'oro, non verso il bianco bruciato
+  float Lm = max(max(rgb.r, rgb.g), rgb.b); float mm = 1.0 - exp(-Lm * 1.25); vec3 hue = rgb / max(Lm, 1e-4);
+  rgb = mix(hue, vec3(1.0, .84, .58), smoothstep(.5, 1.0, mm) * .55) * mm;
+  gl_FragColor = vec4(rgb, alpha);
+  #include <colorspace_fragment>
+}`;
+
+// shadowRadius: raggio visibile dell'ombra, in unita' locali del gruppo; extent: mezzo lato del quadrato in rs
+export function createBlackHoleLens({ shadowRadius = 4.6, quality = 'high', reduced = false, params = {} } = {}) {
+  const P = { ...BLACK_HOLE_DEFAULTS, ...params };
+  const rs = shadowRadius / 2.598;
+  const steps = quality === 'low' ? 56 : quality === 'medium' ? 80 : 110;
+  const uniforms = {
+    uWorldToHole: { value: new THREE.Matrix4() }, uFrame: { value: new THREE.Matrix3() }, uCam: { value: new THREE.Vector3() }, uRs: { value: rs }, uTime: { value: 0 },
+    uIn: { value: P.rin }, uOut: { value: P.rout }, uBright: { value: P.bright }, uDop: { value: P.doppler }, uSpeed: { value: P.speed }, uGrain: { value: P.grain },
+    uRing: { value: P.ring }, uHalo: { value: P.halo }, uWarm: { value: P.warm }, uDens: { value: P.density }, uFade: { value: 1 },
+  };
+  const material = new THREE.ShaderMaterial({
+    uniforms, vertexShader: VERT, fragmentShader: FRAG, defines: { STEPS: steps }, transparent: true, depthWrite: false, depthTest: true, fog: false, toneMapped: false, side: THREE.DoubleSide,
+    blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  });
+  const ext = () => Math.max(P.rout * 1.25, 9);
+  const geometry = new THREE.PlaneGeometry(1, 1);
+  const mesh = new THREE.Mesh(geometry, material); mesh.name = 'buco-nero-lente'; mesh.renderOrder = 2; mesh.frustumCulled = false;
+  const tmp = { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), m: new THREE.Matrix4(), ref: new THREE.Vector3(0, 0, 1) };
+  const L = { mesh, uniforms, material, params: P, rs, time: 0, dispose() { geometry.dispose(); material.dispose(); } };
+  // direzione (dal buco verso il punto da cui lo si guarda di solito, in coordinate locali del gruppo): serve a orientare il disco
+  L.setReferenceView = (dirLocal) => { tmp.ref.copy(dirLocal).normalize(); L.orient(); };
+  // il disco ha la normale inclinata di `incl` gradi dalla visuale di riferimento; roll lo ruota sullo schermo
+  L.orient = () => {
+    const vdir = tmp.ref, up = Math.abs(vdir.y) > .98 ? tmp.b.set(1, 0, 0) : tmp.b.set(0, 1, 0);
+    const bu = tmp.a.copy(up).addScaledVector(vdir, -up.dot(vdir)).normalize(), cu = tmp.c.crossVectors(vdir, bu);
+    const i = THREE.MathUtils.degToRad(P.incl), r = THREE.MathUtils.degToRad(P.roll);
+    const n = new THREE.Vector3().copy(vdir).multiplyScalar(Math.cos(i)).addScaledVector(bu, Math.sin(i) * Math.cos(r)).addScaledVector(cu, Math.sin(i) * Math.sin(r)).normalize();
+    // asse x del disco: perpendicolare alla normale, vicino a "sinistra" dello schermo
+    const x = new THREE.Vector3().crossVectors(n, vdir); if (x.lengthSq() < 1e-6) x.set(1, 0, 0); x.normalize();
+    const z = new THREE.Vector3().crossVectors(x, n).normalize();
+    const R = new THREE.Matrix4().makeBasis(x, n, z).invert();   // locale -> sistema del disco
+    uniforms.uFrame.value.setFromMatrix4(R);
+  };
+  L.apply = () => {
+    uniforms.uIn.value = P.rin; uniforms.uOut.value = Math.max(P.rout, P.rin + .4); uniforms.uBright.value = P.bright; uniforms.uDop.value = P.doppler; uniforms.uSpeed.value = P.speed;
+    uniforms.uGrain.value = P.grain; uniforms.uRing.value = P.ring; uniforms.uHalo.value = P.halo; uniforms.uWarm.value = P.warm; uniforms.uDens.value = P.density; L.orient();
+  };
+  // chiamare ad ogni fotogramma: il quadrato guarda la camera e lo shader riceve la matrice del gruppo
+  L.update = (dt, camera) => {
+    if (dt > 0 && Number.isFinite(dt)) L.time += dt; uniforms.uTime.value = reduced ? 0 : L.time;
+    const parent = mesh.parent; if (!parent || !camera) return;
+    parent.updateWorldMatrix(true, false);
+    tmp.m.copy(parent.matrixWorld).invert(); uniforms.uWorldToHole.value.copy(tmp.m);
+    uniforms.uCam.value.copy(camera.position);
+    mesh.position.set(0, 0, 0); mesh.lookAt(camera.position); mesh.scale.setScalar(2 * ext() * rs);
+  };
+  L.apply();
+  return L;
+}
