@@ -35,13 +35,31 @@ void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Pos
 
 const FRAG = `precision highp float;
 varying vec3 vWorld;
-uniform mat4 uWorldToHole; uniform mat3 uFrame; uniform vec3 uCam; uniform float uRs, uTime, uIn, uOut, uBright, uDop, uSpeed, uGrain, uRing, uHalo, uWarm, uDens, uFade, uFil, uSwirl, uExt, uGrade, uContrast, uHor, uMicro;
+uniform mat4 uWorldToHole; uniform mat3 uFrame; uniform vec3 uCam; uniform float uRs, uTime, uIn, uOut, uBright, uDop, uSpeed, uGrain, uRing, uHalo, uWarm, uDens, uFade, uFil, uSwirl, uExt, uGrade, uContrast, uHor, uMicro, uSkyOn, uSkyBr;
+uniform sampler2D uSkyTex; uniform mat3 uToSky;
 float gT = .5;   // temperatura locale del gas (0..1), scritta da gas() e letta dal colore
 float hash(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vnoise(vec3 x) {
   vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
              mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+// cielo: stessa mappatura e stesso viraggio della cupola del gioco (panorama equirettangolare), cosi' dove la luce non e' piegata i due coincidono
+vec3 skyCol(vec3 d) {
+  vec2 uv = vec2(fract(atan(d.z, -d.x) / 6.2831853), 1.0 - acos(clamp(d.y, -1.0, 1.0)) / 3.14159265);
+  vec3 c = texture2D(uSkyTex, uv).rgb; float l = dot(c, vec3(.3, .5, .2));
+  return mix(vec3(l), c, .82) * .86 * uSkyBr;
+}
+// stelle: punti nel cielo piegato (si allungano e si moltiplicano da sole vicino al buco); una per cella, posizione e luminosita' casuali
+float h1(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+vec3 starCol(vec3 d) {
+  vec3 g = d * 140.0, cell = floor(g), f = fract(g);
+  float h = h1(cell); if (h < .972) return vec3(0.0);
+  vec3 sp = vec3(h1(cell + 11.1), h1(cell + 23.3), h1(cell + 37.9)) * .5 + .25;
+  vec3 dd = f - sp; float e = exp(-dot(dd, dd) / .065);
+  float br = .2 + .75 * pow(h1(cell + 51.7), 3.0), t = h1(cell + 71.3);
+  vec3 tint = t < .2 ? vec3(1.0, .82, .62) : t < .4 ? vec3(.72, .85, 1.0) : vec3(.94, .96, 1.0);
+  return tint * br * e * 3.0;
 }
 // gas del disco in (raggio rr in rs, angolo a): rotazione differenziale (dentro piu' veloce), striature lungo l'orbita, grumi
 float gas(float rr, float a, float g) {
@@ -146,8 +164,9 @@ void main() {
     add += mix(vec3(1.0, .74, .38), vec3(1.0, .64, .3), clamp(uHor, 0.0, 1.0)) * (ring * .55 * mix(1.0, .3 + 1.1 * azp, clamp(uHor, 0.0, 1.0)) + ring2) * uRing;
     add += vec3(.95, .55, .22) * exp(-(b - 2.6) * 1.15) * smoothstep(2.55, 3.1, b) * .085 * uHalo;
     // alone volumetrico: luce del gas vicino all'orizzonte vista da lontano (forma chiusa della somma lungo il raggio: niente bloom a piu' passaggi, nessun bordo)
-    add += vec3(1.0, .56, .2) * (exp(-b * .14) / sqrt(b * b + 1.0)) * .3 * uHalo * (1.0 - cov);   // mai dentro l'ombra
+    add += vec3(1.0, .56, .2) * (exp(-b * .14) / sqrt(b * b + 1.0)) * .3 * uHalo * (1.0 - .6 * uSkyOn) * (1.0 - cov);   // mai dentro l'ombra (con il cielo piegato il fondo ha gia' la sua luce)
   }
+  add += vec3(.95, .5, .18) * exp(-(b - 2.6) * .75) * smoothstep(2.6, 3.1, b) * .012 * uHalo * uHor * (1.0 - cov);   // la luce dell'anello sfuma nella fascia fra ombra e gas
   vec3 rgb = (acc + add) * uFade;
   float alpha = clamp(max(cov, 1.0 - T), 0.0, 1.0) * uFade;
   // curva morbida che conserva il colore: i toni alti vanno verso l'oro, non verso il bianco bruciato
@@ -156,8 +175,24 @@ void main() {
   // viraggio per canale + contrasto (equivalente leggero del color grading finale)
   rgb = pow(max(rgb, vec3(0.0)), vec3(1.0 + .3 * uGrade, 1.0 + .2 * uGrade, 1.0 + .02 * uGrade)) * (1.0 + .18 * uGrade);
   rgb = clamp(rgb, 0.0, 1.0); rgb = mix(rgb, rgb * rgb * (3.0 - 2.0 * rgb), clamp(uContrast, 0.0, 1.0));
+  // sfondo piegato dal buco nero: il cielo (nebulosa + stelle) segue il raggio deviato; verso l'ombra si scurisce e vira al caldo
+  float mask = 0.0;
+  if (uSkyOn > .5) {
+    mask = (1.0 - smoothstep(8.0, 11.5, b)) * uFade;
+    if (mask > .001 && cov < .999) {
+      vec3 vh = v * uFrame;                                  // sistema del disco -> sistema del buco
+      float kd = (1.0 - smoothstep(4.5, 8.0, b)) * .75;              // la deviazione si spegne verso il bordo: fuori coincide col cielo vero
+      vec3 ds = uToSky * normalize(mix(rd, vh, kd));
+      vec3 sky = skyCol(ds) + starCol(ds) * mask;
+      float nk = smoothstep(6.5, 2.7, b); nk *= nk;
+      sky *= 1.0 - .5 * nk; sky = mix(sky, sky * vec3(1.05, .84, .68), nk * .5);
+      rgb += pow(sky, vec3(2.2)) * T * (1.0 - cov) * mask;
+    }
+  }
+  float objA = alpha; alpha = objA + (1.0 - objA) * mask;
   #ifdef BEHIND
   if (alpha < .02) discard;
+  gl_FragDepth = (objA > .02 || mask > .98) ? gl_FragCoord.z : 1.0;   // le stelle vere restano nascoste solo dove la lente ha gia' ridisegnato il cielo
   #endif
   gl_FragColor = vec4(rgb, alpha);
   #include <colorspace_fragment>
@@ -171,7 +206,7 @@ export function createBlackHoleLens({ shadowRadius = 4.6, quality = 'high', redu
   const uniforms = {
     uWorldToHole: { value: new THREE.Matrix4() }, uFrame: { value: new THREE.Matrix3() }, uCam: { value: new THREE.Vector3() }, uRs: { value: rs }, uTime: { value: 0 },
     uIn: { value: P.rin }, uOut: { value: P.rout }, uBright: { value: P.bright }, uDop: { value: P.doppler }, uSpeed: { value: P.speed }, uGrain: { value: P.grain },
-    uRing: { value: P.ring }, uHalo: { value: P.halo }, uWarm: { value: P.warm }, uDens: { value: P.density }, uFade: { value: 1 }, uFil: { value: P.fil }, uSwirl: { value: P.swirl }, uGrade: { value: P.grade }, uContrast: { value: P.contrast }, uHor: { value: P.hor }, uMicro: { value: P.micro }, uExt: { value: 12 },
+    uRing: { value: P.ring }, uHalo: { value: P.halo }, uWarm: { value: P.warm }, uDens: { value: P.density }, uFade: { value: 1 }, uFil: { value: P.fil }, uSwirl: { value: P.swirl }, uGrade: { value: P.grade }, uContrast: { value: P.contrast }, uHor: { value: P.hor }, uMicro: { value: P.micro }, uSkyOn: { value: 0 }, uSkyBr: { value: .85 }, uSkyTex: { value: null }, uToSky: { value: new THREE.Matrix3() }, uExt: { value: 12 },
   };
   const material = new THREE.ShaderMaterial({
     uniforms, vertexShader: VERT, fragmentShader: FRAG, defines: behind ? { STEPS: steps, BEHIND: 1 } : { STEPS: steps }, transparent: !behind, depthWrite: behind, depthTest: true, fog: false, toneMapped: false, side: THREE.DoubleSide,
@@ -181,7 +216,7 @@ export function createBlackHoleLens({ shadowRadius = 4.6, quality = 'high', redu
   const geometry = new THREE.PlaneGeometry(1, 1);
   const mesh = new THREE.Mesh(geometry, material); mesh.name = 'buco-nero-lente'; mesh.renderOrder = behind ? -12 : 2; mesh.frustumCulled = false;
   // behind: disegnato nel passo opaco subito dopo il cielo e scrive la profondita': ogni elemento piu' vicino lo copre, stelle e nebulose piu' lontane restano nascoste dall'ombra
-  const tmp = { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), m: new THREE.Matrix4(), ref: new THREE.Vector3(0, 0, 1) };
+  const tmp = { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), m: new THREE.Matrix4(), rs: new THREE.Matrix4(), rg: new THREE.Matrix4(), ref: new THREE.Vector3(0, 0, 1) };
   const shadowR = shadowRadius;
   const L = { mesh, uniforms, material, params: P, rs, time: 0, dispose() { geometry.dispose(); material.dispose(); } };
   // direzione (dal buco verso il punto da cui lo si guarda di solito, in coordinate locali del gruppo): serve a orientare il disco
@@ -209,10 +244,17 @@ export function createBlackHoleLens({ shadowRadius = 4.6, quality = 'high', redu
     parent.updateWorldMatrix(true, false);
     tmp.m.copy(parent.matrixWorld).invert(); uniforms.uWorldToHole.value.copy(tmp.m);
     uniforms.uCam.value.copy(camera.position);
+    if (skyObj && uniforms.uSkyOn.value > .5) { skyObj.updateWorldMatrix(true, false); tmp.rs.extractRotation(skyObj.matrixWorld).transpose(); tmp.rg.extractRotation(parent.matrixWorld); uniforms.uToSky.value.setFromMatrix4(tmp.rs.multiply(tmp.rg)); }
     // il quadrato sta un po' dietro al centro (lungo la visuale: stessa immagine, scala compensata): cosi' non viene tagliato dalla sfera nera
     // e non si sovrappone alle colonne che stanno dietro al buco; le colonne davanti lo coprono normalmente
     const cl = tmp.a.copy(camera.position).applyMatrix4(tmp.m), dist = Math.max(cl.length(), 1e-3), ws = tmp.b.setFromMatrixScale(parent.matrixWorld).x || 1, off = Math.max(P.push * shadowR, P.far / ws - dist);   // far e' in metri del mondo: con la crescita il gruppo si ingrandisce e il quadrato non deve uscire dal piano lontano della camera
     mesh.position.copy(cl).multiplyScalar(-off / dist); mesh.lookAt(camera.position); mesh.scale.setScalar(2 * ext() * rs * (dist + off) / dist);
+  };
+  // cielo da piegare: panorama condiviso + oggetto cupola (ne serve la rotazione); finche' il panorama non e' pronto la lente non ridisegna lo sfondo
+  let skyObj = null;
+  L.setSky = ({ texture, object, brightness = .85, ready = null }) => {
+    skyObj = object; uniforms.uSkyTex.value = texture; uniforms.uSkyBr.value = brightness;
+    const on = () => { uniforms.uSkyOn.value = 1; }; if (ready && ready.then) ready.then(ok => { if (ok !== false) on(); }); else on();
   };
   L.apply();
   return L;

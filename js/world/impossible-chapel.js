@@ -272,6 +272,7 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   const roses=createChapelRoses({parent:group,stoneMaterial:materials.stone,low:lowQuality});
   const statue=createChapelStatue({parent:group,low:lowQuality});
   const sun=createBlackSun({parent:group,quality,reduced});
+  sun.lens?.setSky({texture:panorama.target.texture,object:sky,brightness:.85,ready:panorama.ready});   // il buco nero piega lo stesso cielo della cupola
   const inverseSky=new THREE.Quaternion().multiplyQuaternions(skyGroup.quaternion,sky.quaternion).invert();
   const lensing=sun.lensing=installLocalLensing({material:skyMat,position:sun.group.position,radius:sun.reflection.radius,inverseSky,low:lowQuality});sun.trim=()=>lensing.trim();
   const reliefs=[
