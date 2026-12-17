@@ -31,7 +31,7 @@ const wallMat = new THREE.MeshLambertMaterial({ map: tex, color: 0xb3b6b9 });
 const wall = new THREE.Mesh(new THREE.PlaneGeometry(44, 40), wallMat); wall.position.set(0, 20, 0); wall.rotation.y = Math.PI; scene.add(wall);
 // pavimento scuro, perche' si veda la foschia bassa
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(44, 40), new THREE.MeshLambertMaterial({ color: 0x2a2724 })); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, -20); scene.add(floor);
-const seal = createForbiddenSeal({ parent: scene, position: [5.4, 2.2, -.012], rotationY: Math.PI, low: q.get('low') === '1', assets: { albedo: '../../assets/tex/chapel/seal-albedo.webp', normal: '../../assets/tex/chapel/seal-normal.webp', data: '../../assets/tex/chapel/seal-data.webp' } });
+const seal = createForbiddenSeal({ parent: scene, position: [5.4, 2.2, -.012], rotationY: Math.PI, low: q.get('low') === '1', assets: { albedo: '../../assets/tex/chapel/seal-albedo.webp', normal: '../../assets/tex/chapel/seal-normal.webp', data: '../../assets/tex/chapel/seal-data.webp', floorAlbedo: '../../assets/tex/chapel/seal-floor-albedo.webp', floorNormal: '../../assets/tex/chapel/seal-floor-normal.webp', floorGlow: '../../assets/tex/chapel/seal-floor-glow.webp' } });
 seal.surface.watch(renderer);
 seal.attach({ domElement: canvas, camera, listenOn: canvas });
 seal.events.addEventListener('ritual:complete', () => { window.__completed = (window.__completed || 0) + 1; });

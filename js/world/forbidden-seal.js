@@ -10,7 +10,8 @@ import { createSealRitual, SEAL_RINGS, SEAL_CORE } from './seal-ritual.js';
 import { createGroundMist } from './ground-mist.js';
 
 const TAU = Math.PI * 2;
-export const SEAL_ASSETS = { albedo: 'assets/tex/chapel/seal-albedo.webp', normal: 'assets/tex/chapel/seal-normal.webp', data: 'assets/tex/chapel/seal-data.webp' };
+export const SEAL_ASSETS = { albedo: 'assets/tex/chapel/seal-albedo.webp', normal: 'assets/tex/chapel/seal-normal.webp', data: 'assets/tex/chapel/seal-data.webp',
+  floorAlbedo: 'assets/tex/chapel/seal-floor-albedo.webp', floorNormal: 'assets/tex/chapel/seal-floor-normal.webp', floorGlow: 'assets/tex/chapel/seal-floor-glow.webp' };
 export const SEAL_DISC = .965;   // raggio del disco in unita' texture (1 = mezza larghezza)
 
 const EXTRA_DECL = `
@@ -73,7 +74,8 @@ void main() {
   gl_FragColor = vec4(col * uFade, 1.0);
 }`;
 
-export function createForbiddenSeal({ hintAfter = 6, viewDistance = 4.8, spotRadius = 1.1, floorY = 0, mist = true, parent, position = [0, 2.2, -800.012], rotationY = Math.PI, diameter = 2.6, low = false, reduced = false, wall = { width: 44, height: 40, center: [0, 20], offset: .028 }, assets = SEAL_ASSETS } = {}) {
+export function createForbiddenSeal({ hintAfter = 6, viewDistance = 4.8, spotRadius = 1.1, floorY = 0, mist = true, parent, position = [0, 2.2, -800.012], rotationY = Math.PI, diameter = 2.6, low = false, reduced = false, wall = { width: 44, height: 40, center: [0, 20], offset: .028 }, assets: assetsIn = SEAL_ASSETS } = {}) {
+  const assets = { ...SEAL_ASSETS, ...assetsIn };
   const S = { group: new THREE.Group(), events: new EventTarget(), state: 'dormant', failed: false, time: 0, doneT: -1, diameter };
   S.group.name = 'sigillo-proibito'; S.group.position.set(...position); S.group.rotation.y = rotationY; parent.add(S.group);
   const loader = new THREE.TextureLoader(), jobs = [], load = (url, srgb) => {
@@ -107,30 +109,15 @@ export function createForbiddenSeal({ hintAfter = 6, viewDistance = 4.8, spotRad
   const spot = S.spot = { x: position[0] + Math.sin(rotationY) * viewDistance, z: position[2] + Math.cos(rotationY) * viewDistance, r: spotRadius };
   S.viewing = false; S.inSpot = false; S.viewTime = 0;
   if (mist) S.mist = createGroundMist({ parent, x: spot.x, z: spot.z, y: floorY, radius: spotRadius, height: .6, count: low ? 22 : 34, base: .3, opacity: .7, reduced });
-  // LUCE DIVINA sul punto: una colonna di luce pallida e blanda che scende dall'alto fino al fumo, con una macchia morbida sul pavimento (niente contorni).
-  // E' il segnale "fermati qui": si vede da lontano. Quando ci sei dentro cala (non copre il sigillo), fuori e' un po' piu' presente. Respira lenta.
-  const beamH = 11, tint = new THREE.Color(1, .93, .8);
-  const beamMat = new THREE.ShaderMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide,
-    uniforms: { uT: { value: 0 }, uK: { value: 1 }, uCol: { value: tint } },
-    vertexShader: `varying vec3 vW, vN; varying float vH; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vH = uv.y; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `precision mediump float; uniform float uT, uK; uniform vec3 uCol; varying vec3 vW, vN; varying float vH;
-      void main() { vec3 V = normalize(cameraPosition - vW); float fr = pow(abs(dot(normalize(vN), V)), 1.7);
-        float vert = pow(1.0 - vH, 1.7) * smoothstep(0.0, .05, vH);
-        float nearF = smoothstep(.7, 2.4, length(cameraPosition - vW));
-        float ang = atan(vW.z - ${spot.z.toFixed(3)}, vW.x - ${spot.x.toFixed(3)});
-        float streak = .82 + .18 * sin(ang * 7.0 + uT * .17) * sin(vH * 9.0 - uT * .3 + ang * 3.0);
-        float breathe = .86 + .14 * sin(uT * .7);
-        gl_FragColor = vec4(uCol * fr * vert * nearF * streak * breathe * uK * .16, 1.0); }` });
-  const beam = S.beam = new THREE.Mesh(new THREE.CylinderGeometry(spotRadius * 1.2, spotRadius * 1.05, beamH, 28, 1, true), beamMat);
-  beam.name = 'sigillo-luce'; beam.position.set(spot.x, floorY + beamH / 2, spot.z); beam.renderOrder = 4; beam.frustumCulled = false; parent.add(beam);
-  const glowMat = new THREE.ShaderMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    uniforms: { uT: { value: 0 }, uK: { value: 1 }, uCol: { value: tint } },
-    vertexShader: `varying vec2 vP; void main() { vP = position.xy / ${(spotRadius * 1.3).toFixed(3)}; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `precision mediump float; uniform float uT, uK; uniform vec3 uCol; varying vec2 vP;
-      void main() { float r = length(vP), a = atan(vP.y, vP.x), e = r * (1.0 + .06 * sin(a * 5.0 + uT * .2) + .04 * sin(a * 9.0 - uT * .3));
-        float v = pow(1.0 - smoothstep(.0, 1.0, e), 1.6) * .1 * (.86 + .14 * sin(uT * .7)) * uK;
-        gl_FragColor = vec4(uCol * v, 1.0); }` });
-  const glow = S.glow = new THREE.Mesh(new THREE.PlaneGeometry(spotRadius * 2.6, spotRadius * 2.6), glowMat); glow.name = 'sigillo-macchia-luce'; glow.rotation.x = -Math.PI / 2; glow.position.set(spot.x, floorY + .012, spot.z); glow.renderOrder = 2; glow.frustumCulled = false; parent.add(glow);
+  // SIGILLO A TERRA sotto il fumo: disco di pietra inciso sul pavimento, con linee e simboli dipinti di sangue secco (pigmento opaco, nessun lampeggio; solo un pallore minimo fisso per leggerlo nel buio).
+  // E' il segnale "fermati qui": niente colonne ne' aloni, nessuna luce in scena: nessun costo extra.
+  const FLOOR_D = 2.5;   // diametro del disco in metri; la texture lascia il 4% di margine
+  const fAlbedo = load(assets.floorAlbedo, true), fNormal = load(assets.floorNormal, false), fGlow = load(assets.floorGlow, true);
+  const floorMat = new THREE.MeshStandardMaterial({ map: fAlbedo, normalMap: fNormal, normalScale: new THREE.Vector2(1.1, 1.1), roughness: .94, metalness: .05, color: 0xdad6d0, alphaTest: .5,
+    emissive: new THREE.Color(.8, .16, .1), emissiveMap: fGlow, emissiveIntensity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const floorSeal = S.floorSeal = new THREE.Mesh(new THREE.PlaneGeometry(FLOOR_D * 1.04, FLOOR_D * 1.04), floorMat);
+  floorSeal.name = 'sigillo-a-terra'; floorSeal.rotation.set(-Math.PI / 2, 0, rotationY + Math.PI); floorSeal.position.set(spot.x, floorY + .012, spot.z); floorSeal.renderOrder = 1; parent.add(floorSeal);
+  S.floorGlow = { base: .07, inside: .1, k: .07 };
   const emit = (type, detail = {}) => { S.events.dispatchEvent(new CustomEvent(type, { detail: { seal: S, ...detail } })); };
   const burst = (r, n = 5, k = 1.25) => { for (let i = 0; i < n; i++) { const a = i / n * TAU + Math.random() * .6; surf.touch(.5 + Math.cos(a) * r / 2, .5 + Math.sin(a) * r / 2, k); } };
   ritual.on((type, d) => {
@@ -171,9 +158,8 @@ export function createForbiddenSeal({ hintAfter = 6, viewDistance = 4.8, spotRad
   S.update = (dt) => {
     if (!(dt > 0) || !Number.isFinite(dt)) return;
     S.mist?.update(dt, S.group.visible);
-    glow.visible = beam.visible = S.group.visible; glowMat.uniforms.uT.value = beamMat.uniforms.uT.value = S.time;
-    glowMat.uniforms.uK.value += ((S.inSpot ? .55 : 1) - glowMat.uniforms.uK.value) * Math.min(1, dt * 1.5);
-    beamMat.uniforms.uK.value += ((S.inSpot ? .3 : 1) - beamMat.uniforms.uK.value) * Math.min(1, dt * 1.5);
+    floorSeal.visible = S.group.visible;
+    { const F = S.floorGlow; F.k += ((S.inSpot ? F.inside : F.base) - F.k) * Math.min(1, dt * 1.2); floorMat.emissiveIntensity = F.k; }
     S.time += dt; U.uSlT.value = S.time;
     S.pointer?.update(dt);
     if (S.state !== 'complete') ritual.update(dt);
@@ -211,6 +197,6 @@ export function createForbiddenSeal({ hintAfter = 6, viewDistance = 4.8, spotRad
   S.suppress = (b) => { S.group.visible = !b; wallMesh.visible = !b && S.doneT >= 0; };
   S.progress = () => (S.state === 'complete' ? 1 : ritual.progress());
   S.ready = Promise.all(jobs);
-  S.dispose = () => { S.mist?.dispose(); glow.geometry.dispose(); glowMat.dispose(); parent.remove(glow); beam.geometry.dispose(); beamMat.dispose(); parent.remove(beam); S.pointer?.dispose(); surf.dispose(); wallMat.dispose(); wallMesh.geometry.dispose(); mesh.geometry.dispose(); for (const t of [albedo, normal, data]) t.dispose(); parent.remove(S.group, wallMesh); };
+  S.dispose = () => { S.mist?.dispose(); floorSeal.geometry.dispose(); floorMat.dispose(); parent.remove(floorSeal); for (const t of [fAlbedo, fNormal, fGlow]) t.dispose(); S.pointer?.dispose(); surf.dispose(); wallMat.dispose(); wallMesh.geometry.dispose(); mesh.geometry.dispose(); for (const t of [albedo, normal, data]) t.dispose(); parent.remove(S.group, wallMesh); };
   return S;
 }
