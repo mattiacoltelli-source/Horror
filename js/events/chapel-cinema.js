@@ -26,7 +26,7 @@ export function createChapelCinema({ view, scene, camera, player, controls, audi
   const group = new THREE.Group(); group.name = 'cinematica-sigillo'; view.group.add(group);
   // --- il buco nero: stessa lente del sole nero della cappella, ma grande quanto la cappella e disegnata sopra tutto (la copre via via)
   const hole = new THREE.Group(); hole.name = 'cinematica-buco'; hole.position.copy(HOLE); group.add(hole);
-  const lens = createBlackHoleLens({ shadowRadius: 48, quality: low ? 'low' : 'medium', reduced, params: { bright: 1.7, rout: 7.4, density: 1.2, far: 0 } });
+  const lens = createBlackHoleLens({ shadowRadius: 48, quality: low ? 'low' : 'medium', reduced, params: { bright: 1.7, rout: 7.4, tail: low ? 6 : 10, density: 1.2, far: 0 } });
   lens.material.depthTest = false; lens.mesh.renderOrder = 6; lens.uniforms.uFade.value = 0; lens.setReferenceView(HOLE_DIR);
   hole.add(lens.mesh);
   // --- velature: vignetta (tunnel vision) e lampo

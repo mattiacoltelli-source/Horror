@@ -222,11 +222,11 @@ export function createBlackHoleLens({ shadowRadius = 4.6, quality = 'high', redu
     uniforms, vertexShader: VERT, fragmentShader: FRAG, defines: behind ? { STEPS: steps, BEHIND: 1 } : { STEPS: steps }, transparent: !behind, depthWrite: behind, depthTest: true, fog: false, toneMapped: false, side: THREE.DoubleSide,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   });
-  const ext = () => Math.max((P.rout + P.tail) * 1.7, 12);
+  const extY = () => Math.max(P.rout * 1.7, 12), extX = () => Math.max(extY(), (P.rout + P.tail) * 1.2 + 1);   // il quadrato e' un rettangolo lungo l'asse del disco: la coda e' sottile, non serve coprire tutto attorno
   const geometry = new THREE.PlaneGeometry(1, 1);
   const mesh = new THREE.Mesh(geometry, material); mesh.name = 'buco-nero-lente'; mesh.renderOrder = behind ? -12 : 2; mesh.frustumCulled = false;
   // behind: disegnato nel passo opaco subito dopo il cielo e scrive la profondita': ogni elemento piu' vicino lo copre, stelle e nebulose piu' lontane restano nascoste dall'ombra
-  const tmp = { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), m: new THREE.Matrix4(), rs: new THREE.Matrix4(), rg: new THREE.Matrix4(), ref: new THREE.Vector3(0, 0, 1) };
+  const tmp = { n: new THREE.Vector3(0, 1, 0), a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), m: new THREE.Matrix4(), rs: new THREE.Matrix4(), rg: new THREE.Matrix4(), ref: new THREE.Vector3(0, 0, 1) };
   const shadowR = shadowRadius;
   const L = { mesh, uniforms, material, params: P, rs, time: 0, dispose() { geometry.dispose(); material.dispose(); } };
   // direzione (dal buco verso il punto da cui lo si guarda di solito, in coordinate locali del gruppo): serve a orientare il disco
@@ -241,7 +241,7 @@ export function createBlackHoleLens({ shadowRadius = 4.6, quality = 'high', redu
     const x = new THREE.Vector3().crossVectors(n, vdir); if (x.lengthSq() < 1e-6) x.set(1, 0, 0); x.normalize();
     const z = new THREE.Vector3().crossVectors(x, n).normalize();
     const R = new THREE.Matrix4().makeBasis(x, n, z).invert();   // locale -> sistema del disco
-    uniforms.uFrame.value.setFromMatrix4(R);
+    uniforms.uFrame.value.setFromMatrix4(R); tmp.n.copy(n);
   };
   L.apply = () => {
     uniforms.uIn.value = P.rin; uniforms.uOut.value = Math.max(P.rout, P.rin + .4); uniforms.uTail.value = P.tail; uniforms.uBright.value = P.bright; uniforms.uDop.value = P.doppler; uniforms.uSpeed.value = P.speed;
@@ -258,7 +258,12 @@ export function createBlackHoleLens({ shadowRadius = 4.6, quality = 'high', redu
     // il quadrato sta un po' dietro al centro (lungo la visuale: stessa immagine, scala compensata): cosi' non viene tagliato dalla sfera nera
     // e non si sovrappone alle colonne che stanno dietro al buco; le colonne davanti lo coprono normalmente
     const cl = tmp.a.copy(camera.position).applyMatrix4(tmp.m), dist = Math.max(cl.length(), 1e-3), ws = tmp.b.setFromMatrixScale(parent.matrixWorld).x || 1, off = Math.max(P.push * shadowR, P.far / ws - dist);   // far e' in metri del mondo: con la crescita il gruppo si ingrandisce e il quadrato non deve uscire dal piano lontano della camera
-    mesh.position.copy(cl).multiplyScalar(-off / dist); mesh.lookAt(camera.position); mesh.scale.setScalar(2 * ext() * rs * (dist + off) / dist);
+    mesh.position.copy(cl).multiplyScalar(-off / dist); mesh.lookAt(camera.position);
+    const k = 2 * rs * (dist + off) / dist;
+    // disco visto di taglio: il rettangolo si gira lungo l'asse del disco sullo schermo e si allunga solo li' (con la coda sarebbe 5 volte l'area di un quadrato)
+    const ax = tmp.b.set(1, 0, 0).applyQuaternion(mesh.quaternion), nx = tmp.n.dot(ax), ay = tmp.c.set(0, 1, 0).applyQuaternion(mesh.quaternion), ny = tmp.n.dot(ay);
+    if (P.tail > 0 && Math.hypot(nx, ny) > .5) { mesh.rotateZ(Math.atan2(nx, -ny)); mesh.scale.set(extX() * k, extY() * k, 1); }
+    else mesh.scale.setScalar(Math.max(extX(), extY()) * k);
   };
   // cielo da piegare: panorama condiviso + oggetto cupola (ne serve la rotazione); finche' il panorama non e' pronto la lente non ridisegna lo sfondo
   let skyObj = null;

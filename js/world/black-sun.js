@@ -39,7 +39,7 @@ export function createBlackSun({parent,quality='high',reduced=false}){
    }`}));disc.name='sole-nero-disco-gas';disc.rotation.set(-Math.PI/2+.065,.10,.12);disc.renderOrder=1;group.add(disc);
  // Aspetto realistico (lente gravitazionale a raggi + polvere): in tutte le versioni. ?buconero=orig riporta alone e disco di prima.
  let lens=null,dust=null,visual=VISUAL_SCALE;
- const lensBase={bright:1.8,rout:8.2,density:1.25,far:150};   // far: il buco nero si disegna oltre ogni colonna e muro, le colonne lo coprono sempre
+ const lensBase={bright:1.8,rout:8.2,tail:low?6:10,density:1.25,far:150};   // far: il buco nero si disegna oltre ogni colonna e muro, le colonne lo coprono sempre
  try{const qs=new URLSearchParams(globalThis.location?.search||''),on=qs.get('buconero')!=='orig';if(on){
   group.position.y+=38;group.position.z-=22;visual=VISUAL_SCALE*2.4;   // molto piu' lontano e in alto, dietro le colonne, e ingrandito per restare grande sullo schermo
   lens=createBlackHoleLens({shadowRadius:radius,quality:low?'low':quality==='mid'?'medium':'high',reduced,params:lensBase,behind:true});
