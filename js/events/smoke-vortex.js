@@ -170,10 +170,13 @@ export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso
     for (let k = 0; k < na; k++) { const s = k % 2 ? 1 : -1, y = .4 + 1.2 * rnd(); body.push([s * (.34 + .06 * Math.sin(y * 3)), y, (rnd() - .5) * .16, .2 + .07 * rnd()]); }
     for (let k = 0; k < nl; k++) { const y = .75 * rnd(), a = rnd() * TAU, r = (.12 + .32 * (1 - y / .75)) * Math.sqrt(rnd()); body.push([Math.cos(a) * r, y, Math.sin(a) * r * .8, .3 + .12 * rnd()]); } }
   for (let m = 0; m < NM; m++) for (let k = 0; k < MP; k++) { const b = body[k % body.length]; aP.push(rnd() * TAU, 0, 0, rnd()); aQ.push(b[3], (.12 + .09 * rnd()) * 1.15 * (low ? 1.2 : 1), 1, m); aT.push(b[0], b[1], b[2]); }
+  // i mostri vanno per primi: cosi' basta accorciare instanceCount per togliere solo particelle di fumo del vortice (A.setDetail)
+  { const nV = NV + NS, mv = (arr, stride) => { const head = arr.slice(0, nV * stride), tail = arr.slice(nV * stride); arr.length = 0; arr.push(...tail, ...head); }; mv(aP, 4); mv(aQ, 4); mv(aT, 3); }
   const plane = new THREE.PlaneGeometry(1, 1);
   const geo = new THREE.InstancedBufferGeometry(); geo.index = plane.index; geo.setAttribute('position', plane.attributes.position); geo.setAttribute('uv', plane.attributes.uv);
   geo.setAttribute('aP', new THREE.InstancedBufferAttribute(new Float32Array(aP), 4)); geo.setAttribute('aQ', new THREE.InstancedBufferAttribute(new Float32Array(aQ), 4)); geo.setAttribute('aT', new THREE.InstancedBufferAttribute(new Float32Array(aT), 3));
   geo.instanceCount = NV + NS + NM * MP;
+  const nMon = NM * MP;
 
   const mist = getMistTexture(), noise = getNoiseTexture();
   const shared = {
@@ -253,6 +256,13 @@ export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso
     A.ready = true;
   };
 
+  // Dettaglio 0.3..1: se il telefono e' in sofferenza si disegna solo una parte delle particelle di fumo (sono tantissime e sovrapposte: costo di riempimento).
+  // La densita' totale resta quasi la stessa: meno particelle, ciascuna un po' piu' piena. I mostri non cambiano.
+  A.detail = 1;
+  A.setDetail = (k) => {
+    k = Math.min(1, Math.max(.3, k)); if (Math.abs(k - A.detail) < .01) return; A.detail = k;
+    geo.instanceCount = nMon + Math.round((NV + NS) * k); smokeMat.uniforms.uAlphaK.value = alphaK * (1 + .45 * (1 - k));
+  };
   A.update = (dt, camera) => {
     if (!cam0) A.reset(camera);
     A.t += dt; const t = A.t;

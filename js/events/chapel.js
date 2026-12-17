@@ -26,7 +26,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
   if(seal){seal.surface.watch(renderer);seal.attach({domElement:renderer.domElement,camera,listenOn:window,enabled:()=>C.occupied&&C.state==='inside'&&!story?.busy()&&document.getElementById('pause')?.classList.contains('hidden')!==false});
     seal.events.addEventListener('ritual:complete',e=>{C.sealComplete=true;C.sealEvent=e.detail;if(C.state==='inside'&&!cinemaDone)cinemaWait=1.2;});}
   // Vortice di fumo con le anime (solo versione Alice): si forma nella navata, ti avvolge e ti dice di andare al centro, dove c'e' ASCENDI.
-  let V=null,glow=null,vortexStarted=false,vAudio=null,vPhase='',vOpen=false;
+  let ratioPeak=0;let V=null,glow=null,vortexStarted=false,vAudio=null,vPhase='',vOpen=false;
   const vortexReady=vortex?import('./smoke-vortex.js').then(m=>{
     V=m.createSmokeVortex({scene:C.group,lowQuality:!!globalThis.__lowQ,palette:'abisso',size:2,params:{rotK:3}});V.setSigil(CHAPEL_FINAL_SIGIL[0],0,CHAPEL_FINAL_SIGIL[2]);
     const cv=document.createElement('canvas');cv.width=cv.height=128;const g=cv.getContext('2d'),gr=g.createRadialGradient(64,64,6,64,64,62);gr.addColorStop(0,'rgba(255,255,255,.55)');gr.addColorStop(.55,'rgba(255,255,255,.22)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,128,128);
@@ -76,7 +76,9 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
   };
   const vortexStep=(dt)=>{
     if(!V||!vortexStarted)return;
+    const prNow=renderer.getPixelRatio?.()??1;ratioPeak=Math.max(ratioPeak,prNow);const ratioRel=prNow/ratioPeak;   // rispetto alla risoluzione migliore vista finora: se il gioco l'ha abbassata, il telefono fatica
     V.update(dt,camera);
+    V.setDetail?.(globalThis.__lowQ?.5:ratioRel>=.88?1:ratioRel>=.68?.7:.5);   // telefono in sofferenza (il gioco ha gia' abbassato la risoluzione): meno particelle di fumo
     if(vAudio){vAudio.update(V.snd);
       if(V.phase!==vPhase){vPhase=V.phase;if(vPhase==='engulf'||vPhase==='release')vAudio.hit(vPhase);if(vPhase==='done'){vAudio.stop(3);vAudio=null;}}
       if(V.eyesOpen&&!vOpen){vOpen=true;vAudio.hit('open');}}
@@ -87,6 +89,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
   const ascent=C.ascent=createChapelAscent({view:C,scene,camera,player,controls,audio,fade,soleLight,reduced,onCross:stopSun});
   const onSigil=()=>Math.hypot(player.pos.x-CHAPEL_FINAL_SIGIL[0],player.pos.z-CHAPEL_FINAL_SIGIL[2])<1.45&&Math.abs(player.pos.y-CHAPEL_FINAL_SIGIL[1])<.5;
   const prompt=value=>{if(value===C.near)return;const owned=C.near;C.near=value;if(value){actBtn.textContent=C.finale?'ASCENDI':'APRI';actBtn.classList.remove('hidden');}else if(owned)actBtn.classList.add('hidden');};
+  Object.defineProperty(C,'vortexObj',{get:()=>V});
   C.prepare=()=>prepared??=(async()=>{await Promise.all([C.ready,ascent.ready]);if(vortexReady){const v=await vortexReady;await v?.prepare(renderer,camera,{compile:false});}cinema.show(true);try{await prepare?.({roots:[C.group,ascent.realm,...(C.monument?.fracture.root.children||[])]});}finally{cinema.park();}await C.monument?.fracture.prepare(renderer,camera);C.prepared=true;})();
   C.invalidate=()=>{prepared=null;C.prepared=false;};
   const facing=(target,range,dot)=>{direction.copy(target).sub(player.pos);const distance=direction.length();return distance<range&&distance>.03&&direction.multiplyScalar(1/distance).dot(player.forward)>dot;};
