@@ -14,7 +14,7 @@ export const ESCAPE_STAGES=[
  {id:'first-flight',duration:1.25,z:12.80,height:.88},
  {id:'revelation',duration:5.5,z:13.5},
  {id:'impossible-run',duration:1.5,z:15.0,run:true},
- {id:'approach-left',duration:1.6,z:17.1,run:true,mark:false},
+ {id:'approach-left',duration:2.4,z:17.1,run:true,mark:false},
  {id:'last-run',duration:1.5,z:20.0,action:'jump',run:true,open:1.0},
  {id:'last-flight',duration:1.4,z:22.3,height:1},
  {id:'landing',duration:3.2,z:23.0},

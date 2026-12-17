@@ -17,6 +17,8 @@ const stumble=`function(a){const s=a.state,d=${Z0}-a.player.pos.z,P=a.pressed,id
  if(id==='impossible-run')once('right',()=>a.key('KeyD'));
  if(id==='approach-left'&&d>16.9)once('left',()=>{a.key('KeyA');a.key('KeyA');});
  if(id==='last-run'&&s.elapsed>1.05)once('jump2',()=>a.key('ArrowUp'));}`;
+// un solo errore (resta a destra: prende il giunto destro): sbalzato nella corsia libera, sopravvive
+const oneHit=expert.replace("if(id==='approach-left'&&d>16.9)once('left',()=>{a.key('KeyA');a.key('KeyA');});","");
 // comando anticipato: salta .35 s prima che la finestra si apra, deve restare in coda ed entrare appena la finestra si apre
 const early=expert.replace("if(id==='last-run'&&s.elapsed>1.05)once('jump2',()=>a.key('ArrowUp'));","if(id==='last-run'&&s.elapsed>.65)once('jump2',()=>a.key('ArrowUp'));");
 (async()=>{
@@ -60,6 +62,11 @@ const early=expert.replace("if(id==='last-run'&&s.elapsed>1.05)once('jump2',()=>
   await adv(p,.7);await shot(p,'08-corsa-finale');
   await adv(p,30);await c.close();
   ({c,p}=await open());await p.evaluate(src=>__bot.start(src),expert);
+  const word=()=>p.evaluate(()=>document.querySelector('.escape-turn span').textContent);
+  for(let i=0;i<600;i++){r=await adv(p,.05);if(r.state!=='running'||r.d>=15.0)break;}
+  const w1=await word();console.log('guida a 15 m:',w1,JSON.stringify(r.x));assert.equal(w1,'RESTA QUI · POI A SINISTRA');
+  for(let i=0;i<600;i++){r=await adv(p,.05);if(r.state!=='running'||r.d>=16.75)break;}
+  const w2=await word();console.log('guida a 16,75 m:',w2);assert.equal(w2,'SPOSTATI A SINISTRA');
   r=await adv(p,20);console.log('esperto',JSON.stringify(r));summary.expert=r;
   assert.equal(r.state,'complete');assert.deepEqual(r.actions,['duck','jump','jump']);assert.ok(r.minChase>=4.9,'giocatore esperto non inciampa');
   await c.close();
@@ -78,10 +85,12 @@ const early=expert.replace("if(id==='last-run'&&s.elapsed>1.05)once('jump2',()=>
   console.log('guida',JSON.stringify(guide));assert.equal(guide.hidden,false);assert.equal(guide.word,'SPOSTATI A DESTRA');assert.ok(guide.cells[0].includes('x')&&guide.cells[1].includes('x')&&!guide.cells[2].includes('x'));
   await shot(p,'09-guida-corsia');
   r=await adv(p,40);console.log('centro',JSON.stringify(r));summary.centre=r;
-  assert.ok(r.dead&&['obstacle','crushed'].includes(r.reason));await c.close();
+  assert.ok(r.dead&&r.reason==='crushed','due colpi ravvicinati = caduta');await c.close();
   // 4) inciampo: recuperabile
   ({c,p}=await open());await p.evaluate(src=>__bot.start(src),stumble);r=await adv(p,40);console.log('inciampo',JSON.stringify(r));summary.stumble=r;
   assert.ok(r.minChase<3,'inciampo toglie margine');assert.ok(r.maxSetback>.3,'inciampo ti fa arretrare');assert.ok(r.state==='complete'||r.reason==='crushed');await c.close();
+  // 4b) un solo colpo: si sopravvive
+  ({c,p}=await open());await p.evaluate(src=>__bot.start(src),oneHit);r=await adv(p,40);console.log('un-colpo',JSON.stringify(r).slice(0,200));summary.oneHit=r;assert.equal(r.state,'complete');assert.ok(r.minChase<2.5&&r.minChase>0);await c.close();
   // 5) comando anticipato (buffer)
   ({c,p}=await open());await p.evaluate(src=>__bot.start(src),early);r=await adv(p,40);console.log('anticipato',JSON.stringify(r));summary.early=r;
   assert.equal(r.state,'complete');await c.close();

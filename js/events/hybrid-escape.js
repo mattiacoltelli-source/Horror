@@ -10,7 +10,7 @@ const clamp=THREE.MathUtils.clamp,smooth=(a,b,t)=>THREE.MathUtils.smoothstep(t,a
 const LABEL={duck:['↓','ABBASSATI'],jump:['↑','SALTA']};
 const LANE_STAGES=new Set(['warning','approach','duck','under-beam','approach-gap','impossible-run','approach-left','last-run']);   // qui il giocatore sceglie la corsia; negli altri la camera e' d'autore
 const SWIPE=26;
-const CAUSE={obstacle:'Il blocco ti ha schiacciato: cambia corsia.',crushed:'Il crollo ti ha raggiunto: evita le macerie.',miss:'Troppo lento.'};
+const CAUSE={obstacle:'Il blocco ti ha schiacciato: cambia corsia.',crushed:'Due colpi: il crollo ti ha raggiunto.',miss:'Troppo lento.'};
 export function createHybridEscape({group,mats,bridge,player,controls,camera,audio,z0,scene,structure,onDeath=()=>{},wallPanels=[],ceiling,renderer,reduced=false}){
  const art=createHybridEscapeArt({parent:group,mats,bridge,z0,wallPanels,ceiling,reduced}),E={prepared:false,completed:false,dead:false,art};
  const motion=createEscapeMotion({z0}),fallStart=new THREE.Vector3(),euler=new THREE.Euler(0,0,0,'YXZ'),director=createEscapeDirector({camera,player,art,z0,reduced}),universe=bridge.group?.userData.universe;
@@ -111,24 +111,25 @@ export function createHybridEscape({group,mats,bridge,player,controls,camera,aud
   for(const e of ev){
    if(e.type==='tele')bed?.impact(.16,true);
    else if(e.type==='impact')bed?.impact(.55,true);
-   else if(e.type==='stumble'){vibration();bed?.impact(.7,true);director.kick();dustVeil.classList.remove('hit');void dustVeil.offsetWidth;dustVeil.classList.add('hit');}
+   else if(e.type==='stumble'){hitMessage();vibration();bed?.impact(.7,true);director.kick();dustVeil.classList.remove('hit');void dustVeil.offsetWidth;dustVeil.classList.add('hit');}
    else if(e.type==='crush'&&E.active){E.failIndex=e.index;model.fail('obstacle');return;}
    else if(e.type==='caught'&&E.active){model.fail('crushed');return;}
   }
   // Guida: le 3 corsie sono sempre visibili nei tratti liberi (il pallino segue il dito); le corsie colpite sono rosse e una grande freccia dice dove andare
   const adv=free?laneAdvice(run,d,i=>model.marks[JOINTS[i].stage]!==undefined):null;
   const demo=free&&model.stage.id==='warning'?[1,0,1,2][Math.floor(model.realAge*1.3)%4]:-1;   // all'inizio il pallino fa vedere le corsie da solo
-  const key=!free?'':adv.blocked.map(Number).join('')+(demo>=0?'d'+demo:adv.lane)+adv.dir+(adv.any?'a':'-');
+  const key=!free?'':adv.blocked.map(Number).join('')+(demo>=0?'d'+demo:adv.lane)+adv.dir+adv.then+(adv.any?'a':'-');
   if(key!==lastGuide){
    lastGuide=key;lanesEl.classList.toggle('hidden',!key);
    if(key){cells.forEach((c,l)=>{c.className=(adv.blocked[l]?'x ':'')+((demo>=0?demo:adv.lane)===l?'me':'');});
     lanesEl.classList.toggle('calm',!adv.any);
-    const dir=demo>=0?0:adv.dir;turnEl.classList.toggle('on',dir!==0||demo>=0);turnEl.dataset.dir=dir;turnWord.textContent=dir<0?'SPOSTATI A SINISTRA':dir>0?'SPOSTATI A DESTRA':demo>=0?'SCORRI DI LATO':'';
+    const dir=demo>=0?0:adv.dir,then=demo>=0?0:adv.then,W=['A SINISTRA','','A DESTRA'];turnEl.classList.toggle('on',dir!==0||then!==0||demo>=0);turnEl.dataset.dir=dir;turnWord.textContent=dir!==0?'SPOSTATI '+W[dir+1]:then!==0?'RESTA QUI · POI '+W[then+1]:demo>=0?'SCORRI DI LATO':'';
     edgeL.classList.toggle('on',dir<0&&demo<0);edgeR.classList.toggle('on',dir>0&&demo<0);}
   }
   if(Math.abs(run.pressure-lastPressure)>.02){lastPressure=run.pressure;dustVeil.style.opacity=Math.min(.85,run.pressure*1.1);}
  }
  let lastFree=-1;
+ function hitMessage(){message.textContent='COLPITO · un altro colpo e cadi';const t=message.textContent;setTimeout(()=>{if(message.textContent===t)message.textContent='';},1800);}
  E.updatePlayer=dt=>{
   if(!E.active||!controls.enabled||dt<=0)return;
   controls.consumeLook();const oldZ=player.pos.z,oldX=player.pos.x,previousAge=model.age;
