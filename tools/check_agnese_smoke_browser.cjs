@@ -6,7 +6,7 @@ const root=path.resolve(__dirname,'..'),out=process.env.AGNESE_SMOKE_OUT||'/tmp/
  fs.mkdirSync(path.join(out,'frames'),{recursive:true});fs.mkdirSync(path.join(out,'videos'),{recursive:true});
  const server=await serve(root),browser=await launch(),manifest={tool:'Agnese smoke QA',frames:[],videos:[],errors:[],cases:[],limitations:[]};
  try{
-  const session=new Session(browser,server.base,out,manifest,{maxFrames:12,profile:'yana',inspectionQuality:'mid'});
+  const session=new Session(browser,server.base,out,manifest,{maxFrames:12,profile:process.env.SMOKE_PROFILE||'yana',inspectionQuality:'mid'});
   await session.open('cinematic','torre');const page=session.page;page.on('console',m=>{if(m.type()!=='log')console.log('CONSOLE',m.type(),m.text().slice(0,400));});
   await page.evaluate(async()=>{await __g.scare.loading;await __g.combat.prepare();});
   await session.pose([0,1.62,-305.5],0,0);
