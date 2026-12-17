@@ -74,11 +74,17 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
     if(left<5.2&&left>0){const b=Math.floor(left);if(b!==lastBeat){lastBeat=b;audio.heartbeat?.(.35+.12*(5-b));}}
     if(left<=0){V.reset(camera);vortexStarted=true;vPhase='';vOpen=false;vAudio?.stop(.5);vAudio=audio.vortex?.()||null;hideCount();subtitle.style.opacity=0;subtitle.dataset.cd='0';subtitle.style.whiteSpace='';}
   };
+  // telefono in sofferenza = il gioco ha gia' abbassato la risoluzione rispetto alla migliore vista finora: fumo con meno particelle e buco nero con passi di calcolo piu' lunghi
+  const perfStep=()=>{
+    const prNow=renderer.getPixelRatio?.()??1;ratioPeak=Math.max(ratioPeak,prNow);const ratioRel=prNow/ratioPeak;
+    const k=globalThis.__lowQ?.5:ratioRel>=.88?1:ratioRel>=.68?.7:.5;
+    C.monument?.sun?.lens?.setDetail?.(k);return k;
+  };
   const vortexStep=(dt)=>{
     if(!V||!vortexStarted)return;
-    const prNow=renderer.getPixelRatio?.()??1;ratioPeak=Math.max(ratioPeak,prNow);const ratioRel=prNow/ratioPeak;   // rispetto alla risoluzione migliore vista finora: se il gioco l'ha abbassata, il telefono fatica
+    const k=perfStep();
     V.update(dt,camera);
-    V.setDetail?.(globalThis.__lowQ?.5:ratioRel>=.88?1:ratioRel>=.68?.7:.5);   // telefono in sofferenza (il gioco ha gia' abbassato la risoluzione): meno particelle di fumo
+    V.setDetail?.(k);
     if(vAudio){vAudio.update(V.snd);
       if(V.phase!==vPhase){vPhase=V.phase;if(vPhase==='engulf'||vPhase==='release')vAudio.hit(vPhase);if(vPhase==='done'){vAudio.stop(3);vAudio=null;}}
       if(V.eyesOpen&&!vOpen){vOpen=true;vAudio.hit('open');}}
@@ -111,6 +117,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
   });
   const inside=()=>{
     for(const entry of snapshot.roots)entry.root.visible=false;
+    C.monument?.sun?.lens?.setDetail?.(1);
     C.group.visible=true;scene.fog=new THREE.FogExp2(0x05070c,.0065);
     // Keep broad surfaces in darkness; existing candles provide local warm
     // pools at the entrance and altar. Still only the original two point lights.
@@ -179,7 +186,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
     if(!C.occupied||!(dt>0)||!Number.isFinite(dt))return;
     if(story?.busy()){C.cancel();return;}
     if(C.state==='cinema'){cinema.update(dt);if(C.group.visible)C.updateView?.(dt,time,camera);return;}
-    if(C.state==='ascending'){if(!V?.line)hideCaption();vortexStep(dt);ascent.update(dt);if(C.group.visible)C.updateView?.(dt,time,camera);return;}
+    if(C.state==='ascending'){if(!V?.line)hideCaption();vortexStep(dt);if(!V)perfStep();ascent.update(dt);if(C.group.visible)C.updateView?.(dt,time,camera);return;}
     age+=dt;
     if(C.state==='entering'||C.state==='leaving'){
       hideCaption();fade.style.opacity=age<.45?Math.min(1,age/.45):age<.60?1:Math.max(0,1-(age-.60)/.65);

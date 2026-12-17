@@ -36,7 +36,7 @@ void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Pos
 
 const FRAG = `precision highp float;
 varying vec3 vWorld;
-uniform mat4 uWorldToHole; uniform mat3 uFrame; uniform vec3 uCam; uniform float uRs, uTime, uIn, uOut, uTail, uBright, uDop, uSpeed, uGrain, uRing, uHalo, uWarm, uDens, uFade, uFil, uSwirl, uExt, uGrade, uContrast, uHor, uMicro, uSkyOn, uSkyBr;
+uniform mat4 uWorldToHole; uniform mat3 uFrame; uniform vec3 uCam; uniform float uRs, uTime, uDtK, uIn, uOut, uTail, uBright, uDop, uSpeed, uGrain, uRing, uHalo, uWarm, uDens, uFade, uFil, uSwirl, uExt, uGrade, uContrast, uHor, uMicro, uSkyOn, uSkyBr;
 uniform sampler2D uSkyTex; uniform mat3 uToSky;
 float gT = .5;   // temperatura locale del gas (0..1), scritta da gas() e letta dal colore
 float hash(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -113,7 +113,7 @@ void main() {
     float r = length(p); minR = min(minR, r);
     if (r < 1.0) { cap = true; break; }
     if (r > 36.0 && dot(p, v) > 0.0) break;
-    float dt = clamp(.075 * (r - .85), .018, 1.7);
+    float dt = clamp(.075 * (r - .85), .018, 1.7) * uDtK;   // uDtK > 1: passi piu' lunghi, meno calcoli (telefono in sofferenza)
     vec3 a = -1.5 * h2 * p / (r * r * r * r * r);
     vec3 v1 = normalize(v + a * dt); vec3 p1 = p + v1 * dt;
     if ((p.y > 0.0) != (p1.y > 0.0) && cross_n < 3) {
@@ -214,7 +214,7 @@ export function createBlackHoleLens({ shadowRadius = 4.6, quality = 'high', redu
   const rs = shadowRadius / 2.598;
   const steps = quality === 'low' ? 56 : quality === 'medium' ? 80 : 110;
   const uniforms = {
-    uWorldToHole: { value: new THREE.Matrix4() }, uFrame: { value: new THREE.Matrix3() }, uCam: { value: new THREE.Vector3() }, uRs: { value: rs }, uTime: { value: 0 },
+    uWorldToHole: { value: new THREE.Matrix4() }, uDtK: { value: 1 }, uFrame: { value: new THREE.Matrix3() }, uCam: { value: new THREE.Vector3() }, uRs: { value: rs }, uTime: { value: 0 },
     uIn: { value: P.rin }, uOut: { value: P.rout }, uTail: { value: P.tail }, uBright: { value: P.bright }, uDop: { value: P.doppler }, uSpeed: { value: P.speed }, uGrain: { value: P.grain },
     uRing: { value: P.ring }, uHalo: { value: P.halo }, uWarm: { value: P.warm }, uDens: { value: P.density }, uFade: { value: 1 }, uFil: { value: P.fil }, uSwirl: { value: P.swirl }, uGrade: { value: P.grade }, uContrast: { value: P.contrast }, uHor: { value: P.hor }, uMicro: { value: P.micro }, uSkyOn: { value: 0 }, uSkyBr: { value: .85 }, uSkyTex: { value: null }, uToSky: { value: new THREE.Matrix3() }, uExt: { value: 12 },
   };
@@ -271,6 +271,9 @@ export function createBlackHoleLens({ shadowRadius = 4.6, quality = 'high', redu
     skyObj = object; uniforms.uSkyTex.value = texture; uniforms.uSkyBr.value = brightness;
     const on = () => { uniforms.uSkyOn.value = 1; }; if (ready && ready.then) ready.then(ok => { if (ok !== false) on(); }); else on();
   };
+  // k = 1 qualita' piena; k < 1 integra i raggi con passi piu' lunghi (fino a 1,6 volte): lo schermo resta uguale, il costo cala
+  L.detail = 1;
+  L.setDetail = (k) => { const c = THREE.MathUtils.clamp(k, .5, 1); if (c === L.detail) return; L.detail = c; uniforms.uDtK.value = 1 + (1 - c) * 1.2; };
   L.apply();
   return L;
 }

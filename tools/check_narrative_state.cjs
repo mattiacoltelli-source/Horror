@@ -96,8 +96,8 @@ assert.deepEqual(mirror.calls.at(-1), ['position', -1.3, 1.62, -210]);
     assert.match(copy.NOTE_TEXT[1],/serratura.*chiave/);
     assert.equal(Object.keys(copy.WALL_TEXT).length,7);
     for(const text of Object.values(copy.WALL_TEXT))assert.ok(text.length>0&&!/undefined|\[object Object\]/.test(text));
-    assert.match(copy.WALL_TEXT.w4,/NON ERA\nUN GUASTO/);
-    assert.match(copy.WALL_TEXT.m,personal.namespace.PKEY==='yana'?/ЗСЕРЕДИНИ/:/DA DENTRO/);
+    assert.match(copy.WALL_TEXT.w4,/NON SEI[ \n]SOL[OA]/);
+    assert.match(copy.WALL_TEXT.m,personal.namespace.PKEY==='yana'?/НЕМАЄ/:/NON C'È/);   // muri originali ripristinati: il testo di trama sta nei fogli e nei dialoghi
     assert.ok(copy.noteReadingMs(copy.NOTE_TEXT[1],5000)>=7000,'long optional paper has time to read');
     assert.equal(copy.noteReadingMs('breve'),7000);assert.equal(copy.noteReadingMs('parola '.repeat(200)),18000);
     assert.ok(e && typeof e.A === 'string' && typeof e.B === 'string' && typeof e.BLADE === 'string');
