@@ -50,7 +50,7 @@ export function createHybridEscape({group,mats,bridge,player,controls,camera,aud
  pad.addEventListener('pointerdown',e=>{if(!allowed())return;gestureMoved=false;pointer=e.pointerId;downX=e.clientX;downY=e.clientY;try{button.setPointerCapture(pointer);}catch(_){}e.stopPropagation();});
  pad.addEventListener('pointermove',e=>{if(e.pointerId!==pointer)return;e.stopPropagation();if(Math.hypot(e.clientX-downX,e.clientY-downY)>15)gestureMoved=true;});
  const up=e=>{if(e.pointerId===pointer)pointer=null;};pad.addEventListener('pointerup',up);pad.addEventListener('pointercancel',up);
- // Comandi: swipe sinistra/destra = corsia (un tocco non fa nulla: si scorre), su = salta, giu' = abbassati. Tastiera: A/D/frecce, W/su/Spazio, S/giu'.
+ // Comandi (lo swipe vale anche se parte sopra il pulsante SALTA): swipe sinistra/destra = corsia (un tocco non fa nulla: si scorre), su = salta, giu' = abbassati. Tastiera: A/D/frecce, W/su/Spazio, S/giu'.
  function move(dir){if(!allowed()||model.state!=='running'||!LANE_STAGES.has(model.stage.id))return;if(run.lane.move(dir)){try{navigator.vibrate?.(8);}catch(_){}}}
  function act(action,source){return allowed()&&model.state==='running'&&submit(action,source);}
  addEventListener('keydown',e=>{
@@ -60,7 +60,7 @@ export function createHybridEscape({group,mats,bridge,player,controls,camera,aud
   e.preventDefault();e.stopImmediatePropagation();
   if(hit==='left')move(-1);else if(hit==='right')move(1);else act(hit,'keyboard');
  },true);
- document.addEventListener('pointerdown',e=>{if(!allowed()||e.target.closest?.('.escape-pad'))return;swipe={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),used:false};},true);
+ document.addEventListener('pointerdown',e=>{if(!allowed())return;swipe={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),used:false};},true);
  document.addEventListener('pointermove',e=>{
   if(!swipe||e.pointerId!==swipe.id||!allowed())return;
   const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y;
