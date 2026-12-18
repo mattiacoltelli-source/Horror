@@ -22,7 +22,7 @@ const fail = []; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m)
     await G(() => { for (let i = 0; i < 20; i++) __g.sim(.06, 1 / 60); });   // 1,2 s
     ok(await G(() => __g.chapel.state) === 'cinema', 'dopo ~1,2 s parte la cinematica');
     const prog0 = await G(() => __g.renderer.info.programs.length); let progMax = prog0;
-    const marks = [.3, 1.2, 2.2, 3.2, 4.0, 4.8, 5.5, 6.2, 7.0, 7.7, 8.2, 8.7, 9.2, 9.8, 10.4, 11.0, 11.35, 11.9]; let t = 0, times = [];
+    const marks = [.3, 1.2, 2.2, 3.2, 4.0, 4.8, 5.5, 6.2, 7.0, 7.7, 8.2, 8.7, 9.2, 11.8, 12.5, 13.0, 13.6, 14.2]; let t = 0, times = [];
     const timeline = [];
     for (const m of marks) {
       while (t < m - 1e-6) { const d = Math.min(.05, m - t); await G((d) => __g.sim(d, 1 / 60), d); t += d; }
@@ -37,6 +37,7 @@ const fail = []; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m)
     ok(timeline[0].time === before.time, 'durante la cinematica il conto alla rovescia e\' fermo (' + before.time.toFixed(2) + ' -> ' + timeline[15].time.toFixed(2) + ')');
     ok(timeline[5].y > 100 && timeline[7].y > 110, 'la camera sale sopra la cappella (y ' + timeline[5].y + ' / ' + timeline[7].y + ')');
     ok(timeline[13].y > 1.7 && timeline[13].y < 12 && Math.abs(timeline[13].cx - before.pos[0]) < .5 && timeline[13].cz < before.pos[2] - .5, 'nel ritorno la camera rientra dal punto di partenza (dietro e sopra il corpo, y ' + timeline[13].y + ')');
+    { const d = (s) => Math.hypot(s.cx, s.y - 10, s.cz + 836); ok(d(timeline[12]) > 250 && d(timeline[13]) < 40, 'al ritorno la cappella si vede da lontano e ci si avvicina (distanza ' + d(timeline[12]).toFixed(0) + ' -> ' + d(timeline[13]).toFixed(0) + ' m)'); }
     ok(timeline.some((s) => s.fb > .5), 'il sigillo a terra si accende durante l\'uscita dal corpo');
     ok(timeline[9].hole > .9 && timeline[10].hole > .95, 'il buco nero e\' completo a 7,7-8,2 s');
     ok(timeline[6].hole < .01 && timeline[7].hole < .05, 'fino a ~6,4 s la cappella si vede da sola (nessun buco nero)');

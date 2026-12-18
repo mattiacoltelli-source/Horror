@@ -118,6 +118,20 @@ export function createForbiddenSeal({ hintAfter = 6, viewDistance = 4.8, spotRad
   const floorSeal = S.floorSeal = new THREE.Mesh(new THREE.PlaneGeometry(FLOOR_D * 1.04, FLOOR_D * 1.04), floorMat);
   floorSeal.name = 'sigillo-a-terra'; floorSeal.rotation.set(-Math.PI / 2, 0, rotationY + Math.PI); floorSeal.position.set(spot.x, floorY + .012, spot.z); floorSeal.renderOrder = 1; parent.add(floorSeal);
   S.floorGlow = { base: .03, inside: .045, k: .03 };
+  // INVITO: il sigillo a terra respira piano e un'onda di brace scorre lungo le sue vene verso il centro. E' l'unico indizio che li' si deve entrare:
+  // niente colonne ne' luci in scena, solo emissione sul disco (uniform in piu', nessun materiale ne' costo nuovo). Si spegne a rito compiuto e durante la cinematica.
+  const INV = { uInv: { value: 0 }, uInvWave: { value: 0 }, uInvR: { value: 1.2 }, uInvHalo: { value: 0 } };
+  floorMat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, INV);
+    shader.fragmentShader = 'uniform float uInv, uInvWave, uInvR, uInvHalo;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { float ir = length(vEmissiveMapUv - .5) * 2.;
+        vec3 veins = texture2D(emissiveMap, vEmissiveMapUv).rgb;
+        float wave = exp(-pow((ir - uInvR) / .17, 2.)) * uInvWave;
+        totalEmissiveRadiance += veins * (uInv * vec3(1., .56, .42) + wave * vec3(1., .8, .58));
+        totalEmissiveRadiance += uInvHalo * diffuseColor.rgb * vec3(1., .26, .14) * (1. - smoothstep(.5, 1., ir)); }`);
+  };
+  floorMat.customProgramCacheKey = () => 'seal-floor-invite-1';
+  S.invite = { k: 0, t: 0, dist: 30, enabled: true };
   const emit = (type, detail = {}) => { S.events.dispatchEvent(new CustomEvent(type, { detail: { seal: S, ...detail } })); };
   const burst = (r, n = 5, k = 1.25) => { for (let i = 0; i < n; i++) { const a = i / n * TAU + Math.random() * .6; surf.touch(.5 + Math.cos(a) * r / 2, .5 + Math.sin(a) * r / 2, k); } };
   ritual.on((type, d) => {
@@ -152,6 +166,7 @@ export function createForbiddenSeal({ hintAfter = 6, viewDistance = 4.8, spotRad
   S.setViewer = (pos, forward) => {
     S.group.getWorldPosition(vSeal); vTo.copy(vSeal).sub(pos); const d = vTo.length() || 1;
     const inside = Math.hypot(pos.x - spot.x, pos.z - spot.z) < spot.r + (S.inSpot ? .2 : 0), near = inside;
+    S.invite.dist = Math.hypot(pos.x - spot.x, pos.z - spot.z);
     S.inSpot = inside;   // dentro il fumo (anche senza guardare il disco): la cappella ferma il conto alla rovescia
     S.viewing = near && vTo.multiplyScalar(1 / d).dot(forward) > (S.viewing ? .78 : .86);
   };
@@ -160,6 +175,13 @@ export function createForbiddenSeal({ hintAfter = 6, viewDistance = 4.8, spotRad
     S.mist?.update(dt, S.group.visible);
     floorSeal.visible = S.group.visible;
     { const F = S.floorGlow; F.k += ((S.inSpot ? F.inside : F.base) - F.k) * Math.min(1, dt * 1.2); floorMat.emissiveIntensity = F.k + (S.floorBoost || 0); }
+    { const I = S.invite, on = I.enabled && S.group.visible && S.state !== 'complete' && !(S.floorBoost > .01);
+      I.k += ((on ? (S.inSpot ? .5 : 1) : 0) - I.k) * Math.min(1, dt * .9); I.t += dt;
+      const near = .6 + .4 * (1 - Math.min(1, Math.max(0, (I.dist - 4) / 26))), breath = reduced ? .5 : .5 + .5 * Math.sin(I.t * TAU / 4.4), ph = (I.t / 6.5) % 1;
+      INV.uInv.value = I.k * near * (.04 + .12 * breath);
+      INV.uInvHalo.value = I.k * near * (.02 + .05 * breath);
+      INV.uInvR.value = 1.15 - 1.2 * ph;
+      INV.uInvWave.value = reduced || S.inSpot ? 0 : I.k * near * .5 * Math.sin(Math.PI * ph); }
     S.time += dt; U.uSlT.value = S.time;
     S.pointer?.update(dt);
     if (S.state !== 'complete') ritual.update(dt);
