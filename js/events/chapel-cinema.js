@@ -46,7 +46,7 @@ export function createChapelCinema({ view, scene, camera, player, controls, audi
     document.body.append(vig, flash);
   };
   // --- stato del volo
-  const seal = view.monument?.seal; let sunLens = null, sunDepth = null;
+  const seal = view.monument?.seal; let sunLens = null, sunDepth = null, sunG = null; const sunRef = new THREE.Vector3();
   const SUN = new THREE.Vector3(), FARP = new THREE.Vector3(), CHAP = new THREE.Vector3(), RAY = new THREE.Vector3();   // sole nero, camera lontana, punto sulla stessa retta
   // posizione nella ripresa "cappella da fuori": parte sopra l'ingresso e gira piano attorno al centro salendo un poco (v 0..1)
   const showPose = (v, out) => { const a = -.6 * v, r = 64; return out.set(Math.sin(a) * r, lerp(125, 170, v), -836 + Math.cos(a) * r); };
@@ -76,6 +76,7 @@ export function createChapelCinema({ view, scene, camera, player, controls, audi
       player.pos.copy(E); player.yaw = saved.yaw; player.pitch = saved.pitch; player.speedNow = 0;
     }
     if (sunLens?.mesh?.material && sunDepth !== null) { sunLens.mesh.material.depthWrite = sunDepth; sunDepth = null; }
+    if (sunLens?.setReferenceView && sunG) sunLens.setReferenceView(sunRef.set(0, 1.62 - sunG.position.y, -815 - sunG.position.z));   // vista di riferimento originale (come in black-sun.js)
     give(); saved = null; if (seal) seal.floorBoost = 0; group.visible = false; grime.opacity = 0; setFx(0, 0);
     bed?.stop?.(.3); bed = null; hit?.stop?.(.4); hit = null; subtitle.style.opacity = 0; subtitle.style.whiteSpace = ''; lineIx = -1;
     K.state = 'idle';
@@ -92,7 +93,7 @@ export function createChapelCinema({ view, scene, camera, player, controls, audi
     F.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)); BACK.copy(F).negate();
     PB.copy(E).addScaledVector(BACK, 4.5).add(tmp.set(0, 7, 0));
     PC.set(0, 125, -772);
-    const sp = view.monument?.seal?.spot; SP.set(sp?.x ?? E.x, 0, sp?.z ?? E.z); sunLens = view.monument?.sun?.lens || null;
+    const sp = view.monument?.seal?.spot; SP.set(sp?.x ?? E.x, 0, sp?.z ?? E.z); sunLens = view.monument?.sun?.lens || null; sunG = view.monument?.sun?.group || null;
     view.monument?.sun?.group?.getWorldPosition(SUN); if (!view.monument?.sun?.group) SUN.set(0, 94, -881);
     showPose(1, CQ); RAY.copy(CQ).sub(SUN); R0 = RAY.length(); RAY.normalize(); FARP.copy(SUN).addScaledVector(RAY, FAR_DIST);   // la camera si allontana lungo la retta sole-cappella: il buco nero resta dietro la cappella, sempre nello stesso punto
     // la lente del sole nero scrive la profondita': dall'alto tagliava via le parti di muro "dietro" il suo piano. Per la cinematica non deve scriverla.
@@ -156,6 +157,8 @@ export function createChapelCinema({ view, scene, camera, player, controls, audi
     grime.opacity = ss(t / 1.2) * (1 - ss((t - T.reEnd + .1) / .6));
     if (scene.fog?.isFogExp2) scene.fog.density = lerp(saved.fog, .0005, clamp01((outP.y - 4) / 60));
     if (hemi) hemi.intensity = lerp(saved.hemi, baseHemi * hemiK, ss(t / .6) * (1 - ss((t - T.reEnd) / .5)));
+    // il disco del buco nero resta orientato rispetto alla camera come lo si vede dall'interno: da lontano non cambia forma (niente disco giallo di fronte)
+    if (sunLens?.setReferenceView && sunG) { sunG.updateWorldMatrix(true, false); sunLens.setReferenceView(sunG.worldToLocal(sunRef.copy(outP))); }
     apply(outP, outQ, fov, near, roll); setFx(vg, fl);
   };
   K.update = (dt) => {
