@@ -42,3 +42,5 @@ browser check_chapel_epilogue_browser.cjs
 browser check_forbidden_seal_game_browser.cjs
 browser check_vortex_detail_browser.cjs
 browser check_ending_coda_browser.cjs
+vm check_adaptive_audio.cjs
+browser check_adaptive_audio_browser.cjs

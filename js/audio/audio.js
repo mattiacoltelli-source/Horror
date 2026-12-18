@@ -9,12 +9,24 @@ import { createCollapseAudio } from './collapse.js';
 import { createSmokeBreathAudio } from './smoke-breath.js';
 import { createPortalAudio } from './hall-portal.js';
 import { createVortexAudio } from './vortex.js';
+import { createTensionLayer } from './tension-layer.js';
+
+// Acustica per stanza: quanto riverbero, quanto scuro e quanto grave l'ambiente. Chiave sconosciuta = profilo di base.
+const ROOMS = {
+  base: { send: 0.35, verb: 2400, amb: 220 },
+  tunnel: { send: 0.32, verb: 2100, amb: 200 },
+  cellar: { send: 0.42, verb: 1800, amb: 190 },
+  ward: { send: 0.3, verb: 3800, amb: 260 },
+  morgue: { send: 0.27, verb: 4200, amb: 250 },
+  warehouse: { send: 0.5, verb: 2200, amb: 170 },
+  tower: { send: 0.45, verb: 1500, amb: 150 },
+};
 
 const vib = (p) => { try { navigator.vibrate?.(p); } catch (_) {} };   // solo Android; altrove non fa nulla
 
 export function createAudio() {
   let ctx = null, master, amb, hum, accents, verb, verbSend, drips = null, noiseBuf, ok = false, duckLevel = 1;
-  let motifScore = null, silenced = false, paused = false;
+  let motifScore = null, silenced = false, paused = false, tensionLayer = null, ambLP = null, reverbLP = null, shockAmp = 0, shockAt = -99, tensionAt = -99, tensionOn = false;
   const sfxBuf = {};   // suoni registrati (mp3 corti, mono): { nome: AudioBuffer }, caricati dopo il primo tocco
   const A = {
     get ready() { return ok; },
@@ -38,6 +50,15 @@ export function createAudio() {
     },
     ambientCue(kind, position) { return A.ambienceAllowed ? createAmbientCue(ctx, noiseBuf, accents, kind, position) : null; },
     hallPressure() { return ok ? createHallPressure(ctx, noiseBuf, master, verbSend, () => steps) : null; },
+    // Acustica della stanza e strato di tensione (pilotati da tension.js)
+    setRoom(name) {
+      if (!ok || !ambLP) return; const r = ROOMS[name] || ROOMS.base, t = ctx.currentTime;
+      verbSend.gain.setTargetAtTime(r.send, t, 1.2); reverbLP.frequency.setTargetAtTime(r.verb, t, 1.2); ambLP.frequency.setTargetAtTime(r.amb, t, 1.2);
+    },
+    setTension(v) { if (!ok) return; tensionAt = ctx.currentTime; tensionOn = v > 0; if (!paused && !silenced) tensionLayer?.set(v, duckLevel > 0.5 ? 1 : 0); else tensionLayer?.set(0, 0); },
+    softBeat(level) { if (ok && !paused && !silenced && duckLevel > 0.5) tensionLayer?.beat(level); },
+    shock(a = 0.5) { if (!ok) return; shockAmp = Math.min(1, A.shockLevel + a); shockAt = ctx.currentTime; },
+    get shockLevel() { return ok ? shockAmp * Math.exp(-Math.max(0, ctx.currentTime - shockAt) / 7) : 0; },
     // Cellula narrativa a tre note: portal/fracture/bridge/sister/agnese.
     // key evita ripetizioni nella partita; level puo' solo attenuare (0..1).
     motif(cue, options) { return motifScore?.play(cue, options) ?? null; },
@@ -140,7 +161,7 @@ export function createAudio() {
     // impatto sul vetro (pos: THREE.Vector3). 2 colpi ravvicinati.
     glassHit(pos, power = 1) {
       vib([50, 20, 70 * Math.min(1.5, power)]);
-      if (!ok) return; const t = ctx.currentTime;
+      if (!ok) return; A.shock(0.5); const t = ctx.currentTime;
       motifScore?.block(2.5);
       const pan = ctx.createPanner(); pan.panningModel = 'HRTF'; pan.distanceModel = 'inverse'; pan.refDistance = 2.5; pan.rolloffFactor = 0.8;
       pan.positionX.value = pos.x; pan.positionY.value = pos.y; pan.positionZ.value = pos.z;
@@ -161,7 +182,7 @@ export function createAudio() {
     // portone di ferro che sbatte contro i muri
     doorBang(pos, power = 1) {
       vib([Math.round(70 * power), 40, Math.round(110 * power)]);
-      if (!ok) return; const t = ctx.currentTime;
+      if (!ok) return; A.shock(0.5); const t = ctx.currentTime;
       motifScore?.block(3);
       const pan = ctx.createPanner(); pan.panningModel = 'HRTF'; pan.distanceModel = 'inverse'; pan.refDistance = 3; pan.rolloffFactor = 0.7;
       pan.positionX.value = pos.x; pan.positionY.value = pos.y; pan.positionZ.value = pos.z;
@@ -214,7 +235,7 @@ export function createAudio() {
     },
     // JUMP SCARE (organico, niente toni elettrici): colpo del corpo + ruggito di rumore formantico + respiro a scatto
     scare() {
-      if (!ok) return; const t = ctx.currentTime;
+      if (!ok) return; A.shock(0.7); const t = ctx.currentTime;
       silenced = false; motifScore?.block(3.5);
       master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(0.95, t);
       // colpo sub
@@ -287,7 +308,7 @@ export function createAudio() {
     },
     // COLPO DI PISTOLA: schiocco + corpo + tonfo + coda di riverbero lunga; poi fischio nelle orecchie
     shot(power = 1) {
-      if (!ok) return; const t = ctx.currentTime;
+      if (!ok) return; A.shock(0.35); const t = ctx.currentTime;
       motifScore?.block(3.4);
       const nz = (dur, ftype, f, q, peak, dec, st = Math.random()) => { const s = ctx.createBufferSource(); s.buffer = noiseBuf; const fl = ctx.createBiquadFilter(); fl.type = ftype; fl.frequency.value = f; fl.Q.value = q; const g = ctx.createGain();
         g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak * power, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0008, t + dec); s.connect(fl); fl.connect(g); g.connect(master); g.connect(verbSend); s.start(t, st, dur); };
@@ -505,7 +526,7 @@ export function createAudio() {
     const len = Math.floor(sr * 2.6), ir = ctx.createBuffer(2, len, sr);
     for (let c = 0; c < 2; c++) { const a = ir.getChannelData(c); for (let i = 0; i < len; i++) a[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
     verb = ctx.createConvolver(); verb.buffer = ir;
-    const vf = ctx.createBiquadFilter(); vf.type = 'lowpass'; vf.frequency.value = 2400;
+    const vf = ctx.createBiquadFilter(); vf.type = 'lowpass'; vf.frequency.value = 2400; reverbLP = vf;
     verbSend = ctx.createGain(); verbSend.gain.value = 0.35;
     verbSend.connect(vf); vf.connect(verb); verb.connect(master);
     // Gli accenti discreti seguono gli stessi silenzi dell'ambiente principale.
@@ -519,7 +540,10 @@ export function createAudio() {
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 220;
     amb = ctx.createGain(); amb.gain.value = 0.5;
     const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.07; lg.gain.value = 70; lfo.connect(lg); lg.connect(lp.frequency); lfo.start();
-    as.connect(lp); lp.connect(amb); amb.connect(master); as.start();
+    as.connect(lp); lp.connect(amb); amb.connect(master); as.start(); ambLP = lp;
+    tensionLayer = createTensionLayer(ctx, noiseBuf, master);
+    // se nessuno aggiorna la tensione (cappella, spazio, finale) lo strato si spegne e l'acustica torna neutra
+    setInterval(() => { if (tensionOn && ctx.currentTime - tensionAt > 0.7) { tensionOn = false; tensionLayer.set(0, 0); A.setRoom('base'); } }, 500);
 
     // ronzio elettrico 50/100/150 Hz
     hum = ctx.createGain(); hum.gain.value = 0.035; hum.connect(master);
