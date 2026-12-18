@@ -14,6 +14,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 export const CINEMA = { squeeze: .6, outEnd: 2.6, launchEnd: 4.3, showEnd: 6.2, pullEnd: 8.6, farEnd: 9.4, dive: 11.9, reEnd: 13.4, end: 14.0 };
 const LINES = [[1.0, 'stai uscendo da te.'], [3.9, 'da fuori non è una chiesa.'], [7.4, 'è un buco nero.'], [9.5, 'torna giù.']];
 const HOLE = new THREE.Vector3(0, 10, -836);          // centro della cappella
+const SUN_GROW = 4.5;                                 // quanto ingrandisce il buco nero da lontano (resta grande sullo schermo)
 const FAR_DIST = 1500;                                // distanza (dal sole nero) a cui della cappella resta un puntino accanto al buco nero
 // luce ambiente (emisferica, solo un numero: niente luci nuove) quando la cappella e' vista da fuori
 const HEMI_REF = .825 * 1.13;                          // luce ambiente di riferimento con cui sono state tarate le riprese
@@ -25,6 +26,16 @@ export function createChapelCinema({ view, scene, camera, player, controls, audi
   // --- sporco sul pavimento: dall'alto le lastre uguali tradiscono la finzione (si accende con l'uscita dal corpo, sparisce al rientro)
   const grime = createFloorGrime({ hole: view.monument?.seal?.spot ? { x: view.monument.seal.spot.x, z: view.monument.seal.spot.z, r: 4.6 } : null, low });
   view.group.add(grime.mesh); grime.opacity = 0;
+  // --- scomparsa a grande distanza: l'architettura (non il cielo, non il sole nero, non la cinematica) vive in un gruppo che si riduce su se' stesso, nello stesso punto, solo quando la camera e' lontanissima
+  const shr = new THREE.Group(); shr.name = 'cappella-lontananza'; view.group.add(shr);
+  const KEEP = new Set(['cappella-cielo', 'cappella-cielo-condiviso', 'sole-nero', 'vortice-di-fumo', 'buco-nero-polvere', 'cinematica-sigillo', 'cappella-lontananza']);
+  let moved = [];
+  const take = () => { moved = view.group.children.filter((c) => c !== shr && !KEEP.has(c.name)); for (const c of moved) shr.add(c); };
+  const give = () => { for (const c of moved) view.group.add(c); moved = []; shr.position.set(0, 0, 0); shr.scale.set(1, 1, 1); shr.visible = true; };
+  const setFar = (k) => {   // k: 1 = visibile intera, 0 = sparita (riduzione attorno al centro della cappella)
+    if (k >= .9995) { shr.position.set(0, 0, 0); shr.scale.set(1, 1, 1); shr.visible = true; return; }
+    const sc = Math.max(k, .0008); shr.scale.setScalar(sc); shr.position.copy(HOLE).multiplyScalar(1 - sc); shr.visible = k > .004;
+  };
   // --- velature: vignetta (tunnel vision) e lampo
   let vig = null, flash = null;
   const fx = () => {
@@ -36,7 +47,7 @@ export function createChapelCinema({ view, scene, camera, player, controls, audi
     document.body.append(vig, flash);
   };
   // --- stato del volo
-  const seal = view.monument?.seal; let sunLens = null, sunDepth = null, sunBright = null;
+  const seal = view.monument?.seal; let sunLens = null, sunDepth = null, sunBright = null, sunScale = null;
   const SUN = new THREE.Vector3(), FARP = new THREE.Vector3(), CHAP = new THREE.Vector3(), RAY = new THREE.Vector3();   // sole nero, camera lontana, punto sulla stessa retta
   // posizione nella ripresa "cappella da fuori": parte sopra l'ingresso e gira piano attorno al centro salendo un poco (v 0..1)
   const showPose = (v, out) => { const a = -.6 * v, r = 64; return out.set(Math.sin(a) * r, lerp(125, 170, v), -836 + Math.cos(a) * r); };
@@ -65,9 +76,10 @@ export function createChapelCinema({ view, scene, camera, player, controls, audi
       if (player.motionOwner === owner) player.motionOwner = saved.owner;
       player.pos.copy(E); player.yaw = saved.yaw; player.pitch = saved.pitch; player.speedNow = 0;
     }
+    { const g = view.monument?.sun?.group; if (g && sunScale !== null) { g.scale.setScalar(sunScale); sunScale = null; } }
     if (sunLens?.uniforms?.uBright && sunBright !== null) { sunLens.uniforms.uBright.value = sunBright; sunBright = null; }
     if (sunLens?.mesh?.material && sunDepth !== null) { sunLens.mesh.material.depthWrite = sunDepth; sunDepth = null; }
-    saved = null; if (seal) seal.floorBoost = 0; group.visible = false; grime.opacity = 0; setFx(0, 0);
+    give(); saved = null; if (seal) seal.floorBoost = 0; group.visible = false; grime.opacity = 0; setFx(0, 0);
     bed?.stop?.(.3); bed = null; hit?.stop?.(.4); hit = null; subtitle.style.opacity = 0; subtitle.style.whiteSpace = ''; lineIx = -1;
     K.state = 'idle';
   };
@@ -87,9 +99,10 @@ export function createChapelCinema({ view, scene, camera, player, controls, audi
     view.monument?.sun?.group?.getWorldPosition(SUN); if (!view.monument?.sun?.group) SUN.set(0, 94, -881);
     showPose(1, CQ); RAY.copy(CQ).sub(SUN); R0 = RAY.length(); RAY.normalize(); FARP.copy(SUN).addScaledVector(RAY, FAR_DIST);   // la camera si allontana lungo la retta sole-cappella: il buco nero resta dietro la cappella, sempre nello stesso punto
     // la lente del sole nero scrive la profondita': dall'alto tagliava via le parti di muro "dietro" il suo piano. Per la cinematica non deve scriverla.
+    { const g = view.monument?.sun?.group; if (g && sunScale === null) sunScale = g.scale.x; }
     if (sunLens?.uniforms?.uBright && sunBright === null) sunBright = sunLens.uniforms.uBright.value;
     if (sunLens?.mesh?.material && sunDepth === null) { sunDepth = sunLens.mesh.material.depthWrite; sunLens.mesh.material.depthWrite = false; }
-    group.visible = true;
+    group.visible = true; take(); setFar(1);
     player.frozen = true; player.speedNow = 0; controls?.reset?.(); if (controls) controls.lookOnly = true;
     owner = { updatePlayer() { if (K.state === 'play') K.pose(); } }; player.motionOwner = owner;
     camera.far = 3200; hit = audio.collapseScene?.([HOLE.x, HOLE.y, HOLE.z]) || null;
@@ -143,10 +156,14 @@ export function createChapelCinema({ view, scene, camera, player, controls, audi
     }
     // il sigillo a terra si accende (sangue vivo) mentre esci, poi si spegne
     if (seal) seal.floorBoost = .85 * Math.max(ss((t - .15) / 1.3) * (1 - ss((t - 4.6) / 1.6)), ss((t - T.dive + .4) / .9) * (1 - ss((t - T.reEnd) / .6)));
+    // piu' ci si allontana piu' il buco nero cresce (resta grande e bello anche a 1,5 km) e la nebbia scioglie la cappella fino a farla sparire
+    const kD = ss((outP.distanceTo(SUN) - R0) / (FAR_DIST - R0));
+    if (K.state === 'play') setFar(1 - ss((kD - .5) / .42));   // lontanissimo la cappella sparisce, restando dov'e'
+    { const g = view.monument?.sun?.group; if (g && sunScale !== null) g.scale.setScalar(sunScale * lerp(1, SUN_GROW, kD)); }
     // da lontano il buco nero e' tutto quello che resta: gli si da' un po' piu' luce mentre ci si allontana e poi di nuovo mentre si torna
-    if (sunBright !== null) sunLens.uniforms.uBright.value = sunBright * (1 + .9 * ss((t - 7) / 1.3) * (1 - ss((t - T.dive + 1.6) / 1.2)));
+    if (sunBright !== null) sunLens.uniforms.uBright.value = sunBright * (1 + .4 * ss((t - 7) / 1.3) * (1 - ss((t - T.dive + 1.6) / 1.2)));
     grime.opacity = ss(t / 1.2) * (1 - ss((t - T.reEnd + .1) / .6));
-    if (scene.fog?.isFogExp2) scene.fog.density = lerp(saved.fog, outP.y > 30 ? .0009 : .0005, clamp01((outP.y - 4) / 60));   // da lontano la nebbia scioglie la cappella e resta il buco nero
+    if (scene.fog?.isFogExp2) scene.fog.density = lerp(saved.fog, .0005 + .0013 * kD, clamp01((outP.y - 4) / 60));
     if (hemi) hemi.intensity = lerp(saved.hemi, baseHemi * hemiK, ss(t / .6) * (1 - ss((t - T.reEnd) / .5)));
     apply(outP, outQ, fov, near, roll); setFx(vg, fl);
   };
