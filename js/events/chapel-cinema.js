@@ -33,7 +33,21 @@ export function createChapelCinema({ view, scene, camera, player, controls, audi
   hole.add(lens.mesh);
   // --- sporco sul pavimento: dall'alto le lastre uguali tradiscono la finzione (si accende con l'uscita dal corpo, sparisce al rientro)
   const grime = createFloorGrime({ hole: view.monument?.seal?.spot ? { x: view.monument.seal.spot.x, z: view.monument.seal.spot.z, r: 4.6 } : null, low });
-  group.add(grime.mesh); grime.opacity = 0;
+  // --- risucchio: durante la cinematica l'architettura (non il cielo, non la cinematica stessa) si raccoglie in un gruppo che si contrae nel centro del buco e poi ricresce.
+  //     Cosi' la cappella diventa il buco nero invece di restargli sovrapposta.
+  const shr = new THREE.Group(); shr.name = 'cappella-risucchio'; view.group.add(shr);
+  const KEEP = new Set(['cappella-cielo', 'cappella-cielo-condiviso', 'sole-nero', 'vortice-di-fumo', 'buco-nero-polvere', 'cinematica-sigillo', 'cappella-risucchio']);
+  let moved = [];
+  const take = () => { moved = view.group.children.filter((c) => c !== shr && c !== group && !KEEP.has(c.name)); for (const c of moved) shr.add(c); };
+  const give = () => { for (const c of moved) view.group.add(c); moved = []; shr.position.set(0, 0, 0); shr.rotation.set(0, 0, 0); shr.scale.set(1, 1, 1); shr.visible = true; };
+  const pv = new THREE.Vector3();
+  const setShrink = (k, th) => {   // k: 1 = intera, 0 = sparita; si contrae verso il centro del buco, si allunga un poco in alto e ruota
+    if (k >= .9995 && !th) { shr.position.set(0, 0, 0); shr.rotation.set(0, 0, 0); shr.scale.set(1, 1, 1); shr.visible = true; return; }
+    const sc = Math.max(k, .0008), sy = sc * (1 + 1.3 * (1 - k));
+    shr.scale.set(sc, sy, sc); shr.rotation.set(0, th, 0);
+    pv.set(HOLE.x * sc, HOLE.y * sy, HOLE.z * sc).applyEuler(shr.rotation); shr.position.copy(HOLE).sub(pv); shr.visible = k > .004;
+  };
+  shr.add(grime.mesh); grime.opacity = 0;
   // --- velature: vignetta (tunnel vision) e lampo
   let vig = null, flash = null;
   const fx = () => {
@@ -75,7 +89,7 @@ export function createChapelCinema({ view, scene, camera, player, controls, audi
       player.pos.copy(E); player.yaw = saved.yaw; player.pitch = saved.pitch; player.speedNow = 0;
       view.monument?.sun?.group && (view.monument.sun.group.visible = true);
     }
-    saved = null; hole.visible = false; if (seal) seal.floorBoost = 0; group.visible = false; lens.uniforms.uFade.value = 0; grime.opacity = 0; setFx(0, 0);
+    give(); saved = null; hole.visible = false; hole.scale.setScalar(1); if (seal) seal.floorBoost = 0; group.visible = false; lens.uniforms.uFade.value = 0; grime.opacity = 0; setFx(0, 0);
     bed?.stop?.(.3); bed = null; hit?.stop?.(.4); hit = null; subtitle.style.opacity = 0; subtitle.style.whiteSpace = ''; lineIx = -1;
     K.state = 'idle';
   };
@@ -94,7 +108,7 @@ export function createChapelCinema({ view, scene, camera, player, controls, audi
     CQ.set(E.x, 300, E.z + 2);
     const sp = view.monument?.seal?.spot; SP.set(sp?.x ?? E.x, 0, sp?.z ?? E.z); sunLens = view.monument?.sun?.lens || null;
     if (sunLens?.uniforms.uSkyOn.value > .5 && !lens.sky) { lens.sky = true; lens.setSky({ texture: sunLens.uniforms.uSkyTex.value, object: view.group.getObjectByName('cappella-cielo-condiviso'), brightness: .85 }); }   // il buco piega anche stelle e nebulose
-    group.visible = true; hole.visible = false;
+    group.visible = true; hole.visible = false; take(); setShrink(1, 0);
     player.frozen = true; player.speedNow = 0; controls?.reset?.(); if (controls) controls.lookOnly = true;
     owner = { updatePlayer() { if (K.state === 'play') K.pose(); } }; player.motionOwner = owner;
     camera.far = 3000; hit = audio.collapseScene?.([HOLE.x, HOLE.y, HOLE.z]) || null;
@@ -134,7 +148,7 @@ export function createChapelCinema({ view, scene, camera, player, controls, audi
       tmp.copy(PD).multiplyScalar((1 - ps) * (1 - ps)).addScaledVector(CQ, 2 * ps * (1 - ps)).addScaledVector(PB, ps * ps); outP.copy(tmp);
       tgt.copy(HOLE).add(tmp2.set(0, 10, 0)).lerp(SP, ss(s)); aim(outP, tgt, outQ);
       fov = lerp(62, 74, ps); roll = .129 * ps + .7 * (1 - ps) * Math.sin(s * 5); near = outP.y > 30 ? 1 : .06; vg = lerp(.28, .2, ps); hemiK = lerp(2.7, 1.9, ps);
-      fl = .5 * Math.exp(-Math.pow((s - .8) / .07, 2));   // lampo di soglia: si rientra nella cappella
+      fl = .3 * Math.exp(-Math.pow((s - .8) / .05, 2));   // lampo di soglia: si rientra nella cappella
     } else if (t < T.reEnd) {   // ritorno: lo stesso percorso dell'uscita, al contrario; il sigillo a terra si riaccende e ti riprende
       const b = outBody(1 - sss((t - T.dive) / (T.reEnd - T.dive))); fov = b.fov; roll = b.roll; vg = b.vg; hemiK = b.hemi;
     } else {   // rientrato nel corpo: lampo, scossa, il campo si riapre
@@ -144,9 +158,12 @@ export function createChapelCinema({ view, scene, camera, player, controls, audi
     // il sigillo a terra si accende (sangue vivo) mentre esci, poi si spegne
     if (seal) seal.floorBoost = .85 * Math.max(ss((t - .15) / 1.3) * (1 - ss((t - 4.6) / 1.6)), ss((t - T.dive + .4) / .9) * (1 - ss((t - T.reEnd) / .6)));
     // lente: sboccia mentre la cappella si allontana, sparisce nel tuffo
-    let lf = ss((t - T.bloom - .1) / 1.2) * (1 - ss((t - T.plunge - .45) / .5));   // il buco resta mentre si cade e si apre solo sull'ultimo tratto
+    // la cappella si contrae nel centro del buco (6,15-7,75 s), il buco nasce da un punto in mezzo e cresce; al ritorno si richiude (8,4-9,1 s) e la cappella ricresce intorno alla camera
+    const cv = ss((t - 6.15) / 1.6), rv = ss((t - 8.3) / .85);
+    if (K.state === 'play') { if (t < T.plunge) setShrink(Math.pow(1 - cv, 1.4), 2.4 * cv * cv); else setShrink(Math.pow(rv, 1.3), -2.4 * (1 - rv) * (1 - rv)); }
+    const lk = ss((t - 6.3) / 1.1) * (1 - ss((t - 8.4) / .7));
     if (t < T.plunge && t > T.bloom && t < T.bloom + .4) fl = Math.max(fl, .35 * (1 - (t - T.bloom) / .4));
-    hole.visible = lf > .001; lens.uniforms.uFade.value = lf;
+    hole.visible = lk > .01; hole.scale.setScalar(Math.max(.02, lk)); lens.uniforms.uFade.value = clamp01(lk * 5); const lf = (t > T.bloom - .1 && t < T.plunge + 1.4) ? 1 : 0;
     grime.opacity = ss(t / 1.2) * (1 - ss((t - T.reEnd + .1) / .6));
     const sun = view.monument?.sun; if (sun?.group) sun.group.visible = lf < .02;
     if (scene.fog?.isFogExp2) scene.fog.density = lerp(saved.fog, .0005, clamp01((outP.y - 4) / 60));
