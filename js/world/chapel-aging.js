@@ -126,11 +126,7 @@ if(chK>.001){
  float bs=texture2D(uChNoise,cw*.043+.5).b;
  float blot=smoothstep(.52,.76,bs),tide=smoothstep(.49,.52,bs)-smoothstep(.52,.57,bs);
  aged*=mix(vec3(1.),vec3(.5,.48,.43),blot)*(1.-.24*tide);
- float cr=texture2D(uChNoise,mat2(.6,.8,-.8,.6)*cw*.26).g;
- float gate=step(.8,chH(vec2(bk.r*53.,bc.x+bc.y)));
- float crack=smoothstep(.955,.992,cr)*gate*chFade*(1.-bk.b);
- aged*=1.-.55*crack;
- chBump=-(bk.b*.9+(1.-smoothstep(0.,.45,bk.g))*.35+crack)*chFade;
+ chBump=-(bk.b*.9+(1.-smoothstep(0.,.45,bk.g))*.35)*chFade;
  diffuseColor.rgb=mix(diffuseColor.rgb,aged,chK);chBump*=chK;
 }
 `;
@@ -161,7 +157,7 @@ export function installChapelAging(material, kind, { noise, blocks, mode = 1 }) 
     f = f.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + BUMP);
     shader.fragmentShader = f;
   };
-  material.customProgramCacheKey = () => prior + '|chapel-aging-1-' + kind + '-' + mode;
+  material.customProgramCacheKey = () => prior + '|chapel-aging-2-' + kind + '-' + mode;
   material.needsUpdate = true;
   return material;
 }

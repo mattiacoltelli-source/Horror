@@ -160,8 +160,8 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   // Heavy, static drapery: no cloth simulation and no per-frame vertices.
   const cloth=new THREE.PlaneGeometry(2.8,23,20,20),cp=cloth.attributes.position;
   for(let i=0;i<cp.count;i++){const x=cp.getX(i),y=cp.getY(i),fall=(11.5-y)/23;cp.setXYZ(i,x,y-Math.pow(fall,6)*(.35+.4*Math.sin(x*5+.6)),.27*Math.sin(x*5.1)+.08*Math.sin(x*10.4+fall));}
-  // Keep the central carved face unobstructed; a single hanging strip is off-axis.
-  cloth.computeVertexNormals();add('cloth',cloth,11.3,22,-867.35,.8);
+  // The red banner was removed by design (too flat/saturated); geometry is left unused.
+  cloth.dispose();
   const door=new THREE.Group();door.name='porta-umana-cappella';group.add(door);
   box('metal',0,1.04,-800.04,1.04,2.08,.12,.55);
   for(const x of[-.58,.58])box('metal',x,1.08,-800.14,.11,2.2,.13,.8);
