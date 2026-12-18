@@ -9,6 +9,7 @@ import { createCosmicDeadwood } from './cosmic-details.js';
 import { createCosmicCampfire } from './cosmic-campfire.js';
 import { createCosmicStars } from './cosmic-stars.js';
 import { createCosmicSkyPlates } from './cosmic-sky-plates.js';
+import { createCosmicSkyHole } from './cosmic-sky-hole.js';
 import { COSMIC_SKY_IMAGE } from './cosmic-sky-image.js';
 import { sharedSpaceSky, spaceSkyMaterial } from './shared-space-sky.js';
 
@@ -113,6 +114,7 @@ export function createCosmicLandscape({x,z,xStart=x+.4,uvScale=[1.6,1.6]}) {
   // Keep the existing fine stars over the panorama; also works without decoding.
   const stars=createCosmicStars({lowQuality:!!globalThis.__lowQ}),starMaterial=stars.material;skyGroup.add(stars);
   const celestial=createCosmicSkyPlates(celestialTexture,{lowQuality:!!globalThis.__lowQ});skyGroup.add(celestial);
+  const farHole=createCosmicSkyHole({lowQuality:!!globalThis.__lowQ});if(farHole)skyGroup.add(farHole);   // presagio del buco nero della cappella: una placca lontanissima
   const panorama=sharedSpaceSky(),skyMaterial=spaceSkyMaterial(panorama.target.texture);
   const dome=new THREE.Mesh(new THREE.SphereGeometry(48,globalThis.__lowQ?16:24,globalThis.__lowQ?10:12),skyMaterial);
   // Present the Milky Way above the exit. This orientation stays fixed in the
@@ -128,12 +130,12 @@ export function createCosmicLandscape({x,z,xStart=x+.4,uvScale=[1.6,1.6]}) {
   return {
     group,groundTexture,groundMaterial:terrainMaterial,ready,status,height,lava,
     followCamera(camera) {if(group.visible){skyGroup.position.copy(camera.position);const t=(globalThis.performance?.now?.()??0)/1000;campfire.update(t);lava.update(t);}},
-    setSkyBrightness(v) {skyMaterial.uniforms.uBrightness.value=v;starMaterial.color.setScalar(v);celestial.material.color.setScalar(v);},
+    setSkyBrightness(v) {skyMaterial.uniforms.uBrightness.value=v;starMaterial.color.setScalar(v);celestial.material.color.setScalar(v);farHole?.material.color.setScalar(v);},
     setSurfaceBrightness(v) {lava.setBrightness(v);campfire.setBrightness(v);},
     prepare(renderer,scene,camera) {
       return prepared??=(async()=>{
         await ready;
-        for(const t of [groundTexture,lavaTexture,celestialTexture,...(status.sharedSky?[panorama.target.texture]:[])])if(t.image)renderer.initTexture(t);
+        for(const t of [groundTexture,lavaTexture,celestialTexture,...(farHole?[farHole.userData.texture]:[]),...(status.sharedSky?[panorama.target.texture]:[])])if(t.image)renderer.initTexture(t);
         group.updateMatrixWorld(true);
         if(renderer.compileAsync)await renderer.compileAsync(group,camera,scene);else renderer.compile(group,camera,scene);
         status.prepared=true;
