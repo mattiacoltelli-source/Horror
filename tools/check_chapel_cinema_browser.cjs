@@ -22,15 +22,15 @@ const fail = []; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m)
     await G(() => { for (let i = 0; i < 20; i++) __g.sim(.06, 1 / 60); });   // 1,2 s
     ok(await G(() => __g.chapel.state) === 'cinema', 'dopo ~1,2 s parte la cinematica');
     const prog0 = await G(() => __g.renderer.info.programs.length); let progMax = prog0;
-    const marks = [.3, 1.2, 2.2, 3.2, 4.0, 4.8, 5.5, 6.2, 7.0, 7.7, 8.2, 8.7, 9.2, 11.8, 12.5, 13.0, 13.6, 14.2]; let t = 0, times = [];
+    const marks = [.3, 1.2, 2.2, 3.2, 4.0, 4.8, 5.5, 6.2, 7.0, 7.7, 8.2, 8.7, 9.2, 12.0, 12.8, 13.2, 13.7, 14.3]; let t = 0, times = [];
     const timeline = [];
     for (const m of marks) {
       while (t < m - 1e-6) { const d = Math.min(.05, m - t); await G((d) => __g.sim(d, 1 / 60), d); t += d; }
-      const s = await G(() => ({ st: __g.chapel.state, t: __g.chapel.cinema.t, y: +__g.camera.position.y.toFixed(1), cx: __g.camera.position.x, cz: __g.camera.position.z, fov: +__g.camera.fov.toFixed(1), held: __g.chapel.held, time: __g.chapel.time, hole: __g.chapel.cinema.lens.uniforms.uFade.value, fb: __g.chapel.monument.seal.floorBoost, sub: document.getElementById('subtitle')?.textContent, subo: document.getElementById('subtitle')?.style.opacity }));
+      const s = await G(() => ({ st: __g.chapel.state, t: __g.chapel.cinema.t, y: +__g.camera.position.y.toFixed(1), cx: __g.camera.position.x, cz: __g.camera.position.z, fov: +__g.camera.fov.toFixed(1), held: __g.chapel.held, time: __g.chapel.time, sun: (() => { const u = __g.chapel.monument.sun?.group; return u ? (u.visible ? 1 : 0) + ':' + u.scale.x.toFixed(3) : 'x'; })(), layout: __g.chapel.group.children.filter((c) => c.name !== 'cappella-cielo').map((c) => c.name + c.position.toArray().join(',') + c.scale.toArray().join(',')), fb: __g.chapel.monument.seal.floorBoost, sub: document.getElementById('subtitle')?.textContent, subo: document.getElementById('subtitle')?.style.opacity }));
       timeline.push(s); progMax = Math.max(progMax, await G(() => __g.renderer.info.programs.length));
       await page.waitForTimeout(250); await page.screenshot({ path: path.join(out, 'c' + String(m.toFixed(2)).replace('.', '_') + '.png') });
     }
-    console.log(timeline.map((s) => `${s.st} t=${(+s.t).toFixed(2)} y=${s.y} fov=${s.fov} hole=${(+s.hole).toFixed(2)} sub=${s.subo === '1' ? JSON.stringify(s.sub) : '-'}`).join('\n'));
+    console.log(timeline.map((s) => `${s.st} t=${(+s.t).toFixed(2)} y=${s.y} fov=${s.fov} sun=${s.sun} sub=${s.subo === '1' ? JSON.stringify(s.sub) : '-'}`).join('\n'));
     console.log('programmi shader: all\'avvio ' + prog0 + ', massimo durante ' + progMax);
     ok(progMax === prog0, 'nessun nuovo shader compilato durante la cinematica (+' + (progMax - prog0) + ')');
     ok(timeline.slice(0, 16).every((s) => s.st === 'cinema'), 'resta in cinema fino all\'atterraggio');
@@ -39,8 +39,8 @@ const fail = []; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m)
     ok(timeline[13].y > 1.7 && timeline[13].y < 12 && Math.abs(timeline[13].cx - before.pos[0]) < .5 && timeline[13].cz < before.pos[2] - .5, 'nel ritorno la camera rientra dal punto di partenza (dietro e sopra il corpo, y ' + timeline[13].y + ')');
     { const d = (s) => Math.hypot(s.cx, s.y - 10, s.cz + 836); ok(d(timeline[12]) > 250 && d(timeline[13]) < 40, 'al ritorno la cappella si vede da lontano e ci si avvicina (distanza ' + d(timeline[12]).toFixed(0) + ' -> ' + d(timeline[13]).toFixed(0) + ' m)'); }
     ok(timeline.some((s) => s.fb > .5), 'il sigillo a terra si accende durante l\'uscita dal corpo');
-    ok(timeline[9].hole > .9 && timeline[10].hole > .95, 'il buco nero e\' completo a 7,7-8,2 s');
-    ok(timeline[6].hole < .01 && timeline[7].hole < .05, 'fino a ~6,4 s la cappella si vede da sola (nessun buco nero)');
+    ok(timeline.slice(0, 16).every((s) => s.layout.every((l, i) => l === timeline[0].layout[i]) && s.sun === timeline[0].sun), 'la cappella non si sposta ne\' si deforma e il sole nero resta com\'e\' per tutta la cinematica ' + JSON.stringify(timeline.slice(0, 16).map((s) => s.layout.filter((l, i) => l !== timeline[0].layout[i])).filter((a) => a.length).slice(0, 1)));
+    { const d = (s) => Math.hypot(s.cx, s.y - 10, s.cz + 836); ok(d(timeline[11]) > 600 && d(timeline[12]) > 850, 'ti allontani fino a vedere solo il buco nero (distanza ' + d(timeline[11]).toFixed(0) + ' -> ' + d(timeline[12]).toFixed(0) + ' m)'); }
     ok(timeline.some((s) => s.subo === '1' && /buco nero/.test(s.sub || '')), 'sottotitolo "è un buco nero"');
     const end = await G(() => ({ st: __g.chapel.state, held: __g.chapel.held, fov: __g.camera.fov, far: __g.camera.far, near: __g.camera.near, fog: __g.scene.fog.density, hemi: __g.scene.children.find((o) => o.isHemisphereLight).intensity, frozen: __g.player.frozen, owner: !!__g.player.motionOwner, cam: __g.camera.position.toArray(), pos: __g.player.pos.toArray(), holds: [...__g.chapel.holds], cin: __g.chapel.cinema.state, vig: document.getElementById('chapel-cinema-vig')?.style.opacity, flash: document.getElementById('chapel-cinema-flash')?.style.opacity }));
     console.log(JSON.stringify(end));
