@@ -4,6 +4,7 @@
 // Il conto alla rovescia lo tiene fermo chi la chiama (C.holdTimer('cinema')).
 import * as THREE from 'three';
 import { createBlackHoleLens } from '../world/black-hole.js';
+import { createFloorGrime } from '../world/chapel-floor-grime.js';
 
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const ss = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
@@ -16,7 +17,7 @@ const LINES = [[1.0, 'stai uscendo da te.'], [3.9, 'da fuori non è una chiesa.'
 const HOLE = new THREE.Vector3(0, 10, -836);          // centro della cappella (il buco nero nasce qui)
 const HOLE_DIR = new THREE.Vector3(0, .33, .944);      // da dove lo si guarda alla fine (il disco resta quasi di taglio)
 // luce ambiente (emisferica, solo un numero: niente luci nuove) quando la cappella e' vista da fuori
-const HEMI_SHOW = 6;
+const HEMI_SHOW = 3.4;   // la cappella vista da fuori: abbastanza luce per leggerla, non tanta da mostrare che e' finta
 const AZ = -.95;                                       // quanto gira la camera attorno al buco nero
 const dirAt = (w) => new THREE.Vector3().copy(HOLE_DIR).applyAxisAngle(new THREE.Vector3(0, 1, 0), AZ * ss(w));
 const HOLE_DIST = 520;                                // distanza finale; durante la ripresa si parte da piu' lontano e ci si avvicina piano
@@ -29,6 +30,9 @@ export function createChapelCinema({ view, scene, camera, player, controls, audi
   const lens = createBlackHoleLens({ shadowRadius: 48, quality: low ? 'low' : 'medium', reduced, params: { bright: 1.7, rout: 7.4, tail: low ? 6 : 10, density: 1.2, far: 0 } });
   lens.material.depthTest = false; lens.mesh.renderOrder = 6; lens.uniforms.uFade.value = 0; lens.setReferenceView(HOLE_DIR);
   hole.add(lens.mesh);
+  // --- sporco sul pavimento: dall'alto le lastre uguali tradiscono la finzione (si accende con l'uscita dal corpo, sparisce al rientro)
+  const grime = createFloorGrime({ hole: view.monument?.seal?.spot ? { x: view.monument.seal.spot.x, z: view.monument.seal.spot.z, r: 4.6 } : null, low });
+  group.add(grime.mesh); grime.opacity = 0;
   // --- velature: vignetta (tunnel vision) e lampo
   let vig = null, flash = null;
   const fx = () => {
@@ -70,7 +74,7 @@ export function createChapelCinema({ view, scene, camera, player, controls, audi
       player.pos.copy(E); player.yaw = saved.yaw; player.pitch = saved.pitch; player.speedNow = 0;
       view.monument?.sun?.group && (view.monument.sun.group.visible = true);
     }
-    saved = null; hole.visible = false; if (seal) seal.floorBoost = 0; group.visible = false; lens.uniforms.uFade.value = 0; setFx(0, 0);
+    saved = null; hole.visible = false; if (seal) seal.floorBoost = 0; group.visible = false; lens.uniforms.uFade.value = 0; grime.opacity = 0; setFx(0, 0);
     bed?.stop?.(.3); bed = null; hit?.stop?.(.4); hit = null; subtitle.style.opacity = 0; subtitle.style.whiteSpace = ''; lineIx = -1;
     K.state = 'idle';
   };
@@ -119,7 +123,7 @@ export function createChapelCinema({ view, scene, camera, player, controls, audi
     } else if (t < T.showEnd) {   // la cappella vista da fuori: piano, maestosa, con il tempo di guardarla (muri, colonne, altare, sigillo ancora acceso)
       const u = (t - T.launchEnd) / (T.showEnd - T.launchEnd), v = ss(u);
       showPose(v, outP); aim(outP, tgt.set(0, 0, -836), outQ);
-      fov = lerp(78, 74, v); roll = -.06 * Math.sin(Math.PI * u); near = 1; vg = .1; hemiK = HEMI_SHOW;
+      fov = lerp(78, 74, v); roll = -.06 * Math.sin(Math.PI * u); near = 1; vg = .24; hemiK = HEMI_SHOW;
     } else if (t < T.plunge) {   // si allarga: la cappella vista da fuori, poi il buco nero la inghiotte
       const u = sss((t - T.showEnd) / (T.swingEnd - T.showEnd)), w = (t - T.showEnd) / (T.plunge - T.showEnd);   // w: avvicinamento lento fino al tuffo
       tmp.copy(HOLE).addScaledVector(dirAt(w), lerp(640, HOLE_DIST, w)); showPose(1, PS); outP.lerpVectors(PS, tmp, u); outP.y += 40 * Math.sin(Math.PI * u); aim(outP, tmp2.set(0, 10 * u, -836), outQ);
@@ -142,6 +146,7 @@ export function createChapelCinema({ view, scene, camera, player, controls, audi
     let lf = ss((t - T.bloom - .1) / 1.2) * (1 - ss((t - T.plunge - .45) / .5));   // il buco resta mentre si cade e si apre solo sull'ultimo tratto
     if (t < T.plunge && t > T.bloom && t < T.bloom + .4) fl = Math.max(fl, .35 * (1 - (t - T.bloom) / .4));
     hole.visible = lf > .001; lens.uniforms.uFade.value = lf;
+    grime.opacity = ss(t / 1.2) * (1 - ss((t - T.reEnd + .1) / .6));
     const sun = view.monument?.sun; if (sun?.group) sun.group.visible = lf < .02;
     if (scene.fog?.isFogExp2) scene.fog.density = lerp(saved.fog, .0005, clamp01((outP.y - 4) / 60));
     if (hemi) hemi.intensity = baseHemi * hemiK;
