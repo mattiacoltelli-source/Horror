@@ -22,7 +22,7 @@ const fail = []; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m)
     await G(() => { for (let i = 0; i < 20; i++) __g.sim(.06, 1 / 60); });   // 1,2 s
     ok(await G(() => __g.chapel.state) === 'cinema', 'dopo ~1,2 s parte la cinematica');
     const prog0 = await G(() => __g.renderer.info.programs.length); let progMax = prog0;
-    const marks = [.3, 1.2, 2.2, 3.2, 4.0, 4.8, 5.5, 6.2, 7.0, 7.7, 8.2, 8.7, 9.2, 12.0, 12.8, 13.2, 13.7, 14.3]; let t = 0, times = [];
+    const marks = [.3, 1.2, 2.2, 3.2, 4.0, 4.8, 5.5, 6.2, 7.0, 7.7, 8.2, 8.7, 9.0, 10.8, 11.5, 12.0, 12.4, 13.0]; let t = 0, times = [];
     const timeline = [];
     for (const m of marks) {
       while (t < m - 1e-6) { const d = Math.min(.05, m - t); await G((d) => __g.sim(d, 1 / 60), d); t += d; }
@@ -37,12 +37,12 @@ const fail = []; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m)
     ok(timeline[0].time === before.time, 'durante la cinematica il conto alla rovescia e\' fermo (' + before.time.toFixed(2) + ' -> ' + timeline[15].time.toFixed(2) + ')');
     ok(timeline[5].y > 100 && timeline[7].y > 110, 'la camera sale sopra la cappella (y ' + timeline[5].y + ' / ' + timeline[7].y + ')');
     ok(timeline[13].y > 1.7 && timeline[13].y < 12 && Math.abs(timeline[13].cx - before.pos[0]) < .5 && timeline[13].cz < before.pos[2] - .5, 'nel ritorno la camera rientra dal punto di partenza (dietro e sopra il corpo, y ' + timeline[13].y + ')');
-    { const d = (s) => Math.hypot(s.cx, s.y - 10, s.cz + 836); ok(d(timeline[12]) > 250 && d(timeline[13]) < 40, 'al ritorno la cappella si vede da lontano e ci si avvicina (distanza ' + d(timeline[12]).toFixed(0) + ' -> ' + d(timeline[13]).toFixed(0) + ' m)'); }
+    { const d = (s) => Math.hypot(s.cx, s.y - 10, s.cz + 836); ok(d(timeline[12]) > 250 && d(timeline[13]) < 40, 'al ritorno ti avvicini veloce da lontano (distanza ' + d(timeline[12]).toFixed(0) + ' -> ' + d(timeline[13]).toFixed(0) + ' m)'); }
     ok(timeline.some((s) => s.fb > .5), 'il sigillo a terra si accende durante l\'uscita dal corpo');
     ok(timeline.slice(0, 16).every((s) => s.layout.every((l, i) => l === timeline[0].layout[i]) && s.sun.startsWith('1:')), 'la cappella non si sposta ne\' si deforma e il sole nero resta sempre visibile ' + JSON.stringify(timeline.slice(0, 16).map((s) => s.layout.filter((l, i) => l !== timeline[0].layout[i])).filter((a) => a.length).slice(0, 1)));
-    ok(timeline.slice(0, 9).every((s) => s.far === 1) && timeline[12].far < .05 && timeline[17].far === 1, 'la cappella resta intera e ferma finche\' e\' vicina, sparisce lontanissimo (scala ' + timeline[12].far.toFixed(3) + ') e a fine cinematica torna intera');
-    { const k = (s) => +s.sun.split(':')[1]; ok(k(timeline[12]) > 3 * k(timeline[0]) && k(timeline[17]) === k(timeline[0]), 'da lontano il buco nero ingrandisce (x' + (k(timeline[12]) / k(timeline[0])).toFixed(1) + ') e a fine cinematica torna com\'era'); }
-    { const d = (s) => Math.hypot(s.cx, s.y - 10, s.cz + 836); ok(d(timeline[11]) > 600 && d(timeline[12]) > 850, 'ti allontani fino a vedere solo il buco nero (distanza ' + d(timeline[11]).toFixed(0) + ' -> ' + d(timeline[12]).toFixed(0) + ' m)'); }
+    ok(timeline.slice(0, 8).every((s) => s.far === 1) && timeline[10].far < .05 && timeline[11].far < .05 && timeline[17].far === 1, 'la cappella resta intera e ferma finche\' e\' vicina, sparisce quando sei lontano (scala ' + timeline[10].far.toFixed(3) + ') e a fine cinematica torna intera');
+    ok(timeline.slice(0, 17).every((s) => s.sun === timeline[0].sun), 'il buco nero non viene ingrandito ne\' alterato per tutta la cinematica (' + timeline[0].sun + ')');
+    { const d = (s) => Math.hypot(s.cx, s.y - 10, s.cz + 836); ok(d(timeline[10]) > 350 && d(timeline[11]) > 350, 'ti allontani veloce fino a ~450 m (distanza ' + d(timeline[10]).toFixed(0) + ' -> ' + d(timeline[11]).toFixed(0) + ' m)'); }
     ok(timeline.some((s) => s.subo === '1' && /buco nero/.test(s.sub || '')), 'sottotitolo "è un buco nero"');
     const end = await G(() => ({ st: __g.chapel.state, held: __g.chapel.held, fov: __g.camera.fov, far: __g.camera.far, near: __g.camera.near, fog: __g.scene.fog.density, hemi: __g.scene.children.find((o) => o.isHemisphereLight).intensity, frozen: __g.player.frozen, owner: !!__g.player.motionOwner, cam: __g.camera.position.toArray(), pos: __g.player.pos.toArray(), holds: [...__g.chapel.holds], cin: __g.chapel.cinema.state, vig: document.getElementById('chapel-cinema-vig')?.style.opacity, flash: document.getElementById('chapel-cinema-flash')?.style.opacity }));
     console.log(JSON.stringify(end));
