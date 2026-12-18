@@ -17,6 +17,7 @@ const LINES = [[1.0, 'stai uscendo da te.'], [3.9, 'da fuori non è una chiesa.'
 const HOLE = new THREE.Vector3(0, 10, -836);          // centro della cappella (il buco nero nasce qui)
 const HOLE_DIR = new THREE.Vector3(0, .33, .944);      // da dove lo si guarda alla fine (il disco resta quasi di taglio)
 // luce ambiente (emisferica, solo un numero: niente luci nuove) quando la cappella e' vista da fuori
+const HEMI_REF = .825 * 1.13;                          // luce ambiente di riferimento con cui sono state tarate le riprese
 const HEMI_SHOW = 3.4;   // la cappella vista da fuori: abbastanza luce per leggerla, non tanta da mostrare che e' finta
 const AZ = -.95;                                       // quanto gira la camera attorno al buco nero
 const dirAt = (w) => new THREE.Vector3().copy(HOLE_DIR).applyAxisAngle(new THREE.Vector3(0, 1, 0), AZ * ss(w));
@@ -85,7 +86,7 @@ export function createChapelCinema({ view, scene, camera, player, controls, audi
     if (K.state !== 'idle' || reduced) return false;
     fx(); K.state = 'play'; K.t = 0; done = onDone; fired = new Set(); lineIx = -1;
     saved = { fov: camera.fov, near: camera.near, far: camera.far, fog: scene.fog?.isFogExp2 ? scene.fog.density : 0, hemi: hemi?.intensity ?? 1, frozen: player.frozen, lookOnly: controls?.lookOnly ?? false, owner: player.motionOwner ?? null, yaw: player.yaw, pitch: player.pitch };
-    baseHemi = saved.hemi;
+    baseHemi = HEMI_REF;   // la luce della cinematica e' tarata a parte: non segue quella (piu' alta) dell'interno
     E.copy(player.pos); qP.setFromEuler(euler.set(player.pitch, player.yaw, 0));
     F.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)); BACK.copy(F).negate();
     PB.copy(E).addScaledVector(BACK, 4.5).add(tmp.set(0, 7, 0));
@@ -149,7 +150,7 @@ export function createChapelCinema({ view, scene, camera, player, controls, audi
     grime.opacity = ss(t / 1.2) * (1 - ss((t - T.reEnd + .1) / .6));
     const sun = view.monument?.sun; if (sun?.group) sun.group.visible = lf < .02;
     if (scene.fog?.isFogExp2) scene.fog.density = lerp(saved.fog, .0005, clamp01((outP.y - 4) / 60));
-    if (hemi) hemi.intensity = baseHemi * hemiK;
+    if (hemi) hemi.intensity = lerp(saved.hemi, baseHemi * hemiK, ss(t / .6) * (1 - ss((t - T.reEnd) / .5)));
     apply(outP, outQ, fov, near, roll); setFx(vg, fl);
   };
   K.update = (dt) => {

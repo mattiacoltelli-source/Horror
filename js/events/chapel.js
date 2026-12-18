@@ -54,7 +54,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
     const cd=C.monument?.candles;if(!V||!C.finale||!cd)return;const I=candleInit();if(!I)return;
     const t=C.time;let sum=0;
     for(let i=0;i<I.N;i++){
-      const T=COUNT_AT+COUNT*(I.rank[i]+1)/I.N;let f=vortexStarted?0:1-ss(T-1.4,T,t);
+      const T=COUNT_AT+COUNT*(I.rank[i]+1)/I.N;let f=vortexStarted?0:1-.5*ss(T-1.4,T,t);   // durante il conto alla rovescia le candele calano ma non si spengono: restano zone illuminate
       if(f>0&&f<1)f*=Math.max(0,.62+.38*Math.sin(t*47+i*3.1));
       I.aL.array[i]=I.bL[i]*f;I.aG.array[i]=I.bG[i]*f;sum+=f;
     }
@@ -123,7 +123,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
     // pools at the entrance and altar. Still only the original two point lights.
     // Thirteen percent more ambient fill over the previous .825 reveals stone
     // detail, preserving candle emission and sky brightness. Restore on exit.
-    lights.grade({fog:0x05070c,hemi:[0xc1ccdf,0x77705e,.825*1.13]});
+    lights.grade({fog:0x05070c,hemi:[0xc1ccdf,0x77705e,.825*1.13*1.9]});
     lights.setLamps(CHAPEL_PRACTICAL_LIGHTS,10,0xffa45d);lights.override=null;lights.mapPoint=null;
     for(const lamp of lights.lamps){lamp.mode='steady';lamp.dip=0;}
     player.pos.set(.1,1.62,-802.8);player.yaw=0;player.pitch=C.finale?.28:.10;player.box=C.bounds;player.speedNow=0;
