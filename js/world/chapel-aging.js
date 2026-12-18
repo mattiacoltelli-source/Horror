@@ -166,7 +166,9 @@ export function installChapelAging(material, kind, { noise, blocks, mode = 1 }) 
   return material;
 }
 
-export function chapelAgingMode(search = typeof location !== 'undefined' ? location.search : '') {
+// Default: whole chapel (2). ?materiali=0 turns it off, ?materiali=1 ages only the left half (x<0) for before/after comparison.
+export function chapelAgingMode(search = typeof location !== 'undefined' ? location.search : null) {
+  if (search === null) return 0;
   const m = /[?&]materiali=(\d)/.exec(search);
-  return m ? +m[1] : 0;
+  return m ? +m[1] : 2;
 }

@@ -186,13 +186,13 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   materials.plinth.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance *= vColor.rgb;');};
   materials.plinth.customProgramCacheKey=()=> 'chapel-plinth-static-bounce-1';
   materials.spire=surface({map:agedStone},0xb3b6b9);materials.spire.transparent=true;materials.spire.depthWrite=false;
-  // Prototype (opt-in, ?materiali=1 left half / =2 whole chapel): procedural ageing layer on the chapel-owned stone materials.
+  // Procedural (default on; ?materiali=0 off, =1 left half only): ageing layer on the chapel-owned stone materials.
   const agingMode=chapelAgingMode();
   if(agingMode){
     let blocksDone;jobs.push(new Promise(done=>blocksDone=done));
     const blocks=loader.load('assets/tex/chapel/ashlar-blocks.webp',()=>blocksDone(),undefined,()=>blocksDone());blocks.wrapS=blocks.wrapT=THREE.RepeatWrapping;blocks.colorSpace=THREE.NoColorSpace;
     const aging={noise:createChapelNoise(lowQuality?128:256),blocks,mode:agingMode};
-    installChapelAging(materials.floor,'floor',aging);installChapelAging(materials.stone,'wall',aging);installChapelAging(materials.spire,'wall',aging);
+    installChapelAging(materials.floor,'floor',aging);installChapelAging(materials.stone,'wall',aging);installChapelAging(materials.spire,'wall',aging);installChapelAging(materials.plinth,'wall',aging);
   }
   fracture.bind(materials);
   for(const[k,pieces]of Object.entries(batches)){if(!pieces.length){const g=new THREE.BufferGeometry();for(const[a,n]of Object.entries({position:3,normal:3,uv:2,color:k==='spire'?4:3}))g.setAttribute(a,new THREE.Float32BufferAttribute([],n));pieces.push(g);}const geo=mergeGeometries(pieces);for(const g of pieces)g.dispose();geo.computeBoundingSphere();const mesh=new THREE.Mesh(geo,materials[k]);mesh.name='cappella-'+k;group.add(mesh);}
