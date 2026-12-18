@@ -24,7 +24,8 @@ export const ESCAPE_ACTIONS=ESCAPE_STAGES.filter(s=>s.action).length;
 // Architectural age stays authored: the existing fractures and impacts remain
 // synchronized as the cinematic accelerates; button windows use real seconds.
 export const escapeRate=stage=>stage.action||stage.run?1:stage.id==='warning'||stage.id==='revelation'||stage.id==='landing'?2.2:3.2;
-export const ESCAPE_BUFFER=.45;
+export const ESCAPE_BUFFER=.8;   // un comando dato in anticipo resta in coda fino a 0,8 s
+export const ESCAPE_GRACE=.7;    // secondi in piu' dopo la fine della finestra prima che l'azione mancata sia una caduta
 export const ESCAPE_FALL_SECONDS=6.8;   // durata dell'animazione di caduta (in secondi d'autore)
 export const ESCAPE_FALL_REAL=3;        // quanto dura davvero: l'animazione scorre piu' veloce
 const FALL_SPEED=ESCAPE_FALL_SECONDS/ESCAPE_FALL_REAL;
@@ -51,7 +52,7 @@ export function createEscapeState({onStage=()=>{},onAction=()=>{},onFail=()=>{},
    // Travel samples the exact endpoint before enter() captures the next pose.
    let left=dt;
    while(left>1e-9&&s.state==='running'){
-    const rate=escapeRate(stage()),end=stage().duration+(stage().action ? .2:0),used=Math.min(left,Math.max(0,(end-s.elapsed)/rate));
+    const rate=escapeRate(stage()),end=stage().duration+(stage().action ? ESCAPE_GRACE:0),used=Math.min(left,Math.max(0,(end-s.elapsed)/rate));
     s.realAge+=used;s.elapsed+=used*rate;s.age+=used*rate;left-=used;onStep(used,s);
     if(s.elapsed>=end-1e-9){if(stage().action)s.fail('miss');else advance();}else break;
    }

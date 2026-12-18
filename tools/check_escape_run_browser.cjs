@@ -20,6 +20,8 @@ const stumble=`function(a){const s=a.state,d=${Z0}-a.player.pos.z,P=a.pressed,id
 // un solo errore (resta a destra: prende il giunto destro): sbalzato nella corsia libera, sopravvive
 const oneHit=expert.replace("if(id==='approach-left'&&d>16.9)once('left',()=>{a.key('KeyA');a.key('KeyA');});","");
 // comando anticipato: salta .35 s prima che la finestra si apra, deve restare in coda ed entrare appena la finestra si apre
+// in ritardo: ogni azione arriva ~0,3 s dopo la vecchia fine della finestra (duck 1,1 s, salto 1,2 s, ultimo salto 1,5 s): ora si perdona
+const late=expert.replace("if(id==='duck')once('duck',()=>a.key('ArrowDown'));","if(id==='duck'&&s.elapsed>1.4)once('duck',()=>a.key('ArrowDown'));").replace("if(id==='approach-gap')once('jump1',()=>a.key('ArrowUp'));","if(id==='approach-gap'&&s.elapsed>1.5)once('jump1',()=>a.key('ArrowUp'));").replace("if(id==='last-run'&&s.elapsed>1.05)once('jump2',()=>a.key('ArrowUp'));","if(id==='last-run'&&s.elapsed>1.8)once('jump2',()=>a.key('ArrowUp'));");
 const early=expert.replace("if(id==='last-run'&&s.elapsed>1.05)once('jump2',()=>a.key('ArrowUp'));","if(id==='last-run'&&s.elapsed>.65)once('jump2',()=>a.key('ArrowUp'));");
 (async()=>{
  const out=process.env.ESCAPE_OUT||'/tmp/escape-run';fs.mkdirSync(out,{recursive:true});
@@ -94,6 +96,9 @@ const early=expert.replace("if(id==='last-run'&&s.elapsed>1.05)once('jump2',()=>
   // 5) comando anticipato (buffer)
   ({c,p}=await open());await p.evaluate(src=>__bot.start(src),early);r=await adv(p,40);console.log('anticipato',JSON.stringify(r));summary.early=r;
   assert.equal(r.state,'complete');await c.close();
+  // 6) azioni in ritardo (oltre la vecchia finestra): si passa lo stesso
+  ({c,p}=await open());await p.evaluate(src=>__bot.start(src),late);r=await adv(p,40);console.log('in-ritardo',JSON.stringify(r).slice(0,200));summary.late=r;
+  assert.equal(r.state,'complete');assert.deepEqual(r.actions,['duck','jump','jump']);await c.close();
   assert.deepEqual(errors,[]);fs.writeFileSync(path.join(out,'summary.json'),JSON.stringify(summary,null,1));console.log('tutto ok');
  }finally{await browser.close();await server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

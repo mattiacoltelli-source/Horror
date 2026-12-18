@@ -44,3 +44,4 @@ browser check_vortex_detail_browser.cjs
 browser check_ending_coda_browser.cjs
 vm check_adaptive_audio.cjs
 browser check_adaptive_audio_browser.cjs
+browser check_escape_run_browser.cjs
