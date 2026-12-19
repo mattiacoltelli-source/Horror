@@ -99,11 +99,11 @@ const BODY_FRAG = `
       if (rr < rb) {
         vec2 bq = qb / rb; float zz = sqrt(max(0., 1. - dot(bq, bq)));
         float sh = .3 + .7 * max(dot(vec3(bq, zz), normalize(vec3(-.4, .55, .72))), 0.);
-        vec3 ball = vec3(.62, .04, .028) * sh * (.35 + .65 * zz) * (.85 + .2 * uPulse + .5 * uSuck);
+        vec3 ball = vec3(.3, .028, .02) * sh * (.35 + .65 * zz) * (.9 + .1 * uPulse + .2 * uSuck);   // rosso sangue secco, opaco: niente bagliore
         ball *= 1. - .5 * smoothstep(.05, .9, bq.y) * .6;   // la palpebra superiore ombreggia
         float slit = smoothstep(.42, .2, abs(bq.x) * (1. + 2.2 * abs(bq.y))) * smoothstep(.95, .75, abs(bq.y));
         ball = mix(ball, vec3(.01, .002, .002), slit * .95);
-        ball += vec3(1., .75, .7) * smoothstep(.2, .0, length(bq - vec2(-.38, .42))) * .55;
+        ball += vec3(.7, .45, .4) * smoothstep(.2, .0, length(bq - vec2(-.38, .42))) * .12;
         col = mix(col, ball, smoothstep(rb, rb * .93, rr));
       }
     }

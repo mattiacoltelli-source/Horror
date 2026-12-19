@@ -16,8 +16,9 @@ const lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.max(a, Math
 const ss = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const sss = (x) => { x = clamp(x, 0, 1); return x * x * x * (x * (6 * x - 15) + 10); };   // partenza e arrivo dolcissimi
 export const PACMAN_TIMING = { beat: .8, form: 3.8, open: 3.8, swallow: 1.3, grin: 1.2, vanish: 2.2 };
+const FOV_W = 80;   // campo piu' largo: il mostro vicino e di lato sta tutto nell'inquadratura verticale
 const MOUTH = { closed: .045, wide: .84 };
-const R_PM = .85;
+const R_PM = .72;
 
 export function createHallPacman({ group, camera, player, controls, audio, say, lowQuality = false, timing = {} }) {
   const T = { ...PACMAN_TIMING, ...timing };
@@ -54,17 +55,17 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
     A = portalApi; G.state = 'form'; G.t = 0; G.stats = { fed: 0 }; shake = 0; roll = 0;
     E0.copy(camera.position); Q0.copy(camera.quaternion); FH.set(PORTAL.x - E0.x, 0, PORTAL.z - E0.z); if (FH.lengthSq() < 1e-6) FH.set(0, 0, -1); FH.normalize(); RT.crossVectors(FH, UP).normalize();   // si guarda verso il portale
     // alla destra del giocatore e un po' avanti (l'inquadratura resta dritta sulla sala: a destra il mostro, di profilo, al centro le figure e il portale); la bocca guarda a sinistra, verso la sala
-    PF.copy(E0).addScaledVector(RT, 1.0).addScaledVector(FH, 6.4); PF.y = E0.y + .45;
+    PF.copy(E0).addScaledVector(RT, 1.0).addScaledVector(FH, 4.1); PF.y = E0.y + .45;
     XA.copy(RT).multiplyScalar(-Math.cos(.5)).addScaledVector(FH, Math.sin(.5)).normalize();
     M.copy(PF).addScaledVector(XA, -R_PM * .25);   // oltre il vertice della bocca: le scie spariscono dietro il corpo, dentro di lui
-    LK.copy(E0).addScaledVector(tmp.copy(FH).addScaledVector(RT, .06).normalize(), 10); LK.y = E0.y + .3; aim(E0, LK, QL);
+    LK.copy(E0).addScaledVector(tmp.copy(FH).addScaledVector(RT, .1).normalize(), 10); LK.y = E0.y + .3; aim(E0, LK, QL);
     FR.copy(PF).addScaledVector(XA, R_PM * 2.6); FR.y = PF.y + .1;
     xA.copy(XA); setBasis(); demon.group.position.copy(PF); demon.group.scale.setScalar(.01); demon.group.visible = true; demon.setFade(0); demon.setMouth(MOUTH.closed);
     saved = { frozen: player.frozen, yaw: player.yaw, pitch: player.pitch, fov: camera.fov, near: camera.near, lookOnly: controls?.lookOnly ?? false, owner: player.motionOwner ?? null };
     player.frozen = true; player.speedNow = 0; controls?.reset?.(); if (controls) controls.lookOnly = true;
     camPos.copy(E0); camQ.copy(Q0); camFov = camera.fov;
     owner = { updatePlayer() { if (G.state !== 'idle' && G.state !== 'done') applyPose(); } }; player.motionOwner = owner;
-    smoke.setFunnel([XA.x, XA.y, XA.z], R_PM * .75);
+    smoke.setFunnel([XA.x, XA.y, XA.z], R_PM * 1.5);
     snd = audio?.pacman?.([PF.x, PF.y, PF.z]) || null; audio?.swell?.(3.6, .5); makeFx(); setFx(0);
   };
 
@@ -75,14 +76,14 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
       const u = clamp((t - T.beat) / (T.form - T.beat), 0, 1), e = sss(u);
       demon.setFade(clamp(u * 1.5, 0, 1)); demon.group.scale.setScalar(R_PM * lerp(.3, 1, e) * (1 + .04 * Math.sin(Math.PI * clamp(u * 1.2, 0, 1))));
       demon.group.position.copy(PF); demon.group.position.y += .05 * Math.sin(t * 1.3); demon.setMouth(MOUTH.closed + .012 * Math.sin(t * 2.3) + .08 * ss((u - .6) / .4)); demon.uniforms.uPulse.value = .5 + .5 * Math.sin(t * 3.1);
-      camPos.copy(E0); camQ.copy(Q0).slerp(QL, ss(t / 1.6)); camFov = 68; setFx(.4 * ss(t / 2));
+      camPos.copy(E0); camQ.copy(Q0).slerp(QL, ss(t / 1.6)); camFov = lerp(saved.fov, FOV_W, ss(t / 1.6)); setFx(.4 * ss(t / 2));
       snd?.drive(.03, 0, .2 + .6 * ss(u));
       if (t >= T.form) { G.state = 'open'; G.t = 0; audio?.heartbeat?.(.8); shake = .4; G.mouth0 = demon.mouth; }
     } else if (G.state === 'open') {
       const u = clamp(t / T.open, 0, 1), e = sss(u);
       demon.setMouth(lerp(G.mouth0, MOUTH.wide, e)); demon.uniforms.uSuck.value = .3 * ss(u); demon.uniforms.uPulse.value = .5 + .5 * Math.sin(t * 3.4 + u * 4);
       demon.group.position.copy(PF); demon.group.position.y += .05 * Math.sin(t * 1.3); demon.group.scale.setScalar(R_PM * (1 + .03 * Math.sin(t * 3.1) * u));
-      camPos.copy(E0).addScaledVector(FH, .4 * ss(u)); camQ.copy(QL); camFov = lerp(68, 65, ss(u)); setFx(.45);
+      camPos.copy(E0).addScaledVector(FH, .2 * ss(u)); camQ.copy(QL); camFov = FOV_W; setFx(.45);
       snd?.drive(e, .15 * u, 1); shake = Math.max(shake, .12 * u);
       if (t >= T.open) {
         const r = A.absorb({ mouth: [M.x, M.y, M.z], front: [FR.x, FR.y, FR.z], seconds: 4.8 }); feedDur = r.duration; G.stats.fed = r.count; G.state = 'feed'; G.t = 0;
@@ -93,7 +94,7 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
       demon.setMouth(MOUTH.wide * (.94 + .06 * chew) + .02 * Math.sin(t * .9)); s.value = lerp(.3, 1, ss(u * 2.4)) * (1 - ss((u - .86) / .14) * .8);
       demon.uniforms.uPulse.value = .5 + .5 * Math.sin(t * 5.3); demon.group.position.copy(PF); demon.group.position.y += .05 * Math.sin(t * 1.3); demon.group.position.x += (Math.random() - .5) * .02 * s.value;
       demon.group.scale.setScalar(R_PM * (1 + .035 * Math.sin(t * 4.4) * s.value));
-      camPos.copy(E0).addScaledVector(FH, .4); camQ.copy(QL); camFov = 65 - 2 * s.value * (.5 + .5 * Math.sin(t * 6)); shake = Math.max(shake, .15 * s.value); setFx(.45 + .2 * s.value);
+      camPos.copy(E0).addScaledVector(FH, .2); camQ.copy(QL); camFov = FOV_W - 2 * s.value * (.5 + .5 * Math.sin(t * 6)); shake = Math.max(shake, .15 * s.value); setFx(.45 + .2 * s.value);
       srcs.length = 0; for (const c of A.debug.C) if (!c.dead && c.vis > .02) srcs.push(c.pos);
       smoke.spawn(dt, (lowQuality ? 90 : 190) * s.value * (1 - ss((u - .82) / .18)), srcs, [M.x, M.y, M.z], [FR.x, FR.y, FR.z]);
       snd?.drive(1, s.value, 1);
@@ -113,7 +114,7 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
       if (t >= T.vanish) G.finish();
     }
     // fumo nero che trasuda dal corpo: lieve a riposo, piu' fitto mentre risucchia
-    if (demon.group.visible && G.state !== 'idle' && G.state !== 'done') { aura.points.visible = true; aura.update(dt, camera, demon.group.position, demon.group.scale.x, (G.state === 'vanish' ? 0 : .55 + .6 * demon.uniforms.uSuck.value) * Math.min(1, demon.uniforms.uFade.value + .001), XA); }
+    if (demon.group.visible && G.state !== 'idle' && G.state !== 'done') { aura.points.visible = true; aura.update(dt, camera, demon.group.position, demon.group.scale.x, (G.state === 'vanish' ? 0 : .55 + .6 * demon.uniforms.uSuck.value) * Math.min(1, demon.uniforms.uFade.value + .001), XA, M, G.state === 'open' || G.state === 'feed' || G.state === 'swallow' ? demon.uniforms.uSuck.value : 0); }
     smoke.update(dt, camera);
   };
 

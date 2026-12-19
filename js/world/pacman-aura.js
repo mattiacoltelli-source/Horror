@@ -1,5 +1,6 @@
-// Fumo nero che trasuda dal corpo del Pac-Man (come la foschia del sigillo della cappella: un segnale di quanto e' forte).
-// Un solo THREE.Points, particelle nel mondo (restano indietro quando il mostro ondeggia), sbuffi scuri e morbidi che salgono lenti e si dissolvono.
+// Fumo che il Pac-Man emana, in due strati (un solo THREE.Points, particelle nel mondo, nessuna allocazione per frame):
+//  - AURA: sbuffi scuri e molto trasparenti che trasudano dal corpo e salgono lenti (come la foschia del sigillo della cappella: dice quanto e' forte). Mai davanti alla bocca.
+//  - VORTICE: quando risucchia, davanti alla bocca si forma un turbinio (tipo buco nero): bracci di fumo che girano attorno all'asse della bocca, sempre piu' veloci e stretti, e spariscono dentro.
 import * as THREE from 'three';
 
 const VERT = `
@@ -10,44 +11,61 @@ const FRAG = `
   float h(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   void main() {
     vec2 q = gl_PointCoord - .5; float d = length(q) * 2.; if (d > 1.) discard;
-    float soft = pow(1. - d, 1.4) * (.75 + .25 * h(floor(gl_PointCoord * 7.)));
-    gl_FragColor = vec4(vec3(.13, .125, .145), soft * vA);
+    float soft = pow(1. - d, 1.5) * (.75 + .25 * h(floor(gl_PointCoord * 7.)));
+    gl_FragColor = vec4(vec3(.11, .105, .125), soft * vA);
   }`;
 
 const smooth = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 export function createPacmanAura({ lowQuality = false } = {}) {
-  const N = lowQuality ? 48 : 90, pos = new Float32Array(N * 3), size = new Float32Array(N), alpha = new Float32Array(N);
-  const P = Array.from({ length: N }, () => ({ live: false, s: 0, dur: 1, v: [0, 0, 0], ph: 0, sz: 1, x: 0, y: 0, z: 0 }));
+  const NA = lowQuality ? 40 : 80, NV = lowQuality ? 90 : 180, N = NA + NV, K = lowQuality ? 6 : 8;
+  const pos = new Float32Array(N * 3), size = new Float32Array(N), alpha = new Float32Array(N);
+  const P = Array.from({ length: N }, () => ({ live: false, s: 0, dur: 1, v: [0, 0, 0], ph: 0, sz: 1, x: 0, y: 0, z: 0, a0: 0, r0: 0, th0: 0, sp: 1 }));
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aSize', new THREE.BufferAttribute(size, 1)); g.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1));
   const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uScale: { value: 400 } }, transparent: true, depthWrite: false, fog: false });
   const pts = new THREE.Points(g, mat); pts.frustumCulled = false; pts.visible = false; pts.name = 'pacman-fumo-nero'; pts.renderOrder = 6;
-  const A = { points: pts, count: 0 }; let next = 0, acc = 0;
-  // center: posizione del corpo, radius: raggio in metri, level 0..1: quanto fumo emette (sale quando risucchia)
-  A.update = (dt, camera, center, radius, level, axis) => {
+  const A = { points: pts, count: 0, vortex: 0 }; let nextA = 0, nextV = NA, accA = 0, accV = 0;
+  const ax = new THREE.Vector3(1, 0, 0), u1 = new THREE.Vector3(), u2 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  // center/radius: corpo; level 0..1: aura; axis: asse della bocca (vettore unitario); mouth: punto di risucchio; suck 0..1: forza del vortice
+  A.update = (dt, camera, center, radius, level, axis, mouth, suck = 0) => {
     const uh = (typeof innerHeight === 'number' ? innerHeight : 800) * Math.min(2, (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1));
     mat.uniforms.uScale.value = uh * .5 / Math.tan(camera.fov * Math.PI / 360);
-    acc += dt * N / 4.2 * level;   // vita media ~4 s: a regime N particelle vive
-    while (acc >= 1) {
-      acc -= 1; const p = P[next]; next = (next + 1) % N;
+    if (axis) { ax.copy(axis).normalize(); u1.crossVectors(ax, UP); if (u1.lengthSq() < 1e-4) u1.set(0, 0, 1); u1.normalize(); u2.crossVectors(ax, u1).normalize(); }
+    accA += dt * NA / 4.2 * level;
+    while (accA >= 1) {
+      accA -= 1; const p = P[nextA]; nextA = (nextA + 1) % NA;
       let nx = Math.random() * 2 - 1, ny = Math.random() * 2 - 1, nz = Math.random() * 2 - 1; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
-      if (axis && nx * axis.x + ny * axis.y + nz * axis.z > .35) continue;   // mai davanti alla bocca: deve restare vuota e trasparente
-      p.live = true; p.s = 0; p.dur = 3.2 + Math.random() * 2.4; p.ph = Math.random() * 6.28; p.sz = radius * (.45 + Math.random() * .4);
+      if (axis && nx * ax.x + ny * ax.y + nz * ax.z > .35) continue;   // mai davanti alla bocca: deve restare vuota
+      p.kind = 0; p.live = true; p.s = 0; p.dur = 3.2 + Math.random() * 2.4; p.ph = Math.random() * 6.28; p.sz = radius * (.45 + Math.random() * .4);
       p.x = center.x + nx * radius * 1.04; p.y = center.y + ny * radius * 1.04; p.z = center.z + nz * radius * 1.04;
       p.v[0] = nx * radius * .16; p.v[1] = ny * radius * .05 + radius * .24; p.v[2] = nz * radius * .16;
     }
-    let n = 0;
+    // vortice: un braccio = K sbuffi sulla stessa spirale, uno dietro l'altro (si legge come una scia curva)
+    if (mouth && suck > .02) accV += dt * (NV / K) / 1.9 * suck;
+    while (accV >= 1) {
+      accV -= 1; const dur = 1.5 + Math.random() * 1.1, a0 = radius * (.9 + Math.random() * 3.4), r0 = radius * (.5 + Math.random() * .9) * (.45 + a0 / (radius * 2.8)), th0 = Math.random() * 6.2832, sz = radius * (.5 + Math.random() * .35), dir = 1;
+      for (let i = 0; i < K; i++) { const p = P[nextV]; nextV = nextV + 1 >= N ? NA : nextV + 1; p.kind = 1; p.live = true; p.s = -i * .022; p.dur = dur; p.a0 = a0; p.r0 = r0; p.th0 = th0; p.sz = sz * (1 - .07 * i); p.sp = dir; }
+    }
+    let n = 0, nv = 0;
     for (let i = 0; i < N; i++) {
       const p = P[i]; if (!p.live) { alpha[i] = 0; size[i] = 0; continue; }
       p.s += dt / p.dur; if (p.s >= 1) { p.live = false; alpha[i] = 0; size[i] = 0; continue; }
+      if (p.kind === 1) {
+        if (p.s < 0) { alpha[i] = 0; size[i] = 0; continue; }
+        const s = p.s, e = Math.pow(s, 1.35), w = 1 - e, a = p.a0 * w * w, r = p.r0 * Math.pow(w, 1.25) + radius * .04, th = p.th0 + 5 * s + 12 * s * s * s;   // gira piu' forte man mano che si stringe
+        pos[i * 3] = mouth.x + ax.x * a + (u1.x * Math.cos(th) + u2.x * Math.sin(th)) * r;
+        pos[i * 3 + 1] = mouth.y + ax.y * a + (u1.y * Math.cos(th) + u2.y * Math.sin(th)) * r;
+        pos[i * 3 + 2] = mouth.z + ax.z * a + (u1.z * Math.cos(th) + u2.z * Math.sin(th)) * r;
+        size[i] = p.sz * (1.15 - .75 * s); alpha[i] = .3 * smooth(s * 5) * (1 - smooth((s - .62) / .38)); n++; nv++; continue;
+      }
       n++;
       const s = p.s, w = Math.sin(p.ph + s * 5) * radius * .05;
       p.x += (p.v[0] + w) * dt; p.y += p.v[1] * dt * (1 - s * .5); p.z += (p.v[2] + Math.cos(p.ph * 1.3 + s * 4) * radius * .05) * dt;
       pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z; size[i] = p.sz * (.6 + 1.1 * s);
-      alpha[i] = .55 * smooth(s * 6) * (1 - smooth((s - .45) / .55));
+      alpha[i] = .3 * smooth(s * 6) * (1 - smooth((s - .45) / .55));
     }
-    A.count = n; g.attributes.position.needsUpdate = g.attributes.aSize.needsUpdate = g.attributes.aAlpha.needsUpdate = true;
+    A.count = n; A.vortex = nv; g.attributes.position.needsUpdate = g.attributes.aSize.needsUpdate = g.attributes.aAlpha.needsUpdate = true;
   };
-  A.clear = () => { for (const p of P) p.live = false; acc = 0; alpha.fill(0); size.fill(0); g.attributes.aAlpha.needsUpdate = g.attributes.aSize.needsUpdate = true; pts.visible = false; };
+  A.clear = () => { for (const p of P) p.live = false; accA = accV = 0; alpha.fill(0); size.fill(0); g.attributes.aAlpha.needsUpdate = g.attributes.aSize.needsUpdate = true; pts.visible = false; };
   A.dispose = () => { g.dispose(); mat.dispose(); };
   return A;
 }

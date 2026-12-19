@@ -48,8 +48,8 @@ export function createPacmanSmoke({ lowQuality = false } = {}) {
       let x = w * w * p.a[0] + 2 * w * e * p.c[0] + e * e * p.b[0], y = w * w * p.a[1] + 2 * w * e * p.c[1] + e * e * p.b[1], z = w * w * p.a[2] + 2 * w * e * p.c[2] + e * e * p.b[2];
       dir.set(p.b[0] - p.a[0], 0, p.b[2] - p.a[2]).normalize(); perp.crossVectors(dir, UP); const sw = Math.sin(p.ph + s * 9) * p.amp * w * (.4 + s);
       x += perp.x * sw; z += perp.z * sw; y += Math.cos(p.ph + s * 7) * p.amp * .5 * w;
-      if (S.rad) { const th = p.ph + s * 11, r = S.rad * Math.pow(w, 1.4) * (.5 + .6 * p.amp) * Math.min(1, s * 4); x += (u1.x * Math.cos(th) + u2.x * Math.sin(th)) * r; y += (u1.y * Math.cos(th) + u2.y * Math.sin(th)) * r; z += (u1.z * Math.cos(th) + u2.z * Math.sin(th)) * r; }
-      pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z; size[i] = p.sz * (1.25 - .7 * k); alpha[i] = .5 * Math.min(1, s * 6) * (1 - smooth((s - .6) / .4));
+      if (S.rad) { const th = p.ph + s * 16, r = S.rad * Math.pow(w, 1.4) * (.5 + .6 * p.amp) * Math.min(1, s * 4); x += (u1.x * Math.cos(th) + u2.x * Math.sin(th)) * r; y += (u1.y * Math.cos(th) + u2.y * Math.sin(th)) * r; z += (u1.z * Math.cos(th) + u2.z * Math.sin(th)) * r; }
+      pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z; size[i] = p.sz * (1.25 - .7 * k); alpha[i] = .38 * Math.min(1, s * 6) * (1 - smooth((s - .6) / .4));
     }
     S.count = n; g.attributes.position.needsUpdate = g.attributes.aSize.needsUpdate = g.attributes.aAlpha.needsUpdate = true; pts.visible = n > 0 || ready; ready = n > 0;
   };

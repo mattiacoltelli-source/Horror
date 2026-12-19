@@ -589,7 +589,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
     let T = 6.5, hold = -1;
     const add = (x, y, z, rel = 0) => pts.push([x, y, z, rel]);
     // le creature restano lontane dal giocatore: scattano, sembrano venire avanti e si dissolvono prima di arrivargli vicino
-    const PX = uniforms.uPortal.value.x, ZN = cam.z - 11, SX = c.tier > 0 ? lerp(-4.6, 4.6, (c.slot + .5) / Math.max(1, C.nMon)) : 0, SZ = c.tier > 0 ? ZN - (c.slot % 3) * 4.5 - r() * 2 : 0;   // posto finale: x su tutta la larghezza, tre file in profondita'                 // ZN: limite piu' vicino che raggiungono (11 m davanti a chi guarda)
+    const PX = uniforms.uPortal.value.x, ZN = cam.z - 14, SX = c.tier > 0 ? lerp(-4.6, 4.6, (c.slot + .5) / Math.max(1, C.nMon)) : 0, SZ = c.tier > 0 ? ZN - (c.slot % 3) * 4.5 - r() * 2 : 0;   // posto finale: x su tutta la larghezza, tre file in profondita'                 // ZN: limite piu' vicino che raggiungono (11 m davanti a chi guarda)
     switch (c.kind) {
       case 'burst': { const sx = s * (1.5 + r() * 3.5); add(PX + sx, 1 + r() * 3.4, ZP + 4 + r() * 3.5); add(PX + sx * 1.5 + s * r(), 2 + r() * 2.6, ZP + 8 + r() * 4); add(PX - s * (1 + r() * 2.5), 2.5 + r() * 2.4, ZP + 11 + r() * 4); T = 2.6 + r() * 1.4; break; }
       case 'dart': {   // scatti rapidi e irregolari: basso, alto o di lato, senza tornare indietro
