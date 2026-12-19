@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { createPacmanDemon } from '../world/pacman-demon.js';
 import { createPacmanSmoke } from './pacman-smoke.js';
+import { createPacmanAura } from '../world/pacman-aura.js';
 import { PORTAL } from './hall-portal.js';
 
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -23,6 +24,7 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
   const G = { state: 'idle', t: 0, stats: { fed: 0 }, T };
   const demon = createPacmanDemon({ lowQuality }); group.add(demon.group); G.demon = demon;
   const smoke = createPacmanSmoke({ lowQuality }); group.add(smoke.points); G.smoke = smoke;
+  const aura = createPacmanAura({ lowQuality }); group.add(aura.points); G.aura = aura;
   let A = null, snd = null, fx = null, owner = null, saved = null, feedDur = 0;
   const UP = new THREE.Vector3(0, 1, 0), E0 = new THREE.Vector3(), Q0 = new THREE.Quaternion(), FH = new THREE.Vector3(), RT = new THREE.Vector3();
   const PF = new THREE.Vector3(), XA = new THREE.Vector3(), M = new THREE.Vector3(), FR = new THREE.Vector3();
@@ -110,23 +112,25 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
       camPos.lerpVectors(G.cam0, E0, e); camQ.copy(qEx).slerp(Q0, e); camFov = lerp(G.fov0, saved.fov, e);
       if (t >= T.vanish) G.finish();
     }
+    // fumo nero che trasuda dal corpo: lieve a riposo, piu' fitto mentre risucchia
+    if (demon.group.visible && G.state !== 'idle' && G.state !== 'done') { aura.points.visible = true; aura.update(dt, camera, demon.group.position, demon.group.scale.x, (G.state === 'vanish' ? 0 : .55 + .6 * demon.uniforms.uSuck.value) * Math.min(1, demon.uniforms.uFade.value + .001), XA); }
     smoke.update(dt, camera);
   };
 
   G.finish = () => {
-    demon.group.visible = false; demon.setFade(0); smoke.clear(); snd?.stop?.(1.4); snd = null; setFx(0); roll = 0;
+    demon.group.visible = false; demon.setFade(0); smoke.clear(); aura.clear(); snd?.stop?.(1.4); snd = null; setFx(0); roll = 0;
     if (saved) { camera.fov = saved.fov; camera.near = saved.near; camera.updateProjectionMatrix(); player.yaw = saved.yaw; player.pitch = saved.pitch; if (controls) controls.lookOnly = saved.lookOnly; controls?.reset?.(); player.frozen = saved.frozen; if (player.motionOwner === owner) player.motionOwner = saved.owner; }
     G.state = 'done'; A?.endHold?.();
   };
-  G.reset = () => { demon.group.visible = false; demon.setFade(0); smoke.clear(); G.state = 'idle'; G.t = 0; G.closed = false; if (fx) setFx(0); };
+  G.reset = () => { demon.group.visible = false; demon.setFade(0); smoke.clear(); aura.clear(); G.state = 'idle'; G.t = 0; G.closed = false; if (fx) setFx(0); };
   G.release = () => {
     if (G.state !== 'idle' && G.state !== 'done' && saved) { snd?.stop?.(.6); snd = null; camera.fov = saved.fov; camera.updateProjectionMatrix(); player.yaw = saved.yaw; player.pitch = saved.pitch; if (controls) controls.lookOnly = saved.lookOnly; controls?.reset?.(); player.frozen = saved.frozen; if (player.motionOwner === owner) player.motionOwner = saved.owner; }
-    demon.group.visible = false; smoke.clear(); if (fx) setFx(0); G.state = G.state === 'done' ? 'done' : 'idle';
+    demon.group.visible = false; smoke.clear(); aura.clear(); if (fx) setFx(0); G.state = G.state === 'done' ? 'done' : 'idle';
   };
   G.prepare = async (renderer, camera_, scene) => {
-    const was = demon.group.visible; demon.group.visible = true; demon.setFade(1); demon.group.scale.setScalar(.01); demon.group.position.set(0, -50, 0); smoke.points.visible = true;
-    try { await demon.ready; if (demon.texture.image) renderer.initTexture?.(demon.texture); await (renderer.compileAsync ? renderer.compileAsync(group, camera_, scene) : renderer.compile(group, camera_, scene)); } finally { demon.group.visible = was; demon.setFade(0); smoke.points.visible = false; }
+    const was = demon.group.visible; demon.group.visible = true; demon.setFade(1); demon.group.scale.setScalar(.01); demon.group.position.set(0, -50, 0); smoke.points.visible = true; aura.points.visible = true;
+    try { await demon.ready; if (demon.texture.image) renderer.initTexture?.(demon.texture); await (renderer.compileAsync ? renderer.compileAsync(group, camera_, scene) : renderer.compile(group, camera_, scene)); } finally { demon.group.visible = was; demon.setFade(0); smoke.points.visible = false; aura.points.visible = false; }
   };
-  G.dispose = () => { G.release(); demon.dispose(); smoke.dispose(); group.remove(demon.group); group.remove(smoke.points); fx?.root.remove(); fx = null; };
+  G.dispose = () => { G.release(); demon.dispose(); smoke.dispose(); aura.dispose(); group.remove(demon.group); group.remove(smoke.points); group.remove(aura.points); fx?.root.remove(); fx = null; };
   return G;
 }

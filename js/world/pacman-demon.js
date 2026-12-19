@@ -1,5 +1,5 @@
 // PAC-MAN DEMONIACO (sala della folla, versione Alice): una sfera scura con una fetta tolta (la bocca), denti storti lungo i due labbri, due corna corte,
-// un occhio a fessura che brilla e crepe di brace sul corpo. La bocca si apre e si chiude con un moto continuo (mai a scatti): chiusa e' un ghigno sottile con i denti incastrati.
+// due occhi rossi da fantasma e crepe di brace sul corpo. La bocca si apre e si chiude con un moto continuo (mai a scatti): chiusa e' un ghigno sottile con i denti incastrati.
 // Tutto procedurale: nessuna immagine, nessuna luce nella scena (le zone luminose sono emissive), una sfera + due facce interne + denti e corna fusi in una sola mesh.
 // Sistema locale: l'asse della bocca e' +x (la fetta tolta e' attorno a +x), +z guarda chi guarda di profilo, +y e' l'alto.
 import * as THREE from 'three';
@@ -22,9 +22,28 @@ const VERT = `
     #include <fog_vertex>
   }`;
 
+// vertice del corpo: la sfera e' "rovinata": rigonfiamenti, solchi profondi lungo le crepe e qualche morso mancante. Lungo il bordo della bocca lo spostamento va a zero (li' si incollano le facce interne)
+const BODY_VERT = `
+  uniform float uMouth; varying vec3 vLocal, vN, vView; varying vec2 vUv;
+  ${NOISE}
+  #include <fog_pars_vertex>
+  void main() {
+    vLocal = position; vUv = uv; vN = normalize(normalMatrix * normal);
+    float ang = atan(position.y, position.x), k = position.x > 0. ? smoothstep(uMouth + .04, uMouth + .5, abs(ang)) : 1.;
+    float lump = (fbm3(position * 1.7 + 11.) - .5) * .2;
+    float ridge = 1. - abs(2. * fbm3(position * 3.1 + 4.) - 1.), groove = smoothstep(.88, .985, ridge) * .08;
+    float bite = smoothstep(.62, .78, vn(position * 2.2 + 21.)) * .24;
+    vec3 P0 = normalize(position); float de = max(dot(P0, normalize(vec3(.1, .52, .84))), dot(P0, normalize(vec3(.1, .52, -.84))));
+    bite += smoothstep(.93, .975, de) * .06;   // la cavita' dell'occhio e' scavata davvero
+    vec3 pos = position * (1. + (lump - groove - bite) * k);
+    vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0); vView = -mvPosition.xyz;
+    gl_Position = projectionMatrix * mvPosition;
+    #include <fog_vertex>
+  }`;
+
 const FOG_F = `#include <fog_pars_fragment>`;
 
-// corpo: roccia carbonizzata con placche e crepe di brace (texture ritagliata dal riferimento, in triplanare), occhio pallido sul fianco, gola quasi nera
+// corpo: roccia carbonizzata con placche e crepe di brace (texture ritagliata dal riferimento, in triplanare), occhi rossi da fantasma sopra il labbro, gola quasi nera
 const BODY_FRAG = `
   uniform float uTime, uMouth, uFade, uSuck, uPulse, uRockOn; uniform sampler2D uRock; varying vec3 vLocal, vN, vView; varying vec2 vUv;
   ${NOISE}
@@ -43,6 +62,12 @@ const BODY_FRAG = `
     if (abs(ang) < uMouth && p.x > -.02) discard;   // la fetta e' proprio tolta: la bocca e' vuota, ci si vede attraverso (resta solo il fondo della gola dietro il vertice)
     if (h31(floor(p * 90.)) > uFade) discard;
     vec3 N = normalize(vN), V = normalize(vView), P = normalize(p);
+    // buchi: dove il rumore supera la soglia la roccia e' sfondata (si vede l'interno); mai sugli occhi ne' vicino alla bocca
+    float hn = fbm3(P * 2.5 + 8.1), hm = smoothstep(uMouth + .2, uMouth + .6, abs(ang)) * (p.x > 0. ? 1. : 1.);
+    vec3 e1 = normalize(vec3(.1, .52, .84)), e2 = normalize(vec3(.1, .52, -.84)); hm *= 1. - smoothstep(.55, .75, max(dot(P, e1), dot(P, e2)));
+    float hole = hn - (.67 + (1. - hm) * .5);
+    if (hole > 0.) discard;
+    if (gl_FrontFacing) { vec3 g = normalize(cross(dFdx(-vView), dFdy(-vView))); N = normalize(mix(N, g, .6)); }
     vec3 col;
     if (!gl_FrontFacing) {
       // gola: dall'interno, nera con un vortice di brace appena visibile che si stringe e si accende quando risucchia
@@ -58,22 +83,28 @@ const BODY_FRAG = `
       // brace: i pixel arancio della texture pulsano piano e si accendono quando risucchia
       float em = smoothstep(.12, .42, t.r - max(t.g * 1.5, t.b * 1.5));
       col += vec3(1., .26, .05) * em * (.9 + 1.2 * uSuck + .35 * uPulse + .15 * sin(uTime * 1.3 + p.x * 5.));
+      col *= 1. - smoothstep(-.05, 0., hole) * .8; col += vec3(.3, .045, .012) * smoothstep(-.02, -.003, hole) * (.2 + .3 * uPulse);
+      col *= 1. - .7 * smoothstep(.72, .8, vn(P * 15. + 3.)) * smoothstep(.0, .3, abs(ang) - uMouth);   // piccoli fori e alveoli sulla roccia   // orlo dei buchi: bruciato, con un filo di brace
       // bordo: appena un filo di luce fredda
       col += vec3(.1, .07, .07) * pow(1. - max(dot(N, V), 0.), 3.);
-      // occhio pallido, due (uno per lato), sopra l'angolo della bocca: orbita scura, sclera lattea, pupilla piccola, venature rosse
-      vec3 ev = normalize(vec3(.62, .6, .5 * sign(p.z + 1e-4)));
-      float d = acos(clamp(dot(P, ev), -1., 1.));
-      float socket = smoothstep(.26, .1, d) * .95;
-      col *= 1. - socket;
-      if (d < .095) {
-        vec3 sc = vec3(.52, .4, .36) * (.28 + .4 * smoothstep(.095, .0, d)) * (.6 + .5 * dif);
-        float ve = smoothstep(.5, .85, fbm3(P * 70. + 3.)) * smoothstep(.02, .1, d);
-        sc = mix(sc, vec3(.45, .05, .04), ve * .8);
-        vec3 ep = normalize(cross(ev, vec3(0., 1., 0.))); vec3 eu = cross(ep, ev); vec2 q = vec2(dot(P, ep), dot(P, eu));
-        float pup = smoothstep(.026, .016, length(q * vec2(1., 1.2) - vec2(.008, 0.)));
-        sc = mix(sc, vec3(.012), pup);
-        sc += vec3(1., .9, .8) * smoothstep(.014, .0, length(q - vec2(-.025, .03))) * .7;
-        col = mix(col, sc, smoothstep(.095, .08, d));
+      // occhi: una cavita' scavata nella roccia (bordo irregolare, buio sul fondo) e dentro una palla rossa lucida con la pupilla a fessura, come nel riferimento; due, uno per lato
+      vec3 ev = normalize(vec3(.1, .52, .84 * sign(p.z + 1e-4)));
+      vec3 eu = normalize(vec3(0., 1., 0.) - ev * ev.y), ep = cross(eu, ev);
+      vec2 q = vec2(dot(P, ep), dot(P, eu)) - vec2(dot(ev, ep), dot(ev, eu));
+      float er = length(q), rc = .31 * (.82 + .36 * vn(P * 13. + 5.)) * (1. + .12 * smoothstep(0., .2, q.y));
+      float cav = smoothstep(rc, rc * .62, er);
+      col = mix(col, col * .12 + vec3(.012, .004, .004), cav);
+      col *= 1. - .55 * smoothstep(rc * 1.35, rc, er);   // ombra sul bordo: il labbro della cavita'
+      vec2 qb = q - vec2(0., -.012); float rb = .19, rr = length(qb);
+      if (rr < rb) {
+        vec2 bq = qb / rb; float zz = sqrt(max(0., 1. - dot(bq, bq)));
+        float sh = .3 + .7 * max(dot(vec3(bq, zz), normalize(vec3(-.4, .55, .72))), 0.);
+        vec3 ball = vec3(.62, .04, .028) * sh * (.35 + .65 * zz) * (.85 + .2 * uPulse + .5 * uSuck);
+        ball *= 1. - .5 * smoothstep(.05, .9, bq.y) * .6;   // la palpebra superiore ombreggia
+        float slit = smoothstep(.42, .2, abs(bq.x) * (1. + 2.2 * abs(bq.y))) * smoothstep(.95, .75, abs(bq.y));
+        ball = mix(ball, vec3(.01, .002, .002), slit * .95);
+        ball += vec3(1., .75, .7) * smoothstep(.2, .0, length(bq - vec2(-.38, .42))) * .55;
+        col = mix(col, ball, smoothstep(rb, rb * .93, rr));
       }
     }
     gl_FragColor = vec4(col, 1.);
@@ -117,8 +148,8 @@ const TOOTH_FRAG = `
     #include <fog_fragment>
   }`;
 
-function mat(frag, uniforms) {
-  return new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms: Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uniforms), fog: true, side: THREE.DoubleSide, transparent: false });
+function mat(frag, uniforms, vert = VERT) {
+  return new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms: Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uniforms), fog: true, side: THREE.DoubleSide, transparent: false });
 }
 
 // faccia di taglio: mezzo disco nel piano y = 0, x da 0 al bordo della sfera, z da -1 a 1
@@ -150,7 +181,7 @@ function lipTeeth(side, count, low) {
 
 export function createPacmanDemon({ lowQuality = false } = {}) {
   const U = { uTime: { value: 0 }, uMouth: { value: .05 }, uFade: { value: 0 }, uSuck: { value: 0 }, uPulse: { value: 0 }, uRockOn: { value: 0 }, uRock: { value: null } };
-  const bodyMat = mat(BODY_FRAG, U), cutMat = mat(CUT_FRAG, U), toothMat = mat(TOOTH_FRAG, U);
+  const bodyMat = mat(BODY_FRAG, U, BODY_VERT), cutMat = mat(CUT_FRAG, U), toothMat = mat(TOOTH_FRAG, U);
   // texture della roccia: caricata senza bloccare nulla; finche' non arriva il corpo usa un rumore scuro
   const rockTex = new THREE.Texture(); rockTex.wrapS = rockTex.wrapT = THREE.RepeatWrapping; rockTex.colorSpace = THREE.SRGBColorSpace; rockTex.anisotropy = 4; U.uRock.value = rockTex;
   const ready = new Promise((res) => {
