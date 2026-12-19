@@ -26,7 +26,7 @@ const FOG_F = `#include <fog_pars_fragment>`;
 
 // corpo: roccia carbonizzata con placche e crepe di brace (texture ritagliata dal riferimento, in triplanare), occhio pallido sul fianco, gola quasi nera
 const BODY_FRAG = `
-  uniform float uTime, uMouth, uFade, uSuck, uPulse, uRockOn, uInside; uniform sampler2D uRock; varying vec3 vLocal, vN, vView; varying vec2 vUv;
+  uniform float uTime, uMouth, uFade, uSuck, uPulse, uRockOn; uniform sampler2D uRock; varying vec3 vLocal, vN, vView; varying vec2 vUv;
   ${NOISE}
   ${FOG_F}
   vec3 rock1(vec2 a, vec2 b, vec2 c, vec3 w) { return texture2D(uRock, a).rgb * w.x + texture2D(uRock, b + .31).rgb * w.y + texture2D(uRock, c + .67).rgb * w.z; }
@@ -40,7 +40,7 @@ const BODY_FRAG = `
   }
   void main() {
     vec3 p = vLocal; float ang = atan(p.y, p.x);
-    if ((gl_FrontFacing || uInside > .5) && abs(ang) < uMouth && p.x > -.02) discard;   // dentro la bocca resta la parete interna (la gola), non il fondale
+    if (gl_FrontFacing && abs(ang) < uMouth && p.x > -.02) discard;   // dentro la bocca resta la parete interna (la gola), non il fondale
     if (h31(floor(p * 90.)) > uFade) discard;
     vec3 N = normalize(vN), V = normalize(vView), P = normalize(p);
     vec3 col;
@@ -101,7 +101,7 @@ const CUT_FRAG = `
   }`;
 
 const TOOTH_FRAG = `
-  uniform float uFade, uInside; varying vec3 vLocal, vN, vView; varying vec2 vUv;
+  uniform float uFade; varying vec3 vLocal, vN, vView; varying vec2 vUv;
   ${NOISE}
   ${FOG_F}
   void main() {
@@ -111,7 +111,6 @@ const TOOTH_FRAG = `
     bone = mix(bone, vec3(.03, .02, .015), smoothstep(.93, 1., vUv.y) * .5);
     bone *= (.75 + .45 * fbm3(vLocal * 16.));
     bone += vec3(.5, .1, .05) * pow(1. - max(dot(N, V), 0.), 3.) * .15;
-    bone = mix(bone, bone * vec3(.62, .46, .42) + vec3(.05, .004, .004) * (1. - vUv.y), uInside);   // visti da dentro: piu' scuri e sporchi di rosso
     gl_FragColor = vec4(bone, 1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -150,7 +149,7 @@ function lipTeeth(side, count, low) {
 }
 
 export function createPacmanDemon({ lowQuality = false } = {}) {
-  const U = { uTime: { value: 0 }, uMouth: { value: .05 }, uFade: { value: 0 }, uSuck: { value: 0 }, uPulse: { value: 0 }, uRockOn: { value: 0 }, uRock: { value: null }, uInside: { value: 0 } };
+  const U = { uTime: { value: 0 }, uMouth: { value: .05 }, uFade: { value: 0 }, uSuck: { value: 0 }, uPulse: { value: 0 }, uRockOn: { value: 0 }, uRock: { value: null } };
   const bodyMat = mat(BODY_FRAG, U), cutMat = mat(CUT_FRAG, U), toothMat = mat(TOOTH_FRAG, U);
   // texture della roccia: caricata senza bloccare nulla; finche' non arriva il corpo usa un rumore scuro
   const rockTex = new THREE.Texture(); rockTex.wrapS = rockTex.wrapT = THREE.RepeatWrapping; rockTex.colorSpace = THREE.SRGBColorSpace; rockTex.anisotropy = 4; U.uRock.value = rockTex;
