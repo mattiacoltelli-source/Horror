@@ -56,7 +56,7 @@ export const CROWD_LOOK = { seed: 5821, width: [.9, 1.14], height: [.9, 1.12], d
 export const SMOKE_FLOW = { trans: .8, stretch: .8, flow: .7, emit: .55 };
 export function createHallPortal({ scene, group, audio = null, lights = null, lowQuality = false, reduced = false, palettes = CROWD_PALETTES, look: lookOpts = {}, smoke: smokeOpts = {} }) {
   const low = lowQuality || !!globalThis.__lowQ;
-  const A = { live: false, started: false, done: false, t: 0, phase: 'idle', open: 0, energy: 0, glow: 0, invading: false, tInvade: -1, ready: false, variant: 'portal-1', stats: null };
+  const A = { live: false, started: false, done: false, t: 0, phase: 'idle', open: 0, energy: 0, glow: 0, invading: false, tInvade: -1, ready: false, variant: 'portal-1', stats: null, gate: null, holding: false, held: 0, holdAt: -1, gateDone: false };   // gate: solo versione Alice (Pac-Man disegnato con il dito); senza gate niente di questo cambia
   let seed = 90417; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   const mist = getMistTexture(), noise = getNoiseTexture();
   const TIERS = low ? [{ name: 'far', n: 8, parts: 8, h: [1.8, 2.6] }, { name: 'mid', n: 6, parts: 48, h: [1.85, 2.65] }, { name: 'hero', n: 2, parts: 64, h: [2.1, 2.8] }]
@@ -647,6 +647,14 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
 
   // posizione di una creatura al tempo tt: a casa (con respiro) oppure lungo il suo percorso. Nessuna allocazione.
   function placeC(c, tt, out, t) {
+    if (c.suck && tt >= c.suck.t0) {   // risucchio: curva di Bezier fino alla bocca, passando davanti ad essa; accelera
+      const s = c.suck, k = clamp((tt - s.t0) / s.T, 0, 1), e = Math.pow(k, 1.7), w = 1 - e;
+      const sw = Math.sin(e * Math.PI) * s.swirl, ca = Math.cos(e * 5.2 * c.side + c.seed), sa = Math.sin(e * 5.2 * c.side + c.seed);
+      out[0] = w * w * s.from[0] + 2 * w * e * s.ctrl[0] + e * e * s.to[0] + sw * ca;
+      out[1] = w * w * s.from[1] + 2 * w * e * s.ctrl[1] + e * e * s.to[1] + sw * sa * .7;
+      out[2] = w * w * s.from[2] + 2 * w * e * s.ctrl[2] + e * e * s.to[2];
+      return out;
+    }
     if (!c.path || tt - c.delay < 0) {
       turbulence(c.home[0], c.home[1], c.home[2], tt * 1.1 + c.seed, tmpT);
       out[0] = c.home[0] + tmpT.x * .5; out[1] = c.home[1] + tmpT.y * .4 + .05 * Math.sin(tt * .8 + c.seed); out[2] = c.home[2] + tmpT.z * .8;
@@ -683,17 +691,24 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
         else loose = .1;
       } else loose = .08 + .06 * Math.sin(t * .7 + c.seed) + .12 * smooth(t, TIMELINE.tell - .4, TIMELINE.tell + .4);
       c.mat = mat;
+      let kS = 0;
+      if (c.suck && t >= c.suck.t0) {   // il corpo si scioglie in fumo, si allunga verso la bocca e sparisce all'ultimo
+        kS = clamp((t - c.suck.t0) / c.suck.T, 0, 1);
+        loose = lerp(loose, 1, smooth(kS, 0, .55)); vis *= 1 - smooth(kS, .84, 1); spread = Math.max(spread, .6 * smooth(kS, .2, .9));
+        if (kS >= 1) c.dead = true;
+      }
       if (c.dead) vis = 0;
       for (let i = 0; i < 3; i++) c.prev[i] = c.pos[i];
       c.vis = vis; c.loose = loose; c.spread = spread;
       let eye = smooth(t, c.eyeAt, c.eyeAt + 1.1) * (1 - spread);
       eye *= c.path ? .62 + .38 * gateOf(c, t) : (.72 + .28 * gateOf(c, t * .7)) * (1 + .5 * smooth(t, TIMELINE.tell - .3, TIMELINE.tell + .3));
       if (c.tier > 0 && c.path) eye = Math.max(eye, .95 * mat * (1 - spread));
+      if (kS > 0) eye *= 1 - smooth(kS, .55, .95);
       c.eye = clamp(eye, 0, 1.2);
       const lit = c.path ? clamp(.12 + (c.pos[2] - (PORTAL.z + 1)) / 18, .12, .75) + (c.tier === 1 ? .22 : c.tier === 2 ? .3 : 0) + .3 * mat : (c.tier > 0 ? .2 : 0);
-      state[o + 3] = c.sy; state[o + 7] = c.sx; state[o + 11] = loose; state[o + 15] = vis;
+      state[o + 3] = c.sy * (1 - .55 * smooth(kS, .5, 1)); state[o + 7] = c.sx * (1 - .55 * smooth(kS, .5, 1)); state[o + 11] = loose; state[o + 15] = vis;
       state[o + 16] = c.eye; state[o + 17] = spread; state[o + 18] = lit; state[o + 19] = c.path && tau > 0 ? smooth(tau, .12, .3) : 0;
-      state[o + 20] = 1; state[o + 21] = stretch; state[o + 22] = c.tier; state[o + 23] = c.mat || 0;
+      state[o + 20] = 1; state[o + 21] = kS > 0 ? Math.max(stretch, 1 + 1.6 * Math.sin(Math.PI * Math.min(1, kS * 1.1))) : stretch; state[o + 22] = c.tier; state[o + 23] = c.mat || 0;
       state[o] = c.pos[0]; state[o + 1] = c.pos[1]; state[o + 2] = c.pos[2];
     }
     // residui: nascono dal corpo delle creature in volo
@@ -721,11 +736,15 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
       c.hold = c.tier === 0 ? 0 : c.kind === 'watcher' ? 3.0 : 1.4 + rnd() * .9;
       c.delay = c.kind === 'watcher' ? t + .9 : c.tier === 0 ? t + rnd() * 1.4 : t + .1 + rnd() * 1.7;
     }
+    if (A.gate) {   // Alice con il Pac-Man: le figure restano in piedi (niente dissolvenza) e il tempo si ferma quando sono arrivate tutte
+      let arrive = t; for (const c of C) if (c.tier > 0) { c.hold = 999; arrive = Math.max(arrive, c.delay + c.T); }
+      A.holdAt = Math.min(arrive + .6, TIMELINE.close - .35); A.gateDone = false; A.held = 0; A.holding = false;
+    }
     sndRumble?.invade?.();
   }
 
   // ======================= ciclo di vita =======================
-  A.enable = () => { portalLamp ??= null; A.live = true; A.started = false; A.done = false; A.t = 0; A.phase = 'wait'; A.invading = false; tInv = -1; for (const c of C) { c.path = null; c.dead = false; c.speed = 0; } smoke.visible = eyes.visible = portal.visible = spill.visible = tallFog.visible = true; spriteFace.visible = spritesOk; eyes2.visible = eyes2Ok;
+  A.enable = () => { portalLamp ??= null; A.holding = false; A.held = 0; A.holdAt = -1; A.gateDone = false; A.gate?.reset?.(); for (const c of C) c.suck = null; A.live = true; A.started = false; A.done = false; A.t = 0; A.phase = 'wait'; A.invading = false; tInv = -1; for (const c of C) { c.path = null; c.dead = false; c.speed = 0; } smoke.visible = eyes.visible = portal.visible = spill.visible = tallFog.visible = true; spriteFace.visible = spritesOk; eyes2.visible = eyes2Ok;
     if (lights?.addLamp && lights.lamps.length < 4) { portalLamp = lights.addLamp(PORTAL.x, PORTAL.y, PORTAL.z + 1.6, 0x9a78ff); portalLamp.mode = 'ext'; portalLamp.ext = 0; } };
   // il portale si apre sempre sulla verticale del giocatore: parete del portale perpendicolare alla sua direzione di marcia, mai di taglio
   const homes0 = C.map((c) => c.home[0]); let offX = 0;
@@ -758,9 +777,25 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
       const objs = [smoke, eyes, eyes2, portal, spill, tallFog, spriteFace], vis = objs.map((o) => o.visible); objs.forEach((o) => { o.visible = true; });
       try { await (renderer.compileAsync ? renderer.compileAsync(group, camera, scene) : renderer.compile(group, camera, scene)); } finally { objs.forEach((o, i) => { o.visible = vis[i]; }); }
     } catch (e) { console.warn('Hall portal shader warm-up skipped', e?.message || e); }
+    try { await A.gate?.prepare?.(renderer, camera, scene); } catch (e) { console.warn('Pac-Man warm-up skipped', e?.message || e); }
     A.ready = true;
   };
-  A.release = () => { if (!A.live) return; A.live = false; sndRumble?.stop?.(1.5); movers.forEach((m) => m.b.stop(1.2)); sndRumble = null; movers.length = 0; for (const o of [smoke, eyes, eyes2, portal, spill, tallFog, spriteFace]) o.visible = false; };
+  A.release = () => { if (!A.live) return; A.gate?.release?.(); A.holding = false; A.live = false; sndRumble?.stop?.(1.5); movers.forEach((m) => m.b.stop(1.2)); sndRumble = null; movers.length = 0; for (const o of [smoke, eyes, eyes2, portal, spill, tallFog, spriteFace]) o.visible = false; };
+  // --- Pac-Man (solo Alice): il tempo della regia si ferma quando le figure sono arrivate; il gate (hall-pacman.js) decide quando risucchiarle
+  A.arm = (gate) => { A.gate = gate; };
+  A.absorb = ({ mouth, front, seconds = 4.6 }) => {   // mouth/front: punti [x,y,z] (dentro la bocca / davanti alla bocca). Ritorna la durata totale
+    const tcNow = A.t + A.held; let maxD = 1e-3; const live = C.filter((c) => !c.dead && c.vis > .02);
+    for (const c of live) maxD = Math.max(maxD, Math.hypot(c.pos[0] - mouth[0], c.pos[1] - mouth[1], c.pos[2] - mouth[2]));
+    let end = tcNow;
+    for (const c of live) {
+      const d = Math.hypot(c.pos[0] - mouth[0], c.pos[1] - mouth[1], c.pos[2] - mouth[2]), moving = c.speed > 1.2;
+      const T = (moving ? 1.1 : 1.5) + .9 * rnd() + .05 * d, t0 = tcNow + (moving ? 0 : (d / maxD) * Math.max(.5, seconds - 2.6) + rnd() * .35);
+      c.suck = { t0, T, from: [c.pos[0], c.pos[1], c.pos[2]], ctrl: [front[0] + (rnd() - .5) * 1.4, front[1] + (rnd() - .5) * 1.1, front[2] + (rnd() - .5) * 1.4], to: [mouth[0] + (rnd() - .5) * .4, mouth[1] + (rnd() - .5) * .4, mouth[2] + (rnd() - .5) * .4], swirl: .35 + .5 * rnd() };
+      end = Math.max(end, t0 + T);
+    }
+    A.suckEnd = end; return { duration: end - tcNow, count: live.length };
+  };
+  A.endHold = () => { A.holding = false; A.gateDone = true; };
   A.lampIdle = () => { const L = lights?.lamps; if (L) for (let i = 0; i < 3; i++) if (L[i]) { L[i].mode = 'pulse'; } };
 
   let plasmaClock = 0, audioClock = 0, wispClock = 0;
@@ -770,7 +805,8 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
     const idleFog = !A.started ? 1 : 1; fogU.uFade.value = idleFog; fogU.uTime.value += dt;
     if (!A.started) { uniforms.uTime.value += dt; return; }
     if (A.done) return;
-    A.t += dt; const t = A.t; uniforms.uTime.value += dt;
+    if (A.holding) A.held += dt; else A.t += dt;
+    const t = A.t, tc = t + A.held; uniforms.uTime.value += dt;   // t: tempo della regia (fermo durante il Pac-Man); tc: tempo vivo delle creature
     if (t < 5.5) { const tx = clamp(camera0.position.x, -1.6, 1.6), cx = portal.position.x; recenter(cx + clamp(tx - cx, -dt * 2.5, dt * 2.5)); }   // finche' il portale e' una fessura sottile segue il giocatore; poi resta fermo
     // fasi e apertura: lenta, a strappi, mai lineare
     if (t < TIMELINE.tear) A.phase = 'presence';
@@ -780,6 +816,8 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
     else if (t < TIMELINE.closeEnd) A.phase = 'closing';
     else A.phase = 'ending';
     if (t >= TIMELINE.invade && tInv < 0) beginInvasion(t);
+    if (A.gate && !A.gateDone && !A.holding && tInv >= 0 && A.holdAt > 0 && t >= A.holdAt) { A.holding = true; A.gate.onHold?.(A); }
+    if (A.gate) A.gate.update?.(dt, camera0, A);
     const u = clamp((t - TIMELINE.tear) / (TIMELINE.openEnd - TIMELINE.tear), 0, 1);
     let open = u < 1 ? (u * u * (3 - 2 * u)) * (.94 + .06 * Math.sin(u * 23)) + .035 * Math.sin(u * 9.3) * Math.sin(u * Math.PI) : 1;
     if (t >= TIMELINE.close) { const k = clamp((t - TIMELINE.close) / (TIMELINE.closeEnd - TIMELINE.close), 0, 1); open = 1 - Math.pow(k, 1.6) * (1 - .0) + .05 * Math.sin(k * 31) * (1 - k); }
@@ -797,7 +835,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
     uniforms.uAx.value.set(ex, ey);
     // ring di energia di chronos: ~30 Hz, solo se il portale e' visibile
     plasmaClock += dt; if (plasmaObj && open > .05 && plasmaClock > 1 / 30) { plasmaObj.update(plasmaClock, t, 3); plasmaClock = 0; }
-    updateCreatures(dt, t);
+    updateCreatures(dt, tc);
     stateTex.needsUpdate = true;
     lampsExt(open, A.energy, t);
     // audio
@@ -814,6 +852,6 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
   A.debug = { C, look, uniforms, portalU, state, get tInv() { return tInv; }, TIMELINE, meshes: { smoke, eyes, eyes2, portal, spill, tallFog, spriteFace } };
   A.forceTime = (t) => { A.t = t; };
   // rilascio delle risorse GPU proprie dell'istanza (il gioco non lo chiama: serve al banco di prova, che ricostruisce la folla piu' volte)
-  A.dispose = () => { A.release(); plasmaObj?.dispose?.(); plasmaObj = null; lookTex.dispose(); stateTex.dispose(); spriteU.uTex.value?.dispose?.(); };
+  A.dispose = () => { A.gate?.dispose?.(); A.release(); plasmaObj?.dispose?.(); plasmaObj = null; lookTex.dispose(); stateTex.dispose(); spriteU.uTex.value?.dispose?.(); };
   return A;
 }

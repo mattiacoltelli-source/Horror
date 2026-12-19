@@ -8,6 +8,7 @@ import { createBlackSunAudio } from './black-sun.js';
 import { createCollapseAudio } from './collapse.js';
 import { createSmokeBreathAudio } from './smoke-breath.js';
 import { createPortalAudio } from './hall-portal.js';
+import { createPacmanAudio } from './pacman.js';
 import { createVortexAudio } from './vortex.js';
 import { createTensionLayer } from './tension-layer.js';
 
@@ -35,6 +36,7 @@ export function createAudio() {
     collapseScene(position){return ok?createCollapseAudio(ctx,noiseBuf,master,verbSend,position):null;},
     vortex(){return ok&&!silenced&&!paused?createVortexAudio(ctx,noiseBuf,master,verbSend):null;},
     portalHall(position){return ok&&!silenced&&!paused?createPortalAudio(ctx,noiseBuf,master,verbSend,position):null;},
+    pacman(position){return ok&&!silenced&&!paused?createPacmanAudio(ctx,noiseBuf,master,verbSend,position):null;},
     smokeBreath(position){return ok&&!silenced&&!paused?createSmokeBreathAudio(ctx,noiseBuf,master,verbSend,position):null;},
     // A single short cloth movement, reserved for Agnese's acknowledgement.
     // Remains silent during protected/ducked scenes and never loops.
