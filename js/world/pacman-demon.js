@@ -40,7 +40,7 @@ const BODY_FRAG = `
   }
   void main() {
     vec3 p = vLocal; float ang = atan(p.y, p.x);
-    if (gl_FrontFacing && abs(ang) < uMouth && p.x > -.02) discard;   // dentro la bocca resta la parete interna (la gola), non il fondale
+    if (abs(ang) < uMouth && p.x > -.02) discard;   // la fetta e' proprio tolta: la bocca e' vuota, ci si vede attraverso (resta solo il fondo della gola dietro il vertice)
     if (h31(floor(p * 90.)) > uFade) discard;
     vec3 N = normalize(vN), V = normalize(vView), P = normalize(p);
     vec3 col;

@@ -18,7 +18,7 @@ import { REGIONS, getNoiseTexture, TURB_GLSL, turbulence } from './drain-presenc
 import { EYE_FRAG, CRACK_VERT, hallCrackFrag, loadEyeTextures } from './portal-eyes.js';
 import { hallLookFrag, loadSmokeLookTextures } from './smoke-look.js';
 
-export const PORTAL = { x: 0, y: 2.65, z: -83.5, r: 2.55 };
+export const PORTAL = { x: 0, y: 2.65, z: -87.5, r: 2.55 };   // 4 m piu' indietro di prima (-83.5): figure e portale si vedono tutti con l'inquadratura normale
 const REACH = 4.4;                                                   // mezzo lato del quad del portale (alone compreso)
 const HALL = { x: 5.5, y0: .1, y1: 5.55, zNear: Z_END - .75, zFar: -89.4 };
 const HIST = [.14, .28, .46];
@@ -512,7 +512,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
   // bagliori sulle superfici attorno: pavimento, soffitto e pareti, un solo mesh additivo
   const spillGeo = new THREE.BufferGeometry(), sp = [], si = [];
   const quad = (a, b, c, d) => { const o = sp.length / 3; sp.push(...a, ...b, ...c, ...d); si.push(o, o + 1, o + 2, o, o + 2, o + 3); };
-  const zA = PORTAL.z + 15, zB = PORTAL.z - 5, W = HALL.x + .45;
+  const zA = PORTAL.z + 15, zB = Math.max(PORTAL.z - 5, -90.1), W = HALL.x + .45;   // il bagliore non esce dalla parete di fondo (-90.35)
   quad([-W, .045, zA], [W, .045, zA], [W, .045, zB], [-W, .045, zB]);                       // pavimento
   quad([-W, 5.93, zB], [W, 5.93, zB], [W, 5.93, zA], [-W, 5.93, zA]);                       // soffitto
   quad([-W - .0, .05, zB], [-W, .05, zA], [-W, 5.9, zA], [-W, 5.9, zB]);                    // pareti
@@ -589,7 +589,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
     let T = 6.5, hold = -1;
     const add = (x, y, z, rel = 0) => pts.push([x, y, z, rel]);
     // le creature restano lontane dal giocatore: scattano, sembrano venire avanti e si dissolvono prima di arrivargli vicino
-    const PX = uniforms.uPortal.value.x, ZN = cam.z - 7, SX = c.tier > 0 ? lerp(-4.6, 4.6, (c.slot + .5) / Math.max(1, C.nMon)) : 0, SZ = c.tier > 0 ? ZN - (c.slot % 3) * 4.5 - r() * 2 : 0;   // posto finale: x su tutta la larghezza, tre file in profondita'                 // ZN: limite piu' vicino che raggiungono
+    const PX = uniforms.uPortal.value.x, ZN = cam.z - 11, SX = c.tier > 0 ? lerp(-4.6, 4.6, (c.slot + .5) / Math.max(1, C.nMon)) : 0, SZ = c.tier > 0 ? ZN - (c.slot % 3) * 4.5 - r() * 2 : 0;   // posto finale: x su tutta la larghezza, tre file in profondita'                 // ZN: limite piu' vicino che raggiungono (11 m davanti a chi guarda)
     switch (c.kind) {
       case 'burst': { const sx = s * (1.5 + r() * 3.5); add(PX + sx, 1 + r() * 3.4, ZP + 4 + r() * 3.5); add(PX + sx * 1.5 + s * r(), 2 + r() * 2.6, ZP + 8 + r() * 4); add(PX - s * (1 + r() * 2.5), 2.5 + r() * 2.4, ZP + 11 + r() * 4); T = 2.6 + r() * 1.4; break; }
       case 'dart': {   // scatti rapidi e irregolari: basso, alto o di lato, senza tornare indietro
