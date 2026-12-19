@@ -42,15 +42,67 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
   }
   const norm = (pts, o) => { const m = Math.min(o.w, o.h); return pts.map((p) => ({ x: p.x / m, y: p.y / m })); };
 
+  // ---- spiegazione luminosa: un dito di luce disegna il cerchio, si accende la fetta aperta, le figure vengono risucchiate; sotto una riga dice cosa succede e perche'.
+  // Si ripete finche' non si tocca lo schermo; sparisce mentre si disegna o appare un suggerimento, e torna dopo qualche secondo fermi.
+  const DEMO = { a0: .62, a1: Math.PI * 2 - .62, intro: 3.4, p1: 4.2, p2: 7.6, p3: 11.4, loop: 13 };
+  const caption = (c, o, txt, a) => {
+    if (a <= .01) return;
+    if (!o.font) { try { o.font = getComputedStyle(document.getElementById('subtitle')).font || ''; } catch (_) { o.font = ''; } }
+    c.font = o.font || '15px monospace'; c.textAlign = 'center';
+    const words = txt.split(' '), lines = [''], maxW = o.w * .86;
+    for (const w of words) { const t = (lines[lines.length - 1] + ' ' + w).trim(); if (c.measureText(t).width > maxW && lines[lines.length - 1]) lines.push(w); else lines[lines.length - 1] = t; }
+    c.shadowColor = '#000'; c.shadowBlur = 10; c.fillStyle = `rgba(214,206,190,${.95 * a})`;
+    lines.forEach((l, i) => c.fillText(l, o.w / 2, o.h * .76 + i * 22)); c.shadowBlur = 0;
+  };
+  function drawDemo(c, o, dt, m) {
+    const idle = G.state === 'draw' && G.t > .8 && !o.cur && !o.strokes.length && !o.fading.length && !(o.hint && o.hint.life > 0) && performance.now() - o.lastUp > 3500;
+    o.demoA = clamp((o.demoA ?? 0) + (idle ? dt : -dt * 3) * 1.6, 0, 1);
+    if (o.demoA <= .001) { o.demoT = 0; return; }
+    if (idle) o.demoT = (o.demoT ?? 0) + dt;
+    const intro = o.seen ? 0 : DEMO.intro; let tt = o.demoT - intro;
+    if (tt >= DEMO.loop) { o.seen = true; o.demoT = 0; tt = 0; }
+    const A = ss(o.demoA), D = DEMO, cx = o.w / 2, cy = o.h * .45, r = m * .24, P = (a) => [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+    const win = (t0, t1, f = .45) => clamp(Math.min((tt - t0) / f, (t1 - tt) / f), 0, 1);
+    if (tt < 0) { caption(c, o, 'le figure ti hanno circondato. una sola cosa può divorarle.', A * clamp(Math.min(o.demoT / .7, (-tt) / .5), 0, 1)); return; }
+    const master = A * (1 - ss((tt - D.p3) / (D.loop - D.p3 - .6)));
+    // cerchio quasi chiuso, disegnato da un dito di luce
+    const u = ss(clamp(tt / 3.6, 0, 1)), aEnd = D.a0 + (D.a1 - D.a0) * u;
+    c.save(); c.lineCap = 'round';
+    c.strokeStyle = `rgba(255,170,70,${.22 * master})`; c.lineWidth = 11; c.shadowColor = `rgba(255,150,40,${.9 * master})`; c.shadowBlur = 22; c.beginPath(); c.arc(cx, cy, r, D.a0, aEnd); c.stroke();
+    c.strokeStyle = `rgba(255,240,215,${.9 * master})`; c.lineWidth = 3; c.shadowBlur = 12; c.beginPath(); c.arc(cx, cy, r, D.a0, aEnd); c.stroke();
+    if (tt < D.p1) { const [fx, fy] = P(aEnd), k = master * (1 - ss((tt - 3.7) / .5)), ring = (tt * 1.4) % 1; c.shadowBlur = 16; c.fillStyle = `rgba(255,248,235,${.95 * k})`; c.beginPath(); c.arc(fx, fy, 6, 0, 7); c.fill(); c.shadowBlur = 0; c.strokeStyle = `rgba(255,220,170,${.5 * k * (1 - ring)})`; c.lineWidth = 1.6; c.beginPath(); c.arc(fx, fy, 6 + 16 * ring, 0, 7); c.stroke(); }
+    // la fetta tolta: due punti che pulsano agli estremi e linee a puntini verso il centro (e' la bocca)
+    const w2 = ss((tt - D.p1) / .8) * master;
+    if (w2 > .01) {
+      const [x0, y0] = P(D.a0), [x1, y1] = P(D.a1), pul = .6 + .4 * Math.sin(tt * 5);
+      c.setLineDash([2, 9]); c.lineWidth = 2; c.strokeStyle = `rgba(255,215,150,${.55 * w2})`; c.shadowBlur = 8; c.beginPath(); c.moveTo(x0, y0); c.lineTo(cx, cy); c.lineTo(x1, y1); c.stroke(); c.setLineDash([]);
+      c.fillStyle = `rgba(255,245,225,${w2 * pul})`; c.shadowBlur = 16; for (const [x, y] of [[x0, y0], [x1, y1]]) { c.beginPath(); c.arc(x, y, 4.5, 0, 7); c.fill(); }
+    }
+    // l'ombra del Pac-Man si accende dentro il disegno e le figure vengono risucchiate dalla bocca
+    const w3 = ss((tt - D.p2) / .9) * master;
+    if (w3 > .01) {
+      const g = c.createRadialGradient(cx - r * .2, cy - r * .2, r * .1, cx, cy, r); g.addColorStop(0, `rgba(255,120,50,${.16 * w3})`); g.addColorStop(1, `rgba(90,10,5,${.06 * w3})`);
+      c.shadowBlur = 0; c.fillStyle = g; c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, r, D.a0, D.a1); c.closePath(); c.fill();
+      for (let i = 0; i < 6; i++) {
+        const s = ((tt - D.p2) * .42 + i / 6) % 1, e = ss(s), sy = cy + (i - 2.5) * r * .36, sx = cx + r * 1.7, mx = cx + r * .98, my = cy + (i - 2.5) * r * .04;
+        const x = lerp(sx, mx, e) - (s > .7 ? (s - .7) / .3 * r * .9 : 0), y = lerp(sy, my, e), k = w3 * Math.min(1, s * 5) * (1 - ss((s - .85) / .15)), rad = 5 * (1 - .6 * ss((s - .7) / .3));
+        c.fillStyle = `rgba(190,196,210,${.6 * k})`; c.shadowColor = `rgba(160,170,200,${.7 * k})`; c.shadowBlur = 12; c.beginPath(); c.arc(x, y, rad, 0, 7); c.fill();
+      }
+    }
+    c.restore();
+    caption(c, o, '1 · col dito, disegna un cerchio quasi chiuso', master * win(0, D.p1));
+    caption(c, o, '2 · lascia aperta una fetta: sarà la sua bocca', master * win(D.p1, D.p2));
+    caption(c, o, '3 · da lì risucchierà tutte le figure. disegnalo dove vuoi', master * win(D.p2, D.p3, .5));
+    // passi
+    const step = tt < D.p1 ? 0 : tt < D.p2 ? 1 : 2;
+    for (let i = 0; i < 3; i++) { c.fillStyle = `rgba(255,${i === step ? 225 : 170},${i === step ? 180 : 120},${master * (i === step ? .95 : .35)})`; c.shadowColor = 'rgba(255,150,50,.8)'; c.shadowBlur = i === step ? 10 : 0; c.beginPath(); c.arc(o.w / 2 + (i - 1) * 16, o.h * .76 + 54, i === step ? 3.2 : 2.4, 0, 7); c.fill(); }
+    c.shadowBlur = 0;
+  }
+
   function drawOverlay(dt) {
     const o = overlay; if (!o) return; const c = o.ctx; c.setTransform(o.dpr, 0, 0, o.dpr, 0, 0); c.clearRect(0, 0, o.w, o.h);
     const now = performance.now(), m = Math.min(o.w, o.h);
-    // suggerimento: contorno di un Pac-Man a puntini, sempre piu' chiaro; poi un punto luminoso che lo ripercorre
-    if (G.state === 'draw' && G.t > T.ghost) {
-      const k = ss((G.t - T.ghost) / 6) * (.2 + .12 * Math.sin(G.t * 1.7)), r = m * .24, cx = o.w / 2, cy = o.h * .47, a0 = .62, a1 = Math.PI * 2 - .62;
-      c.save(); c.setLineDash([2, 11]); c.lineCap = 'round'; c.lineWidth = 2.4; c.strokeStyle = `rgba(255,190,150,${k})`; c.beginPath(); c.arc(cx, cy, r, a0, a1); c.stroke(); c.restore();
-      if (G.t > T.trace) { const u = ((G.t - T.trace) * .22) % 1, a = a0 + (a1 - a0) * u; c.fillStyle = 'rgba(255,235,210,.8)'; c.shadowColor = 'rgba(255,60,20,.9)'; c.shadowBlur = 14; c.beginPath(); c.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 3.2, 0, 7); c.fill(); c.shadowBlur = 0; }
-    }
+    drawDemo(c, o, dt, m);
     const line = (pts, alpha, w = 1) => {
       if (pts.length < 2) return; c.lineCap = c.lineJoin = 'round';
       c.strokeStyle = `rgba(255,50,18,${.5 * alpha})`; c.lineWidth = 9 * w; c.shadowColor = `rgba(255,40,10,${alpha})`; c.shadowBlur = 18; c.beginPath(); c.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i].x, pts[i].y); c.stroke();
@@ -124,8 +176,6 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
     if (G.state === 'idle' || G.state === 'done') { if (overlay && overlay.fading.length) drawOverlay(dt); return; }
     A = portalApi; G.t += dt; demon.update(dt); const t = G.t;
     if (G.state === 'draw') {
-      if (!hintAt.has(1) && t > T.hint1 && !G.attempts) { hintAt.add(1); hint('disegnalo. con il dito.'); }
-      if (!hintAt.has(2) && t > T.hint2) { hintAt.add(2); hint('un cerchio con la bocca aperta.'); }
       if (!hintAt.has(3) && t > T.assist - 8) { hintAt.add(3); hint('ti aiuto.'); }
       if (t > T.assist && overlay && !overlay.cur) {   // aiuto: il disegno si completa da solo
         const m = Math.min(overlay.w, overlay.h), n = 48, pts = []; for (let i = 0; i < n; i++) { const a = .62 + (Math.PI * 2 - 1.24) * i / (n - 1); pts.push({ x: overlay.w / 2 + Math.cos(a) * m * .24, y: overlay.h * .47 + Math.sin(a) * m * .24, t: i }); }
