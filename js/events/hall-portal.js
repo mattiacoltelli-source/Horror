@@ -56,7 +56,7 @@ export const CROWD_LOOK = { seed: 5821, width: [.9, 1.14], height: [.9, 1.12], d
 export const SMOKE_FLOW = { trans: .8, stretch: .8, flow: .7, emit: .55 };
 export function createHallPortal({ scene, group, audio = null, lights = null, lowQuality = false, reduced = false, palettes = CROWD_PALETTES, look: lookOpts = {}, smoke: smokeOpts = {} }) {
   const low = lowQuality || !!globalThis.__lowQ;
-  const A = { live: false, started: false, done: false, t: 0, phase: 'idle', open: 0, energy: 0, glow: 0, invading: false, tInvade: -1, ready: false, variant: 'portal-1', stats: null, gate: null, holding: false, held: 0, holdAt: -1, gateDone: false };   // gate: solo versione Alice (Pac-Man disegnato con il dito); senza gate niente di questo cambia
+  const A = { live: false, started: false, done: false, t: 0, phase: 'idle', open: 0, energy: 0, glow: 0, invading: false, tInvade: -1, ready: false, variant: 'portal-1', stats: null, gate: null, holding: false, held: 0, holdAt: -1, gateDone: false };   // gate: solo versione Alice (Pac-Man cinematografico); senza gate niente di questo cambia
   let seed = 90417; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   const mist = getMistTexture(), noise = getNoiseTexture();
   const TIERS = low ? [{ name: 'far', n: 8, parts: 8, h: [1.8, 2.6] }, { name: 'mid', n: 6, parts: 48, h: [1.85, 2.65] }, { name: 'hero', n: 2, parts: 64, h: [2.1, 2.8] }]

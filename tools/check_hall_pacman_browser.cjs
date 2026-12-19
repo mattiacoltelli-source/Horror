@@ -1,4 +1,4 @@
-// Sala della folla, versione Alice: Pac-Man disegnato con il dito. BASE=http://localhost:8123/ node tools/check_hall_pacman_browser.cjs  (PACMAN_OUT=<cartella> salva gli screenshot)
+// Sala della folla, versione Alice: Pac-Man cinematografico (si forma di fianco, la camera entra, risucchia le figure). BASE=http://localhost:8123/ node tools/check_hall_pacman_browser.cjs  (PACMAN_OUT=<cartella> salva gli screenshot)
 const assert = require('assert'), fs = require('fs'), path = require('path'), { chromium } = require('playwright');
 const out = process.env.PACMAN_OUT || '', base = process.env.BASE || 'http://localhost:8123/';
 if (out) fs.mkdirSync(out, { recursive: true });
@@ -34,34 +34,22 @@ const arc = async (page, cx, cy, r, a0, a1, n = 70) => {
       const info = await page.evaluate(() => { const A = __g.hall.alice; let held = false; for (let i = 0; i < 90; i++) { __g.sim(.5, 1 / 30); if (A.holding) held = true; } return { gate: !!A.gate, held, done: A.done, overlay: !!document.getElementById('pacman-draw') }; });
       assert.equal(info.gate, false, 'versione normale: nessun Pac-Man'); assert.equal(info.held, false); assert.equal(info.overlay, false); assert.ok(info.done, 'la sala finisce da sola come prima');
       assert.deepEqual(errors, [], 'nessun errore (normale)'); results.normal = info; await ctx.close(); }
-    // ---- 2) Alice: il tempo si ferma, si disegna, il Pac-Man risucchia tutte le figure
+    // ---- 2) Alice: il tempo si ferma, parte la ripresa (si forma di fianco, la camera entra, risucchia, esce) e le figure spariscono
     { const { ctx, page, errors } = await boot(browser, '?per=alice&start=porta&debug=1'); await toPortal(page);
       assert.equal(await page.evaluate(() => !!__g.hall.alice.gate), true, 'Alice: gate presente');
-      await page.evaluate(() => { const A = __g.hall.alice; for (let i = 0; i < 160 && !A.holding; i++) __g.sim(.25, 1 / 30); });
-      const hold = await page.evaluate(() => { const A = __g.hall.alice, o = document.getElementById('pacman-draw'); return { holding: A.holding, state: A.gate.state, t: A.t, alive: A.debug.C.filter((c) => !c.dead && c.vis > .02).length, frozen: __g.player.frozen, pe: o && o.style.pointerEvents, op: o && o.style.opacity }; });
-      assert.ok(hold.holding && hold.state === 'draw', 'tempo fermo, lavagna aperta ' + JSON.stringify(hold)); assert.ok(hold.alive >= 6, 'le figure sono in sala (' + hold.alive + ')'); assert.ok(hold.frozen, 'giocatore fermo'); assert.equal(hold.pe, 'auto');
-      // il tempo resta fermo finche' non si disegna
-      const t0 = await page.evaluate(() => { __g.sim(6, 1 / 30); return { t: __g.hall.alice.t, state: __g.hall.alice.gate.state, phase: __g.hall.alice.phase }; });
-      assert.ok(Math.abs(t0.t - hold.t) < 1e-6 && t0.state === 'draw', 'senza disegno il tempo non avanza (' + JSON.stringify(t0) + ')'); await shot(page, '1-lavagna');
-      const W = 390, H = 844, cx = W / 2, cy = H * .47, r = Math.min(W, H) * .25;
-      // scarabocchi e cerchio chiuso: non passano, nessuna sconfitta
-      await page.mouse.move(60, 120); await page.mouse.down(); for (let i = 0; i < 20; i++) await page.mouse.move(60 + i * 12, 120 + (i % 2) * 40); await page.mouse.up();
-      await arc(page, cx, cy, r, 0, Math.PI * 2.05); await page.evaluate(() => __g.sim(.5, 1 / 30));
-      const bad = await page.evaluate(() => ({ state: __g.hall.alice.gate.state, attempts: __g.hall.alice.gate.attempts, over: __g.hall.alice.done })); assert.equal(bad.state, 'draw'); assert.ok(bad.attempts >= 2 && !bad.over, 'tentativi sbagliati: si resta in disegno ' + JSON.stringify(bad));
-      // Pac-Man con la bocca a destra: arco dal labbro alto (35 gradi) in senso orario fino al labbro basso (325)
-      await page.evaluate(() => __g.sim(2.5, 1 / 30));
-      const a0 = 35 * Math.PI / 180, a1 = 325 * Math.PI / 180; await page.mouse.move(cx + Math.cos(a0) * r, cy + Math.sin(a0) * r); await page.mouse.down();
-      for (let i = 1; i <= 70; i++) { const a = a0 + (a1 - a0) * i / 70; await page.mouse.move(cx + Math.cos(a) * r * (1 + .015 * Math.sin(i)), cy + Math.sin(a) * r * (1 + .015 * Math.cos(i))); } await page.mouse.up();
-      await page.evaluate(() => __g.sim(.1, 1 / 30)); await shot(page, '2-disegnato');
-      let s = await page.evaluate(() => ({ state: __g.hall.alice.gate.state, res: __g.hall.alice.gate.stats.result })); assert.equal(s.state, 'summon', 'riconosciuto ' + JSON.stringify(s)); assert.ok(s.res.mouth.x > .8, 'bocca a destra');
-      const marks = [['3-compare', 1.4], ['4-chiuso', 1.3], ['5-apre', 1.2], ['6-risucchia', 1.4], ['7-risucchia2', 1.2], ['8-risucchia3', 1.3], ['9-ghigno', 3.4]];
-      const trace = []; for (const [n, sec] of marks) { await page.evaluate((x) => __g.sim(x, 1 / 30), sec); await shot(page, n); trace.push(await page.evaluate(() => { const g = __g.hall.alice.gate, A = __g.hall.alice; return { st: g.state, mouth: +g.demon.mouth.toFixed(2), fade: +g.demon.uniforms.uFade.value.toFixed(2), alive: A.debug.C.filter((c) => !c.dead && c.vis > .02).length }; })); }
-      results.trace = trace; assert.ok(trace.some((x) => x.st === 'feed' && x.alive < hold.alive), 'durante il risucchio le figure diminuiscono ' + JSON.stringify(trace));
-      for (let i = 0; i < 60; i++) { if (await page.evaluate(() => __g.hall.alice.gate.state === 'done')) break; await page.evaluate(() => __g.sim(.5, 1 / 30)); }
-      const end = await page.evaluate(() => { const A = __g.hall.alice; return { state: A.gate.state, alive: A.debug.C.filter((c) => !c.dead && c.vis > .02).length, holding: A.holding, frozen: __g.player.frozen, vis: A.gate.demon.group.visible }; });
-      assert.equal(end.state, 'done'); assert.equal(end.alive, 0, 'tutte le figure risucchiate'); assert.equal(end.holding, false); assert.equal(end.frozen, false, 'giocatore di nuovo libero'); assert.equal(end.vis, false);
+      const cam0 = await page.evaluate(() => { const A = __g.hall.alice; for (let i = 0; i < 160 && !A.holding; i++) __g.sim(.25, 1 / 30); const c = __g.camera; return { p: c.position.toArray(), fov: c.fov, holding: A.holding, state: A.gate.state, alive: A.debug.C.filter((x) => !x.dead && x.vis > .02).length, frozen: __g.player.frozen, t: A.t }; });
+      assert.ok(cam0.holding && cam0.state === 'form', 'tempo fermo, ripresa avviata ' + JSON.stringify(cam0)); assert.ok(cam0.alive >= 6, 'le figure sono in sala (' + cam0.alive + ')'); assert.ok(cam0.frozen, 'giocatore fermo');
+      const marks = [['1-prima', .4], ['2-si-forma', 2.4], ['3-di-fianco', 1.0], ['4-entra', 1.8], ['5-dentro', 1.4], ['6-apre', 1.9], ['7-risucchia', 1.6], ['8-risucchia2', 1.5], ['9-risucchia3', 1.6]];
+      const trace = []; for (const [n, sec] of marks) { await page.evaluate((x) => __g.sim(x, 1 / 30), sec); await shot(page, n); trace.push(await page.evaluate(() => { const g = __g.hall.alice.gate, A = __g.hall.alice; return { st: g.state, mouth: +g.demon.mouth.toFixed(2), fade: g.demon.uniforms.uFade.value, inside: g.demon.uniforms.uInside.value, smoke: g.smoke.count, alive: A.debug.C.filter((c) => !c.dead && c.vis > .02).length }; })); }
+      results.trace = trace; assert.ok(trace.some((x) => x.st === 'feed' && x.alive < cam0.alive), 'durante il risucchio le figure diminuiscono ' + JSON.stringify(trace)); assert.ok(trace.some((x) => x.smoke > 20), 'compaiono le scie di fumo'); assert.ok(trace.some((x) => x.inside === 1), 'la camera entra nel Pac-Man');
+      const t0 = await page.evaluate(() => __g.hall.alice.t); assert.ok(Math.abs(t0 - cam0.t) < 5, 'il tempo della regia e fermo (o quasi) durante la ripresa');
+      for (let i = 0; i < 80; i++) { if (await page.evaluate(() => __g.hall.alice.gate.state === 'done')) break; await page.evaluate(() => __g.sim(.5, 1 / 30)); }
+      await page.evaluate(() => __g.sim(.3, 1 / 30)); await shot(page, 'z-fine');
+      const end = await page.evaluate(() => { const A = __g.hall.alice, c = __g.camera; return { state: A.gate.state, alive: A.debug.C.filter((x) => !x.dead && x.vis > .02).length, holding: A.holding, frozen: __g.player.frozen, vis: A.gate.demon.group.visible, p: c.position.toArray(), fov: c.fov, owner: !!__g.player.motionOwner, fx: document.getElementById('pacman-fx')?.style.opacity }; });
+      assert.equal(end.state, 'done'); assert.equal(end.alive, 0, 'tutte le figure risucchiate'); assert.equal(end.holding, false); assert.equal(end.frozen, false, 'giocatore di nuovo libero'); assert.equal(end.vis, false); assert.equal(end.owner, false, 'camera restituita al giocatore'); assert.equal(end.fx, '0');
+      assert.ok(Math.hypot(end.p[0] - cam0.p[0], end.p[1] - cam0.p[1], end.p[2] - cam0.p[2]) < .4, 'la camera torna dov\'era ' + JSON.stringify([end.p, cam0.p])); assert.ok(Math.abs(end.fov - cam0.fov) < .5, 'fov ripristinato');
       for (let i = 0; i < 60; i++) { if (await page.evaluate(() => __g.hall.alice.done && __g.door.state !== 'portal')) break; await page.evaluate(() => __g.sim(.5, 1 / 30)); }
-      const fin = await page.evaluate(() => ({ done: __g.hall.alice.done, door: __g.door.state })); assert.ok(fin.done && fin.door === 'choice', 'la sala prosegue verso la scelta ' + JSON.stringify(fin)); results.alice = { hold, end, fin };
+      const fin = await page.evaluate(() => ({ done: __g.hall.alice.done, door: __g.door.state })); assert.ok(fin.done && fin.door === 'choice', 'la sala prosegue verso la scelta ' + JSON.stringify(fin)); results.alice = { cam0, end, fin };
       assert.deepEqual(errors, [], 'nessun errore (Alice)'); await ctx.close(); }
     // ---- 3) ?pacman=0 spegne tutto anche per Alice
     { const { ctx, page, errors } = await boot(browser, '?per=alice&pacman=0&start=porta&debug=1'); await toPortal(page);
