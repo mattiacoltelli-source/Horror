@@ -6,10 +6,10 @@ export function portalMaterial({ r = 1.05, reach = 2.7, wallX = 3.97, zMin = -22
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5,
-    uniforms: { uT: { value: 0 }, uOpen: { value: 0 }, uSpace: { value: null }, uRes: { value: new THREE.Vector2(2, 2) }, uUse: { value: 0 }, uPl: { value: null }, uPlOn: { value: 0 } },
+    uniforms: { uT: { value: 0 }, uOpen: { value: 0 }, uSpace: { value: null }, uRes: { value: new THREE.Vector2(2, 2) }, uUse: { value: 0 }, uPl: { value: null }, uPlOn: { value: 0 }, uVx: { value: null }, uVxOn: { value: 0 } },
     vertexShader: 'varying vec2 vP; varying vec3 vW; void main() { vP = position.xy; vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
-      varying vec2 vP; varying vec3 vW; uniform float uT, uOpen, uUse; uniform sampler2D uSpace, uPl; uniform float uPlOn; uniform vec2 uRes;
+      varying vec2 vP; varying vec3 vW; uniform float uT, uOpen, uUse; uniform sampler2D uSpace, uPl; uniform float uPlOn; uniform vec2 uRes; uniform sampler2D uVx; uniform float uVxOn;
       float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
       float fbm(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * n2(p); p = p * 2.03 + 11.7; a *= 0.5; } return s; }
@@ -26,11 +26,15 @@ export function portalMaterial({ r = 1.05, reach = 2.7, wallX = 3.97, zMin = -22
         float inside = 1.0 - smoothstep(edgeR - 0.025, edgeR + 0.02, d);
         float rim = exp(-pow((d - edgeR) / 0.045, 2.0)) * open, rim2 = exp(-pow((d - edgeR) / 0.2, 2.0)) * open;
         vec3 rimCol = vec3(0.55, 0.8, 1.0) * rim * (1.2 + 0.9 * pulse) + vec3(0.25, 0.45, 1.0) * rim2 * (0.35 + 0.4 * pulse2);
+        // vortice lento e scuro (texture a bassa risoluzione), solo dentro il buco
+        vec3 vxc = vec3(0.0);
+        if (uVxOn > 0.5 && d < edgeR + 0.05) vxc = texture2D(uVx, vP / (R * 1.75) * 0.5 + 0.5).rgb;
         // Il centro e' spazio opaco: niente pavimento che traspare e niente
         // rumore frattale/venature da calcolare su tutta l'area del buco.
         if (uUse > 0.999 && d < edgeR * 0.85 && d < edgeR - 0.20) {
           vec3 spc = texture2D(uSpace, gl_FragCoord.xy / uRes).rgb;
           spc *= 1.0 - 0.4 * smoothstep(0.55, 1.0, d / max(edgeR, 0.01));
+          spc += vxc * (0.1 + 0.32 * smoothstep(0.15, 1.0, d / max(edgeR, 0.01)));   // il vortice si vede soprattutto verso il bordo; al centro resta lo spazio vero
           gl_FragColor = vec4(clamp(spc + rimCol, 0.0, 3.0), 1.0);
           return;
         }
@@ -41,8 +45,9 @@ export function portalMaterial({ r = 1.05, reach = 2.7, wallX = 3.97, zMin = -22
         vec2 sp = vP * 7.0 + vec2(uT * 0.05, 0.0); vec2 cell = floor(sp); float st = step(0.965, h21(cell)); float tw = 0.5 + 0.5 * sin(uT * 3.0 + h21(cell + 5.0) * 40.0);
         float star = st * tw * (1.0 - smoothstep(0.0, 0.18, length(fract(sp) - 0.5)));
         voidCol += vec3(0.8, 0.9, 1.0) * star;
+        voidCol = mix(voidCol, voidCol * 0.3 + vxc * 0.95, uVxOn * 0.85);   // senza la finestra sullo spazio il vuoto e' il vortice
         // finestra sullo spazio vero (universo della caduta), se disponibile: stessa camera del giocatore, letto a schermo
-        { vec3 spc = texture2D(uSpace, gl_FragCoord.xy / uRes).rgb; spc *= 1.0 - 0.4 * smoothstep(0.55, 1.0, d / max(edgeR, 0.01)); voidCol = mix(voidCol, spc, uUse); }
+        { vec3 spc = texture2D(uSpace, gl_FragCoord.xy / uRes).rgb; spc *= 1.0 - 0.4 * smoothstep(0.55, 1.0, d / max(edgeR, 0.01)); spc += vxc * (0.1 + 0.32 * smoothstep(0.15, 1.0, d / max(edgeR, 0.01))); voidCol = mix(voidCol, spc, uUse); }
         // luce del bordo: sottile, forte, pulsa
         // venature nel cemento: creste di rumore (linee sottili) che partono dal bordo e si allargano; onde luminose le percorrono verso l'esterno
         float reachNow = (edgeR + (REACH - edgeR) * open);
@@ -75,6 +80,7 @@ export function createPortal({ group, x, z, r = 1.05, reach = 2.7, wallX = 3.97,
   P.openIt = () => { if (P.open) return; P.open = true; P.t = 0; mesh.visible = true; };
   P.close = () => { P.open = false; P.t = 0; P.u = 0; mesh.visible = false; mat.uniforms.uOpen.value = 0; };
   P.update = (dt, t) => { if (!P.open) return; P.t += dt; P.u = Math.min(1, P.t / 3.2); mat.uniforms.uOpen.value = P.u; mat.uniforms.uT.value = t; };
+  P.setVortex = (tex) => { mat.uniforms.uVx.value = tex; mat.uniforms.uVxOn.value = tex ? 1 : 0; };
   P.setPlasma = (tex) => { mat.uniforms.uPl.value = tex; mat.uniforms.uPlOn.value = tex ? 1 : 0; };
   return P;
 }
