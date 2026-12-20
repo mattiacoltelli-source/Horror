@@ -22,6 +22,7 @@ const MOUTH = { closed: .045, wide: .84 };
 
 export function createHallPacman({ group, camera, player, controls, audio, say, lowQuality = false, timing = {} }) {
   const T = { ...PACMAN_TIMING, ...timing }, Tn = { ...PACMAN_TUNE };
+  const RM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;   // riduci movimento: niente sfarfallio, niente scosse, camera ferma
   const G = { state: 'idle', t: 0, stats: { fed: 0 }, T, tune: Tn };
   const demon = createPacmanDemon({ lowQuality }); group.add(demon.group); G.demon = demon;
   const smoke = createPacmanSmoke({ lowQuality }); group.add(smoke.points); G.smoke = smoke;
@@ -44,7 +45,7 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
   // ---- regia della camera: la posa si calcola in update(), la applica il proprietario del movimento
   function applyPose() {
     camera.position.copy(camPos); camera.quaternion.copy(camQ); if (roll) camera.quaternion.multiply(qRoll.setFromAxisAngle(ROLL, roll));
-    if (shake > .001) { camera.position.x += (Math.random() - .5) * .04 * shake; camera.position.y += (Math.random() - .5) * .04 * shake; }
+    if (shake > .001 && !RM) { camera.position.x += (Math.random() - .5) * .04 * shake; camera.position.y += (Math.random() - .5) * .04 * shake; }
     player.forward?.set(0, 0, -1).applyQuaternion(camera.quaternion);
     if (Math.abs(camera.fov - camFov) > .01) { camera.fov = camFov; camera.updateProjectionMatrix(); }
   }
@@ -65,7 +66,7 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
   G.retune = (o) => { if (o) Object.assign(Tn, o); if (G.state !== 'idle' && G.state !== 'done') layout(); else { applyLook(); } };
 
   G.onHold = (portalApi) => {
-    A = portalApi; G.state = 'form'; G.t = 0; G.stats = { fed: 0 }; shake = 0; roll = 0;
+    A = portalApi; G.state = 'form'; G.t = 0; G.kicked = false; G.hush = 0; demon.uniforms.uReveal.value = 0; G.stats = { fed: 0 }; shake = 0; roll = 0;
     E0.copy(camera.position); Q0.copy(camera.quaternion); FH.set(PORTAL.x - E0.x, 0, PORTAL.z - E0.z); if (FH.lengthSq() < 1e-6) FH.set(0, 0, -1); FH.normalize(); RT.crossVectors(FH, UP).normalize();   // si guarda verso il portale
     layout(); demon.group.position.copy(PF); demon.group.scale.setScalar(.01); demon.group.visible = true; demon.setFade(0); demon.setMouth(MOUTH.closed);
     saved = { frozen: player.frozen, yaw: player.yaw, pitch: player.pitch, fov: camera.fov, near: camera.near, lookOnly: controls?.lookOnly ?? false, owner: player.motionOwner ?? null };
@@ -76,20 +77,25 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
   };
 
   G.update = (dt, cameraRef, portalApi) => {
+    if (G.hush > 0) { G.hush -= dt; if (G.hush <= 0) { G.hush = 0; A?.endHold?.(); } }   // il silenzio dopo la scomparsa: la sala vuota prima che il tempo riparta
     if (G.state === 'idle' || G.state === 'done') return;
     A = portalApi; G.t += dt; demon.update(dt); const t = G.t; shake = Math.max(0, shake - dt * 1.5);
     if (G.state === 'form') {
       const u = clamp((t - T.beat) / (T.form - T.beat), 0, 1), e = sss(u);
       demon.setFade(clamp(u * 1.5, 0, 1)); demon.group.scale.setScalar(Tn.r * lerp(.3, 1, e) * (1 + .04 * Math.sin(Math.PI * clamp(u * 1.2, 0, 1))));
       demon.group.position.copy(PF); demon.group.position.y += .05 * Math.sin(t * 1.3); demon.setMouth(MOUTH.closed + .012 * Math.sin(t * 2.3) + .08 * ss((u - .6) / .4)); demon.uniforms.uPulse.value = .5 + .5 * Math.sin(t * 3.1);
-      camPos.copy(E0); camQ.copy(Q0).slerp(QL, ss(t / 1.6)); camFov = lerp(saved.fov, Tn.fov, ss(t / 1.6)); setFx(.4 * ss(t / 2));
+      // la luce sfarfalla e cede, compare una sagoma buia, poi si materializza e solo alla fine si accendono gli occhi
+      const fl = RM ? 0 : t < 1.5 ? (Math.sin(t * 41) + Math.sin(t * 23 + 1) > .5 ? 1 : 0) * ss(t / .15) * (1 - ss((t - 1.1) / .4)) : 0;
+      A.dim = fl * .95; A.litBoost = .22 * ss(t / T.form); demon.uniforms.uReveal.value = ss((u - .22) / .62);
+      if (!G.kicked && t >= T.beat) { G.kicked = true; A.kick = Math.max(A.kick, .7); }
+      camPos.copy(E0).addScaledVector(FH, (RM ? 0 : .25) * ss(t / T.form)); camQ.copy(Q0).slerp(QL, ss(t / 1.6)); camFov = lerp(saved.fov, Tn.fov, ss(t / 1.6)); setFx(.4 * ss(t / 2) + .3 * fl);
       snd?.drive(.03, 0, .2 + .6 * ss(u));
       if (t >= T.form) { G.state = 'open'; G.t = 0; audio?.heartbeat?.(.8); shake = .4; G.mouth0 = demon.mouth; }
     } else if (G.state === 'open') {
       const u = clamp(t / T.open, 0, 1), e = sss(u);
       demon.setMouth(lerp(G.mouth0, MOUTH.wide, e)); demon.uniforms.uSuck.value = .3 * ss(u); demon.uniforms.uPulse.value = .5 + .5 * Math.sin(t * 3.4 + u * 4);
       demon.group.position.copy(PF); demon.group.position.y += .05 * Math.sin(t * 1.3); demon.group.scale.setScalar(Tn.r * (1 + .03 * Math.sin(t * 3.1) * u));
-      camPos.copy(E0).addScaledVector(FH, .2 * ss(u)); camQ.copy(QL); camFov = Tn.fov; setFx(.45);
+      camPos.copy(E0).addScaledVector(FH, RM ? 0 : .25 + .15 * ss(u)); camQ.copy(QL); camFov = Tn.fov; setFx(.45); demon.uniforms.uReveal.value = 1;
       snd?.drive(e, .15 * u, 1); shake = Math.max(shake, .12 * u);
       if (t >= T.open) {
         const r = A.absorb({ mouth: [M.x, M.y, M.z], front: [FR.x, FR.y, FR.z], seconds: Tn.feed }); feedDur = r.duration; G.stats.fed = r.count; G.state = 'feed'; G.t = 0;
@@ -100,7 +106,7 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
       demon.setMouth(MOUTH.wide * (.94 + .06 * chew) + .02 * Math.sin(t * .9)); s.value = lerp(.3, 1, ss(u * 2.4)) * (1 - ss((u - .86) / .14) * .8);
       demon.uniforms.uPulse.value = .5 + .5 * Math.sin(t * 5.3); demon.group.position.copy(PF); demon.group.position.y += .05 * Math.sin(t * 1.3); demon.group.position.x += (Math.random() - .5) * .02 * s.value;
       demon.group.scale.setScalar(Tn.r * (1 + .035 * Math.sin(t * 4.4) * s.value));
-      camPos.copy(E0).addScaledVector(FH, .2); camQ.copy(QL); camFov = Tn.fov - 2 * s.value * (.5 + .5 * Math.sin(t * 6)); shake = Math.max(shake, .15 * s.value); setFx(.45 + .2 * s.value);
+      camPos.copy(E0).addScaledVector(FH, RM ? 0 : .4 + .25 * u); camQ.copy(QL); camFov = Tn.fov - 2 * s.value * (.5 + .5 * Math.sin(t * 6)); shake = Math.max(shake, .15 * s.value); setFx(.45 + .2 * s.value);
       // il fumo nasce DAL CORPO delle creature che stanno venendo risucchiate, nel momento esatto in cui la loro figura si scioglie (stesso orologio, stessa finestra c.suck): niente fumo da chi non e' ancora toccato
       srcs.length = 0; wts.length = 0; const now = A.t + A.held;
       for (const c of A.debug.C) {
@@ -114,14 +120,14 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
     } else if (G.state === 'swallow') {
       const u = clamp(t / T.swallow, 0, 1);
       demon.setMouth(lerp(G.mouth0, MOUTH.closed, sss(u))); demon.uniforms.uSuck.value = 1 - ss(u * 1.5); snd?.drive(1 - u, 0, 1 - .4 * u);
-      if (!G.closed && u >= .9) { G.closed = true; snd?.close?.(); shake = 1; audio?.heartbeat?.(1); }
+      if (!G.closed && u >= .9) { G.closed = true; snd?.close?.(); shake = 1; audio?.heartbeat?.(1); A.kick = 1; }   // morso netto: il portale risponde con un impulso
       if (t >= T.swallow) { G.state = 'grin'; G.t = 0; }
     } else if (G.state === 'grin') {
-      demon.setMouth(MOUTH.closed + .02 + .012 * Math.sin(t * 2)); demon.uniforms.uPulse.value = .5 + .5 * Math.sin(t * 2.4); snd?.drive(0, 0, .5);
+      demon.setMouth(MOUTH.closed + .02 + .012 * Math.sin(t * 2)); demon.uniforms.uPulse.value = .5 + .5 * Math.sin(t * 2.4); snd?.drive(0, 0, .5); setFx(.45 + .4 * Math.max(0, 1 - t / .35));
       if (t >= T.grin) { G.state = 'vanish'; G.t = 0; qEx.copy(camQ); G.cam0 = camPos.clone(); G.fov0 = camFov; }
     } else if (G.state === 'vanish') {
       const u = clamp(t / T.vanish, 0, 1), e = ss(u);
-      demon.setFade(1 - ss(clamp(u * 1.3, 0, 1))); demon.group.scale.setScalar(Tn.r * lerp(1, .92, e)); setFx(.45 * (1 - e)); snd?.drive(0, 0, 1 - u);
+      demon.setFade(1 - ss(clamp(u * 1.3, 0, 1))); demon.group.scale.setScalar(Tn.r * lerp(1, .92, e)); setFx(.45 * (1 - e)); snd?.drive(0, 0, 1 - u); A.litBoost = .22 * (1 - e);
       camPos.lerpVectors(G.cam0, E0, e); camQ.copy(qEx).slerp(Q0, e); camFov = lerp(G.fov0, saved.fov, e);
       if (t >= T.vanish) G.finish();
     }
@@ -133,11 +139,12 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
   G.finish = () => {
     demon.group.visible = false; demon.setFade(0); smoke.clear(); aura.clear(); snd?.stop?.(1.4); snd = null; setFx(0); roll = 0;
     if (saved) { camera.fov = saved.fov; camera.near = saved.near; camera.updateProjectionMatrix(); player.yaw = saved.yaw; player.pitch = saved.pitch; if (controls) controls.lookOnly = saved.lookOnly; controls?.reset?.(); player.frozen = saved.frozen; if (player.motionOwner === owner) player.motionOwner = saved.owner; }
-    G.state = 'done'; A?.endHold?.();
+    G.state = 'done'; if (A) { A.dim = 0; A.litBoost = 0; } G.hush = .9;
   };
-  G.reset = () => { demon.group.visible = false; demon.setFade(0); smoke.clear(); aura.clear(); G.state = 'idle'; G.t = 0; G.closed = false; if (fx) setFx(0); };
+  G.reset = () => { G.hush = 0; if (A) { A.dim = 0; A.litBoost = 0; } demon.group.visible = false; demon.setFade(0); smoke.clear(); aura.clear(); G.state = 'idle'; G.t = 0; G.closed = false; if (fx) setFx(0); };
   G.release = () => {
     if (G.state !== 'idle' && G.state !== 'done' && saved) { snd?.stop?.(.6); snd = null; camera.fov = saved.fov; camera.updateProjectionMatrix(); player.yaw = saved.yaw; player.pitch = saved.pitch; if (controls) controls.lookOnly = saved.lookOnly; controls?.reset?.(); player.frozen = saved.frozen; if (player.motionOwner === owner) player.motionOwner = saved.owner; }
+    G.hush = 0; if (A) { A.dim = 0; A.litBoost = 0; }
     demon.group.visible = false; smoke.clear(); aura.clear(); if (fx) setFx(0); G.state = G.state === 'done' ? 'done' : 'idle';
   };
   G.prepare = async (renderer, camera_, scene) => {

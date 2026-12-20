@@ -56,7 +56,7 @@ export const CROWD_LOOK = { seed: 5821, width: [.9, 1.14], height: [.9, 1.12], d
 export const SMOKE_FLOW = { trans: .8, stretch: .8, flow: .7, emit: .55 };
 export function createHallPortal({ scene, group, audio = null, lights = null, lowQuality = false, reduced = false, palettes = CROWD_PALETTES, look: lookOpts = {}, smoke: smokeOpts = {} }) {
   const low = lowQuality || !!globalThis.__lowQ;
-  const A = { live: false, started: false, done: false, t: 0, phase: 'idle', open: 0, energy: 0, glow: 0, invading: false, tInvade: -1, ready: false, variant: 'portal-1', stats: null, gate: null, holding: false, held: 0, holdAt: -1, gateDone: false };   // gate: solo versione Alice (Pac-Man cinematografico); senza gate niente di questo cambia
+  const A = { live: false, started: false, done: false, t: 0, phase: 'idle', open: 0, energy: 0, glow: 0, invading: false, tInvade: -1, ready: false, variant: 'portal-1', stats: null, gate: null, holding: false, held: 0, holdAt: -1, gateDone: false, kick: 0, dim: 0, litBoost: 0 };   // gate: solo versione Alice (Pac-Man cinematografico); senza gate niente di questo cambia
   let seed = 90417; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   const mist = getMistTexture(), noise = getNoiseTexture();
   const TIERS = low ? [{ name: 'far', n: 8, parts: 8, h: [1.8, 2.6] }, { name: 'mid', n: 6, parts: 48, h: [1.85, 2.65] }, { name: 'hero', n: 2, parts: 64, h: [2.1, 2.8] }]
@@ -651,7 +651,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
       k *= 1 + .35 * Math.sin(t * (2.1 + i * .6) + i * 1.7) * energy;
       if (Math.random() < .04 * (.3 + energy + (A.invading ? 1.4 : 0))) k *= .1 + Math.random() * .3;     // il filamento cede a tratti
       if (A.invading && t < TIMELINE.invade + 4) k *= 1.0 + .7 * Math.max(0, Math.sin(t * 17 + i * 2.1));
-      k *= 1 - .88 * tell;                                                                                // un istante prima dell'invasione i lampioni si spengono quasi
+      k *= 1 - .88 * tell; k *= 1 - .9 * A.dim;                                                                                // un istante prima dell'invasione i lampioni si spengono quasi
       lamp.ext = clamp(k * present, 0, 1.25);
     }
     if (L[3]) { L[3].mode = 'ext'; L[3].ext = clamp(open * (.35 + .55 * energy) * (A.phase === 'closing' ? .6 : 1), 0, 1); }
@@ -665,12 +665,16 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
 
   // posizione di una creatura al tempo tt: a casa (con respiro) oppure lungo il suo percorso. Nessuna allocazione.
   function placeC(c, tt, out, t) {
-    if (c.suck && tt >= c.suck.t0) {   // risucchio: curva di Bezier fino alla bocca, passando davanti ad essa; accelera
-      const s = c.suck, k = clamp((tt - s.t0) / s.T, 0, 1), e = Math.pow(k, 1.7), w = 1 - e;
+    if (c.suck && tt >= c.suck.t0) {   // risucchio: prima (le figure grandi) si piegano verso la bocca e resistono tremando, poi vengono strappate via lungo una curva che accelera
+      const s = c.suck, kk = clamp((tt - s.t0) / s.T, 0, 1), rho = s.rho || 0, k = rho > 0 ? clamp((kk - rho) / (1 - rho), 0, 1) : kk, e = Math.pow(k, 1.7), w = 1 - e;
       const sw = Math.sin(e * Math.PI) * s.swirl, ca = Math.cos(e * 5.2 * c.side + c.seed), sa = Math.sin(e * 5.2 * c.side + c.seed);
       out[0] = w * w * s.from[0] + 2 * w * e * s.ctrl[0] + e * e * s.to[0] + sw * ca;
       out[1] = w * w * s.from[1] + 2 * w * e * s.ctrl[1] + e * e * s.to[1] + sw * sa * .7;
       out[2] = w * w * s.from[2] + 2 * w * e * s.ctrl[2] + e * e * s.to[2];
+      if (rho > 0) {   // resistenza: si inclina verso la bocca (poi lo strappo la porta via) e trema sempre di piu'
+        const lean = s.lean * smooth(kk / rho, 0, 1) * (1 - e), trem = s.shake * smooth(kk / rho, 0, 1) * (kk < rho ? 1 : 1 - k);
+        out[0] += s.dir[0] * lean + Math.sin(tt * 47 + c.seed * 9) * .06 * trem; out[1] += s.dir[1] * lean * .5 + Math.sin(tt * 39 + c.seed * 5) * .05 * trem; out[2] += s.dir[2] * lean + Math.sin(tt * 43 + c.seed * 3) * .06 * trem;
+      }
       return out;
     }
     if (!c.path || tt - c.delay < 0) {
@@ -709,10 +713,10 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
         else loose = .1;
       } else loose = .08 + .06 * Math.sin(t * .7 + c.seed) + .12 * smooth(t, TIMELINE.tell - .4, TIMELINE.tell + .4);
       c.mat = mat;
-      let kS = 0;
+      let kS = 0, resistK = 0;
       if (c.suck && t >= c.suck.t0) {   // il corpo si scioglie in fumo, si allunga verso la bocca e sparisce all'ultimo
-        kS = clamp((t - c.suck.t0) / c.suck.T, 0, 1);
-        loose = lerp(loose, 1, smooth(kS, 0, .55)); vis *= 1 - Math.pow(smooth(kS, .12, 1), 1.15);   // la figura sfuma piano piano lungo tutto l'avvicinamento (non di colpo alla fine) spread = Math.max(spread, .6 * smooth(kS, .2, .9));
+        const kR = clamp((t - c.suck.t0) / c.suck.T, 0, 1), rho = c.suck.rho || 0; kS = rho > 0 ? clamp((kR - rho) / (1 - rho), 0, 1) : kR; resistK = rho > 0 ? smooth(kR / rho, 0, 1) * (kR < rho ? 1 : 1 - kS) : 0;
+        loose = lerp(loose, 1, Math.max(smooth(kS, 0, .55), .35 * resistK)); vis *= 1 - Math.pow(smooth(kS, .12, 1), 1.15);   // la figura sfuma piano piano lungo tutto l'avvicinamento (non di colpo alla fine) spread = Math.max(spread, .6 * smooth(kS, .2, .9));
         if (kS >= 1) c.dead = true;
       }
       if (c.dead) vis = 0;
@@ -723,10 +727,10 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
       if (c.tier > 0 && c.path) eye = Math.max(eye, .95 * mat * (1 - spread));
       if (kS > 0) eye *= 1 - smooth(kS, .2, .9);
       c.eye = clamp(eye, 0, 1.2);
-      const lit = c.path ? clamp(.12 + (c.pos[2] - (PORTAL.z + 1)) / 18, .12, .75) + (c.tier === 1 ? .22 : c.tier === 2 ? .3 : 0) + .3 * mat : (c.tier > 0 ? .2 : 0);
+      const lit = c.path ? clamp(.12 + (c.pos[2] - (PORTAL.z + 1)) / 18, .12, .75) + (c.tier === 1 ? .22 : c.tier === 2 ? .3 : 0) + .3 * mat : (c.tier > 0 ? .2 : 0); const litB = A.litBoost * (c.tier > 0 ? 1 : .6);
       state[o + 3] = c.sy * (1 - .55 * smooth(kS, .5, 1)); state[o + 7] = c.sx * (1 - .55 * smooth(kS, .5, 1)); state[o + 11] = loose; state[o + 15] = vis;
-      state[o + 16] = c.eye; state[o + 17] = spread; state[o + 18] = lit; state[o + 19] = c.path && tau > 0 ? smooth(tau, .12, .3) : 0;
-      state[o + 20] = 1; state[o + 21] = kS > 0 ? Math.max(stretch, 1 + 1.6 * Math.sin(Math.PI * Math.min(1, kS * 1.1))) : stretch; state[o + 22] = c.tier; state[o + 23] = c.mat || 0;
+      state[o + 16] = c.eye; state[o + 17] = spread; state[o + 18] = lit + litB; state[o + 19] = c.path && tau > 0 ? smooth(tau, .12, .3) : 0;
+      state[o + 20] = 1; state[o + 21] = kS > 0 ? Math.max(stretch, 1 + 1.6 * Math.sin(Math.PI * Math.min(1, kS * 1.1)), 1 + .7 * resistK) : (resistK > 0 ? Math.max(stretch, 1 + .7 * resistK) : stretch); state[o + 22] = c.tier; state[o + 23] = c.mat || 0;
       state[o] = c.pos[0]; state[o + 1] = c.pos[1]; state[o + 2] = c.pos[2];
     }
     // residui: nascono dal corpo delle creature in volo
@@ -762,7 +766,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
   }
 
   // ======================= ciclo di vita =======================
-  A.enable = () => { portalLamp ??= null; A.holding = false; A.held = 0; A.holdAt = -1; A.gateDone = false; A.gate?.reset?.(); for (const c of C) c.suck = null; A.live = true; A.started = false; A.done = false; A.t = 0; A.phase = 'wait'; A.invading = false; tInv = -1; for (const c of C) { c.path = null; c.dead = false; c.speed = 0; } smoke.visible = eyes.visible = portal.visible = spill.visible = tallFog.visible = true; spriteFace.visible = spritesOk; eyes2.visible = eyes2Ok;
+  A.enable = () => { portalLamp ??= null; A.kick = 0; A.dim = 0; A.litBoost = 0; A.holding = false; A.held = 0; A.holdAt = -1; A.gateDone = false; A.gate?.reset?.(); for (const c of C) c.suck = null; A.live = true; A.started = false; A.done = false; A.t = 0; A.phase = 'wait'; A.invading = false; tInv = -1; for (const c of C) { c.path = null; c.dead = false; c.speed = 0; } smoke.visible = eyes.visible = portal.visible = spill.visible = tallFog.visible = true; spriteFace.visible = spritesOk; eyes2.visible = eyes2Ok;
     if (lights?.addLamp && lights.lamps.length < 4) { portalLamp = lights.addLamp(PORTAL.x, PORTAL.y, PORTAL.z + 1.6, 0x9a78ff); portalLamp.mode = 'ext'; portalLamp.ext = 0; } };
   // il portale si apre sempre sulla verticale del giocatore: parete del portale perpendicolare alla sua direzione di marcia, mai di taglio
   const homes0 = C.map((c) => c.home[0]); let offX = 0;
@@ -807,8 +811,12 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
     let end = tcNow;
     for (const c of live) {
       const d = Math.hypot(c.pos[0] - mouth[0], c.pos[1] - mouth[1], c.pos[2] - mouth[2]), moving = c.speed > 1.2;
-      const T = (moving ? 1.1 : 1.5) + .9 * rnd() + .05 * d, t0 = tcNow + (moving ? 0 : (d / maxD) * Math.max(.5, seconds - 2.6) + rnd() * .35);
-      c.suck = { t0, T, from: [c.pos[0], c.pos[1], c.pos[2]], ctrl: [front[0] + (rnd() - .5) * 1.4, front[1] + (rnd() - .5) * 1.1, front[2] + (rnd() - .5) * 1.4], to: [mouth[0] + (rnd() - .5) * .4, mouth[1] + (rnd() - .5) * .4, mouth[2] + (rnd() - .5) * .4], swirl: .35 + .5 * rnd() };
+      // gerarchia: lontane = strappate in fretta; intermedie = traiettoria ben leggibile; principali = piu' lunghe, resistono e tremano prima dello strappo
+      const main = c.tier === 2 || c === watcher, far = !main && d > .62 * maxD;
+      const T = main ? 2.3 + 1.0 * rnd() + .04 * d : far ? .8 + .5 * rnd() + .03 * d : (moving ? 1.1 : 1.5) + .9 * rnd() + .05 * d, rs = main ? .5 + .6 * rnd() : far ? 0 : .2 * rnd();
+      const t0 = tcNow + (moving ? 0 : (d / maxD) * Math.max(.5, seconds - 3.4) + rnd() * .35);
+      const fr = [front[0] + (rnd() - .5) * 1.4, front[1] + (rnd() - .5) * 1.1, front[2] + (rnd() - .5) * 1.4], dl = Math.hypot(fr[0] - c.pos[0], fr[1] - c.pos[1], fr[2] - c.pos[2]) || 1;
+      c.suck = { t0, T, rho: rs / T, lean: main ? .9 + .5 * rnd() : .3, shake: main ? 1 : .4, dir: [(fr[0] - c.pos[0]) / dl, (fr[1] - c.pos[1]) / dl, (fr[2] - c.pos[2]) / dl], from: [c.pos[0], c.pos[1], c.pos[2]], ctrl: fr, to: [mouth[0] + (rnd() - .5) * .4, mouth[1] + (rnd() - .5) * .4, mouth[2] + (rnd() - .5) * .4], swirl: (main ? .5 : .3) + .5 * rnd() };
       end = Math.max(end, t0 + T);
     }
     A.suckEnd = end; return { duration: end - tcNow, count: live.length };
@@ -842,9 +850,10 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
     open = clamp(open, 0, 1); A.open = open;
     const tell = smooth(t, TIMELINE.tell, TIMELINE.tell + .6) * (1 - smooth(t, TIMELINE.invade, TIMELINE.invade + .1));
     const surge = tInv >= 0 ? Math.exp(-(t - tInv) / 3.2) : 0;
-    A.energy = clamp(.28 + .22 * Math.sin(t * 2.1) * Math.sin(t * .83) + .35 * smooth(open, .1, 1) + .5 * surge + .3 * tell, 0, 1.2);
+    A.kick = Math.max(0, A.kick - dt * 1.8);
+    A.energy = clamp(.28 + .22 * Math.sin(t * 2.1) * Math.sin(t * .83) + .35 * smooth(open, .1, 1) + .5 * surge + .3 * tell + .7 * A.kick, 0, 1.4);
     A.glow = open * (.4 + .6 * A.energy);
-    portalU.uOpen.value = open; portalU.uT.value = t; portalU.uEnergy.value = A.energy; portalU.uFlash.value = (tInv >= 0 ? Math.exp(-(t - tInv) * 5) : 0) + (t > TIMELINE.closeEnd - .5 ? smooth(t, TIMELINE.closeEnd - .5, TIMELINE.closeEnd) * (1 - smooth(t, TIMELINE.closeEnd, TIMELINE.closeEnd + .25)) : 0);
+    portalU.uOpen.value = open; portalU.uT.value = t; portalU.uEnergy.value = A.energy; portalU.uFlash.value = .5 * A.kick + (tInv >= 0 ? Math.exp(-(t - tInv) * 5) : 0) + (t > TIMELINE.closeEnd - .5 ? smooth(t, TIMELINE.closeEnd - .5, TIMELINE.closeEnd) * (1 - smooth(t, TIMELINE.closeEnd, TIMELINE.closeEnd + .25)) : 0);
     uniforms.uGlow.value = A.glow; fogU.uGlow.value = A.glow; fogU.uSurge.value = surge * (1 - smooth(t, TIMELINE.close, TIMELINE.closeEnd));
     spillMat.uniforms.uAmt.value = A.glow * (1 + .6 * surge);
     uniforms.uMassT.value = tInv >= 0 ? t - tInv : -10;

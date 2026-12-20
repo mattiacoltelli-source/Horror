@@ -65,7 +65,7 @@ export function createPacmanAura({ lowQuality = false } = {}) {
     }
     A.count = n; A.vortex = nv; g.attributes.position.needsUpdate = g.attributes.aSize.needsUpdate = g.attributes.aAlpha.needsUpdate = true;
   };
-  A.clear = () => { for (const p of P) p.live = false; accA = accV = 0; alpha.fill(0); size.fill(0); g.attributes.aAlpha.needsUpdate = g.attributes.aSize.needsUpdate = true; pts.visible = false; };
+  A.clear = () => { for (const p of P) p.live = false; accA = accV = 0; A.count = 0; A.vortex = 0; alpha.fill(0); size.fill(0); g.attributes.aAlpha.needsUpdate = g.attributes.aSize.needsUpdate = true; pts.visible = false; };
   A.dispose = () => { g.dispose(); mat.dispose(); };
   return A;
 }
