@@ -56,7 +56,7 @@ const FOG_F = `#include <fog_pars_fragment>`;
 
 // corpo: roccia carbonizzata con placche e crepe di brace (texture ritagliata dal riferimento, in triplanare), occhi rossi da fantasma sopra il labbro, gola quasi nera
 const BODY_FRAG = `
-  uniform float uTime, uMouth, uFade, uSuck, uPulse, uRockOn, uEye, uReveal, uDissolve, uCrackAmt, uBurnGlow; uniform vec3 uCrackCol; uniform sampler2D uRock; varying vec3 vLocal, vN, vView; varying vec2 vUv;
+  uniform float uTime, uMouth, uFade, uSuck, uPulse, uRockOn, uEye, uReveal, uDissolve, uCrackAmt, uBurnGlow, uCorner; uniform vec3 uCrackCol; uniform sampler2D uRock; varying vec3 vLocal, vN, vView; varying vec2 vUv;
   ${NOISE}
   ${ERODE}
   ${FOG_F}
@@ -110,6 +110,12 @@ const BODY_FRAG = `
         col *= 1. - .65 * halo * mk;   // il bordo della frattura: roccia scheggiata piu' scura
         col = mix(col, vec3(.006, .002, .002), line * mk * .8);
         col += uCrackCol * line * lit * mk; }
+      // bordo della bocca sporco: la roccia si strappa in carne scura irregolare e la sporcizia sfuma sulla roccia (niente linea netta)
+      { float ea = abs(ang) - uMouth, en = fbm3(P * 11. + vec3(3., 1., 5.)), en2 = vn(P * 34. + 2.);
+        float torn = 1. - smoothstep(.015, .035 + .15 * en + .03 * en2, ea), halo = 1. - smoothstep(.08, .34 + .22 * en, ea);
+        vec3 fl2 = vec3(.085, .013, .02) * (.45 + 1.3 * fbm3(P * 22.));
+        col *= 1. - .5 * halo * (1. - torn) * uCorner;
+        col = mix(col, fl2, torn * .92 * uCorner); }
       // occhi: una cavita' scavata nella roccia (bordo irregolare, buio sul fondo) e dentro una palla rossa lucida con la pupilla a fessura, come nel riferimento; due, uno per lato
       vec3 ev = normalize(vec3(.1, .52, .84 * sign(p.z + 1e-4)));
       vec3 eu = normalize(vec3(0., 1., 0.) - ev * ev.y), ep = cross(eu, ev);
@@ -139,7 +145,7 @@ const BODY_FRAG = `
 
 // facce di taglio (labbro alto e basso): carne bordeaux umida con fili e venature, piu' scura verso la gola
 const CUT_FRAG = `
-  uniform float uTime, uFade, uSuck, uPulse, uReveal, uDissolve; varying vec3 vLocal, vN, vView; varying vec2 vUv;
+  uniform float uTime, uFade, uSuck, uPulse, uReveal, uDissolve, uCorner; varying vec3 vLocal, vN, vView; varying vec2 vUv;
   ${NOISE}
   ${ERODE}
   ${FOG_F}
@@ -147,10 +153,15 @@ const CUT_FRAG = `
     if (h31(floor(vLocal * 90.)) > uFade) discard;
     float ed = erodeEdge(vLocal * 1.3, .5, 0.); if (ed < 0.) discard;
     float r = vUv.x, depth = 1. - r;
+    // angolo della bocca sporco: dove le due facce si incontrano la carne e' strappata e sfrangiata (bordo irregolare, non una V netta)
+    float tn = fbm3(vec3(vUv * vec2(7., 15.), 5.3)), tn2 = vn(vec3(vUv * vec2(26., 40.), 1.7));
+    if (r < uCorner * (.03 + .11 * smoothstep(.32, .72, tn) + .05 * tn2 * smoothstep(.45, .8, tn))) discard;
     float fl = fbm3(vec3(vUv * vec2(6., 9.), 2.));
     float v = 1. - abs(2. * fbm3(vec3(vUv * vec2(9., 14.), uTime * .04) + 4.) - 1.), strand = smoothstep(.82, .96, v);
     vec3 flesh = mix(vec3(.1, .014, .026), vec3(.004, .001, .002), smoothstep(.0, .55, depth)) * (.5 + .8 * fl);
-    vec3 col = flesh + vec3(.4, .05, .07) * strand * (.1 + .5 * r * r) * (.7 + .4 * uPulse) + vec3(.5, .08, .03) * pow(depth, 5.) * (.02 + .3 * uSuck);
+    float clot = smoothstep(.56, .74, fbm3(vec3(vUv * vec2(10., 16.), 8.8))) * smoothstep(.0, .6, 1. - r * 1.1), wet = pow(smoothstep(.6, .9, fbm3(vec3(vUv * vec2(13., 22.), 3.1))), 2.);
+    flesh = mix(flesh, vec3(.02, .006, .008), clot * .8 * uCorner) + vec3(.07, .012, .02) * smoothstep(.0, .35, r + tn * .2) * (1. - r) * .6 * uCorner;   // grumi scuri e carne un po' piu' viva verso l'angolo
+    vec3 col = flesh + vec3(.2, .09, .1) * wet * (.25 + .5 * r) * .5 * uCorner + vec3(.4, .05, .07) * strand * (.1 + .5 * r * r) * (.7 + .4 * uPulse) + vec3(.5, .08, .03) * pow(depth, 5.) * (.02 + .3 * uSuck);
     col = mix(col, vec3(.01, .008, .01) + vec3(.35, .05, .015) * ed * ed * .35, ed * .92);
     gl_FragColor = vec4(col * mix(.05, 1., uReveal), 1.);
     #include <tonemapping_fragment>
@@ -177,6 +188,30 @@ const TOOTH_FRAG = `
     #include <colorspace_fragment>
     #include <fog_fragment>
   }`;
+
+
+// fili di carne/saliva tesi tra i due labbri vicino all'angolo (come nel riferimento): sottili, scuri, semitrasparenti; si tendono quando la bocca si apre e si spezzano se si allarga troppo
+const STRAND_VERT = `
+  attribute float aA; varying vec3 vLocal; varying float vA;
+  #include <fog_pars_vertex>
+  void main() { vLocal = position; vA = aA; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;
+    #include <fog_vertex>
+  }`;
+const STRAND_FRAG = `
+  uniform float uFade, uReveal, uDissolve; varying vec3 vLocal; varying float vA;
+  ${NOISE}
+  ${ERODE}
+  ${FOG_F}
+  void main() {
+    if (h31(floor(vLocal * 90.)) > uFade) discard;
+    float ed = erodeEdge(vLocal * 1.3 + 9.1, .5, 0.); if (ed < 0.) discard;
+    vec3 col = vec3(.2, .035, .05) + vec3(.16, .08, .09) * h31(floor(vLocal * 40.));
+    gl_FragColor = vec4(col * mix(.05, 1., uReveal), vA * (1. - ed));
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    #include <fog_fragment>
+  }`;
+const NSTR = 9, SSEG = 9;
 
 function mat(frag, uniforms, vert = VERT) {
   return new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms: Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uniforms), fog: true, side: THREE.DoubleSide, transparent: false });
@@ -210,7 +245,7 @@ function lipTeeth(side, count, low) {
 }
 
 export function createPacmanDemon({ lowQuality = false } = {}) {
-  const U = { uTime: { value: 0 }, uMouth: { value: .05 }, uFade: { value: 0 }, uSuck: { value: 0 }, uPulse: { value: 0 }, uRockOn: { value: 0 }, uEye: { value: 1 }, uReveal: { value: 1 }, uDissolve: { value: 0 }, uCrackCol: { value: new THREE.Vector3(1, .25, .04) }, uCrackAmt: { value: 1 }, uBurnGlow: { value: 1 }, uSpotK: { value: 1 }, uSpots: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 1, 0, 0)) }, uRock: { value: null } };
+  const U = { uTime: { value: 0 }, uMouth: { value: .05 }, uFade: { value: 0 }, uSuck: { value: 0 }, uPulse: { value: 0 }, uRockOn: { value: 0 }, uEye: { value: 1 }, uReveal: { value: 1 }, uDissolve: { value: 0 }, uCrackCol: { value: new THREE.Vector3(1, .25, .04) }, uCrackAmt: { value: 1 }, uBurnGlow: { value: 1 }, uCorner: { value: 1 }, uSpotK: { value: 1 }, uSpots: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 1, 0, 0)) }, uRock: { value: null } };
   const bodyMat = mat(BODY_FRAG, U, BODY_VERT), cutMat = mat(CUT_FRAG, U), toothMat = mat(TOOTH_FRAG, U);
   // texture della roccia: caricata senza bloccare nulla; finche' non arriva il corpo usa un rumore scuro
   const rockTex = new THREE.Texture(); rockTex.wrapS = rockTex.wrapT = THREE.RepeatWrapping; rockTex.colorSpace = THREE.SRGBColorSpace; rockTex.anisotropy = 4; U.uRock.value = rockTex;
@@ -228,17 +263,38 @@ export function createPacmanDemon({ lowQuality = false } = {}) {
   for (const [g, face, teeth] of [[upper, faceGeo, upTeeth], [lower, faceGeo, dnTeeth]]) {
     const f = new THREE.Mesh(face, cutMat); f.frustumCulled = false; const t = new THREE.Mesh(teeth, toothMat); t.frustumCulled = false; g.add(f, t);
   }
-    root.add(body, upper, lower);
-  const D = { group: root, uniforms: U, ready, texture: rockTex, materials: [bodyMat, cutMat, toothMat], radius: 1, mouth: .05 };
+  // fili tesi tra i labbri: estremi fissi sulle due facce (ruotano con esse), curva che si affloscia verso l'angolo
+  const strandPar = Array.from({ length: NSTR }, (_, i) => { const h = (k) => { const s = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453; return s - Math.floor(s); }; return { xu: .1 + .42 * h(1), zu: -.78 + 1.56 * (i + .5 * h(2)) / NSTR, xl: .1 + .46 * h(3), dz: (h(4) - .5) * .2, ph: h(5) * 6.28, k: .55 + .45 * h(6) }; });
+  const sPos = new Float32Array(NSTR * SSEG * 2 * 3), sA = new Float32Array(NSTR * SSEG * 2), sg = new THREE.BufferGeometry();
+  sg.setAttribute('position', new THREE.BufferAttribute(sPos, 3)); sg.setAttribute('aA', new THREE.BufferAttribute(sA, 1));
+  const strandMat = mat(STRAND_FRAG, U, STRAND_VERT); strandMat.transparent = true; strandMat.depthWrite = false;
+  const strands = new THREE.LineSegments(sg, strandMat); strands.frustumCulled = false; strands.name = 'fili'; strands.renderOrder = 2;
+  const refreshStrands = () => {
+    const a = D.mouth, c = Math.cos(a), s = Math.sin(a), t = U.uTime.value, K = U.uCorner.value; let w = 0, wa = 0;
+    for (const q of strandPar) {
+      const ux = q.xu * c, uy = q.xu * s, uz = q.zu, lx = q.xl * c, ly = -q.xl * s, lz = q.zu + q.dz, gap = Math.hypot(ux - lx, uy - ly, uz - lz);
+      const vis = K * q.k * Math.min(1, Math.max(0, (gap - .05) / .14)) * (1 - Math.min(1, Math.max(0, (gap - .62) / .3)));
+      let px = ux, py = uy, pz = uz;
+      for (let i = 1; i <= SSEG; i++) {
+        const u = i / SSEG, sag = Math.sin(Math.PI * u), x = ux + (lx - ux) * u - sag * gap * .3, y = uy + (ly - uy) * u, z = uz + (lz - uz) * u + Math.sin(t * .9 + q.ph + u * 6) * .022 * sag * (.4 + gap);
+        sPos[w++] = px; sPos[w++] = py; sPos[w++] = pz; sPos[w++] = x; sPos[w++] = y; sPos[w++] = z; px = x; py = y; pz = z;
+        sA[wa++] = vis * (.55 + .4 * Math.sin(Math.PI * (i - 1) / SSEG)); sA[wa++] = vis * (.55 + .4 * Math.sin(Math.PI * i / SSEG));
+      }
+    }
+    sg.attributes.position.needsUpdate = sg.attributes.aA.needsUpdate = true;
+  };
+  root.add(body, upper, lower, strands);
+  const D = { group: root, uniforms: U, ready, texture: rockTex, materials: [bodyMat, cutMat, toothMat, strandMat], radius: 1, mouth: .05 };
   // meta' apertura in radianti (ogni labbro a +/- mouth)
-  D.setMouth = (a) => { D.mouth = a; U.uMouth.value = a; upper.rotation.z = a; lower.rotation.z = -a; };
+  D.setMouth = (a) => { D.mouth = a; U.uMouth.value = a; upper.rotation.z = a; lower.rotation.z = -a; refreshStrands(); };
   D.setFade = (k) => { U.uFade.value = k; };
   D.setDissolve = (k) => { U.uDissolve.value = k; };
   // crepe: hue 0 = rosso, 1 = arancio; glow = luminosita'
   D.setCracks = ({ glow = 1.4, hue = .55, amt = 1, burn = 1.3 } = {}) => { const h = Math.max(0, Math.min(1, hue)); U.uCrackCol.value.set(1, .07 + .36 * h, .015 + .04 * h).multiplyScalar(glow); U.uCrackAmt.value = amt; U.uBurnGlow.value = burn; };
   D.setSpots = (dirs, gains, k = 1) => { for (let i = 0; i < 6; i++) { const s = U.uSpots.value[i], v = dirs[i]; if (v) s.set(v.x, v.y, v.z, gains[i] || 0); else s.w = 0; } U.uSpotK.value = k; };
-  D.update = (dt) => { U.uTime.value += dt; };
-  D.metrics = { triangles: body.geometry.index.count / 3 + faceGeo.index.count / 3 * 2 + (upTeeth.attributes.position.count + dnTeeth.attributes.position.count) / 3, drawCalls: 1 + 2 * 2 };
-  D.dispose = () => { for (const o of [body, ...upper.children, ...lower.children]) o.geometry.dispose(); rockTex.dispose(); bodyMat.dispose(); cutMat.dispose(); toothMat.dispose(); };
+  D.setCorner = (k) => { U.uCorner.value = k; refreshStrands(); };
+  D.update = (dt) => { U.uTime.value += dt; refreshStrands(); };
+  D.metrics = { triangles: body.geometry.index.count / 3 + faceGeo.index.count / 3 * 2 + (upTeeth.attributes.position.count + dnTeeth.attributes.position.count) / 3, drawCalls: 1 + 2 * 2 + 1 };
+  D.dispose = () => { for (const o of [body, ...upper.children, ...lower.children]) o.geometry.dispose(); rockTex.dispose(); bodyMat.dispose(); cutMat.dispose(); toothMat.dispose(); strandMat.dispose(); sg.dispose(); };
   D.setMouth(.05); return D;
 }
