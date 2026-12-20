@@ -21,7 +21,7 @@ export function createPacmanSmoke({ lowQuality = false } = {}) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aSize', new THREE.BufferAttribute(size, 1)); g.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1));
   const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uScale: { value: 400 } }, transparent: true, depthWrite: false, fog: false });
   const pts = new THREE.Points(g, mat); pts.frustumCulled = false; pts.visible = false; pts.name = 'pacman-fumo'; pts.renderOrder = 4;
-  const S = { points: pts, count: 0, rad: 0 }; let next = 0, acc = 0, ready = false; const K = lowQuality ? 7 : 10;
+  const S = { points: pts, count: 0, rad: 0, alphaMul: 1 }; let next = 0, acc = 0, ready = false; const K = lowQuality ? 7 : 10;
   const ax = new THREE.Vector3(1, 0, 0), u1 = new THREE.Vector3(), u2 = new THREE.Vector3(), dir = new THREE.Vector3(), perp = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   // rate: particelle al secondo; sources: [{x,y,z}] punti di partenza (figure vive); mouth/front: [x,y,z]
   S.spawn = (dt, rate, sources, mouth, front) => {
@@ -49,7 +49,7 @@ export function createPacmanSmoke({ lowQuality = false } = {}) {
       dir.set(p.b[0] - p.a[0], 0, p.b[2] - p.a[2]).normalize(); perp.crossVectors(dir, UP); const sw = Math.sin(p.ph + s * 9) * p.amp * w * (.4 + s);
       x += perp.x * sw; z += perp.z * sw; y += Math.cos(p.ph + s * 7) * p.amp * .5 * w;
       if (S.rad) { const th = p.ph + s * 16, r = S.rad * Math.pow(w, 1.4) * (.5 + .6 * p.amp) * Math.min(1, s * 4); x += (u1.x * Math.cos(th) + u2.x * Math.sin(th)) * r; y += (u1.y * Math.cos(th) + u2.y * Math.sin(th)) * r; z += (u1.z * Math.cos(th) + u2.z * Math.sin(th)) * r; }
-      pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z; size[i] = p.sz * (1.25 - .7 * k); alpha[i] = .38 * Math.min(1, s * 6) * (1 - smooth((s - .6) / .4));
+      pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z; size[i] = p.sz * (1.25 - .7 * k); alpha[i] = .38 * S.alphaMul * Math.min(1, s * 6) * (1 - smooth((s - .6) / .4));
     }
     S.count = n; g.attributes.position.needsUpdate = g.attributes.aSize.needsUpdate = g.attributes.aAlpha.needsUpdate = true; pts.visible = n > 0 || ready; ready = n > 0;
   };

@@ -19,3 +19,6 @@ Nessuna sincronia: ogni creatura ha velocita' e sfasamento del tempo propri; i b
 - LOD nel vertex shader: oltre ~7 m i mostri perdono particelle (fino al 70%) ma restano piu' grandi e piu' piene; oltre ~9 m una sola tessera; oltre ~14 m niente venature.
 - Mostri medi: 96 particelle (48 in qualita' bassa), eroi 128 (64).
 - Banco di prova: `labs/sala/` (`?t=16`, `?cz=-61` per vedere da vicino, `?q=low`, `?dpr=1`); `tools/check_hall_crowd_look_browser.cjs`.
+
+## Laboratorio del Pac-Man
+`labs/sala/` ha il pannello "Pac-Man (prova)": slider per posizione (a destra / avanti / altezza), grandezza, rotazione della bocca, sguardo, campo visivo, imbuto, fumi, vortice, alone, luce degli occhi e durata del risucchio. Cambiano **dal vivo** (anche mentre la scena gira) e si ricordano nel browser. "Vai al Pac-Man" salta alla scena, "Copia valori" mostra il JSON da incollare per fissarlo come predefinito (`PACMAN_TUNE` in `js/events/hall-pacman.js`). `?pm=0` toglie il Pac-Man dal laboratorio.

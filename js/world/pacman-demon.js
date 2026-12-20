@@ -45,7 +45,7 @@ const FOG_F = `#include <fog_pars_fragment>`;
 
 // corpo: roccia carbonizzata con placche e crepe di brace (texture ritagliata dal riferimento, in triplanare), occhi rossi da fantasma sopra il labbro, gola quasi nera
 const BODY_FRAG = `
-  uniform float uTime, uMouth, uFade, uSuck, uPulse, uRockOn; uniform sampler2D uRock; varying vec3 vLocal, vN, vView; varying vec2 vUv;
+  uniform float uTime, uMouth, uFade, uSuck, uPulse, uRockOn, uEye; uniform sampler2D uRock; varying vec3 vLocal, vN, vView; varying vec2 vUv;
   ${NOISE}
   ${FOG_F}
   vec3 rock1(vec2 a, vec2 b, vec2 c, vec3 w) { return texture2D(uRock, a).rgb * w.x + texture2D(uRock, b + .31).rgb * w.y + texture2D(uRock, c + .67).rgb * w.z; }
@@ -99,7 +99,7 @@ const BODY_FRAG = `
       if (rr < rb) {
         vec2 bq = qb / rb; float zz = sqrt(max(0., 1. - dot(bq, bq)));
         float sh = .3 + .7 * max(dot(vec3(bq, zz), normalize(vec3(-.4, .55, .72))), 0.);
-        vec3 ball = vec3(.3, .028, .02) * sh * (.35 + .65 * zz) * (.9 + .1 * uPulse + .2 * uSuck);   // rosso sangue secco, opaco: niente bagliore
+        vec3 ball = vec3(.3, .028, .02) * sh * (.35 + .65 * zz) * (.9 + .1 * uPulse + .2 * uSuck) * uEye;   // rosso sangue secco, opaco: niente bagliore
         ball *= 1. - .5 * smoothstep(.05, .9, bq.y) * .6;   // la palpebra superiore ombreggia
         float slit = smoothstep(.42, .2, abs(bq.x) * (1. + 2.2 * abs(bq.y))) * smoothstep(.95, .75, abs(bq.y));
         ball = mix(ball, vec3(.01, .002, .002), slit * .95);
@@ -180,7 +180,7 @@ function lipTeeth(side, count, low) {
 }
 
 export function createPacmanDemon({ lowQuality = false } = {}) {
-  const U = { uTime: { value: 0 }, uMouth: { value: .05 }, uFade: { value: 0 }, uSuck: { value: 0 }, uPulse: { value: 0 }, uRockOn: { value: 0 }, uRock: { value: null } };
+  const U = { uTime: { value: 0 }, uMouth: { value: .05 }, uFade: { value: 0 }, uSuck: { value: 0 }, uPulse: { value: 0 }, uRockOn: { value: 0 }, uEye: { value: 1 }, uRock: { value: null } };
   const bodyMat = mat(BODY_FRAG, U, BODY_VERT), cutMat = mat(CUT_FRAG, U), toothMat = mat(TOOTH_FRAG, U);
   // texture della roccia: caricata senza bloccare nulla; finche' non arriva il corpo usa un rumore scuro
   const rockTex = new THREE.Texture(); rockTex.wrapS = rockTex.wrapT = THREE.RepeatWrapping; rockTex.colorSpace = THREE.SRGBColorSpace; rockTex.anisotropy = 4; U.uRock.value = rockTex;

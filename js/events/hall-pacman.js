@@ -16,13 +16,13 @@ const lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.max(a, Math
 const ss = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const sss = (x) => { x = clamp(x, 0, 1); return x * x * x * (x * (6 * x - 15) + 10); };   // partenza e arrivo dolcissimi
 export const PACMAN_TIMING = { beat: .8, form: 3.8, open: 3.8, swallow: 1.3, grin: 1.2, vanish: 2.2 };
-const FOV_W = 80;   // campo piu' largo: il mostro vicino e di lato sta tutto nell'inquadratura verticale
+// valori regolabili (laboratorio: labs/sala/?pm=1): posizione a destra/avanti/altezza rispetto a chi guarda, raggio, rotazione della bocca, sguardo verso di lui, campo visivo (largo: il mostro vicino e di lato sta nell'inquadratura), imbuto, trasparenza fumi, vortice, alone, occhio, durata del risucchio
+export const PACMAN_TUNE = { side: 1.65, fwd: 3.1, up: .35, r: .85, mouthYaw: .55, look: .22, fov: 80, funnel: 2.2, smokeAlpha: 1, vortex: 1, aura: 1, eye: 1, feed: 4.8 };
 const MOUTH = { closed: .045, wide: .84 };
-const R_PM = .85;
 
 export function createHallPacman({ group, camera, player, controls, audio, say, lowQuality = false, timing = {} }) {
-  const T = { ...PACMAN_TIMING, ...timing };
-  const G = { state: 'idle', t: 0, stats: { fed: 0 }, T };
+  const T = { ...PACMAN_TIMING, ...timing }, Tn = { ...PACMAN_TUNE };
+  const G = { state: 'idle', t: 0, stats: { fed: 0 }, T, tune: Tn };
   const demon = createPacmanDemon({ lowQuality }); group.add(demon.group); G.demon = demon;
   const smoke = createPacmanSmoke({ lowQuality }); group.add(smoke.points); G.smoke = smoke;
   const aura = createPacmanAura({ lowQuality }); group.add(aura.points); G.aura = aura;
@@ -51,21 +51,26 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
   const aim = (from, to, out) => { mb.lookAt(from, to, UP); return out.setFromRotationMatrix(mb); };
   const setBasis = () => { zA.crossVectors(xA, UP).normalize(); yA.crossVectors(zA, xA).normalize(); mb.makeBasis(xA, yA, zA); demon.group.quaternion.setFromRotationMatrix(mb); };
 
+  // posizione del mostro e della camera rispetto a chi guarda (ricalcolabile dal laboratorio mentre la scena gira)
+  function layout() {
+    // alla destra del giocatore e un po' avanti (l'inquadratura resta dritta sulla sala: a destra il mostro, di profilo, al centro le figure e il portale); la bocca guarda a sinistra, verso la sala
+    PF.copy(E0).addScaledVector(RT, Tn.side).addScaledVector(FH, Tn.fwd); PF.y = E0.y + Tn.up;
+    XA.copy(RT).multiplyScalar(-Math.sin(Tn.mouthYaw)).addScaledVector(FH, Math.cos(Tn.mouthYaw)).normalize();
+    M.copy(PF).addScaledVector(XA, -Tn.r * .25);   // oltre il vertice della bocca: le scie spariscono dietro il corpo, dentro di lui
+    LK.copy(E0).addScaledVector(tmp.copy(FH).addScaledVector(RT, Tn.look).normalize(), 10); LK.y = E0.y + .3; aim(E0, LK, QL);
+    FR.copy(PF).addScaledVector(XA, Tn.r * 2.6); FR.y = PF.y + .1;
+    xA.copy(XA); setBasis(); smoke.setFunnel([XA.x, XA.y, XA.z], Tn.r * Tn.funnel); smoke.alphaMul = Tn.smokeAlpha; aura.look.alpha = Tn.aura; aura.look.vortex = Tn.vortex; demon.uniforms.uEye.value = Tn.eye;
+  }
+  G.retune = (o) => { if (o) Object.assign(Tn, o); if (G.state !== 'idle' && G.state !== 'done') layout(); else { smoke.alphaMul = Tn.smokeAlpha; aura.look.alpha = Tn.aura; aura.look.vortex = Tn.vortex; demon.uniforms.uEye.value = Tn.eye; } };
+
   G.onHold = (portalApi) => {
     A = portalApi; G.state = 'form'; G.t = 0; G.stats = { fed: 0 }; shake = 0; roll = 0;
     E0.copy(camera.position); Q0.copy(camera.quaternion); FH.set(PORTAL.x - E0.x, 0, PORTAL.z - E0.z); if (FH.lengthSq() < 1e-6) FH.set(0, 0, -1); FH.normalize(); RT.crossVectors(FH, UP).normalize();   // si guarda verso il portale
-    // alla destra del giocatore e un po' avanti (l'inquadratura resta dritta sulla sala: a destra il mostro, di profilo, al centro le figure e il portale); la bocca guarda a sinistra, verso la sala
-    PF.copy(E0).addScaledVector(RT, 1.65).addScaledVector(FH, 3.1); PF.y = E0.y + .35;
-    XA.copy(RT).multiplyScalar(-Math.sin(.55)).addScaledVector(FH, Math.cos(.55)).normalize();
-    M.copy(PF).addScaledVector(XA, -R_PM * .25);   // oltre il vertice della bocca: le scie spariscono dietro il corpo, dentro di lui
-    LK.copy(E0).addScaledVector(tmp.copy(FH).addScaledVector(RT, .22).normalize(), 10); LK.y = E0.y + .3; aim(E0, LK, QL);
-    FR.copy(PF).addScaledVector(XA, R_PM * 2.6); FR.y = PF.y + .1;
-    xA.copy(XA); setBasis(); demon.group.position.copy(PF); demon.group.scale.setScalar(.01); demon.group.visible = true; demon.setFade(0); demon.setMouth(MOUTH.closed);
+    layout(); demon.group.position.copy(PF); demon.group.scale.setScalar(.01); demon.group.visible = true; demon.setFade(0); demon.setMouth(MOUTH.closed);
     saved = { frozen: player.frozen, yaw: player.yaw, pitch: player.pitch, fov: camera.fov, near: camera.near, lookOnly: controls?.lookOnly ?? false, owner: player.motionOwner ?? null };
     player.frozen = true; player.speedNow = 0; controls?.reset?.(); if (controls) controls.lookOnly = true;
     camPos.copy(E0); camQ.copy(Q0); camFov = camera.fov;
     owner = { updatePlayer() { if (G.state !== 'idle' && G.state !== 'done') applyPose(); } }; player.motionOwner = owner;
-    smoke.setFunnel([XA.x, XA.y, XA.z], R_PM * 2.2);
     snd = audio?.pacman?.([PF.x, PF.y, PF.z]) || null; audio?.swell?.(3.6, .5); makeFx(); setFx(0);
   };
 
@@ -74,27 +79,27 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
     A = portalApi; G.t += dt; demon.update(dt); const t = G.t; shake = Math.max(0, shake - dt * 1.5);
     if (G.state === 'form') {
       const u = clamp((t - T.beat) / (T.form - T.beat), 0, 1), e = sss(u);
-      demon.setFade(clamp(u * 1.5, 0, 1)); demon.group.scale.setScalar(R_PM * lerp(.3, 1, e) * (1 + .04 * Math.sin(Math.PI * clamp(u * 1.2, 0, 1))));
+      demon.setFade(clamp(u * 1.5, 0, 1)); demon.group.scale.setScalar(Tn.r * lerp(.3, 1, e) * (1 + .04 * Math.sin(Math.PI * clamp(u * 1.2, 0, 1))));
       demon.group.position.copy(PF); demon.group.position.y += .05 * Math.sin(t * 1.3); demon.setMouth(MOUTH.closed + .012 * Math.sin(t * 2.3) + .08 * ss((u - .6) / .4)); demon.uniforms.uPulse.value = .5 + .5 * Math.sin(t * 3.1);
-      camPos.copy(E0); camQ.copy(Q0).slerp(QL, ss(t / 1.6)); camFov = lerp(saved.fov, FOV_W, ss(t / 1.6)); setFx(.4 * ss(t / 2));
+      camPos.copy(E0); camQ.copy(Q0).slerp(QL, ss(t / 1.6)); camFov = lerp(saved.fov, Tn.fov, ss(t / 1.6)); setFx(.4 * ss(t / 2));
       snd?.drive(.03, 0, .2 + .6 * ss(u));
       if (t >= T.form) { G.state = 'open'; G.t = 0; audio?.heartbeat?.(.8); shake = .4; G.mouth0 = demon.mouth; }
     } else if (G.state === 'open') {
       const u = clamp(t / T.open, 0, 1), e = sss(u);
       demon.setMouth(lerp(G.mouth0, MOUTH.wide, e)); demon.uniforms.uSuck.value = .3 * ss(u); demon.uniforms.uPulse.value = .5 + .5 * Math.sin(t * 3.4 + u * 4);
-      demon.group.position.copy(PF); demon.group.position.y += .05 * Math.sin(t * 1.3); demon.group.scale.setScalar(R_PM * (1 + .03 * Math.sin(t * 3.1) * u));
-      camPos.copy(E0).addScaledVector(FH, .2 * ss(u)); camQ.copy(QL); camFov = FOV_W; setFx(.45);
+      demon.group.position.copy(PF); demon.group.position.y += .05 * Math.sin(t * 1.3); demon.group.scale.setScalar(Tn.r * (1 + .03 * Math.sin(t * 3.1) * u));
+      camPos.copy(E0).addScaledVector(FH, .2 * ss(u)); camQ.copy(QL); camFov = Tn.fov; setFx(.45);
       snd?.drive(e, .15 * u, 1); shake = Math.max(shake, .12 * u);
       if (t >= T.open) {
-        const r = A.absorb({ mouth: [M.x, M.y, M.z], front: [FR.x, FR.y, FR.z], seconds: 4.8 }); feedDur = r.duration; G.stats.fed = r.count; G.state = 'feed'; G.t = 0;
+        const r = A.absorb({ mouth: [M.x, M.y, M.z], front: [FR.x, FR.y, FR.z], seconds: Tn.feed }); feedDur = r.duration; G.stats.fed = r.count; G.state = 'feed'; G.t = 0;
         shake = .7; audio?.heartbeat?.(1);
       }
     } else if (G.state === 'feed') {
       const u = clamp(t / Math.max(.5, feedDur), 0, 1), chew = .5 + .5 * Math.sin(t * 2.2), s = demon.uniforms.uSuck;
       demon.setMouth(MOUTH.wide * (.94 + .06 * chew) + .02 * Math.sin(t * .9)); s.value = lerp(.3, 1, ss(u * 2.4)) * (1 - ss((u - .86) / .14) * .8);
       demon.uniforms.uPulse.value = .5 + .5 * Math.sin(t * 5.3); demon.group.position.copy(PF); demon.group.position.y += .05 * Math.sin(t * 1.3); demon.group.position.x += (Math.random() - .5) * .02 * s.value;
-      demon.group.scale.setScalar(R_PM * (1 + .035 * Math.sin(t * 4.4) * s.value));
-      camPos.copy(E0).addScaledVector(FH, .2); camQ.copy(QL); camFov = FOV_W - 2 * s.value * (.5 + .5 * Math.sin(t * 6)); shake = Math.max(shake, .15 * s.value); setFx(.45 + .2 * s.value);
+      demon.group.scale.setScalar(Tn.r * (1 + .035 * Math.sin(t * 4.4) * s.value));
+      camPos.copy(E0).addScaledVector(FH, .2); camQ.copy(QL); camFov = Tn.fov - 2 * s.value * (.5 + .5 * Math.sin(t * 6)); shake = Math.max(shake, .15 * s.value); setFx(.45 + .2 * s.value);
       srcs.length = 0; for (const c of A.debug.C) if (!c.dead && c.vis > .02) srcs.push(c.pos);
       smoke.spawn(dt, (lowQuality ? 90 : 190) * s.value * (1 - ss((u - .82) / .18)), srcs, [M.x, M.y, M.z], [FR.x, FR.y, FR.z]);
       snd?.drive(1, s.value, 1);
@@ -109,7 +114,7 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
       if (t >= T.grin) { G.state = 'vanish'; G.t = 0; qEx.copy(camQ); G.cam0 = camPos.clone(); G.fov0 = camFov; }
     } else if (G.state === 'vanish') {
       const u = clamp(t / T.vanish, 0, 1), e = ss(u);
-      demon.setFade(1 - ss(clamp(u * 1.3, 0, 1))); demon.group.scale.setScalar(R_PM * lerp(1, .92, e)); setFx(.45 * (1 - e)); snd?.drive(0, 0, 1 - u);
+      demon.setFade(1 - ss(clamp(u * 1.3, 0, 1))); demon.group.scale.setScalar(Tn.r * lerp(1, .92, e)); setFx(.45 * (1 - e)); snd?.drive(0, 0, 1 - u);
       camPos.lerpVectors(G.cam0, E0, e); camQ.copy(qEx).slerp(Q0, e); camFov = lerp(G.fov0, saved.fov, e);
       if (t >= T.vanish) G.finish();
     }

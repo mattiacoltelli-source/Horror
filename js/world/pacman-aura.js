@@ -23,14 +23,14 @@ export function createPacmanAura({ lowQuality = false } = {}) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aSize', new THREE.BufferAttribute(size, 1)); g.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1));
   const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uScale: { value: 400 } }, transparent: true, depthWrite: false, fog: false });
   const pts = new THREE.Points(g, mat); pts.frustumCulled = false; pts.visible = false; pts.name = 'pacman-fumo-nero'; pts.renderOrder = 6;
-  const A = { points: pts, count: 0, vortex: 0 }; let nextA = 0, nextV = NA, accA = 0, accV = 0;
+  const A = { points: pts, count: 0, vortex: 0, look: { alpha: 1, vortex: 1 } }; let nextA = 0, nextV = NA, accA = 0, accV = 0;
   const ax = new THREE.Vector3(1, 0, 0), u1 = new THREE.Vector3(), u2 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   // center/radius: corpo; level 0..1: aura; axis: asse della bocca (vettore unitario); mouth: punto di risucchio; suck 0..1: forza del vortice
   A.update = (dt, camera, center, radius, level, axis, mouth, suck = 0) => {
     const uh = (typeof innerHeight === 'number' ? innerHeight : 800) * Math.min(2, (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1));
     mat.uniforms.uScale.value = uh * .5 / Math.tan(camera.fov * Math.PI / 360);
     if (axis) { ax.copy(axis).normalize(); u1.crossVectors(ax, UP); if (u1.lengthSq() < 1e-4) u1.set(0, 0, 1); u1.normalize(); u2.crossVectors(ax, u1).normalize(); }
-    accA += dt * NA / 4.2 * level;
+    accA += dt * NA / 4.2 * level * Math.min(1, A.look.alpha);
     while (accA >= 1) {
       accA -= 1; const p = P[nextA]; nextA = (nextA + 1) % NA;
       let nx = Math.random() * 2 - 1, ny = Math.random() * 2 - 1, nz = Math.random() * 2 - 1; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
@@ -40,7 +40,7 @@ export function createPacmanAura({ lowQuality = false } = {}) {
       p.v[0] = nx * radius * .16; p.v[1] = ny * radius * .05 + radius * .24; p.v[2] = nz * radius * .16;
     }
     // vortice: un braccio = K sbuffi sulla stessa spirale, uno dietro l'altro (si legge come una scia curva)
-    if (mouth && suck > .02) accV += dt * (NV / K) / 1.9 * suck;
+    if (mouth && suck > .02) accV += dt * (NV / K) / 1.9 * suck * Math.min(1.6, A.look.vortex);
     while (accV >= 1) {
       accV -= 1; const dur = 1.5 + Math.random() * 1.1, a0 = radius * (.9 + Math.random() * 5.2), r0 = radius * (.5 + Math.random() * 1.1) * (.45 + a0 / (radius * 2.8)), th0 = Math.random() * 6.2832, sz = radius * (.5 + Math.random() * .35), dir = 1;
       for (let i = 0; i < K; i++) { const p = P[nextV]; nextV = nextV + 1 >= N ? NA : nextV + 1; p.kind = 1; p.live = true; p.s = -i * .022; p.dur = dur; p.a0 = a0; p.r0 = r0; p.th0 = th0; p.sz = sz * (1 - .07 * i); p.sp = dir; }
@@ -55,13 +55,13 @@ export function createPacmanAura({ lowQuality = false } = {}) {
         pos[i * 3] = mouth.x + ax.x * a + (u1.x * Math.cos(th) + u2.x * Math.sin(th)) * r;
         pos[i * 3 + 1] = mouth.y + ax.y * a + (u1.y * Math.cos(th) + u2.y * Math.sin(th)) * r;
         pos[i * 3 + 2] = mouth.z + ax.z * a + (u1.z * Math.cos(th) + u2.z * Math.sin(th)) * r;
-        size[i] = p.sz * (1.15 - .75 * s); alpha[i] = .3 * smooth(s * 5) * (1 - smooth((s - .62) / .38)); n++; nv++; continue;
+        size[i] = p.sz * (1.15 - .75 * s); alpha[i] = .3 * A.look.vortex * smooth(s * 5) * (1 - smooth((s - .62) / .38)); n++; nv++; continue;
       }
       n++;
       const s = p.s, w = Math.sin(p.ph + s * 5) * radius * .05;
       p.x += (p.v[0] + w) * dt; p.y += p.v[1] * dt * (1 - s * .5); p.z += (p.v[2] + Math.cos(p.ph * 1.3 + s * 4) * radius * .05) * dt;
       pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z; size[i] = p.sz * (.6 + 1.1 * s);
-      alpha[i] = .3 * smooth(s * 6) * (1 - smooth((s - .45) / .55));
+      alpha[i] = .3 * A.look.alpha * smooth(s * 6) * (1 - smooth((s - .45) / .55));
     }
     A.count = n; A.vortex = nv; g.attributes.position.needsUpdate = g.attributes.aSize.needsUpdate = g.attributes.aAlpha.needsUpdate = true;
   };
