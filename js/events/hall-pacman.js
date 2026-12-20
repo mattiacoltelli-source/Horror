@@ -17,7 +17,7 @@ const ss = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const sss = (x) => { x = clamp(x, 0, 1); return x * x * x * (x * (6 * x - 15) + 10); };   // partenza e arrivo dolcissimi
 export const PACMAN_TIMING = { beat: .8, form: 3.8, open: 3.8, swallow: 1.3, grin: 1.2, vanish: 2.2 };
 // valori regolabili (laboratorio: labs/pacman/): posizione a destra/avanti/altezza rispetto a chi guarda, raggio, rotazione della bocca, sguardo verso di lui, campo visivo (largo: il mostro vicino e di lato sta nell'inquadratura), imbuto, trasparenza fumi, vortice, alone, occhio, durata del risucchio
-export const PACMAN_TUNE = { side: 1.65, fwd: 3.1, up: .35, r: .85, mouthYaw: .55, look: .22, fov: 80, funnel: 2.2, smokeAlpha: 1, vortex: 1, aura: 1, eye: 1, feed: 4.8, wispRate: 1, wispTurns: 1, wispSize: 1, vTurns: 1, vSize: 1, vLen: 1, vSpeed: 1 };
+export const PACMAN_TUNE = { side: 4, fwd: 9, up: .9, r: 1.16, mouthYaw: .65, look: .16, fov: 100, funnel: .6, smokeAlpha: .55, vortex: 1, aura: .8, eye: .7, feed: 8.4, wispRate: 1.45, wispTurns: 1.5, wispSize: 1.65, vTurns: 2.15, vSize: 1, vLen: 1.7, vSpeed: 1 };
 const MOUTH = { closed: .045, wide: .84 };
 
 export function createHallPacman({ group, camera, player, controls, audio, say, lowQuality = false, timing = {} }) {
@@ -30,7 +30,7 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
   const UP = new THREE.Vector3(0, 1, 0), E0 = new THREE.Vector3(), Q0 = new THREE.Quaternion(), FH = new THREE.Vector3(), RT = new THREE.Vector3();
   const PF = new THREE.Vector3(), XA = new THREE.Vector3(), M = new THREE.Vector3(), FR = new THREE.Vector3();
   const xA = new THREE.Vector3(), yA = new THREE.Vector3(), zA = new THREE.Vector3(), mb = new THREE.Matrix4(), qEx = new THREE.Quaternion(), qRoll = new THREE.Quaternion();
-  const LK = new THREE.Vector3(), QL = new THREE.Quaternion(), camPos = new THREE.Vector3(), camQ = new THREE.Quaternion(), look = new THREE.Vector3(), tmp = new THREE.Vector3(), srcs = [], ROLL = new THREE.Vector3(0, 0, -1);
+  const LK = new THREE.Vector3(), QL = new THREE.Quaternion(), camPos = new THREE.Vector3(), camQ = new THREE.Quaternion(), look = new THREE.Vector3(), tmp = new THREE.Vector3(), srcs = [], wts = [], ROLL = new THREE.Vector3(0, 0, -1);
   let camFov = 68, shake = 0, roll = 0;
 
   // ---- vignetta scura (un solo div, nessuna immagine)
@@ -101,8 +101,14 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
       demon.uniforms.uPulse.value = .5 + .5 * Math.sin(t * 5.3); demon.group.position.copy(PF); demon.group.position.y += .05 * Math.sin(t * 1.3); demon.group.position.x += (Math.random() - .5) * .02 * s.value;
       demon.group.scale.setScalar(Tn.r * (1 + .035 * Math.sin(t * 4.4) * s.value));
       camPos.copy(E0).addScaledVector(FH, .2); camQ.copy(QL); camFov = Tn.fov - 2 * s.value * (.5 + .5 * Math.sin(t * 6)); shake = Math.max(shake, .15 * s.value); setFx(.45 + .2 * s.value);
-      srcs.length = 0; for (const c of A.debug.C) if (!c.dead && c.vis > .02) srcs.push(c.pos);
-      smoke.spawn(dt, (lowQuality ? 90 : 190) * Tn.wispRate * s.value * (1 - ss((u - .82) / .18)), srcs, [M.x, M.y, M.z], [FR.x, FR.y, FR.z]);
+      // il fumo nasce DAL CORPO delle creature che stanno venendo risucchiate, nel momento esatto in cui la loro figura si scioglie (stesso orologio, stessa finestra c.suck): niente fumo da chi non e' ancora toccato
+      srcs.length = 0; wts.length = 0; const now = A.t + A.held;
+      for (const c of A.debug.C) {
+        const sk = c.suck; if (!sk || c.dead || now < sk.t0) continue;
+        const k = clamp((now - sk.t0) / sk.T, 0, 1); if (k >= 1) continue;
+        srcs.push(c.pos); wts.push((.25 + Math.sin(Math.PI * Math.min(1, k * 1.15))) * (1 - ss((k - .8) / .2) * .7) * (.7 + .5 * (c.sx || 1)));
+      }
+      smoke.spawn(dt, (lowQuality ? 26 : 46) * Tn.wispRate * s.value, srcs, [M.x, M.y, M.z], [FR.x, FR.y, FR.z], wts);
       snd?.drive(1, s.value, 1);
       if (t >= feedDur + .3) { G.state = 'swallow'; G.t = 0; G.mouth0 = demon.mouth; G.closed = false; }
     } else if (G.state === 'swallow') {

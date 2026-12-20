@@ -24,12 +24,13 @@ export function createPacmanSmoke({ lowQuality = false } = {}) {
   const S = { points: pts, count: 0, rad: 0, alphaMul: 1, turns: 1, sizeMul: 1 }; let next = 0, acc = 0, ready = false; const K = lowQuality ? 7 : 10;
   const ax = new THREE.Vector3(1, 0, 0), u1 = new THREE.Vector3(), u2 = new THREE.Vector3(), dir = new THREE.Vector3(), perp = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   // rate: particelle al secondo; sources: [{x,y,z}] punti di partenza (figure vive); mouth/front: [x,y,z]
-  S.spawn = (dt, rate, sources, mouth, front) => {
-    if (!sources.length) return; acc += dt * rate / K;
+  S.spawn = (dt, rate, sources, mouth, front, weights) => {
+    if (!sources.length) return; let wsum = 0; if (weights) for (let i = 0; i < sources.length; i++) wsum += weights[i];
+    acc += dt * rate * (weights ? wsum : 1) / K;   // con i pesi la quantita' totale segue quanta figura si sta sciogliendo adesso
     while (acc >= 1) {   // un filamento = una fila di K sbuffi sulla stessa curva, uno dietro l'altro (si legge come una scia)
-      acc -= 1; const src = sources[(Math.random() * sources.length) | 0];
+      acc -= 1; let pick = sources.length - 1; if (weights) { let r = Math.random() * wsum; for (let i = 0; i < sources.length; i++) { r -= weights[i]; if (r <= 0) { pick = i; break; } } } else pick = (Math.random() * sources.length) | 0; const src = sources[pick];
       const dur = 1.1 + Math.random() * 1.3, ph = Math.random() * 6.28, amp = .25 + Math.random() * .6, sz = .3 + Math.random() * .22;
-      const a = [src[0] + (Math.random() - .5) * .9, src[1] + .3 + Math.random() * 2.1, src[2] + (Math.random() - .5) * .9];
+      const a = [src[0] + (Math.random() - .5) * .9, src[1] + (Math.random() - .55) * 1.7, src[2] + (Math.random() - .5) * .9];
       const c = [front[0] + (Math.random() - .5) * 1.6, front[1] + (Math.random() - .5) * 1.2, front[2] + (Math.random() - .5) * 1.6];
       const b = [mouth[0] + (Math.random() - .5) * .35, mouth[1] + (Math.random() - .5) * .3, mouth[2] + (Math.random() - .5) * .35];
       for (let i = 0; i < K; i++) { const p = P[next]; next = (next + 1) % N; p.live = true; p.s = -i * .022; p.dur = dur; p.ph = ph; p.amp = amp; p.sz = sz * (1 - .06 * i); p.a = a; p.c = c; p.b = b; }
