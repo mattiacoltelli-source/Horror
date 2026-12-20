@@ -17,6 +17,7 @@ import { createAudio } from './audio/audio.js';
 import { createRats } from './events/rats.js';
 import { createInstability } from './ui/instability.js';
 import { createRgbShift } from './ui/rgbshift.js';
+import { createScreenRipples } from './ui/screen-ripples.js';
 import { createGlassEvent } from './events/glass.js';
 import { createDoorEvent } from './events/door.js';
 import { createScare } from './events/scare.js';
@@ -109,6 +110,7 @@ const player = createPlayer(camera, controls, audio);
 const rats = createRats({ camera, player, audio });
 const instab = createInstability(audio);
 const rgbShift = createRgbShift(renderer);
+const screenRipples = createScreenRipples(renderer);   // onde d'acqua sullo schermo (disegno del Pac-Man): costa solo mentre ci sono onde vive
 
 // ---------- oggetti di scena ----------
 const gl = new GLTFLoader();
@@ -473,7 +475,7 @@ function frame(now) {
   if (!(window.__g && window.__g.hold)) tick(dt, elapsed);
   updateVisibleWorldMatrices(scene);
   if(!chapel?.occupied)glassEvent.preRender();
-  rgbShift.update(dt); rgbShift.render(scene, camera);
+  rgbShift.update(dt); if (!screenRipples.render(scene, camera)) rgbShift.render(scene, camera);
 
   // Le attese di caricamento/dissolvenza non misurano la fluidita' della partita.
   if (story?.busy() || assets.isPreparing() || ended || (chapel?.occupied&&chapel.state!=='inside'&&chapel.state!=='ascending')) { adaptiveResolution.reset(); return; }
