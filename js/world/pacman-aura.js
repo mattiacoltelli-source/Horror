@@ -42,7 +42,7 @@ export function createPacmanAura({ lowQuality = false } = {}) {
     // vortice: un braccio = K sbuffi sulla stessa spirale, uno dietro l'altro (si legge come una scia curva)
     if (mouth && suck > .02) accV += dt * (NV / K) / 1.9 * suck;
     while (accV >= 1) {
-      accV -= 1; const dur = 1.5 + Math.random() * 1.1, a0 = radius * (.9 + Math.random() * 3.4), r0 = radius * (.5 + Math.random() * .9) * (.45 + a0 / (radius * 2.8)), th0 = Math.random() * 6.2832, sz = radius * (.5 + Math.random() * .35), dir = 1;
+      accV -= 1; const dur = 1.5 + Math.random() * 1.1, a0 = radius * (.9 + Math.random() * 5.2), r0 = radius * (.5 + Math.random() * 1.1) * (.45 + a0 / (radius * 2.8)), th0 = Math.random() * 6.2832, sz = radius * (.5 + Math.random() * .35), dir = 1;
       for (let i = 0; i < K; i++) { const p = P[nextV]; nextV = nextV + 1 >= N ? NA : nextV + 1; p.kind = 1; p.live = true; p.s = -i * .022; p.dur = dur; p.a0 = a0; p.r0 = r0; p.th0 = th0; p.sz = sz * (1 - .07 * i); p.sp = dir; }
     }
     let n = 0, nv = 0;

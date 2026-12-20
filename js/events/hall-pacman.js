@@ -18,7 +18,7 @@ const sss = (x) => { x = clamp(x, 0, 1); return x * x * x * (x * (6 * x - 15) + 
 export const PACMAN_TIMING = { beat: .8, form: 3.8, open: 3.8, swallow: 1.3, grin: 1.2, vanish: 2.2 };
 const FOV_W = 80;   // campo piu' largo: il mostro vicino e di lato sta tutto nell'inquadratura verticale
 const MOUTH = { closed: .045, wide: .84 };
-const R_PM = .72;
+const R_PM = .85;
 
 export function createHallPacman({ group, camera, player, controls, audio, say, lowQuality = false, timing = {} }) {
   const T = { ...PACMAN_TIMING, ...timing };
@@ -55,17 +55,17 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
     A = portalApi; G.state = 'form'; G.t = 0; G.stats = { fed: 0 }; shake = 0; roll = 0;
     E0.copy(camera.position); Q0.copy(camera.quaternion); FH.set(PORTAL.x - E0.x, 0, PORTAL.z - E0.z); if (FH.lengthSq() < 1e-6) FH.set(0, 0, -1); FH.normalize(); RT.crossVectors(FH, UP).normalize();   // si guarda verso il portale
     // alla destra del giocatore e un po' avanti (l'inquadratura resta dritta sulla sala: a destra il mostro, di profilo, al centro le figure e il portale); la bocca guarda a sinistra, verso la sala
-    PF.copy(E0).addScaledVector(RT, 1.0).addScaledVector(FH, 4.1); PF.y = E0.y + .45;
-    XA.copy(RT).multiplyScalar(-Math.cos(.5)).addScaledVector(FH, Math.sin(.5)).normalize();
+    PF.copy(E0).addScaledVector(RT, 1.65).addScaledVector(FH, 3.1); PF.y = E0.y + .35;
+    XA.copy(RT).multiplyScalar(-Math.sin(.55)).addScaledVector(FH, Math.cos(.55)).normalize();
     M.copy(PF).addScaledVector(XA, -R_PM * .25);   // oltre il vertice della bocca: le scie spariscono dietro il corpo, dentro di lui
-    LK.copy(E0).addScaledVector(tmp.copy(FH).addScaledVector(RT, .1).normalize(), 10); LK.y = E0.y + .3; aim(E0, LK, QL);
+    LK.copy(E0).addScaledVector(tmp.copy(FH).addScaledVector(RT, .22).normalize(), 10); LK.y = E0.y + .3; aim(E0, LK, QL);
     FR.copy(PF).addScaledVector(XA, R_PM * 2.6); FR.y = PF.y + .1;
     xA.copy(XA); setBasis(); demon.group.position.copy(PF); demon.group.scale.setScalar(.01); demon.group.visible = true; demon.setFade(0); demon.setMouth(MOUTH.closed);
     saved = { frozen: player.frozen, yaw: player.yaw, pitch: player.pitch, fov: camera.fov, near: camera.near, lookOnly: controls?.lookOnly ?? false, owner: player.motionOwner ?? null };
     player.frozen = true; player.speedNow = 0; controls?.reset?.(); if (controls) controls.lookOnly = true;
     camPos.copy(E0); camQ.copy(Q0); camFov = camera.fov;
     owner = { updatePlayer() { if (G.state !== 'idle' && G.state !== 'done') applyPose(); } }; player.motionOwner = owner;
-    smoke.setFunnel([XA.x, XA.y, XA.z], R_PM * 1.5);
+    smoke.setFunnel([XA.x, XA.y, XA.z], R_PM * 2.2);
     snd = audio?.pacman?.([PF.x, PF.y, PF.z]) || null; audio?.swell?.(3.6, .5); makeFx(); setFx(0);
   };
 
