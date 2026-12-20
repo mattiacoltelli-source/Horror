@@ -5,7 +5,7 @@ import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
 
 let source;
 export async function loadAgnese() {
-  source ??= new GLTFLoader().loadAsync('assets/models/agnese/suor-agnese.glb').catch(error=>{source=null;throw error;});
+  source ??= new GLTFLoader().loadAsync('assets/models/agnese/suor-agnese.glb').then(async gltf=>{await weave(gltf.scene);return gltf;}).catch(error=>{source=null;throw error;});
   const gltf=await source, scene=gltf.scene.clone(true), pairs=new Map();
   const pair=(a,b)=>{pairs.set(a,b);for(let i=0;i<a.children.length;i++)pair(a.children[i],b.children[i]);};pair(gltf.scene,scene);
   // SkeletonUtils' relevant operation, limited to this known GLB hierarchy.
@@ -19,6 +19,24 @@ export async function loadAgnese() {
   return {scene,animations:gltf.animations};
 }
 
+// Micro-trama del lino: una sola mappa di rilievo piccola (512 px, grigi) sul materiale condiviso, mascherata dalla luminosita' dell'albedo:
+// solo la stoffa scura la riceve, la pelle e la cornetta restano lisce. Se la mappa non carica il personaggio resta com'era.
+async function weave(scene){
+  let material=null;scene.traverse(o=>{if(o.isSkinnedMesh&&!material)material=o.material;});
+  if(!material||material.isMeshBasicMaterial||typeof document==='undefined')return;
+  try{
+    const map=await new THREE.TextureLoader().loadAsync('assets/tex/agnese_linen.jpg');
+    map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(7,7);map.colorSpace=THREE.NoColorSpace;map.anisotropy=4;
+    material.bumpMap=map;material.bumpScale=2.2;
+    material.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader
+        .replace('#include <bumpmap_pars_fragment>','float gClothMask=1.;\n#include <bumpmap_pars_fragment>')
+        .replace('#include <map_fragment>','#include <map_fragment>\n gClothMask=1.-smoothstep(.05,.12,dot(diffuseColor.rgb,vec3(.2126,.7152,.0722)));');
+      shader.fragmentShader=shader.fragmentShader.replace('#include <bumpmap_pars_fragment>',THREE.ShaderChunk.bumpmap_pars_fragment.split('bumpScale *').join('bumpScale * gClothMask *'));
+    };
+    material.customProgramCacheKey=()=>'agnese-weave';material.needsUpdate=true;
+  }catch(error){console.warn('Agnese weave map unavailable',error);}
+}
 const clamp=THREE.MathUtils.clamp,smooth=THREE.MathUtils.smoothstep;
 const angle=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export function createAgnesePresence({root,animations=[],container,view,audio,reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false}) {

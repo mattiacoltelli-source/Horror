@@ -135,3 +135,24 @@ Cache shell: `1ebfadc578`; asset: `078c735ff1`. Nessun media di QA nella PWA.
 - Integrazione: `js/events/{combat,scare,lightblade,tower}.js`, `js/main.js`, `sw.js`.
 - Verifica: `tools/check_agnese_{character,lifecycle,browser}.cjs`, `tools/check_plasma_vortex.cjs`.
 - Visual Director: `tools/visual-qa/{agnese,browser,tours}.cjs` e relativa documentazione.
+
+## Revisione 4 — viso, abito e velo (20 dicembre 2026)
+
+Mesh, scheletro, pesi, UV, clip e il singolo materiale restano invariati (impronta SHA-256
+dei buffer geometrici nel test). Cambiano solo l'atlante base, il vertex color e un micro-rilievo a runtime.
+
+| Immagine (tools/agnese-src) | Ruolo |
+| --- | --- |
+| `face-reference.jpg` | Proiettata frontalmente sul viso con allineamento di occhi e bocca (cottura in 3D, non come texture dell'immagine): occhiaie, rughe, labbra spente. Il bordo sfuma nel tono pallido del resto. |
+| `linen-dress.jpg` | Lino senza giunture campionato in 3D triplanare (indipendente dalle UV a isole minuscole): abito. |
+| `linen-veil.jpg` | Lino piu' macchiato: velo/cappuccio (materiale distinto) e, ridotto a 512 px grigi (`assets/tex/agnese_linen.jpg`), micro-rilievo della trama. |
+| `concept-sheet.jpg` | Solo riferimento artistico (colori, usura, orlo sporco, corda e rosario non modellati). |
+
+* L'atlante precedente aveva una palette di vertex color (0,19-0,29) che scuriva tutto: portata a bianco e compensata nell'atlante, quindi la luminosita' finale e' controllata in un solo posto.
+* Pelle e cornetta: grigio-avorio con macchie; occhi dipinti per posizione 3D (sclera spenta, iride scura, bordo appena arrossato).
+* Abito: lino scuro con variazione di usura e orlo sporco; sangue e cuciture dipinti restano.
+* Runtime (`weave` in `agnese-presence.js`): una `bumpMap` 512 px ripetuta, mascherata dalla luminosita' dell'albedo (solo stoffa scura), nessun nuovo materiale. Se la mappa non carica il personaggio resta com'era.
+* Normale e rugosita' non sono state toccate (immagini byte-identiche); la normal map non e' stata simulata da immagini RGB.
+* Rigenerare: `python3 tools/bake_agnese.py <glb_rev3> assets/models/agnese/suor-agnese.glb` (richiede numpy, scipy, Pillow).
+* Laboratorio: `labs/agnese/` (viso, busto, intera, schiena; trascina per girare).
+* Non usati: corda, rosario e stivali del concept (richiederebbero geometria nuova), sfondo grigio e pose.
