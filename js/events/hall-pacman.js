@@ -15,7 +15,7 @@ import { PORTAL } from './hall-portal.js';
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const ss = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const sss = (x) => { x = clamp(x, 0, 1); return x * x * x * (x * (6 * x - 15) + 10); };   // partenza e arrivo dolcissimi
-export const PACMAN_TIMING = { beat: .8, form: 3.8, open: 3.8, swallow: 1.3, grin: 1.2, vanish: 2.2 };
+export const PACMAN_TIMING = { beat: .8, form: 3.8, open: 3.8, swallow: 1.3, grin: 1.2, vanish: 2.8 };
 // valori regolabili (laboratorio: labs/pacman/): posizione a destra/avanti/altezza rispetto a chi guarda, raggio, rotazione della bocca, sguardo verso di lui, campo visivo (largo: il mostro vicino e di lato sta nell'inquadratura), imbuto, trasparenza fumi, vortice, alone, occhio, durata del risucchio
 export const PACMAN_TUNE = { side: 4, fwd: 9, up: .9, r: 1.16, mouthYaw: .65, look: .16, fov: 100, funnel: .6, smokeAlpha: .55, vortex: 1, aura: .8, eye: .7, feed: 8.4, wispRate: 1.45, wispTurns: 1.5, wispSize: 1.65, vTurns: 2.15, vSize: 1, vLen: 1.7, vSpeed: 1 };
 const MOUTH = { closed: .045, wide: .84 };
@@ -127,21 +127,21 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
       if (t >= T.grin) { G.state = 'vanish'; G.t = 0; qEx.copy(camQ); G.cam0 = camPos.clone(); G.fov0 = camFov; }
     } else if (G.state === 'vanish') {
       const u = clamp(t / T.vanish, 0, 1), e = ss(u);
-      demon.setFade(1 - ss(clamp(u * 1.3, 0, 1))); demon.group.scale.setScalar(Tn.r * lerp(1, .92, e)); setFx(.45 * (1 - e)); snd?.drive(0, 0, 1 - u); A.litBoost = .22 * (1 - e);
-      camPos.lerpVectors(G.cam0, E0, e); camQ.copy(qEx).slerp(Q0, e); camFov = lerp(G.fov0, saved.fov, e);
-      if (t >= T.vanish) G.finish();
+      demon.setFade(1); demon.setDissolve(clamp((u - .16) / .78, 0, 1)); demon.group.scale.setScalar(Tn.r * lerp(1, 1.04, e)); setFx(.45 * (1 - e)); snd?.drive(0, 0, 1 - u); A.litBoost = .22 * (1 - e);
+      const ec = ss((u - .3) / .7); camPos.lerpVectors(G.cam0, E0, ec); camQ.copy(qEx).slerp(Q0, ec); camFov = lerp(G.fov0, saved.fov, ec);
+      if (t >= T.vanish && (aura.count === 0 || t >= T.vanish + 1.6)) G.finish();
     }
     // fumo nero che trasuda dal corpo: lieve a riposo, piu' fitto mentre risucchia
-    if (demon.group.visible && G.state !== 'idle' && G.state !== 'done') { aura.points.visible = true; aura.update(dt, camera, demon.group.position, demon.group.scale.x, (G.state === 'vanish' ? 0 : .55 + .6 * demon.uniforms.uSuck.value) * Math.min(1, demon.uniforms.uFade.value + .001), XA, M, G.state === 'open' || G.state === 'feed' || G.state === 'swallow' ? demon.uniforms.uSuck.value : 0); }
+    if (demon.group.visible && G.state !== 'idle' && G.state !== 'done') { aura.points.visible = true; aura.update(dt, camera, demon.group.position, demon.group.scale.x, (G.state === 'vanish' ? 0 : .55 + .6 * demon.uniforms.uSuck.value) * Math.min(1, demon.uniforms.uFade.value + .001), XA, M, G.state === 'open' || G.state === 'feed' || G.state === 'swallow' ? demon.uniforms.uSuck.value : 0, G.state === 'vanish' ? clamp(G.t / T.vanish * 1.2, 0, 1) : 0); }
     smoke.update(dt, camera);
   };
 
   G.finish = () => {
-    demon.group.visible = false; demon.setFade(0); smoke.clear(); aura.clear(); snd?.stop?.(1.4); snd = null; setFx(0); roll = 0;
+    demon.group.visible = false; demon.setFade(0); demon.setDissolve(0); smoke.clear(); aura.clear(); snd?.stop?.(1.4); snd = null; setFx(0); roll = 0;
     if (saved) { camera.fov = saved.fov; camera.near = saved.near; camera.updateProjectionMatrix(); player.yaw = saved.yaw; player.pitch = saved.pitch; if (controls) controls.lookOnly = saved.lookOnly; controls?.reset?.(); player.frozen = saved.frozen; if (player.motionOwner === owner) player.motionOwner = saved.owner; }
     G.state = 'done'; if (A) { A.dim = 0; A.litBoost = 0; } G.hush = .9;
   };
-  G.reset = () => { G.hush = 0; if (A) { A.dim = 0; A.litBoost = 0; } demon.group.visible = false; demon.setFade(0); smoke.clear(); aura.clear(); G.state = 'idle'; G.t = 0; G.closed = false; if (fx) setFx(0); };
+  G.reset = () => { G.hush = 0; if (A) { A.dim = 0; A.litBoost = 0; } demon.group.visible = false; demon.setFade(0); demon.setDissolve(0); smoke.clear(); aura.clear(); G.state = 'idle'; G.t = 0; G.closed = false; if (fx) setFx(0); };
   G.release = () => {
     if (G.state !== 'idle' && G.state !== 'done' && saved) { snd?.stop?.(.6); snd = null; camera.fov = saved.fov; camera.updateProjectionMatrix(); player.yaw = saved.yaw; player.pitch = saved.pitch; if (controls) controls.lookOnly = saved.lookOnly; controls?.reset?.(); player.frozen = saved.frozen; if (player.motionOwner === owner) player.motionOwner = saved.owner; }
     G.hush = 0; if (A) { A.dim = 0; A.litBoost = 0; }

@@ -12,6 +12,15 @@ const NOISE = `
                mix(mix(h31(i + vec3(0, 0, 1)), h31(i + vec3(1, 0, 1)), f.x), mix(h31(i + vec3(0, 1, 1)), h31(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
   float fbm3(vec3 p) { return vn(p) * .55 + vn(p * 2.03 + 7.1) * .3 + vn(p * 4.1 + 3.3) * .15; }`;
 
+// scioglimento in fumo: la roccia si erode a chiazze dall'alto verso il basso (rumore + gradiente); il bordo che brucia diventa nero con un filo di brace. Ritorna il fattore di bordo, -1 = scartato
+const ERODE = `
+  float erodeEdge(vec3 p, float yy) {
+    if (uDissolve <= 0.) return 0.;
+    float nz = fbm3(p * 3.4 + vec3(2.1, .7, 4.3)), thr = uDissolve * 1.6 - (1. - yy) * .55;
+    if (nz < thr) return -1.;
+    return 1. - smoothstep(thr, thr + .14, nz);
+  }`;
+
 const VERT = `
   varying vec3 vLocal, vN, vView; varying vec2 vUv;
   #include <fog_pars_vertex>
@@ -45,8 +54,9 @@ const FOG_F = `#include <fog_pars_fragment>`;
 
 // corpo: roccia carbonizzata con placche e crepe di brace (texture ritagliata dal riferimento, in triplanare), occhi rossi da fantasma sopra il labbro, gola quasi nera
 const BODY_FRAG = `
-  uniform float uTime, uMouth, uFade, uSuck, uPulse, uRockOn, uEye, uReveal; uniform sampler2D uRock; varying vec3 vLocal, vN, vView; varying vec2 vUv;
+  uniform float uTime, uMouth, uFade, uSuck, uPulse, uRockOn, uEye, uReveal, uDissolve; uniform sampler2D uRock; varying vec3 vLocal, vN, vView; varying vec2 vUv;
   ${NOISE}
+  ${ERODE}
   ${FOG_F}
   vec3 rock1(vec2 a, vec2 b, vec2 c, vec3 w) { return texture2D(uRock, a).rgb * w.x + texture2D(uRock, b + .31).rgb * w.y + texture2D(uRock, c + .67).rgb * w.z; }
   vec3 rock(vec3 p, vec3 n) {
@@ -61,6 +71,7 @@ const BODY_FRAG = `
     vec3 p = vLocal; float ang = atan(p.y, p.x);
     if (abs(ang) < uMouth && p.x > -.02) discard;   // la fetta e' proprio tolta: la bocca e' vuota, ci si vede attraverso (resta solo il fondo della gola dietro il vertice)
     if (h31(floor(p * 90.)) > uFade) discard;
+    float ed = erodeEdge(p, clamp(p.y * .5 + .5, 0., 1.)); if (ed < 0.) discard;
     vec3 N = normalize(vN), V = normalize(vView), P = normalize(p);
     // buchi: dove il rumore supera la soglia la roccia e' sfondata (si vede l'interno); mai sugli occhi ne' vicino alla bocca
     float hn = fbm3(P * 2.5 + 8.1), hm = smoothstep(uMouth + .2, uMouth + .6, abs(ang)) * (p.x > 0. ? 1. : 1.);
@@ -99,7 +110,7 @@ const BODY_FRAG = `
       if (rr < rb) {
         vec2 bq = qb / rb; float zz = sqrt(max(0., 1. - dot(bq, bq)));
         float sh = .3 + .7 * max(dot(vec3(bq, zz), normalize(vec3(-.4, .55, .72))), 0.);
-        vec3 ball = vec3(.3, .028, .02) * sh * (.35 + .65 * zz) * (.9 + .1 * uPulse + .2 * uSuck) * uEye * smoothstep(.62, 1., uReveal) * 1.0;   // rosso sangue secco, opaco: niente bagliore
+        vec3 ball = vec3(.3, .028, .02) * sh * (.35 + .65 * zz) * (.9 + .1 * uPulse + .2 * uSuck) * uEye * smoothstep(.62, 1., uReveal) * (1. - smoothstep(.05, .45, uDissolve));   // rosso sangue secco, opaco: niente bagliore
         ball *= 1. - .5 * smoothstep(.05, .9, bq.y) * .6;   // la palpebra superiore ombreggia
         float slit = smoothstep(.42, .2, abs(bq.x) * (1. + 2.2 * abs(bq.y))) * smoothstep(.95, .75, abs(bq.y));
         ball = mix(ball, vec3(.01, .002, .002), slit * .95);
@@ -107,6 +118,7 @@ const BODY_FRAG = `
         col = mix(col, ball, smoothstep(rb, rb * .93, rr));
       }
     }
+    col = mix(col, vec3(.01, .008, .01) + vec3(.35, .05, .015) * ed * ed * .35, ed * .92);
     gl_FragColor = vec4(col * mix(.05, 1., uReveal), 1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -115,16 +127,19 @@ const BODY_FRAG = `
 
 // facce di taglio (labbro alto e basso): carne bordeaux umida con fili e venature, piu' scura verso la gola
 const CUT_FRAG = `
-  uniform float uTime, uFade, uSuck, uPulse, uReveal; varying vec3 vLocal, vN, vView; varying vec2 vUv;
+  uniform float uTime, uFade, uSuck, uPulse, uReveal, uDissolve; varying vec3 vLocal, vN, vView; varying vec2 vUv;
   ${NOISE}
+  ${ERODE}
   ${FOG_F}
   void main() {
     if (h31(floor(vLocal * 90.)) > uFade) discard;
+    float ed = erodeEdge(vLocal * 1.3, .5); if (ed < 0.) discard;
     float r = vUv.x, depth = 1. - r;
     float fl = fbm3(vec3(vUv * vec2(6., 9.), 2.));
     float v = 1. - abs(2. * fbm3(vec3(vUv * vec2(9., 14.), uTime * .04) + 4.) - 1.), strand = smoothstep(.82, .96, v);
     vec3 flesh = mix(vec3(.1, .014, .026), vec3(.004, .001, .002), smoothstep(.0, .55, depth)) * (.5 + .8 * fl);
     vec3 col = flesh + vec3(.4, .05, .07) * strand * (.1 + .5 * r * r) * (.7 + .4 * uPulse) + vec3(.5, .08, .03) * pow(depth, 5.) * (.02 + .3 * uSuck);
+    col = mix(col, vec3(.01, .008, .01) + vec3(.35, .05, .015) * ed * ed * .35, ed * .92);
     gl_FragColor = vec4(col * mix(.05, 1., uReveal), 1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -132,16 +147,19 @@ const CUT_FRAG = `
   }`;
 
 const TOOTH_FRAG = `
-  uniform float uFade, uReveal; varying vec3 vLocal, vN, vView; varying vec2 vUv;
+  uniform float uFade, uReveal, uDissolve; varying vec3 vLocal, vN, vView; varying vec2 vUv;
   ${NOISE}
+  ${ERODE}
   ${FOG_F}
   void main() {
     if (h31(floor(vLocal * 90.)) > uFade) discard;
+    float ed = erodeEdge(vLocal * 1.3 + 3.7, .5); if (ed < 0.) discard;
     vec3 N = normalize(vN), V = normalize(vView); float dif = max(dot(N, normalize(vec3(-.3, .8, .6))), 0.);
     vec3 bone = mix(vec3(.07, .03, .025), vec3(.56, .46, .3), smoothstep(.0, .85, vUv.y)) * (.35 + .7 * dif);   // radice bordeaux scura, punta d'avorio
     bone = mix(bone, vec3(.03, .02, .015), smoothstep(.93, 1., vUv.y) * .5);
     bone *= (.75 + .45 * fbm3(vLocal * 16.));
     bone += vec3(.5, .1, .05) * pow(1. - max(dot(N, V), 0.), 3.) * .15;
+    bone = mix(bone, vec3(.01, .008, .01), ed * .92);
     gl_FragColor = vec4(bone * mix(.05, 1., uReveal), 1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -180,7 +198,7 @@ function lipTeeth(side, count, low) {
 }
 
 export function createPacmanDemon({ lowQuality = false } = {}) {
-  const U = { uTime: { value: 0 }, uMouth: { value: .05 }, uFade: { value: 0 }, uSuck: { value: 0 }, uPulse: { value: 0 }, uRockOn: { value: 0 }, uEye: { value: 1 }, uReveal: { value: 1 }, uRock: { value: null } };
+  const U = { uTime: { value: 0 }, uMouth: { value: .05 }, uFade: { value: 0 }, uSuck: { value: 0 }, uPulse: { value: 0 }, uRockOn: { value: 0 }, uEye: { value: 1 }, uReveal: { value: 1 }, uDissolve: { value: 0 }, uRock: { value: null } };
   const bodyMat = mat(BODY_FRAG, U, BODY_VERT), cutMat = mat(CUT_FRAG, U), toothMat = mat(TOOTH_FRAG, U);
   // texture della roccia: caricata senza bloccare nulla; finche' non arriva il corpo usa un rumore scuro
   const rockTex = new THREE.Texture(); rockTex.wrapS = rockTex.wrapT = THREE.RepeatWrapping; rockTex.colorSpace = THREE.SRGBColorSpace; rockTex.anisotropy = 4; U.uRock.value = rockTex;
@@ -203,6 +221,7 @@ export function createPacmanDemon({ lowQuality = false } = {}) {
   // meta' apertura in radianti (ogni labbro a +/- mouth)
   D.setMouth = (a) => { D.mouth = a; U.uMouth.value = a; upper.rotation.z = a; lower.rotation.z = -a; };
   D.setFade = (k) => { U.uFade.value = k; };
+  D.setDissolve = (k) => { U.uDissolve.value = k; };
   D.update = (dt) => { U.uTime.value += dt; };
   D.metrics = { triangles: body.geometry.index.count / 3 + faceGeo.index.count / 3 * 2 + (upTeeth.attributes.position.count + dnTeeth.attributes.position.count) / 3, drawCalls: 1 + 2 * 2 };
   D.dispose = () => { for (const o of [body, ...upper.children, ...lower.children]) o.geometry.dispose(); rockTex.dispose(); bodyMat.dispose(); cutMat.dispose(); toothMat.dispose(); };

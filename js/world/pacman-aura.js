@@ -4,29 +4,29 @@
 import * as THREE from 'three';
 
 const VERT = `
-  attribute float aSize, aAlpha; varying float vA; uniform float uScale;
-  void main() { vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(aSize * uScale / max(.15, -mv.z), 1., 260.); }`;
+  attribute float aSize, aAlpha, aTone; varying float vA, vT; uniform float uScale;
+  void main() { vA = aAlpha; vT = aTone; vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(aSize * uScale / max(.15, -mv.z), 1., 260.); }`;
 const FRAG = `
-  varying float vA;
+  varying float vA, vT;
   float h(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   void main() {
     vec2 q = gl_PointCoord - .5; float d = length(q) * 2.; if (d > 1.) discard;
     float soft = pow(1. - d, 1.5) * (.75 + .25 * h(floor(gl_PointCoord * 7.)));
-    gl_FragColor = vec4(vec3(.11, .105, .125), soft * vA);
+    gl_FragColor = vec4(mix(vec3(.11, .105, .125), vec3(.2, .19, .21), vT), soft * vA);
   }`;
 
 const smooth = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 export function createPacmanAura({ lowQuality = false } = {}) {
-  const NA = lowQuality ? 40 : 80, NV = lowQuality ? 90 : 180, N = NA + NV, K = lowQuality ? 6 : 8;
-  const pos = new Float32Array(N * 3), size = new Float32Array(N), alpha = new Float32Array(N);
+  const NA = lowQuality ? 40 : 80, NV = lowQuality ? 90 : 180, ND = lowQuality ? 46 : 96, N = NA + NV + ND, K = lowQuality ? 6 : 8;
+  const pos = new Float32Array(N * 3), size = new Float32Array(N), alpha = new Float32Array(N), tone = new Float32Array(N);
   const P = Array.from({ length: N }, () => ({ live: false, s: 0, dur: 1, v: [0, 0, 0], ph: 0, sz: 1, x: 0, y: 0, z: 0, a0: 0, r0: 0, th0: 0, sp: 1 }));
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aSize', new THREE.BufferAttribute(size, 1)); g.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aSize', new THREE.BufferAttribute(size, 1)); g.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1)); g.setAttribute('aTone', new THREE.BufferAttribute(tone, 1));
   const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uScale: { value: 400 } }, transparent: true, depthWrite: false, fog: false });
   const pts = new THREE.Points(g, mat); pts.frustumCulled = false; pts.visible = false; pts.name = 'pacman-fumo-nero'; pts.renderOrder = 6;
-  const A = { points: pts, count: 0, vortex: 0, look: { alpha: 1, vortex: 1, turns: 1, size: 1, len: 1, speed: 1 } }; let nextA = 0, nextV = NA, accA = 0, accV = 0;
+  const A = { points: pts, count: 0, vortex: 0, look: { alpha: 1, vortex: 1, turns: 1, size: 1, len: 1, speed: 1 } }; let nextA = 0, nextV = NA, nextD = NA + NV, accA = 0, accV = 0, accD = 0;
   const ax = new THREE.Vector3(1, 0, 0), u1 = new THREE.Vector3(), u2 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   // center/radius: corpo; level 0..1: aura; axis: asse della bocca (vettore unitario); mouth: punto di risucchio; suck 0..1: forza del vortice
-  A.update = (dt, camera, center, radius, level, axis, mouth, suck = 0) => {
+  A.update = (dt, camera, center, radius, level, axis, mouth, suck = 0, dis = 0) => {
     const uh = (typeof innerHeight === 'number' ? innerHeight : 800) * Math.min(2, (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1));
     mat.uniforms.uScale.value = uh * .5 / Math.tan(camera.fov * Math.PI / 360);
     if (axis) { ax.copy(axis).normalize(); u1.crossVectors(ax, UP); if (u1.lengthSq() < 1e-4) u1.set(0, 0, 1); u1.normalize(); u2.crossVectors(ax, u1).normalize(); }
@@ -43,11 +43,23 @@ export function createPacmanAura({ lowQuality = false } = {}) {
     if (mouth && suck > .02) accV += dt * (NV / K) / 1.9 * suck * Math.min(1.6, A.look.vortex);
     while (accV >= 1) {
       accV -= 1; const dur = (1.5 + Math.random() * 1.1) / A.look.speed, a0 = radius * A.look.len * (.9 + Math.random() * 5.2), r0 = radius * (.5 + Math.random() * 1.1) * (.45 + a0 / (radius * 2.8)), th0 = Math.random() * 6.2832, sz = radius * A.look.size * (.5 + Math.random() * .35), dir = 1;
-      for (let i = 0; i < K; i++) { const p = P[nextV]; nextV = nextV + 1 >= N ? NA : nextV + 1; p.kind = 1; p.live = true; p.s = -i * .022; p.dur = dur; p.a0 = a0; p.r0 = r0; p.th0 = th0; p.sz = sz * (1 - .07 * i); p.sp = dir; }
+      for (let i = 0; i < K; i++) { const p = P[nextV]; nextV = nextV + 1 >= NA + NV ? NA : nextV + 1; p.kind = 1; p.live = true; p.s = -i * .022; p.dur = dur; p.a0 = a0; p.r0 = r0; p.th0 = th0; p.sz = sz * (1 - .07 * i); p.sp = dir; }
+    }
+    // scioglimento: mentre il corpo si erode (stesso fronte dello shader: dall'alto verso il basso) ne escono sbuffi neri che si gonfiano, salgono e si sfaldano
+    if (dis > .01 && dis < .8) {
+      accD += dt * ND / 1.7 * Math.sin(Math.PI * Math.min(1, dis * 1.05)) * 1.35;
+      while (accD >= 1) {
+        accD -= 1; const p = P[nextD]; nextD = nextD + 1 >= N ? NA + NV : nextD + 1;
+        let nx = Math.random() * 2 - 1, ny = Math.random() * 2 - 1, nz = Math.random() * 2 - 1; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+        if (ny * .5 + .5 + (Math.random() - .5) * .5 < 1 - dis * 1.7) { continue; }   // dove la roccia sta ancora intera non esce nulla
+        p.kind = 2; p.live = true; p.s = 0; p.dur = 1.1 + Math.random() * .8; p.ph = Math.random() * 6.28; p.sz = radius * (.7 + Math.random() * .7);
+        p.x = center.x + nx * radius * .98; p.y = center.y + ny * radius * .98; p.z = center.z + nz * radius * .98;
+        p.v[0] = nx * radius * .14; p.v[1] = ny * radius * .05 + radius * .42; p.v[2] = nz * radius * .14;
+      }
     }
     let n = 0, nv = 0;
     for (let i = 0; i < N; i++) {
-      const p = P[i]; if (!p.live) { alpha[i] = 0; size[i] = 0; continue; }
+      const p = P[i]; tone[i] = 0; if (!p.live) { alpha[i] = 0; size[i] = 0; continue; }
       p.s += dt / p.dur; if (p.s >= 1) { p.live = false; alpha[i] = 0; size[i] = 0; continue; }
       if (p.kind === 1) {
         if (p.s < 0) { alpha[i] = 0; size[i] = 0; continue; }
@@ -57,13 +69,19 @@ export function createPacmanAura({ lowQuality = false } = {}) {
         pos[i * 3 + 2] = mouth.z + ax.z * a + (u1.z * Math.cos(th) + u2.z * Math.sin(th)) * r;
         size[i] = p.sz * (1.15 - .75 * s); alpha[i] = .3 * A.look.vortex * smooth(s * 5) * (1 - smooth((s - .62) / .38)); n++; nv++; continue;
       }
+      if (p.kind === 2) {
+        const s = p.s, w = Math.sin(p.ph + s * 3) * radius * .07;
+        p.x += (p.v[0] * (1 - s * .6) + w) * dt; p.y += p.v[1] * dt * (1 - s * .35); p.z += (p.v[2] * (1 - s * .6) + Math.cos(p.ph * 1.7 + s * 2.5) * radius * .07) * dt;
+        pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z; size[i] = p.sz * (.7 + 1.3 * Math.sqrt(s));   // si gonfia mentre si spande
+        tone[i] = 1; alpha[i] = .75 * smooth(s * 7) * Math.pow(1 - s, 1.55); n++; continue;
+      }
       n++;
       const s = p.s, w = Math.sin(p.ph + s * 5) * radius * .05;
       p.x += (p.v[0] + w) * dt; p.y += p.v[1] * dt * (1 - s * .5); p.z += (p.v[2] + Math.cos(p.ph * 1.3 + s * 4) * radius * .05) * dt;
       pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z; size[i] = p.sz * (.6 + 1.1 * s);
       alpha[i] = .3 * A.look.alpha * smooth(s * 6) * (1 - smooth((s - .45) / .55));
     }
-    A.count = n; A.vortex = nv; g.attributes.position.needsUpdate = g.attributes.aSize.needsUpdate = g.attributes.aAlpha.needsUpdate = true;
+    A.count = n; A.vortex = nv; g.attributes.position.needsUpdate = g.attributes.aSize.needsUpdate = g.attributes.aAlpha.needsUpdate = g.attributes.aTone.needsUpdate = true;
   };
   A.clear = () => { for (const p of P) p.live = false; accA = accV = 0; A.count = 0; A.vortex = 0; alpha.fill(0); size.fill(0); g.attributes.aAlpha.needsUpdate = g.attributes.aSize.needsUpdate = true; pts.visible = false; };
   A.dispose = () => { g.dispose(); mat.dispose(); };
