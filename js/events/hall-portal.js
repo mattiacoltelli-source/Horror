@@ -587,16 +587,16 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
   function spotOf(slot) {
     if (!_spots) {
       const n = Math.max(1, C.nMon), hash = (i) => { const v = Math.sin(i * 12.9898 + 4.1) * 43758.5453; return v - Math.floor(v); };
-      _spots = Array.from({ length: n }, (_, i) => ({ i, dist: 14 + (i % 3) * 4.5 + hash(i) * 2, ang: lerp(-.34, .34, (i + .5) / n) }));
+      _spots = Array.from({ length: n }, (_, i) => ({ i, dist: 10.5 + (i % 3) * 3.8 + hash(i) * 1.4, ang: lerp(-.25, .25, (i + .5) / n) }));
       for (let it = 0; it < 40; it++) {
         const o = _spots.slice().sort((a, b) => a.ang - b.ang);
         for (let j = 0; j + 1 < o.length; j++) {
           const a = o[j], b = o[j + 1], need = 1.3 / a.dist + 1.3 / b.dist, gap = b.ang - a.ang;   // mezza larghezza ~1.3 m a testa (corna comprese)
           if (gap < need) { const d = (need - gap) / 2; a.ang -= d; b.ang += d; }
         }
-        for (const q of _spots) q.ang = clamp(q.ang, -.45, .45);
+        for (const q of _spots) q.ang = clamp(q.ang, -.27, .27);   // ang = scostamento laterale / distanza: entro il campo visivo verticale del telefono (meta' ~.31), cosi' i mostri ai lati non escono dallo schermo né finiscono dietro colonne
       }
-      for (const q of _spots) { q.x = cam.x + Math.tan(q.ang) * q.dist; q.z = cam.z - q.dist; }
+      for (const q of _spots) { q.x = cam.x + q.ang * q.dist; q.z = cam.z - q.dist; }
     }
     return _spots[slot % _spots.length];
   }
@@ -607,7 +607,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
     let T = 6.5, hold = -1;
     const add = (x, y, z, rel = 0) => pts.push([x, y, z, rel]);
     // le creature restano lontane dal giocatore: scattano, sembrano venire avanti e si dissolvono prima di arrivargli vicino
-    const PX = uniforms.uPortal.value.x, ZN = cam.z - 14, SP = c.tier > 0 ? spotOf(c.slot) : null, SX = SP ? SP.x : 0, SZ = SP ? SP.z : 0;   // posto finale: x su tutta la larghezza, tre file in profondita'                 // ZN: limite piu' vicino che raggiungono (11 m davanti a chi guarda)
+    const PX = uniforms.uPortal.value.x, ZN = cam.z - 12, SP = c.tier > 0 ? spotOf(c.slot) : null, SX = SP ? SP.x : 0, SZ = SP ? SP.z : 0;   // posto finale: x su tutta la larghezza, tre file in profondita'                 // ZN: limite piu' vicino che raggiungono (11 m davanti a chi guarda)
     switch (c.kind) {
       case 'burst': { const sx = s * (1.5 + r() * 3.5); add(PX + sx, 1 + r() * 3.4, ZP + 4 + r() * 3.5); add(PX + sx * 1.5 + s * r(), 2 + r() * 2.6, ZP + 8 + r() * 4); add(PX - s * (1 + r() * 2.5), 2.5 + r() * 2.4, ZP + 11 + r() * 4); T = 2.6 + r() * 1.4; break; }
       case 'dart': {   // scatti rapidi e irregolari: basso, alto o di lato, senza tornare indietro
