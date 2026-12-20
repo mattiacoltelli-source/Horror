@@ -6,7 +6,12 @@
 #smk summary{min-height:32px;display:flex;align-items:center;color:#9c9}
 #smk label{display:grid;grid-template-columns:96px 1fr 34px;align-items:center;gap:6px;min-height:32px}#smk input[type=range]{width:100%}
 #smk .row{display:flex;gap:6px;margin:6px 0 2px}#smk button{min-height:36px;flex:1;border:1px solid #fff3;border-radius:8px;background:#111c;color:#ddd;font:inherit}
-#pm{position:fixed;top:26px;right:8px;width:min(300px,calc(100vw - 16px));max-height:calc(100vh - 120px);overflow:auto;color:#fdc;font:12px system-ui,sans-serif;background:#000b;border:1px solid #fff2;border-radius:10px;padding:6px 10px}#pm.drag{opacity:.12}#pm{transition:opacity .15s}#pm summary{min-height:32px;display:flex;align-items:center;color:#d99}#pm label{display:grid;grid-template-columns:92px 1fr 40px;align-items:center;gap:6px;min-height:30px}#pm input[type=range]{width:100%}#pm .row{display:flex;gap:6px;margin:6px 0 2px;flex-wrap:wrap}#pm button{min-height:36px;flex:1;min-width:90px;border:1px solid #fff3;border-radius:8px;background:#111c;color:#ddd;font:inherit}#pm textarea{width:100%;height:70px;background:#000;color:#cfc;border:1px solid #fff3;font:11px ui-monospace,monospace}
+body.pm canvas{position:fixed;top:0;left:50%;transform:translateX(-50%);width:61vw;height:61vh;outline:1px solid #fff2}
+body.pm #ui,body.pm #smk{display:none}
+#pm{position:fixed;left:0;right:0;bottom:0;height:37vh;overflow:auto;overscroll-behavior:contain;color:#fdc;font:12px system-ui,sans-serif;background:#050506f2;border-top:1px solid #fff3;padding:0 10px calc(8px + env(safe-area-inset-bottom));box-sizing:border-box}
+#pm summary{display:none}#pm .row{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;position:sticky;top:0;z-index:2;background:#050506;padding:6px 0 5px}#pm button{min-height:38px;border:1px solid #fff3;border-radius:8px;background:#161618;color:#ddd;font:inherit;padding:0 4px}
+#pm label{display:grid;grid-template-columns:108px 1fr 38px;align-items:center;gap:6px;min-height:30px}#pm input[type=range]{width:100%;margin:0}#pm h4{margin:8px 0 0;font:600 11px system-ui;color:#c88;letter-spacing:.08em;text-transform:uppercase}#pm textarea{width:100%;height:60px;background:#000;color:#cfc;border:1px solid #fff3;font:11px ui-monospace,monospace}
+#pm-old{display:none;background:#3a1a1a;color:#fdd;padding:8px;border-radius:8px;margin:6px 0}#pm-old a{color:#fff;font-weight:600}
 #st{position:fixed;top:6px;left:8px;color:#8a8;font:11px ui-monospace,monospace;pointer-events:none;text-shadow:0 0 3px #000}</style>
 <canvas id="c"></canvas><div id="st"></div>
 <details id="smk"><summary>Fumo di sigaretta (prova)</summary>
@@ -15,7 +20,7 @@
 <label>Movimento<input type="range" id="s-flow" min="0" max="1" step=".05"><span></span></label>
 <label>Emissione<input type="range" id="s-emit" min="0" max="1" step=".05"><span></span></label>
 <div class="row"><button id="s-orig">Originale (tutto 0)</button><button id="s-def">Predefinito</button></div></details>
-<details id="pm" open><summary>Pac-Man (prova)</summary><div id="pm-sl"></div><div class="row"><button id="pm-go">Risucchio ▶</button><button id="pm-re">Rimetti la scena</button><button id="pm-loop">Ripeti: no</button><button id="pm-pause">Pausa</button><button id="pm-copy">Copia valori</button><button id="pm-def">Predefiniti</button></div><textarea id="pm-out" readonly style="display:none"></textarea></details>
+<details id="pm" open><summary>Pac-Man (prova)</summary><div class="row"><button id="pm-go">Risucchio ▶</button><button id="pm-re">Rimetti scena</button><button id="pm-loop">Ripeti: no</button><button id="pm-pause">Pausa</button></div><div id="pm-old">Il codice del gioco in memoria e' vecchio: <a href="../../aggiorna.html">tocca qui per aggiornarlo</a>, poi riapri il laboratorio.</div><div id="pm-sl"></div><div class="row"><button id="pm-copy">Copia valori</button><button id="pm-def">Predefiniti</button></div><textarea id="pm-out" readonly style="display:none"></textarea></details>
 <div id="ui"><button id="re">Ricomincia</button><button id="inv">Salta all'invasione</button><button id="slow">Tempo ×1</button><button id="horn">Corna</button></div>
 <script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script>
 <script type="module">
@@ -23,8 +28,9 @@
 // Il giocatore e' fermo all'ingresso; trascina per guardarti attorno. Parametri: ?t=15 (parte da quel secondo), ?cx=&cy=&cz= (camera dopo l'avanzamento), ?ui=0, ?q=low, ?yaw=, ?pitch=, ?debug.
 import * as THREE from 'three';
 import { createHallPortal } from '../../js/events/hall-portal.js';
-import { createHallPacman, PACMAN_TUNE } from '../../js/events/hall-pacman.js';
 const q = new URLSearchParams(location.search);
+let PM = null; try { PM = await import('../../js/events/hall-pacman.js'); } catch (e) { console.warn('Pac-Man non disponibile', e); }
+const createHallPacman = PM?.createHallPacman, PACMAN_TUNE = PM?.PACMAN_TUNE || {};
 const canvas = document.getElementById('c'), st = document.getElementById('st');
 if (q.get('ui') === '0') document.getElementById('ui').style.display = 'none';
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -43,8 +49,8 @@ const group = new THREE.Group(); scene.add(group);
 const A = createHallPortal({ scene, group, audio: null, lights: null, lowQuality: q.get('q') === 'low', look: { horns: q.get('corna') !== '0' } });
 // Pac-Man: stesso codice del gioco (createHallPacman), con un giocatore finto; ?pm=0 lo toglie
 const player = { frozen: false, yaw: 0, pitch: 0, speedNow: 0, motionOwner: null, forward: new THREE.Vector3(0, 0, -1) };
-const G = q.get('pm') === '0' ? null : createHallPacman({ group, camera, player, controls: null, audio: null, say() {}, lowQuality: q.get('q') === 'low' });
-if (G) A.arm(G);
+const G = q.get('pm') === '0' || !createHallPacman ? null : createHallPacman({ group, camera, player, controls: null, audio: null, say() {}, lowQuality: q.get('q') === 'low' });
+if (G) { A.arm(G); document.body.classList.add('pm'); }
 const cam0 = new THREE.Vector3(.1, 1.62, -51); let yaw = +(q.get('yaw') || 0), pitch = +(q.get('pitch') || 0), speed = 1, fastForward = +(q.get('t') || 0);
 camera.position.copy(cam0);
 await A.prepare(renderer, camera);
@@ -72,10 +78,10 @@ if (!G) btn('pm').style.display = 'none'; else {
   let saved = {}; try { saved = JSON.parse(localStorage.getItem('pmtune') || '{}'); } catch (e) {}
   if (q.has('pmv')) try { Object.assign(saved, JSON.parse(q.get('pmv'))); } catch (e) {}
   G.retune(saved);
-  const host = btn('pm-sl'), inputs = {};
-  for (const [k, name, mn, mx, stp] of SPEC) { const l = document.createElement('label'); l.innerHTML = `${name}<input type="range" min="${mn}" max="${mx}" step="${stp}"><span></span>`; host.appendChild(l); inputs[k] = l.querySelector('input'); const sp = l.querySelector('span');
-    const show = () => { inputs[k].value = G.tune[k]; sp.textContent = (+G.tune[k]).toFixed(2); }; show(); inputs[k].oninput = () => { G.retune({ [k]: +inputs[k].value }); sp.textContent = (+inputs[k].value).toFixed(2); try { localStorage.setItem('pmtune', JSON.stringify(G.tune)); } catch (e) {} }; inputs[k]._show = show; }
-  host.addEventListener('pointerdown', () => btn('pm').classList.add('drag')); addEventListener('pointerup', () => btn('pm').classList.remove('drag'));   // mentre trascini uno slider il pannello diventa quasi trasparente: si vede la scena
+  const host = btn('pm-sl'), inputs = {}; if (!('vTurns' in PACMAN_TUNE)) btn('pm-old').style.display = 'block';
+  const GROUPS = { side: 'Posizione e camera', wispRate: 'Scie di fumo', vTurns: 'Vortice', smokeAlpha: 'Aspetto', feed: 'Tempi' };
+  for (const [k, name, mn, mx, stp] of SPEC) { if (GROUPS[k]) { const hd = document.createElement('h4'); hd.textContent = GROUPS[k]; host.appendChild(hd); } const l = document.createElement('label'); l.innerHTML = `${name}<input type="range" min="${mn}" max="${mx}" step="${stp}"><span></span>`; host.appendChild(l); inputs[k] = l.querySelector('input'); const sp = l.querySelector('span');
+    const show = () => { const v = G.tune[k] ?? PACMAN_TUNE[k] ?? 1; inputs[k].value = v; sp.textContent = (+v).toFixed(2); }; show(); inputs[k].oninput = () => { G.retune({ [k]: +inputs[k].value }); sp.textContent = (+inputs[k].value).toFixed(2); try { localStorage.setItem('pmtune', JSON.stringify(G.tune)); } catch (e) {} }; inputs[k]._show = show; }
   const showAll = () => { for (const k in inputs) inputs[k]._show(); };
   btn('pm-def').onclick = () => { G.retune({ ...PACMAN_TUNE }); try { localStorage.removeItem('pmtune'); } catch (e) {} showAll(); };
   btn('pm-pause').onclick = e => { paused = !paused; e.target.textContent = paused ? 'Riprendi' : 'Pausa'; };
