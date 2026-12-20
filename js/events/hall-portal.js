@@ -712,7 +712,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
       let kS = 0;
       if (c.suck && t >= c.suck.t0) {   // il corpo si scioglie in fumo, si allunga verso la bocca e sparisce all'ultimo
         kS = clamp((t - c.suck.t0) / c.suck.T, 0, 1);
-        loose = lerp(loose, 1, smooth(kS, 0, .55)); vis *= 1 - smooth(kS, .84, 1); spread = Math.max(spread, .6 * smooth(kS, .2, .9));
+        loose = lerp(loose, 1, smooth(kS, 0, .55)); vis *= 1 - Math.pow(smooth(kS, .12, 1), 1.15);   // la figura sfuma piano piano lungo tutto l'avvicinamento (non di colpo alla fine) spread = Math.max(spread, .6 * smooth(kS, .2, .9));
         if (kS >= 1) c.dead = true;
       }
       if (c.dead) vis = 0;
@@ -721,7 +721,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
       let eye = smooth(t, c.eyeAt, c.eyeAt + 1.1) * (1 - spread);
       eye *= c.path ? .62 + .38 * gateOf(c, t) : (.72 + .28 * gateOf(c, t * .7)) * (1 + .5 * smooth(t, TIMELINE.tell - .3, TIMELINE.tell + .3));
       if (c.tier > 0 && c.path) eye = Math.max(eye, .95 * mat * (1 - spread));
-      if (kS > 0) eye *= 1 - smooth(kS, .55, .95);
+      if (kS > 0) eye *= 1 - smooth(kS, .2, .9);
       c.eye = clamp(eye, 0, 1.2);
       const lit = c.path ? clamp(.12 + (c.pos[2] - (PORTAL.z + 1)) / 18, .12, .75) + (c.tier === 1 ? .22 : c.tier === 2 ? .3 : 0) + .3 * mat : (c.tier > 0 ? .2 : 0);
       state[o + 3] = c.sy * (1 - .55 * smooth(kS, .5, 1)); state[o + 7] = c.sx * (1 - .55 * smooth(kS, .5, 1)); state[o + 11] = loose; state[o + 15] = vis;
