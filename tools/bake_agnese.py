@@ -23,8 +23,8 @@ def load(name): return lin(np.asarray(Image.open(os.path.join(SRC, name)).conver
 
 def sample(img, u, v, wrap=True):
     """bilinear su immagine HxWx3 (u,v in pixel)"""
-    out = np.empty(u.shape + (3,), np.float32)
-    for c in range(3): out[..., c] = ndi.map_coordinates(img[..., c], [v.ravel(), u.ravel()], order=1, mode='grid-wrap' if wrap else 'nearest').reshape(u.shape)
+    out = np.empty(u.shape + (img.shape[-1],), np.float32)
+    for c in range(img.shape[-1]): out[..., c] = ndi.map_coordinates(img[..., c], [v.ravel(), u.ravel()], order=1, mode='grid-wrap' if wrap else 'nearest').reshape(u.shape)
     return out
 
 
@@ -37,7 +37,7 @@ def hand_skin(p, n, side, fmin, fmax, isfinger):
     """Pelle di mano/polso, invecchiata e pallida, tutta procedurale in 3D: macchie fredde, vene sul dorso, tendini, pieghe delle nocche, unghie sporche.
     side = -1 sinistra / +1 destra (il dorso guarda verso l'esterno); le dita pendono verso -y."""
     x, y, z = p[..., 0], p[..., 1], p[..., 2]
-    base = np.array([.33, .295, .28], np.float32)
+    base = np.array([.34, .275, .235], np.float32)
     f = noise3(p, 40, 0) * .5 + noise3(p, 110, 1) * .3 + noise3(p, 260, 2) * .2
     col = base * (.78 + .5 * f)[..., None]
     blot = ss(.52, .72, noise3(p, 55, 1) * .6 + noise3(p, 18, 0) * .4)
@@ -56,9 +56,9 @@ def hand_skin(p, n, side, fmin, fmax, isfinger):
     L = np.maximum(fmax - fmin, 1e-3); t = (fmax - y) / L   # 0 base, 1 punta
     crease = np.zeros_like(y)
     for tj in (.0, .34, .68):
-        crease = np.maximum(crease, np.exp(-(((t - tj) * L) / .0011) ** 2) * (1 + .6 * (noise3(p, 300, 2) - .5)))
+        crease = np.maximum(crease, np.exp(-(((t - tj) * L) / .0017) ** 2) * (1 + .6 * (noise3(p, 300, 2) - .5)))
     crease = crease * isfinger
-    col = col * (1 - crease[..., None] * .5) + np.array([.1, .05, .05], np.float32) * crease[..., None] * .18
+    col = col * (1 - crease[..., None] * .8) + np.array([.1, .05, .05], np.float32) * crease[..., None] * .12
     # unghie: ultimo tratto del dito sul lato del dorso, grigio-giallastre con bordo sporco
     nail = isfinger * ss(.8, .86, t) * dm * ss(.1, .35, dors)
     ncol = np.array([.2, .165, .12], np.float32) * (.8 + .4 * noise3(p, 500, 0))[..., None]
@@ -66,7 +66,66 @@ def hand_skin(p, n, side, fmin, fmax, isfinger):
     ncol = ncol * (1 - rim) + np.array([.035, .025, .02], np.float32) * rim
     col = col * (1 - nail[..., None]) + ncol * nail[..., None]
     # incarnato piu' scuro e grigio nelle pieghe/ombre naturali ai bordi del polso
-    return np.clip(col, 0, 1)
+    return np.clip(col * .34, 0, 1)   # stessa luminosita' del viso (pelle viso ~ .12 lineare): mani appena piu' pallide
+
+
+# ---- mani dal riferimento fotografico (hands-reference.jpg: dorso a sinistra, palmo a destra), proiettate sulla mesh
+# Colonne/righe dei punti chiave nel riferimento (pixel): [mignolo, anulare, medio, indice] base e punta; riga delle nocche e del polso.
+REF_D = dict(base=[(275, 335), (335, 305), (392, 292), (452, 300)], tip=[(240, 195), (328, 110), (403, 72), (487, 100)], pe=255., ie=470.)
+REF_P = dict(base=[(790, 335), (840, 310), (905, 305), (965, 300)], tip=[(748, 220), (815, 122), (888, 72), (985, 88)], pe=772., ie=1005.)
+REF_KN, REF_PX = 300., 2700.
+_REF = {}
+def ref_images():
+    if _REF: return _REF
+    im = load('hands-reference.jpg'); lum = im @ np.array([.2126, .7152, .0722], np.float32)
+    bg = np.median(im[:40, :40].reshape(-1, 3), 0); hand = np.abs(im - bg).sum(-1) > .06
+    hand = ndi.binary_opening(hand, iterations=2); hand = ndi.binary_fill_holes(hand)
+    # fuori dalla sagoma: ricopio il colore della pelle piu' vicino (niente sfondo grigio tra le dita)
+    _, (iy, ix) = ndi.distance_transform_edt(~hand, return_indices=True)
+    im = im[iy, ix]
+    wl = np.array([.2126, .7152, .0722], np.float32); L = im @ wl
+    lo = np.stack([ndi.gaussian_filter(im[..., c], 7) for c in range(3)], -1)   # tono/ombre larghe
+    Lb = ndi.gaussian_filter(L, 1.6); Ll = ndi.gaussian_filter(L, 9); hi = np.clip(Lb / np.maximum(Ll, 1e-3), .4, 1.8)   # dettaglio fine: vene, tendini, rughe (la mesh ha ~1.7 mm per texel: niente aliasing)
+    im = np.concatenate([lo, np.repeat(hi[..., None], 3, -1)], -1)
+    _REF['im'] = im; _REF['mean'] = lo[hand].mean(0); _REF['lum'] = float((lo @ wl)[hand].mean())
+    return _REF
+
+def hand_params(P, mainb, side_bones):
+    """parametri geometrici di una mano: bone indici [hand, f0..f3]; ritorna dict con bordi e assi delle dita"""
+    hb, fb = side_bones[0], side_bones[1:]
+    F = [P[mainb == k] for k in fb]; H = P[mainb == hb]
+    zp = F[0][:, 2].min(); zi = F[3][:, 2].max(); yb = max(f[:, 1].max() for f in F)
+    return dict(zp=zp, zi=zi, yb=yb, ytip=[f[:, 1].min() for f in F], axis=[(f[:, 0].mean(), f[:, 2].mean()) for f in F])
+
+def hand_ref(p, n, bone, out, hp, side_bones):
+    """colore della mano per una lista di punti 3D (N,3), normali (N,3), osso (N,). out = -1 mano a x<0 (dorso verso -x), +1 mano a x>0"""
+    R = ref_images(); im = R['im']; N_ = len(p); x, y, z = p[:, 0], p[:, 1], p[:, 2]
+    nn = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-6); dors = nn[:, 0] * out
+    zn = np.clip((z - hp['zp']) / max(hp['zi'] - hp['zp'], 1e-4), -.4, 1.6)
+    v_p = REF_KN + (y - hp['yb']) * REF_PX
+    def samp(u, v): return sample(im, u.astype(np.float32), np.clip(v, 0, im.shape[0] - 1).astype(np.float32), wrap=False)
+    cD = samp(REF_D['pe'] + zn * (REF_D['ie'] - REF_D['pe']), v_p)
+    cP = samp(REF_P['pe'] + zn * (REF_P['ie'] - REF_P['pe']), v_p)
+    wDp = ss(-.2, .3, dors)[:, None]
+    col = cP * (1 - wDp) + cD * wDp
+    hb, fb = side_bones[0], side_bones[1:]; wf = np.zeros(N_, np.float32); vmax = np.zeros(N_, np.float32)
+    for f in range(4):
+        m = bone == fb[f]
+        if not m.any(): continue
+        ax, az = hp['axis'][f]; th = np.arctan2(z[m] - az, (x[m] - ax) * out)
+        t = np.clip((y[m] - hp['ytip'][f]) / max(hp['yb'] - hp['ytip'][f], 1e-4), 0, 1)
+        res = []
+        for RF in (REF_D, REF_P):
+            bx, by = RF['base'][f]; tx, ty = RF['tip'][f]
+            thv = th if RF is REF_D else (th - np.sign(th + 1e-6) * np.pi)
+            u = bx + (tx - bx) * (1 - t) + thv / (np.pi / 2) * 33.; v = by + (ty - by) * (1 - t)
+            res.append(samp(u, v))
+        wdd = ss(2.0, 1.2, np.abs(th))[:, None]; cf = res[1] * (1 - wdd) + res[0] * wdd
+        w = ss(.0, .16, t)[:, None]   # alla base del dito sfuma nella proiezione del palmo
+        col[m] = col[m] * (1 - w) + cf * w
+    lo, hi = col[:, :3], col[:, 3]; lumv = lo @ np.array([.2126, .7152, .0722], np.float32)
+    mod = np.clip(lumv / R['lum'], .5, 1.5) ** .3 * np.clip(hi, .5, 1.6) ** .95   # modulazione di luminosita': tono largo + vene/rughe del riferimento sopra la pelle procedurale
+    return mod[:, None].astype(np.float32)
 
 
 def raster(P, N, UV, main, idx):
@@ -156,6 +215,13 @@ def main_(src, dst):
     hm = hmask | amask
     vv = vidmap[hm]
     new[hm] = hand_skin(pos[hm], nor[hm], vside[vv], vfmin[vv], vfmax[vv], visf[vv])
+    fm = new[(bone == 3) & non_cloth & (wface > .5)].mean(0); print('pelle viso (lin)', fm.round(3))
+    HANDS = ((-1, [5, 16, 17, 18, 19], 4), (1, [7, 20, 21, 22, 23], 6))
+    HP = {o: hand_params(P, mainb, sb) for o, sb, _ in HANDS}
+    for o, sb, arm in HANDS:
+        sel = hm & np.isin(bone, sb + [arm])
+        if sel.any():
+            new[sel] = np.clip(new[sel] * hand_ref(pos[sel], nor[sel], bone[sel], o, HP[o], sb), 0, 1)
     # --- stoffa scura: lino triplanare (abito = linen-dress, velo/cappuccio = linen-veil)
     lA = load('linen-dress.jpg'); lB = load('linen-veil.jpg'); T = 1024
     TILE = .34
@@ -191,6 +257,10 @@ def main_(src, dst):
     hv_ = skin_b | (arm_skin & (lum[vr, vc_] > .2))
     mh = free & hv_
     if mh.any(): vcol[mh] = hand_skin(P[mh], N[mh], vside[mh], vfmin[mh], vfmax[mh], visf[mh])
+    for o, sb, arm in HANDS:
+        sel = mh & np.isin(mainb, sb + [arm])
+        if sel.any():
+            vcol[sel] = np.clip(vcol[sel] * hand_ref(P[sel], N[sel], mainb[sel], o, HP[o], sb), 0, 1)
     for k, cx in ((12, -.16), (14, -.101)):
         mk = free & (mainb == k)
         rr = np.hypot(P[:, 0] - cx, P[:, 1] - ey)

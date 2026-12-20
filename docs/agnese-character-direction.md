@@ -156,3 +156,9 @@ dei buffer geometrici nel test). Cambiano solo l'atlante base, il vertex color e
 * Rigenerare: `python3 tools/bake_agnese.py <glb_rev3> assets/models/agnese/suor-agnese.glb` (richiede numpy, scipy, Pillow).
 * Laboratorio: `labs/agnese/` (viso, busto, intera, schiena; trascina per girare).
 * Non usati: corda, rosario e stivali del concept (richiederebbero geometria nuova), sfondo grigio e pose.
+
+## Revisione 4b - mani
+- Le mani (ossa 4-7 e dita 16-23, solo la pelle sotto il polsino) sono cotte da `tools/bake_agnese.py` con pelle procedurale pallida e invecchiata (vene, tendini, pieghe delle nocche, unghie sporche) modulata dalla fotografia `tools/agnese-src/hands-reference.jpg` (dorso e palmo), proiettata sulla geometria: ortografica sul dorso della mano, cilindrica attorno a ogni dito allineata a punta/base del dito corrispondente.
+- La mesh ha ~1.7 mm per texel: il riferimento e' sfocato a quella scala (tono largo + dettaglio fine) per evitare rumore. La luminosita' e' pari a quella del viso (~.12 lineare) cosi' le braccia non sembrano guanti.
+- Geometria, scheletro, UV e animazioni invariati.
+- Laboratorio: viste `dorL`/`dorR` (dorso delle mani).
