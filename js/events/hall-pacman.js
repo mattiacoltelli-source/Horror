@@ -17,7 +17,7 @@ const ss = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const sss = (x) => { x = clamp(x, 0, 1); return x * x * x * (x * (6 * x - 15) + 10); };   // partenza e arrivo dolcissimi
 export const PACMAN_TIMING = { beat: .8, form: 3.8, open: 3.8, swallow: 1.3, grin: 1.2, vanish: 2.2 };
 // valori regolabili (laboratorio: labs/sala/?pm=1): posizione a destra/avanti/altezza rispetto a chi guarda, raggio, rotazione della bocca, sguardo verso di lui, campo visivo (largo: il mostro vicino e di lato sta nell'inquadratura), imbuto, trasparenza fumi, vortice, alone, occhio, durata del risucchio
-export const PACMAN_TUNE = { side: 1.65, fwd: 3.1, up: .35, r: .85, mouthYaw: .55, look: .22, fov: 80, funnel: 2.2, smokeAlpha: 1, vortex: 1, aura: 1, eye: 1, feed: 4.8 };
+export const PACMAN_TUNE = { side: 1.65, fwd: 3.1, up: .35, r: .85, mouthYaw: .55, look: .22, fov: 80, funnel: 2.2, smokeAlpha: 1, vortex: 1, aura: 1, eye: 1, feed: 4.8, wispRate: 1, wispTurns: 1, wispSize: 1, vTurns: 1, vSize: 1, vLen: 1, vSpeed: 1 };
 const MOUTH = { closed: .045, wide: .84 };
 
 export function createHallPacman({ group, camera, player, controls, audio, say, lowQuality = false, timing = {} }) {
@@ -51,6 +51,7 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
   const aim = (from, to, out) => { mb.lookAt(from, to, UP); return out.setFromRotationMatrix(mb); };
   const setBasis = () => { zA.crossVectors(xA, UP).normalize(); yA.crossVectors(zA, xA).normalize(); mb.makeBasis(xA, yA, zA); demon.group.quaternion.setFromRotationMatrix(mb); };
 
+  const applyLook = () => { smoke.alphaMul = Tn.smokeAlpha; smoke.turns = Tn.wispTurns; smoke.sizeMul = Tn.wispSize; Object.assign(aura.look, { alpha: Tn.aura, vortex: Tn.vortex, turns: Tn.vTurns, size: Tn.vSize, len: Tn.vLen, speed: Tn.vSpeed }); demon.uniforms.uEye.value = Tn.eye; };
   // posizione del mostro e della camera rispetto a chi guarda (ricalcolabile dal laboratorio mentre la scena gira)
   function layout() {
     // alla destra del giocatore e un po' avanti (l'inquadratura resta dritta sulla sala: a destra il mostro, di profilo, al centro le figure e il portale); la bocca guarda a sinistra, verso la sala
@@ -59,9 +60,9 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
     M.copy(PF).addScaledVector(XA, -Tn.r * .25);   // oltre il vertice della bocca: le scie spariscono dietro il corpo, dentro di lui
     LK.copy(E0).addScaledVector(tmp.copy(FH).addScaledVector(RT, Tn.look).normalize(), 10); LK.y = E0.y + .3; aim(E0, LK, QL);
     FR.copy(PF).addScaledVector(XA, Tn.r * 2.6); FR.y = PF.y + .1;
-    xA.copy(XA); setBasis(); smoke.setFunnel([XA.x, XA.y, XA.z], Tn.r * Tn.funnel); smoke.alphaMul = Tn.smokeAlpha; aura.look.alpha = Tn.aura; aura.look.vortex = Tn.vortex; demon.uniforms.uEye.value = Tn.eye;
+    xA.copy(XA); setBasis(); smoke.setFunnel([XA.x, XA.y, XA.z], Tn.r * Tn.funnel); applyLook();
   }
-  G.retune = (o) => { if (o) Object.assign(Tn, o); if (G.state !== 'idle' && G.state !== 'done') layout(); else { smoke.alphaMul = Tn.smokeAlpha; aura.look.alpha = Tn.aura; aura.look.vortex = Tn.vortex; demon.uniforms.uEye.value = Tn.eye; } };
+  G.retune = (o) => { if (o) Object.assign(Tn, o); if (G.state !== 'idle' && G.state !== 'done') layout(); else { applyLook(); } };
 
   G.onHold = (portalApi) => {
     A = portalApi; G.state = 'form'; G.t = 0; G.stats = { fed: 0 }; shake = 0; roll = 0;
@@ -101,7 +102,7 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
       demon.group.scale.setScalar(Tn.r * (1 + .035 * Math.sin(t * 4.4) * s.value));
       camPos.copy(E0).addScaledVector(FH, .2); camQ.copy(QL); camFov = Tn.fov - 2 * s.value * (.5 + .5 * Math.sin(t * 6)); shake = Math.max(shake, .15 * s.value); setFx(.45 + .2 * s.value);
       srcs.length = 0; for (const c of A.debug.C) if (!c.dead && c.vis > .02) srcs.push(c.pos);
-      smoke.spawn(dt, (lowQuality ? 90 : 190) * s.value * (1 - ss((u - .82) / .18)), srcs, [M.x, M.y, M.z], [FR.x, FR.y, FR.z]);
+      smoke.spawn(dt, (lowQuality ? 90 : 190) * Tn.wispRate * s.value * (1 - ss((u - .82) / .18)), srcs, [M.x, M.y, M.z], [FR.x, FR.y, FR.z]);
       snd?.drive(1, s.value, 1);
       if (t >= feedDur + .3) { G.state = 'swallow'; G.t = 0; G.mouth0 = demon.mouth; G.closed = false; }
     } else if (G.state === 'swallow') {

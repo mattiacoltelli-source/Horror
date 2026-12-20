@@ -23,7 +23,7 @@ export function createPacmanAura({ lowQuality = false } = {}) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aSize', new THREE.BufferAttribute(size, 1)); g.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1));
   const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uScale: { value: 400 } }, transparent: true, depthWrite: false, fog: false });
   const pts = new THREE.Points(g, mat); pts.frustumCulled = false; pts.visible = false; pts.name = 'pacman-fumo-nero'; pts.renderOrder = 6;
-  const A = { points: pts, count: 0, vortex: 0, look: { alpha: 1, vortex: 1 } }; let nextA = 0, nextV = NA, accA = 0, accV = 0;
+  const A = { points: pts, count: 0, vortex: 0, look: { alpha: 1, vortex: 1, turns: 1, size: 1, len: 1, speed: 1 } }; let nextA = 0, nextV = NA, accA = 0, accV = 0;
   const ax = new THREE.Vector3(1, 0, 0), u1 = new THREE.Vector3(), u2 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   // center/radius: corpo; level 0..1: aura; axis: asse della bocca (vettore unitario); mouth: punto di risucchio; suck 0..1: forza del vortice
   A.update = (dt, camera, center, radius, level, axis, mouth, suck = 0) => {
@@ -42,7 +42,7 @@ export function createPacmanAura({ lowQuality = false } = {}) {
     // vortice: un braccio = K sbuffi sulla stessa spirale, uno dietro l'altro (si legge come una scia curva)
     if (mouth && suck > .02) accV += dt * (NV / K) / 1.9 * suck * Math.min(1.6, A.look.vortex);
     while (accV >= 1) {
-      accV -= 1; const dur = 1.5 + Math.random() * 1.1, a0 = radius * (.9 + Math.random() * 5.2), r0 = radius * (.5 + Math.random() * 1.1) * (.45 + a0 / (radius * 2.8)), th0 = Math.random() * 6.2832, sz = radius * (.5 + Math.random() * .35), dir = 1;
+      accV -= 1; const dur = (1.5 + Math.random() * 1.1) / A.look.speed, a0 = radius * A.look.len * (.9 + Math.random() * 5.2), r0 = radius * (.5 + Math.random() * 1.1) * (.45 + a0 / (radius * 2.8)), th0 = Math.random() * 6.2832, sz = radius * A.look.size * (.5 + Math.random() * .35), dir = 1;
       for (let i = 0; i < K; i++) { const p = P[nextV]; nextV = nextV + 1 >= N ? NA : nextV + 1; p.kind = 1; p.live = true; p.s = -i * .022; p.dur = dur; p.a0 = a0; p.r0 = r0; p.th0 = th0; p.sz = sz * (1 - .07 * i); p.sp = dir; }
     }
     let n = 0, nv = 0;
@@ -51,7 +51,7 @@ export function createPacmanAura({ lowQuality = false } = {}) {
       p.s += dt / p.dur; if (p.s >= 1) { p.live = false; alpha[i] = 0; size[i] = 0; continue; }
       if (p.kind === 1) {
         if (p.s < 0) { alpha[i] = 0; size[i] = 0; continue; }
-        const s = p.s, e = Math.pow(s, 1.35), w = 1 - e, a = p.a0 * w * w, r = p.r0 * Math.pow(w, 1.25) + radius * .04, th = p.th0 + 5 * s + 12 * s * s * s;   // gira piu' forte man mano che si stringe
+        const s = p.s, e = Math.pow(s, 1.35), w = 1 - e, a = p.a0 * w * w, r = p.r0 * Math.pow(w, 1.25) + radius * .04, th = p.th0 + (5 * s + 12 * s * s * s) * A.look.turns;   // gira piu' forte man mano che si stringe
         pos[i * 3] = mouth.x + ax.x * a + (u1.x * Math.cos(th) + u2.x * Math.sin(th)) * r;
         pos[i * 3 + 1] = mouth.y + ax.y * a + (u1.y * Math.cos(th) + u2.y * Math.sin(th)) * r;
         pos[i * 3 + 2] = mouth.z + ax.z * a + (u1.z * Math.cos(th) + u2.z * Math.sin(th)) * r;

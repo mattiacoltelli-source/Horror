@@ -15,7 +15,7 @@
 <label>Movimento<input type="range" id="s-flow" min="0" max="1" step=".05"><span></span></label>
 <label>Emissione<input type="range" id="s-emit" min="0" max="1" step=".05"><span></span></label>
 <div class="row"><button id="s-orig">Originale (tutto 0)</button><button id="s-def">Predefinito</button></div></details>
-<details id="pm" open><summary>Pac-Man (prova)</summary><div id="pm-sl"></div><div class="row"><button id="pm-go">Vai al Pac-Man</button><button id="pm-re">Riavvia scena</button><button id="pm-pause">Pausa</button><button id="pm-copy">Copia valori</button><button id="pm-def">Predefiniti</button></div><textarea id="pm-out" readonly style="display:none"></textarea></details>
+<details id="pm" open><summary>Pac-Man (prova)</summary><div id="pm-sl"></div><div class="row"><button id="pm-go">Risucchio ▶</button><button id="pm-re">Rimetti la scena</button><button id="pm-loop">Ripeti: no</button><button id="pm-pause">Pausa</button><button id="pm-copy">Copia valori</button><button id="pm-def">Predefiniti</button></div><textarea id="pm-out" readonly style="display:none"></textarea></details>
 <div id="ui"><button id="re">Ricomincia</button><button id="inv">Salta all'invasione</button><button id="slow">Tempo ×1</button><button id="horn">Corna</button></div>
 <script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script>
 <script type="module">
@@ -65,9 +65,10 @@ const btn = id => document.getElementById(id);
   const sync = () => { const p = A.smoke.params; for (const k of keys) { btn('s-' + k).value = p[k]; btn('s-' + k).nextElementSibling.textContent = p[k].toFixed(2); } };
   for (const k of keys) btn('s-' + k).oninput = e => { A.smoke.set({ [k]: +e.target.value }); sync(); };
   btn('s-orig').onclick = () => { A.smoke.set({ trans: 0, stretch: 0, flow: 0, emit: 0 }); sync(); }; btn('s-def').onclick = () => { A.smoke.set(DEF); sync(); }; sync(); }
+let paused = false, ready0 = null, loopTick = null;
 // pannello Pac-Man: ogni slider chiama G.retune e si ricorda nel browser; "Copia valori" mostra il JSON da incollare in chat
 if (!G) btn('pm').style.display = 'none'; else {
-  const SPEC = [['side', 'A destra (m)', -1, 4, .05], ['fwd', 'Avanti (m)', 0, 9, .05], ['up', 'Altezza (m)', -1.5, 2.5, .05], ['r', 'Grandezza', .4, 1.8, .01], ['mouthYaw', 'Bocca verso sala', -.5, 1.4, .01], ['look', 'Sguardo a destra', -.2, .8, .01], ['fov', 'Campo visivo', 55, 100, 1], ['funnel', 'Imbuto fumo', .6, 4, .05], ['smokeAlpha', 'Fumo risucchiato', 0, 2, .05], ['vortex', 'Vortice', 0, 1.6, .05], ['aura', 'Alone nero', 0, 1.6, .05], ['eye', 'Luce occhi', 0, 3, .05], ['feed', 'Durata risucchio (s)', 2, 10, .1]];
+  const SPEC = [['side', 'A destra (m)', -1, 4, .05], ['fwd', 'Avanti (m)', 0, 9, .05], ['up', 'Altezza (m)', -1.5, 2.5, .05], ['r', 'Grandezza', .4, 1.8, .01], ['mouthYaw', 'Bocca verso sala', -.5, 1.4, .01], ['look', 'Sguardo a destra', -.2, .8, .01], ['fov', 'Campo visivo', 55, 100, 1], ['funnel', 'Imbuto fumo', .6, 4, .05], ['smokeAlpha', 'Fumo risucchiato', 0, 2, .05], ['vortex', 'Vortice', 0, 1.6, .05], ['aura', 'Alone nero', 0, 1.6, .05], ['eye', 'Luce occhi', 0, 3, .05], ['feed', 'Durata risucchio (s)', 2, 10, .1], ['wispRate', 'Scie: quantita', 0, 3, .05], ['wispTurns', 'Scie: giri', 0, 2.5, .05], ['wispSize', 'Scie: grandezza', .3, 2.5, .05], ['vTurns', 'Vortice: giri', 0, 2.5, .05], ['vSize', 'Vortice: grandezza', .3, 2.5, .05], ['vLen', 'Vortice: lunghezza', .3, 2, .05], ['vSpeed', 'Vortice: velocita\'', .4, 3, .05]];
   let saved = {}; try { saved = JSON.parse(localStorage.getItem('pmtune') || '{}'); } catch (e) {}
   if (q.has('pmv')) try { Object.assign(saved, JSON.parse(q.get('pmv'))); } catch (e) {}
   G.retune(saved);
@@ -78,15 +79,20 @@ if (!G) btn('pm').style.display = 'none'; else {
   const showAll = () => { for (const k in inputs) inputs[k]._show(); };
   btn('pm-def').onclick = () => { G.retune({ ...PACMAN_TUNE }); try { localStorage.removeItem('pmtune'); } catch (e) {} showAll(); };
   btn('pm-pause').onclick = e => { paused = !paused; e.target.textContent = paused ? 'Riprendi' : 'Pausa'; };
-  btn('pm-re').onclick = () => { A.done = false; restart(); fwd(0); };
-  btn('pm-go').onclick = () => { if (G.state === 'idle' || G.state === 'done') { A.done = false; restart(); } let n = 0; while (G.state === 'idle' && n++ < 900) fwd(.05); };
+  // scena pronta: portale aperto e mostri schierati, tempo fermo un attimo prima che il Pac-Man compaia (niente invasione)
+  const ready = () => { A.done = false; restart(); let n = 0; while (!(A.holdAt > 0 && A.t >= A.holdAt - .08) && n++ < 1600) fwd(.05); paused = true; btn('pm-pause').textContent = 'Riprendi'; };
+  const play = () => { if (G.state !== 'idle') ready(); paused = false; btn('pm-pause').textContent = 'Pausa'; };
+  let loop = false; btn('pm-loop').onclick = e => { loop = !loop; e.target.textContent = 'Ripeti: ' + (loop ? 'si' : 'no'); e.target.style.background = loop ? '#3a1a1acc' : ''; };
+  btn('pm-re').onclick = ready; btn('pm-go').onclick = play;
+  ready0 = ready; loopTick = () => { if (loop && G.state === 'done') { ready(); setTimeout(play, 700); loop = loop; } };
   btn('pm-copy').onclick = () => { const out = btn('pm-out'), j = JSON.stringify(Object.fromEntries(Object.entries(G.tune).map(([k, v]) => [k, +(+v).toFixed(3)]))); out.style.display = 'block'; out.value = j; out.select(); try { navigator.clipboard?.writeText(j); } catch (e) {} };
 }
+if (G) { for (const id of ['re', 'inv']) btn(id).style.display = 'none'; ready0(); }
 btn('re').onclick = () => { A.done = false; restart(); }; btn('inv').onclick = () => fwd(Math.max(0, 12.3 - A.t));
 btn('horn').onclick = () => setHorns(!hornsOn);
 setHorns(hornsOn);
 btn('slow').onclick = e => { speed = speed === 1 ? .35 : 1; e.target.textContent = 'Tempo ×' + speed; };
-let drag = false, lx = 0, ly = 0, paused = false;
+let drag = false, lx = 0, ly = 0;
 canvas.addEventListener('pointerdown', e => { drag = true; lx = e.clientX; ly = e.clientY; }); addEventListener('pointerup', () => { drag = false; });
 addEventListener('pointermove', e => { if (!drag) return; yaw -= (e.clientX - lx) * .005; pitch = Math.max(-.7, Math.min(.7, pitch - (e.clientY - ly) * .004)); lx = e.clientX; ly = e.clientY; });
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
@@ -94,7 +100,7 @@ let last = performance.now(), frames = 0, acc = 0, fps = 0;
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now; frames++; acc += dt; if (acc > .5) { fps = frames / acc; frames = 0; acc = 0; }
   if (!player.motionOwner) { player.yaw = yaw; player.pitch = pitch; camera.rotation.set(pitch, yaw, 0); } camera.updateMatrixWorld(true);
-  if (!paused) A.update(dt * speed, camera); player.motionOwner?.updatePlayer?.(dt); camera.updateMatrixWorld(true); window.__ready = true;
+  if (!paused) A.update(dt * speed, camera); player.motionOwner?.updatePlayer?.(dt); camera.updateMatrixWorld(true); window.__ready = true; loopTick?.();
   st.textContent = `${G ? G.state + '  ' : ''}${A.phase}  t ${A.t.toFixed(1)} s  ${fps.toFixed(0)} fps  chiamate ${renderer.info.render.calls}`;
   renderer.render(scene, camera); requestAnimationFrame(frame);
 }
