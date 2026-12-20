@@ -1,6 +1,7 @@
-// SALA DELLA FOLLA — IL PAC-MAN (solo versione Alice, ?per=alice). Ripresa cinematografica, senza disegnare e senza entrare nel mostro.
-// Quando le figure di fumo sono arrivate tutte, il tempo della sala si ferma (hall-portal.js: A.holding) e parte la sequenza:
-//  1) form    : di fianco al giocatore (a destra, un po' avanti) si addensa un Pac-Man di roccia carbonizzata, di profilo, la bocca rivolta verso la sala; la camera si gira a guardarlo
+// SALA DELLA FOLLA — IL PAC-MAN (solo versione Alice, ?per=alice). Prima si disegna il Pac-Man (sigillo di luce), poi ripresa cinematografica.
+// Quando le figure di fumo sono arrivate tutte, il tempo della sala si ferma (hall-portal.js: A.holding) e parte la sequenza (senza entrare nel mostro):
+//  0) draw    : appena le figure sono arrivate compare subito il tracciato di luce di un Pac-Man (cerchio con uno spicchio in meno): va disegnato col dito (pacman-sigil.js), con onde d'acqua di luce
+//  1) form    : (a disegno compiuto) di fianco al giocatore (a destra, un po' avanti) si addensa un Pac-Man di roccia carbonizzata, di profilo, la bocca rivolta verso la sala; la camera si gira a guardarlo
 //  2) open    : la bocca si apre molto piano, il corpo pulsa, la camera si avvicina appena
 //  3) feed    : le figure si sciolgono in fumo e vengono risucchiate dentro la bocca: scie che si avvitano a imbuto, la gola si accende, il corpo vibra
 //  4) swallow : la bocca si chiude di scatto (colpo di camera), poi un ghigno
@@ -10,6 +11,7 @@ import * as THREE from 'three';
 import { createPacmanDemon } from '../world/pacman-demon.js';
 import { createPacmanSmoke } from './pacman-smoke.js';
 import { createPacmanAura } from '../world/pacman-aura.js';
+import { createPacmanSigil } from './pacman-sigil.js';
 import { PORTAL } from './hall-portal.js';
 
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -27,6 +29,7 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
   const demon = createPacmanDemon({ lowQuality }); group.add(demon.group); G.demon = demon;
   const smoke = createPacmanSmoke({ lowQuality }); group.add(smoke.points); G.smoke = smoke;
   const aura = createPacmanAura({ lowQuality }); group.add(aura.points); G.aura = aura;
+  const sigil = createPacmanSigil({ audio }); G.sigil = sigil;
   let A = null, snd = null, fx = null, owner = null, saved = null, feedDur = 0;
   const UP = new THREE.Vector3(0, 1, 0), E0 = new THREE.Vector3(), Q0 = new THREE.Quaternion(), FH = new THREE.Vector3(), RT = new THREE.Vector3();
   const PF = new THREE.Vector3(), XA = new THREE.Vector3(), M = new THREE.Vector3(), FR = new THREE.Vector3();
@@ -73,21 +76,29 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
     aura.spots = [];
   };
   G.onHold = (portalApi) => {
-    A = portalApi; G.state = 'form'; G.t = 0; G.kicked = false; G.hush = 0; demon.uniforms.uReveal.value = 0; G.stats = { fed: 0 }; shake = 0; roll = 0;
+    A = portalApi; G.state = 'draw'; G.t = 0; G.kicked = false; G.hush = 0; demon.uniforms.uReveal.value = 0; G.stats = { fed: 0 }; shake = 0; roll = 0;
     E0.copy(camera.position); Q0.copy(camera.quaternion); FH.set(PORTAL.x - E0.x, 0, PORTAL.z - E0.z); if (FH.lengthSq() < 1e-6) FH.set(0, 0, -1); FH.normalize(); RT.crossVectors(FH, UP).normalize();   // si guarda verso il portale
-    layout(); demon.group.position.copy(PF); demon.group.scale.setScalar(.01); demon.group.visible = true; demon.setFade(0); demon.setMouth(MOUTH.closed);
+    layout(); demon.group.position.copy(PF); demon.group.scale.setScalar(.01); demon.group.visible = false; demon.setFade(0); demon.setMouth(MOUTH.closed);
     saved = { frozen: player.frozen, yaw: player.yaw, pitch: player.pitch, fov: camera.fov, near: camera.near, lookOnly: controls?.lookOnly ?? false, owner: player.motionOwner ?? null };
     player.frozen = true; player.speedNow = 0; controls?.reset?.(); if (controls) controls.lookOnly = true;
     camPos.copy(E0); camQ.copy(Q0); camFov = camera.fov;
     owner = { updatePlayer() { if (G.state !== 'idle' && G.state !== 'done') applyPose(); } }; player.motionOwner = owner;
-    snd = audio?.pacman?.([PF.x, PF.y, PF.z]) || null; audio?.swell?.(3.6, .5); makeFx(); setFx(0);
+    makeFx(); setFx(0); sigil.start(() => G.beginForm());   // il tracciato e' subito li': nessuna attesa
+  };
+  // disegno compiuto: il Pac-Man comincia a formarsi di fianco
+  G.beginForm = () => {
+    if (G.state !== 'draw') return;
+    G.state = 'form'; G.t = 0; demon.group.visible = true; demon.group.scale.setScalar(.01);
+    snd = audio?.pacman?.([PF.x, PF.y, PF.z]) || null; audio?.swell?.(3.6, .5);
   };
 
   G.update = (dt, cameraRef, portalApi) => {
     if (G.hush > 0) { G.hush -= dt; if (G.hush <= 0) { G.hush = 0; A?.endHold?.(); } }   // il silenzio dopo la scomparsa: la sala vuota prima che il tempo riparta
     if (G.state === 'idle' || G.state === 'done') return;
-    A = portalApi; G.t += dt; demon.update(dt); const t = G.t; shake = Math.max(0, shake - dt * 1.5);
-    if (G.state === 'form') {
+    A = portalApi; G.t += dt; demon.update(dt); sigil.update(dt); const t = G.t; shake = Math.max(0, shake - dt * 1.5);
+    if (G.state === 'draw') {
+      camPos.copy(E0); camQ.copy(Q0); camFov = saved ? saved.fov : camFov; setFx(.28 * ss(t / .6));   // camera ferma, scena sospesa: si guarda e si disegna
+    } else if (G.state === 'form') {
       const u = clamp((t - T.beat) / (T.form - T.beat), 0, 1), e = sss(u);
       demon.setFade(clamp(u * 1.5, 0, 1)); demon.group.scale.setScalar(Tn.r * lerp(.3, 1, e) * (1 + .04 * Math.sin(Math.PI * clamp(u * 1.2, 0, 1))));
       demon.group.position.copy(PF); demon.group.position.y += .05 * Math.sin(t * 1.3); demon.setMouth(MOUTH.closed + .012 * Math.sin(t * 2.3) + .08 * ss((u - .6) / .4)); demon.uniforms.uPulse.value = .5 + .5 * Math.sin(t * 3.1);
@@ -147,7 +158,7 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
 
   // banco di prova: salta dritto allo svanimento (il Pac-Man e' gia' li', bocca chiusa)
   G.testVanish = (portalApi) => {
-    G.reset(); if (portalApi) portalApi.gateDone = true; G.onHold(portalApi);
+    G.reset(); if (portalApi) portalApi.gateDone = true; G.onHold(portalApi); sigil.stop(); demon.group.visible = true;
     demon.setFade(1); demon.uniforms.uReveal.value = 1; demon.group.scale.setScalar(Tn.r); demon.setMouth(MOUTH.closed + .02);
     camPos.copy(E0).addScaledVector(FH, RM ? 0 : .65); camQ.copy(QL); camFov = Tn.fov; G.state = 'grin'; G.t = T.grin; applyPose();
   };
@@ -156,8 +167,9 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
     if (saved) { camera.fov = saved.fov; camera.near = saved.near; camera.updateProjectionMatrix(); player.yaw = saved.yaw; player.pitch = saved.pitch; if (controls) controls.lookOnly = saved.lookOnly; controls?.reset?.(); player.frozen = saved.frozen; if (player.motionOwner === owner) player.motionOwner = saved.owner; }
     G.state = 'done'; if (A) { A.dim = 0; A.litBoost = 0; } G.hush = .9;
   };
-  G.reset = () => { G.hush = 0; if (A) { A.dim = 0; A.litBoost = 0; } demon.group.visible = false; demon.setFade(0); demon.setDissolve(0); demon.setSpots([], spG); smoke.clear(); aura.clear(); G.state = 'idle'; G.t = 0; G.closed = false; if (fx) setFx(0); };
+  G.reset = () => { sigil.stop(); G.hush = 0; if (A) { A.dim = 0; A.litBoost = 0; } demon.group.visible = false; demon.setFade(0); demon.setDissolve(0); demon.setSpots([], spG); smoke.clear(); aura.clear(); G.state = 'idle'; G.t = 0; G.closed = false; if (fx) setFx(0); };
   G.release = () => {
+    sigil.stop();
     if (G.state !== 'idle' && G.state !== 'done' && saved) { snd?.stop?.(.6); snd = null; camera.fov = saved.fov; camera.updateProjectionMatrix(); player.yaw = saved.yaw; player.pitch = saved.pitch; if (controls) controls.lookOnly = saved.lookOnly; controls?.reset?.(); player.frozen = saved.frozen; if (player.motionOwner === owner) player.motionOwner = saved.owner; }
     G.hush = 0; if (A) { A.dim = 0; A.litBoost = 0; }
     demon.group.visible = false; smoke.clear(); aura.clear(); if (fx) setFx(0); G.state = G.state === 'done' ? 'done' : 'idle';
@@ -166,6 +178,6 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
     const was = demon.group.visible; demon.group.visible = true; demon.setFade(1); demon.group.scale.setScalar(.01); demon.group.position.set(0, -50, 0); smoke.points.visible = true; aura.points.visible = true;
     try { await demon.ready; if (demon.texture.image) renderer.initTexture?.(demon.texture); await (renderer.compileAsync ? renderer.compileAsync(group, camera_, scene) : renderer.compile(group, camera_, scene)); } finally { demon.group.visible = was; demon.setFade(0); smoke.points.visible = false; aura.points.visible = false; }
   };
-  G.dispose = () => { G.release(); demon.dispose(); smoke.dispose(); aura.dispose(); group.remove(demon.group); group.remove(smoke.points); group.remove(aura.points); fx?.root.remove(); fx = null; };
+  G.dispose = () => { G.release(); sigil.dispose(); demon.dispose(); smoke.dispose(); aura.dispose(); group.remove(demon.group); group.remove(smoke.points); group.remove(aura.points); fx?.root.remove(); fx = null; };
   return G;
 }

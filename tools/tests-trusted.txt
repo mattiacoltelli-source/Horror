@@ -45,4 +45,5 @@ browser check_ending_coda_browser.cjs
 vm check_adaptive_audio.cjs
 browser check_adaptive_audio_browser.cjs
 browser check_escape_run_browser.cjs
+vm check_pacman_sigil.cjs
 browser check_hall_pacman_browser.cjs
