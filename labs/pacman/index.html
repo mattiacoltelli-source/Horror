@@ -20,7 +20,7 @@ body.pm #ui,body.pm #smk{display:none}
 <label>Movimento<input type="range" id="s-flow" min="0" max="1" step=".05"><span></span></label>
 <label>Emissione<input type="range" id="s-emit" min="0" max="1" step=".05"><span></span></label>
 <div class="row"><button id="s-orig">Originale (tutto 0)</button><button id="s-def">Predefinito</button></div></details>
-<details id="pm" open><summary>Pac-Man (prova)</summary><div class="row"><button id="pm-go">Risucchio ▶</button><button id="pm-re">Rimetti scena</button><button id="pm-loop">Ripeti: no</button><button id="pm-pause">Pausa</button></div><div id="pm-old">Il codice del gioco in memoria e' vecchio: <a href="../../aggiorna.html">tocca qui per aggiornarlo</a>, poi riapri il laboratorio.</div><div id="pm-sl"></div><div class="row"><button id="pm-copy">Copia valori</button><button id="pm-def">Predefiniti</button></div><textarea id="pm-out" readonly style="display:none"></textarea></details>
+<details id="pm" open><summary>Pac-Man (prova)</summary><div class="row"><button id="pm-go">Risucchio ▶</button><button id="pm-van">Svanimento ▶</button><button id="pm-re">Rimetti scena</button><button id="pm-loop">Ripeti: no</button><button id="pm-pause">Pausa</button></div><div id="pm-old">Il codice del gioco in memoria e' vecchio: <a href="../../aggiorna.html">tocca qui per aggiornarlo</a>, poi riapri il laboratorio.</div><div id="pm-sl"></div><div class="row"><button id="pm-copy">Copia valori</button><button id="pm-def">Predefiniti</button></div><textarea id="pm-out" readonly style="display:none"></textarea></details>
 <div id="ui"><button id="re">Ricomincia</button><button id="inv">Salta all'invasione</button><button id="slow">Tempo ×1</button><button id="horn">Corna</button></div>
 <script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script>
 <script type="module">
@@ -74,12 +74,15 @@ const btn = id => document.getElementById(id);
 let paused = false, ready0 = null, loopTick = null;
 // pannello Pac-Man: ogni slider chiama G.retune e si ricorda nel browser; "Copia valori" mostra il JSON da incollare in chat
 if (!G) btn('pm').style.display = 'none'; else {
-  const SPEC = [['side', 'A destra (m)', -1, 4, .05], ['fwd', 'Avanti (m)', 0, 9, .05], ['up', 'Altezza (m)', -1.5, 2.5, .05], ['r', 'Grandezza', .4, 1.8, .01], ['mouthYaw', 'Bocca verso sala', -.5, 1.4, .01], ['look', 'Sguardo a destra', -.2, .8, .01], ['fov', 'Campo visivo', 55, 100, 1], ['funnel', 'Imbuto fumo', .6, 4, .05], ['smokeAlpha', 'Fumo risucchiato', 0, 2, .05], ['vortex', 'Vortice', 0, 1.6, .05], ['aura', 'Alone nero', 0, 1.6, .05], ['eye', 'Luce occhi', 0, 3, .05], ['feed', 'Durata risucchio (s)', 2, 10, .1], ['wispRate', 'Scie: quantita', 0, 3, .05], ['wispTurns', 'Scie: giri', 0, 2.5, .05], ['wispSize', 'Scie: grandezza', .3, 2.5, .05], ['vTurns', 'Vortice: giri', 0, 2.5, .05], ['vSize', 'Vortice: grandezza', .3, 2.5, .05], ['vLen', 'Vortice: lunghezza', .3, 2, .05], ['vSpeed', 'Vortice: velocita\'', .4, 3, .05]];
+  const SPEC = [['side', 'A destra (m)', -1, 4, .05], ['fwd', 'Avanti (m)', 0, 9, .05], ['up', 'Altezza (m)', -1.5, 2.5, .05], ['r', 'Grandezza', .4, 1.8, .01], ['mouthYaw', 'Bocca verso sala', -.5, 1.4, .01], ['look', 'Sguardo a destra', -.2, .8, .01], ['fov', 'Campo visivo', 55, 100, 1], ['funnel', 'Imbuto fumo', .6, 4, .05], ['smokeAlpha', 'Fumo risucchiato', 0, 2, .05], ['vortex', 'Vortice', 0, 1.6, .05], ['aura', 'Alone nero', 0, 1.6, .05], ['eye', 'Luce occhi', 0, 3, .05], ['feed', 'Durata risucchio (s)', 2, 10, .1], ['wispRate', 'Scie: quantita', 0, 3, .05], ['wispTurns', 'Scie: giri', 0, 2.5, .05], ['wispSize', 'Scie: grandezza', .3, 2.5, .05], ['vTurns', 'Vortice: giri', 0, 2.5, .05], ['vSize', 'Vortice: grandezza', .3, 2.5, .05], ['vLen', 'Vortice: lunghezza', .3, 2, .05], ['vSpeed', 'Vortice: velocita\'', .4, 3, .05],
+    ['crackGlow', 'Crepe: luminosita\'', 0, 4, .05], ['crackHue', 'Crepe: colore (rosso > arancio)', 0, 1, .01], ['crackAmt', 'Crepe: quantita\' e spessore', 0, 1.6, .02],
+    ['vDur', 'Durata svanimento (s)', 1.5, 7, .1], ['vSpots', 'A chiazze (0 = dall\'alto)', 0, 1, .02], ['burnGlow', 'Brace sul bordo che brucia', 0, 4, .05],
+    ['fil', 'Filamenti: quantita\'', 0, 3, .05], ['filLen', 'Filamenti: lunghezza', .3, 3, .05], ['filThin', 'Filamenti: spessore', .2, 2.5, .05], ['filDark', 'Filamenti: scuri', 0, 1, .02], ['haze', 'Nebbiolina attorno', 0, 1.5, .05]];
   let saved = {}; try { saved = JSON.parse(localStorage.getItem('pmtune') || '{}'); } catch (e) {}
   if (q.has('pmv')) try { Object.assign(saved, JSON.parse(q.get('pmv'))); } catch (e) {}
   G.retune(saved);
   const host = btn('pm-sl'), inputs = {}; if (!('vTurns' in PACMAN_TUNE)) btn('pm-old').style.display = 'block';
-  const GROUPS = { side: 'Posizione e camera', wispRate: 'Scie di fumo', vTurns: 'Vortice', smokeAlpha: 'Aspetto', feed: 'Tempi' };
+  const GROUPS = { side: 'Posizione e camera', wispRate: 'Scie di fumo', vTurns: 'Vortice', smokeAlpha: 'Aspetto', feed: 'Tempi', crackGlow: 'Crepe incandescenti', vDur: 'Svanimento', fil: 'Fumo a filamenti' };
   for (const [k, name, mn, mx, stp] of SPEC) { if (GROUPS[k]) { const hd = document.createElement('h4'); hd.textContent = GROUPS[k]; host.appendChild(hd); } const l = document.createElement('label'); l.innerHTML = `${name}<input type="range" min="${mn}" max="${mx}" step="${stp}"><span></span>`; host.appendChild(l); inputs[k] = l.querySelector('input'); const sp = l.querySelector('span');
     const show = () => { const v = G.tune[k] ?? PACMAN_TUNE[k] ?? 1; inputs[k].value = v; sp.textContent = (+v).toFixed(2); }; show(); inputs[k].oninput = () => { G.retune({ [k]: +inputs[k].value }); sp.textContent = (+inputs[k].value).toFixed(2); try { localStorage.setItem('pmtune', JSON.stringify(G.tune)); } catch (e) {} }; inputs[k]._show = show; }
   const showAll = () => { for (const k in inputs) inputs[k]._show(); };
@@ -89,8 +92,10 @@ if (!G) btn('pm').style.display = 'none'; else {
   const ready = () => { A.done = false; restart(); let n = 0; while (!(A.holdAt > 0 && A.t >= A.holdAt - .08) && n++ < 1600) fwd(.05); paused = true; btn('pm-pause').textContent = 'Riprendi'; };
   const play = () => { if (G.state !== 'idle') ready(); paused = false; btn('pm-pause').textContent = 'Pausa'; };
   let loop = false; btn('pm-loop').onclick = e => { loop = !loop; e.target.textContent = 'Ripeti: ' + (loop ? 'si' : 'no'); e.target.style.background = loop ? '#3a1a1acc' : ''; };
-  btn('pm-re').onclick = ready; btn('pm-go').onclick = play;
-  ready0 = ready; loopTick = () => { if (loop && G.state === 'done') { ready(); setTimeout(play, 700); loop = loop; } };
+  // banco di prova dello svanimento: il Pac-Man e' gia' li' e svanisce subito; "Ripeti" lo rifa' da capo
+  let mode = 'suck', waitV = false; const vanish = () => { mode = 'van'; if (G.state === 'idle') ready(); G.testVanish(A); paused = false; btn('pm-pause').textContent = 'Pausa'; };
+  btn('pm-re').onclick = () => { mode = 'suck'; ready(); }; btn('pm-go').onclick = () => { mode = 'suck'; play(); }; btn('pm-van').onclick = vanish;
+  ready0 = ready; loopTick = () => { if (loop && G.state === 'done') { if (mode === 'van') { if (!waitV) { waitV = true; setTimeout(() => { waitV = false; vanish(); }, 900); } } else { ready(); setTimeout(play, 700); } } };
   btn('pm-copy').onclick = () => { const out = btn('pm-out'), j = JSON.stringify(Object.fromEntries(Object.entries(G.tune).map(([k, v]) => [k, +(+v).toFixed(3)]))); out.style.display = 'block'; out.value = j; out.select(); try { navigator.clipboard?.writeText(j); } catch (e) {} };
 }
 if (G) { for (const id of ['re', 'inv']) btn(id).style.display = 'none'; ready0(); }

@@ -17,7 +17,7 @@ const ss = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const sss = (x) => { x = clamp(x, 0, 1); return x * x * x * (x * (6 * x - 15) + 10); };   // partenza e arrivo dolcissimi
 export const PACMAN_TIMING = { beat: .8, form: 3.8, open: 3.8, swallow: 1.3, grin: 1.2, vanish: 2.8 };
 // valori regolabili (laboratorio: labs/pacman/): posizione a destra/avanti/altezza rispetto a chi guarda, raggio, rotazione della bocca, sguardo verso di lui, campo visivo (largo: il mostro vicino e di lato sta nell'inquadratura), imbuto, trasparenza fumi, vortice, alone, occhio, durata del risucchio
-export const PACMAN_TUNE = { side: 4, fwd: 9, up: .9, r: 1.16, mouthYaw: .65, look: .16, fov: 100, funnel: .6, smokeAlpha: .55, vortex: 1, aura: .8, eye: .7, feed: 8.4, wispRate: 1.45, wispTurns: 1.5, wispSize: 1.65, vTurns: 2.15, vSize: 1, vLen: 1.7, vSpeed: 1 };
+export const PACMAN_TUNE = { side: 4, fwd: 9, up: .9, r: 1.16, mouthYaw: .65, look: .16, fov: 100, funnel: .6, smokeAlpha: .55, vortex: 1, aura: .8, eye: .7, feed: 8.4, wispRate: 1.45, wispTurns: 1.5, wispSize: 1.65, vTurns: 2.15, vSize: 1, vLen: 1.7, vSpeed: 1, crackGlow: .4, crackHue: .04, crackAmt: 1, burnGlow: .6, vDur: 3.4, vSpots: 1, fil: 1, filLen: 1.4, filThin: 1, filDark: .35, haze: .3 };
 const MOUTH = { closed: .045, wide: .84 };
 
 export function createHallPacman({ group, camera, player, controls, audio, say, lowQuality = false, timing = {} }) {
@@ -52,7 +52,7 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
   const aim = (from, to, out) => { mb.lookAt(from, to, UP); return out.setFromRotationMatrix(mb); };
   const setBasis = () => { zA.crossVectors(xA, UP).normalize(); yA.crossVectors(zA, xA).normalize(); mb.makeBasis(xA, yA, zA); demon.group.quaternion.setFromRotationMatrix(mb); };
 
-  const applyLook = () => { smoke.alphaMul = Tn.smokeAlpha; smoke.turns = Tn.wispTurns; smoke.sizeMul = Tn.wispSize; Object.assign(aura.look, { alpha: Tn.aura, vortex: Tn.vortex, turns: Tn.vTurns, size: Tn.vSize, len: Tn.vLen, speed: Tn.vSpeed }); demon.uniforms.uEye.value = Tn.eye; };
+  const applyLook = () => { smoke.alphaMul = Tn.smokeAlpha; smoke.turns = Tn.wispTurns; smoke.sizeMul = Tn.wispSize; Object.assign(aura.look, { alpha: Tn.aura, vortex: Tn.vortex, turns: Tn.vTurns, size: Tn.vSize, len: Tn.vLen, speed: Tn.vSpeed }); demon.uniforms.uEye.value = Tn.eye; demon.setCracks({ glow: Tn.crackGlow, hue: Tn.crackHue, amt: Tn.crackAmt, burn: Tn.burnGlow }); demon.uniforms.uSpotK.value = Tn.vSpots; Object.assign(aura.look, { haze: Tn.haze, fil: Tn.fil, filLen: Tn.filLen, filThin: Tn.filThin, filDark: Tn.filDark }); T.vanish = Tn.vDur; };
   // posizione del mostro e della camera rispetto a chi guarda (ricalcolabile dal laboratorio mentre la scena gira)
   function layout() {
     // alla destra del giocatore e un po' avanti (l'inquadratura resta dritta sulla sala: a destra il mostro, di profilo, al centro le figure e il portale); la bocca guarda a sinistra, verso la sala
@@ -65,6 +65,13 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
   }
   G.retune = (o) => { if (o) Object.assign(Tn, o); if (G.state !== 'idle' && G.state !== 'done') layout(); else { applyLook(); } };
 
+  const spL = Array.from({ length: 6 }, () => new THREE.Vector3(0, 1, 0)), spG = [0, 0, 0, 0, 0, 0];
+  // punti che bruciano: sei direzioni sul lato che si vede dalla camera (le ultime possono stare ovunque), accese una dopo l'altra
+  const pickSpots = () => {
+    const toCam = tmp.copy(camera.position).sub(demon.group.position).normalize(), tc = toCam.clone();
+    for (let i = 0; i < 6; i++) { for (let k = 0; k < 24; k++) { spL[i].set(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).normalize(); if (spL[i].clone().applyQuaternion(demon.group.quaternion).dot(tc) > (i < 4 ? .15 : -.3)) break; } spG[i] = 0; }
+    aura.spots = [];
+  };
   G.onHold = (portalApi) => {
     A = portalApi; G.state = 'form'; G.t = 0; G.kicked = false; G.hush = 0; demon.uniforms.uReveal.value = 0; G.stats = { fed: 0 }; shake = 0; roll = 0;
     E0.copy(camera.position); Q0.copy(camera.quaternion); FH.set(PORTAL.x - E0.x, 0, PORTAL.z - E0.z); if (FH.lengthSq() < 1e-6) FH.set(0, 0, -1); FH.normalize(); RT.crossVectors(FH, UP).normalize();   // si guarda verso il portale
@@ -124,10 +131,12 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
       if (t >= T.swallow) { G.state = 'grin'; G.t = 0; }
     } else if (G.state === 'grin') {
       demon.setMouth(MOUTH.closed + .02 + .012 * Math.sin(t * 2)); demon.uniforms.uPulse.value = .5 + .5 * Math.sin(t * 2.4); snd?.drive(0, 0, .5); setFx(.45 + .4 * Math.max(0, 1 - t / .35));
-      if (t >= T.grin) { G.state = 'vanish'; G.t = 0; qEx.copy(camQ); G.cam0 = camPos.clone(); G.fov0 = camFov; }
+      if (t >= T.grin) { G.state = 'vanish'; G.t = 0; qEx.copy(camQ); G.cam0 = camPos.clone(); G.fov0 = camFov; pickSpots(); }
     } else if (G.state === 'vanish') {
       const u = clamp(t / T.vanish, 0, 1), e = ss(u);
-      demon.setFade(1); demon.setDissolve(clamp((u - .16) / .78, 0, 1)); demon.group.scale.setScalar(Tn.r * lerp(1, 1.04, e)); setFx(.45 * (1 - e)); snd?.drive(0, 0, 1 - u); A.litBoost = .22 * (1 - e);
+      demon.setFade(1); demon.setDissolve(clamp((u - .08) / .84, 0, 1)); demon.group.scale.setScalar(Tn.r * lerp(1, 1.04, e)); setFx(.45 * (1 - e)); snd?.drive(0, 0, 1 - u); A.litBoost = .22 * (1 - e);
+      for (let i = 0; i < 6; i++) { spG[i] = ss((u - .01 - i * .06) / .22); const s = aura.spots[i] ?? (aura.spots[i] = { x: 0, y: 1, z: 0, g: 0 }); tmp.copy(spL[i]).applyQuaternion(demon.group.quaternion); s.x = tmp.x; s.y = tmp.y; s.z = tmp.z; s.g = spG[i]; }
+      demon.setSpots(spL, spG, Tn.vSpots);
       const ec = ss((u - .3) / .7); camPos.lerpVectors(G.cam0, E0, ec); camQ.copy(qEx).slerp(Q0, ec); camFov = lerp(G.fov0, saved.fov, ec);
       if (t >= T.vanish && (aura.count === 0 || t >= T.vanish + 1.6)) G.finish();
     }
@@ -136,12 +145,18 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
     smoke.update(dt, camera);
   };
 
+  // banco di prova: salta dritto allo svanimento (il Pac-Man e' gia' li', bocca chiusa)
+  G.testVanish = (portalApi) => {
+    G.reset(); if (portalApi) portalApi.gateDone = true; G.onHold(portalApi);
+    demon.setFade(1); demon.uniforms.uReveal.value = 1; demon.group.scale.setScalar(Tn.r); demon.setMouth(MOUTH.closed + .02);
+    camPos.copy(E0).addScaledVector(FH, RM ? 0 : .65); camQ.copy(QL); camFov = Tn.fov; G.state = 'grin'; G.t = T.grin; applyPose();
+  };
   G.finish = () => {
-    demon.group.visible = false; demon.setFade(0); demon.setDissolve(0); smoke.clear(); aura.clear(); snd?.stop?.(1.4); snd = null; setFx(0); roll = 0;
+    demon.group.visible = false; demon.setFade(0); demon.setDissolve(0); demon.setSpots([], spG); smoke.clear(); aura.clear(); snd?.stop?.(1.4); snd = null; setFx(0); roll = 0;
     if (saved) { camera.fov = saved.fov; camera.near = saved.near; camera.updateProjectionMatrix(); player.yaw = saved.yaw; player.pitch = saved.pitch; if (controls) controls.lookOnly = saved.lookOnly; controls?.reset?.(); player.frozen = saved.frozen; if (player.motionOwner === owner) player.motionOwner = saved.owner; }
     G.state = 'done'; if (A) { A.dim = 0; A.litBoost = 0; } G.hush = .9;
   };
-  G.reset = () => { G.hush = 0; if (A) { A.dim = 0; A.litBoost = 0; } demon.group.visible = false; demon.setFade(0); demon.setDissolve(0); smoke.clear(); aura.clear(); G.state = 'idle'; G.t = 0; G.closed = false; if (fx) setFx(0); };
+  G.reset = () => { G.hush = 0; if (A) { A.dim = 0; A.litBoost = 0; } demon.group.visible = false; demon.setFade(0); demon.setDissolve(0); demon.setSpots([], spG); smoke.clear(); aura.clear(); G.state = 'idle'; G.t = 0; G.closed = false; if (fx) setFx(0); };
   G.release = () => {
     if (G.state !== 'idle' && G.state !== 'done' && saved) { snd?.stop?.(.6); snd = null; camera.fov = saved.fov; camera.updateProjectionMatrix(); player.yaw = saved.yaw; player.pitch = saved.pitch; if (controls) controls.lookOnly = saved.lookOnly; controls?.reset?.(); player.frozen = saved.frozen; if (player.motionOwner === owner) player.motionOwner = saved.owner; }
     G.hush = 0; if (A) { A.dim = 0; A.litBoost = 0; }
