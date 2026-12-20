@@ -16,7 +16,7 @@ const lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.max(a, Math
 const ss = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const sss = (x) => { x = clamp(x, 0, 1); return x * x * x * (x * (6 * x - 15) + 10); };   // partenza e arrivo dolcissimi
 export const PACMAN_TIMING = { beat: .8, form: 3.8, open: 3.8, swallow: 1.3, grin: 1.2, vanish: 2.2 };
-// valori regolabili (laboratorio: labs/sala/?pm=1): posizione a destra/avanti/altezza rispetto a chi guarda, raggio, rotazione della bocca, sguardo verso di lui, campo visivo (largo: il mostro vicino e di lato sta nell'inquadratura), imbuto, trasparenza fumi, vortice, alone, occhio, durata del risucchio
+// valori regolabili (laboratorio: labs/pacman/): posizione a destra/avanti/altezza rispetto a chi guarda, raggio, rotazione della bocca, sguardo verso di lui, campo visivo (largo: il mostro vicino e di lato sta nell'inquadratura), imbuto, trasparenza fumi, vortice, alone, occhio, durata del risucchio
 export const PACMAN_TUNE = { side: 1.65, fwd: 3.1, up: .35, r: .85, mouthYaw: .55, look: .22, fov: 80, funnel: 2.2, smokeAlpha: 1, vortex: 1, aura: 1, eye: 1, feed: 4.8, wispRate: 1, wispTurns: 1, wispSize: 1, vTurns: 1, vSize: 1, vLen: 1, vSpeed: 1 };
 const MOUTH = { closed: .045, wide: .84 };
 

@@ -6,12 +6,6 @@
 #smk summary{min-height:32px;display:flex;align-items:center;color:#9c9}
 #smk label{display:grid;grid-template-columns:96px 1fr 34px;align-items:center;gap:6px;min-height:32px}#smk input[type=range]{width:100%}
 #smk .row{display:flex;gap:6px;margin:6px 0 2px}#smk button{min-height:36px;flex:1;border:1px solid #fff3;border-radius:8px;background:#111c;color:#ddd;font:inherit}
-body.pm canvas{position:fixed;top:0;left:50%;transform:translateX(-50%);width:61vw;height:61vh;outline:1px solid #fff2}
-body.pm #ui,body.pm #smk{display:none}
-#pm{position:fixed;left:0;right:0;bottom:0;height:37vh;overflow:auto;overscroll-behavior:contain;color:#fdc;font:12px system-ui,sans-serif;background:#050506f2;border-top:1px solid #fff3;padding:0 10px calc(8px + env(safe-area-inset-bottom));box-sizing:border-box}
-#pm summary{display:none}#pm .row{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;position:sticky;top:0;z-index:2;background:#050506;padding:6px 0 5px}#pm button{min-height:38px;border:1px solid #fff3;border-radius:8px;background:#161618;color:#ddd;font:inherit;padding:0 4px}
-#pm label{display:grid;grid-template-columns:108px 1fr 38px;align-items:center;gap:6px;min-height:30px}#pm input[type=range]{width:100%;margin:0}#pm h4{margin:8px 0 0;font:600 11px system-ui;color:#c88;letter-spacing:.08em;text-transform:uppercase}#pm textarea{width:100%;height:60px;background:#000;color:#cfc;border:1px solid #fff3;font:11px ui-monospace,monospace}
-#pm-old{display:none;background:#3a1a1a;color:#fdd;padding:8px;border-radius:8px;margin:6px 0}#pm-old a{color:#fff;font-weight:600}
 #st{position:fixed;top:6px;left:8px;color:#8a8;font:11px ui-monospace,monospace;pointer-events:none;text-shadow:0 0 3px #000}</style>
 <canvas id="c"></canvas><div id="st"></div>
 <details id="smk"><summary>Fumo di sigaretta (prova)</summary>
@@ -20,7 +14,6 @@ body.pm #ui,body.pm #smk{display:none}
 <label>Movimento<input type="range" id="s-flow" min="0" max="1" step=".05"><span></span></label>
 <label>Emissione<input type="range" id="s-emit" min="0" max="1" step=".05"><span></span></label>
 <div class="row"><button id="s-orig">Originale (tutto 0)</button><button id="s-def">Predefinito</button></div></details>
-<details id="pm" open><summary>Pac-Man (prova)</summary><div class="row"><button id="pm-go">Risucchio ▶</button><button id="pm-re">Rimetti scena</button><button id="pm-loop">Ripeti: no</button><button id="pm-pause">Pausa</button></div><div id="pm-old">Il codice del gioco in memoria e' vecchio: <a href="../../aggiorna.html">tocca qui per aggiornarlo</a>, poi riapri il laboratorio.</div><div id="pm-sl"></div><div class="row"><button id="pm-copy">Copia valori</button><button id="pm-def">Predefiniti</button></div><textarea id="pm-out" readonly style="display:none"></textarea></details>
 <div id="ui"><button id="re">Ricomincia</button><button id="inv">Salta all'invasione</button><button id="slow">Tempo ×1</button><button id="horn">Corna</button></div>
 <script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script>
 <script type="module">
@@ -29,8 +22,6 @@ body.pm #ui,body.pm #smk{display:none}
 import * as THREE from 'three';
 import { createHallPortal } from '../../js/events/hall-portal.js';
 const q = new URLSearchParams(location.search);
-let PM = null; try { PM = await import('../../js/events/hall-pacman.js'); } catch (e) { console.warn('Pac-Man non disponibile', e); }
-const createHallPacman = PM?.createHallPacman, PACMAN_TUNE = PM?.PACMAN_TUNE || {};
 const canvas = document.getElementById('c'), st = document.getElementById('st');
 if (q.get('ui') === '0') document.getElementById('ui').style.display = 'none';
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -47,10 +38,6 @@ mk(11.2, 44, 0, 0, -70, -Math.PI / 2, 0); mk(11.2, 44, 0, 5.6, -70, Math.PI / 2,
 for (const [x, z] of [[-3.4, -61.5], [3.6, -86.5], [-3.6, -86]]) { const l = new THREE.PointLight(0xffc27a, 5, 14, 2); l.position.set(x, 3.4, z); scene.add(l); }
 const group = new THREE.Group(); scene.add(group);
 const A = createHallPortal({ scene, group, audio: null, lights: null, lowQuality: q.get('q') === 'low', look: { horns: q.get('corna') !== '0' } });
-// Pac-Man: stesso codice del gioco (createHallPacman), con un giocatore finto; ?pm=0 lo toglie
-const player = { frozen: false, yaw: 0, pitch: 0, speedNow: 0, motionOwner: null, forward: new THREE.Vector3(0, 0, -1) };
-const G = q.get('pm') === '0' || !createHallPacman ? null : createHallPacman({ group, camera, player, controls: null, audio: null, say() {}, lowQuality: q.get('q') === 'low' });
-if (G) { A.arm(G); document.body.classList.add('pm'); }
 const cam0 = new THREE.Vector3(.1, 1.62, -51); let yaw = +(q.get('yaw') || 0), pitch = +(q.get('pitch') || 0), speed = 1, fastForward = +(q.get('t') || 0);
 camera.position.copy(cam0);
 await A.prepare(renderer, camera);
@@ -71,29 +58,6 @@ const btn = id => document.getElementById(id);
   const sync = () => { const p = A.smoke.params; for (const k of keys) { btn('s-' + k).value = p[k]; btn('s-' + k).nextElementSibling.textContent = p[k].toFixed(2); } };
   for (const k of keys) btn('s-' + k).oninput = e => { A.smoke.set({ [k]: +e.target.value }); sync(); };
   btn('s-orig').onclick = () => { A.smoke.set({ trans: 0, stretch: 0, flow: 0, emit: 0 }); sync(); }; btn('s-def').onclick = () => { A.smoke.set(DEF); sync(); }; sync(); }
-let paused = false, ready0 = null, loopTick = null;
-// pannello Pac-Man: ogni slider chiama G.retune e si ricorda nel browser; "Copia valori" mostra il JSON da incollare in chat
-if (!G) btn('pm').style.display = 'none'; else {
-  const SPEC = [['side', 'A destra (m)', -1, 4, .05], ['fwd', 'Avanti (m)', 0, 9, .05], ['up', 'Altezza (m)', -1.5, 2.5, .05], ['r', 'Grandezza', .4, 1.8, .01], ['mouthYaw', 'Bocca verso sala', -.5, 1.4, .01], ['look', 'Sguardo a destra', -.2, .8, .01], ['fov', 'Campo visivo', 55, 100, 1], ['funnel', 'Imbuto fumo', .6, 4, .05], ['smokeAlpha', 'Fumo risucchiato', 0, 2, .05], ['vortex', 'Vortice', 0, 1.6, .05], ['aura', 'Alone nero', 0, 1.6, .05], ['eye', 'Luce occhi', 0, 3, .05], ['feed', 'Durata risucchio (s)', 2, 10, .1], ['wispRate', 'Scie: quantita', 0, 3, .05], ['wispTurns', 'Scie: giri', 0, 2.5, .05], ['wispSize', 'Scie: grandezza', .3, 2.5, .05], ['vTurns', 'Vortice: giri', 0, 2.5, .05], ['vSize', 'Vortice: grandezza', .3, 2.5, .05], ['vLen', 'Vortice: lunghezza', .3, 2, .05], ['vSpeed', 'Vortice: velocita\'', .4, 3, .05]];
-  let saved = {}; try { saved = JSON.parse(localStorage.getItem('pmtune') || '{}'); } catch (e) {}
-  if (q.has('pmv')) try { Object.assign(saved, JSON.parse(q.get('pmv'))); } catch (e) {}
-  G.retune(saved);
-  const host = btn('pm-sl'), inputs = {}; if (!('vTurns' in PACMAN_TUNE)) btn('pm-old').style.display = 'block';
-  const GROUPS = { side: 'Posizione e camera', wispRate: 'Scie di fumo', vTurns: 'Vortice', smokeAlpha: 'Aspetto', feed: 'Tempi' };
-  for (const [k, name, mn, mx, stp] of SPEC) { if (GROUPS[k]) { const hd = document.createElement('h4'); hd.textContent = GROUPS[k]; host.appendChild(hd); } const l = document.createElement('label'); l.innerHTML = `${name}<input type="range" min="${mn}" max="${mx}" step="${stp}"><span></span>`; host.appendChild(l); inputs[k] = l.querySelector('input'); const sp = l.querySelector('span');
-    const show = () => { const v = G.tune[k] ?? PACMAN_TUNE[k] ?? 1; inputs[k].value = v; sp.textContent = (+v).toFixed(2); }; show(); inputs[k].oninput = () => { G.retune({ [k]: +inputs[k].value }); sp.textContent = (+inputs[k].value).toFixed(2); try { localStorage.setItem('pmtune', JSON.stringify(G.tune)); } catch (e) {} }; inputs[k]._show = show; }
-  const showAll = () => { for (const k in inputs) inputs[k]._show(); };
-  btn('pm-def').onclick = () => { G.retune({ ...PACMAN_TUNE }); try { localStorage.removeItem('pmtune'); } catch (e) {} showAll(); };
-  btn('pm-pause').onclick = e => { paused = !paused; e.target.textContent = paused ? 'Riprendi' : 'Pausa'; };
-  // scena pronta: portale aperto e mostri schierati, tempo fermo un attimo prima che il Pac-Man compaia (niente invasione)
-  const ready = () => { A.done = false; restart(); let n = 0; while (!(A.holdAt > 0 && A.t >= A.holdAt - .08) && n++ < 1600) fwd(.05); paused = true; btn('pm-pause').textContent = 'Riprendi'; };
-  const play = () => { if (G.state !== 'idle') ready(); paused = false; btn('pm-pause').textContent = 'Pausa'; };
-  let loop = false; btn('pm-loop').onclick = e => { loop = !loop; e.target.textContent = 'Ripeti: ' + (loop ? 'si' : 'no'); e.target.style.background = loop ? '#3a1a1acc' : ''; };
-  btn('pm-re').onclick = ready; btn('pm-go').onclick = play;
-  ready0 = ready; loopTick = () => { if (loop && G.state === 'done') { ready(); setTimeout(play, 700); loop = loop; } };
-  btn('pm-copy').onclick = () => { const out = btn('pm-out'), j = JSON.stringify(Object.fromEntries(Object.entries(G.tune).map(([k, v]) => [k, +(+v).toFixed(3)]))); out.style.display = 'block'; out.value = j; out.select(); try { navigator.clipboard?.writeText(j); } catch (e) {} };
-}
-if (G) { for (const id of ['re', 'inv']) btn(id).style.display = 'none'; ready0(); }
 btn('re').onclick = () => { A.done = false; restart(); }; btn('inv').onclick = () => fwd(Math.max(0, 12.3 - A.t));
 btn('horn').onclick = () => setHorns(!hornsOn);
 setHorns(hornsOn);
@@ -105,9 +69,9 @@ addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight, fal
 let last = performance.now(), frames = 0, acc = 0, fps = 0;
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now; frames++; acc += dt; if (acc > .5) { fps = frames / acc; frames = 0; acc = 0; }
-  if (!player.motionOwner) { player.yaw = yaw; player.pitch = pitch; camera.rotation.set(pitch, yaw, 0); } camera.updateMatrixWorld(true);
-  if (!paused) A.update(dt * speed, camera); player.motionOwner?.updatePlayer?.(dt); camera.updateMatrixWorld(true); window.__ready = true; loopTick?.();
-  st.textContent = `${G ? G.state + '  ' : ''}${A.phase}  t ${A.t.toFixed(1)} s  ${fps.toFixed(0)} fps  chiamate ${renderer.info.render.calls}`;
+  camera.rotation.set(pitch, yaw, 0); camera.updateMatrixWorld(true);
+  A.update(dt * speed, camera); window.__ready = true;
+  st.textContent = `${A.phase}  t ${A.t.toFixed(1)} s  ${fps.toFixed(0)} fps  chiamate ${renderer.info.render.calls}`;
   renderer.render(scene, camera); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame); window.__lab = { bench(n = 20) { const t0 = performance.now(); for (let i = 0; i < n; i++) renderer.render(scene, camera); const gl = renderer.getContext(); const px = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return (performance.now() - t0) / n; }, A, scene, camera, renderer, fwd, set(o) { ({ yaw = yaw, pitch = pitch } = o); }, get cam() { return camera; } };
