@@ -27,6 +27,48 @@ def sample(img, u, v, wrap=True):
     for c in range(3): out[..., c] = ndi.map_coordinates(img[..., c], [v.ravel(), u.ravel()], order=1, mode='grid-wrap' if wrap else 'nearest').reshape(u.shape)
     return out
 
+
+_GR = [np.random.default_rng(s).random((32, 32, 32)).astype(np.float32) for s in (3, 5, 11)]
+def noise3(p, f, k=0):
+    q = (p.reshape(-1, 3) * f) % 32
+    return ndi.map_coordinates(_GR[k], q.T, order=1, mode='grid-wrap').reshape(p.shape[:-1])
+
+def hand_skin(p, n, side, fmin, fmax, isfinger):
+    """Pelle di mano/polso, invecchiata e pallida, tutta procedurale in 3D: macchie fredde, vene sul dorso, tendini, pieghe delle nocche, unghie sporche.
+    side = -1 sinistra / +1 destra (il dorso guarda verso l'esterno); le dita pendono verso -y."""
+    x, y, z = p[..., 0], p[..., 1], p[..., 2]
+    base = np.array([.33, .295, .28], np.float32)
+    f = noise3(p, 40, 0) * .5 + noise3(p, 110, 1) * .3 + noise3(p, 260, 2) * .2
+    col = base * (.78 + .5 * f)[..., None]
+    blot = ss(.52, .72, noise3(p, 55, 1) * .6 + noise3(p, 18, 0) * .4)
+    col = col * (1 - blot[..., None] * .45) + np.array([.17, .085, .09], np.float32) * blot[..., None] * .5   # lividi freddi
+    dors = np.clip((n[..., 0] * side * .9 + n[..., 2] * .35) , -1, 1)   # >0: lato del dorso
+    dm = ss(-.1, .5, dors)
+    # vene: creste sottili di un rumore, solo sul dorso, azzurro-grigie
+    rv = 1 - np.abs(2 * noise3(p * np.array([1, .45, 1], np.float32), 70, 1) - 1)
+    vein = ss(.935, .985, rv) * dm * ss(.85, .75, y) * (1 - .7 * isfinger)
+    col = col * (1 - vein[..., None] * .6) + np.array([.07, .085, .13], np.float32) * vein[..., None] * .6
+    # tendini del dorso della mano: creste lunghe lungo y
+    rt = 1 - np.abs(2 * noise3(p * np.array([1, .06, 1], np.float32), 95, 0) - 1)
+    tend = ss(.93, .985, rt) * dm * ss(.80, .86, y) * ss(.99, .92, y) * (1 - isfinger)
+    col = col * (1 - tend[..., None] * .3)
+    # pieghe delle nocche e delle falangi: righe trasversali attorno a due giunture per dito (e alla base del dito)
+    L = np.maximum(fmax - fmin, 1e-3); t = (fmax - y) / L   # 0 base, 1 punta
+    crease = np.zeros_like(y)
+    for tj in (.0, .34, .68):
+        crease = np.maximum(crease, np.exp(-(((t - tj) * L) / .0011) ** 2) * (1 + .6 * (noise3(p, 300, 2) - .5)))
+    crease = crease * isfinger
+    col = col * (1 - crease[..., None] * .5) + np.array([.1, .05, .05], np.float32) * crease[..., None] * .18
+    # unghie: ultimo tratto del dito sul lato del dorso, grigio-giallastre con bordo sporco
+    nail = isfinger * ss(.8, .86, t) * dm * ss(.1, .35, dors)
+    ncol = np.array([.2, .165, .12], np.float32) * (.8 + .4 * noise3(p, 500, 0))[..., None]
+    rim = ss(.955, .995, t)[..., None]
+    ncol = ncol * (1 - rim) + np.array([.035, .025, .02], np.float32) * rim
+    col = col * (1 - nail[..., None]) + ncol * nail[..., None]
+    # incarnato piu' scuro e grigio nelle pieghe/ombre naturali ai bordi del polso
+    return np.clip(col, 0, 1)
+
+
 def raster(P, N, UV, main, idx):
     pos = np.zeros((S, S, 3), np.float32); nor = np.zeros((S, S, 3), np.float32); bone = np.full((S, S), -1, np.int16); cov = np.zeros((S, S), bool); vid = np.full((S, S), -1, np.int32)
     for t in idx:
@@ -42,7 +84,7 @@ def raster(P, N, UV, main, idx):
         iy = (ys[m] - .5).astype(int) + 0; ix = (xs[m] - .5).astype(int)
         pos[iy, ix] = W @ P[t]; nor[iy, ix] = W @ N[t]; vid[iy, ix] = t[W.argmax(1)]; cov[iy, ix] = True
     bone[cov] = main[vid[cov]]
-    return pos, nor, bone, cov
+    return pos, nor, bone, cov, vid
 
 def main_(src, dst):
     j, binb = read_glb(src); at = j['meshes'][0]['primitives'][0]['attributes']
@@ -51,7 +93,7 @@ def main_(src, dst):
     mainb = JT[np.arange(len(JT)), W.argmax(1)].astype(int)
     iv = j['images'][1]; v = j['bufferViews'][iv['bufferView']]; base = Image.open(io.BytesIO(binb[v['byteOffset']:v['byteOffset'] + v['byteLength']])).convert('RGB')
     old = lin(np.asarray(base).astype(np.float32) / 255)
-    pos, nor, bone, cov = raster(P, N, UV, mainb, idx); print('texel coperti', cov.mean().round(3))
+    pos, nor, bone, cov, vidmap = raster(P, N, UV, mainb, idx); print('texel coperti', cov.mean().round(3))
     lum = old @ np.array([.2126, .7152, .0722], np.float32)
     x, y, z = pos[..., 0], pos[..., 1], pos[..., 2]
     new = old.copy()
@@ -101,6 +143,19 @@ def main_(src, dst):
     ivory = ivory * (1 - .6 * stain) * (1 - stain * np.array([0, .06, .18], np.float32))
     new[non_cloth] = (ivory * skin_gain[..., None])[non_cloth] * .5
     new = np.where((wface[..., None] > 0), new * (1 - wface[..., None]) + facecol * wface[..., None], new)
+    # --- mani e polsi: pelle procedurale (vedi hand_skin)
+    vside = np.where(np.isin(mainb, [4, 5] + list(range(16, 20))), -1., 1.).astype(np.float32); visf = np.isin(mainb, range(16, 24)).astype(np.float32)
+    vfmin = np.zeros(len(P), np.float32); vfmax = np.ones(len(P), np.float32)
+    for k in range(16, 24):
+        mk = mainb == k
+        if mk.any(): vfmin[mk] = P[mk, 1].min(); vfmax[mk] = P[mk, 1].max()
+    skin_b = np.isin(mainb, [5, 7] + list(range(16, 24)))
+    arm_skin = np.isin(mainb, [4, 6]) & (P[:, 1] < 1.05)
+    hmask = skin_b[vidmap.clip(0)] & cov
+    amask = arm_skin[vidmap.clip(0)] & cov & (lum > .2)
+    hm = hmask | amask
+    vv = vidmap[hm]
+    new[hm] = hand_skin(pos[hm], nor[hm], vside[vv], vfmin[vv], vfmax[vv], visf[vv])
     # --- stoffa scura: lino triplanare (abito = linen-dress, velo/cappuccio = linen-veil)
     lA = load('linen-dress.jpg'); lB = load('linen-veil.jpg'); T = 1024
     TILE = .34
@@ -133,6 +188,9 @@ def main_(src, dst):
     free = ~cov[vr, vc_]
     comp = lin(C[:, :3] / 255.) / np.maximum(lin(C2[:, :3] / 255.), 1e-4)
     vcol = np.clip(old[vr, vc_] * comp, 0, 1)
+    hv_ = skin_b | (arm_skin & (lum[vr, vc_] > .2))
+    mh = free & hv_
+    if mh.any(): vcol[mh] = hand_skin(P[mh], N[mh], vside[mh], vfmin[mh], vfmax[mh], visf[mh])
     for k, cx in ((12, -.16), (14, -.101)):
         mk = free & (mainb == k)
         rr = np.hypot(P[:, 0] - cx, P[:, 1] - ey)

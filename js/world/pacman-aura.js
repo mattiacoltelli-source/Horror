@@ -23,7 +23,7 @@ export function createPacmanAura({ lowQuality = false } = {}) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aSize', new THREE.BufferAttribute(size, 1)); g.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1)); g.setAttribute('aTone', new THREE.BufferAttribute(tone, 1));
   const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uScale: { value: 400 }, uDark: { value: .016 } }, transparent: true, depthWrite: false, fog: false });
   const pts = new THREE.Points(g, mat); pts.frustumCulled = false; pts.visible = false; pts.name = 'pacman-fumo-nero'; pts.renderOrder = 6;
-  const A = { points: pts, count: 0, vortex: 0, look: { alpha: 1, vortex: 1, turns: 1, size: 1, len: 1, speed: 1, haze: .35, fil: 1, filLen: 1, filThin: 1, filDark: .85, ember: 1 }, spots: [] }; let nextA = 0, nextV = NA, nextD = NA + NV, accA = 0, accV = 0, accD = 0, nextS = 0; const S = Array.from({ length: NS }, () => ({ live: false, s: 0, dur: 1, ox: 0, oy: 0, oz: 0, nx: 0, ny: 1, nz: 0, ph: 0, len: 1, ax: 0, az: 0, bx: 0, bz: 0 })), accS = [0, 0, 0, 0, 0, 0];
+  const A = { points: pts, count: 0, vortex: 0, look: { alpha: 1, vortex: 1, turns: 1, size: 1, len: 1, speed: 1, haze: .35, fil: 1, filLen: 1, filThin: 1, filDark: .85, filA: .3 }, spots: [] }; let nextA = 0, nextV = NA, nextD = NA + NV, accA = 0, accV = 0, accD = 0, nextS = 0; const S = Array.from({ length: NS }, () => ({ live: false, s: 0, dur: 1, ox: 0, oy: 0, oz: 0, nx: 0, ny: 1, nz: 0, ph: 0, len: 1, ax: 0, az: 0, bx: 0, bz: 0 })), accS = [0, 0, 0, 0, 0, 0];
   const ax = new THREE.Vector3(1, 0, 0), u1 = new THREE.Vector3(), u2 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   // center/radius: corpo; level 0..1: aura; axis: asse della bocca (vettore unitario); mouth: punto di risucchio; suck 0..1: forza del vortice
   A.update = (dt, camera, center, radius, level, axis, mouth, suck = 0, dis = 0) => {
@@ -81,7 +81,7 @@ export function createPacmanAura({ lowQuality = false } = {}) {
       pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z; size[i] = p.sz * (.6 + 1.1 * s);
       alpha[i] = .3 * A.look.alpha * smooth(s * 6) * (1 - smooth((s - .45) / .55));
     }
-    // filamenti: dai punti che stanno bruciando salgono sottili fili di fumo scuro ondulato, con una brace in testa; ognuno e' una fila di puntini che segue lo stesso percorso uno dopo l'altro
+    // filamenti: dai punti che stanno bruciando salgono sottili fili di fumo scuro ondulato,; ognuno e' una fila di puntini che segue lo stesso percorso uno dopo l'altro
     if (!A.debugDark) mat.uniforms.uDark.value = .004 + .09 * (1 - Math.min(1, A.look.filDark));
     const sp = A.spots, cL = A.look;
     for (let k = 0; k < sp.length && k < 6; k++) {
@@ -105,10 +105,9 @@ export function createPacmanAura({ lowQuality = false } = {}) {
         if (t < 0 || t > 1) { alpha[I] = 0; size[I] = 0; continue; }
         const rise = radius * 1.7 * Math.pow(t, .85) * o.len, out = radius * .2 * t, w1 = Math.sin(o.ph + t * 7) * radius * .2 * Math.pow(t, .7), w2 = Math.cos(o.ph * 1.3 + t * 5) * radius * .13 * Math.pow(t, .7);
         pos[I * 3] = o.ox + o.nx * out + o.ax * w1 + o.bx * w2; pos[I * 3 + 1] = o.oy + o.ny * out + rise + (Math.cos(o.ph + t * 9) * .03 * radius) * 0; pos[I * 3 + 2] = o.oz + o.nz * out + o.az * w1 + o.bz * w2;
-        const head = i === 0 && t < .55;
-        size[I] = Math.max(radius * (head ? .05 : .085) * cL.filThin, dl * radius * 3.4) * (1 + .5 * t) * (1 - .45 * i / MS);
-        alpha[I] = head ? .9 * cL.ember * (1 - t / .55) : .95 * smooth(t * 8) * (1 - smooth((t - .5) / .5)) * (1 - .5 * i / MS);
-        tone[I] = head ? 3 : 2; n++;
+        size[I] = Math.max(radius * .085 * cL.filThin, dl * radius * 3.4) * (1 + .5 * t) * (1 - .45 * i / MS);
+        alpha[I] = .95 * cL.filA * smooth(t * 8) * (1 - smooth((t - .5) / .5)) * (1 - .5 * i / MS);   // solo filo di fumo, molto trasparente: niente brace in testa
+        tone[I] = 2; n++;
       }
     }
     A.count = n; A.vortex = nv; g.attributes.position.needsUpdate = g.attributes.aSize.needsUpdate = g.attributes.aAlpha.needsUpdate = g.attributes.aTone.needsUpdate = true;
