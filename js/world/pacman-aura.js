@@ -7,12 +7,14 @@ const VERT = `
   attribute float aSize, aAlpha, aTone; varying float vA, vT; uniform float uScale;
   void main() { vA = aAlpha; vT = aTone; vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(aSize * uScale / max(.15, -mv.z), 1., 260.); }`;
 const FRAG = `
-  varying float vA, vT; uniform float uDark;
+  varying float vA, vT; uniform float uDark, uMix; uniform vec3 uCol;
   float h(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   void main() {
     vec2 q = gl_PointCoord - .5; float d = length(q) * 2.; if (d > 1.) discard;
     float soft = pow(1. - d, 1.5) * (.75 + .25 * h(floor(gl_PointCoord * 7.)));
-    gl_FragColor = vec4(vT > 2.5 ? vec3(.8, .09, .025) : vT > 1.5 ? vec3(uDark) + vec3(.025, .004, .003) : mix(vec3(.11, .105, .125), vec3(.2, .19, .21), vT), (vT > 1.5 ? (1. - smoothstep(.35, 1., d)) : soft) * vA);
+    vec3 base = vT > 2.5 ? vec3(.8, .09, .025) : vT > 1.5 ? vec3(uDark) + vec3(.025, .004, .003) : mix(vec3(.11, .105, .125), vec3(.2, .19, .21), vT);
+    if (vT < 2.5) base = vT > 1.5 ? base + uCol * .06 * uMix : mix(base, uCol * (base.g / .15), uMix);   // uMix 0 = fumo originale; 1 = colore scelto (aura, vortice, nebbiolina; i filamenti scuri prendono solo una punta di colore)
+    gl_FragColor = vec4(base, (vT > 1.5 ? (1. - smoothstep(.35, 1., d)) : soft) * vA);
   }`;
 
 const smooth = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
@@ -21,7 +23,7 @@ export function createPacmanAura({ lowQuality = false } = {}) {
   const pos = new Float32Array(N * 3), size = new Float32Array(N), alpha = new Float32Array(N), tone = new Float32Array(N);
   const P = Array.from({ length: N }, () => ({ live: false, s: 0, dur: 1, v: [0, 0, 0], ph: 0, sz: 1, x: 0, y: 0, z: 0, a0: 0, r0: 0, th0: 0, sp: 1 }));
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aSize', new THREE.BufferAttribute(size, 1)); g.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1)); g.setAttribute('aTone', new THREE.BufferAttribute(tone, 1));
-  const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uScale: { value: 400 }, uDark: { value: .016 } }, transparent: true, depthWrite: false, fog: false });
+  const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uScale: { value: 400 }, uDark: { value: .016 }, uMix: { value: 0 }, uCol: { value: new THREE.Vector3(1, 1, 1) } }, transparent: true, depthWrite: false, fog: false });
   const pts = new THREE.Points(g, mat); pts.frustumCulled = false; pts.visible = false; pts.name = 'pacman-fumo-nero'; pts.renderOrder = 6;
   const A = { points: pts, count: 0, vortex: 0, look: { alpha: 1, vortex: 1, turns: 1, size: 1, len: 1, speed: 1, haze: .35, fil: 1, filLen: 1, filThin: 1, filDark: .85, filA: .3 }, spots: [] }; let nextA = 0, nextV = NA, nextD = NA + NV, accA = 0, accV = 0, accD = 0, nextS = 0; const S = Array.from({ length: NS }, () => ({ live: false, s: 0, dur: 1, ox: 0, oy: 0, oz: 0, nx: 0, ny: 1, nz: 0, ph: 0, len: 1, ax: 0, az: 0, bx: 0, bz: 0 })), accS = [0, 0, 0, 0, 0, 0];
   const ax = new THREE.Vector3(1, 0, 0), u1 = new THREE.Vector3(), u2 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
@@ -112,6 +114,8 @@ export function createPacmanAura({ lowQuality = false } = {}) {
     }
     A.count = n; A.vortex = nv; g.attributes.position.needsUpdate = g.attributes.aSize.needsUpdate = g.attributes.aAlpha.needsUpdate = g.attributes.aTone.needsUpdate = true;
   };
+  // colore del fumo (rgb 0..1 gia' moltiplicato per la luminosita'); k = 0 originale, 1 colore scelto
+  A.setColor = (r, g, b, k = 1) => { mat.uniforms.uCol.value.set(r, g, b); mat.uniforms.uMix.value = k; };
   A.clear = () => { for (const p of P) p.live = false; for (const o of S) o.live = false; accS.fill(0); A.spots = []; tone.fill(0); accA = accV = 0; A.count = 0; A.vortex = 0; alpha.fill(0); size.fill(0); g.attributes.aAlpha.needsUpdate = g.attributes.aSize.needsUpdate = true; pts.visible = false; };
   A.dispose = () => { g.dispose(); mat.dispose(); };
   return A;
