@@ -24,7 +24,7 @@ export function createLights(scene, camera) {
   let lamps = LAMPS.map((z, i) => mk(0, 2.95, z, i));
   const bakedFields=new Set();
   const dummy = new THREE.Vector3();
-  let curColor = 0xaec8ff, poolGain = 1, flashlightOn = true, torchLevel = 1, battery = 1, killT = 0, stutterT = 0, nextStutter = 25 + Math.random() * 25;
+  let fading = null, curColor = 0xaec8ff, poolGain = 1, flashlightOn = true, torchLevel = 1, battery = 1, killT = 0, stutterT = 0, nextStutter = 25 + Math.random() * 25;
 
   const api = {
     override: null,
@@ -33,7 +33,13 @@ export function createLights(scene, camera) {
     registerBaked(field) { bakedFields.add(field); return field; },
     setTorch(v) { flashlightOn = v; },
     // tinta della stanza: colore di nebbia/fondo e luce ambiente (ogni stanza ha il suo colore)
-    grade({ fog, hemi: h }) { if (fog != null) { scene.fog.color.setHex(fog); if (scene.background?.isColor) scene.background.setHex(fog); } if (h) { hemi.color.setHex(h[0]); hemi.groundColor.setHex(h[1]); hemi.intensity = h[2]; } },
+    // over: secondi di sfumatura (varchi senza stacco: la tinta non deve scattare sulla soglia); density: nebbia da raggiungere insieme
+    grade({ fog, hemi: h, density, over = 0 }) {
+      fading = null;
+      if (over > 0 && scene.fog && fog != null && h) { fading = { t: 0, over, d0: scene.fog.density, d1: density ?? scene.fog.density, sky: !!scene.background?.isColor, c: [[scene.fog.color, fog], [hemi.color, h[0]], [hemi.groundColor, h[1]]].map(([c, to]) => [c, c.clone(), new THREE.Color(to)]), i0: hemi.intensity, i1: h[2] }; return; }
+      if (density != null) scene.fog.density = density;
+      if (fog != null) { scene.fog.color.setHex(fog); if (scene.background?.isColor) scene.background.setHex(fog); } if (h) { hemi.color.setHex(h[0]); hemi.groundColor.setHex(h[1]); hemi.intensity = h[2]; }
+    },
     // cambia stanza: nuove posizioni delle lampade [[x,y,z],...]
     setLamps(list, gain = 1, color = 0xaec8ff) { lamps = list.map(([x, y, z], i) => mk(x, y, z, i)); api.lamps = lamps; poolGain = gain; curColor = color; pool.forEach((l) => l.color.setHex(color)); },
     // lampada in piu' per l'anteprima di una stanza vista da un varco (la sua luce vera, prima di entrarci); sparisce al prossimo setLamps
@@ -46,6 +52,7 @@ export function createLights(scene, camera) {
     // Other lamp modes retain their existing random filament behaviour.
     lamp(i, mode, dur = 1) { const L = lamps[i]; if (!L) return; L.mode = mode; L.modeT = dur; L.modeT0 = dur; },
     update(dt, t, playerZ, px = 0) {
+      if (fading) { const f = fading; f.t += dt; const k = Math.min(1, f.t / f.over), e = k * k * (3 - 2 * k); for (const [c, a, b] of f.c) c.lerpColors(a, b, e); if (f.sky && scene.background?.isColor) scene.background.copy(scene.fog.color); scene.fog.density = f.d0 + (f.d1 - f.d0) * e; hemi.intensity = f.i0 + (f.i1 - f.i0) * e; if (k >= 1) fading = null; }
       // batteria: cala lentamente (mai sotto 0.45: non si resta al buio per sempre) e dà rari singhiozzi
       battery = Math.max(0.45, battery - dt * 0.0011);
       nextStutter -= dt * (1.6 - battery);

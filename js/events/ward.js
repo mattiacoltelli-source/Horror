@@ -151,7 +151,12 @@ export function createWard({ scene, mats, player, camera, audio, lights, instab,
     R.warmed = true;
   })();
   R.invalidate=()=>{warming=null;R.warmed=false;};
-  R.onPreview = () => { R.pl = lights.addLamp(0, h - 0.12, z0 - 10 + R.pdz, 0xcfeadc); };   // la lampada vera della stanza, accesa gia' dal varco
+  // il corridoio e' aperto sull'obitorio: va mostrato insieme, spostato come il corridoio nell'anteprima (dz) e poi al suo posto
+  const showMorgue = (dz) => { const m = getMorgue(); m.group.position.z = dz; m.group.visible = true; if (m.back) m.back.visible = false; if (m.entry) m.entry.visible = false; m.cones.forEach((c) => (c.visible = false)); m.puddles.forEach((c) => (c.visible = false)); };
+  R.onPreview = () => {
+    R.pl = lights.addLamp(0, h - 0.12, z0 - 10 + R.pdz, 0xcfeadc);   // la lampada vera della stanza, accesa gia' dal varco
+    R.warm().then(() => { if (R.preview && R.group.visible) showMorgue(R.pdz); });   // solo a materiali pronti: niente scatto davanti alla porta
+  };
   // PIEGA (attiva per tutti, ?piega=0 la spegne): il reparto si flette per un attimo e torna dritto prima dell'obitorio (js/world/bend.js)
   if (new URLSearchParams(location.search).get('piega') !== '0') R.bendReady = import('../world/bend.js').then(({ createBend }) => {
     // Bake geometry early; shader variants are prepared by warm() with the
@@ -163,9 +168,9 @@ export function createWard({ scene, mats, player, camera, audio, lights, instab,
   R.prepare = async () => { await R.baked.ready; await R.ready; await R.bendReady; await R.bend?.prepare(); bendLook?.prepare(); };
   R.enter = (seamless = false) => {
     bendGate?.reset();
-    R.pl = null; R.group.visible = true; R.state = 'walk'; R.t = 0; R.hit = false; R.crossed = false; { const m = getMorgue(); m.group.visible = true; if (m.back) m.back.visible = false; if (m.entry) m.entry.visible = false; m.cones.forEach((c) => (c.visible = false)); m.puddles.forEach((c) => (c.visible = false)); }
+    R.pl = null; R.group.visible = true; R.state = 'walk'; R.t = 0; R.hit = false; R.crossed = false; showMorgue(0);
     player.box = R.bounds; if (!seamless) { player.pos.set(0, 1.62, z0 - 1.4); player.yaw = 0; player.pitch = 0; player.frozen = false; }   // arrivando dalla cantina il giocatore e' gia' qui
-    lights.setLamps(lampPos, 2.1, 0xcfeadc); lights.grade({ fog: 0x050a08, hemi: [0x2c4a44, 0x08100e, 0.4] }); scene.fog.density = 0.05; audio.duck(1, 1.5); instab.set(0.15, 6);
+    lights.setLamps(lampPos, 2.1, 0xcfeadc); lights.grade({ fog: 0x050a08, hemi: [0x2c4a44, 0x08100e, 0.4], density: 0.05, over: seamless ? 1.3 : 0 }); audio.duck(1, 1.5); instab.set(0.15, 6);
     lights.lamp(0, 'pulse');
     if (R.bend) { R.bend.reset(); if (!R.bend.prepared) R.bend.refresh(); }   // normalmente e' gia' pronto: il ripiego serve solo se qualcosa e' arrivato tardi
   };
