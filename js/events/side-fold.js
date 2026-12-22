@@ -8,6 +8,7 @@ import { TILES } from '../world/materials.js';
 import { createCosmicLandscape } from '../world/cosmic-landscape.js';
 import { createWornArch } from '../world/worn-arch.js';
 import { mergeGeometries } from '../../vendor/three/utils/BufferGeometryUtils.js';
+import { createCosmicCliff, createRuinedWalls } from '../world/cosmic-mouth.js';
 
 const R_DOOR = SIDE_DOORS[0], L_DOOR = SIDE_DOORS[1], ZR = R_DOOR.z, ZLL = L_DOOR.z, ZL = SIDE_DOORS[2].z, XD = W, PW = 0.7, PH = R_DOOR.h, LEN = 14, S0 = XD + 2.6, SB = XD + 0.6, SDIR = Math.sign(SIDE_DOORS[2].z - ZR), KEND = 2 / Math.abs(ZR - SIDE_DOORS[2].z), LS = 0, U3 = Math.PI / KEND + LS;   // SB = inizio della curva; SDIR = verso della curva (+1 verso +z); U unica di raggio 1,8 m   // percorso a "stadio": curva verso -z (raggio 2,9 m), rettilineo di LS metri, curva di ritorno: il ritorno arriva esattamente davanti alla seconda porta
 const RADIUS = 0.32;
@@ -59,17 +60,14 @@ export function createSideFold({ scene, tunnel, mats, player, camera, audio, lig
   const FEND = END - 2.6;   // il pavimento finisce prima della fine: il resto e' una scia di lastre spezzate che si perdono nel vuoto
   const mainFloor = mesh(quadGeo(FEND - XD - LIN, PW * 2, Math.round((FEND - XD) * 3), M(-Math.PI / 2, 0, (XD + LIN + FEND) / 2, 0, ZR), (x, y, z) => [x / fu, z / fv]), floorM, RP);
   { const [pl, nr] = arcPoly(ZR); mesh(sweep(pl, nr, XD + LIN, SV, Math.round(NEARL * 4)), wallM, RP); }   // volta di mattoni
-  // oltre la volta le pareti sono muri veri, spessi 35 cm, con il bordo che si sgretola verso il fondo (altezza irregolare), fino a sparire
-  const nz1 = (x) => { const v = Math.sin(x * 12.9898) * 43758.5453; return v - Math.floor(v); };
-  const crumble = (x) => { const t = Math.min(1, Math.max(0, (x - (SV + 2.2)) / (END - SV - 2.2))); return t <= 0 ? 1 : Math.max(0.04, 1 - t * (0.35 + 0.8 * nz1(Math.floor(x * 2.6)))); };
   const TH = 0.5;   // spessore dei muretti e dei muri del passaggio
   const wallThick = (xa, xb, fn, parent, zc = ZR) => { for (const j of [-1, 1]) { const zi = zc + j * PW, zo = zc + j * (PW + TH), ni = -j;
       mesh(sweep([[zi, 0, 0], [zi, SPR, 1], [zi, SPR, 1], [zo, SPR, 1], [zo, SPR, 1], [zo, 0, 0]], [[ni, 0], [ni, 0], [0, 1], [0, 1], [j, 0], [j, 0]], xa, xb, Math.max(2, Math.round((xb - xa) * 4)), fn), wallM, parent); } };
   const capGeo = (x, j, dir, zc) => { const g = new THREE.PlaneGeometry(TH, SPR); g.applyMatrix4(M(0, dir * Math.PI / 2, x, SPR / 2, zc + j * (PW + TH / 2))); const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getZ(i) / bu, p.getY(i) / bv); return colorAttr(g, 0.7); };
   const wallThickSide = (xa, xb, j, parent, zc = ZR, capA = false, capB = false) => { if (capA) mesh(capGeo(xa, j, -1, zc), wallM, parent); if (capB) mesh(capGeo(xb, j, 1, zc), wallM, parent); const zi = zc + j * PW, zo = zc + j * (PW + TH), ni = -j; mesh(sweep([[zi, 0, 0], [zi, SPR, 1], [zi, SPR, 1], [zo, SPR, 1], [zo, SPR, 1], [zo, 0, 0]], [[ni, 0], [ni, 0], [0, 1], [0, 1], [j, 0], [j, 0]], xa, xb, Math.max(2, Math.round((xb - xa) * 4)), null), wallM, parent); };
   const XF = 12.0, ENDR = SB + U3 + SB - 1.4 + 0.1, PEND = Math.max(ENDR, XD + LEN);   // da XF in poi, durante la piega, il passaggio diventa intero (tratto di ritorno): le parti sgretolate spariscono
-  const nearWalls = new THREE.Group(); RP.add(nearWalls); wallThick(XD + LIN, XF, crumble, nearWalls);
-  const farWalls = new THREE.Group(); RP.add(farWalls); wallThick(XF, END, crumble, farWalls);
+  const nearWalls = new THREE.Group(); RP.add(nearWalls); wallThick(XD + LIN, SV, null, nearWalls);
+  const farWalls = new THREE.Group(); RP.add(farWalls); farWalls.add(createRuinedWalls({ material: wallM, x0: SV, x1: END, z: ZR, half: PW, thick: TH, height: SPR, brickUv: TILES.brick }));   // oltre la volta: muretti rotti a corsi di mattoni, sempre piu' bassi
   const RET = new THREE.Group(); RET.visible = false; RP.add(RET);
   // durante la piega il passaggio e' un tunnel chiuso (muri interi fino alla volta) con solo due spaccature strette, una a destra e una a sinistra, da cui si vede l'universo
   const FW = new THREE.Group(); FW.visible = false; RP.add(FW);
@@ -201,6 +199,9 @@ export function createSideFold({ scene, tunnel, mats, player, camera, audio, lig
   const PX0 = XD + 0.4, PXMAX = PEND - 0.7, PZH = 0.5, FRONT = XD + 0.62;
   const landscape = createCosmicLandscape({ x: XD, z: ZR, xStart: SV, uvScale: [fu, fv] });
   const PL = landscape.group; G.add(PL);
+  // Guardando indietro dal pianeta: costone di roccia che nasconde il retro del tunnel e arco di pietra intorno alla bocca.
+  PL.add(createCosmicCliff({ material: landscape.groundMaterial, x: SV, z: ZR, radius: PW, spring: SPR, uvScale: [fu, fv] }));
+  const mouth = createWornArch({ stone: mats.stone, side: -1, wallX: -(SV + 0.1), centerZ: ZR, radius: PW + 0.012, spring: SPR, seed: 23, reference: new URLSearchParams(location.search).get('porta') !== '0' }); archPreparations.push(mouth.ready); PL.add(mouth);
   const gTex = landscape.groundTexture, TS = 2.2;
   // Sotto la volta resta il pavimento vero del tunnel, illuminato dalla torcia.
   // Oltre l'arco si cammina sul terreno gia' presente: niente lunga corsia piatta
