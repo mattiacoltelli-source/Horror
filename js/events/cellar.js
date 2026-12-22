@@ -42,8 +42,8 @@ const DIST = [7, 4.6, 2.6, 1.3, 0.7];
 export function createCellar({ scene, mats, player, camera, renderer, audio, lights, instab, say, hall, flags, story, flash, warm, space, actBtn, onSave, gaze }) {
   const C = { group: new THREE.Group(), state: 'idle', step: -1, gaze: 0, away: 0, started: false, apDone: false };
   C.group.visible = false; scene.add(C.group);
-  const room = buildRoom(mats, { z0: CELLAR.z0, w: CELLAR.w, l: CELLAR.l, h: CELLAR.h, wall: 'brick', floor: 'floorA', ceil: 'stone', pillarEvery: 5, pillar: 'plaster', dark: 0.85, seed: 23, exit: { w: 2, h: 2.5 }, sideDoors: [{ side: 1, z: CELLAR.z0 - 15.5, w: 2.0, h: 3.1, reflectionPanel: 'chapel' }, FILM_DOOR] });
-  C.group.add(room.group); decorCellar(C.group, CELLAR.z0); const chapel = createChapel({ group: C.group, mats, zc: CELLAR.z0 - 15.5, P: PROF }); C.bounds = [room.bounds[0], room.bounds[1], CELLAR.z0 - CELLAR.l + 1.4, CELLAR.z0 - 0.6];
+  const room = buildRoom(mats, { z0: CELLAR.z0, w: CELLAR.w, l: CELLAR.l, h: CELLAR.h, wall: 'brick', floor: 'floorA', ceil: 'stone', pillarEvery: 5, pillar: 'ruined', dark: 0.85, seed: 23, exit: { w: 2, h: 2.5 }, sideDoors: [{ side: 1, z: CELLAR.z0 - 15.5, w: 2.0, h: 3.1, reflectionPanel: 'chapel' }, FILM_DOOR] });
+  C.group.add(room.group); decorCellar(C.group, CELLAR.z0); const chapel = createChapel({ group: C.group, mats, slot: warm, zc: CELLAR.z0 - 15.5, P: PROF }); C.bounds = [room.bounds[0], room.bounds[1], CELLAR.z0 - CELLAR.l + 1.4, CELLAR.z0 - 0.6];
   const sealedRelief=C.sealedRelief=!PKEY?createSculptedRelief({parent:C.group,x:3.935,y:1.75,z:-204.8,height:2.1,rotation:-Math.PI/2,frameMaterial:mats.stone}):null;
   const chapelWall = room.sidePanels.chapel; chapelWall.name = 'muro-cripta-solo-specchio';
   const cryptFissures=C.cryptFissures=createCryptFissures({group:C.group,x:CELLAR.w/2,z:CELLAR.z0-15.5});
@@ -54,7 +54,7 @@ export function createCellar({ scene, mats, player, camera, renderer, audio, lig
   C.shrine = createFilmShrineEvent({ group: C.group, mats, panel: room.sidePanels.film, player, flags, audio, say, actBtn, onSave });
   // la lampadina del santuario non ha una luce sua: usa la luce "warm" della scena (libera in cantina), cosi' in cantina ci sono 7 luci invece di 10
   if (warm && C.shrine.light) { const sl = C.shrine.light, slPos = new THREE.Vector3(); C.group.updateMatrixWorld(true); sl.getWorldPosition(slPos); sl.parent?.remove(sl); let cur = 0;
-    C.shrine.light = { get intensity() { return cur; }, set intensity(v) { if (v === cur) return; cur = v; if (v > 0) { warm.color.setHex(0xe5a266); warm.distance = 4.1; warm.decay = 1.5; warm.position.copy(slPos); warm.intensity = v; } else { warm.intensity = 0; warm.color.setHex(0xff9a50); warm.distance = 15; warm.decay = 1.7; } } }; }
+    C.shrine.light = { get intensity() { return cur; }, set intensity(v) { if (v === cur) return; cur = v; warm.userData.guest = null; if (v > 0) { warm.color.setHex(0xe5a266); warm.distance = 4.1; warm.decay = 1.5; warm.position.copy(slPos); warm.intensity = v; } else { warm.intensity = 0; warm.color.setHex(0xff9a50); warm.distance = 15; warm.decay = 1.7; } } }; }
   const shrineMove = (x, z) => C.group.visible && !C.gone ? (chapel.constrainMove(x, z, C.bounds, player.pos) ?? C.shrine.move(x, z, C.bounds)) : null;
 
   { const T = 'NON DIGITARE\n150390', ta = bloodText(T).aspect, w = Math.min(2.0, 0.62 * ta) * 1.12;
@@ -170,7 +170,7 @@ export function createCellar({ scene, mats, player, camera, renderer, audio, lig
 
   // lampade, oggetti di scena
   const loader = new GLTFLoader(), lampPos = [[0, 3.75, CELLAR.z0 - 6], [0, 3.75, CELLAR.z0 - 18]];
-  C.baked=createBakedLighting({root:C.group,bounds:[-CELLAR.w/2,CELLAR.w/2,CELLAR.z0-CELLAR.l,CELLAR.z0],height:CELLAR.h,lamps:lampPos,color:0x9db8ff,occluders:room.pillars.map(([x,z])=>[x-.45,0,z-.45,x+.45,CELLAR.h,z+.45])});C.baked.install(room.group);lights.registerBaked?.(C.baked);
+  C.baked=createBakedLighting({root:C.group,bounds:[-CELLAR.w/2,CELLAR.w/2,CELLAR.z0-CELLAR.l,CELLAR.z0],height:CELLAR.h,lamps:lampPos,color:0x9db8ff,occluders:room.pillars.map(([x,z])=>[x-.45,0,z-.45,x+.45,CELLAR.h,z+.45])});C.baked.install(room.group);lights.registerBaked?.(C.baked);C.ready=room.ready.then(()=>{C.baked.install(room.group);torch.light.bind([room.group,chapel.group]);});
   addRoundLamps(C.group, lampPos, CELLAR.h);
   const prop = (url, h, x, z, ry) => loader.load(url, (g) => { const o = g.scene; const b = new THREE.Box3().setFromObject(o); o.scale.multiplyScalar(h / (b.max.y - b.min.y)); b.setFromObject(o); const c = b.getCenter(new THREE.Vector3()); o.position.sub(new THREE.Vector3(c.x - x, b.min.y, c.z - z)); o.rotation.y = ry; if (/cabinet|stool/.test(url)) aged(o, 0.6); C.group.add(o); addObjectContactShadow(C.group,o,{strength:h<.2?.16:.23}); });
   prop('assets/models/can.glb', 0.12, -2.6, CELLAR.z0 - 3, 0.5); prop('assets/models/tank.glb', 0.55, 3.1, CELLAR.z0 - 12.5, 0.4); prop('assets/models/rim.glb', 0.5, 2.4, CELLAR.z0 - 4.2, 1.2);
@@ -345,7 +345,7 @@ export function createCellar({ scene, mats, player, camera, renderer, audio, lig
     if (C.exitStarted && P.z < CELLAR.z0 - CELLAR.l - 0.7 && C.state === 'play') { C.state = 'leaving'; story.cross('cellar', 'ward', (CELLAR.z0 - CELLAR.l) - WARD.z0); }
   };
   C.prepare = async () => {
-    await C.baked.ready;
+    await C.baked.ready; await C.ready; await torch.light.prepare(renderer, scene, camera);
     await frame.ready;
     await sealedRelief?.ready;
     if (space) {
@@ -365,7 +365,7 @@ export function createCellar({ scene, mats, player, camera, renderer, audio, lig
     mirror.onBeforeRender(renderer, scene, camera);
     mirrorLook?.prepare();
   };
-  C.leave = () => { C.keypad.reset(); C.shrine.leave(); if (player.constrainMove === shrineMove) player.constrainMove = null; C.group.visible = false; mirror.visible = false; };
+  C.leave = () => { chapel.light.release(); C.keypad.reset(); C.shrine.leave(); if (player.constrainMove === shrineMove) player.constrainMove = null; C.group.visible = false; mirror.visible = false; };
   // Read-only cue for the narrative track; the apparitions retain their clocks.
   Object.defineProperty(C, 'holdNarration', { get: () => player.pos.x <= 4.2 && (ap >= 0 || cornerT >= 0) });
   return C;

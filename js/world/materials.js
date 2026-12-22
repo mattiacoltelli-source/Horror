@@ -59,6 +59,7 @@ export function makeMaterials(base = 'assets/tex/') {
   m.plaster = set('plaster', { tint: 0xa8a49e, nrm: 1.3 });   // cantina (pilastri, arco): intonaco scrostato
   m.mceil = m.plaster.clone(); m.mceil.normalScale.set(.45, .45);   // soffitto dell'obitorio: stesso intonaco, rilievo piu' piatto
   m.tstone = sootWall(set('tstone', { tint: 0xf4ebe0, nrm: 1.4 }));   // torre: pietra bruciata
+  m.tplaster = sootWall(m.plaster.clone());   // torre: intonaco rimasto sulle pietre
   m.hfloor = wetFloor(m.floorB.clone());   // sala della folla: stesso pavimento, con sporco e pozze (texture condivise)
   return m;
 }

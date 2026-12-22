@@ -1,5 +1,5 @@
-// La TV del magazzino: quando ti avvicini e la guardi si accende da sola, statica; per un attimo una macchia scura, veloce e indistinta ci passa
-// attraverso; poi si spegne. Una volta sola per partita. Lo schermo è un piano con canvas a bassa risoluzione sopra lo schermo spento del modello.
+// La TV del magazzino: quando ti avvicini e la guardi si accende da sola: statica, poi suor Agnese che avanza nel corridoio
+// fino a riempire lo schermo; poi si spegne. Una volta sola per partita. Lo schermo è un piano con canvas a bassa risoluzione sopra lo schermo spento del modello.
 // La luce è soffusa: un alone morbido sul pavimento davanti e uno piccolo attorno allo schermo, che tremolano col segnale (niente righe nette).
 import * as THREE from 'three';
 import { PHOTO } from '../personal.js';
@@ -44,6 +44,20 @@ export function createTv({ camera, audio }) {
     if (Math.random() < 0.18) { pg.fillStyle = 'rgba(200,220,230,0.16)'; pg.fillRect(0, Math.random() * PH, PW, 2 + Math.random() * 4); }   // disturbo orizzontale
     ptex.needsUpdate = true;
   };
+  // SUOR AGNESE: il filmato (5 s) e' una tavola di 8x8 fotogrammi, non un <video>: nessun codec o permesso di riproduzione, funziona offline e costa un solo canvas 240x180.
+  const NUN = { w: 240, h: 180, cols: 8, n: 64, fps: 12.6, dur: 5.04 }, ncv = document.createElement('canvas'); ncv.width = NUN.w; ncv.height = NUN.h; const ng = ncv.getContext('2d');
+  const ntex = new THREE.CanvasTexture(ncv); ntex.colorSpace = THREE.SRGBColorSpace; ntex.generateMipmaps = false; ntex.minFilter = THREE.LinearFilter;
+  let nun = null;   // finche' (o se) la tavola non arriva, la TV mostra solo la statica come prima
+  const sheet = new Image(); sheet.onload = () => { if (globalThis.createImageBitmap) createImageBitmap(sheet).then((b) => { nun = b; }, () => { nun = sheet; }); else nun = sheet; }; sheet.src = 'assets/tex/tv_agnese.webp';
+  const drawNun = (t) => {
+    const { w, h, cols, n, fps } = NUN, i = Math.min(n - 1, Math.max(0, Math.floor(t * fps))), sx = (i % cols) * w, sy = Math.floor(i / cols) * h;
+    ng.globalAlpha = 1; ng.drawImage(nun, sx, sy, w, h, 0, 0, w, h);
+    if (Math.random() < 0.3) { const y = Math.random() * h * 0.9, b = 5 + Math.random() * 14; ng.drawImage(nun, sx, sy + y, w, Math.min(b, h - y), (Math.random() - 0.5) * 22, y, w, Math.min(b, h - y)); }   // righe agganciate male
+    ng.fillStyle = 'rgba(0,0,0,0.2)'; for (let y = 0; y < h; y += 3) ng.fillRect(0, y, w, 1);                    // linee di scansione
+    for (let k = 0; k < 170; k++) { const v = 90 + Math.random() * 150; ng.fillStyle = `rgba(${v},${v},${v},0.2)`; ng.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5); }   // grana
+    const roll = ((t * 0.42) % 1.3 - 0.15) * h; ng.fillStyle = 'rgba(190,215,230,0.07)'; ng.fillRect(0, roll, w, h * 0.13);       // fascia chiara che scorre
+    ntex.needsUpdate = true;
+  };
   // g: gruppo dell'oggetto (centrato su x,z con la base a terra, davanti = +z)
   T.attach = (g, { sw = 0.315, sh = 0.24, x = 0.006, y = 0.266, z = 0.1825 } = {}) => {
     T.g = g;
@@ -57,16 +71,16 @@ export function createTv({ camera, audio }) {
   T.update = (dt, enabled = true) => {
     if (!T.g || !enabled || T.state === 'done') return;
     T.g.getWorldPosition(p); camera.getWorldDirection(f); d.copy(p).sub(camera.position); const dist = d.length(); d.normalize();
-    if (T.state === 'idle') { if (dist < 6 && dist > 1.2 && d.dot(f) > 0.6) T.seen += dt; else T.seen = Math.max(0, T.seen - dt); if (T.seen > 0.6) { T.state = 'on'; T.t = 0; T.acc = 0; [T.plane, T.glow, T.floor].forEach((m) => { m.visible = true; }); noise(null, 0); T.pos.set(p.x, 0.5, p.z); audio.tvStatic(3.9, T.pos, 1); } return; }
+    if (T.state === 'idle') { if (dist < 6 && dist > 1.2 && d.dot(f) > 0.6) T.seen += dt; else T.seen = Math.max(0, T.seen - dt); if (T.seen > 0.6) { T.state = 'on'; T.t = 0; T.acc = 0; [T.plane, T.glow, T.floor].forEach((m) => { m.visible = true; }); noise(null, 0); T.cut = nun ? (photo ? 3.9 : 1.6) : Infinity; T.end = nun ? T.cut + NUN.dur + 0.4 : 3.9; T.pos.set(p.x, 0.5, p.z); T.plane.material.map = tex; audio.tvStatic(nun ? T.cut : T.end, T.pos, 1); } return; }
     T.t += dt; T.acc += dt;
-    // TEMPI: 0-1,6 s statica · 1,6-3,4 s la foto · 3,4-3,7 s statica · spento a 3,9 s
-    const showPhoto = T.t > 1.6 && T.t < 3.4;
-    if (T.plane.material.map !== (showPhoto ? ptex : tex)) { T.plane.material.map = showPhoto ? ptex : tex; T.plane.material.needsUpdate = true; if (showPhoto) audio.swell?.(1.2, 0.18); }
-    if (T.acc > 0.06) { T.acc = 0; if (showPhoto) drawPhoto(T.t); else noise(null, T.t); }
+    // TEMPI: 0-1,6 s statica, 1,6-3,4 s la foto (solo se il profilo ne ha una), 0,5 s statica, poi suor Agnese avanza per 5 s, un ultimo strappo di statica e si spegne
+    const showPhoto = !!photo && T.t > 1.6 && T.t < 3.4, showNun = !!nun && T.t > T.cut && T.t < T.cut + NUN.dur, map = showNun ? ntex : showPhoto ? ptex : tex;
+    if (T.plane.material.map !== map) { T.plane.material.map = map; T.acc = 1; if (showPhoto) audio.swell?.(1.2, 0.18); if (showNun) audio.tvVoice?.(T.pos); else if (T.t > T.cut) audio.tvStatic(T.end - T.t, T.pos, 1); }
+    if (T.acc > 0.06) { T.acc = 0; if (showNun) drawNun(T.t - T.cut); else if (showPhoto) drawPhoto(T.t); else noise(null, T.t); }
     // tremolio della luce col segnale, accensione e spegnimento morbidi
-    const fade = Math.min(1, T.t / 0.25) * Math.min(1, Math.max(0, (3.9 - T.t) / 0.2)), fl = 0.8 + Math.random() * 0.2 - (showPhoto && Math.random() < 0.2 ? 0.3 : 0);
+    const fade = Math.min(1, T.t / 0.25) * Math.min(1, Math.max(0, (T.end - T.t) / 0.2)), fl = 0.8 + Math.random() * 0.2 - (map !== tex && Math.random() < 0.2 ? 0.3 : 0);
     T.floor.material.opacity = 0.34 * fl * fade; T.glow.material.opacity = 0.3 * fl * fade;
-    if (T.t > 3.9) { T.state = 'done'; [T.plane, T.glow, T.floor].forEach((m) => { m.visible = false; }); }
+    if (T.t > T.end) { T.state = 'done'; [T.plane, T.glow, T.floor].forEach((m) => { m.visible = false; }); }
   };
   return T;
 }

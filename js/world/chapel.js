@@ -1,6 +1,7 @@
 // MICRO CAPPELLA SCONSACRATA: una nicchia dietro un arco sempre aperto sul muro destro della cantina. Si puo' entrare fino ai gradini dell'altare.
 // Tre murales sui tre muri (il quarto e' l'arco), altare di pietra, sedie ribaltate, candele, un rito: nome e data di oggi a sangue sull'altare.
 import * as THREE from 'three';
+import { createLightGuest } from './light-guest.js';
 import { buildRoom } from './rooms.js';
 import { TILES } from './materials.js';
 import { writingDecals, burnDecals, patchDecals } from './blood.js';
@@ -13,7 +14,7 @@ import { createCandles } from './candles.js';
 import { addContactShadow } from './contact-shadows.js';
 import { createBrokenRosary } from './rosary.js';
 
-export function createChapel({ group, mats, zc, P, x0 = 4.0, w = 3.2, l = 3.0, h = 3.4 }) {
+export function createChapel({ group, mats, zc, P, slot, x0 = 4.0, w = 3.2, l = 3.0, h = 3.4 }) {
   const K = { group: new THREE.Group(), t: 0 }; group.add(K.group);
   const G = K.group, xr = x0 + w, z0 = zc + l / 2, z1 = zc - l / 2;
   const room = buildRoom(mats, { cx: x0 + w / 2, z0, w, l, h, wall: 'stone', floor: 'floorA', ceil: 'stone', dark: 0.7, seed: 61, sideDoor: { side: -1, z: zc, w: 2.0, h: 3.1 } });
@@ -98,9 +99,8 @@ export function createChapel({ group, mats, zc, P, x0 = 4.0, w = 3.2, l = 3.0, h
   for (const [x, z, ch] of [[x0 + 1.55, zc - 0.55, 0.3], [x0 + 1.7, zc + 0.5, 0.22], [x0 + 0.95, zc - 1.25, 0.16], [x0 + 0.9, zc + 1.2, 0.26]]) candle(x, 0, z, ch);   // sul pavimento, davanti all'altare
   const candles = createCandles(G,candleSpots);
   createBrokenRosary(G,{x:aX+.12,y:1.32,z:zc+.43});
-  K.light = new THREE.PointLight(0xff8a3a, 2.2, 4.2, 1.3); K.light.position.set(aX - 0.8, 2.1, zc);
+  K.light = createLightGuest(slot, { color: 0xff8a3a, distance: 4.2, decay: 1.3, parent: G, position: new THREE.Vector3(aX - 0.8, 2.1, zc) });   // luce in prestito: il numero di luci non cambia
   // La luce alta delle candele raggiunge anche il fronte in tutte le versioni.
-  G.add(K.light);
   K.light2 = { intensity: 0 };   // una sola luce per la cripta (meno luci = piu' fluido)   // candele sul pavimento: schiariscono i muri laterali
 
   // Il rito resta sul davanti dell'altare; l'eventuale foto personale e' sul piano.

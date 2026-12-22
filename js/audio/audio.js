@@ -369,6 +369,14 @@ export function createAudio() {
         g.gain.setValueAtTime(0, tt); g.gain.linearRampToValueAtTime(0.05 * (1 - k / (dur * 24)), tt + 0.002); g.gain.exponentialRampToValueAtTime(0.0008, tt + 0.016); s.connect(hp); hp.connect(g); g.connect(out); s.start(tt, Math.random()); s.stop(tt + 0.02); }
     },
     // statica di una TV che si accende: click, poi rumore bianco filtrato (con posizione 3D), poi click di spegnimento
+    // l'audio del filmato, come esce dall'altoparlante piccolo di una vecchia TV
+    tvVoice(pos) {
+      const b = sfxBuf.tv_agnese; if (!ok || !b) return; const t = ctx.currentTime, s = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), g = ctx.createGain(), pn = ctx.createPanner();
+      motifScore?.block(b.duration + .2);
+      s.buffer = b; hp.type = 'highpass'; hp.frequency.value = 180; lp.type = 'lowpass'; lp.frequency.value = 4200; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1.3, t + .08);
+      pn.panningModel = 'HRTF'; pn.refDistance = 1.5; pn.positionX.value = pos.x; pn.positionY.value = pos.y; pn.positionZ.value = pos.z;
+      s.connect(hp); hp.connect(lp); lp.connect(g); g.connect(pn); pn.connect(master); pn.connect(verbSend); s.start(t);
+    },
     tvStatic(dur = 3, pos = null, level = 1) {
       vib([20, 40, 20]);
       if (!ok) return; const t = ctx.currentTime, out = ctx.createGain(); out.gain.value = 1;
@@ -501,7 +509,7 @@ export function createAudio() {
 
   let dripOn = true, steps = [], lastStep = -1, stepSide = 1;
   async function loadSfx() {
-    for (const n of ['crowd_drone', 'demon_growl', 'fire_swoosh']) {
+    for (const n of ['crowd_drone', 'demon_growl', 'fire_swoosh', 'tv_agnese']) {
       try { const r = await fetch(`assets/audio/${n}.mp3`); if (!r.ok) throw new Error(r.status); sfxBuf[n] = await ctx.decodeAudioData(await r.arrayBuffer()); } catch (e) { console.warn('suono non caricato', n, e); }
     }
   }

@@ -11,6 +11,8 @@
 //  - regia: archetipi di traiettorie (rasoterra, soffitto, laterale, sopra la testa, molto vicino, finta, orbita, osservatore),
 //    percorsi Catmull-Rom con tempi irregolari e punti relativi al giocatore; niente collisioni con muri (limiti morbidi nello shader).
 import * as THREE from 'three';
+import { firstDrawAll } from '../render/first-draw.js';
+import { yieldPreparation } from '../render/scene.js';
 import { getMistTexture } from '../world/mist-texture.js';
 import { createPortalPlasma } from '../world/portal-plasma.js';
 import { Z_END } from '../world/tunnel.js';
@@ -797,7 +799,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
     // quindi al primo frame visibile la sala si bloccava per ~1 s (misurato su telefono)
     try {
       const objs = [smoke, eyes, eyes2, portal, spill, tallFog, spriteFace], vis = objs.map((o) => o.visible); objs.forEach((o) => { o.visible = true; });
-      try { await (renderer.compileAsync ? renderer.compileAsync(group, camera, scene) : renderer.compile(group, camera, scene)); } finally { objs.forEach((o, i) => { o.visible = vis[i]; }); }
+      try { await (renderer.compileAsync ? renderer.compileAsync(group, camera, scene) : renderer.compile(group, camera, scene)); await firstDrawAll(renderer, scene, camera, objs, yieldPreparation); } finally { objs.forEach((o, i) => { o.visible = vis[i]; }); }
     } catch (e) { console.warn('Hall portal shader warm-up skipped', e?.message || e); }
     try { await A.gate?.prepare?.(renderer, camera, scene); } catch (e) { console.warn('Pac-Man warm-up skipped', e?.message || e); }
     A.ready = true;

@@ -7,6 +7,7 @@ import { buildRoom } from '../world/rooms.js';
 import { decorHall, decorReady } from '../world/decor.js';
 import { createCrowdFog } from '../world/crowd-fog.js';
 import { createScenePreparation } from '../render/scene.js';
+import { firstDraw } from '../render/first-draw.js';
 
 const TYPES = [
   ['whisperer', 2.5], ['pirate', 1.95], ['nurse', 1.72], ['occ', 1.98], ['diver', 1.85], ['bell', 2.6], ['varka', 1.92], ['root', 3.6],
@@ -31,7 +32,7 @@ export function createHall({ scene, mats, lights, alice = null }) {   // alice: 
     await floorMist.prepare(renderer,camera,scene);
     if (AL) await AL.prepare(renderer, camera);
     // Prepare the room, crowd and lamp materials too, before their first reveal.
-    await createScenePreparation(renderer,scene,camera)({ roots: [grp, ...extraRoots] });
+    await createScenePreparation(renderer,scene,camera,{firstDraw})({ roots: [grp, ...extraRoots] });
   };
 
   // la sala: pavimento, soffitto, muri di mattoni, pilastri; il vano della porta combacia con quello del tunnel

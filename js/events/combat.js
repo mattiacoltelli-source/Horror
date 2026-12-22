@@ -2,6 +2,7 @@
 // la stanza per un istante. Il mostro si vede solo nei lampi e nel cono della torcia e avanza a scatti. I primi colpi lo
 // fanno arretrare; finiti i 4 colpi (o dopo ~20 s di teletrasporti) scatta il jump scare finale e il combattimento è perso: è scritto così, ma non si capisce subito.
 import * as THREE from 'three';
+import { reclaimLight } from '../world/light-guest.js';
 import { grimeNun } from '../world/nun.js';
 import { loadAgnese, createAgnesePresence } from '../world/agnese-presence.js';
 import { createAgneseSmoke } from '../world/agnese-smoke.js';
@@ -158,7 +159,7 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
       K.idle = 0; K.sched = 0; instab.push(0.9, 3); K.tx = null; if (K.ammo <= 0) K.beginRush(); else K.startFlicker(firstOr(() => sidePoint(Math.max(5, Math.min(8.5, K.D))))); return;
     }
     K.ammo--; K.shots = (K.shots || 0) + 1; K.cool = 1.0; ui.cool?.(true); audio.shot(1); K.recoil += 0.055; K.kick = 1; player.pitch += 0.05; player.yaw += (Math.random() - 0.5) * 0.022; player.addShake(0.3);
-    muzzle.material.opacity = 1; gunMats.forEach((m) => m.color.setRGB(0.55, 0.5, 0.45)); muzzle.rotation.z = Math.random() * 6; K.flashT = 0.07; flash.intensity = 160; flash.position.copy(camera.position).add(fwd.set(0, 0, -0.4).applyQuaternion(camera.quaternion));
+    muzzle.material.opacity = 1; gunMats.forEach((m) => m.color.setRGB(0.55, 0.5, 0.45)); muzzle.rotation.z = Math.random() * 6; K.flashT = 0.07; reclaimLight(flash); flash.intensity = 160; flash.position.copy(camera.position).add(fwd.set(0, 0, -0.4).applyQuaternion(camera.quaternion));
     try { navigator.vibrate?.(30); } catch (_) {}
     // il colpo non la prende mai: nel lampo lei non c'è già più, e riappare più vicina in un altro punto
     K.idle = 0; K.sched = 0; instab.push(0.9, 3); K.tx = null; if (K.ammo <= 0) K.beginRush(); else K.startFlicker(firstOr(() => sidePoint(Math.max(5, Math.min(8.5, K.D)))));

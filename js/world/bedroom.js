@@ -2,13 +2,14 @@
 // Pareti con carta da parati floreale bruciata, pavimento d'assi annerite, letto, comodino con la lampada che sfarfalla, giocattoli, sedia a rotelle, segni d'altezza a matita sullo stipite.
 import * as THREE from 'three';
 import { buildRoom } from './rooms.js';
-import { TILES } from './materials.js';
+import { createLightGuest } from './light-guest.js';
+import { createStoneArch } from './stone-walls.js';
 import { writingDecals } from './blood.js';
 import { addExtras } from './extra.js';
 
 const loadTex = (url, rx = 1, ry = 1, flip = false) => { const t = new THREE.TextureLoader().load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.repeat.set(flip ? -rx : rx, ry); if (flip) t.offset.x = 1; return t; };
 
-export function createBedroom({ group, mats, zc, x0 = 7.0, w = 3.4, l = 3.4, h = 3.2 }) {
+export function createBedroom({ group, mats, zc, slot, x0 = 7.0, w = 3.4, l = 3.4, h = 3.2 }) {
   const K = { group: new THREE.Group(), t: 0 }; group.add(K.group); const G = K.group;
   const xr = x0 + w, z0 = zc + l / 2, z1 = zc - l / 2;
   const room = buildRoom(mats, { cx: x0 + w / 2, z0, w, l, h, wall: 'stone', floor: 'floorA', ceil: 'stone', dark: 0.5, seed: 77, sideDoor: { side: -1, z: zc, w: 2.0, h: 3.1 } });
@@ -17,9 +18,9 @@ export function createBedroom({ group, mats, zc, x0 = 7.0, w = 3.4, l = 3.4, h =
   // cornice ad arco attorno al varco (spalletta di pietra)
   const sh = new THREE.Shape(); sh.moveTo(-1.3, 0); sh.lineTo(1.3, 0); sh.lineTo(1.3, 3.3); sh.lineTo(-1.3, 3.3); sh.lineTo(-1.3, 0);
   const hole = new THREE.Path(); hole.moveTo(-1.0, 0); hole.lineTo(-1.0, 2.1); hole.absarc(0, 2.1, 1.0, Math.PI, 0, true); hole.lineTo(1.0, 0); hole.lineTo(-1.0, 0); sh.holes.push(hole);
-  const stoneM = mats.tstone.clone(); stoneM.vertexColors = false; stoneM.color.setRGB(0.26, 0.245, 0.23);   // la stessa pietra bruciata della torre
-  const archGeo = new THREE.ExtrudeGeometry(sh, { depth: 0.3, bevelEnabled: false, curveSegments: 18 }); { const uv = archGeo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / TILES.tstone[0] + .4, uv.getY(i) / TILES.tstone[1]); }
-  const arch = new THREE.Mesh(archGeo, stoneM); arch.rotation.y = -Math.PI / 2; arch.position.set(x0, 0, zc); G.add(arch);
+  const jointM = new THREE.MeshStandardMaterial({ color: 0x0b0908, roughness: 1 });   // malta scura dietro i conci
+  const arch = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.24, bevelEnabled: false, curveSegments: 18 }), jointM); arch.rotation.y = -Math.PI / 2; arch.position.set(x0, 0, zc); G.add(arch);
+  G.add(createStoneArch({ material: mats.tstone, F: { o: [x0 - 0.3, 0, zc], r: [0, 0, 1], n: [-1, 0, 0] }, R: 0.985, W: 1.31, shade: 0.36 }));
 
   // carta da parati bruciata sui tre muri (un pannello per muro, specchiato sul secondo per non ripetersi) e pavimento d'assi annerite
   const paper = (flip) => new THREE.MeshStandardMaterial({ map: loadTex('assets/tex/wallpaper_burnt.jpg', 1, 1, flip), color: new THREE.Color(0.5, 0.46, 0.42), roughness: 1 });
@@ -37,7 +38,7 @@ export function createBedroom({ group, mats, zc, x0 = 7.0, w = 3.4, l = 3.4, h =
   const lamp = new THREE.Group(); lamp.position.set(xr - 0.28, 0.55, zc - 0.4); G.add(lamp);
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 0.12, 10), new THREE.MeshStandardMaterial({ color: 0x1a1612, roughness: 0.8 })); base.position.y = 0.06; lamp.add(base);
   K.shade = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 0.13, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xffb867, side: THREE.DoubleSide })); K.shade.position.y = 0.19; lamp.add(K.shade);
-  K.light = new THREE.PointLight(0xffa850, 1.7, 2.6, 1.4); K.light.position.set(xr - 0.55, 0.95, zc - 0.3); G.add(K.light);
+  K.light = createLightGuest(slot, { color: 0xffa850, distance: 2.6, decay: 1.4, parent: G, position: new THREE.Vector3(xr - 0.55, 0.95, zc - 0.3) });   // in prestito dal lampo dello sparo
 
   // segni d'altezza a matita sulla spalletta sinistra: si fermano all'improvviso
   { const c = document.createElement('canvas'); c.width = 128; c.height = 340; const x = c.getContext('2d'); x.strokeStyle = 'rgba(70,64,58,0.85)'; x.fillStyle = 'rgba(70,64,58,0.85)'; x.font = 'italic 16px cursive'; x.lineWidth = 2;

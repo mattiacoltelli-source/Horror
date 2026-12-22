@@ -21,17 +21,17 @@ const HASH = 'float chH(vec2 c){return fract(sin(dot(c,vec2(127.1,311.7)))*43758
 
 export function createChapelNoise(size = 256, seed = 4242) {
   const data = new Uint8Array(size * size * 4);
+  // un valore per nodo del reticolo, in tabelle per (periodo, seme): stessi numeri di prima, senza chiavi di testo (era mezzo secondo di blocco su telefono)
   const lattice = new Map();
-  const rnd = (i, j, p, s) => {
-    const key = ((i % p) + p) % p + ',' + (((j % p) + p) % p) + ',' + s + ',' + p;
-    let v = lattice.get(key);
-    if (v === undefined) { let h = Math.imul(((i % p) + p) % p + 1013, 374761393) ^ Math.imul(((j % p) + p) % p + 7919, 668265263) ^ Math.imul(s + seed, 2246822519); h = Math.imul(h ^ (h >>> 13), 1274126177); v = ((h ^ (h >>> 16)) >>> 0) / 4294967296; lattice.set(key, v); }
-    return v;
+  const table = (p, s) => {
+    const key = p * 65536 + s; let t = lattice.get(key);
+    if (!t) { lattice.set(key, t = new Float64Array(p * p)); for (let j = 0; j < p; j++) for (let i = 0; i < p; i++) { let h = Math.imul(i + 1013, 374761393) ^ Math.imul(j + 7919, 668265263) ^ Math.imul(s + seed, 2246822519); h = Math.imul(h ^ (h >>> 13), 1274126177); t[j * p + i] = ((h ^ (h >>> 16)) >>> 0) / 4294967296; } }
+    return t;
   };
   const fade = t => t * t * t * (t * (t * 6 - 15) + 10);
   const vnoise = (x, y, p, s) => {
     const i = Math.floor(x), j = Math.floor(y), fx = fade(x - i), fy = fade(y - j);
-    const a = rnd(i, j, p, s), b = rnd(i + 1, j, p, s), c = rnd(i, j + 1, p, s), d = rnd(i + 1, j + 1, p, s);
+    const T = table(p, s), i0 = i % p, i1 = (i + 1) % p, j0 = (j % p) * p, j1 = ((j + 1) % p) * p, a = T[j0 + i0], b = T[j0 + i1], c = T[j1 + i0], d = T[j1 + i1];
     return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
   };
   const fbm = (u, v, period, octaves, s) => {

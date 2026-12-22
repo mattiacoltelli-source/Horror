@@ -18,7 +18,7 @@ export const yieldPreparation = () => globalThis.scheduler?.yield ? globalThis.s
 // Keep driver work bounded too: compileAsync still submits programs synchronously.
 // A snapshot preserves the caller's light configuration after preview visibility
 // is restored. Only the public renderer API is used; nothing is drawn here.
-export function createScenePreparation(renderer, scene, camera, { renderTarget } = {}) {
+export function createScenePreparation(renderer, scene, camera, { renderTarget, firstDraw } = {}) {
   const uploaded = new WeakMap(), observed = new WeakSet(), jobs = [];
   let running = false;
   const texture = (t, textures, versions) => {
@@ -59,6 +59,8 @@ export function createScenePreparation(renderer, scene, camera, { renderTarget }
             if (renderTarget !== undefined) renderer.setRenderTarget(previous);
           }
           await compilation;
+          // Finish driver work (pipelines, vertex buffers) now, not on first sight.
+          if (firstDraw && renderTarget === undefined) firstDraw(renderer, scene, camera, batch, job.lights);
         }
       } catch (e) { console.warn('scene preparation', e); }
       jobs.shift(); job.resolve();

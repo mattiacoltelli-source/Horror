@@ -40,6 +40,7 @@ import { createAssetManager, cloneAssetModel } from './asset-manager.js';
 import { decorateRoom } from './world/room-details.js';
 import { createWard } from './events/ward.js';
 import { createAmbient } from './events/ambient.js';
+import { firstDraw } from './render/first-draw.js';
 import { createNotes, createNoteState } from './events/notes.js';
 import { createCombat } from './events/combat.js';
 import { QUALITY as QD, chooseQuality, createAdaptiveResolution } from './render/quality.js';
@@ -74,7 +75,7 @@ const camera = new THREE.PerspectiveCamera(68, 9 / 16, 0.05, 60);
 const gaze = createGazeDirector(camera);
 const adaptiveResolution = createAdaptiveResolution(pr);
 const assets = createAssetManager({ scene, loadingManager: THREE.DefaultLoadingManager });
-const prepareRaw = createScenePreparation(renderer, scene, camera);
+const prepareRaw = createScenePreparation(renderer, scene, camera, { firstDraw });
 const prepareScene = options => assets.protect(() => prepareRaw(options));
 
 function resize() {
@@ -268,7 +269,7 @@ function showHowto() {
   addEventListener('pointerdown', onDown); setTimeout(() => { hide('l'); hide('r'); removeEventListener('pointerdown', onDown); }, 14000);
 }
 
-const ROOM_WINDOW={tunnel:['tunnel','hall'],cellar:['cellar','space','ward','morgue'],ward:['ward','morgue'],morgue:['ward','morgue','warehouse','combat'],warehouse:['warehouse','tower','combat','chapel'],tower:['tower','combat','chapel'],chapel:['chapel']};
+const ROOM_WINDOW={tunnel:['tunnel','hall'],cellar:['cellar','space','ward','morgue','warehouse','combat'],ward:['ward','morgue','warehouse','combat'],morgue:['ward','morgue','warehouse','combat'],warehouse:['warehouse','tower','combat','chapel'],tower:['tower','combat','chapel'],chapel:['chapel']};
 function roomChanged(name){saveCkpt(name);assets.keep(ROOM_WINDOW[name]||[name]);}
 function ensureCombat(){
   if(combat)return combat;
@@ -296,11 +297,13 @@ assets.register('cellar',()=>{
 assets.register('ward',()=>{ward = createWard({ scene, mats, player, camera, audio, lights, instab, say, renderer, gaze, planetSky:sideFold.landscape,soleLight:warm, prepare: prepareScene, getCellar: () => cellar, getMorgue: () => assets.get('morgue'), get story() { return story; },getChapel:()=>chapel,actBtn:$('act'),fade:$('fade'),subtitle:hint,stopVoices:stopWhispers }); return ward;});
 assets.register('morgue',()=>{morgue = createMorgue({ scene, mats, player, camera, audio, lights, instab, say, hall, story, flags, gaze, actBtn: $('act') }); return detail('morgue',morgue);});
 assets.register('warehouse',()=>{assets.get('combat');wh = createWarehouse({ scene, mats, player, camera, controls, audio, lights, renderer, instab, say, hall, combat, story, flags, gaze, actBtn: $('act'),onEscapeDeath:()=>story.goto('warehouse',true) /* si ricomincia subito dall'ingresso del magazzino, senza schermata di fine */ }); return detail('warehouse',wh);});
-assets.register('tower',()=>{assets.get('combat');tower = createTower({ scene, mats, player, camera, audio, lights, instab, say, flags, scare, finish: (m, f, l) => (dawn ? dawn.start(m) : finish(m, f, l)), warm, actBtn: $('act'), combat }); return detail('tower',tower);});
+assets.register('tower',()=>{assets.get('combat');tower = createTower({ scene, mats, player, camera, audio, lights, instab, say, flags, scare, finish: (m, f, l) => (dawn ? dawn.start(m) : finish(m, f, l)), warm, flash, actBtn: $('act'), combat }); return detail('tower',tower);});
 assets.register('chapel',()=>{
   chapel=createImpossibleChapel({scene,mats,player,camera,controls,audio,lights,story,prepare:prepareScene,renderer,actBtn:$('act'),fade:$('fade'),subtitle:hint,stopVoices:stopWhispers,getCellar:()=>cellar,planetSky:sideFold.landscape,soleLight:warm,vortex:true,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
   chapel.assetRoots=[chapel.ascent.realm];return chapel;
 });
+// Costruire una stanza blocca il telefono per 200-300 ms: si fa al buio, alla fine del caricamento precedente, non mentre si cammina (le soglie in streamStep restano come riserva).
+function buildAhead(name){if((name==='cellar'||name==='ward'||name==='morgue')&&!wh)assets.get('warehouse');}
 async function prepareEnding(){await assets.load('chapel');await chapel.prepare();}
 let streamClock=0;
 function streamStep(dt){
@@ -323,7 +326,7 @@ async function enter() {
   $('ckpt').disabled = true;
   await hallPortalReady;
   hall=assets.get('hall');
-  story ??= createStory({scene,camera,controls,player,audio,hall,getCellar:()=>assets.get('cellar'),getTower:()=>assets.get('tower'),getWh:()=>assets.get('warehouse'),getMorgue:()=>assets.get('morgue'),getWard:()=>assets.get('ward'),say,lights,instab,prepare:prepareScene,assets,prepareEnding,onRoom:roomChanged});
+  story ??= createStory({scene,camera,controls,player,audio,hall,getCellar:()=>assets.get('cellar'),getTower:()=>assets.get('tower'),getWh:()=>assets.get('warehouse'),getMorgue:()=>assets.get('morgue'),getWard:()=>assets.get('ward'),say,lights,instab,prepare:prepareScene,assets,prepareEnding,onRoom:roomChanged,buildAhead});
   ambient ??= createAmbient({player,audio,story,combat:{get active(){return combat?.active;}}});
   const endingStart=()=>{combat?.hideAll();tower?.leave();say.reset();audio.stopMotif?.();stopWhispers();$('act').classList.add('hidden');$('stick').style.opacity='';};
   dawn ??= createChapelEpilogue({getChapel:()=>chapel,story,camera,player,audio,lights,instab,finish,onStart:endingStart});
@@ -352,6 +355,7 @@ async function enter() {
   tunnelRoots.push(...scene.children.filter(o=>!o.isLight&&o!==camera&&o!==hall.group&&!tunnelRoots.includes(o)));
   await hall.prepare(renderer, camera, [dust.pts]);
   if (!restoreCk && (!requestedStart || requestedStart === 'porta')) await prepareScene();
+  if(!restoreCk&&(!requestedStart||requestedStart==='porta'||requestedStart==='piega')&&!cellar){assets.keep([...ROOM_WINDOW.tunnel,...ROOM_WINDOW.cellar]);assets.get('cellar');}
   if(requestedStart==='epilogo'||requestedStart==='cappella')await prepareEnding();
   $('intro').classList.add('hidden');
   // I programmi e le texture della stanza vengono preparati durante il

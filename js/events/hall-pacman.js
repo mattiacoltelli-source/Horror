@@ -8,6 +8,8 @@
 //  5) vanish  : il Pac-Man si dissolve, la camera torna dov'era. Il tempo della sala riparte.
 // La camera e' guidata da player.motionOwner (come la cinematica della cappella). Nessuna luce in piu' nella scena.
 import * as THREE from 'three';
+import { firstDrawAll } from '../render/first-draw.js';
+import { yieldPreparation } from '../render/scene.js';
 import { createPacmanDemon } from '../world/pacman-demon.js';
 import { createPacmanSmoke } from './pacman-smoke.js';
 import { createPacmanAura } from '../world/pacman-aura.js';
@@ -177,7 +179,7 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
   };
   G.prepare = async (renderer, camera_, scene) => {
     const was = demon.group.visible; demon.group.visible = true; demon.setFade(1); demon.group.scale.setScalar(.01); demon.group.position.set(0, -50, 0); smoke.points.visible = true; aura.points.visible = true;
-    try { await demon.ready; if (demon.texture.image) renderer.initTexture?.(demon.texture); await (renderer.compileAsync ? renderer.compileAsync(group, camera_, scene) : renderer.compile(group, camera_, scene)); } finally { demon.group.visible = was; demon.setFade(0); smoke.points.visible = false; aura.points.visible = false; }
+    try { await demon.ready; if (demon.texture.image) renderer.initTexture?.(demon.texture); await (renderer.compileAsync ? renderer.compileAsync(group, camera_, scene) : renderer.compile(group, camera_, scene)); await firstDrawAll(renderer, scene, camera_, [demon.group, smoke.points, aura.points], yieldPreparation); } finally { demon.group.visible = was; demon.setFade(0); smoke.points.visible = false; aura.points.visible = false; }
   };
   G.dispose = () => { G.release(); sigil.dispose(); demon.dispose(); smoke.dispose(); aura.dispose(); group.remove(demon.group); group.remove(smoke.points); group.remove(aura.points); fx?.root.remove(); fx = null; };
   return G;

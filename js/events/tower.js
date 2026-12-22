@@ -15,18 +15,28 @@ import { addAtmosphere } from '../world/atmos.js';
 import { createBedroom } from '../world/bedroom.js';
 import { createLightBlade } from './lightblade.js';
 import { P } from '../personal.js';
+import { createStoneWalls } from '../world/stone-walls.js';
 import { ENDINGS, agneseEnding } from '../narrative-copy.js';
 import { addObjectContactShadow } from '../world/contact-shadows.js';
 
 export const TOWER = { z0: -300, w: 14, l: 18, h: 8.5 };
 const TEXT = ENDINGS;
 const BLADE_TEXT = ENDINGS.BLADE;
-export function createTower({ scene, mats, player, camera, audio, lights, instab, say, flags, scare, finish, warm, actBtn, combat }) {
+export function createTower({ scene, mats, player, camera, audio, lights, instab, say, flags, scare, finish, warm, flash, actBtn, combat }) {
   const T = { group: new THREE.Group(), opened: false, near: false };
   T.group.visible = false; scene.add(T.group);
   const blade = T.blade = createLightBlade({ group: T.group, camera, player, audio, say, warm, finish, z0: TOWER.z0, text: BLADE_TEXT });   // finale alternativo dal portale della cripta
-  const room = buildRoom(mats, { z0: TOWER.z0, w: TOWER.w, l: TOWER.l, h: TOWER.h, wall: 'tstone', floor: 'floorA', ceil: 'brick', pillarEvery: 6, pillar: 'tstone', dark: 0.95, seed: 31, door: { w: 2, h: 2.6 }, sideDoor: { side: 1, z: TOWER.z0 - 6.6, w: 2.0, h: 3.1 } });
-  T.group.add(room.group); const bedroom = createBedroom({ group: T.group, mats, zc: TOWER.z0 - 6.6 }); T.entry = decorTower(T.group, TOWER.z0); T.bounds = [room.bounds[0], room.bounds[1], TOWER.z0 - TOWER.l + 1.6, TOWER.z0 - 0.6];
+  const room = buildRoom(mats, { z0: TOWER.z0, w: TOWER.w, l: TOWER.l, h: TOWER.h, wall: 'tstone', wallInset: 0.075, wallShade: 0.12, floor: 'floorA', ceil: 'brick', pillarEvery: 6, pillar: 'none', dark: 0.95, seed: 31, door: { w: 2, h: 2.6 }, sideDoor: { side: 1, z: TOWER.z0 - 6.6, w: 2.0, h: 3.1 } });
+  {   // muri di pietra veri; l'intonaco resta dove ci sono i dipinti (room-details.js) e la scritta
+    const hw = TOWER.w / 2, z = TOWER.z0, L = TOWER.l;
+    for (const o of room.group.children) if (o.material === mats.tstone) o.renderOrder = 1;   // il fondo delle fughe si disegna dopo le pietre: dove e' coperto non costa nulla
+    room.group.add(T.stones = createStoneWalls({ mats, h: TOWER.h, dark: 0.95, coarse: globalThis.__quality === 'low', pillars: room.pillars, walls: [
+      { name: 'sinistra', o: [-hw, 0, z], r: [0, 0, -1], n: [1, 0, 0], len: L, plaster: [[12.6, 4.9, 2.6, 2.9], [6.85, 4.6, 4.0, 1.5]] },
+      { name: 'destra', o: [hw, 0, z], r: [0, 0, -1], n: [-1, 0, 0], len: L, holes: [[5.6, 7.6, 3.1]], plaster: [[6.35, 5.2, 3.5, 2.7], [12.6, 3.2, 2.7, 2.9]] },
+      { name: 'ingresso', o: [-hw, 0, z], r: [1, 0, 0], n: [0, 0, -1], len: TOWER.w, holes: [[hw - 1, hw + 1, 2.6]], plaster: [[hw, 4.3, 3.8, 1.9]] },
+      { name: 'fondo', o: [-hw, 0, z - L], r: [1, 0, 0], n: [0, 0, 1], len: TOWER.w, plaster: [[hw - 3, 3.6, 3.1, 1.6], [hw + 2.5, 3.6, 2.2, 2.2]] }] }));
+  }
+  T.group.add(room.group); const bedroom = createBedroom({ group: T.group, mats, slot: flash, zc: TOWER.z0 - 6.6 }); T.entry = decorTower(T.group, TOWER.z0); T.bounds = [room.bounds[0], room.bounds[1], TOWER.z0 - TOWER.l + 1.6, TOWER.z0 - 0.6];
   const zFar = TOWER.z0 - TOWER.l, loader = new GLTFLoader(), pending = [];
   const lampPos = [[0, 5.4, TOWER.z0 - 7], [0, 5.4, TOWER.z0 - 13]];
   T.baked=createBakedLighting({root:T.group,bounds:[-TOWER.w/2,TOWER.w/2,TOWER.z0-TOWER.l,TOWER.z0],height:TOWER.h,lamps:lampPos,color:0xffd4a0,occluders:room.pillars.map(([x,z])=>[x-.45,0,z-.45,x+.45,TOWER.h,z+.45])});T.baked.install(room.group);lights.registerBaked?.(T.baked);
@@ -52,6 +62,7 @@ export function createTower({ scene, mats, player, camera, audio, lights, instab
   const door = new THREE.Group(); door.position.set(0, 0, zFar + 0.15); T.group.add(door);
   let L = null, R = null;
   pending.push(new Promise(resolve => loader.load('assets/models/door.glb', (g) => { const m = g.scene; L = m.getObjectByName('large_castle_door_left'); R = m.getObjectByName('large_castle_door_right'); L?.rotation.set(0, 0, 0); R?.rotation.set(0, 0, 0); m.rotation.y = Math.PI; door.add(m); resolve(); }, undefined, () => resolve())));
+  pending.push(T.stones.userData.ready.then(() => T.baked.install(T.stones)));
   T.ready = Promise.all(pending);
   T.prepare = async () => { await T.baked.ready; await T.ready; return flags.bladeEnding ? blade.prepare() : combat?.prepare?.(); };
   { // l'oltre-porta è buio: sagoma ad arco nera davanti al muro, dietro i battenti (si vede solo oscurità, mai il muro)
@@ -77,7 +88,7 @@ export function createTower({ scene, mats, player, camera, audio, lights, instab
   const white = new THREE.Mesh(new THREE.PlaneGeometry(4, 4.2), new THREE.MeshBasicMaterial({ color: new THREE.Color(2, 2, 1.95), toneMapped: false, fog: false, transparent: true, opacity: 0 }));
   white.position.set(0, 2.1, zFar - 0.4); T.group.add(white);
 
-  T.onPreview = () => { if (T.entry) T.entry.visible = false; lights.addLamp(0, 5.4, TOWER.z0 - 7 + T.pdz, 0xffd4a0); };   // dal magazzino la soglia e' aperta finche' non entri
+  T.onPreview = () => { bedroom.update(0); if (T.entry) T.entry.visible = false; lights.addLamp(0, 5.4, TOWER.z0 - 7 + T.pdz, 0xffd4a0); };   // dal magazzino la soglia e' aperta finche' non entri
   T.enter = (seamless = false) => {
     st = 'idle'; T.fightDelay = -1; T.fightSaid = false;
     if (combat?.active || combat?.starting) combat.hideAll(); scare?.abort?.();
@@ -86,7 +97,7 @@ export function createTower({ scene, mats, player, camera, audio, lights, instab
     lights.setLamps(lampPos, 2.4, 0xffd4a0); fixtures.forEach((fixture, i) => { lights.lamps[i].mesh = fixture; }); lights.grade({ fog: 0x0a0503, hemi: [0x6a3e22, 0x120804, 0.42] }); scene.fog.density = 0.04; audio.duck(1, 1.5); instab.set(0.05, 6);
     warm.position.set(stovePos.x + 0.1, 1.0, stovePos.z + 0.2); warm.intensity = 36;
   };
-  T.leave = () => { T.fightDelay = -1; st = 'idle'; if (combat?.active || combat?.starting) combat.hideAll(); scare?.abort?.(); blade.abort(); T.group.visible = false; warm.intensity = 0; };
+  T.leave = () => { bedroom.light.release(); T.fightDelay = -1; st = 'idle'; if (combat?.active || combat?.starting) combat.hideAll(); scare?.abort?.(); blade.abort(); T.group.visible = false; warm.intensity = 0; };
 
   const dv = new THREE.Vector3(), fw = new THREE.Vector3(), ep = new THREE.Vector3(); let wt = 0, open = 0, st = 'idle';
   const bustMove = unseenMover({ camera, getObj: () => T.bust, max: 3, gap: 7, move: (n) => { turnToward(T.bust, player.pos, n); audio.shuffle?.(0.5, 0.22); } });

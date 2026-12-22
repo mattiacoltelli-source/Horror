@@ -33,8 +33,8 @@ c = a * (1 - .55 * deep[..., None]); c = c * (1 - d[..., None] * np.array([.14, 
 h = -1.0 * G(deep, 1) - .9 * G(hole, 1.5) + .25 * hole * (L - G(L, 6)) * 4 + .10 * (L - G(L, 3))
 save('wfloor', c, normal(h, 2.2), np.dstack([1 - .55 * np.clip(G(deep, 2) + .5 * hole, 0, 1), np.clip(.36 + .06 * d + .5 * np.maximum(deep, hole) + .08 * (dirt - .5), 0, 1), np.zeros((n, n))]))
 
-# --- intonaco: ritmo largo di pittura/malta/mattoni ---
-a = load('plaster.jpg'); L = a.mean(2); hp = L - G(L, 14); crack = ss(.0, -.22, L - G(L, 5)); red = ss(.10, .22, a[..., 0] - a[..., 2] - .0) * ss(.62, .45, L); red = G(red, 3)
+# --- intonaco senza i mattoni disegnati (plaster-only.jpg = plaster.jpg con le zone di mattoni riempite): i mattoni sono veri, in js/world/ruined-pillars.js ---
+a = load('plaster-only.jpg'); L = a.mean(2); hp = L - G(L, 14); crack = ss(.0, -.22, L - G(L, 5)); red = ss(.10, .22, a[..., 0] - a[..., 2] - .0) * ss(.62, .45, L); red = G(red, 3)
 damp = ss(.40, .75, noise(n, 9, [(90, 1), (30, .5)])); c = a * (1 - .30 * damp[..., None]) * (1 - .35 * crack[..., None])
 h = 1.1 * G(hp, 1.2) - .8 * G(crack, .8) - 1.4 * G(red, 2)
 save('plaster', c, normal(h, 2.6), np.dstack([1 - .6 * np.clip(G(crack, 1.5) + .3 * red, 0, 1), np.clip(.90 - .16 * damp, 0, 1), np.zeros((n, n))]))

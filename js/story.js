@@ -1,7 +1,7 @@
 // Regia del gioco: stanze, scelte (flags) e passaggi tra una stanza e l'altra (dissolvenza nel buio).
 import { onRoom as personalRoom, stopWhispers } from './personal.js';
 import { ROOM_LINES,noteReadingMs } from './narrative-copy.js';
-export function createStory({ scene, camera, controls, player, audio, hall, getCellar, getTower, getWh, getMorgue, getWard, say, lights, instab, prepare, onRoom, assets, prepareEnding }) {
+export function createStory({ scene, camera, controls, player, audio, hall, getCellar, getTower, getWh, getMorgue, getWard, say, lights, instab, prepare, onRoom, assets, prepareEnding, buildAhead }) {
   let busy = false, preparing = false, current = 'tunnel';
   const fade = document.getElementById('fade'), prep = document.getElementById('prep');
   const hideLegacy = (keep) => scene.children.forEach((o) => { if (!o.isLight && o !== camera && !o.userData.keep && !keep.includes(o)) o.visible = false; });
@@ -99,6 +99,7 @@ export function createStory({ scene, camera, controls, player, audio, hall, getC
           // kill the player; death and ascent never wait for a download.
           if(name==='warehouse'||name==='tower')await prepareEnding?.();
           if(assets)await assets.settled();
+          buildAhead?.(name);   // dopo l'attesa: i suoi file arrivano mentre si gioca, senza allungare il buio
         }); } finally { clearTimeout(wait); prep?.classList.remove('on'); }
         preparing = false;
         tell(name); personal(name);

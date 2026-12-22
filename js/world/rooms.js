@@ -1,6 +1,7 @@
 // Stanze rettangolari procedurali (pavimento, soffitto, muri a pannelli, pilastri, vano porta opzionale).
 // Stessa tecnica del tunnel: 1 mesh per materiale, UV in metri, colore vertice per umidità e variazione.
 import * as THREE from 'three';
+import { createRuinedPillars } from './ruined-pillars.js';
 import { Builder, gray } from './tunnel.js';
 import { TILES } from './materials.js';
 
@@ -13,7 +14,7 @@ export function buildRoom(mats, o) {
   // Bake quiet, room-scale variation instead of unrelated rectangular tints.
   // Linear height interpolation also matches unsplit neighbours alongside
   // lintels/secret panels; a clamped curve would expose their rectangular edge.
-  const wallColor = (x, y, z, base) => gray((base + .025 * Math.sin(x * .31 + z * .23) * Math.cos(z * .17 - x * .11)) * dark * (.5 + .5 * y / h));
+  const wallColor = (x, y, z, base) => gray((o.wallShade ?? 1) * (base + .025 * Math.sin(x * .31 + z * .23) * Math.cos(z * .17 - x * .11)) * dark * (.5 + .5 * y / h));
   // Continuous world UVs and shared corner colours: adjacent panels must not
   // look like separate photographs. Large, quiet variations are baked once.
   const floorColor = (x, z) => {
@@ -58,7 +59,8 @@ export function buildRoom(mats, o) {
       }
       seg(cursor, ze, 0, h);
     } };
-  wallQ(xl, 1); wallQ(xr, -1);
+  const inset = o.wallInset ?? 0;   // muratura vera davanti (stone-walls.js): la parete piatta arretra e resta come fondo scuro delle fughe
+  wallQ(xl - inset, 1); wallQ(xr + inset, -1);
   // pareti di testa (la prima con il vano porta)
   const endWall = (z, nz, opening) => { for (let x = xl; x < xr - 0.01; x += 1) {   // pannelli da 1 m: il vano porta (2 m) resta esatto
     const xe = Math.min(x + 1, xr), U = (xx) => xx / wu + 0.3;
@@ -68,19 +70,20 @@ export function buildRoom(mats, o) {
     if (opening && xe > left && x < right) { seg(x, Math.max(x, left), 0); seg(Math.max(x, left), Math.min(xe, right), opening.h); seg(Math.min(xe, right), xe, 0); }
     else seg(x, xe, 0);
   } };
-  endWall(z0 - (o.entryInset ?? 0), -1, door);   // entryInset: sposta la parete d'ingresso verso l'interno (es. stanza segreta dietro un muro: evita il z-fighting con la faccia del muro che la copre)
-  if (!o.openEnd) endWall(z1, 1, o.exit || null);   // exit: varco d'uscita in fondo   // openEnd: niente parete di fondo (si continua in un'altra stanza)
+  endWall(z0 + inset - (o.entryInset ?? 0), -1, door);   // entryInset: sposta la parete d'ingresso verso l'interno (es. stanza segreta dietro un muro: evita il z-fighting con la faccia del muro che la copre)
+  if (!o.openEnd) endWall(z1 - inset, 1, o.exit || null);   // exit: varco d'uscita in fondo   // openEnd: niente parete di fondo (si continua in un'altra stanza)
   // pilastri in pietra lungo i muri
   const pillars = [];
   if (pillarEvery) for (let z = z0 - pillarEvery * 0.6; z > z1 + 1; z -= pillarEvery) for (const sx of [-1, 1]) {
-    const x = cx + sx * (w / 2 - 0.5), r = 0.45; pillars.push([x, z]);
+    const x = cx + sx * (w / 2 - 0.5), r = 0.45; pillars.push([x, z]); if (pillar === 'ruined' || pillar === 'none') continue;
     const quad = (P, UVs, N) => B.quad(pillar, P, UVs, [gray(.45 * dark), gray(.45 * dark), gray(.45 * dark), gray(.45 * dark)], N);
     for (const [ax, az, bx, bz, nx, nz] of [[x - r, z + r, x + r, z + r, 0, 1], [x + r, z + r, x + r, z - r, 1, 0], [x + r, z - r, x - r, z - r, 0, -1], [x - r, z - r, x - r, z + r, -1, 0]])
       { const metric = pillar !== 'stone', [pu, pv] = TILES[pillar], u0 = metric ? (z * .37 + sx * .21 + nx * .3 + nz * .11) : 0, du = metric ? 2 * r / pu : 1, v0 = metric ? z * .13 : 0, dv = h / (metric ? pv : 1.8);   // intonaco: misure reali e ogni faccia diversa
         quad([[ax, 0, az], [bx, 0, bz], [bx, h, bz], [ax, h, az]], [[u0, v0], [u0 + du, v0], [u0 + du, v0 + dv], [u0, v0 + dv]], [nx, 0, nz]); }
   }
-  const group = B.build(mats), ceiling=o.separateCeiling?ceilingBuilder.build(mats).children[0]:null;
+  const group = B.build(mats), ruined = pillar === 'ruined' ? createRuinedPillars({ mats, pillars, h, cx, dark, tile: TILES.plaster }) : null; if (ruined) group.add(ruined);   // pilastri veri: mattoni, intonaco spesso, detriti
+  const ceiling=o.separateCeiling?ceilingBuilder.build(mats).children[0]:null;
   if(ceiling){ceiling.name='soffitto-separato';group.add(ceiling);}
   const sidePanels = Object.fromEntries(Object.entries(panels).map(([key, b]) => [key, b.build(mats)]));
-  return { group, bounds: [xl + 0.5, xr - 0.5, z1 + 0.6, z0 - 0.4], pillars, sidePanels, ceiling };
+  return { ready: ruined?.userData.ready, group, bounds: [xl + 0.5, xr - 0.5, z1 + 0.6, z0 - 0.4], pillars, sidePanels, ceiling };
 }

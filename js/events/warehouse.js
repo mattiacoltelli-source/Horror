@@ -20,6 +20,7 @@ import { addObjectContactShadow } from '../world/contact-shadows.js';
 import { createWarehouseBridge } from './warehouse-bridge.js';
 import { createAftermathPause } from '../narrative-pacing.js';
 import { createScenePreparation } from '../render/scene.js';
+import { firstDraw } from '../render/first-draw.js';
 import { finishWeaponMetal } from '../world/weapon-metal.js';
 import { placeCartDisplay } from '../world/cart-display.js';
 import { sealLampDiffuser } from '../world/lamp-diffuser.js';
@@ -37,7 +38,7 @@ export function createWarehouse({ scene, mats, player, camera, controls, audio, 
   const bridge=W.bridge=new URLSearchParams(location.search).get('ponte')==='0'?null:createWarehouseBridge({group:W.group,room,mats,player,audio,renderer,scene,camera,gaze,z0:WH.z0,width:WH.w,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,narrationBusy:()=>performance.now()<(say?.noteUntil||0),escape:cinematic});
   const escape=W.escape=cinematic?createHybridEscape({group:W.group,scene,structure:room.group,mats,bridge,player,controls,camera,audio,z0:WH.z0,onDeath:onEscapeDeath,wallPanels:openings.map(o=>room.sidePanels[o.panel]),ceiling:room.ceiling,renderer,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches}):null;
   if(escape)bridge.onTrigger=()=>escape.start();
-  const prepareHidden=createScenePreparation(renderer,scene,camera);
+  const prepareHidden=createScenePreparation(renderer,scene,camera,{firstDraw});
   W.prepare=async()=>{
     await W.baked.ready;
     await bridge?.prepare();W.baked.install(room.group);if(escape){W.baked.install(escape.art.wallRoot);W.baked.install(escape.art.ceiling.root);W.baked.install(escape.group);}
