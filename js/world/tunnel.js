@@ -195,8 +195,11 @@ export function buildTunnel(mats) {
   // pavimento della stanza buia oltre il portone (si vede solo con la torcia)
   {
     const [fu, fv] = TILES.floorB, c = gray(0.35), x = 1.0;
-    B.quad('floorB', [[-x, 0, Z_END], [x, 0, Z_END], [x, 0, Z_END - 6], [-x, 0, Z_END - 6]],
-      [[-x / fu, -Z_END / fv], [x / fu, -Z_END / fv], [x / fu, (-Z_END + 6) / fv], [-x / fu, (-Z_END + 6) / fv]], [c, c, c, c], [0, 1, 0]);
+    B.quad('floorB', [[-x, 0, Z_END], [x, 0, Z_END], [x, -.015, Z_END - .36], [-x, -.015, Z_END - .36]],
+      [[-x / fu, -Z_END / fv], [x / fu, -Z_END / fv], [x / fu, (-Z_END + .36) / fv], [-x / fu, (-Z_END + .36) / fv]], [c, c, c, c], [0, 1, 0]);
+    B.quad('floorB', [[-x, -.015, Z_END - .36], [x, -.015, Z_END - .36], [x, -.015, Z_END - 6], [-x, -.015, Z_END - 6]],   // poco sotto quello della sala: non devono contendersi gli stessi pixel
+
+      [[-x / fu, (-Z_END + .36) / fv], [x / fu, (-Z_END + .36) / fv], [x / fu, (-Z_END + 6) / fv], [-x / fu, (-Z_END + 6) / fv]], [c, c, c, c], [0, 1, 0]);
   }
 
   // Pareti di testa: strisce verticali che seguono la volta; in fondo c'è il vano del portone (vuoto nero dietro)

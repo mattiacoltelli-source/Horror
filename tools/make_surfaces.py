@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Ricava colore, rilievo (normal GL) e AO/ruvidita' dalle immagini in tools/surfaces-src.
-Uso: python3 tools/make_surfaces.py   -> assets/tex/{wfloor,plaster,wceil}_{c,n,orm}.jpg
+Uso: python3 tools/make_surfaces.py   -> assets/tex/{wfloor,plaster,wceil,tstone}_{c,n,orm}.jpg
 Il rilievo e' stimato dalla luminosita' (fughe, crepe e buchi scuri = piu' bassi): tutto periodico, niente giunte."""
 import os
 import numpy as np
@@ -43,3 +43,9 @@ save('plaster', c, normal(h, 2.6), np.dstack([1 - .6 * np.clip(G(crack, 1.5) + .
 I = Image.open(os.path.join(SRC, 'ward-ceiling.jpg')).convert('RGB').crop((5, 5, 1018, 1018)).resize((1024, 1024), Image.LANCZOS)
 a = np.asarray(I).astype(np.float32) / 255; L = a.mean(2); void = G((G(L, 3) < .13).astype(float), 1); h = 1.0 * (G(L, 1) - G(L, 8)) - .5 * void
 save('wceil', a * (1 - .5 * void[..., None]), normal(h, 2.0), np.dstack([1 - .7 * void, np.full_like(L, .92), np.zeros_like(L)]))
+
+# --- torre: pietra bruciata; blocchi e intonaco sporgono, fughe e fuliggine rientrano ---
+a = load('burnt-stone.jpg'); L = a.mean(2); n = 1024; seam = ss(-.02, -.16, G(L, 1) - G(L, 16)); ash = ss(.30, .12, G(L, 4))
+pale = ss(.46, .62, G(L, 3)); a = a * (1 - .52 * pale)[..., None]; a = a * np.clip(.42 / np.maximum(G(a.mean(2), 45), .1), .75, 1.35)[..., None]   # l'intonaco chiaro torna vicino al tono della pietra: a ripeterlo sembrava una carta a fiori
+c = a * (1 - .30 * seam[..., None]); h = 1.5 * G(L - G(L, 16), 1.3) - .9 * G(seam, 1.5)
+save('tstone', c, normal(h, 2.8), np.dstack([1 - .6 * G(seam, 2), np.clip(.93 - .10 * ash, 0, 1), np.zeros((n, n))]))

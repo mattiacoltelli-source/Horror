@@ -2,6 +2,7 @@
 // Pareti con carta da parati floreale bruciata, pavimento d'assi annerite, letto, comodino con la lampada che sfarfalla, giocattoli, sedia a rotelle, segni d'altezza a matita sullo stipite.
 import * as THREE from 'three';
 import { buildRoom } from './rooms.js';
+import { TILES } from './materials.js';
 import { writingDecals } from './blood.js';
 import { addExtras } from './extra.js';
 
@@ -16,8 +17,9 @@ export function createBedroom({ group, mats, zc, x0 = 7.0, w = 3.4, l = 3.4, h =
   // cornice ad arco attorno al varco (spalletta di pietra)
   const sh = new THREE.Shape(); sh.moveTo(-1.3, 0); sh.lineTo(1.3, 0); sh.lineTo(1.3, 3.3); sh.lineTo(-1.3, 3.3); sh.lineTo(-1.3, 0);
   const hole = new THREE.Path(); hole.moveTo(-1.0, 0); hole.lineTo(-1.0, 2.1); hole.absarc(0, 2.1, 1.0, Math.PI, 0, true); hole.lineTo(1.0, 0); hole.lineTo(-1.0, 0); sh.holes.push(hole);
-  const stoneM = mats.stone.clone(); stoneM.vertexColors = false; stoneM.color.setRGB(0.2, 0.185, 0.175);
-  const arch = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.3, bevelEnabled: false, curveSegments: 18 }), stoneM); arch.rotation.y = -Math.PI / 2; arch.position.set(x0, 0, zc); G.add(arch);
+  const stoneM = mats.tstone.clone(); stoneM.vertexColors = false; stoneM.color.setRGB(0.26, 0.245, 0.23);   // la stessa pietra bruciata della torre
+  const archGeo = new THREE.ExtrudeGeometry(sh, { depth: 0.3, bevelEnabled: false, curveSegments: 18 }); { const uv = archGeo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / TILES.tstone[0] + .4, uv.getY(i) / TILES.tstone[1]); }
+  const arch = new THREE.Mesh(archGeo, stoneM); arch.rotation.y = -Math.PI / 2; arch.position.set(x0, 0, zc); G.add(arch);
 
   // carta da parati bruciata sui tre muri (un pannello per muro, specchiato sul secondo per non ripetersi) e pavimento d'assi annerite
   const paper = (flip) => new THREE.MeshStandardMaterial({ map: loadTex('assets/tex/wallpaper_burnt.jpg', 1, 1, flip), color: new THREE.Color(0.5, 0.46, 0.42), roughness: 1 });

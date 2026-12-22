@@ -25,7 +25,7 @@ export function createTower({ scene, mats, player, camera, audio, lights, instab
   const T = { group: new THREE.Group(), opened: false, near: false };
   T.group.visible = false; scene.add(T.group);
   const blade = T.blade = createLightBlade({ group: T.group, camera, player, audio, say, warm, finish, z0: TOWER.z0, text: BLADE_TEXT });   // finale alternativo dal portale della cripta
-  const room = buildRoom(mats, { z0: TOWER.z0, w: TOWER.w, l: TOWER.l, h: TOWER.h, wall: 'stone', floor: 'floorA', ceil: 'brick', pillarEvery: 6, dark: 0.95, seed: 31, door: { w: 2, h: 2.6 }, sideDoor: { side: 1, z: TOWER.z0 - 6.6, w: 2.0, h: 3.1 } });
+  const room = buildRoom(mats, { z0: TOWER.z0, w: TOWER.w, l: TOWER.l, h: TOWER.h, wall: 'tstone', floor: 'floorA', ceil: 'brick', pillarEvery: 6, pillar: 'tstone', dark: 0.95, seed: 31, door: { w: 2, h: 2.6 }, sideDoor: { side: 1, z: TOWER.z0 - 6.6, w: 2.0, h: 3.1 } });
   T.group.add(room.group); const bedroom = createBedroom({ group: T.group, mats, zc: TOWER.z0 - 6.6 }); T.entry = decorTower(T.group, TOWER.z0); T.bounds = [room.bounds[0], room.bounds[1], TOWER.z0 - TOWER.l + 1.6, TOWER.z0 - 0.6];
   const zFar = TOWER.z0 - TOWER.l, loader = new GLTFLoader(), pending = [];
   const lampPos = [[0, 5.4, TOWER.z0 - 7], [0, 5.4, TOWER.z0 - 13]];

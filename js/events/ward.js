@@ -103,12 +103,12 @@ export function createWard({ scene, mats, player, camera, audio, lights, instab,
     for(const door of serviceDoors){const surround=createRustedDoorFrame({width:door.w,height:door.h,depth:.14,lip:.012,material:mats.rust});surround.position.set(door.side*(hw-.245),0,door.z);surround.rotation.y=-door.side*Math.PI/2;surround.name='stipite-servizio-incassato';R.group.add(surround);}
     // (nessun cartello EXIT: restava visibile e luminoso anche dall'obitorio)
     { const lp = await get('../wlamp'); if (lp) for (const [x, , z] of lampPos) { const o = lp.clone(true), b = new THREE.Box3().setFromObject(o), g = new THREE.Group(); const sc = 0.5 / Math.max(b.max.x - b.min.x, b.max.y - b.min.y); o.scale.setScalar(sc); o.rotation.x = Math.PI / 2; o.updateMatrixWorld(true); b.setFromObject(o); const c = b.getCenter(new THREE.Vector3()); o.position.set(-c.x, -b.max.y, -c.z); g.add(o); g.position.set(x, h - 0.02, z); R.group.add(g); } }
-    R.chair = await place('wheel_chair', 0.9, 0.43 * 0.68, z0 - 11, 2.6, { dark: 0.7, desat: 0.85, scale: 0.68 });
+    R.chair = await place('wheel_chair', 0.9, 0.43 * 0.68, z0 - 11, 2.6, { dark: 0.8, desat: 0.25, scale: 0.68 });
     if(R.chair){
       R.chair.traverse(o=>{if(o.isMesh)o.userData.keepParent=true;});
       addObjectContactShadow(R.chair,R.chair,{floorParent:R.group,strength:.28});
     }
-    { const bd = await get('../hs_bed'); if (bd) { const o = bd.clone(true), b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), g = new THREE.Group(); o.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.color.multiplyScalar(0.55); desat(m.material, 0.6); } }); const sc = 2.0 / Math.max(b.max.x - b.min.x, b.max.z - b.min.z); o.scale.setScalar(sc); b.setFromObject(o); o.position.set(-c.x * sc, -b.min.y, -c.z * sc); g.add(o); g.position.set(-1.2, 0, z0 - 15.2); g.rotation.y = 0.04; R.group.add(g); addObjectContactShadow(R.group,g,{strength:.24}); } }
+    { const bd = await get('../hs_bed'); if (bd) { const o = bd.clone(true), b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), g = new THREE.Group(); o.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.color.multiplyScalar(0.5); desat(m.material, 0.2); } }); const sc = 2.0 / Math.max(b.max.x - b.min.x, b.max.z - b.min.z); o.scale.setScalar(sc); b.setFromObject(o); o.position.set(-c.x * sc, -b.min.y, -c.z * sc); g.add(o); g.position.set(-1.2, 0, z0 - 15.2); g.rotation.y = 0.04; R.group.add(g); addObjectContactShadow(R.group,g,{strength:.24}); } }
     R.loaded = true; R.resolveReady?.(); R.bend?.prepare();   // tutto il reparto e' arrivato: se la piega e' attiva, lo prepara a fette (con il reparto nascosto)
   })().catch((e) => console.error('reparto: caricamento dei pezzi', e));
   // sporco sui muri e sangue vecchio

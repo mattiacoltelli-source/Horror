@@ -1,6 +1,7 @@
 // Materiali PBR dai set di texture in assets/tex (color sRGB, normal GL, ORM = AO/Rough/Metal).
 import * as THREE from 'three';
 import { wetFloor } from './wet-floor.js';
+import { sootWall } from './soot-wall.js';
 
 const loader = new THREE.TextureLoader();
 const pendingImages = [];
@@ -27,6 +28,9 @@ export const TILES = {
   rust: [1.2, 1.2],
   mfloor: [1.9, 1.9],
   plaster: [2.3, 2.3],
+  mceil: [3.1, 3.1],
+  tstone: [3.0, 3.0],
+  hfloor: [1.6, 1.6],
 };
 
 export function makeMaterials(base = 'assets/tex/') {
@@ -52,6 +56,9 @@ export function makeMaterials(base = 'assets/tex/') {
   m.floorB = set('floorB', { tint: 0xb8b2a8, nrm: 1.3, wet: 0.72 });
   m.rust = set('rust', { metal: true, noAO: true, tint: 0xd0c8c0, nrm: 1.0 });
   m.mfloor = wetFloor(set('wfloor', { tint: 0xe8ece2, nrm: 1.2 }));   // reparto e obitorio: piastrelle rotte, sporco e pozze
-  m.plaster = set('plaster', { tint: 0xa8a49e, nrm: 1.3 });   // cantina: intonaco scrostato su pilastri e arco
+  m.plaster = set('plaster', { tint: 0xa8a49e, nrm: 1.3 });   // cantina (pilastri, arco): intonaco scrostato
+  m.mceil = m.plaster.clone(); m.mceil.normalScale.set(.45, .45);   // soffitto dell'obitorio: stesso intonaco, rilievo piu' piatto
+  m.tstone = sootWall(set('tstone', { tint: 0xf4ebe0, nrm: 1.4 }));   // torre: pietra bruciata
+  m.hfloor = wetFloor(m.floorB.clone());   // sala della folla: stesso pavimento, con sporco e pozze (texture condivise)
   return m;
 }
