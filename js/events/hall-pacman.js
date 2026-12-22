@@ -19,7 +19,7 @@ const ss = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const sss = (x) => { x = clamp(x, 0, 1); return x * x * x * (x * (6 * x - 15) + 10); };   // partenza e arrivo dolcissimi
 export const PACMAN_TIMING = { beat: .8, form: 3.8, open: 3.8, swallow: 1.3, grin: 1.2, vanish: 2.8 };
 // valori regolabili (laboratorio: labs/pacman/): posizione a destra/avanti/altezza rispetto a chi guarda, raggio, rotazione della bocca, sguardo verso di lui, campo visivo (largo: il mostro vicino e di lato sta nell'inquadratura), imbuto, trasparenza fumi, vortice, alone, occhio, durata del risucchio
-export const PACMAN_TUNE = { side: 4, fwd: 9, up: .9, r: 1.16, mouthYaw: .65, look: .16, fov: 100, funnel: .6, smokeAlpha: .55, vortex: 1, aura: .8, eye: .7, feed: 8.4, wispRate: 1.45, wispTurns: 1.5, wispSize: 1.65, vTurns: 2.15, vSize: 1, vLen: 1.7, vSpeed: 1, crackGlow: .4, crackHue: .04, crackAmt: 1, burnGlow: .6, vDur: 3.4, vSpots: 1, fil: 1, filLen: 1.4, filThin: 1, filDark: .35, haze: .3 };
+export const PACMAN_TUNE = { side: 4, fwd: 9, up: .9, r: 1.16, mouthYaw: .65, look: .16, fov: 100, funnel: .6, smokeAlpha: .55, vortex: 1.2, aura: .96, eye: .7, feed: 8.4, wispRate: 1.45, wispTurns: 1.5, wispSize: 1.65, vTurns: 2.15, vSize: 1, vLen: 1.7, vSpeed: 1, crackGlow: .4, crackHue: .04, crackAmt: 1, burnGlow: .6, vDur: 3.4, vSpots: 1, fil: 1, filLen: 1.4, filThin: 1, filDark: .35, haze: .3 };
 const MOUTH = { closed: .045, wide: .84 };
 
 export function createHallPacman({ group, camera, player, controls, audio, say, lowQuality = false, timing = {} }) {
@@ -84,6 +84,7 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
     camPos.copy(E0); camQ.copy(Q0); camFov = camera.fov;
     owner = { updatePlayer() { if (G.state !== 'idle' && G.state !== 'done') applyPose(); } }; player.motionOwner = owner;
     makeFx(); setFx(0); sigil.start(() => G.beginForm());   // il tracciato e' subito li': nessuna attesa
+    say?.('disegna la bocca del muro. è così che lo chiami.', 6500);   // spiega il gesto: il Pac-Man esce solo se lo si disegna
   };
   // disegno compiuto: il Pac-Man comincia a formarsi di fianco
   G.beginForm = () => {
