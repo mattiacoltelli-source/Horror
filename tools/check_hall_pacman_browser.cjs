@@ -29,11 +29,11 @@ const arc = async (page, cx, cy, r, a0, a1, n = 70) => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const results = {};
   try {
-    // ---- 1) senza Alice niente cambia: nessun gate, il tempo della sala non si ferma mai
-    { const { ctx, page, errors } = await boot(browser, '?start=porta&debug=1'); await toPortal(page);
-      const info = await page.evaluate(() => { const A = __g.hall.alice; let held = false; for (let i = 0; i < 90; i++) { __g.sim(.5, 1 / 30); if (A.holding) held = true; } return { gate: !!A.gate, held, done: A.done, overlay: !!document.getElementById('pacman-draw') }; });
-      assert.equal(info.gate, false, 'versione normale: nessun Pac-Man'); assert.equal(info.held, false); assert.equal(info.overlay, false); assert.ok(info.done, 'la sala finisce da sola come prima');
-      assert.deepEqual(errors, [], 'nessun errore (normale)'); results.normal = info; await ctx.close(); }
+    // ---- 1) tutte le versioni (standard e profili): il Pac-Man c'e' e il tempo della sala si ferma ad aspettare il disegno
+    for (const qs of ['?start=porta&debug=1', '?per=elisa&start=porta&debug=1']) { const { ctx, page, errors } = await boot(browser, qs); await toPortal(page);
+      const info = await page.evaluate(() => { const A = __g.hall.alice; let held = false; for (let i = 0; i < 90; i++) { __g.sim(.5, 1 / 30); if (A.holding) held = true; } return { gate: !!A.gate, held, done: A.done, overlay: !!document.getElementById('pacman-sigil') }; });
+      assert.equal(info.gate, true, qs + ': c\'e\' il Pac-Man'); assert.equal(info.held, true, qs + ': la sala aspetta il disegno'); assert.equal(info.overlay, true, qs + ': c\'e\' la guida'); assert.equal(info.done, false);
+      assert.deepEqual(errors, [], 'nessun errore ' + qs); results[qs] = info; await ctx.close(); }
     // ---- 2) Alice: il tempo si ferma, parte la ripresa (si forma di fianco, la camera entra, risucchia, esce) e le figure spariscono
     { const { ctx, page, errors } = await boot(browser, '?per=alice&start=porta&debug=1'); await toPortal(page);
       assert.equal(await page.evaluate(() => !!__g.hall.alice.gate), true, 'Alice: gate presente');

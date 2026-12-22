@@ -170,7 +170,7 @@ import('./events/portal-eyes.js').then(m => m.upgradeTunnelEyes(drainPresence)).
 // Sala della folla: il portale con le creature di fumo (approvato in Alice) vale per tutte le versioni; ?sala=orig o "riduci movimento" restano sull'evento originale.
 const hallPortalOn = q.get('sala') !== 'orig' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 let hallPortalModule = null, hallPacmanModule = null;
-const hallPacmanOn = PKEY === 'alice' && q.get('pacman') !== '0';   // Pac-Man cinematografico nella sala della folla: solo ?per=alice (?pacman=0 lo spegne)
+const hallPacmanOn = hallPortalOn && q.get('pacman') !== '0';   // Pac-Man da disegnare nella sala della folla (approvato in Alice, ora in tutte le versioni; ?pacman=0 lo spegne)
 // Aspetto della folla scelto nel Creature Lab (js/events/creature-saved.js, HALL_CROWD). ?mostro=orig: aspetto originale. I moduli si caricano prima, cosi' l'applicazione e' sincrona e avviene prima di prepare().
 let hallTune = null;
 const hallTuneReady = hallPortalOn && q.get('mostro') !== 'orig'

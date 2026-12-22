@@ -30,8 +30,8 @@ function generic() {
 const retired=/^(steve|tommy|laya|laia)$/.test(key);
 export const P = retired ? null : PRESETS[key] || (/^[a-zàèéìòù' -]{2,14}$/i.test(raw) ? generic() : null);
 export const PKEY = P ? key : '';
-// Pac-Man della sala della folla (solo ?per=alice; ?pacman=0 lo spegne): il tunnel e il registro lo annunciano solo quando esiste davvero
-export const PACMAN_STORY = PKEY === 'alice' && qs.get('pacman') !== '0';
+// Pac-Man della sala della folla, per tutte le versioni (?pacman=0 lo spegne; senza portale, cioe' ?sala=orig o "riduci movimento", non c'e'): il tunnel e il registro lo annunciano solo quando esiste davvero
+export const PACMAN_STORY = qs.get('pacman') !== '0' && qs.get('sala') !== 'orig' && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
 // città: i profili già fatti sono di Bologna; un link può cambiarla con &citta=Nome (il modulo del link normale la chiede). Vuota = nessuna menzione.
 const _c = (qs.get('citta') || (PRESETS[key] ? 'Bologna' : '')).trim();
 export const CITY = P && /^[A-Za-zÀ-ÖØ-öø-ÿ' -]{2,20}$/.test(_c) ? _c.toLowerCase().replace(/(^|[ '-])([a-zà-ÿ])/g, (m, a, b) => a + b.toUpperCase()) : '';   // 'elisa' | 'yana' | altro nome | ''

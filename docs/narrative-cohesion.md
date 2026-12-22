@@ -223,10 +223,12 @@ lascia la regia all'epilogo; le ombre congelate della cantina non bloccano la
 lettura negli annessi; la sorella fuori inquadratura non impedisce di leggere
 la nota del magazzino.
 
-## Versione Alice: il Pac-Man (sala della folla)
+## Il Pac-Man (sala della folla)
 
-Solo con `?per=alice` (`?pacman=0` lo spegne). La bocca da disegnare non arriva
-dal nulla e non viene spiegata:
+Approvato in Alice, ora in tutte le versioni (profili e partita standard) che
+hanno il portale della sala; `?pacman=0` lo spegne, `?sala=orig` e «riduci
+movimento» tornano alla sala originale senza Pac-Man. La bocca da disegnare non
+arriva dal nulla e non viene spiegata:
 
 - **Tunnel**: poco prima del portone, sul muro destro, una bocca aperta dipinta
   con sangue secco (`assets/tex/sym_pacman.png`, generata da

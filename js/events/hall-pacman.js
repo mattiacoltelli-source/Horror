@@ -1,4 +1,4 @@
-// SALA DELLA FOLLA — IL PAC-MAN (solo versione Alice, ?per=alice). Prima si disegna il Pac-Man (sigillo di luce), poi ripresa cinematografica.
+// SALA DELLA FOLLA — IL PAC-MAN (tutte le versioni col portale; ?pacman=0 lo spegne). Prima si disegna il Pac-Man (sigillo di luce), poi ripresa cinematografica.
 // Quando le figure di fumo sono arrivate tutte, il tempo della sala si ferma (hall-portal.js: A.holding) e parte la sequenza (senza entrare nel mostro):
 //  0) draw    : appena le figure sono arrivate compare subito il tracciato di luce di un Pac-Man (cerchio con uno spicchio in meno): va disegnato col dito (pacman-sigil.js), con onde d'acqua di luce
 //  1) form    : (a disegno compiuto) di fianco al giocatore (a destra, un po' avanti) si addensa un Pac-Man di roccia carbonizzata, di profilo, la bocca rivolta verso la sala; la camera si gira a guardarlo
