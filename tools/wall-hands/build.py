@@ -72,6 +72,42 @@ def sculpt(V,T,B):   # mano ossuta: nocche larghe, falangi scavate, tendini sul 
             a=pos[i];b=wrist+np.array([.012,-.012,(a[2]-wrist[2])*.35]);s=np.clip((V-a)@(b-a)/((b-a)@(b-a)),0,1);dd=(V-a-np.outer(s,b-a));dist=np.hypot(dd[:,2],dd[:,1]);h+=g(dist,.0032)*up*.0016*np.sin(np.pi*np.clip(s*.9+.1,0,1));h-=g(dist-.0095,.004)*up*.0009*np.sin(np.pi*s)
     return V+N*h[:,None]
 
+def decimate(V,B,T,U,goal):   # per le mani lontane: si tolgono i vertici che contano meno; le cuciture della pelle restano ferme
+    T=T.copy();U=U.copy();n=len(V);uvs=[set() for _ in range(n)]
+    for t,u in zip(T,U):
+        for a,b in zip(t,u):uvs[a].add((round(b[0],5),round(b[1],5)))
+    lock=np.array([len(x)>1 for x in uvs]);Qm=np.zeros((n,4,4))
+    for t in T:
+        m=np.cross(V[t[1]]-V[t[0]],V[t[2]]-V[t[0]]);a=np.linalg.norm(m);m=m/(a+1e-15);q=np.r_[m,-m@V[t[0]]];
+        for i in t:Qm[i]+=np.outer(q,q)*a
+    alive=np.ones(len(T),bool);inc=[set() for _ in range(n)]
+    for k,t in enumerate(T):
+        for i in t:inc[i].add(k)
+    cost=lambda a,b:(lambda p:p@(Qm[a]+Qm[b])@p)(np.r_[V[b],1])+1e-10*((V[a]-V[b])@(V[a]-V[b]))
+    import heapq
+    nb_=lambda a:{int(j) for k in inc[a] for j in T[k]}-{a};h=[(cost(a,b),a,b,0) for a in range(n) if not lock[a] for b in nb_(a)];heapq.heapify(h);ver=np.zeros(n,int);left=len(T)
+    while h and left>goal:
+        c,a,b,v=heapq.heappop(h)
+        if lock[a] or v!=ver[a]+ver[b] or b not in nb_(a) or len(nb_(a)&nb_(b))!=2:continue
+        bad=False
+        for k in inc[a]-inc[b]:
+            t=T[k];o=np.cross(V[t[1]]-V[t[0]],V[t[2]]-V[t[0]]);w=[V[b] if i==a else V[i] for i in t];m=np.cross(w[1]-w[0],w[2]-w[0])
+            if o@m<.35*np.linalg.norm(o)*np.linalg.norm(m):bad=True;break
+        if bad:continue
+        uv={}
+        for k in inc[a]&inc[b]:uv[0]=U[k][list(T[k]).index(b)]
+        for k in list(inc[a]):
+            if b in T[k]:
+                alive[k]=False;left-=1
+                for i in T[k]:inc[i].discard(k)
+            else:
+                i=list(T[k]).index(a);T[k][i]=b;U[k][i]=uv[0];inc[b].add(k)
+        inc[a]=set();Qm[b]+=Qm[a];ver[b]+=1
+        for x in nb_(b):
+            if not lock[b]:heapq.heappush(h,(cost(b,x),b,x,ver[b]+ver[x]))
+            if not lock[x]:heapq.heappush(h,(cost(x,b),x,b,ver[x]+ver[b]))
+    T=T[alive];U=U[alive];use=np.unique(T);m=np.zeros(n,int);m[use]=np.arange(len(use));return V[use],B[use],m[T],U
+
 # --- pelle dalle foto
 def photo(name,box,sig,skin,er):
     im=np.asarray(Image.open(SRC+name).convert('RGB')).astype(float)[box[1]:box[3],box[0]:box[2]]/255;L=im@np.array([.3,.59,.11]);m=(L>skin[0])&(im[...,0]-im[...,2]>skin[1]);m=nd.binary_opening(m,iterations=2);lb,k=nd.label(m);m=lb==1+np.argmax(nd.sum(m,lb,range(1,k+1)));m=nd.binary_erosion(nd.binary_fill_holes(m),iterations=er)
@@ -123,12 +159,18 @@ def bake(V,T,U):
     H0=np.array([hu[v] for v in loop]);ce=np.array([U0[(T0==v).any(1)].reshape(-1,2).mean(0) for v in loop]);H0=H0+unit(ce-H0)*.008;A0=np.array([uva(0,k) for k in range(n)])+[.008,0];dlt=pick(H0)-pick(A0);dlt=np.r_[dlt,dlt[:1]]
     ay=np.arange(int(.300*TEX));ax=np.arange(int(.40*TEX));ar=np.clip(((ay+.5)/TEX-.012)/.275,0,1);dl=np.stack([np.interp(ar,arc,nd.gaussian_filter1d(dlt[:,i],.7,mode='nearest')) for i in range(3)],1);fall=1-sm(.0,.13,(ax+.5)/TEX-.012);im[:len(ay),:len(ax)]+=dl[:,None]*fall[None,:,None]
     N1=nd.gaussian_filter(nail,.8)[...,None];dn=np.clip(nd.gaussian_filter(np.random.default_rng(9).standard_normal((TEX,TEX)),2.5)*4,-1,1)[...,None];tn=(low*.5+np.array([.53,.45,.37])*.5)*(1+dn*.16);im=im*(1-N1*.8)+tn*N1*.8+np.array([.10,.09,.08])*(nd.gaussian_filter(lun*nail,1.5)[...,None]);R1=np.clip(nd.gaussian_filter(rim,.7),0,1)[...,None];im=im*(1-R1*np.array([.36,.42,.47]))
+    # avambraccio: pelle liscia con vene in rilievo e chiazze; la foto del polso, ripetuta, faceva una corteccia
+    y0,y1,x1=int(.012*TEX),int(.287*TEX),int(.40*TEX);h_=y1-y0;rv=np.random.default_rng(21);wr=lambda a,s:nd.gaussian_filter(a,s,mode=('wrap','nearest'));blk=im[y0:y1,:x1];base=np.stack([wr(blk[...,i],(26,34)) for i in range(3)],-1)
+    fog=lambda sy,sx,g:(lambda q:q/q.std()*g)(wr(rv.standard_normal((h_,x1)),(sy,sx)));mot=fog(9,14,.030)+fog(3,4,.016)+fog(.8,1.0,.012);red=fog(16,24,.018);vein=np.zeros((h_,x1));X=np.arange(x1);Yv=np.arange(h_)[:,None]
+    for at,w,g,x0 in((.18,3.4,1.,0),(.27,2.6,.8,60),(.40,3.,.9,0),(.62,2.4,.6,30),(.83,2.8,.7,0),(.93,2.2,.5,110)):
+        c=at*h_+np.cumsum(nd.gaussian_filter1d(rv.standard_normal(x1),14)*1.5);d=np.abs(np.mod(Yv-c[None]+h_/2,h_)-h_/2);vein=np.maximum(vein,np.exp(-(d/w)**2)*g*(.55+.45*np.sin(X/41.+at*20))*sm(x0,x0+40,X))
+    arm_=base*(1+mot)[...,None]+red[...,None]*np.array([1.,-.35,-.3])-vein[...,None]*np.array([.050,.026,.012]);kf=sm(.020*TEX,.062*TEX,X)[None,:,None];im[y0:y1,:x1]=blk*(1-kf)+arm_*kf;Hv=np.zeros((TEX,TEX));Hv[y0:y1,:x1]=wr(vein,1.4)*.075*kf[...,0]
     rng=np.random.default_rng(5);L=im@np.array([.3,.59,.11])
     soft=nd.gaussian_filter(1-mk,2)[...,None];nz=nd.gaussian_filter(rng.standard_normal((TEX,TEX)),.8);nz2=nd.gaussian_filter(rng.standard_normal((TEX,TEX)),2.2)*3
     im*=1+((nz*.035+nz2*.03)[...,None])*(.45+.8*soft)
     big=nd.gaussian_filter(rng.standard_normal((TEX,TEX)),14)*30;gr=np.clip(big*.5+nd.gaussian_filter(rng.standard_normal((TEX,TEX)),4)*3-.12,0,1)[...,None];im=im*(1-gr*.50)+np.array([.20,.175,.15])*gr*.22   # polvere e sporco di muro
     g=(im@np.array([.3,.59,.11]))[...,None];im=g+(im-g)*.80;im=np.clip(im,0,1)
-    L=im@np.array([.3,.59,.11]);H=(nd.gaussian_filter(L,.8)-nd.gaussian_filter(L,9))*1.0+.45*(nd.gaussian_filter(L,3)-nd.gaussian_filter(L,22));nb_=nd.gaussian_filter(nail,1.);H=np.clip(H,-.16,.16)*(1-.85*nb_)+.10*nb_-.13*nd.gaussian_filter(rim,1.2);H=H*np.clip(nd.gaussian_filter(cov.astype(float),2)*2-1,0,1);gy,gx=np.gradient(H);S=13.;nm=unit(np.stack([-gx*S,gy*S,np.ones_like(H)],-1))   # glTF/three: verde verso l'alto
+    L=im@np.array([.3,.59,.11]);H=(nd.gaussian_filter(L,.8)-nd.gaussian_filter(L,9))*1.0+.45*(nd.gaussian_filter(L,3)-nd.gaussian_filter(L,22));nb_=nd.gaussian_filter(nail,1.);H=np.clip(H,-.16,.16)*(1-.85*nb_)+Hv+.10*nb_-.13*nd.gaussian_filter(rim,1.2);H=H*np.clip(nd.gaussian_filter(cov.astype(float),2)*2-1,0,1);gy,gx=np.gradient(H);S=13.;nm=unit(np.stack([-gx*S,gy*S,np.ones_like(H)],-1))   # glTF/three: verde verso l'alto
     return im,nm,cov
 if '--no-tex' not in sys.argv:
     col,nm,cov=bake(V,T1,U1);Image.fromarray((col*255).round().astype(np.uint8)).save(OUT+'tex/wall_hand_c.webp',quality=86,method=6);Image.fromarray(((nm*.5+.5)*255).round().astype(np.uint8)).save(OUT+'tex/wall_hand_n.webp',quality=84,method=6)
@@ -145,16 +187,16 @@ def mesh(name,V,B,T,U):
     o=np.argsort(-B[vi],1)[:,:4];w=np.take_along_axis(B[vi],o,1);w/=w.sum(1,keepdims=True);w=np.round(w*255).astype(int);w[:,0]+=255-w.sum(1);n8=np.c_[np.round(N[vi]*127),np.zeros(len(vi))].astype(np.int8)
     p={'attributes':{'POSITION':acc(V[vi].astype(np.float32),5126,'VEC3',34962,mm=True),'TEXCOORD_0':acc(u[:,1:].astype(np.uint16),5123,'VEC2',34962,True),'JOINTS_0':acc(o.astype(np.uint8),5121,'VEC4',34962),'WEIGHTS_0':acc(w.astype(np.uint8),5121,'VEC4',34962,True)},'indices':acc(ix.astype(np.uint16),5123,'SCALAR',34963),'material':0}
     p['attributes']['NORMAL']=acc(n8[:,:3].copy() if False else np.c_[N[vi]].astype(np.float32),5126,'VEC3',34962);print(name,len(vi),'vertici',len(T),'triangoli');return{'name':name,'primitives':[p]}
-Vh,Bh,Th,Uh=subdivide(V,B,T1,U1);lo=mesh('mano-lontana',sculpt(V,T1,B),B,T1,U1);hi=mesh('mano-vicina',sculpt(Vh,Th,Bh),Bh,Th,Uh)
+Vh,Bh,Th,Uh=subdivide(V,B,T1,U1);lo=mesh('mano-lontana',sculpt(V,T1,B),B,T1,U1);far=mesh('mano-folla',*decimate(sculpt(V,T1,B),B,T1,U1,820));hi=mesh('mano-vicina',sculpt(Vh,Th,Bh),Bh,Th,Uh)
 def quat(M):
     from scipy.spatial.transform import Rotation as R;return R.from_matrix(M).as_quat().tolist()
-G=[];nodes=[{'name':'mano','children':[1,2,3]},{'name':'mano-vicina','mesh':1,'skin':0},{'name':'mano-lontana','mesh':0,'skin':0}]
+G=[];nodes=[{'name':'mano','children':[1,2,3,4]},{'name':'mano-vicina','mesh':2,'skin':0},{'name':'mano-lontana','mesh':0,'skin':0},{'name':'mano-folla','mesh':1,'skin':0}]
 for i in range(nb):
     M=np.eye(4);M[:3,:3]=frames[i];M[:3,3]=pos[i];G.append(M);l=M if par[i]<0 else np.linalg.inv(G[par[i]])@M;nodes.append({'name':names[i],'translation':l[:3,3].tolist(),'rotation':quat(l[:3,:3])})
 for i in range(nb):
-    ch=[k+3 for k in range(nb) if par[k]==i]
-    if ch:nodes[i+3]['children']=ch
+    ch=[k+4 for k in range(nb) if par[k]==i]
+    if ch:nodes[i+4]['children']=ch
 ib=acc(np.array([np.linalg.inv(M).T for M in G],np.float32).reshape(nb,16),5126,'MAT4')
-js={'asset':{'version':'2.0','generator':'tools/wall-hands/build.py','copyright':'mesh base: webxr-input-profiles generic-hand, MIT (c) 2019 Amazon'},'scene':0,'scenes':[{'nodes':[0]}],'nodes':nodes,'meshes':[lo,hi],'skins':[{'joints':list(range(3,nb+3)),'skeleton':3,'inverseBindMatrices':ib}],'materials':[{'name':'pelle','pbrMetallicRoughness':{'metallicFactor':0,'roughnessFactor':.62}}],'accessors':accs,'bufferViews':views,'buffers':[{'byteLength':sum(map(len,bufs))}]}
+js={'asset':{'version':'2.0','generator':'tools/wall-hands/build.py','copyright':'mesh base: webxr-input-profiles generic-hand, MIT (c) 2019 Amazon'},'scene':0,'scenes':[{'nodes':[0]}],'nodes':nodes,'meshes':[lo,far,hi],'skins':[{'joints':list(range(4,nb+4)),'skeleton':4,'inverseBindMatrices':ib}],'materials':[{'name':'pelle','pbrMetallicRoughness':{'metallicFactor':0,'roughnessFactor':.62}}],'accessors':accs,'bufferViews':views,'buffers':[{'byteLength':sum(map(len,bufs))}]}
 j=json.dumps(js,separators=(',',':')).encode();j+=b' '*(-len(j)%4);b=b''.join(bufs);open(OUT+'models/wall_hand.glb','wb').write(struct.pack('<III',0x46546C67,2,28+len(j)+len(b))+struct.pack('<II',len(j),0x4E4F534A)+j+struct.pack('<II',len(b),0x4E4942)+b)
 for f in('models/wall_hand.glb','tex/wall_hand_c.webp','tex/wall_hand_n.webp'):print(f,os.path.getsize(OUT+f)//1024,'KB')

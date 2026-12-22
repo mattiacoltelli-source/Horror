@@ -1,19 +1,17 @@
 <!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Le mani del muro</title>
 <style>html,body{margin:0;background:#000;height:100%;overflow:hidden;touch-action:none;font:13px system-ui,sans-serif;-webkit-user-select:none;user-select:none}canvas{display:block;width:100vw;height:100dvh}
-#ui{position:fixed;left:0;right:0;bottom:0;padding:26px 10px calc(10px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(4,1fr);gap:7px;background:linear-gradient(transparent,#000c)}
+#ui{position:fixed;left:0;right:0;bottom:0;padding:26px 10px calc(10px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,1fr);gap:7px;background:linear-gradient(transparent,#000c)}
 #ui button{min-height:46px;border:1px solid #fff2;border-radius:10px;background:#100e0dd0;color:#d8cfc4;font:inherit;touch-action:none}#ui button:active{background:#2a2320}
 #st{position:fixed;top:calc(8px + env(safe-area-inset-top));left:12px;right:12px;color:#b9aea2;font:12px system-ui,sans-serif;pointer-events:none;text-shadow:0 0 4px #000}</style>
 <canvas id="c"></canvas><div id="st">Carico…</div>
-<div id="ui"><button id="fw">Avanti</button><button id="bk">Indietro</button><button id="nx">Prossima mano</button><button id="tc">Torcia</button></div>
+<div id="ui"><button id="fw">Avanti</button><button id="bk">Indietro</button><button id="nx">Mano</button><button id="tc">Torcia</button><button id="lu">Torre</button></div>
 <script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script>
 <script type="module">
-// Banco di prova isolato delle mani del muro: stesso codice e materiali del gioco (pietre della torre a sinistra e in fondo, mattoni a destra), stesse luci (torcia + 2 lampade).
+// Banco di prova isolato delle mani del muro: stesso codice, materiali e luci del gioco (torcia + 2 lampade). Due luoghi: la parete fitta della cattedrale e il corridoio della torre (?luogo=torre).
 // Trascina per guardarti attorno. ?seed=N cambia la disposizione; ?q=low qualita' bassa; ?ui=0 senza pulsanti; ?hand=N parte davanti a una mano.
 import * as THREE from 'three';
-import { makeMaterials, materialsReady, TILES } from '../../js/world/materials.js';
-import { createStoneWalls } from '../../js/world/stone-walls.js';
+import { makeMaterials, materialsReady } from '../../js/world/materials.js';
 import { createLights } from '../../js/world/lights.js';
-import { createWallHands, scatterHands } from '../../js/world/wall-hands.js';
 const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), st = $('st'), low = q.get('q') === 'low'; globalThis.__quality = low ? 'low' : 'mid';
 if (q.get('ui') === '0') $('ui').style.display = st.style.display = 'none';
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance' }); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, low ? .8 : 1.5));
@@ -21,32 +19,19 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x060504); scene.fog = new THREE.FogExp2(0x060504, .055);
 const camera = new THREE.PerspectiveCamera(68, 1, .05, 60); camera.rotation.order = 'YXZ';
 const size = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }; addEventListener('resize', size); size();
-const mats = makeMaterials('../../assets/tex/'), lights = createLights(scene, camera), W = 3.4, L = 9, Hh = 4;
-lights.setLamps([[0, 3.5, -2.2], [0, 3.5, -7]], .55, 0xffc890); lights.grade({ fog: 0x060504, hemi: [0x2a2622, 0x0c0906, .5], density: .055 });
+const mats = makeMaterials('../../assets/tex/'), lights = createLights(scene, camera), tower = q.get('luogo') === 'torre';
 const plane = (w, h, mat, tile, shade, pos, rot) => { const g = new THREE.PlaneGeometry(w, h, 6, 6), u = g.attributes.uv, c = new Float32Array(u.count * 3).fill(shade); for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * w / tile[0], u.getY(i) * h / tile[1]); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); const m = new THREE.Mesh(g, mat); m.position.set(...pos); m.rotation.set(...rot); scene.add(m); return m; };
-plane(W + .2, L, mats.floorA, TILES.floorA, .6, [0, 0, -L / 2], [-Math.PI / 2, 0, 0]); plane(W + .2, L, mats.stone, TILES.stone, .3, [0, Hh, -L / 2], [Math.PI / 2, 0, 0]); plane(W + .2, Hh, mats.brick, TILES.brick, .5, [0, Hh / 2, 0], [0, Math.PI, 0]);
-const brick = plane(L, Hh, mats.brick, TILES.brick, .55, [W / 2, Hh / 2, -L / 2], [0, -Math.PI / 2, 0]);
-const FL = { name: 'sinistra', o: [-W / 2, 0, 0], r: [0, 0, -1], n: [1, 0, 0], len: L }, FB = { name: 'fondo', o: [-W / 2, 0, -L], r: [1, 0, 0], n: [0, 0, 1], len: W }, FR = { o: [W / 2, 0, 0], r: [0, 0, -1], n: [-1, 0, 0] };
-const back = [plane(L, Hh, mats.tstone, TILES.tstone, .1, [-W / 2 - .075, Hh / 2, -L / 2], [0, Math.PI / 2, 0]), plane(W + .2, Hh, mats.tstone, TILES.tstone, .1, [0, Hh / 2, -L - .075], [0, 0, 0])];
-const stones = createStoneWalls({ mats, h: Hh, dark: .95, walls: [FL, FB] }); scene.add(stones); await stones.userData.ready;
-const seed = +(q.get('seed') || 0), base = '../../assets/', P = Math.PI, key = (v) => { lights.torch.getWorldPosition(v); return Math.min(1, lights.torch.intensity / 20) * .8 + .1; };
-const mesh = (n) => stones.children.find((m) => m.name === 'pietre-' + n);
-const LEFT = seed ? scatterHands({ area: [1, 8, .7, 2.5], count: 7, seed }) : [
-  { a: 1.75, y: 1.50, pose: 'aggrappata', life: 'viva', scale: 1.25, phi: -.35 }, { a: 2.75, y: 1.95, pose: 'pendente', life: 'viva', left: true, scale: 1.16 }, { a: 3.35, y: 1.12, pose: 'artiglio', life: 'viva', scale: 1.30 },
-  { a: 4.35, y: 1.62, pose: 'dita', life: 'viva', scale: 1.28 }, { a: 5.05, y: 1.05, pose: 'tesa', life: 'ferma', left: true, scale: 1.10 }, { a: 5.55, y: 2.12, pose: 'aggrappata', life: 'viva', left: true, scale: 1.22, phi: -2.5 }, { a: 7.0, y: 1.45, pose: 'implorante', life: 'viva', scale: 1.18 }];
-const RIGHT = seed ? scatterHands({ area: [1.2, 8, .7, 2.4], count: 4, seed: seed + 50 }) : [{ a: 2.4, y: 1.42, pose: 'pendente', life: 'vigile', scale: 1.23 }, { a: 4.6, y: 1.75, pose: 'dita', life: 'viva', left: true, scale: 1.28 }, { a: 5.7, y: 1.2, pose: 'tesa', life: 'viva', scale: 1.16 }];
-const BACK = [{ a: 1.12, y: 1.62, pose: 'aggrappata', life: 'viva', scale: 1.28, phi: -.5 }, { a: 2.15, y: 1.42, pose: 'tesa', life: 'vigile', left: true, scale: 1.30 }, { a: 1.62, y: 2.35, pose: 'pendente', life: 'viva', scale: 1.18 }];
-const add = (wall, hands, o) => createWallHands({ parent: scene, wall, hands, base, key, low, floor: 0, ...o });
-const sets = await Promise.all([add({ ...FL, mesh: [mesh('sinistra'), back[0]] }, LEFT), add({ ...FB, mesh: [mesh('fondo'), back[1]] }, BACK), add({ ...FR, mesh: brick }, RIGHT, { tone: .5, uvScale: 1 })]);
+const { build } = await import(tower ? './torre.js' : './cattedrale.js'), place = await build({ scene, lights, mats, plane, low, seed: +(q.get('seed') || 0), base: '../../assets/' }), sets = place.sets, [X0, X1, Z0, Z1] = place.bounds;
+$('lu').textContent = tower ? 'Cattedrale' : 'Torre'; $('lu').onclick = () => { q.set('luogo', tower ? 'cattedrale' : 'torre'); q.delete('hand'); location.search = q; };
 await materialsReady();
-const all = sets.flatMap((s) => s.hands); let yaw = 0, pitch = -.04, cur = -1, move = 0; const pos = new THREE.Vector3(0, 1.6, -.7), goal = new THREE.Vector3(), v = new THREE.Vector3();
-const NAME = { tesa: 'Mano tesa', artiglio: 'Artiglio', implorante: 'Implorante', pendente: 'Pendente', aggrappata: 'Aggrappata alla pietra', dita: 'Dita dalla fessura' }, LIFE = { ferma: 'immobile', viva: 'dita che si muovono piano', vigile: 'reagisce quando ti avvicini' };
+const all = sets.flatMap((s) => s.hands); let [, , , yaw, pitch] = place.start, cur = -1, move = 0; const pos = new THREE.Vector3(...place.start), goal = new THREE.Vector3(), v = new THREE.Vector3();
+const NAME = { tesa: 'Mano tesa', artiglio: 'Artiglio', protesa: 'Braccio proteso', implorante: 'Implorante', pendente: 'Pendente', aggrappata: 'Aggrappata alla pietra', dita: 'Dita dalla fessura' }, LIFE = { ferma: 'immobile', viva: 'dita che si muovono piano', vigile: 'reagisce quando ti avvicini' };
 const face = (i, d = 1.25) => { const h = all[cur = (i + all.length) % all.length]; h.root.getWorldPosition(v); goal.set(0, 0, 1).applyQuaternion(h.root.quaternion); pos.set(v.x + goal.x * d, 1.6, v.z + goal.z * d); yaw = Math.atan2(goal.x, goal.z); pitch = Math.atan2(v.y - 1.6, d) * .85; st.textContent = `${NAME[h.spec.pose]}: ${LIFE[h.spec.life]}`; };
-st.textContent = 'Trascina per guardarti attorno'; const press = (id, s) => { const b = $(id); b.onpointerdown = (e) => { b.setPointerCapture(e.pointerId); move = s; }; b.onpointerup = b.onpointercancel = () => { move = 0; }; }; press('fw', 1); press('bk', -1); $('nx').onclick = () => face(cur + 1); let on = true; $('tc').onclick = () => lights.setTorch(on = !on);
+st.textContent = 'Trascina per guardarti attorno'; const press = (id, s) => { const b = $(id); b.onpointerdown = (e) => { b.setPointerCapture(e.pointerId); move = s; }; b.onpointerup = b.onpointercancel = () => { move = 0; }; }; press('fw', 1); press('bk', -1); $('nx').onclick = () => face(cur + 1); let on = !place.dark; lights.setTorch(on); $('tc').onclick = () => lights.setTorch(on = !on);
 let drag = null; const c = $('c'); c.onpointerdown = (e) => { drag = [e.clientX, e.clientY]; c.setPointerCapture(e.pointerId); }; c.onpointermove = (e) => { if (!drag) return; yaw += (e.clientX - drag[0]) * .0052; pitch = Math.max(-1.1, Math.min(1.1, pitch + (e.clientY - drag[1]) * .0042)); drag = [e.clientX, e.clientY]; }; c.onpointerup = c.onpointercancel = () => { drag = null; };
 if (q.has('hand')) face(+q.get('hand'), +(q.get('d') || 1.25));
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches; let t = 0, last = performance.now();
-const step = (dt) => { t += dt; if (move) { pos.x += -Math.sin(yaw) * move * dt * 1.3; pos.z += -Math.cos(yaw) * move * dt * 1.3; } pos.x = Math.max(-W / 2 + .4, Math.min(W / 2 - .4, pos.x)); pos.z = Math.max(-L + .4, Math.min(-.35, pos.z)); camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0); camera.updateMatrixWorld(true); lights.update(dt, t, pos.z, pos.x); for (const s of sets) s.update(t, camera.position, reduced); };
+const step = (dt) => { t += dt; if (move) { pos.x += -Math.sin(yaw) * move * dt * 1.3; pos.z += -Math.cos(yaw) * move * dt * 1.3; } pos.x = Math.max(X0, Math.min(X1, pos.x)); pos.z = Math.max(Z0, Math.min(Z1, pos.z)); camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0); camera.updateMatrixWorld(true); lights.update(dt, t, pos.z, pos.x); for (const s of sets) s.update(t, camera.position, reduced, camera); };
 window.__m = { THREE, scene, camera, renderer, sets, all, lights, pos, step, face, look: (y, p) => { yaw = y; pitch = p; }, stop: false, draw: () => renderer.render(scene, camera), get t() { return t; } };
 const loop = (now) => { requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now; if (window.__m.stop) return; step(dt); renderer.render(scene, camera); }; requestAnimationFrame(loop); window.__ready = 1;
 </script></html>
