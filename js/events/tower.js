@@ -26,7 +26,7 @@ export function createTower({ scene, mats, player, camera, audio, lights, instab
   const T = { group: new THREE.Group(), opened: false, near: false };
   T.group.visible = false; scene.add(T.group);
   const blade = T.blade = createLightBlade({ group: T.group, camera, player, audio, say, warm, finish, z0: TOWER.z0, text: BLADE_TEXT });   // finale alternativo dal portale della cripta
-  const room = buildRoom(mats, { z0: TOWER.z0, w: TOWER.w, l: TOWER.l, h: TOWER.h, wall: 'tstone', wallInset: 0.075, wallShade: 0.12, floor: 'floorA', ceil: 'brick', pillarEvery: 6, pillar: 'none', dark: 0.95, seed: 31, door: { w: 2, h: 2.6 }, sideDoor: { side: 1, z: TOWER.z0 - 6.6, w: 2.0, h: 3.1 } });
+  const room = buildRoom(mats, { z0: TOWER.z0, w: TOWER.w, l: TOWER.l, h: TOWER.h, wall: 'tstone', wallInset: 0.075, wallShade: 0.2, floor: 'floorA', ceil: 'brick', pillarEvery: 6, pillar: 'none', dark: 0.95, seed: 31, door: { w: 2, h: 2.6 }, sideDoor: { side: 1, z: TOWER.z0 - 6.6, w: 2.0, h: 3.1 } });
   {   // muri di pietra veri; l'intonaco resta dove ci sono i dipinti (room-details.js) e la scritta
     const hw = TOWER.w / 2, z = TOWER.z0, L = TOWER.l;
     for (const o of room.group.children) if (o.material === mats.tstone) o.renderOrder = 1;   // il fondo delle fughe si disegna dopo le pietre: dove e' coperto non costa nulla

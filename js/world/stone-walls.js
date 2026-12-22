@@ -1,10 +1,10 @@
-// Muratura vera della torre: pietre una per una a corsi irregolari, incassate a profondita' diverse, fughe profonde, resti d'intonaco spesso (sotto i dipinti e a chiazze),
+// Muratura vera della torre: pietre una per una blocchi grandi e lisci a corsi regolari, fughe sottili (semplice come pavimento e soffitto), resti d'intonaco spesso solo sotto i dipinti,
 // pilastri a blocchi con gli spigoli mangiati e arco a conci. Geometria statica calcolata una volta, a fette; una mesh per parete, cosi' quelle fuori vista non si disegnano.
 import * as THREE from 'three';
 import { Soup, runSliced, noise, sm, H, nrm, faceN, contours, thin, area, inside } from './ruined-pillars.js';
 
-// facce di pietre intere dentro assets/tex/tstone_c.jpg (px su 1024): ogni pietra 3D ne usa una, girata a caso
-const RECTS = [[52, 8, 222, 74], [690, 400, 862, 462], [562, 482, 742, 586], [690, 592, 862, 670], [575, 708, 756, 776], [92, 816, 258, 884], [182, 914, 352, 974], [430, 392, 655, 456], [606, 304, 768, 372], [486, 104, 606, 172], [516, 814, 630, 882], [135, 478, 262, 532], [462, 608, 632, 682], [290, 822, 480, 888], [440, 712, 548, 790], [372, 908, 580, 985]]
+// facce di blocchi interi dentro assets/tex/stone_c.jpg (px su 1024): ogni pietra 3D ne usa una, girata a caso
+const RECTS = [[8, 45, 270, 188], [289, 45, 543, 188], [563, 45, 977, 188], [8, 205, 389, 383], [408, 205, 655, 383], [115, 399, 557, 606], [580, 399, 1016, 606], [389, 623, 823, 737], [25, 754, 266, 909], [324, 754, 1008, 909]]
   .map(([a, b, c, d]) => [(a + 6) / 1024, (c - 6) / 1024, 1 - (d - 5) / 1024, 1 - (b + 5) / 1024]);
 
 // una pietra: P = 8 punti del contorno (angolo, mezzo lato, ...) come [a, y, profondita' del bordo], faccia a profondita' d
@@ -14,9 +14,9 @@ function stone(S, F, P, d, key, shade, inset = .024, far = false) {
   const h = (k) => H(key, k * 13 + 1, k + 5), ca = P.reduce((s, p) => s + p[0], 0) / n8, cy = P.reduce((s, p) => s + p[1], 0) / n8;
   let a0 = 1e9, a1 = -1e9, y0 = 1e9, y1 = -1e9; for (const p of P) { a0 = Math.min(a0, p[0]); a1 = Math.max(a1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
   const R = RECTS[Math.floor(h(1) * RECTS.length) % RECTS.length], fu = h(2) > .5, fv = h(3) > .5, uv = (a, y) => { let s = (a - a0) / (a1 - a0), t = (y - y0) / (y1 - y0); if (fu) s = 1 - s; if (fv) t = 1 - t; return [R[0] + (R[1] - R[0]) * s, R[2] + (R[3] - R[2]) * t]; };
-  const tint = 1 + .08 * (h(4) - .5), C = (k) => [shade * k * tint, shade * k, shade * k / tint], at = (a, y, z) => [F.o[0] + F.r[0] * a - F.n[0] * z, y, F.o[2] + F.r[2] * a - F.n[2] * z];
+  const tint = 1 + .04 * (h(4) - .5), C = (k) => [shade * k * tint, shade * k, shade * k / tint], at = (a, y, z) => [F.o[0] + F.r[0] * a - F.n[0] * z, y, F.o[2] + F.r[2] * a - F.n[2] * z];
   const N = (a, y, t) => { const l = Math.hypot(a - ca, y - cy) || 1, x = (a - ca) / l * t, v = (y - cy) / l * t; return nrm(F.n[0] + F.r[0] * x, v, F.n[2] + F.r[2] * x); };
-  const outer = P.map(([a, y, z]) => ({ p: at(a, y, z), n: N(a, y, 1.5), u: uv(a, y), c: C(z > .035 ? .3 : .8) }));
+  const outer = P.map(([a, y, z]) => ({ p: at(a, y, z), n: N(a, y, 1.5), u: uv(a, y), c: C(z > .035 ? .58 : .85) }));
   const inner = P.map(([a, y], i) => { const l = Math.hypot(a - ca, y - cy) || 1, k = Math.min(.45, inset * (.7 + .8 * h(20 + i)) * (i % 2 || far ? 1 : 1.35) / l), x = a + (ca - a) * k, v = y + (cy - y) * k; return { p: at(x, v, d + .007 * (h(30 + i) - .5)), n: N(x, v, .34 + .3 * h(40 + i)), u: uv(x, v), c: C(.86 + .12 * h(50 + i)) }; });
   const mx = ca + (h(5) - .5) * (a1 - a0) * .3, my = cy + (h(6) - .5) * (y1 - y0) * .3, m = { p: at(mx, my, Math.max(.001, d - .004 - .012 * h(7))), n: N(mx + .001, my, .1), u: uv(mx, my), c: C(1.04) };
   const T = (A, B, Q) => S.smooth(A, B, Q, F.n);
@@ -24,31 +24,31 @@ function stone(S, F, P, d, key, shade, inset = .024, far = false) {
   for (let i = 0; i < n8; i++) { const j = (i + 1) % n8; if (!far) T(m, inner[i], inner[j]); T(inner[i], outer[i], outer[j]); T(inner[i], outer[j], inner[j]); }
 }
 const ring = (a0, a1, y0, y1, z, key) => {   // contorno di una pietra da muro: angoli smussati e lati storti
-  const h = (k) => H(key, k * 7 + 2, k + 9), w = a1 - a0, v = y1 - y0, c = Math.min(w, v), k = (i) => c * (.03 + .13 * h(i)), j = (i, s) => (h(i) - .5) * s, am = (a0 + a1) / 2, ym = (y0 + y1) / 2;
+  const h = (k) => H(key, k * 7 + 2, k + 9), w = a1 - a0, v = y1 - y0, c = Math.min(w, v), k = (i) => c * (.012 + .085 * h(i)), j = (i, s) => (h(i) - .5) * s, am = (a0 + a1) / 2, ym = (y0 + y1) / 2;
   return [[a0 + k(1), y0 + k(2) * .6, z], [am + j(9, w * .4), y0 + j(10, .016), z], [a1 - k(3), y0 + k(4) * .6, z], [a1 + j(11, .016), ym + j(12, v * .3), z], [a1 - k(5), y1 - k(6) * .6, z], [am + j(13, w * .4), y1 + j(14, .016), z], [a0 + k(7), y1 - k(8) * .6, z], [a0 + j(15, .016), ym + j(16, v * .3), z]];
 };
 
 // walls: [{ name, o:[x,0,z] (angolo a=0), r:[..] (verso di a), n:[..] (verso la stanza), len, holes:[[a0,a1,yTop]], plaster:[[a,y,w,h]] }]
 export function createStoneWalls({ mats, walls, pillars = [], h, dark = 1, tile = [2.3, 2.3], coarse = false, seed = 3 }) {
   const group = new THREE.Group(), K = coarse ? 1.35 : 1; group.name = 'muratura-torre'; group.userData.triangles = 0;
-  const course = [0]; for (let i = 0; course[i] < h - .01; i++) { let y = course[i] + (.27 + .24 * H(i, seed, 1)) * K; if (h - y < .2) y = h; course.push(y); }
+  const course = [0]; for (let i = 0; course[i] < h - .01; i++) { let y = course[i] + (.42 + .18 * H(i, seed, 1)) * K; if (h - y < .2) y = h; course.push(y); }
   const tone = (y) => .8 * dark * (.52 + .48 * y / h) * (.7 + .3 * sm(0, .7, y));
   function* wall(F, wi) {
     const S = new Soup(), Q = new Soup(), sd = seed * 7 + wi * 31.7;
-    const keep = (a, y) => { let m = 0; for (const [pa, py, w, v] of F.plaster || []) m = Math.max(m, 1 - sm(-.1, .55, Math.max(Math.abs(a - pa) - w / 2, Math.abs(y - py) - v / 2))); return (noise(a * .75 + sd, y * .6 + sd, 3.5) - .5) * 1.25 + (noise(a * 2.7 + sd, y * 2.7, 9.5) - .5) * .5 + (noise(a * 9 + sd, y * 9, 1.5) - .5) * .2 - .33 + m * .62 - .3 * Math.exp(-y / .4); };
+    const keep = (a, y) => { let m = 0; for (const [pa, py, w, v] of F.plaster || []) m = Math.max(m, 1 - sm(-.1, .55, Math.max(Math.abs(a - pa) - w / 2, Math.abs(y - py) - v / 2))); return (noise(a * .75 + sd, y * .6 + sd, 3.5) - .5) * 1.25 + (noise(a * 2.7 + sd, y * 2.7, 9.5) - .5) * .5 + (noise(a * 9 + sd, y * 9, 1.5) - .5) * .2 - .62 + m * .92 - .3 * Math.exp(-y / .4); };
     const hole = (a, y) => (F.holes || []).some(([p, q, t]) => a > p - .02 && a < q + .02 && y < t + .02);
     for (let r = 0; r < course.length - 1; r++) {
       yield;
       let a = -.05 - .4 * H(r, wi, 40), y0 = course[r], y1 = course[r + 1], n = 0;
       while (a < F.len + .05) {
-        const key = r * 97 + wi * 1013 + n * 7 + seed, len = (.40 + .66 * H(key, 2, 2)) * K; let p = Math.max(-.05, a), q = a + len; if (F.len + .05 - q < .25) q = F.len + .05; a = q; n++;
+        const key = r * 97 + wi * 1013 + n * 7 + seed, len = (.72 + .58 * H(key, 2, 2)) * K; let p = Math.max(-.05, a), q = a + len; if (F.len + .05 - q < .25) q = F.len + .05; a = q; n++;
         let b0 = y0; let parts = [[p, q]]; for (const [ha, hb, t] of F.holes || []) if (y0 < t) { if (y1 - t > .13 && p > ha - .05 && q < hb + .05) b0 = t; else parts = parts.flatMap(([u, v]) => v <= ha || u >= hb ? [[u, v]] : [[u, ha], [hb, v]].filter(([x, z]) => z - x > .12)); }
         for (const [u, v] of parts) {
-          const cells = (y1 - b0 > .33 && v - u < .62 * K && H(key, 5, 5) > .45) ? [[b0, b0 + (y1 - b0) * (.4 + .2 * H(key, 6, 6))], null] : [[b0, y1]]; if (cells[1] === null) cells[1] = [cells[0][1], y1];
+          const cells = (y1 - b0 > .5 && v - u < .85 * K && H(key, 5, 5) > .8) ? [[b0, b0 + (y1 - b0) * (.4 + .2 * H(key, 6, 6))], null] : [[b0, y1]]; if (cells[1] === null) cells[1] = [cells[0][1], y1];
           cells.forEach(([c0, c1], ci) => {
             if ([[u, c0], [v, c0], [u, c1], [v, c1], [(u + v) / 2, (c0 + c1) / 2], [(u + v) / 2, c1], [(u + v) / 2, c0]].every(([x, y]) => keep(x, y) > .06 && !hole(x, y))) return;   // tutta sotto l'intonaco
-            const k2 = key + ci * 5001, ym = (c0 + c1) / 2, g = .007 + .007 * H(k2, 7, 7), d = H(k2, 8, 8) > .955 ? .05 : .010 + .030 * H(k2, 9, 9), am = (u + v) / 2, sh = .55 + .45 * sm(.10, -.16, keep(am, ym));
-            stone(S, F, ring(u + g, v - g, c0 + g, c1 - g, .072, k2), d, k2, tone(ym) * (.72 + .5 * H(k2, 10, 10)) * (d > .045 ? .6 : 1) * sh, .024, c0 > 3.3);
+            const k2 = key + ci * 5001, ym = (c0 + c1) / 2, g = .003 + .004 * H(k2, 7, 7), d = .008 + .020 * H(k2, 9, 9), am = (u + v) / 2, sh = .55 + .45 * sm(.10, -.16, keep(am, ym));
+            stone(S, F, ring(u + g, v - g, c0 + g, c1 - g, .072, k2), d, k2, tone(ym) * (.83 + .32 * H(k2, 10, 10)) * sh, .017, c0 > 3.3);
           });
         }
       }
@@ -79,7 +79,7 @@ export function createStoneWalls({ mats, walls, pillars = [], h, dark = 1, tile 
           for (let s = 0; s < xs.length - 1; s++) {
             const L = s === 0, R = s === xs.length - 2, key = 7001 + pi * 911 + c * 37 + f * 5 + s, a0 = L ? -r : xs[s] + .006, a1 = R ? r : xs[s + 1] - .006, A = (left, m) => left ? (L ? [-r + eL + (m ? 0 : .022), eL + (m ? 0 : .022)] : [a0, .05]) : (R ? [r - eR - (m ? 0 : .022), eR + (m ? 0 : .022)] : [a1, .05]), am = (a0 + a1) / 2;
             const [p0, z0] = A(true, false), [pm, zm] = A(true, true), [q0, w0] = A(false, false), [qm, wm] = A(false, true);
-            stone(S, F, [[p0, y0, z0], [am, y0, .05], [q0, y0, w0], [qm, ym, wm], [q0, y1, w0], [am, y1, .05], [p0, y1, z0], [pm, ym, zm]], .002 + .004 * H(key, 1, 63), key, tone(ym) * .62 * (.75 + .5 * H(key, 2, 64)), .03, ys[c] > 3.3);
+            stone(S, F, [[p0, y0, z0], [am, y0, .05], [q0, y0, w0], [qm, ym, wm], [q0, y1, w0], [am, y1, .05], [p0, y1, z0], [pm, ym, zm]], .002 + .004 * H(key, 1, 63), key, tone(ym) * .62 * (.9 + .2 * H(key, 2, 64)), .03, ys[c] > 3.3);
           }
         }
         const b = r - .055, q = (a, y) => [px + fx * b + rx * a, y, pz + fz * b + rz * a], k = [.05, .05, .05]; S.quad([q(-b, 0), q(b, 0), q(b, h), q(-b, h)], F.n, [[.6, .5], [.7, .5], [.7, .56], [.6, .56]], [k, k, k, k]);
