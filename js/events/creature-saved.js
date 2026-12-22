@@ -63,7 +63,7 @@ export const TUNNEL_MONSTER = {
     "look.eyes.on": true,
     "look.eyes.color": "#990000",
     "look.eyes.size": 1,
-    "look.eyes.intensity": 0.656,
+    "look.eyes.intensity": 0.558,
     "look.eyes.rate": 1,
     "look.eyes.always": false,
     "look.rage.manual": false,
