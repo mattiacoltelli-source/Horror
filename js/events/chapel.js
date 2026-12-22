@@ -185,6 +185,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
   C.update=(dt,time)=>{
     if(!C.occupied||!(dt>0)||!Number.isFinite(dt))return;
     if(story?.busy()){C.cancel();return;}
+    C.monument?.angel?.setHidden(C.state==='cinema'||C.state==='ascending');   // dall'alto e durante l'ascesa il muro si sfalda: la figura svanisce
     if(C.state==='cinema'){cinema.update(dt);if(C.group.visible)C.updateView?.(dt,time,camera);return;}
     if(C.state==='ascending'){if(!V?.line)hideCaption();vortexStep(dt);if(!V)perfStep();ascent.update(dt);if(C.group.visible)C.updateView?.(dt,time,camera);return;}
     age+=dt;

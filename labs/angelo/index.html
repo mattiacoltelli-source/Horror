@@ -16,7 +16,7 @@ const FOG = new THREE.Color(0x0b0d11), scene = new THREE.Scene(); scene.backgrou
 const camera = new THREE.PerspectiveCamera(62, 1, .1, 200); camera.rotation.order = 'YXZ';
 const size = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect > 1 ? 50 : 66; camera.updateProjectionMatrix(); }; addEventListener('resize', size); size();
 const loader = new THREE.TextureLoader(), load = (url, rx, ry) => loader.loadAsync(url).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (rx) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); } return t; });
-const [bodyT, wingA, wingB, stoneT, floorT, wallT] = await Promise.all([load('body.webp'), load('wing_a.webp'), load('wing_b.webp'),
+const [bodyT, wingA, wingB, stoneT, floorT, wallT] = await Promise.all([load('../../assets/tex/angelo/body.webp'), load('../../assets/tex/angelo/wing_a.webp'), load('../../assets/tex/angelo/wing_b.webp'),
   load('../../assets/tex/alt_stone.jpg', 1, 4), load('../../assets/tex/floorA_c.jpg', 6, 20), load('../../assets/tex/alt_stone.jpg', .12, .12)]);
 
 // ---- cappella: navata, pilastri, archi ogivali, abside aperta sul sole nero

@@ -10,5 +10,5 @@ for src, name, h in zip(sys.argv[1:4], ('body', 'wing_a', 'wing_b'), (1344, 1024
     # stringe il bordo di un pixel: via l'alone chiaro del fondo
     a = np.minimum(a, np.asarray(Image.fromarray((a * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(3)), np.float32) / 255)
     out = Image.fromarray(np.dstack([rgb, a * 255]).astype(np.uint8), 'RGBA')
-    out.save(f'labs/angelo/{name}.webp', quality=88, method=6)
+    out.save(f'assets/tex/angelo/{name}.webp', quality=88, method=6)
     print(name, out.size, out.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox())
