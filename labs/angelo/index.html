@@ -1,0 +1,107 @@
+<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>L'angelo caduto</title>
+<style>html,body{margin:0;background:#000;height:100%;overflow:hidden;touch-action:none;font:13px system-ui,sans-serif;-webkit-user-select:none;user-select:none}canvas{display:block;width:100vw;height:100dvh}
+#ui{position:fixed;left:0;right:0;bottom:0;padding:26px 10px calc(10px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(4,1fr);gap:7px;background:linear-gradient(transparent,#000c)}
+#ui button{min-height:46px;border:1px solid #fff2;border-radius:10px;background:#0d0e11d0;color:#cfd2d8;font:inherit;touch-action:none}#ui button:active{background:#262a32}</style>
+<canvas id="c"></canvas>
+<div id="ui"><button id="fw">Avanti</button><button id="bk">Indietro</button><button id="ps">Ali: aperte</button><button id="ap">Appari</button></div>
+<script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script>
+<script type="module">
+// Banco di prova isolato dell'angelo caduto (nessuna stanza del gioco modificata). La figura e' fatta di 3 piani ritagliati
+// (corpo + 2 ali, tools/angel/cutout.py): regge solo da lontano, per questo ci si ferma a ~12 m. ?pose=0|1|2 ?q=low ?ui=0
+import * as THREE from 'three';
+const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), low = q.get('q') === 'low';
+if (q.get('ui') === '0') $('ui').style.display = 'none';
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !low, powerPreference: 'high-performance' }); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, low ? 1 : 1.5));
+const FOG = new THREE.Color(0x0b0d11), scene = new THREE.Scene(); scene.background = FOG; scene.fog = new THREE.FogExp2(FOG, .022);
+const camera = new THREE.PerspectiveCamera(62, 1, .1, 200); camera.rotation.order = 'YXZ';
+const size = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect > 1 ? 50 : 66; camera.updateProjectionMatrix(); }; addEventListener('resize', size); size();
+const loader = new THREE.TextureLoader(), load = (url, rx, ry) => loader.loadAsync(url).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (rx) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); } return t; });
+const [bodyT, wingA, wingB, stoneT, floorT, wallT] = await Promise.all([load('body.webp'), load('wing_a.webp'), load('wing_b.webp'),
+  load('../../assets/tex/alt_stone.jpg', 1, 4), load('../../assets/tex/floorA_c.jpg', 6, 20), load('../../assets/tex/alt_stone.jpg', .12, .12)]);
+
+// ---- cappella: navata, pilastri, archi ogivali, abside aperta sul sole nero
+const mat = (map, color) => new THREE.MeshLambertMaterial({ map, color });
+const stone = mat(stoneT, 0x77787f), wall = mat(wallT, 0x55565e), dark = mat(null, 0x26242a);
+scene.add(new THREE.HemisphereLight(0x9aa6c0, 0x1c1714, 1.7));
+const glow = new THREE.PointLight(0xc9d4ea, 420, 48, 1.7); glow.position.set(0, 9, -29); scene.add(glow);
+const fill = new THREE.PointLight(0xffc28a, 30, 18, 1.8); fill.position.set(0, 3.2, 1); scene.add(fill);
+const add = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); scene.add(o); return o; };
+add(new THREE.PlaneGeometry(16, 50), mat(floorT, 0x6a675f), 0, 0, -18).rotation.x = -Math.PI / 2;
+const arch = (half, spring, apex, r) => { const c = (s) => new THREE.QuadraticBezierCurve3(new THREE.Vector3(s * half, spring, 0), new THREE.Vector3(s * half, apex - (apex - spring) * .25, 0), new THREE.Vector3(0, apex, 0)); return [1, -1].map((s) => new THREE.TubeGeometry(c(s), 16, r, 6)); };
+const shaft = new THREE.CylinderGeometry(.42, .5, 9, 10), side = arch(2, 4.6, 7.2, .2), vault = arch(6, 9, 13.6, .17);
+for (let i = 0; i < 7; i++) { const z = -2 - i * 4.4;
+  for (const s of [-1, 1]) { add(shaft, stone, s * 6, 4.5, z); for (const [dx, dz] of [[-.4, .25], [-.4, -.25]]) add(new THREE.CylinderGeometry(.13, .13, 9, 6), stone, s * (6 + dx), 4.5, z + dz);
+    for (const g of side) add(g, stone, s * 6, 0, z - 2.2).rotation.y = Math.PI / 2; add(new THREE.PlaneGeometry(4.4, 15), dark, s * 8, 7.5, z - 2.2).rotation.y = -s * Math.PI / 2; }
+  for (const g of vault) add(g, stone, 0, 0, z); }
+const hole = new THREE.Shape([new THREE.Vector2(-12, -1), new THREE.Vector2(12, -1), new THREE.Vector2(12, 45), new THREE.Vector2(-12, 45)]);
+const win = new THREE.Path(); win.moveTo(-4.4, 1.2); win.lineTo(-4.4, 8.2); win.quadraticCurveTo(-4.4, 12.2, 0, 14.4); win.quadraticCurveTo(4.4, 12.2, 4.4, 8.2); win.lineTo(4.4, 1.2); hole.holes.push(win);
+add(new THREE.ShapeGeometry(hole, 12), wall, 0, 0, -31);
+for (const x of [-2.2, 0, 2.2]) add(new THREE.BoxGeometry(.16, x ? 4 : 2.2, .2), dark, x, x ? 3.2 : 13, -31);
+for (let i = 0; i < 3; i++) add(new THREE.BoxGeometry(7 - i * 1.1, .28, 3.6 - i * .8), stone, 0, .14 + i * .28, -19.5);
+for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { const z = -2 - i * 2.3; add(new THREE.BoxGeometry(2.8, .45, .5), dark, s * 3, .25, z); add(new THREE.BoxGeometry(2.8, .75, .1), dark, s * 3, .65, z + .28); }
+
+// ---- sole nero e cielo dietro l'abside
+const time = { value: 0 };
+const sky = add(new THREE.PlaneGeometry(40, 40), new THREE.ShaderMaterial({ uniforms: { uTime: time }, fog: false,
+  vertexShader: 'varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: `uniform float uTime;varying vec2 p;void main(){float r=length(p),a=atan(p.y,p.x);
+    float ray=.82+.12*sin(a*9.+uTime*.05)+.08*sin(a*23.-uTime*.07);
+    float corona=exp(-max(r-2.9,0.)*1.5*(1.35-ray*.4))+exp(-max(r-2.9,0.)*.22)*.3;
+    vec3 c=vec3(.045,.052,.068)+vec3(.82,.86,.95)*corona*ray;
+    c=mix(vec3(.004),c,smoothstep(2.82,2.96,r));gl_FragColor=vec4(c,1.);
+    #include <colorspace_fragment>
+  }` }), 0, 11.2, -38);
+
+// ---- la figura
+const H = 6.5, angel = new THREE.Group(); angel.position.set(0, .84, -19.4); scene.add(angel);
+const figMat = (map, u) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
+  uniforms: { map: { value: map }, uBend: u.bend, uCurl: u.curl, uShow: u.show, uTime: time, uWing: { value: u.wing }, uPivot: { value: u.pivot } },
+  vertexShader: `uniform float uBend,uCurl,uTime,uWing,uPivot;varying vec2 vUv;varying float vH;
+    void main(){vUv=uv;vec3 p=position;
+      if(uWing>0.){float d=clamp(-p.x/uWing,0.,1.);float a=uBend*smoothstep(0.,.25,d)+uCurl*d*d;float c=cos(a),s=sin(a);
+        p.xy=mat2(c,s,-s,c)*p.xy;p.z-=d*d*.9+sin(uTime*.55-d*2.2+uPivot)*.14*d;}
+      else{p.x*=1.+sin(uTime*.9)*.008*smoothstep(.0,.2,uv.y-.6)*(1.-smoothstep(.75,.85,uv.y));}
+      vec4 w=modelMatrix*vec4(p,1.);vH=w.y;gl_Position=projectionMatrix*viewMatrix*w;}`,
+  fragmentShader: `uniform sampler2D map;uniform float uShow,uWing;varying vec2 vUv;varying float vH;
+    void main(){vec4 t=texture2D(map,vUv);if(t.a<.04)discard;
+      // filo di luce: dove verso l'alto (verso il sole) il ritaglio finisce
+      float up=texture2D(map,vUv+vec2(0.,.006)).a,l=texture2D(map,vUv+vec2(-.004,.003)).a,r=texture2D(map,vUv+vec2(.004,.003)).a;
+      float rim=clamp(1.-min(up,min(l,r)),0.,1.);
+      vec3 c=t.rgb*(uWing>0.?.34:.42)*vec3(.86,.9,1.)+vec3(.30,.35,.46)*rim*.4;
+      c=mix(vec3(.012,.014,.019),c,.55+.45*smoothstep(1.,3.,vH));
+      gl_FragColor=vec4(c,t.a*uShow);
+      #include <colorspace_fragment>
+    }` });
+const show = { value: 1 };
+// pixel dell'immagine del corpo (756x1344): piedi y=1285, spalle y=300
+const k = H / 1250, bodyG = new THREE.PlaneGeometry(756 * k, 1344 * k, 8, 24); bodyG.translate(0, (1285 - 672) * k, 0);
+const body = new THREE.Mesh(bodyG, figMat(bodyT, { bend: { value: 0 }, curl: { value: 0 }, show, wing: 0, pivot: 0 })); body.renderOrder = 3; angel.add(body);
+// ali: l'attacco (pixel 915,500 di 1024) sta nell'origine, la punta va verso -x
+const W = H * .82, wk = W / 870, wing = (map, sx, phase) => { const g = new THREE.PlaneGeometry(1024 * wk, 1024 * wk, 32, 8); g.translate((512 - 915) * wk, (500 - 512) * wk, 0);
+  const u = { bend: { value: 0 }, curl: { value: 0 }, show, wing: W, pivot: phase }, m = new THREE.Mesh(g, figMat(map, u));
+  const root = new THREE.Group(); root.position.set(-sx * .34, (1285 - 330) * k, -.25); root.scale.x = sx; root.add(m); angel.add(root); m.renderOrder = 2; m.frustumCulled = false; return u; };
+// uBend positivo = l'ala scende (rotazione attorno alla spalla), curl = quanto la punta cade
+const left = wing(wingB, 1, 0), right = wing(wingA, -1, 1.7);
+const POSES = [['aperte', [-.2, -.12], [-.34, -.05]], ['spezzate', [.42, .62], [-.3, -.08]], ['raccolte', [1.05, .25], [.98, .3]]];
+let pose = (+q.get('pose') || 0) % 3, born = 9;
+const setPose = (i) => { pose = i % 3; $('ps').textContent = 'Ali: ' + POSES[pose][0]; }; setPose(pose);
+for (const [u, j] of [[left, 1], [right, 2]]) { u.bend.value = POSES[pose][j][0]; u.curl.value = POSES[pose][j][1]; }
+$('ps').onclick = () => setPose(pose + 1);
+$('ap').onclick = () => { born = 0; for (const u of [left, right]) { u.bend.value = 1.25; u.curl.value = .35; } };
+
+// ---- braci lente
+const N = low ? 60 : 160, dp = new Float32Array(N * 3); for (let i = 0; i < N; i++) dp.set([(Math.random() - .5) * 11, Math.random() * 9, -Math.random() * 18 - 8], i * 3);
+const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(dp, 3));
+const dust = new THREE.Points(dg, new THREE.PointsMaterial({ color: 0x9aa0ad, size: .035, transparent: true, opacity: .55, depthWrite: false })); dust.renderOrder = 4; scene.add(dust);
+
+let z = 0, yaw = 0, pitch = .2, move = 0, drag = null, last = performance.now();
+const press = (id, s) => { const b = $(id); b.onpointerdown = (e) => { b.setPointerCapture(e.pointerId); move = s; }; b.onpointerup = b.onpointercancel = () => { move = 0; }; }; press('fw', 1); press('bk', -1);
+const c = $('c'); c.onpointerdown = (e) => { drag = [e.clientX, e.clientY]; c.setPointerCapture(e.pointerId); }; c.onpointermove = (e) => { if (!drag) return; yaw = Math.max(-.7, Math.min(.7, yaw + (e.clientX - drag[0]) * .004)); pitch = Math.max(-.3, Math.min(.65, pitch + (e.clientY - drag[1]) * .003)); drag = [e.clientX, e.clientY]; }; c.onpointerup = c.onpointercancel = () => { drag = null; };
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches; let t = 0;
+const loop = (now) => { requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now; if (!reduced) t += dt; born += dt; time.value = t;
+  z = Math.max(-4, Math.min(2, z - move * dt * 1.8)); camera.position.set(0, 1.65, z); camera.rotation.set(pitch, yaw, 0);
+  show.value = Math.min(1, born / 2.5); const open = born < 1.8 ? 0 : 1 - Math.exp(-dt * 1.1);
+  for (const [u, j] of [[left, 1], [right, 2]]) { u.bend.value += (POSES[pose][j][0] + Math.sin(t * .55 + j) * .025 - u.bend.value) * open; u.curl.value += (POSES[pose][j][1] - u.curl.value) * open; }
+  dust.position.y = (t * .08) % 1.2; renderer.render(scene, camera); };
+requestAnimationFrame(loop); window.__ready = 1;
+</script></html>
