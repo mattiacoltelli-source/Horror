@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const { pathToFileURL } = require('node:url');
 const root = path.resolve(__dirname, '..');
 const copy = fs.readFileSync(path.join(root, 'js/narrative-copy.js'), 'utf8').replace(/^import .*;$/gm, '').replace(/\bexport\s+/g, '');
-const ROOM_LINES = new Function('P', 'PKEY', 'CITY', copy + ';return ROOM_LINES;')(null, '', '');
+const ROOM_LINES = new Function('P', 'PKEY', 'CITY', 'PACMAN_STORY', copy + ';return ROOM_LINES;')(null, '', '', false);
 
 async function scenario(THREE, fps, turn) {
   let now = 0, nextTimer = 0;

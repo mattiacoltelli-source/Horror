@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 (async()=>{
  const source=fs.readFileSync(path.join(__dirname,'../js/story.js'),'utf8').replace(/^import .*;$/gm,'').replace('export function','function');
  const copy=fs.readFileSync(path.join(__dirname,'../js/narrative-copy.js'),'utf8').replace(/^import .*;$/gm,'').replace(/\bexport\s+/g,'');
- const {ROOM_LINES:lines,noteReadingMs}=new Function('P','PKEY','CITY',copy+';return {ROOM_LINES,noteReadingMs};')(null,'','');
+ const {ROOM_LINES:lines,noteReadingMs}=new Function('P','PKEY','CITY','PACMAN_STORY',copy+';return {ROOM_LINES,noteReadingMs};')(null,'','',false);
  const tasks=[],messages=[],saved=[],personal=[],controls={enabled:true},fade={style:{}},camera={updateProjectionMatrix(){}},player={},scene={children:[]};let clock=0,release,story;
  const flush=async()=>{for(let i=0;i<12;i++)await Promise.resolve();};
  const timers=(fn,ms)=>tasks.push({fn,at:clock+ms});

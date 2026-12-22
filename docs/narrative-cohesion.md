@@ -222,3 +222,21 @@ Le regressioni mirate coprono anche tre stati persistenti: lo spavento finale
 lascia la regia all'epilogo; le ombre congelate della cantina non bloccano la
 lettura negli annessi; la sorella fuori inquadratura non impedisce di leggere
 la nota del magazzino.
+
+## Versione Alice: il Pac-Man (sala della folla)
+
+Solo con `?per=alice` (`?pacman=0` lo spegne). La bocca da disegnare non arriva
+dal nulla e non viene spiegata:
+
+- **Tunnel**: poco prima del portone, sul muro destro, una bocca aperta dipinta
+  con sangue secco (`assets/tex/sym_pacman.png`, generata da
+  `tools/make_sym_pacman.py`) e tre gocce che la precedono, rivolta verso la
+  sala. Indizio visivo libero, senza frase; il giocatore la rivede nella sala.
+- **Registro della sala**: le righe diventano «la bocca sul muro del tunnel
+  l'ho lasciata aperta. / è l'unica porta che non chiudo». Suor Agnese chiude le
+  porte (magazzino, torre); la bocca è l'unica che lascia aperta, e il Pac-Man
+  che mangia le figure di fumo è ciò che sta dall'altra parte. Non dice chi sia
+  né se protegga.
+- **Sala**: appena escono le figure compare la guida di luce e il giocatore
+  disegna la bocca; la forma incompleta (cerchio con uno spicchio in meno)
+  è la stessa del muro.

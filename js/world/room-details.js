@@ -3,7 +3,7 @@
 // the artwork of every later chapter from main.js.
 import * as THREE from 'three';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
-import { P, PKEY } from '../personal.js';
+import { P, PKEY, PACMAN_STORY } from '../personal.js';
 import { WALL_TEXT } from '../narrative-copy.js';
 import { writingDecals } from './blood.js';
 import { bloodText } from './bloodfont.js';
@@ -29,6 +29,8 @@ export function decorateRoom(id, group, { mats, rats, room } = {}) {
     addInfernalMural(group);
     for(const[k,a,b]of [['t1',RIBS[1],RIBS[2]],['t3',RIBS[4],RIBS[5]]]){const s=fit(a,b,k,.5);paint([{...spec(k),p:[-1.38,1.5-(s.w/spec(k).aspect)/2,s.z],wall:'+x',w:s.w}]);}
     paint([{img:sg,aspect:.844,p:[1.38,1.45,-36.6],wall:'-x',w:1.1},{img:'assets/tex/sym_house.png',aspect:.9042,dry:true,p:[-1.38,1.1,-7],wall:'+x',w:.62,rot:-.04}]);
+    // Alice: una bocca aperta dipinta con sangue secco e tre gocce davanti, rivolta verso la sala (la sala della folla le chiedera' di ridisegnarla)
+    if(PACMAN_STORY)paint([{img:'assets/tex/sym_pacman.png',aspect:1.5625,dry:true,p:[1.38,1.3,-46.2],wall:'-x',w:1.7,rot:-.03}]);
     if(PKEY==='elisa'||PKEY==='yana'){const T=PKEY==='elisa'?'PAGLIACCINA\nSEXY':'Я ТЕБЕ\nБАЧУ',ta=bloodText(T).aspect;paint([{text:T,aspect:ta,p:[1.38,PKEY==='elisa'?1.6:1.4,-42.4],wall:'-x',w:Math.min((PKEY==='elisa'?.75:.7)*ta,PKEY==='elisa'?2.2:1.7)}]);}
   }
   if(id==='hall'){

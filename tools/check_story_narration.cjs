@@ -7,7 +7,7 @@ let now = 0, blocked = false, whispers = 0, whisperStops = 0, motifStops = 0;
 const createNarration = new Function('performance', read('js/narration.js') + ';return createNarration;')({ now: () => now });
 const element = { textContent: '', style: {}, classList: { toggle() {} } }, say = createNarration({ element, blocked: () => blocked });
 const visible = () => Number(element.style.opacity) > 0 ? element.textContent : '';
-const {ROOM_LINES:roomLines,noteReadingMs}=new Function('P','PKEY','CITY',read('js/narrative-copy.js')+';return {ROOM_LINES,noteReadingMs};')(null,'','');
+const {ROOM_LINES:roomLines,noteReadingMs}=new Function('P','PKEY','CITY','PACMAN_STORY',read('js/narrative-copy.js')+';return {ROOM_LINES,noteReadingMs};')(null,'','',false);
 const createStory = new Function('ROOM_LINES','noteReadingMs', 'personalRoom', 'stopWhispers', 'document', 'setTimeout', read('js/story.js') + ';return createStory;')(
   roomLines,noteReadingMs, (name, schedule) => { if (name === 'morgue') schedule(9, () => { assert.equal(visible(), '', 'whisper cannot overlap a subtitle'); whispers++; }); },
   () => whisperStops++, { getElementById: () => ({ style: {} }) }, () => { throw Error('seamless narration cannot create wall timers'); });

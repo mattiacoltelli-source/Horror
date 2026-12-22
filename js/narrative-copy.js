@@ -1,13 +1,15 @@
 // The register remains a witness, never an explanation of the hospital.
 // Personal details share the same story and never borrow another person's photo.
-import { P, PKEY, CITY } from './personal.js';
+import { P, PKEY, CITY, PACMAN_STORY } from './personal.js';
 
 const o = P?.f === false || !P ? 'o' : 'a';
 const N = P?.name || 'paziente n. 17';
 const SIG = '— suor Agnese';
 export const ROOM_LINES = {
   tunnel: ['registro notturno, 3 novembre. cartella 17.', 'nuovo ingresso: ' + N + '.', 'le suole sono pulite. i vestiti sanno di fumo.', 'dalla grata in fondo il fumo sale ogni notte alla stessa ora.', SIG],
-  hall: ['all’appello mancavano tutti.', 'ho letto ugualmente i nomi.', 'dietro la porta nessuno ha risposto.', 'a ogni nome si accendevano degli occhi.', SIG],
+  hall: PACMAN_STORY
+    ? ['all’appello mancavano tutti.', 'a ogni nome si accendevano degli occhi.', 'la bocca sul muro del tunnel l’ho lasciata aperta.', 'è l’unica porta che non chiudo.', SIG]   // Alice: annuncia il Pac-Man da disegnare
+    : ['all’appello mancavano tutti.', 'ho letto ugualmente i nomi.', 'dietro la porta nessuno ha risposto.', 'a ogni nome si accendevano degli occhi.', SIG],
   cellar: ['ho sostituito il vetro.', 'l’impronta è tornata nello stesso punto.', 'ha riconosciuto la stanza prima del proprio volto.', SIG],
   ward: ['incendio in casa, prima del ricovero.', 'sua sorella non è uscita.', 'continua a chiedere di prepararle un letto.', SIG],
   morgue: ['due porte. sulla pianta, una sola uscita.', 'dietro quella rossa non ho trovato il cortile.', 'dietro l’altra ho sentito il suo respiro.', SIG],

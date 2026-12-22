@@ -1,7 +1,7 @@
 // node tools/check_cosmic_dialogue.cjs
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),root=path.resolve(__dirname,'..');
 const source=f=>fs.readFileSync(path.join(root,f),'utf8').replace(/^import .*;$/gm,'').replace(/\bexport\s+/g,'');
-const copy=new Function('P','PKEY','CITY',source('js/narrative-copy.js')+';return COSMIC_DIALOGUE;')(null,'','');
+const copy=new Function('P','PKEY','CITY','PACMAN_STORY',source('js/narrative-copy.js')+';return COSMIC_DIALOGUE;')(null,'','',false);
 const narration=new Function('performance',source('js/narration.js')+';return createNarration;')({now:()=>0});
 const factory=new Function('COSMIC_DIALOGUE',source('js/narrative-dialogue.js')+';return createCosmicDialogue;')(copy);
 function harness(){
