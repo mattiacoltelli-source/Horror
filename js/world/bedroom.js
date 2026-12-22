@@ -20,7 +20,7 @@ export function createBedroom({ group, mats, zc, slot, x0 = 7.0, w = 3.4, l = 3.
   const hole = new THREE.Path(); hole.moveTo(-1.0, 0); hole.lineTo(-1.0, 2.1); hole.absarc(0, 2.1, 1.0, Math.PI, 0, true); hole.lineTo(1.0, 0); hole.lineTo(-1.0, 0); sh.holes.push(hole);
   const jointM = new THREE.MeshStandardMaterial({ color: 0x0b0908, roughness: 1 });   // malta scura dietro i conci
   const arch = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.24, bevelEnabled: false, curveSegments: 18 }), jointM); arch.rotation.y = -Math.PI / 2; arch.position.set(x0, 0, zc); G.add(arch);
-  G.add(createStoneArch({ material: mats.tstone, F: { o: [x0 - 0.3, 0, zc], r: [0, 0, 1], n: [-1, 0, 0] }, R: 0.985, W: 1.31, shade: 0.36 }));
+  G.add(createStoneArch({ material: mats.tstone, F: { o: [x0 - 0.3, 0, zc], r: [0, 0, 1], n: [-1, 0, 0] }, R: 0.985, W: 1.31, shade: 0.18 }));
 
   // carta da parati bruciata sui tre muri (un pannello per muro, specchiato sul secondo per non ripetersi) e pavimento d'assi annerite
   const paper = (flip) => new THREE.MeshStandardMaterial({ map: loadTex('assets/tex/wallpaper_burnt.jpg', 1, 1, flip), color: new THREE.Color(0.5, 0.46, 0.42), roughness: 1 });

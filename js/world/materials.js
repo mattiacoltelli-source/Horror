@@ -58,7 +58,7 @@ export function makeMaterials(base = 'assets/tex/') {
   m.mfloor = wetFloor(set('wfloor', { tint: 0xe8ece2, nrm: 1.2 }));   // reparto e obitorio: piastrelle rotte, sporco e pozze
   m.plaster = set('plaster', { tint: 0xa8a49e, nrm: 1.3 });   // cantina (pilastri, arco): intonaco scrostato
   m.mceil = m.plaster.clone(); m.mceil.normalScale.set(.45, .45);   // soffitto dell'obitorio: stesso intonaco, rilievo piu' piatto
-  m.tstone = m.stone.clone(); m.tstone.color.setHex(0xa3988a); m.tstone.normalScale.set(1.5, 1.5); sootWall(m.tstone);   // torre: la stessa pietra liscia dei soffitti, annerita (texture condivise)
+  m.tstone = m.stone.clone(); m.tstone.color.setHex(0xa3988a).multiplyScalar(2); m.tstone.normalScale.set(1.5, 1.5); sootWall(m.tstone);   // torre: la stessa pietra liscia dei soffitti, annerita (texture condivise); x2 = circa +50% di chiarezza a schermo
   m.tplaster = sootWall(m.plaster.clone());   // torre: intonaco rimasto sulle pietre
   m.hfloor = wetFloor(m.floorB.clone());   // sala della folla: stesso pavimento, con sporco e pozze (texture condivise)
   return m;
