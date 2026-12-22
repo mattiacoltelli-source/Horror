@@ -106,7 +106,11 @@ Apri `http://localhost:8123` (su desktop: WASD + trascinamento a destra).
 - Presenza nebulosa sotto il ponte: ritaglio originale generato per il progetto, ottimizzato in WebP 512×512 con trasparenza e incorporato in `js/world/abyss-presence-image.js`.
 - Suoni registrati: Pixabay (alesiadavina) e Mixkit (licenze gratuite); passi: Kenney «Impact Sounds» (CC0).
 - Modelli dei personaggi e murales forniti dall'autore del progetto (murales generati con strumenti di immagini); licenze originali da confermare prima di una pubblicazione più ampia.
+- Mani del muro: mano di base «generic-hand» di WebXR Input Profiles (MIT, © 2019 Amazon, licenza in `tools/wall-hands-src/`), rimodellata con avambraccio, nocche, tendini e unghie; pelle ricavata dalle immagini di riferimento dell'autore.
 - Three.js: MIT.
+
+## Le mani del muro (prototipo)
+Per ora solo nel banco di prova `labs/mani/`: nessuna stanza del gioco le usa. `js/world/wall-hands.js` taglia una breccia vera nella geometria di una parete esistente, la riempie con lo spessore spezzato, schegge e crepe, e ci fa uscire un braccio con 17 ossa. Sei pose, tre comportamenti (`ferma`, `viva`, `vigile`), disposizione varia con `scatterHands`. Nessuna luce in più. Modello e pelle si rigenerano con `python3 tools/wall-hands/build.py`; controllo: `node tools/check_wall_hands_browser.cjs`.
 
 ## Effetto della piega nel reparto
 Di default (in tutte le versioni; `?piega=0` la spegne) il corridoio del reparto si flette a S e si torce un po' sul proprio asse (circa 27° al massimo) per un attimo (circa 11 s), poi torna dritto prima dell'obitorio. Collisioni, posizioni ed eventi non cambiano: cambia solo il disegno (`js/world/bend.js`, stessa matematica di `labs/space-fold`). Con `?piega=0` non viene caricato niente. Con «movimento ridotto» del sistema l'effetto è più piccolo e senza allargamento del campo visivo.
