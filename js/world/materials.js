@@ -1,5 +1,6 @@
 // Materiali PBR dai set di texture in assets/tex (color sRGB, normal GL, ORM = AO/Rough/Metal).
 import * as THREE from 'three';
+import { wetFloor } from './wet-floor.js';
 
 const loader = new THREE.TextureLoader();
 const pendingImages = [];
@@ -24,7 +25,8 @@ export const TILES = {
   floorA: [1.6, 1.6],
   floorB: [1.6, 1.6],
   rust: [1.2, 1.2],
-  mfloor: [1.5, 1.5],
+  mfloor: [1.9, 1.9],
+  plaster: [2.3, 2.3],
 };
 
 export function makeMaterials(base = 'assets/tex/') {
@@ -49,6 +51,7 @@ export function makeMaterials(base = 'assets/tex/') {
   m.floorA = set('floorA', { tint: 0xc0bcb4, nrm: 1.3, wet: 0.72 });
   m.floorB = set('floorB', { tint: 0xb8b2a8, nrm: 1.3, wet: 0.72 });
   m.rust = set('rust', { metal: true, noAO: true, tint: 0xd0c8c0, nrm: 1.0 });
-  m.mfloor = new THREE.MeshStandardMaterial({ map: tex(`${base}mg_floor.jpg`, true), vertexColors: true, roughness: 0.5, metalness: 0, color: 0xc8c8c0 });
+  m.mfloor = wetFloor(set('wfloor', { tint: 0xe8ece2, nrm: 1.2 }));   // reparto e obitorio: piastrelle rotte, sporco e pozze
+  m.plaster = set('plaster', { tint: 0xa8a49e, nrm: 1.3 });   // cantina: intonaco scrostato su pilastri e arco
   return m;
 }

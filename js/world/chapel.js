@@ -2,6 +2,7 @@
 // Tre murales sui tre muri (il quarto e' l'arco), altare di pietra, sedie ribaltate, candele, un rito: nome e data di oggi a sangue sull'altare.
 import * as THREE from 'three';
 import { buildRoom } from './rooms.js';
+import { TILES } from './materials.js';
 import { writingDecals, burnDecals, patchDecals } from './blood.js';
 import { bloodText } from './bloodfont.js';
 import { addExtras } from './extra.js';
@@ -21,8 +22,9 @@ export function createChapel({ group, mats, zc, P, x0 = 4.0, w = 3.2, l = 3.0, h
   // arco: cornice di pietra attorno al varco (fa da spalletta e riempie gli angoli sopra la curva)
   const sh = new THREE.Shape(); sh.moveTo(-1.3, 0); sh.lineTo(1.3, 0); sh.lineTo(1.3, 3.3); sh.lineTo(-1.3, 3.3); sh.lineTo(-1.3, 0);
   const hole = new THREE.Path(); hole.moveTo(-1.0, 0); hole.lineTo(-1.0, 2.1); hole.absarc(0, 2.1, 1.0, Math.PI, 0, true); hole.lineTo(1.0, 0); hole.lineTo(-1.0, 0); sh.holes.push(hole);
-  const stoneM = mats.stone.clone(); stoneM.vertexColors = false; stoneM.color.setRGB(0.2, 0.185, 0.175);   // pietra con la texture del gioco, scurita
-  const arch = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.3, bevelEnabled: false, curveSegments: 18 }), stoneM); arch.rotation.y = -Math.PI / 2; arch.position.set(x0, 0, zc); G.add(arch);
+  const plasterM = mats.plaster.clone(); plasterM.vertexColors = false; plasterM.color.setRGB(0.24, 0.225, 0.21);   // intonaco scrostato, scurito come i pilastri
+  const archGeo = new THREE.ExtrudeGeometry(sh, { depth: 0.3, bevelEnabled: false, curveSegments: 18 }); { const uv = archGeo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / TILES.plaster[0] + .18, uv.getY(i) / TILES.plaster[1] + .37); }
+  const arch = new THREE.Mesh(archGeo, plasterM); arch.rotation.y = -Math.PI / 2; arch.position.set(x0, 0, zc); G.add(arch);
 
   // altare di pietra contro il muro di fondo, sopra due gradini: arenaria a blocchi consumata, una texture per mesh (la ripetizione segue le misure)
   const altMat = (rx, ry) => new THREE.MeshStandardMaterial({ map: (() => { const t = new THREE.TextureLoader().load('assets/tex/alt_stone.jpg'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; })(), color: new THREE.Color(0.5, 0.47, 0.45), roughness: 1 });

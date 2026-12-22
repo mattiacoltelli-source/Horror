@@ -5,7 +5,7 @@ import { Builder, gray } from './tunnel.js';
 import { TILES } from './materials.js';
 
 export function buildRoom(mats, o) {
-  const { cx = 0, z0, w, l, h, wall = 'brick', floor = 'floorA', ceil = 'brick', ceilingShade = .22, pillarEvery = 0, door = null, dark = 1, seed = 7 } = o;
+  const { cx = 0, z0, w, l, h, wall = 'brick', floor = 'floorA', ceil = 'brick', ceilingShade = .22, pillarEvery = 0, pillar = 'stone', door = null, dark = 1, seed = 7 } = o;
   let sd = seed; const rnd = () => ((sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296);
   const B = new Builder(), ceilingBuilder=o.separateCeiling?new Builder():B, xl = cx - w / 2, xr = cx + w / 2, z1 = z0 - l;
   const [wu, wv] = TILES[wall], [fu, fv] = TILES[floor], [cu, cv] = TILES[ceil];
@@ -74,9 +74,10 @@ export function buildRoom(mats, o) {
   const pillars = [];
   if (pillarEvery) for (let z = z0 - pillarEvery * 0.6; z > z1 + 1; z -= pillarEvery) for (const sx of [-1, 1]) {
     const x = cx + sx * (w / 2 - 0.5), r = 0.45; pillars.push([x, z]);
-    const quad = (P, UVs, N) => B.quad('stone', P, UVs, [gray(.45 * dark), gray(.45 * dark), gray(.45 * dark), gray(.45 * dark)], N);
+    const quad = (P, UVs, N) => B.quad(pillar, P, UVs, [gray(.45 * dark), gray(.45 * dark), gray(.45 * dark), gray(.45 * dark)], N);
     for (const [ax, az, bx, bz, nx, nz] of [[x - r, z + r, x + r, z + r, 0, 1], [x + r, z + r, x + r, z - r, 1, 0], [x + r, z - r, x - r, z - r, 0, -1], [x - r, z - r, x - r, z + r, -1, 0]])
-      quad([[ax, 0, az], [bx, 0, bz], [bx, h, bz], [ax, h, az]], [[0, 0], [1, 0], [1, h / 1.8], [0, h / 1.8]], [nx, 0, nz]);
+      { const metric = pillar !== 'stone', [pu, pv] = TILES[pillar], u0 = metric ? (z * .37 + sx * .21 + nx * .3 + nz * .11) : 0, du = metric ? 2 * r / pu : 1, v0 = metric ? z * .13 : 0, dv = h / (metric ? pv : 1.8);   // intonaco: misure reali e ogni faccia diversa
+        quad([[ax, 0, az], [bx, 0, bz], [bx, h, bz], [ax, h, az]], [[u0, v0], [u0 + du, v0], [u0 + du, v0 + dv], [u0, v0 + dv]], [nx, 0, nz]); }
   }
   const group = B.build(mats), ceiling=o.separateCeiling?ceilingBuilder.build(mats).children[0]:null;
   if(ceiling){ceiling.name='soffitto-separato';group.add(ceiling);}

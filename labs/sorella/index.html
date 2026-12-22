@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>La sorella</title>
+<style>html,body{margin:0;background:#000;height:100%;overflow:hidden;touch-action:none;font:13px system-ui,sans-serif}canvas{display:block;width:100vw;height:100vh}
+#ui{position:fixed;left:0;right:0;bottom:0;padding:8px 8px calc(8px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+#ui button{min-height:44px;padding:0 14px;border:1px solid #fff3;border-radius:10px;background:#111c;color:#ddd;font:inherit}</style>
+<canvas id="c"></canvas><div id="ui"><button data-a="Idle">Ferma</button><button data-a="Walk">Cammina</button><button data-a="Lunge">Scatto</button><button id="l">Luce: gioco</button></div>
+<script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script>
+<script type="module">
+// Banco della sorella: stesso modello e stesse regole di materiale del gioco (js/events/sorella-look.js). Trascina per girare, pizzica o rotella per avvicinarti. ?f=<glb> mostra un altro file.
+import * as THREE from 'three';
+import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
+const q = new URLSearchParams(location.search), canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; if (q.get('ui') === '0') document.getElementById('ui').style.display = 'none';
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0a0a0c); const camera = new THREE.PerspectiveCamera(40, 1, .02, 50);
+const hemi = new THREE.HemisphereLight(0x9aa4b8, 0x2a2420, .5), key = new THREE.SpotLight(0xfff0dc, 14, 12, .6, .6, 1.4); scene.add(hemi, key, key.target);
+let yaw = +(q.get('yaw') || 0), pitch = +(q.get('pitch') || 0), dist = +(q.get('d') || 3.2), ty = +(q.get('y') || .95), tz = +(q.get('z') || 0), white = q.has('luce');
+const applyLight = () => { hemi.intensity = white ? 1.5 : .5; key.intensity = white ? 0 : 14; document.getElementById('l').textContent = 'Luce: ' + (white ? 'neutra' : 'gioco'); }; applyLight();
+document.getElementById('l').onclick = () => { white = !white; applyLight(); };
+const g = await new GLTFLoader().loadAsync(q.get('f') || '../../assets/models/sorella.glb'); scene.add(g.scene);
+g.scene.traverse((o) => { if (!o.isMesh) return; o.frustumCulled = false; if (q.has('grigio')) { if (o.material.name === 'hair') o.visible = false; o.material = new THREE.MeshStandardMaterial({ color: 0x999999, normalMap: q.get('grigio') === '2' ? o.material.normalMap : null, side: THREE.DoubleSide }); } });
+let look = null; try { look = await import('../../js/events/sorella-look.js'); look.dressSorella(g.scene); } catch (e) { console.warn(e); }
+const mixer = new THREE.AnimationMixer(g.scene), act = {}; for (const c of g.animations) act[c.name] = mixer.clipAction(c); if (q.get('a') !== 'posa') act[q.get('a') || 'Idle']?.play();
+for (const b of document.querySelectorAll('[data-a]')) b.onclick = () => { mixer.stopAllAction(); act[b.dataset.a]?.reset().play(); };
+let drag = null; const pts = new Map(); let pd = 0;
+canvas.onpointerdown = (e) => { pts.set(e.pointerId, e); drag = e; if (pts.size === 2) { const [a, b] = [...pts.values()]; pd = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); } }; addEventListener('pointerup', (e) => { pts.delete(e.pointerId); drag = null; });
+addEventListener('pointermove', (e) => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e); if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); dist = Math.min(6, Math.max(.4, dist * pd / Math.max(1, d))); pd = d; return; } if (drag) { yaw -= (e.clientX - drag.clientX) * .008; pitch = Math.max(-1.2, Math.min(1.2, pitch + (e.clientY - drag.clientY) * .006)); drag = e; } });
+canvas.onwheel = (e) => { dist = Math.min(6, Math.max(.4, dist * (1 + Math.sign(e.deltaY) * .06))); };
+const size = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }; addEventListener('resize', size); size();
+let last = performance.now(); const still = q.has('t'); mixer.update(+(q.get('t') || 0));
+renderer.setAnimationLoop((now) => { const dt = Math.min(.05, (now - last) / 1000); last = now; if (!still) mixer.update(dt);
+  camera.position.set(Math.sin(yaw) * Math.cos(pitch) * dist, ty + Math.sin(pitch) * dist, tz + Math.cos(yaw) * Math.cos(pitch) * dist); camera.lookAt(0, ty, tz); key.position.copy(camera.position); key.target.position.set(0, ty, tz); renderer.render(scene, camera); window.__ready = true; });
+</script>

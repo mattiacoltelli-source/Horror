@@ -2,6 +2,7 @@ import { createBakedLighting } from '../world/baked-lighting.js';
 // STANZA PROVA — IL REPARTO: corridoio d'ospedale (kit modulare "Modular Hospital Environment", texture PBR ridotte), sporcato e al buio, con luci al neon che sfarfallano.
 // Si accede solo con ?start=reparto (non e' ancora nel percorso). Evento: a meta' corridoio le luci si spengono per ~1 s; la sedia a rotelle, nel buio, si e' avvicinata.
 import * as THREE from 'three';
+import { createWardCeiling } from '../world/ward-ceiling.js';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
 import { stainDecals, bloodDecals, burnDecals, patchDecals, writingDecals } from '../world/blood.js';
 import { buildRoom } from '../world/rooms.js';
@@ -91,9 +92,7 @@ export function createWard({ scene, mats, player, camera, audio, lights, instab,
       for(let i=0;i<7;i++){const z=z0-1.5-i*3;tiledSide(-1,z);tiledSide(1,z);}
       for (const sx of [-1, 1]) put(sx * 2.45, zFar + t + 0.01, 0);   // parete di fondo lato corridoio (con la faccia piastrellata verso di te), lasciando il varco dell'obitorio
     }
-    // soffitto: le stesse piastrelle bianche delle pareti (ritaglio pulito della loro texture), ripetute
-    { const t = new THREE.TextureLoader().load('assets/tex/ward_ceiling.jpg'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(w / 3, l / 0.75); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), new THREE.MeshStandardMaterial({ map: t, roughness: 0.85, metalness: 0, color: new THREE.Color(0.38, 0.39, 0.38) })); m.rotation.x = Math.PI / 2; m.position.set(0, h - 0.02, z0 - l / 2); m.name='soffitto-reparto'; R.group.add(m); }
+    { const m = createWardCeiling({ w, l, h, z0, lamps: lampPos }); R.group.add(m); R.baked.install(m); }   // controsoffitto a pannelli: macchiati, imbarcati, qualcuno mancante
     const A = { atlas: true };
     // Porta di servizio chiusa; la vecchia porta socchiusa a destra e il suo vano sono rimossi.
     const hole = (x,z,ry,depth=0)=>{const geo=depth?new THREE.BoxGeometry(1.04,2.05,depth).translate(0,0,-depth/2):new THREE.PlaneGeometry(1.0,2.05),m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x000000,fog:false,side:depth?THREE.BackSide:THREE.FrontSide}));m.name=depth?'vano-servizio-in-ombra':'fondo-porta-servizio';m.position.set(x,1.02,z);m.rotation.y=ry;R.group.add(m);};
