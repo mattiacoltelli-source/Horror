@@ -1,5 +1,6 @@
 // LE MANI DEL MURO: braccia vere (modello con 17 ossa) che escono da buchi veri nella parete. La breccia si taglia nella geometria del muro che c'e' gia' (pietre della torre o
 // parete piana), con lo spessore rotto, schegge incastrate, crepe che seguono le pietre e calcinacci a terra. Nessuna luce in piu': ombra della mano sul muro calcolata dalle ossa.
+// Tutte le mani di una parete si disegnano insieme: un modello per distanza (vicina, media, folla) e per lato, le ossa stanno in una texture. Quaranta mani animate costano pochi disegni.
 // Pose a contatto: le dita si chiudono finche' toccano la pietra. Tre comportamenti: 'ferma', 'viva' (dita lente), 'vigile' (si accorge di chi si avvicina).
 import * as THREE from 'three';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
@@ -13,6 +14,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, k) => a + 
 export const HAND_POSES = {
   tesa:       { phi: -1.57, tilt: .22, out: .150, wrist: [-.72, 0, 0], f: [.02, .24, .14], s: .20, t: [-.10, .06, .10], hole: [.104, .092] },
   artiglio:   { phi: 1.57, tilt: .34, out: .140, wrist: [-.55, 0, 0], f: [.02, .98, .66], s: .20, t: [.0, .40, .60], hole: [.104, .094] },
+  protesa:    { phi: .75, tilt: .72, out: .225, wrist: [-.30, 0, 0], f: [.16, .62, .42], s: .17, t: [.0, .22, .34], hole: [.104, .092], sway: 1.5, turn: 2.2 },
   implorante: { phi: 1.57, tilt: .16, out: .165, wrist: [-.16, .08, 0], f: [.26, .42, .26], s: .10, t: [.02, .16, .20], hole: [.100, .092] },
   pendente:   { phi: -1.57, tilt: .42, out: .125, wrist: [.62, .06, 0], f: [.24, .38, .24], s: .06, t: [.06, .14, .18], hole: [.100, .094] },
   aggrappata: { phi: 0, tilt: .84, out: .090, wrist: [.86, 0, 0], f: [-.05, .30, .20], s: .20, t: [-.05, .10, .14], hole: [.120, .100], touch: true },
@@ -26,18 +28,22 @@ export const loadWallHand = (base = 'assets/') => source ??= (async () => {
   return { scene: gltf.scene, map, normalMap };
 })().catch((e) => { source = null; throw e; });
 
-// pelle: nel buco si spegne, vicino alla pietra e' impolverata; una lieve luce rossa passa ai bordi in ombra (dita sottili)
-function skin(src, tint) {
-  const m = new THREE.MeshStandardMaterial({ name: 'pelle-del-muro', map: src.map, normalMap: src.normalMap, roughness: .66, color: tint }), plane = { value: new THREE.Vector4(0, 0, 1, 0) };
-  m.normalScale.set(.95, .95); m.userData.plane = plane;
+// pelle: nel buco si spegne, vicino alla pietra e' impolverata. Le ossa arrivano da una texture: una riga per mano, 17 matrici 3x4 e la tinta
+const BONES = 17, ROW = BONES * 3 + 1;
+function skin(src, U) {
+  const m = new THREE.MeshStandardMaterial({ name: 'pelle-del-muro', map: src.map, normalMap: src.normalMap, roughness: .66 }); m.normalScale.set(.95, .95);
   m.onBeforeCompile = (s) => {
-    s.uniforms.uWall = plane;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uWall;varying float vOut;').replace('#include <project_vertex>', 'vOut=dot(uWall.xyz,transformed)+uWall.w;\n#include <project_vertex>');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vOut;')
-      .replace('#include <map_fragment>', '#include <map_fragment>\nfloat wDust=1.-smoothstep(-.02,.06,vOut),wGrey=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(wGrey)*vec3(.80,.76,.70),wDust*.45);')
+    Object.assign(s.uniforms, U);
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+uniform highp sampler2D uBones;uniform vec4 uWall;attribute float aRow;attribute vec4 skinIndex,skinWeight;varying float vOut;varying vec3 vTone;
+mat4 wBone(float b){int x=int(b+.5)*3,y=int(aRow+.5);return transpose(mat4(texelFetch(uBones,ivec2(x,y),0),texelFetch(uBones,ivec2(x+1,y),0),texelFetch(uBones,ivec2(x+2,y),0),vec4(0.,0.,0.,1.)));}`)
+      .replace('#include <beginnormal_vertex>', 'mat4 wM=wBone(skinIndex.x)*skinWeight.x;if(skinWeight.y>0.)wM+=wBone(skinIndex.y)*skinWeight.y;if(skinWeight.z>0.)wM+=wBone(skinIndex.z)*skinWeight.z;if(skinWeight.w>0.)wM+=wBone(skinIndex.w)*skinWeight.w;\nvec3 objectNormal=normalize(mat3(wM)*normal);')
+      .replace('#include <begin_vertex>', `vec3 transformed=(wM*vec4(position,1.)).xyz;vOut=dot(uWall.xyz,transformed)+uWall.w;vTone=texelFetch(uBones,ivec2(${BONES * 3},int(aRow+.5)),0).rgb;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vOut;varying vec3 vTone;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb*=vTone;float wDust=1.-smoothstep(-.02,.06,vOut),wGrey=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(wGrey)*vec3(.80,.76,.70),wDust*.45);')
       .replace('#include <opaque_fragment>', 'float wDeep=smoothstep(-.085,.035,vOut);outgoingLight*=wDeep*wDeep;\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => 'mano-del-muro'; return m;
+  m.customProgramCacheKey = () => 'mano-del-muro-folla'; return m;
 }
 
 // la pietra del muro, ma dove il colore dei vertici e' nero (fondo del buco, crepe) non resta nemmeno il riflesso della torcia
@@ -47,18 +53,18 @@ function broken(src) {
   m.customProgramCacheKey = () => key + '|breccia'; return m;
 }
 
-// ombra morbida sul muro: 12 segmenti (braccio, palmo, due per dito) proiettati dalla luce; il bordo si allarga con la distanza dalla pietra. In piu' il buio attorno alla breccia
+// ombra morbida sul muro: 12 segmenti (braccio, palmo, due per dito) proiettati dalla luce, 4 per le mani lontane; il bordo si allarga con la distanza dalla pietra. In piu' il buio attorno alla breccia.
+// Una mesh sola per parete: ogni anello legge la sua riga
 const SEG = 12;
-function shadowMaterial() {
-  return new THREE.ShaderMaterial({ name: 'ombra-mano', transparent: true, depthWrite: false, fog: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uA: { value: Array.from({ length: SEG }, () => new THREE.Vector4()) }, uB: { value: Array.from({ length: SEG }, () => new THREE.Vector4()) }, uK: { value: .7 }, uHole: { value: new THREE.Vector4(0, 0, .1, .1) } },
-    vertexShader: 'varying vec2 vP;\n#include <fog_pars_vertex>\nvoid main(){vP=position.xy;vec4 mvPosition=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
-    fragmentShader: `uniform vec4 uA[${SEG}],uB[${SEG}],uHole;uniform float uK;varying vec2 vP;
+function shadowMaterial(tex, k) {
+  return new THREE.ShaderMaterial({ name: 'ombra-mani', transparent: true, depthWrite: false, fog: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uSeg: { value: tex }, uK: k },
+    vertexShader: 'attribute float aRow;attribute vec2 aAt,aEdge;varying vec2 vP,vE;flat varying int vRow;\n#include <fog_pars_vertex>\nvoid main(){vP=aAt;vE=aEdge;vRow=int(aRow+.5);vec4 mvPosition=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
+    fragmentShader: `uniform highp sampler2D uSeg;uniform float uK;varying vec2 vP,vE;flat varying int vRow;
 #include <common>
 #include <fog_pars_fragment>
-void main(){float free=1.;for(int i=0;i<${SEG};i++){vec2 a=uA[i].xy,d=uA[i].zw-a;float t=clamp(dot(vP-a,d)/max(dot(d,d),1e-6),0.,1.),l=length(vP-a-d*t),r=mix(uB[i].x,uB[i].y,t),s=mix(uB[i].z,uB[i].w,t);free*=1.-(1.-smoothstep(r-s*.55,r+s,l))*r/(r+s*.45);}
-float h=length((vP-uHole.xy)/uHole.zw),ao=.62*exp(-max(h-.9,0.)*2.1),e=length(vP-uHole.xy)*2.1277;
-float a=(1.-free)*uK;a=1.-(1.-a)*(1.-ao);a*=1.-smoothstep(.72,1.,e);
+void main(){float free=1.;int n=int(texelFetch(uSeg,ivec2(${SEG * 2},vRow),0).x+.5);for(int i=0;i<n;i++){vec4 A=texelFetch(uSeg,ivec2(i*2,vRow),0),B=texelFetch(uSeg,ivec2(i*2+1,vRow),0);vec2 a=A.xy,d=A.zw-a;float t=clamp(dot(vP-a,d)/max(dot(d,d),1e-6),0.,1.),l=length(vP-a-d*t),r=mix(B.x,B.y,t),s=mix(B.z,B.w,t);free*=1.-(1.-smoothstep(r-s*.55,r+s,l))*r/(r+s*.45);}
+float ao=.55*exp(-vE.x*38.),a=(1.-free)*uK;a=1.-(1.-a)*(1.-ao);a*=1.-smoothstep(.86,1.,vE.y);
 #ifdef USE_FOG
 a*=exp(-fogDensity*fogDensity*vFogDepth*vFogDepth);
 #endif
@@ -85,12 +91,18 @@ function* carve(mesh, parent, wallOf, cuts, done) {
     cuts.forEach((c, ci) => {
       const b = box[ci]; if (a1 < b[0] - .5 || a0 > b[1] + .5 || y1 < b[2] - .5 || y0 > b[3] + .5) return; local[ci].push(w); close = true;
       if (a1 < b[0] || a0 > b[1] || y1 < b[2] || y0 > b[3] || Math.abs(w[0][2]) > .3) return;
-      polys ??= [corner(w, t)];
-      for (let i = 0; i < c.poly.length; i++) {
+      const near = [], rest = [], R = [[b[0], b[2]], [b[1], b[2]], [b[1], b[3]], [b[0], b[3]]], off = (p, i, lo, hi) => p.every((q) => q.w[i] <= lo) || p.every((q) => q.w[i] >= hi);
+      for (let p of polys ?? [corner(w, t)]) {   // prima si isola il riquadro della breccia: il resto del muro resta a pezzi grandi
+        if (off(p, 0, b[0], b[1]) || off(p, 1, b[2], b[3])) { rest.push(p); continue; }
+        for (let e = 0; e < 4 && p; e++) { const o = clip(p, R[e], R[(e + 1) % 4], -1); if (o && !thinPiece(o)) rest.push(o); p = clip(p, R[e], R[(e + 1) % 4], 1); } if (p) near.push(p);
+      }
+      polys = near;
+      for (let i = 0; i < c.poly.length && polys.length; i++) {
         const S = [c.at, c.poly[i], c.poly[(i + 1) % c.poly.length]], out = [];
         for (let p of polys) { for (let e = 0; e < 3 && p; e++) { const A = S[e], B = S[(e + 1) % 3], o = clip(p, A, B, -1); if (o && !thinPiece(o)) out.push(o); p = clip(p, A, B, 1); } }
         polys = out;
       }
+      polys = rest.concat(polys);
     });
     if (close) yield;
     if (!close) keep.push(t); else { const own = corner(w, t); own.forEach(weld); touched.push({ t, polys, own }); }
@@ -126,28 +138,44 @@ function rock(S, at, dirs, c, r, key, tone, uvk, flat) {   // scheggia di blocco
   }
 }
 
-// disposizione varia: mai due pose uguali vicine, distanze minime, destre e sinistre, taglie, angoli. area: [a0, a1, y0, y1]
-export function scatterHands({ area: [a0, a1, y0, y1], count = 6, seed = 1, minGap = .62, poses = Object.keys(HAND_POSES), avoid = [] }) {
+// lastra di blocco: pezzo di faccia della pietra (4-6 lati spezzati) con il suo spessore, sollevato dalla parte del braccio che lo ha spinto fuori
+function slab(S, at, dirs, c, R, dir, lift, key, tone, uvk) {
+  const h = (k) => H(key, k * 5 + 1, k + 13), n = 4 + Math.floor(h(1) * 2.8), t = [Math.cos(dir), Math.sin(dir)], th = R * (.55 + .4 * h(2)), top = [], rim = [], low = [], turn = (h(3) - .5) * .8, long = .62 + .38 * h(5), rot = h(9) * 3.14;
+  const put = (x, y, k, z0) => { const u = -(x * t[0] + y * t[1]) / R, v = (y * t[0] - x * t[1]) / R; return [c[0] + x * k, c[1] + y * k, c[2] + lift * (.30 + .55 * u + turn * v) + z0]; };
+  for (let i = 0; i < n; i++) {   // faccia piana, spigolo consumato, spessore che rientra
+    const a = (i + (h(i + 10) - .5) * .75) / n * 6.283, r = R * (.78 + .44 * h(i + 20)), X = Math.cos(a) * r, Y = Math.sin(a) * r * long, x = X * Math.cos(rot) - Y * Math.sin(rot), y = X * Math.sin(rot) + Y * Math.cos(rot);
+    top.push(put(x, y, .86 + .08 * h(i + 60), 0)); rim.push(put(x, y, 1, -R * (.08 + .14 * h(i + 30)))); low.push(put(x, y, .84 + .14 * h(i + 70), -th));
+  }
+  const face = (P, out, l) => { const W = P.map(at), nn = faceN(W[0], W[1], W[2], dirs(out)), C = P.map((p) => { const g = tone * l * (.10 + .90 * sm(-.034, .006, p[2])); return [g, g * .98, g * .95]; }), U = P.map((p) => [(p[0] + p[2] * .8) * uvk + h(7), (p[1] + p[2] * .8) * uvk + h(8)]); for (let i = 1; i < P.length - 1; i++) S.tri(W[0], W[i], W[i + 1], nn, U[0], U[i], U[i + 1], C[0], C[i], C[i + 1]); };
+  face(top, [0, 0, 1], .85 + .3 * h(40)); for (let i = 0; i < n; i++) { const j = (i + 1) % n, o = [(rim[i][0] + rim[j][0]) / 2 - c[0], (rim[i][1] + rim[j][1]) / 2 - c[1], 0]; face([top[i], top[j], rim[j], rim[i]], [o[0], o[1], R * .5], 1.05); face([rim[i], rim[j], low[j], low[i]], o, .45 + .4 * h(i + 50)); }
+}
+
+// disposizione varia: mai due pose uguali vicine, distanze minime, destre e sinistre, taglie, angoli. area: [a0, a1, y0, y1]; poses: un nome ripetuto esce piu' spesso;
+// watch: quota di mani 'vigili'; verso: -1 se la luce verso cui si tendono sta a sinistra; avoid: rettangoli liberi [a, y, larghezza, altezza]
+export function scatterHands({ area: [a0, a1, y0, y1], count = 6, seed = 1, minGap = .62, poses = Object.keys(HAND_POSES), avoid = [], scale = [.94, 1.18], watch = 0, verso = 1 }) {
   const out = []; let last = '';
-  for (let tries = 0; out.length < count && tries < count * 60; tries++) {
+  for (let tries = 0; out.length < count && tries < count * 90; tries++) {
     const h = (k) => H(tries + seed * 131, k * 5 + 1, seed + k), a = lerp(a0, a1, h(1)), y = lerp(y0, y1, h(2));
     if (out.some((o) => Math.hypot(o.a - a, (o.y - y) * 1.15) < minGap) || avoid.some(([p, q, w, v]) => Math.abs(a - p) < w / 2 + .25 && Math.abs(y - q) < v / 2 + .25)) continue;
     const near = [...out].sort((p, q) => Math.hypot(p.a - a, p.y - y) - Math.hypot(q.a - a, q.y - y)).slice(0, 2).map((o) => o.pose), free = poses.filter((p) => p !== last && !near.includes(p)), pose = free.length ? free[Math.floor(h(3) * free.length) % free.length] : poses[0]; last = pose;
-    out.push({ a, y, pose, seed: tries * 17 + seed, left: h(4) > .5, scale: .94 + .24 * h(5), life: h(6) > .45 ? 'viva' : 'ferma' });
+    const phi = HAND_POSES[pose].phi;
+    out.push({ a, y, pose, seed: tries * 17 + seed, left: h(4) > .5, scale: lerp(scale[0], scale[1], h(5)), life: h(7) < watch && !HAND_POSES[pose].touch ? 'vigile' : h(6) > .45 ? 'viva' : 'ferma', phi: verso < 0 ? PI - phi : phi });
   }
   return out;
 }
 
 // wall: { mesh (o elenco: pietre + fondo delle fughe), o:[x,y,z] (punto a=0,y=0), r:[..] (verso di a), n:[..] (verso la stanza) } nelle coordinate di parent; hands: [{ a, y, pose, left, scale, life, phi?, seed? }]
-// key(v): scrive in v la posizione mondo della luce principale e ritorna la sua forza 0..1 (di solito la torcia)
-export async function createWallHands({ parent, wall, hands, material, base = 'assets/', floor = null, tone = .42, uvScale = 1.1, low = globalThis.__quality === 'low', key = null }) {
+// key(v): scrive in v la posizione mondo della luce principale e ritorna la sua forza 0..1 (di solito la torcia); fixed: quella luce non si muove (finestra, lampada), le ombre si calcolano solo quando si muove la mano
+// drop: lunghezza massima dell'ombra in metri; pale: chiarezza della pelle
+export async function createWallHands({ parent, wall, hands, material, base = 'assets/', floor = null, tone = .42, pale = 1, uvScale = 1.1, low = globalThis.__quality === 'low', key = null, fixed = false, lift = fixed ? 0 : .75, drop = fixed ? .30 : .16 }) {
   const src = await loadWallHand(base), group = new THREE.Group(); group.name = 'mani-del-muro'; parent.add(group);
   const o = new V3(...wall.o), r = new V3(...wall.r), n = new V3(...wall.n), ex = new V3().crossVectors(UP, n), flip = Math.sign(ex.dot(r)) || 1, tmp = new V3();
   const at = ([a, y, z]) => [o.x + r.x * a + n.x * z, o.y + y, o.z + r.z * a + n.z * z], dirs = ([a, y, z]) => nrm(r.x * a + n.x * z, y, r.z * a + n.z * z), toWall = (v) => { v.sub(o); return v.set(v.dot(r), v.y, v.dot(n)); };
   const specs = hands.map((h, i) => { const P = HAND_POSES[h.pose], seed = h.seed ?? i * 37 + 5, S = h.scale ?? 1, w = (k) => H(seed, k, 77) - .5;
-    return { ...h, P, seed, S, i, phi: (h.phi ?? P.phi) + w(4) * (P.touch ? .30 : .7), tilt: P.tilt + w(5) * (P.touch ? .06 : .22) }; });
-  // contorno della breccia: spezzato, piu' largo dove spinge il braccio
-  const cuts = specs.map((h) => { const N = low ? 18 : 28, rx = h.P.hole[0] * h.S, ry = h.P.hole[1] * h.S, c = [h.a, h.y + (h.P.rise || 0) * h.S]; return { at: c, rx, ry, poly: Array.from({ length: N }, (_, i) => { const t = (i + (H(h.seed, i, 3) - .5) * .6) / N * 2 * PI, k = .72 + .84 * noise(Math.cos(t) * 1.7 + h.seed, Math.sin(t) * 1.7, 4.5) + .16 * (H(h.seed, i, 5) - .5); return [c[0] + Math.cos(t) * rx * k, c[1] + Math.sin(t) * ry * k]; }) }; });
+    return { ...h, P, seed, S, i, phi: (h.phi ?? P.phi) + w(4) * (P.touch ? .30 : .7) * (P.sway || 1), tilt: P.tilt + w(5) * (P.touch ? .06 : .22) * (P.sway || 1) }; });
+  // contorno della breccia: la pietra stringe il braccio (sezione inclinata = ellisse), appena piu' larga per chi si muove; la fessura delle dita ha la sua misura
+  const cuts = specs.map((h) => { const N = low ? 16 : 24, slit = h.P.slit, b = .037 * h.S + (h.life === 'vigile' ? .014 : .003), rx = slit ? h.P.hole[0] * h.S : b / Math.cos(Math.min(1, h.tilt)), ry = slit ? h.P.hole[1] * h.S : b, c = [h.a, h.y + (h.P.rise || 0) * h.S], ca = slit ? 1 : Math.cos(h.phi) * flip, sa = slit ? 0 : Math.sin(h.phi);
+    return { at: c, rx: Math.hypot(rx * ca, ry * sa), ry: Math.hypot(rx * sa, ry * ca), poly: Array.from({ length: N }, (_, i) => { const t = (i + (H(h.seed, i, 3) - .5) * .6) / N * 2 * PI, x = Math.cos(t), y = Math.sin(t), k = slit ? .72 + .84 * noise(x * 1.7 + h.seed, y * 1.7, 4.5) + .16 * (H(h.seed, i, 5) - .5) : .92 + .52 * noise(x * 1.9 + h.seed, y * 1.9, 4.5) ** 2 + .14 * H(h.seed, i, 5); return [c[0] + (x * rx * ca - y * ry * sa) * k, c[1] + (x * rx * sa + y * ry * ca) * k]; }) }; });
   const depths = []; for (const m of [].concat(wall.mesh)) await runSliced(carve(m, parent, toWall, cuts, depths)); const depth = (ci, a, y) => { let z = null; for (const f of depths) { const q = f(ci, a, y); if (q !== null && (z === null || q > z)) z = q; } return z; }, S = new Soup();
   specs.forEach((h, ci) => {
     const c = cuts[ci], N = c.poly.length, z0 = c.poly.map(([a, y]) => Math.max(-.075, depth(ci, c.at[0] + (a - c.at[0]) * 1.03, c.at[1] + (y - c.at[1]) * 1.03) ?? -.02)), rh = (i, k) => H(h.seed + i, k, 31);
@@ -158,58 +186,87 @@ export async function createWallHands({ parent, wall, hands, material, base = 'a
       S.tri(W[0], W[1], W[2], faceN(W[0], W[1], W[2], dirs(m)), U[0], U[1], U[2], C[0], C[1], C[2]); S.tri(W[0], W[2], W[3], faceN(W[0], W[2], W[3], dirs(m)), U[0], U[2], U[3], C[0], C[2], C[3]);
     }
     const back = rings[5]; for (let i = 1; i < N - 1; i++) S.tri(at(back[0].p), at(back[i].p), at(back[i + 1].p), n.toArray(), [0, 0], [0, 0], [0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]);
-    // schegge incastrate sul bordo: quasi tutte dentro la parete, qualcuna spinta fuori
-    const K = low ? 5 : 8; for (let k = 0; k < K; k++) {
-      const i = Math.floor((k + rh(k, 40) * .9) / K * N) % N, [a, y] = c.poly[i], big = k % 3 === 0, R = (big ? .034 + .022 * rh(k, 42) : .012 + .014 * rh(k, 42)) * h.S, w = big ? 1.04 + .16 * rh(k, 41) : .86 + .20 * rh(k, 41); if (y < c.at[1] && (h.P.slit || Math.abs(a - c.at[0]) < c.rx * .7)) continue;   // sotto passa il braccio
-      rock(S, at, dirs, [c.at[0] + (a - c.at[0]) * w, c.at[1] + (y - c.at[1]) * w, z0[i] - R * (big ? .42 : .25)], R, h.seed * 13 + k * 29, tone, uvScale, .62);
+    // blocco spaccato attorno al braccio: lastre sollevate e girate che lo stringono, schegge piccole nel mezzo
+    const K = h.P.slit ? 6 : low ? 6 : 11; for (let k = 0; k < K; k++) {
+      const i = Math.floor((k + rh(k, 40) * .9) / K * N) % N, [a, y] = c.poly[i], big = k % 2 === 0, R = (big ? .034 + .040 * rh(k, 42) ** 1.5 : .010 + .014 * rh(k, 42)) * h.S, dx = a - c.at[0], dy = y - c.at[1], l = Math.hypot(dx, dy), along = (dx * Math.cos(h.phi) * flip + dy * Math.sin(h.phi)) / l;
+      if (h.P.slit ? y < c.at[1] : along > .55 && h.tilt > .55) continue;   // da questa parte passa il braccio
+      const w = (l + R * (big ? .72 + .5 * rh(k, 41) : .1 + .9 * rh(k, 41))) / l; const p = [c.at[0] + dx * w, c.at[1] + dy * w, z0[i]], key2 = h.seed * 13 + k * 29; if (big) slab(S, at, dirs, p, R, Math.atan2(dy, dx), R * (.10 + .50 * rh(k, 43)), key2, tone * (.9 + .5 * rh(k, 44)), uvScale); else rock(S, at, dirs, p, R, key2, tone * (.7 + .5 * rh(k, 44)), uvScale, .7);
     }
     // crepe: strisce sottili appoggiate alla quota vera delle pietre
-    for (let k = 0; k < (low ? 3 : 7); k++) {
-      const i = Math.floor((k + rh(k, 50)) / 7 * N) % N; let [a, y] = c.poly[i], pz = null; const dir = Math.atan2(y - c.at[1], a - c.at[0]) + (rh(k, 51) - .5) * .8, steps = 6 + Math.floor(12 * rh(k, 53)), w0 = .0022 + .0024 * rh(k, 52); let w = w0;
+    for (let k = 0; k < (low ? 4 : 9); k++) {
+      const i = Math.floor((k + rh(k, 50)) / 9 * N) % N; let [a, y] = c.poly[i], pz = null; const dir = Math.atan2(y - c.at[1], a - c.at[0]) + (rh(k, 51) - .5) * .8, steps = 6 + Math.floor(16 * rh(k, 53) ** 1.4), w0 = .0022 + .0024 * rh(k, 52); let w = w0;
       for (let s = 0; s < steps; s++) {
         const t = dir + (rh(k * 23 + s, 55) - .5) * 2.1, l = .007 + .016 * rh(k * 23 + s, 54), a2 = a + Math.cos(t) * l, y2 = y + Math.sin(t) * l, w2 = w0 * (1 - (s + 1) / steps) * (.6 + .8 * rh(k * 23 + s, 56)) + .0003, z1 = pz ?? depth(ci, a, y), z2 = depth(ci, a2, y2), nx = -Math.sin(t), ny = Math.cos(t);
         if (z1 !== null && z2 !== null && Math.abs(z1 - z2) < .03) { const e = .0014, Q = [[a + nx * w, y + ny * w, z1 + e], [a - nx * w, y - ny * w, z1 + e], [a2 - nx * w2, y2 - ny * w2, z2 + e], [a2 + nx * w2, y2 + ny * w2, z2 + e]].map(at), d = [.006, .005, .004]; S.quad(Q, n.toArray(), [[0, 0], [.01, 0], [.01, .01], [0, .01]], [d, d, d, d]); }
         a = a2; y = y2; w = w2; pz = z2;
       }
     }
-    if (floor !== null) for (let k = 0; k < (low ? 5 : 11); k++) { const R = .007 + .030 * Math.pow(rh(k, 60), 2.2), f = floor - o.y; const c0 = [h.a + (rh(k, 61) - .5) * .7, f + R * .35, .05 + .32 * Math.pow(rh(k, 62), 1.6)]; rock(S, at, dirs, c0, R, h.seed * 7 + k * 31, tone * .8, uvScale, .8); }
+    if (floor !== null && h.y < 2.4) for (let k = 0; k < (low ? 4 : specs.length > 16 ? 6 : 11); k++) { const R = .007 + .030 * Math.pow(rh(k, 60), 2.2), f = floor - o.y; const c0 = [h.a + (rh(k, 61) - .5) * .7, f + R * .35, .05 + .32 * Math.pow(rh(k, 62), 1.6)]; rock(S, at, dirs, c0, R, h.seed * 7 + k * 31, tone * .8, uvScale, .8); }
   });
   const stones = S.mesh(broken(material || [].concat(wall.mesh)[0].material), 'brecce'); stones.userData.triangles = S.p.length / 9; group.add(stones);
 
-  const list = specs.map((h, i) => createHand({ src, h, cut: cuts[i], low, basis: { ex, n, pos: at([h.a, h.y, 0]), flip }, group }));
-  const L = new V3(), eye = new V3(), inv = new THREE.Matrix4(); let lastT = 0;
+  // ossa e ombre di tutte le mani in due texture; un disegno per modello e lato
+  const n0 = specs.length, tex = (w) => { const t = new THREE.DataTexture(new Float32Array(w * n0 * 4), w, n0, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; }, bones = tex(ROW), segs = tex(SEG * 2 + 1), rig = rigOf(src), uK = { value: .6 };
+  const L = new V3(), eye = new V3(), inv = new THREE.Matrix4(), light = () => { let k = .55; if (key) { k = key(L); L.applyMatrix4(inv); } else L.copy(eye); L.y += lift; return k; };
+  group.updateWorldMatrix(true, false); inv.copy(group.matrixWorld).invert(); eye.set(o.x + n.x * 2, o.y + 1.6, o.z + n.z * 2); light();
+  const list = specs.map((h, i) => createHand({ rig, h, cut: cuts[i], row: i, bones: bones.image.data, segs: segs.image.data, drop, basis: { ex, n, pos: at([h.a, h.y, 0]), flip }, L, pale, group }));
+  const mat = skin(src, { uBones: { value: bones }, uWall: { value: new THREE.Vector4(n.x, n.y, n.z, -n.dot(o)) } }), hub = new THREE.Box3().setFromPoints(list.map((m) => m.root.position)).expandByScalar(.45).getBoundingSphere(new THREE.Sphere());
+  const lods = low ? ['mano-lontana', 'mano-folla'] : ['mano-vicina', 'mano-lontana', 'mano-folla'], reachOf = low ? [2.4, 99] : [2.3, 5, 99], most = low ? [6, 999] : [4, 12, 999];
+  const batches = lods.map((name) => [false, true].map((left) => {
+    const from = rig.geometry[name], g = new THREE.InstancedBufferGeometry(), rows = new THREE.InstancedBufferAttribute(new Float32Array(n0), 1); for (const k in from.attributes) g.setAttribute(k, from.attributes[k]); rows.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aRow', rows);
+    if (left) { const a = from.index.array.slice(); for (let i = 0; i < a.length; i += 3) [a[i + 1], a[i + 2]] = [a[i + 2], a[i + 1]]; g.setIndex(new THREE.BufferAttribute(a, 1)); } else g.setIndex(from.index);
+    g.boundingSphere = hub; g.instanceCount = 0; const m = new THREE.Mesh(g, mat); m.name = name + (left ? '-sinistra' : '-destra'); m.visible = false; m.userData.rows = rows; group.add(m); return m;
+  }));
+  const shade = new THREE.Mesh(shadowGeometry(list, at, fixed), shadowMaterial(segs, uK)); shade.name = 'ombra-mani'; shade.renderOrder = 1; group.add(shade);
+  const order = [...list], frustum = new THREE.Frustum(), ball = new THREE.Sphere(new V3(), .42), count = lods.map(() => [0, 0]), used = lods.map(() => 0); let lastT = 0, frame = 0;
   const api = {
-    group, hands: list, stones,
-    // t: secondi; player: posizione mondo degli occhi. Le mani lontane non costano nulla
-    update(t, player, reduced = false) {
-      const dt = clamp(t - lastT, 0, .05); lastT = t; group.updateWorldMatrix(true, false); inv.copy(group.matrixWorld).invert(); eye.copy(player).applyMatrix4(inv);
-      let k = .55; if (key) { k = key(L); L.applyMatrix4(inv); } else L.copy(eye);
-      L.y += .75;   // un po' piu' in alto della torcia: l'ombra si vede sotto la mano, non nascosta dietro
-      for (const m of list) m.update(dt, t, eye, L, k, reduced);
+    group, hands: list, stones, batches: batches.flat(), shade, rig,
+    // punto del modello (geometria g, vertice i) nelle coordinate di parent, come lo disegna la scheda grafica: serve alle verifiche
+    skinned(hand, g, i, out) { const a = bones.image.data, b = hand.row * ROW * 4, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, p = g.attributes.position, v = [p.getX(i), p.getY(i), p.getZ(i), 1], q = [0, 0, 0]; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k), m = b + si.getComponent(i, k) * 12; if (w) for (let y = 0; y < 3; y++) for (let x = 0; x < 4; x++) q[y] += w * a[m + y * 4 + x] * v[x]; } return out.set(...q); },
+    // t: secondi; player: posizione mondo degli occhi; camera (facoltativa): le mani fuori vista non si disegnano. Le mani lontane si aggiornano piu' di rado
+    update(t, player, reduced = false, camera = null) {
+      const dt = clamp(t - lastT, 0, .05); lastT = t; frame++; group.updateWorldMatrix(true, false); inv.copy(group.matrixWorld).invert(); eye.copy(player).applyMatrix4(inv); uK.value = .82 * light();
+      let moved = false, cast = false; for (const m of list) { const w = m.update(dt, t, eye, L, reduced, frame, fixed); moved ||= w & 1; cast ||= w & 2; } if (moved) bones.needsUpdate = true; if (cast) segs.needsUpdate = true;
+      for (let i = 1; i < order.length; i++) { const m = order[i]; let j = i - 1; while (j >= 0 && order[j].state.range > m.state.range) { order[j + 1] = order[j]; j--; } order[j + 1] = m; }
+      if (camera) { camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(M4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(group.matrixWorld)); }
+      count.forEach((c, i) => { c[0] = c[1] = used[i] = 0; });
+      for (const m of order) { ball.center.copy(m.root.position); if (camera && !frustum.intersectsSphere(ball)) continue; let k = 0; while (k < lods.length - 1 && (m.state.range > reachOf[k] || used[k] >= most[k])) k++; used[k]++; const s = m.spec.left ? 1 : 0; batches[k][s].userData.rows.array[count[k][s]++] = m.row; }
+      batches.forEach((b, k) => b.forEach((m, s) => { m.geometry.instanceCount = count[k][s]; m.visible = count[k][s] > 0; m.userData.rows.needsUpdate = true; }));
     },
     ready: Promise.resolve(),
-    dispose() { group.removeFromParent(); stones.geometry.dispose(); stones.material.dispose(); for (const m of list) m.dispose(); },
+    dispose() { group.removeFromParent(); stones.geometry.dispose(); stones.material.dispose(); for (const m of batches.flat()) m.geometry.dispose(); mat.dispose(); shade.geometry.dispose(); shade.material.dispose(); bones.dispose(); segs.dispose(); },
   };
   api.update(0, tmp.set(o.x + n.x * 2, 1.6, o.z + n.z * 2)); return api;
 }
+const M4 = new THREE.Matrix4();
 
-function ringGeometry(cut, h, flip) {   // dal bordo della breccia a un cerchio largo 45 cm: dentro il buco non si disegna nulla
-  const p = [], ix = [], N = cut.poly.length, cx = (cut.at[0] - h.a) * flip, cy = cut.at[1] - h.y; for (const [a, y] of cut.poly) { const dx = (a - cut.at[0]) * flip, dy = y - cut.at[1], l = Math.hypot(dx, dy); p.push(cx + dx * .97, cy + dy * .97, 0, cx + dx / l * .47, cy + dy / l * .47, 0); }
-  for (let i = 0; i < N; i++) { const a = i * 2, b = ((i + 1) % N) * 2; if (flip > 0) ix.push(a, a + 1, b, b, a + 1, b + 1); else ix.push(a, b, a + 1, b, b + 1, a + 1); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); return g;
+// scheletro senza le mesh (ogni mano ne copia uno), matrici di posa e geometrie da condividere
+function rigOf(src) {
+  if (src.rig) return src.rig; const geometry = {}; let sk = null; src.scene.updateMatrixWorld(true); src.scene.traverse((o) => { if (o.isSkinnedMesh) { geometry[o.name] = o.geometry; sk ??= o; } });
+  const bones = src.scene.clone(true), gone = []; bones.traverse((o) => { if (o.isSkinnedMesh) gone.push(o); }); for (const o of gone) o.removeFromParent();
+  return src.rig = { bones, geometry, names: sk.skeleton.bones.map((b) => b.name), inverse: sk.skeleton.boneInverses.map((m) => m.clone().multiply(sk.bindMatrix)) };
 }
-function createHand({ src, h, cut, low, basis, group }) {
-  const P = h.P, rnd = (k) => H(h.seed, k, 77), root = new THREE.Group(), mirror = new THREE.Group(), reach = new THREE.Group(), model = src.scene.clone(true), B = {}, meshes = {}; root.name = 'mano-' + h.pose;
-  root.matrixAutoUpdate = true; root.position.set(...basis.pos); root.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(basis.ex, UP, basis.n)); mirror.scale.set(h.left ? -h.S : h.S, h.S, h.S); root.add(mirror); mirror.add(reach); reach.add(model); group.add(root);
-  model.traverse((o) => { if (o.isBone) B[o.name] = o; if (o.isSkinnedMesh) meshes[o.name] = o; });
-  const hi = meshes['mano-vicina'], lo = meshes['mano-lontana'], bones = hi.skeleton.bones.map((b) => B[b.name]), skel = new THREE.Skeleton(bones, hi.skeleton.boneInverses);
-  const tint = new THREE.Color().setHSL(.055 + .03 * rnd(1), .10 + .16 * rnd(2), .46 + .12 * rnd(3)), mat = skin(src, tint), hub = new THREE.Sphere(new V3(0, 0, 0), .42);
-  for (const m of [hi, lo]) { m.bind(skel, m.bindMatrix); m.material = mat; m.boundingSphere = hub; }
+
+// un anello per mano, dal bordo della breccia fin dove arriva l'ombra: dentro il buco non si disegna nulla. aAt: coordinate della mano; aEdge: distanza dal bordo, 0..1 verso l'esterno
+function shadowGeometry(list, at, fixed) {
+  const p = [], q = [], e = [], w = [], ix = [];
+  for (const m of list) {
+    const { cut, spec: h, flipSign: flip } = m, N = cut.poly.length, b0 = p.length / 3, cx = cut.at[0] - h.a, cy = cut.at[1] - h.y, far = m.span(), more = .07 + (h.life === 'vigile' ? .10 : 0);
+    cut.poly.forEach(([a, y]) => { const dx = a - cut.at[0], dy = y - cut.at[1], l = Math.hypot(dx, dy), ux = dx / l, uy = dy / l; let R = .47; if (fixed) { R = l + .09; for (const [sx, sy, sr] of far) R = Math.max(R, (sx * flip - cx) * ux + (sy - cy) * uy + sr + more); }
+      for (const k of [0, 1]) { const X = cx + (k ? ux * R : dx * .97), Y = cy + (k ? uy * R : dy * .97); p.push(...at([h.a + X, h.y + Y, .003])); q.push(X * flip, Y); e.push(k ? R - l : 0, k); w.push(m.row); } });
+    for (let i = 0; i < N; i++) { const a = b0 + i * 2, b = b0 + ((i + 1) % N) * 2; if (flip > 0) ix.push(a, a + 1, b, b, a + 1, b + 1); else ix.push(a, b, a + 1, b, b + 1, a + 1); }
+  }
+  const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', p, 3], ['aAt', q, 2], ['aEdge', e, 2], ['aRow', w, 1]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); g.setIndex(ix); return g;
+}
+function createHand({ rig, h, cut, row, bones, segs, drop, basis, L, pale, group }) {
+  const P = h.P, rnd = (k) => H(h.seed, k, 77), root = new THREE.Group(), mirror = new THREE.Group(), reach = new THREE.Group(), model = rig.bones.clone(true), B = {}; root.name = 'mano-' + h.pose;
+  root.position.set(...basis.pos); root.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(basis.ex, UP, basis.n)); root.updateMatrix(); root.matrixAutoUpdate = false; group.add(root); mirror.scale.set(h.left ? -h.S : h.S, h.S, h.S); mirror.add(reach); reach.add(model);
+  model.traverse((o) => { if (o.isBone) B[o.name] = o; }); const chain = rig.names.map((k) => B[k]), tint = new THREE.Color().setHSL(.055 + .03 * rnd(1), .10 + .16 * rnd(2), .46 + .12 * rnd(3)).multiplyScalar(pale), at0 = row * ROW * 4; bones.set([tint.r, tint.g, tint.b, 1], at0 + BONES * 12);
   const rest = {}; for (const k in B) rest[k] = B[k].quaternion.clone();
   // il modello esce dal muro: braccio lungo +z, dorso verso +y, polso nell'origine
   model.updateMatrixWorld(true); const m4 = new THREE.Matrix4().copy(model.matrixWorld).invert(), aq = new THREE.Quaternion(), wp = new V3(), sc = new V3(); m4.clone().multiply(B.arm.matrixWorld).decompose(wp, aq, sc); m4.clone().multiply(B.wrist.matrixWorld).decompose(wp, new THREE.Quaternion(), sc);
   const goal = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V3(-1, 0, 0), new V3(0, 0, 1), new V3(0, 1, 0))), mq = goal.multiply(aq.invert()); model.quaternion.copy(mq); model.position.copy(wp.applyQuaternion(mq)).negate();
-  const { phi, tilt } = h, roll = (h.roll ?? 0) + (rnd(6) - .5) * (P.touch ? .12 : .6), out = P.out + (P.touch ? 0 : (rnd(7) - .4) * .05);
+  const { phi, tilt } = h, roll = (h.roll ?? 0) + (rnd(6) - .5) * (P.touch ? .12 : .6) * (P.turn || 1), out = P.out + (P.touch ? 0 : (rnd(7) - .4) * .05);
   const pose = { out, dx: 0, dy: 0, wrist: [P.wrist[0] + (P.touch ? 0 : (rnd(8) - .5) * .25), P.wrist[1] + (rnd(9) - .5) * .16, P.wrist[2]], f: {}, add: {} };
   FINGERS.forEach((f, i) => { const v = P.touch ? .25 : 1; pose.f[f] = [P.f[0] + (rnd(20 + i) - .5) * .26 * v + (i - 1.5) * .05, P.f[1] * (1 + (rnd(24 + i) - .5) * .5 * v) + (i - 1.5) * .04, P.f[2] * (1 + (rnd(28 + i) - .5) * .4 * v), (1.35 - i) * P.s + (rnd(32 + i) - .5) * .05]; pose.add[f] = 0; });
   pose.f.thumb = [P.t[0], P.t[1], P.t[2], 0]; pose.add.thumb = 0;
@@ -233,15 +290,12 @@ function createHand({ src, h, cut, low, basis, group }) {
   // contatto: ogni dito si chiude finche' il polpastrello tocca la pietra (o si apre se ci finirebbe dentro)
   const bedZ = -.010; for (const f of ALL) { const bad = () => { finger(f, pose.add[f]); joints(); return low1(f) < bedZ + (P.touch ? .0005 : .012); }; let a = -1.3, b = .9; pose.add[f] = 0; if (P.slit && f === 'thumb') continue; if (!P.touch || f === 'thumb') { if (!bad()) continue; b = 0; } for (let k = 0; k < 16; k++) { const m = (a + b) / 2; pose.add[f] = m; if (bad()) b = m; else a = m; } pose.add[f] = a; bad(); }
 
-  const shadow = new THREE.Mesh(ringGeometry(cut, h, basis.flip), shadowMaterial()), Us = shadow.material.uniforms; shadow.position.z = .003; shadow.name = 'ombra-mano'; shadow.renderOrder = 1; root.add(shadow);
-  Us.uHole.value.set((cut.at[0] - h.a) * basis.flip, cut.at[1] - h.y, cut.rx, cut.ry);
-  const SG = [['arm', 'wrist', .030, .026], ['wrist', '#', .030, .040], ...FINGERS.flatMap((f) => [[f + '1', f + '2', .0105, .0095], [f + '2', f + 't', .0095, .0075]]), ['thumb1', 'thumb2', .013, .011], ['thumb2', 'thumbt', .011, .008]], a3 = new V3(), b3 = new V3(), Lw = new V3(), rootInv = new THREE.Matrix4(), palm = new V3(), eyeL = new V3();
-  J['#'] = palm;
-  const cast = (v, o2, L) => { const z = Math.max(.001, v.z + .015), k = z / Math.max(.25, L.z - v.z); let dx = (v.x - L.x) * k, dy = (v.y - L.y) * k; const l = Math.hypot(dx, dy); if (l > .16) { dx *= .16 / l; dy *= .16 / l; } o2.set(v.x + dx, v.y + dy, .003 + z * .24); };
-  const shade = (L, k) => { palm.copy(J.middle1).add(J.ring1).multiplyScalar(.5); SG.forEach(([p, r2, ra, rb], i) => { cast(J[p], a3, L); cast(J[r2], b3, L); Us.uA.value[i].set(a3.x, a3.y, b3.x, b3.y); Us.uB.value[i].set(ra * h.S, rb * h.S, a3.z, b3.z); }); Us.uK.value = .82 * k; };
-  const settle = () => { // piano del muro nelle coordinate della mesh (per polvere e buio)
-    model.updateMatrix(); M.multiplyMatrices(reach.matrixWorld, model.matrix); const el = M.elements; mat.userData.plane.value.set(el[2], el[6], el[10], el[14]);
-  };
+  const SG = [['arm', 'wrist', .030, .026], ['wrist', '#', .030, .040], ...FINGERS.flatMap((f) => [[f + '1', f + '2', .0105, .0095], [f + '2', f + 't', .0095, .0075]]), ['thumb1', 'thumb2', .013, .011], ['thumb2', 'thumbt', .011, .008]], a3 = new V3(), b3 = new V3(), Lw = new V3(), rootInv = root.matrix.clone().invert(), palm = new V3(), ends = new V3(), eyeL = new V3(), row0 = row * (SEG * 2 + 1) * 4;
+  J['#'] = palm; J['*'] = ends; const FEW = [SG[0], SG[1], ['#', '*', .036, .026], ['thumb1', 'thumbt', .013, .009]];
+  const cast = (v, o2, L) => { const z = Math.max(.001, v.z + .015), k = z / Math.max(.25, L.z - v.z); let dx = (v.x - L.x) * k, dy = (v.y - L.y) * k; const l = Math.hypot(dx, dy); if (l > drop) { dx *= drop / l; dy *= drop / l; } o2.set(v.x + dx, v.y + dy, .003 + z * .24); };
+  const shade = (few) => { palm.copy(J.middle1).add(J.ring1).multiplyScalar(.5); ends.copy(J.middlet).add(J.ringt).multiplyScalar(.5); const S0 = few ? FEW : SG; S0.forEach(([p, r2, ra, rb], i) => { cast(J[p], a3, Lw); cast(J[r2], b3, Lw); const k = row0 + i * 8; segs[k] = a3.x; segs[k + 1] = a3.y; segs[k + 2] = b3.x; segs[k + 3] = b3.y; segs[k + 4] = ra * h.S; segs[k + 5] = rb * h.S; segs[k + 6] = a3.z; segs[k + 7] = b3.z; }); segs[row0 + SEG * 8] = S0.length; };
+  const span = () => { const o2 = []; for (let i = 0; i < SEG; i++) { const k = row0 + i * 8; o2.push([segs[k], segs[k + 1], segs[k + 4] + segs[k + 6]], [segs[k + 2], segs[k + 3], segs[k + 5] + segs[k + 7]]); } return o2; };
+  const write = () => chain.forEach((b, i) => { M.multiplyMatrices(root.matrix, b.matrixWorld).multiply(rig.inverse[i]); const e2 = M.elements, k = at0 + i * 12; for (let y = 0; y < 3; y++) for (let x = 0; x < 4; x++) bones[k + y * 4 + x] = e2[x * 4 + y]; });
   // movimento: lento, sfasato dal mignolo all'indice; ogni tanto una stretta. 'vigile': la mano si accorge di chi arriva
   const life = h.life || 'ferma', ph = rnd(50) * 40, sp = .8 + .5 * rnd(51), S = { near: 0, grab: 0, wait: 0, twitch: 0, tx: 0, ty: 0, still: false, dist: 9 };
   const wave = (t, k) => Math.sin(t * .53 * sp + ph + k * .62) * .55 + Math.sin(t * .29 * sp + ph * 1.7 + k * .41) * .45;
@@ -263,18 +317,17 @@ function createHand({ src, h, cut, low, basis, group }) {
     bend('wrist', lerp(pose.wrist[0], -.34, near) + (alive ? wave(t, 5) * .075 * m : 0) + g * .25 + tr, pose.wrist[1] + (alive ? wave(t, 7) * .04 * m : 0), pose.wrist[2]);
     ALL.forEach((f, i) => { const a = alive ? (wave(t, 4 - i) * .17 * m + squeeze * (.45 + .1 * i) * sm(0, .7, squeeze + .2)) : 0; finger(f, pose.add[f] * (1 - near) + a * (1 - near * .6) + g * (1.55 + .1 * i) + tr * (i - 2), near * .62 * (1 - g), near * .55 * (1 - g)); });
   };
-  joints(); settle();
-  const refresh = () => { joints(); if (!P.touch) { let fix = false; for (const f of ALL) if (low1(f) < bedZ) { const w = (bedZ - low1(f)) / .07; const b = B[f + '1']; b.quaternion.multiply(q.setFromEuler(e.set(w, 0, 0))); fix = true; } if (fix) joints(); } settle(); };
+  const refresh = () => { joints(); if (!P.touch) { let fix = false; for (const f of ALL) if (low1(f) < bedZ) { const w = (bedZ - low1(f)) / .07; const b = B[f + '1']; b.quaternion.multiply(q.setFromEuler(e.set(w, 0, 0))); fix = true; } if (fix) joints(); } write(); };
+  refresh(); Lw.copy(L).applyMatrix4(rootInv); shade(false);
   return {
-    root, spec: h, meshes: { hi, lo }, joints: J, state: S, cut, shadow, pose, add: pose.add, flipSign: basis.flip,
-    update(dt, t, eye, L, k, reduced) {
-      const p = root.position, dist = Math.hypot(eye.x - p.x, eye.z - p.z); S.dist = Math.hypot(dist, (eye.y - p.y) * .5); const far = dist > 3.4 || low; hi.visible = !far; lo.visible = far;
-      root.updateMatrix(); rootInv.copy(root.matrix).invert(); eyeL.copy(eye).applyMatrix4(rootInv); Lw.copy(L).applyMatrix4(rootInv);
-      if (dist < 11 && (life !== 'ferma' || !S.still)) { act(dt, t, eye, reduced); refresh(); S.still = true; }
-      if (dist < 7 || !S.lit) { shade(Lw, k); S.lit = true; }
-      root.updateMatrixWorld(true);
+    root, row, spec: h, joints: J, state: S, cut, pose, add: pose.add, flipSign: basis.flip, span,
+    update(dt, t, eye, L, reduced, frame, fixed) {   // ritorna 1 se si e' mossa, +2 se e' cambiata l'ombra
+      const p = root.position, dist = Math.hypot(eye.x - p.x, eye.z - p.z), dy = eye.y - p.y; S.dist = Math.hypot(dist, dy * .5); S.range = Math.hypot(dist, dy); eyeL.copy(eye).applyMatrix4(rootInv); S.dt = Math.min(.12, (S.dt || 0) + dt); let w = 0;
+      if (S.still && S.range > 3.6 && (frame + row) % (S.range > 7 ? 4 : 2)) return 0;
+      if (S.range < 14 && (life !== 'ferma' || !S.still)) { act(S.dt, t, eye, reduced); refresh(); S.still = true; w = 1; } S.dt = 0;
+      if (!S.lit || (fixed ? w : S.range < 7)) { Lw.copy(L).applyMatrix4(rootInv); shade(S.range > 4.5 && !P.touch && life !== 'ferma'); S.lit = true; w |= 2; }
+      return w;
     },
-    dispose() { root.removeFromParent(); mat.dispose(); shadow.geometry.dispose(); shadow.material.dispose(); skel.dispose(); },
   };
 }
 const tmpZ = new V3(0, 0, 1);

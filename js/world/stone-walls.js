@@ -29,7 +29,7 @@ const ring = (a0, a1, y0, y1, z, key) => {   // contorno di una pietra da muro: 
 };
 
 // walls: [{ name, o:[x,0,z] (angolo a=0), r:[..] (verso di a), n:[..] (verso la stanza), len, holes:[[a0,a1,yTop]], plaster:[[a,y,w,h]] }]
-export function createStoneWalls({ mats, walls, pillars = [], h, dark = 1, tile = [2.3, 2.3], coarse = false, seed = 3 }) {
+export function createStoneWalls({ mats, walls, pillars = [], h, dark = 1, tile = [2.3, 2.3], coarse = false, seed = 3, farY = 3.3 }) {
   const group = new THREE.Group(), K = coarse ? 1.35 : 1; group.name = 'muratura-torre'; group.userData.triangles = 0;
   const course = [0]; for (let i = 0; course[i] < h - .01; i++) { let y = course[i] + (.42 + .18 * H(i, seed, 1)) * K; if (h - y < .2) y = h; course.push(y); }
   const tone = (y) => .8 * dark * (.52 + .48 * y / h) * (.7 + .3 * sm(0, .7, y));
@@ -48,7 +48,7 @@ export function createStoneWalls({ mats, walls, pillars = [], h, dark = 1, tile 
           cells.forEach(([c0, c1], ci) => {
             if ([[u, c0], [v, c0], [u, c1], [v, c1], [(u + v) / 2, (c0 + c1) / 2], [(u + v) / 2, c1], [(u + v) / 2, c0]].every(([x, y]) => keep(x, y) > .06 && !hole(x, y))) return;   // tutta sotto l'intonaco
             const k2 = key + ci * 5001, ym = (c0 + c1) / 2, g = .003 + .004 * H(k2, 7, 7), d = .008 + .020 * H(k2, 9, 9), am = (u + v) / 2, sh = .55 + .45 * sm(.10, -.16, keep(am, ym));
-            stone(S, F, ring(u + g, v - g, c0 + g, c1 - g, .072, k2), d, k2, tone(ym) * (.83 + .32 * H(k2, 10, 10)) * sh, .017, c0 > 3.3);
+            stone(S, F, ring(u + g, v - g, c0 + g, c1 - g, .072, k2), d, k2, tone(ym) * (.83 + .32 * H(k2, 10, 10)) * sh, .017, c0 > farY);
           });
         }
       }
