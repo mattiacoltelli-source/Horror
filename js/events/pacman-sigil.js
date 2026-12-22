@@ -174,7 +174,7 @@ export function createPacmanSigil({ audio, onChange } = {}) {
     // 7) ripiego senza distorsione (se la scheda non puo'): anelli sottili
     const rp = S.ripples; for (let i = rp.length - 1; i >= 0; i--) {
       const r = rp[i], age = t - r.t, life = r.big ? 1.3 : 1.0; if (age > life) { rp.splice(i, 1); continue; } if (age < 0) continue;
-      const u = age / life, base = r.big ? 20 + u * Math.max(S.w, S.h) * .6 : 4 + u * 62 * r.k, a = (1 - u) ** 1.8 * (r.big ? .3 : .22);
+      const u = age / life, base = r.big ? 7 + u * Math.max(S.w, S.h) * .2 : 2 + u * 21 * r.k, a = (1 - u) ** 1.8 * (r.big ? .3 : .22);
       c.lineWidth = 1.6; c.strokeStyle = rgba(ASH, a); c.beginPath(); c.ellipse(r.x, r.y, base, base * .62, 0, 0, TAU); c.stroke();
       c.lineWidth = 1; c.strokeStyle = rgba(ASH, a * .5); c.beginPath(); c.ellipse(r.x, r.y, base * .64, base * .4, 0, 0, TAU); c.stroke();
     }

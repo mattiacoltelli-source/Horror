@@ -27,15 +27,15 @@ const arc = async (page, cx, cy, r, a0, a1, n = 70) => {
 };
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const results = {};
+  const results = {}, on = (n) => !process.env.CASI || process.env.CASI.split(',').includes(n);   // CASI=1,2,3 esegue solo quei casi (per lanciarli in parallelo); senza, tutti
   try {
     // ---- 1) tutte le versioni (standard e profili): il Pac-Man c'e' e il tempo della sala si ferma ad aspettare il disegno
-    for (const qs of ['?start=porta&debug=1', '?per=elisa&start=porta&debug=1']) { const { ctx, page, errors } = await boot(browser, qs); await toPortal(page);
+    for (const qs of ['?start=porta&debug=1', '?per=elisa&start=porta&debug=1']) if (on('1')) { const { ctx, page, errors } = await boot(browser, qs); await toPortal(page);
       const info = await page.evaluate(() => { const A = __g.hall.alice; let held = false; for (let i = 0; i < 90; i++) { __g.sim(.5, 1 / 30); if (A.holding) held = true; } return { gate: !!A.gate, held, done: A.done, overlay: !!document.getElementById('pacman-sigil') }; });
       assert.equal(info.gate, true, qs + ': c\'e\' il Pac-Man'); assert.equal(info.held, true, qs + ': la sala aspetta il disegno'); assert.equal(info.overlay, true, qs + ': c\'e\' la guida'); assert.equal(info.done, false);
       assert.deepEqual(errors, [], 'nessun errore ' + qs); results[qs] = info; await ctx.close(); }
     // ---- 2) Alice: il tempo si ferma, parte la ripresa (si forma di fianco, la camera entra, risucchia, esce) e le figure spariscono
-    { const { ctx, page, errors } = await boot(browser, '?per=alice&start=porta&debug=1'); await toPortal(page);
+    if (on('2')) { const { ctx, page, errors } = await boot(browser, '?per=alice&start=porta&debug=1'); await toPortal(page);
       assert.equal(await page.evaluate(() => !!__g.hall.alice.gate), true, 'Alice: gate presente');
       const cam0 = await page.evaluate(() => { const A = __g.hall.alice; for (let i = 0; i < 160 && !A.holding; i++) __g.sim(.25, 1 / 30); const c = __g.camera; return { p: c.position.toArray(), fov: c.fov, holding: A.holding, state: A.gate.state, alive: A.debug.C.filter((x) => !x.dead && x.vis > .02).length, frozen: __g.player.frozen, t: A.t }; });
       assert.ok(cam0.holding && cam0.state === 'draw', 'tempo fermo, tracciato da disegnare subito ' + JSON.stringify(cam0)); assert.ok(cam0.alive >= 6, 'le figure sono in sala (' + cam0.alive + ')'); assert.ok(cam0.frozen, 'giocatore fermo');
@@ -67,7 +67,7 @@ const arc = async (page, cx, cy, r, a0, a1, n = 70) => {
       const fin = await page.evaluate(() => ({ done: __g.hall.alice.done, door: __g.door.state })); assert.ok(fin.done && fin.door === 'choice', 'la sala prosegue verso la scelta ' + JSON.stringify(fin)); results.alice = { cam0, end, fin };
       assert.deepEqual(errors, [], 'nessun errore (Alice)'); await ctx.close(); }
     // ---- 3) ?pacman=0 spegne tutto anche per Alice
-    { const { ctx, page, errors } = await boot(browser, '?per=alice&pacman=0&start=porta&debug=1'); await toPortal(page);
+    if (on('3')) { const { ctx, page, errors } = await boot(browser, '?per=alice&pacman=0&start=porta&debug=1'); await toPortal(page);
       const info = await page.evaluate(() => { const A = __g.hall.alice; let held = false; for (let i = 0; i < 90; i++) { __g.sim(.5, 1 / 30); if (A.holding) held = true; } return { gate: !!A.gate, held, done: A.done }; });
       assert.equal(info.gate, false); assert.equal(info.held, false); assert.ok(info.done); assert.deepEqual(errors, []); await ctx.close(); }
     console.log('PASS hall pacman', JSON.stringify(results));

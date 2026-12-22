@@ -24,7 +24,8 @@ export function createScreenRipples(renderer) {
           for (int i = 0; i < ${MAXW}; i++) {
             vec4 w = uA[i]; if (w.w <= 0.001) continue;
             float big = uB[i].y, s = uB[i].x, a = w.z;
-            vec2 d = (p - w.xy) * vec2(uAsp, 1.0); float r = length(d) + 1e-4; vec2 dir = d / r;
+            // * 3.0: tutta l'onda (raggio, passo tra i cerchi, spessore) e' un terzo della misura di partenza, stessa durata e stessa forza
+            vec2 d = (p - w.xy) * vec2(uAsp, 1.0) * 3.0; float r = length(d) + 1e-4; vec2 dir = d / r;
             float spd = mix(0.17, 0.36, big), wl = mix(0.042, 0.09, big), wd = mix(0.0024, 0.012, big), k = 6.2832 / wl, lf = mix(2.0, 2.6, big);
             // fronte irregolare (mai un cerchio perfetto): armoniche dell'angolo ricavate dalla direzione, senza atan
             float sn = dir.y, cs = dir.x, s3 = 3.0 * sn - 4.0 * sn * sn * sn, c2 = cs * cs - sn * sn;
