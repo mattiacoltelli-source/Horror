@@ -79,7 +79,7 @@ const BODY_FRAG = `
     float hn = fbm3(P * 2.5 + 8.1), hm = smoothstep(uMouth + .2, uMouth + .6, abs(ang)) * (p.x > 0. ? 1. : 1.);
     vec3 e1 = normalize(vec3(.1, .52, .84)), e2 = normalize(vec3(.1, .52, -.84)); hm *= 1. - smoothstep(.55, .75, max(dot(P, e1), dot(P, e2)));
     float hole = hn - (.67 + (1. - hm) * .5);
-    if (hole > 0.) discard;
+    if (hole > 0. && uRim < .5) discard;   // in controluce i buchi sono chiusi: attraverso si vedrebbe il bagliore
     if (gl_FrontFacing) { vec3 g = normalize(cross(dFdx(-vView), dFdy(-vView))); N = normalize(mix(N, g, .6)); }
     vec3 col;
     if (!gl_FrontFacing) {
