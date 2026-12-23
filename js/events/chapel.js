@@ -96,7 +96,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
   const onSigil=()=>Math.hypot(player.pos.x-CHAPEL_FINAL_SIGIL[0],player.pos.z-CHAPEL_FINAL_SIGIL[2])<1.45&&Math.abs(player.pos.y-CHAPEL_FINAL_SIGIL[1])<.5;
   const prompt=value=>{if(value===C.near)return;const owned=C.near;C.near=value;if(value){actBtn.textContent=C.finale?'ASCENDI':'APRI';actBtn.classList.remove('hidden');}else if(owned)actBtn.classList.add('hidden');};
   Object.defineProperty(C,'vortexObj',{get:()=>V});
-  C.prepare=()=>prepared??=(async()=>{await Promise.all([C.ready,ascent.ready]);if(vortexReady){const v=await vortexReady;await v?.prepare(renderer,camera,{compile:false});}cinema.show(true);try{await prepare?.({roots:[C.group,ascent.realm,...(C.monument?.fracture.root.children||[])]});}finally{cinema.park();}await C.monument?.fracture.prepare(renderer,camera);C.prepared=true;})();
+  C.prepare=()=>prepared??=(async()=>{await Promise.all([C.ready,ascent.ready]);if(vortexReady){const v=await vortexReady;await v?.prepare(renderer,camera,{compile:false});}cinema.show(true);try{await prepare?.({roots:[C.group,ascent.realm,C.monument?.angel.group,C.monument?.angel.smoke,...(C.monument?.fracture.root.children||[])]});}finally{cinema.park();}await C.monument?.fracture.prepare(renderer,camera);C.prepared=true;})();
   C.invalidate=()=>{prepared=null;C.prepared=false;};
   const facing=(target,range,dot)=>{direction.copy(target).sub(player.pos);const distance=direction.length();return distance<range&&distance>.03&&direction.multiplyScalar(1/distance).dot(player.forward)>dot;};
   const plain=()=>subtitle.classList.remove('urgent','note');   // le scritte della cappella hanno il look comune (come quelle dell'universo), non quello grande di suor Agnese
