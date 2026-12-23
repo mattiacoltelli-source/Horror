@@ -291,7 +291,7 @@ function tuneHallAlice(A) {
 }
 function detail(id,value){decorateRoom(id,value.group,{mats,rats,room:value});return value;}
 assets.register('combat',ensureCombat);
-assets.register('hall',()=>{hall = createHall({ scene, mats, lights, alice: hallPortalModule ? (o) => { const A = tuneHallAlice(hallPortalModule.createHallPortal({ ...o, audio, lowQuality: QUAL === 'low' })); if (hallPacmanModule) A.arm(hallPacmanModule.createHallPacman({ group: o.group, camera, player, controls, audio, say, lowQuality: QUAL === 'low' })); return A; } : null }); return detail('hall',hall);});
+assets.register('hall',()=>{hall = createHall({ scene, mats, lights, alice: hallPortalModule ? (o) => { const A = tuneHallAlice(hallPortalModule.createHallPortal({ ...o, audio, lowQuality: QUAL === 'low' })); if (hallPacmanModule) { const G = hallPacmanModule.createHallPacman({ group: o.group, camera, player, controls, audio, say, lowQuality: QUAL === 'low' }); if (PKEY === 'alice' && q.get('ombra') !== '0') G.retune({ ...hallPacmanModule.PACMAN_SHADOW }); A.arm(G); } return A; } : null }); return detail('hall',hall);});
 assets.register('space',()=>{space = createSpaceFall({ renderer, camera, player, audio, say }); space.assetRoots=[space.scene];space.invalidate=()=>{space.prepared=space.compiled=false;};return space;});
 assets.register('cellar',()=>{
   space=assets.get('space');cellar = createCellar({ scene, mats, player, camera, renderer, audio, lights, instab, say, hall, flags, story, flash, warm, space, gaze, actBtn: $('act'), onSave: () => saveCkpt('cellar') });

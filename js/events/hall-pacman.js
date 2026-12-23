@@ -23,7 +23,7 @@ const sss = (x) => { x = clamp(x, 0, 1); return x * x * x * (x * (6 * x - 15) + 
 export const PACMAN_TIMING = { beat: .8, form: 3.8, open: 3.8, swallow: 1.3, grin: 1.2, vanish: 2.8 };
 // valori regolabili (laboratorio: labs/pacman/): posizione a destra/avanti/altezza rispetto a chi guarda, raggio, rotazione della bocca, sguardo verso di lui, campo visivo (largo: il mostro vicino e di lato sta nell'inquadratura), imbuto, trasparenza fumi, vortice, alone, occhio, durata del risucchio
 export const PACMAN_TUNE = { side: 4, fwd: 9, up: .9, r: 1.16, mouthYaw: .65, look: .16, fov: 100, funnel: .6, smokeAlpha: .55, vortex: 1.2, aura: .96, eye: .7, feed: 8.4, wispRate: 1.45, wispTurns: 1.5, wispSize: 1.65, vTurns: 2.15, vSize: 1, vLen: 1.7, vSpeed: 1, crackGlow: .4, crackHue: .04, crackAmt: 1, burnGlow: .6, vDur: 3.4, vSpots: 1, fil: 1, filLen: 1.4, filThin: 1, filDark: .35, haze: .3 };
-// PENOMBRA (per ora solo nel laboratorio, ?ombra=1): lontano verso il portale, quasi nero controluce, entra ed esce lentamente nel fumo.
+// PENOMBRA (versione Alice; ?ombra=0 la spegne. Laboratorio: ?ombra=1): lontano verso il portale, quasi nero controluce, entra ed esce lentamente nel fumo.
 export const PACMAN_SHADOW = { ombra: 1, side: .5, fwd: 21, up: 1.5, r: 1.35, mouthYaw: 1.45, look: 0, fov: 68, eye: .45, crackGlow: .05, burnGlow: .5, smokeAlpha: .45, aura: .7, vDur: 6 };
 const SHADOW_FORM = 6;
 const MOUTH = { closed: .045, wide: .84 };
@@ -194,8 +194,8 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
     demon.group.visible = false; smoke.clear(); aura.clear(); puffs?.clear(); if (fx) setFx(0); G.state = G.state === 'done' ? 'done' : 'idle';
   };
   G.prepare = async (renderer, camera_, scene) => {
-    const was = demon.group.visible; demon.group.visible = true; demon.setFade(1); demon.group.scale.setScalar(.01); demon.group.position.set(0, -50, 0); smoke.points.visible = true; aura.points.visible = true;
-    try { await demon.ready; if (demon.texture.image) renderer.initTexture?.(demon.texture); await (renderer.compileAsync ? renderer.compileAsync(group, camera_, scene) : renderer.compile(group, camera_, scene)); await firstDrawAll(renderer, scene, camera_, [demon.group, smoke.points, aura.points], yieldPreparation); } finally { demon.group.visible = was; demon.setFade(0); smoke.points.visible = false; aura.points.visible = false; }
+    const was = demon.group.visible; demon.group.visible = true; demon.setFade(1); demon.group.scale.setScalar(.01); demon.group.position.set(0, -50, 0); smoke.points.visible = true; aura.points.visible = true; if (puffs) { await puffs.ready; puffs.mesh.visible = true; }
+    try { await demon.ready; if (demon.texture.image) renderer.initTexture?.(demon.texture); await (renderer.compileAsync ? renderer.compileAsync(group, camera_, scene) : renderer.compile(group, camera_, scene)); await firstDrawAll(renderer, scene, camera_, [demon.group, smoke.points, aura.points, ...(puffs ? [puffs.mesh] : [])], yieldPreparation); } finally { demon.group.visible = was; demon.setFade(0); smoke.points.visible = false; aura.points.visible = false; puffs?.clear(); }
   };
   G.dispose = () => { G.release(); sigil.dispose(); demon.dispose(); smoke.dispose(); aura.dispose(); puffs?.dispose(); group.remove(demon.group); group.remove(smoke.points); group.remove(aura.points); fx?.root.remove(); fx = null; };
   return G;
