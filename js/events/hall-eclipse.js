@@ -42,12 +42,21 @@ const SKY_FRAG = `precision highp float;
 #endif
       // bocca: cuneo con i denti che fanno parte della sagoma
       float edge = abs(p.y) - max(p.x, 0.) * tan(uMouth) - .004;
+#ifdef SOLIDO
+      float side_ = sign(p.y), open0 = smoothstep(.05, .3, uMouth);
+      float half_ = max(p.x, 0.) * tan(uMouth) + .004 + open0 * (-.125 * sin(clamp(p.x, 0., 1.) * 3.1416) * (side_ > 0. ? 1. : .7) + .05 * smoothstep(.72, 1., p.x)
+        + ((vn(vec3(p.x * 7.5, side_ * 3., 1.)) - .5) * .085 + (vn(vec3(p.x * 21., side_ * 5., 2.)) - .5) * .022) * smoothstep(.08, .35, p.x));
+      edge = abs(p.y) - half_;
+#endif
       float cell = p.x * 11. + (p.y > 0. ? 0. : .5), tri = 1. - abs(fract(cell) - .5) * 2.;
       float tooth = tri * tri * (.09 + .13 * h3(vec3(floor(cell), sign(p.y), 5.))) * smoothstep(.3, .5, p.x) * smoothstep(.04, .22, uMouth);
 #ifdef SOLIDO
       tooth = 0.;
 #endif
       float mouth = p.x > 0. ? smoothstep(.01, -.01, edge + tooth) * smoothstep(.035, .12, uMouth) : 0.;
+#ifdef SOLIDO
+      mouth = p.x > 0. ? smoothstep(.022, -.022, edge) * smoothstep(.035, .12, uMouth) : 0.;
+#endif
       float sil = body * (1. - mouth);
       // rilievo appena percettibile e filo di luce solo dal lato della nebulosa
       float surf = fbm(vec3(q * 3.2, 7.)), ridge = 1. - abs(fbm(vec3(q * 2.1, 12.)) - .5) * 2.;
@@ -55,7 +64,9 @@ const SKY_FRAG = `precision highp float;
       float rimD = 1. + rock - len, lit = .25 + .75 * max(dot(q / max(len, .001), normalize(vec2(.55, .83))), 0.);
       rockCol += vec3(.14, .17, .27) * exp(-max(rimD, 0.) * 26.) * lit * (.6 + .6 * vn(vec3(q * 9., 1.)));
       float lip = p.x > 0. ? exp(-max(edge + tooth, 0.) * 70.) * smoothstep(.1, .5, p.x) : 0.;
+#ifndef SOLIDO
       rockCol += vec3(.09, .018, .012) * lip * (.4 + 1.6 * uSuck) * smoothstep(.03, .2, uMouth);
+#endif
       // l'occhio: una brace lontana, socchiusa
       vec2 e = p - vec2(.12, -.52);   // sul labbro alto
       rockCol += vec3(.55, .27, .05) * smoothstep(1., .2, length(e / vec2(.06, .022))) * .8 + vec3(.05, .018, .003) * exp(-dot(e, e) * 180.);
@@ -70,22 +81,30 @@ const SKY_FRAG = `precision highp float;
         rockCol = vec3(.0016, .0018, .0030) + vec3(.017, .023, .044) * key * key * (.35 + 1.3 * relief) * (.55 + .8 * h)
           + vec3(.040, .006, .050) * pow(max(dot(N, Lp), 0.), 2.) * (.4 + 1.2 * relief)
           + vec3(.070, .092, .160) * pow(1. - z, 4.) * smoothstep(-.1, .9, dot(N.xy, Lk.xy));
-        // 7: occhio incassato: orbita in ombra, arcata che prende la luce, brace che colora appena intorno
+        // 7: occhio incassato sotto una palpebra pesante e inclinata
         vec2 eq = q - (m * .12 - k * .52);
-        rockCol *= 1. - .92 * exp(-dot(eq / vec2(.17, .115), eq / vec2(.17, .115)));
-        float brow = eq.y - .115 + eq.x * eq.x * 2.4;
-        rockCol += vec3(.018, .022, .038) * exp(-brow * brow / .0009) * smoothstep(.24, .08, abs(eq.x));
-        rockCol *= 1. - .6 * exp(-pow((brow + .045) / .028, 2.)) * smoothstep(.22, .08, abs(eq.x));
-        rockCol += vec3(.075, .030, .004) * exp(-dot(eq, eq) * 55.) + vec3(.75, .36, .05) * smoothstep(1., .25, length(e / vec2(.058, .027)));
-        rockCol *= 1. - .85 * smoothstep(1., .3, length(e / vec2(.011, .03)));
+        vec2 er = vec2(eq.x * .955 - eq.y * .296, eq.x * .296 + eq.y * .955);
+        rockCol *= 1. - .9 * exp(-dot(er / vec2(.15, .10), er / vec2(.15, .10)));
+        float lidY = .010 - er.x * .22 - er.x * er.x * 2.2;                                   // il bordo della palpebra taglia l'occhio a meta'
+        float under = smoothstep(.006, -.006, er.y - lidY);
+        float ball = smoothstep(1., .72, length(er / vec2(.078, .042)));
+        float slit = smoothstep(1., .5, length((er - vec2(.006, -.006)) / vec2(.011, .040)));
+        rockCol += vec3(.034, .014, .002) * exp(-dot(er, er) * 110.) * (.35 + .65 * under);
+        rockCol = mix(rockCol, vec3(.56, .25, .03) * (.45 + .75 * smoothstep(.05, -.02, er.y)) * (1. - .93 * slit), ball * under);
+        rockCol += vec3(.020, .024, .042) * exp(-pow((er.y - lidY - .016) / .014, 2.)) * smoothstep(.13, .05, abs(er.x));   // spessore della palpebra
         // 3: spessore delle labbra attorno al taglio: l'alto in ombra, il basso prende il viola
-        float lipT = p.x > 0. ? smoothstep(.085, .0, edge) * step(0., edge) * smoothstep(.08, .35, p.x) * smoothstep(.04, .2, uMouth) : 0.;
+        float lipT = p.x > 0. ? smoothstep(.085, .0, edge) * smoothstep(-.02, .004, edge) * smoothstep(.08, .35, p.x) * smoothstep(.04, .2, uMouth) : 0.;
         float roll = sin(clamp(edge / .085, 0., 1.) * 3.1416);
         rockCol = mix(rockCol, (p.y < 0. ? vec3(.030, .012, .022) : vec3(.030, .008, .030)) * (.25 + 1.1 * roll), lipT * .85);
       }
 #endif
       // gola: dentro la bocca le stelle si vedono ancora, con un alone scuro che le inghiotte
-      col *= 1. - (p.x > 0. ? mouth * body * uSuck * .85 * smoothstep(1., .1, len) : 0.) * uShow;
+#ifdef SOLIDO
+      const float swallow_ = .3;
+#else
+      const float swallow_ = .85;
+#endif
+      col *= 1. - (p.x > 0. ? mouth * body * uSuck * swallow_ * smoothstep(1., .1, len) : 0.) * uShow;
       vec3 haze = vec3(.016, .020, .034) * fbm(d * 9. + vec3(uTime * .012, 0., 0.)) * 1.3;   // foschia davanti: lo allontana
       // compare e svanisce insieme al fumo: ogni voluta ha un punto e un istante, e li' la sagoma si forma (o si disfa)
       float field = 1e3, wob = (fbm(vec3(q * 3.1, uTime * .12)) - .45) * 1.5;
@@ -114,27 +133,37 @@ const SKY_FRAG = `precision highp float;
 #endif
       float deep = smoothstep(.85, .12, hr) * throat_ * uShow * vis * smoothstep(.04, .3, uMouth);
       float fold = smoothstep(.5, .85, fbm(vec3(th * 5., hr * 7. + uTime * 1.6 * uSuck, 4.))) * smoothstep(.1, .3, hr);
+      #ifdef SOLIDO
+      col = mix(col, vec3(.008, .010, .022) + vec3(.012, .010, .026) * fold, deep * .7);
+#else
       col = mix(col, vec3(.0012, .0008, .0012) + vec3(.022, .004, .005) * fold, deep);
+#endif
 #ifdef SOLIDO
-      // 3: l'interno: palato e lingua che sprofondano nella gola   4: due file di denti
+      // l'interno e' lo stesso fumo del corpo, in ombra    2: denti diversi, inclinati verso la gola e piantati nella gengiva
       if (p.x > 0. && len < 1.15) {
-        float w = max(p.x, 0.) * tan(uMouth) + .004, sd = p.y / w, di = w - abs(p.y);
-        float open_ = smoothstep(.08, .3, uMouth), in_ = mouth * body * vis * open_ * uShow;
-        float wall = smoothstep(.18, .92, abs(sd)), ridge_ = .72 + .28 * sin(hr * 46. + vn(vec3(q * 7., 2.)) * 4.);
-        vec3 flesh = (p.y < 0. ? vec3(.050, .006, .010) : vec3(.050, .006, .018)) * smoothstep(.12, .95, p.x) * (.25 + .9 * wall) * ridge_;
-        col = mix(col, flesh, in_ * smoothstep(.04, .7, wall) * smoothstep(1.08, .8, len));
-        for (int row = 0; row < 2; row++) {
-          float back2 = row == 0 ? 1. : 0., cl = p.x * (back2 > .5 ? 15. : 11.5) + (p.y > 0. ? .0 : .5) + back2 * .5;
-          float id = floor(cl), cx = fract(cl) - .5, rnd_ = h3(vec3(id, sign(p.y), 5. + back2));
-          cx += di * di * 14. + (rnd_ - .5) * .06;
-          float tl = min(w * .85, (back2 > .5 ? .085 : .13) + .09 * rnd_ * rnd_) * smoothstep(.2, .42, p.x) * smoothstep(1.02, .86, len);
-          float hw = .46 * pow(clamp(1. - di / max(tl, .001), 0., 1.), .72);
-          float on = smoothstep(.035, -.015, abs(cx) - hw) * smoothstep(-.012, .004, di) * step(di, tl) * step(.001, tl);
-          float cyl = sqrt(max(0., 1. - pow(cx / max(hw, .001), 2.))), root = smoothstep(-.01, .08, di);
-          vec3 ivory = (back2 > .5 ? vec3(.030, .022, .022) : vec3(.165, .140, .112)) * (.10 + .90 * cyl * cyl) * (.75 + .5 * vn(vec3(q * 40., 3.))) * (.35 + .65 * root) * (.3 + .8 * smoothstep(.2, .9, p.x));
-          ivory += vec3(.035, .006, .045) * (p.y > 0. ? 1. : .25) * (1. - cyl) * (1. - back2);
+        float side_ = sign(p.y), open_ = smoothstep(.08, .3, uMouth), in_ = mouth * body * vis * open_ * uShow;
+        float w = half_, sd = p.y / max(w, .004), di = w - abs(p.y);
+        float puff = fbm(vec3(q * 4.2 + vec2(uTime * .05, -uTime * .03), 8.));
+        vec3 inner = mix(vec3(.007, .009, .020), vec3(.026, .016, .044), smoothstep(.3, .95, p.x)) * (.55 + .9 * puff);
+        col = mix(col, inner, in_ * smoothstep(.15, .95, abs(sd)) * smoothstep(1.06, .78, len) * .9);
+        for (int i = 0; i < 7; i++) {
+          float fi = float(i), r1 = h3(vec3(fi, side_, 3.)), r2 = h3(vec3(fi, side_, 9.));
+          float fang = side_ > 0. ? (i == 3 || i == 6 ? 1. : 0.) : (i == 2 || i == 5 ? 1. : 0.);
+          float x0 = .30 + fi * .108 + (r1 - .5) * .05 + (side_ > 0. ? .03 : 0.);
+          float tl = min(w * 1.05, .085 + .06 * r2 + .12 * fang) * smoothstep(.97, .88, x0);
+          float u = clamp(di / max(tl, .001), 0., 1.);
+          float cx = p.x - x0 - di * tan(uMouth) * .8 + di * di * 1.5;         // esce perpendicolare alla mascella, la punta piega verso la gola
+          float hw = (.044 + .016 * r1 + .024 * fang) * pow(1. - u, 1.05) * 1.08;
+          float on = smoothstep(.008, -.005, abs(cx) - hw) * step(-.035, di) * step(di, tl) * step(.001, tl);
+          float cyl = sqrt(max(0., 1. - pow(cx / max(hw, .001), 2.)));
+          vec3 ivory = vec3(.150, .128, .108) * (.10 + .90 * cyl) * (.55 + .6 * smoothstep(-hw, hw, cx * side_)) * (.9 + .2 * vn(vec3(q * 30., 3.))) * (.55 + .45 * smoothstep(.2, .9, p.x));
+          ivory = mix(vec3(.022, .010, .030), ivory, smoothstep(-.012, .045, di));
+          ivory += vec3(.030, .005, .042) * (side_ > 0. ? 1. : .3) * (1. - cyl);
           col = mix(col, ivory, on * open_ * vis * uShow);
         }
+        // gengiva: un cordone di fumo scuro che copre la radice
+        float gum = smoothstep(.040, .008, abs(di + .012 + (vn(vec3(p.x * 30., side_, 4.)) - .5) * .02)) * smoothstep(.2, .36, p.x) * smoothstep(1.05, .9, len);
+        col = mix(col, (side_ < 0. ? vec3(.012, .010, .024) : vec3(.028, .010, .034)) * (.6 + .8 * puff), gum * .92 * open_ * vis * uShow * body);
       }
       // 6 (davanti): veli di fumo che gli passano sopra, a due velocita'
       if (len < 1.5) {
