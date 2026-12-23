@@ -10,7 +10,7 @@ export const ECLIPSE = { elev: .54, radius: .185, lookUp: .36, ceilY: 6, open: 9
 const SPOTS = 22;   // punti in cui nascono le volute: gli stessi per il fumo e per la sagoma
 const SKY_VERT = `varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); }`;   // sempre centrato su chi guarda
 const SKY_FRAG = `precision highp float;
-  uniform float uTime, uOpen, uShow, uMouth, uRad, uSuck, uFlow, uT, uMode; uniform vec3 uC; uniform vec3 uSpot[SPOTS]; varying vec3 vDir;
+  uniform float uTime, uOpen, uShow, uMouth, uRad, uSuck, uFlow, uT, uMode, uPull; uniform vec3 uC; uniform vec3 uSpot[SPOTS]; varying vec3 vDir;
   float h3(vec3 p) { p = fract(p * .3183099 + vec3(.1, .2, .3)); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float vn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
     return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
@@ -73,7 +73,22 @@ const SKY_FRAG = `precision highp float;
       float wd = .07 + .27 * max(p.x, 0.), fu = p.y / wd + sin(p.x * 4.2 + uTime * 2.6) * .45 * min(p.x, 1.);
       float fn = fbm(vec3(p.x * 2.3 + uTime * 1.5, fu * 1.3, uTime * .25)), fn2 = fbm(vec3(p.x * 6. + uTime * 3., fu * 3., 3.));
       float fa = smoothstep(.36, .74, fn * .72 + fn2 * .28) * exp(-fu * fu * .9) * smoothstep(2.9, 1.3, p.x) * smoothstep(.1, .46, hr) * step(0., p.x) * uFlow;
-      col = mix(col, vec3(.095, .095, .125) * (.7 + .8 * fn2), min(1., fa * .95));
+      col = mix(col, vec3(.095, .095, .125) * (.7 + .8 * fn2), min(1., fa * .95) * (1. - uPull));
+      // versione Alice: risucchio vero. Imbuto a tromba che si avvita nella gola, filamenti tirati per lungo che accelerano avvicinandosi, linee d'aria che convergono
+      if (uPull > 0. && uFlow > 0. && hr < 3.4) {
+        float x = max(p.x, 0.), s = hr * hr * .7 + hr * .8, run = s + uTime * 1.9;   // s va come hr^2: a velocita' costante in s, il fumo accelera verso la gola
+        float wd = .025 + .08 * x + .13 * x * x, tw = sin(sqrt(hr) * 7.5 + uTime * 3.2) * .55 * smoothstep(.1, .7, hr) * smoothstep(2.2, .6, hr);
+        float fu = p.y / wd + tw + (vn(vec3(run * .9, p.y * 2., 1.)) - .5) * .7;
+        float str = vn(vec3(fu * 3.1, run * 1.7, .5)) * .68 + vn(vec3(fu * 7.5 + 4., run * 3.1, 2.)) * .32;
+        float fil = smoothstep(.45, .8, str), gulp = smoothstep(.3, .75, vn(vec3(run * 2.3, 3., 7.)));
+        float env = exp(-fu * fu * .75) * smoothstep(3., 1.7, p.x) * smoothstep(.06, .34, hr) * step(0., p.x);
+        float far = smoothstep(.7, 1.9, hr), soft = smoothstep(.34, .76, fn * .7 + fn2 * .3);   // lontano e' ancora fumo morbido, vicino alla gola si tira in fili
+        float body_ = env * mix(.2 + .95 * fil, .12 + .55 * soft + .16 * fil, far) * (.6 + .65 * gulp) * (1. + .7 * exp(-pow((hr - .48) * 2.6, 2.)));
+        col = mix(col, vec3(.095, .095, .125) * (.7 + mix(.95 * fil, .5 * soft, far) + .25 * gulp), min(1., body_ * 1.05) * uFlow);
+        float wa = atan(p.y, x + .001), cone = smoothstep(1.15, .25, abs(wa)) * smoothstep(2.3, 1., hr) * smoothstep(.28, .7, hr) * step(0., p.x);
+        float ray = smoothstep(.66, .9, vn(vec3(wa * 17. + tw, s * 1.1 + uTime * 3.4, 9.)));
+        col += vec3(.055, .060, .085) * ray * cone * uFlow;
+      }
     }
     gl_FragColor = vec4(col * uOpen, 1.);
     #include <tonemapping_fragment>
@@ -86,7 +101,7 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
   const sigil = createPacmanSigil({ smoke: Tn.smokeDraw }); G.sigil = sigil;
   const clamp = (v) => Math.max(0, Math.min(1, v)), ss = (v) => { v = clamp(v); return v * v * (3 - 2 * v); }, lerp = (a, b, k) => a + (b - a) * k;
 
-  const U = { uTime: { value: 0 }, uOpen: { value: 0 }, uShow: { value: 0 }, uMouth: { value: .03 }, uRad: { value: Tn.radius }, uSuck: { value: 0 }, uFlow: { value: 0 }, uT: { value: -1 }, uMode: { value: 1 }, uSpot: { value: Array.from({ length: SPOTS }, () => new THREE.Vector3()) }, uC: { value: new THREE.Vector3(0, .5, -.87) } };
+  const U = { uTime: { value: 0 }, uOpen: { value: 0 }, uShow: { value: 0 }, uMouth: { value: .03 }, uRad: { value: Tn.radius }, uSuck: { value: 0 }, uFlow: { value: 0 }, uT: { value: -1 }, uMode: { value: 1 }, uPull: { value: Tn.smokeDraw ? 1 : 0 }, uSpot: { value: Array.from({ length: SPOTS }, () => new THREE.Vector3()) }, uC: { value: new THREE.Vector3(0, .5, -.87) } };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(45, 32, 20), new THREE.ShaderMaterial({ uniforms: U, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG.replaceAll('MOUTH_AX', Tn.mouthAx.toFixed(3)).replaceAll('SPOTS', String(SPOTS)), side: THREE.BackSide, depthWrite: false, fog: false }));
   sky.name = 'universo'; sky.renderOrder = -10; sky.frustumCulled = false; sky.visible = false; group.add(sky);
   sky.onBeforeRender = () => { U.uTime.value = performance.now() * .001 % 1000; };   // il cielo resta vivo anche quando la scena e' finita
