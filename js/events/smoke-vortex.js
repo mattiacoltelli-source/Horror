@@ -13,7 +13,7 @@ import { CROWD_PALETTES } from './hall-portal.js';
 const TAU = Math.PI * 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t;
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
-export const BUILD = 'v12 trasp -55%';   // mostrata nel banco di prova: serve a capire se si sta vedendo la versione nuova
+export const BUILD = 'v13 organico';   // mostrata nel banco di prova: serve a capire se si sta vedendo la versione nuova
 export const PHASES = { gather: 0, wander: 6, tell: 15, charge: 18.2, engulf: Infinity, release: Infinity, done: Infinity };
 // frasi delle anime (dall'inizio dell'abbraccio): nessuno dice mai al giocatore che al centro c'e' una via; sono loro a dirlo
 export const SOUL_LINES = [
@@ -28,21 +28,44 @@ export const SOUL_LINES = [
 
 const VORTEX_GLSL = `
   uniform vec3 uC, uSig, uCam; uniform vec2 uLean; uniform float uRotK, uTimeR, uR, uH, uSpin, uGrow, uEng, uFlow, uCol, uTime;
+  // asse del vortice: serpeggia piano (stessa formula in JS, spine(), per tenere le figure dentro)
+  vec2 spine(float h) {
+    return uR * .24 * smoothstep(0.0, .35, h) * (1.0 - .75 * uEng) * (1.0 - .85 * uCol)
+      * vec2(sin(h * 3.1 + uTime * .37) + .5 * sin(h * 6.7 - uTime * .61), cos(h * 2.6 - uTime * .29) + .5 * cos(h * 5.9 + uTime * .53));
+  }
+  // tre vortici secondari che salgono lungo la parete e arrotolano il fumo che incontrano
+  vec3 eddies(vec3 p) {
+    for (int j = 0; j < 3; j++) {
+      float fj = float(j), eh = fract(uTimeR * (.045 + .013 * fj) + fj * .37), ea = fj * 2.2 + uSpin * (.8 + .17 * fj);
+      float rad = uR * (.34 + .5 * eh), R = uR * (.16 + 1.45 * pow(eh, 1.25) + 1.5 * uEng) * .8 * mix(1.0, .3, uCol);
+      vec3 n = vec3(cos(ea), 0.0, sin(ea)), tg = vec3(-n.z, 0.0, n.x), c = n * R; c.y = eh * uH * (1.0 + .5 * uCol); c.xz += spine(eh);
+      vec3 d = p - c;
+      float w = exp(-dot(d, d) / (rad * rad)) * smoothstep(0.0, .14, eh) * (1.0 - smoothstep(.78, 1.0, eh));
+      float an = w * (2.3 + .5 * sin(uTime * .7 + fj * 2.0)), cs = cos(an), sn = sin(an), u = dot(d, tg), v = d.y;
+      p += tg * (cs * u - sn * v - u); p.y += sn * u + cs * v - v;
+    }
+    return p;
+  }
   vec3 vortexPos(float ang0, float rr, float h, float seed, float tq) {
     float prof = .16 + 1.45 * pow(h, 1.25);
     prof += 1.5 * uEng;                                  // abbracciato: il vortice e' largo anche all'altezza della camera
-    float R = uR * prof * mix(1.0, .3, uCol) * (1.55 - .55 * uGrow);
+    // pance e strozzature che scorrono lungo l'altezza, con periodi non commensurabili
+    float bulge = 1.0 + (1.0 - .5 * uEng) * (.25 * sin(h * 9.1 - uTime * .83) + .17 * sin(h * 4.3 + uTime * .47 + 1.7) + .09 * sin(h * 17.3 - uTime * 1.31));
+    float R = uR * prof * mix(1.0, .3, uCol) * (1.55 - .55 * uGrow) * mix(bulge, 1.0, uCol);
     float r = R * (.30 + .70 * rr);
     float a = ang0 + uSpin * (1.5 - 1.0 * rr) + h * 2.4 - uCol * h * 3.0;   // dentro gira piu' in fretta, e si avvita verso l'alto
+    a += .34 * sin(h * 6.0 - uTime * 1.1 + ang0 * 2.0) + .2 * sin(h * 13.0 + uTime * .63 + seed * 6.0);   // rotazione non uniforme: correnti che rallentano e scappano
+    r *= 1.0 + (1.0 - .6 * uEng) * (.2 * sin(a - h * 3.0 + uTime * .31) + .12 * sin(2.0 * a + h * 5.0 - uTime * .53));   // silhouette asimmetrica
     vec3 p = vec3(cos(a) * r, h * uH * (1.0 + .5 * uCol), sin(a) * r);
+    p.xz += spine(h);
     p.xz += uLean * (h * h) * uH * .3;
     p += turb(vec3(p.x * .5, p.y * .4, p.z * .5) + vec3(seed * 3.0), tq * .6) * (.25 + .5 * h);
     p += turb(p * 1.5 + vec3(seed * 7.0), tq * 1.3) * (.1 + .22 * h);   // secondo livello, piu' fine: i bordi si arricciano
-    return uC + p;
+    return uC + eddies(p);
   }`;
 
 const SMOKE_VERT = `attribute vec4 aP, aQ; attribute vec3 aT;
-  uniform vec4 uMon[8], uMonB[8]; uniform vec3 uSmoke; uniform float uVeinAmt, uAlphaK;
+  uniform vec4 uMon[8], uMonB[8]; uniform vec3 uSmoke; uniform float uVeinAmt, uAlphaK, uSize;
   varying vec2 vUv, vTm; varying float vAlpha, vErode, vSeed, vBehind, vTint, vEmb, vCore, vTile, vVn, vLod; varying vec3 vWorld, vB, vPal, vEm0, vEm1;
   uniform vec3 uEm0v, uEm1v;
   #include <fog_pars_vertex>
@@ -52,7 +75,8 @@ const SMOKE_VERT = `attribute vec4 aP, aQ; attribute vec3 aT;
     float kind = aQ.z; int mi = int(aQ.w + .5);
     vec3 p; float scale, alpha, erode = .12, core = 0.0, vein = 0.0, emb = 0.0, lit = .1, flowK = 0.0; vec3 vel = vec3(0.0); vec4 M = vec4(0.0), MB = vec4(1.0);
     if (kind < .5) {
-      float hh = fract(aP.z + uTimeR * (.03 + .035 * aP.w));   // ogni particella sale lungo la spirale e si rinnova: il fumo scorre, non resta a macchie
+      // ogni particella sale lungo la spirale e si rinnova; le correnti non salgono tutte alla stessa velocita'
+      float hh = fract(aP.z + uTimeR * (.03 + .035 * aP.w) + .05 * sin(uTimeR * .5 + aP.x * 2.0 + aP.w * 6.0) + .045 * sin(uTimeR * .31 + aP.x * 3.0));
       p = vortexPos(aP.x, aP.y, hh, aP.w, uTime);
       float isFlow = step(aP.w, .24) * uFlow;                // una parte del fumo scorre dal giocatore verso il sigillo: il fiume che indica la via
       float f = fract(aP.x * .159 + uTime * (.1 + .09 * aP.y));
@@ -60,19 +84,54 @@ const SMOKE_VERT = `attribute vec4 aP, aQ; attribute vec3 aT;
       vec3 fp = mix(a0, a1, f); float bell = sin(3.14159 * f);
       fp += turb(fp * .6 + vec3(aP.w * 9.0), uTime * .7) * .55 * bell + vec3(cos(aP.x * 7.0 + f * 9.0), .35 * sin(aP.y * 9.0), sin(aP.x * 7.0 + f * 9.0)) * .5 * bell;
       vec3 pa = vortexPos(aP.x + .07 * uRotK, aP.y, hh, aP.w, uTime);      // un passo avanti lungo la spirale: il fumo si allunga nel verso della rotazione (nastri, non macchie)
+      // densita' non uniforme: grumi pieni e vuoti che attraversano la massa
+      float dn = .5 + .5 * sin(p.x * 1.1 + uTime * .4 + 2.0 * sin(p.y * .9 - uTime * .7)) * sin(p.z * 1.2 - uTime * .33 + p.y * .55);
+      // luce: bordi della sagoma (visti di taglio) appena schiariti, e un bagliore interno che risale
+      vec2 rad = p.xz - uC.xz - spine(hh), vw = p.xz - uCam.xz; rad /= max(length(rad), .01); vw /= max(length(vw), .01);
+      float edge = abs(rad.x * vw.y - rad.y * vw.x) * smoothstep(.5, 1.0, aP.y), inner = smoothstep(.55, 1.0, .5 + .5 * sin(hh * 7.0 - uTime * .9 + aP.x)) * (1.0 - aP.y);
       p = mix(p, fp, isFlow); vel = mix((pa - p) * 14.0, (fp - mix(a0, a1, fract(f - .02))) * 12.0, isFlow); flowK = mix(.95, isFlow, isFlow);
-      scale = aQ.x * (.8 + 1.4 * hh) * (.7 + .6 * aP.y) * mix(1.0, .5, isFlow);
-      alpha = aQ.y * uAlphaK * uGrow * smoothstep(0.0, .16, hh) * (1.0 - smoothstep(.62, 1.0, hh)) * (1.0 - .5 * uCol) * mix(1.0, 1.7, isFlow) * (1.0 - uCol * smoothstep(.55, .9, hh) * .4);
-      core = (1.0 - aP.y) * (1.0 - hh) * .15; erode = .36 + .3 * hh + .4 * uCol; lit = .05 + .22 * isFlow;
+      scale = aQ.x * (.8 + 1.4 * hh) * (.7 + .6 * aP.y) * mix(1.15, .85, dn) * mix(1.0, .5, isFlow);
+      alpha = aQ.y * uAlphaK * 1.2 * uGrow * smoothstep(0.0, .07, hh) * (1.0 - smoothstep(.62, 1.0, hh)) * (1.0 - .5 * uCol) * mix(mix(.4, 1.65, dn), 1.7, isFlow) * (1.0 - uCol * smoothstep(.55, .9, hh) * .4);
+      core = (1.0 - aP.y) * (1.0 - .5 * hh) * .5; erode = .36 + .3 * hh + .4 * uCol; lit = .02 + .22 * isFlow + .42 * edge + .2 * inner;
+    } else if (kind > 2.5) {
+      // filamenti: correnti sottili (aP.x = quale, aP.y = posizione lungo il filo) che si staccano dalla parete, si allungano e vengono riassorbite
+      float id = aP.x, sq = aP.y, h0 = fract(id * .618 + uTimeR * (.028 + .007 * mod(id, 3.0)));
+      float h = clamp(h0 * .8 - .08 + sq * .3, 0.0, .92), peel = pow(max(0.0, sin(uTime * .27 + id * 1.9)), 2.0);
+      float rr = .65 + sq * (.15 + .85 * peel) + .14 * sin(sq * 11.0 - uTime * 1.3 + id * 4.0), a0 = id * 2.4 + sq * 3.2 + .3 * sin(sq * 7.0 + uTime * .8 + id);
+      p = vortexPos(a0, rr, h, fract(id * .137), uTime);
+      vec3 pa = vortexPos(a0 + .22, rr, h + .012, fract(id * .137), uTime); vel = (pa - p) * 14.0; flowK = 1.0;
+      p += (vec3(aP.z, fract(aP.z * 7.7), fract(aP.z * 3.1)) - .5) * .16 * uSize;
+      float body = sin(3.14159 * clamp(sq, .02, .98));
+      scale = aQ.x * (.35 + .65 * body);
+      alpha = aQ.y * uAlphaK * 2.1 * uGrow * body * smoothstep(0.0, .1, h0) * (1.0 - smoothstep(.78, 1.0, h0)) * (1.0 - .6 * uCol);
+      core = .05; erode = .28 + .34 * sq; lit = .3;
     } else if (kind > 1.5) {
-      // base del tornado: gonna di fumo radente al pavimento che gira piu' in fretta dell'imbuto
-      float rr = aP.y, a = aP.x + uSpin * (2.4 - 1.4 * rr) + rr * 1.7;
-      float r = uR * (.2 + 1.5 * rr) * (1.0 + 1.4 * uEng) * mix(1.0, .25, uCol);
-      p = uC + vec3(cos(a) * r, .05 + .45 * rr * rr * (.5 + aP.z) + .12 * sin(uTime * .9 + aP.w * 30.0), sin(a) * r);
-      p += turb(p * 1.1 + vec3(aP.w * 9.0), uTime * 1.2) * (.12 + .25 * rr);
-      vec3 pa = uC + vec3(cos(a + .12) * r, p.y, sin(a + .12) * r); vel = (pa - p) * 14.0; flowK = .95;
-      scale = aQ.x * (.7 + 1.0 * rr); alpha = aQ.y * .9 * uGrow * (1.0 - smoothstep(.55, 1.0, rr)) * (1.0 - .6 * uCol) * (1.0 - .45 * uEng);
-      core = .05; erode = .45; lit = .05;
+      // base: fumo pesante a terra. Sei lingue di lunghezza diversa rotolano verso il centro e risalgono nella colonna; qualche accumulo si allarga di lato
+      float tid = floor(aP.x * .95493), len = 1.1 + 1.5 * fract(tid * .618 + .2) + .4 * sin(uTime * .21 + tid * 2.1);
+      float ta = tid * 1.0472 + .55 * sin(tid * 7.1) + uSpin * .2 + .28 * sin(uTime * .17 + tid * 3.0);
+      float spread = (1.0 + 1.3 * uEng) * mix(1.0, .2, uCol), r, a, y, sq, fade;
+      if (aP.w < .74) {
+        sq = fract(aP.y + uTime * (.05 + .03 * fract(tid * .37)));
+        float q = 1.0 - sq;
+        r = uR * (.1 + len * pow(q, 1.15) * spread);
+        a = ta + sq * sq * 2.9 + (aP.z - .5) * (.2 + .8 * q) + .25 * sin(sq * 9.0 + tid);
+        y = .1 + 1.3 * pow(abs(sin(sq * 8.0 - uTime * .9 + tid)), 2.0) * q * (.2 + aP.z) + uSize * (.35 * sq * aP.z + 2.3 * smoothstep(.55, 1.0, sq) * (.15 + aP.z));   // in fondo risale: cuce la nebbia alla colonna
+        fade = smoothstep(0.0, .14, sq) * (1.0 - smoothstep(.9, 1.0, sq));
+        scale = aQ.x * (.55 + .75 * q);
+      } else {
+        sq = fract(aP.y + uTime * .032);
+        r = uR * len * (.4 + .65 * sq) * spread;
+        a = ta + (aP.z - .5) * 1.2 + .5 * sq;
+        y = .12 + 1.1 * sq * fract(aP.z * 5.3);
+        fade = sin(3.14159 * sq);
+        scale = aQ.x * (.5 + 1.3 * sq);
+      }
+      p = uC + vec3(cos(a) * r, y, sin(a) * r);
+      p += turb(p * .9 + vec3(tid * 3.0 + aP.z), uTime * 1.1) * (.16 + .2 * sq);
+      p.y = max(p.y, .06);
+      vel = (uC + vec3(cos(a + .14) * r * .92, p.y, sin(a + .14) * r * .92) - p) * 12.0; flowK = .9;
+      alpha = aQ.y * uAlphaK * 1.5 * fade * uGrow * (1.0 - .6 * uCol) * (1.0 - .45 * uEng);
+      core = .25; erode = .4; lit = .06 + .14 * fract(aP.z * 9.0);
     } else {
       M = uMon[mi]; MB = uMonB[mi];
       float h = clamp(aT.y / 2.1, 0.0, 1.0), lowB = 1.0 - smoothstep(.1, .62, h);
@@ -84,7 +143,9 @@ const SMOKE_VERT = `attribute vec4 aP, aQ; attribute vec3 aT;
       scale = aQ.x * (1.0 + .5 * lowB) * (.8 + .2 * M.w);
       alpha = 0.0;   // nessun corpo di fumo: le particelle sono solo il supporto delle vene (il fragment le disegna da sole)
       core = (1.0 - smoothstep(.0, .62, abs(aT.x))) * (1.0 - smoothstep(.12, .62, abs(h - .5)));
-      vein = smoothstep(.2, .7, M.w) * uVeinAmt; erode = .12 + .5 * (1.0 - M.w); emb = smoothstep(.0, .25, 1.0 - M.w) * (1.0 - smoothstep(.25, .75, 1.0 - M.w)) * .8; lit = .35 * M.w;
+      // il fumo denso le copre a tratti: le vene affiorano e spariscono a chiazze che scorrono
+      float hid = smoothstep(-.6, .5, sin(p.y * 2.6 - uTime * 1.1 + MB.x * 3.0) + .8 * sin(p.x * 2.1 + p.z * 1.7 + uTime * .7 + MB.x));
+      vein = smoothstep(.2, .7, M.w) * uVeinAmt * (.15 + .85 * hid); erode = .12 + .5 * (1.0 - M.w); emb = smoothstep(.0, .25, 1.0 - M.w) * (1.0 - smoothstep(.25, .75, 1.0 - M.w)) * .8; lit = .35 * M.w;
     }
     vec4 mv = viewMatrix * vec4(p, 1.0); float depth = -mv.z;
     alpha *= (kind < .5 || kind > 1.5) ? smoothstep(.8, 2.4, depth) : smoothstep(.45, 1.7, depth);
@@ -99,7 +160,7 @@ const SMOKE_VERT = `attribute vec4 aP, aQ; attribute vec3 aT;
     gl_Position = projectionMatrix * mvPosition;
     vWorld = p + vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]) * off.x + vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]) * off.y;
     float rt = fract(aP.w * .159 + aQ.x * 3.7 + .37);
-    vTile = (kind < .5 || kind > 1.5) ? (rt < .34 ? 4.0 : (rt < .68 ? 5.0 : (rt < .86 ? 1.0 : 2.0)))
+    vTile = kind > 2.5 ? (rt < .7 ? 5.0 : 4.0) : (kind < .5 || kind > 1.5) ? (rt < .34 ? 4.0 : (rt < .68 ? 5.0 : (rt < .86 ? 1.0 : 2.0)))
                       : (core > .35 ? (rt < .4 ? 0.0 : (rt < .75 ? 3.0 : 1.0)) : (rt < .3 ? 2.0 : (rt < .55 ? 4.0 : (rt < .85 ? 5.0 : 1.0))));
     vUv = uv; vAlpha = alpha; vErode = clamp(erode, 0.0, 1.0); vSeed = fract(aP.w * 7.13 + aP.x * .159); vBehind = 0.0;
     vPal = uSmoke * (.5 + .8 * lit) * (.8 + .4 * fract(aP.w * 7.3));
@@ -118,6 +179,8 @@ const EYE_VERT = `attribute vec4 aE; uniform vec4 uMon[8], uMonB[8]; uniform flo
     if (aE.x < .5) {                                       // occhi dei mostri: sulla testa della figura
       int mi = int(aE.y + .5); vec4 M = uMon[mi], MB = uMonB[mi];
       head = M.xyz + vec3(sin(uTime * .8 + MB.x) * .1, 1.78 * MB.y, MB.z * .6 * .5); vis = MB.w * uMonEyes;
+      // ogni tanto la massa li inghiotte (non quando si aprono tutti insieme)
+      vis *= mix(smoothstep(-1.15, -.45, sin(uTime * 1.3 + aE.y * 2.1) + sin(uTime * .71 + aE.y * 4.4)), 1.0, uAll);
     } else {                                               // occhi liberi: compaiono in un punto del vortice, si spostano con lui, svaniscono; al ciclo dopo sono altrove
       float cyc0 = uTime * aE.z + (aE.x - 1.0), cyc = floor(cyc0), life = cyc0 - cyc;
       float s1 = hs(cyc * 7.31 + aE.y * 91.7), s2 = hs(cyc * 3.17 + aE.y * 17.3), s3 = hs(cyc * 5.51 + aE.y * 41.9);
@@ -148,20 +211,21 @@ function veinOnly(f) {
 export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso', gain = .13, alphaK = .2475, size = 1, params = {} } = {}) {
   const low = lowQuality || !!globalThis.__lowQ;
   const pal = CROWD_PALETTES.find((p) => p.name === palette) || CROWD_PALETTES[0];
-  const SZ = size, NV = Math.round((low ? 700 : 1900) * (SZ > 1 ? 1.5 : 1)), NM = low ? 4 : 6, MP = low ? 34 : 56, NF = Math.round((low ? 16 : 32) * SZ), NS = 0;   // niente gonna alla base: il tornado parte stretto e si allarga
+  const SZ = size, NV = Math.round((low ? 700 : 1900) * (SZ > 1 ? 1.5 : 1)), NM = low ? 4 : 6, MP = low ? 34 : 56, NF = Math.round((low ? 16 : 32) * SZ), NS = Math.round(NV * .17), RIB = low ? 5 : 7, RSEG = low ? 26 : 48, NR = RIB * RSEG, NC = NV - NS - NR;   // base e filamenti vengono dallo stesso totale: nessuna particella in piu'
   const group = new THREE.Group(); group.name = 'vortice-di-fumo'; scene.add(group);
-  const A = { group, t: 0, phase: 'gather', ready: false, line: '', lineK: 0, sigGlow: 0, fogBoost: 0, eng: 0, tE: -1, tR: -1, done: false, C: new THREE.Vector3(), sigil: new THREE.Vector3(0, 0, -10), walkSpeedK: 1, snd: { x: 0, y: 3, z: 0, level: 0, wind: 0, souls: 0, rot: 1 }, eyesOpen: false, rotK: params.rotK ?? 1, stats: { particles: NV + NS + NM * MP, eyes: NM + NF } };
+  const A = { group, t: 0, phase: 'gather', ready: false, line: '', lineK: 0, sigGlow: 0, fogBoost: 0, eng: 0, tE: -1, tR: -1, done: false, C: new THREE.Vector3(), sigil: new THREE.Vector3(0, 0, -10), walkSpeedK: 1, snd: { x: 0, y: 3, z: 0, level: 0, wind: 0, souls: 0, rot: 1 }, eyesOpen: false, rotK: params.rotK ?? 1, stats: { particles: NV + NM * MP, eyes: NM + NF } };
   A.tune = { radius: 1, height: 1, rise: 1 };   // ritocchi del banco di prova (Creature Lab): 1 = vortice originale
   let timeR = 0; let seed = 4421; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
 
   // ---- particelle: vortice + mostri ----
   const aP = [], aQ = [], aT = [];
-  for (let i = 0; i < NV; i++) {
-    const rr = Math.sqrt(rnd()), h = Math.pow(rnd(), .85);
-    aP.push(rnd() * TAU, rr, h, rnd());
-    aQ.push((.6 + .5 * rnd()) * (low ? 1.5 : 1) * SZ, (.17 + .09 * rnd()) * (low ? 1.7 : 1), 0, 0); aT.push(0, 0, 0);
+  { const list = [];
+    for (let i = 0; i < NC; i++) { const rr = Math.sqrt(rnd()), h = Math.pow(rnd(), .85); list.push([[rnd() * TAU, rr, h, rnd()], [(.6 + .5 * rnd()) * (low ? 1.5 : 1) * SZ, (.17 + .09 * rnd()) * (low ? 1.7 : 1), 0, 0]]); }
+    for (let i = 0; i < NS; i++) list.push([[rnd() * TAU, rnd(), rnd(), rnd()], [(.6 + .45 * rnd()) * (low ? 1.45 : 1) * SZ * .72, (.17 + .08 * rnd()) * (low ? 1.5 : 1), 2, 0]]);
+    for (let k = 0; k < RIB; k++) for (let j = 0; j < RSEG; j++) list.push([[k, (j + rnd() * .6) / RSEG, rnd(), rnd()], [(.46 + .2 * rnd()) * (low ? 1.4 : 1) * SZ, (.17 + .07 * rnd()) * (low ? 1.6 : 1), 3, 0]]);
+    for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+    for (const [pp, qq] of list) { aP.push(...pp); aQ.push(...qq); aT.push(0, 0, 0); }
   }
-  for (let i = 0; i < NS; i++) { aP.push(rnd() * TAU, Math.sqrt(rnd()), rnd(), rnd()); aQ.push((.7 + .5 * rnd()) * (low ? 1.4 : 1), (.17 + .08 * rnd()) * (low ? 1.5 : 1), 2, 0); aT.push(0, 0, 0); }
   // sagoma del mostro (come nella sala: testa piccola, spalle, busto, braccia lungo i fianchi, e in basso fumo che si sfilaccia); y 0..2.1
   const body = [];
   { const n = MP, nh = Math.round(n * .14), nt = Math.round(n * .34), na = Math.round(n * .26), nl = n - nh - nt - na;
@@ -171,11 +235,11 @@ export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso
     for (let k = 0; k < nl; k++) { const y = .75 * rnd(), a = rnd() * TAU, r = (.12 + .32 * (1 - y / .75)) * Math.sqrt(rnd()); body.push([Math.cos(a) * r, y, Math.sin(a) * r * .8, .3 + .12 * rnd()]); } }
   for (let m = 0; m < NM; m++) for (let k = 0; k < MP; k++) { const b = body[k % body.length]; aP.push(rnd() * TAU, 0, 0, rnd()); aQ.push(b[3], (.12 + .09 * rnd()) * 1.15 * (low ? 1.2 : 1), 1, m); aT.push(b[0], b[1], b[2]); }
   // i mostri vanno per primi: cosi' basta accorciare instanceCount per togliere solo particelle di fumo del vortice (A.setDetail)
-  { const nV = NV + NS, mv = (arr, stride) => { const head = arr.slice(0, nV * stride), tail = arr.slice(nV * stride); arr.length = 0; arr.push(...tail, ...head); }; mv(aP, 4); mv(aQ, 4); mv(aT, 3); }
+  { const nV = NV, mv = (arr, stride) => { const head = arr.slice(0, nV * stride), tail = arr.slice(nV * stride); arr.length = 0; arr.push(...tail, ...head); }; mv(aP, 4); mv(aQ, 4); mv(aT, 3); }
   const plane = new THREE.PlaneGeometry(1, 1);
   const geo = new THREE.InstancedBufferGeometry(); geo.index = plane.index; geo.setAttribute('position', plane.attributes.position); geo.setAttribute('uv', plane.attributes.uv);
   geo.setAttribute('aP', new THREE.InstancedBufferAttribute(new Float32Array(aP), 4)); geo.setAttribute('aQ', new THREE.InstancedBufferAttribute(new Float32Array(aQ), 4)); geo.setAttribute('aT', new THREE.InstancedBufferAttribute(new Float32Array(aT), 3));
-  geo.instanceCount = NV + NS + NM * MP;
+  geo.instanceCount = NV + NM * MP;
   const nMon = NM * MP;
 
   const mist = getMistTexture(), noise = getNoiseTexture();
@@ -198,6 +262,7 @@ export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso
   });
   // uniformi condivisi: stessi oggetti (non copie) tra i due materiali
   for (const k of Object.keys(shared)) smokeMat.uniforms[k] = shared[k];
+  smokeMat.uniforms.uSize = { value: SZ };
   const veinU = smokeMat.uniforms.uVeinAmt;
   const mesh = new THREE.Mesh(geo, smokeMat); mesh.name = 'fumo-vortice'; mesh.frustumCulled = false; mesh.renderOrder = 6; group.add(mesh);
 
@@ -223,6 +288,10 @@ export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso
     const s = sstep(PHASES.wander, PHASES.tell - 1, t), k = .5 + .5 * sstep(0, 8, t);   // somma di oscillazioni non commensurabili: mai due passaggi uguali
     const x = c0.x + k * (3.0 * Math.sin(t * .33) + 1.5 * Math.sin(t * .71 + 1.3) + .8 * Math.sin(t * 1.37 + .4)), z = lerp(c0.z - 27, c0.z - 14, s) + 1.3 * Math.sin(t * .47 + .8) + .6 * Math.sin(t * 1.13);
     return [x, z];
+  };
+  const spineAt = new THREE.Vector2(), spine = (h, t) => {   // come spine() nello shader
+    const k = shared.uR.value * .24 * sstep(0, .35, h) * (1 - .75 * eng) * (1 - .85 * col);
+    spineAt.set((Math.sin(h * 3.1 + t * .37) + .5 * Math.sin(h * 6.7 - t * .61)) * k, (Math.cos(h * 2.6 - t * .29) + .5 * Math.cos(h * 5.9 + t * .53)) * k);
   };
   A.setSigil = (x, y, z) => A.sigil.set(x, y, z);
   A.reset = (camera) => {
@@ -261,7 +330,7 @@ export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso
   A.detail = 1;
   A.setDetail = (k) => {
     k = Math.min(1, Math.max(.3, k)); if (Math.abs(k - A.detail) < .01) return; A.detail = k;
-    geo.instanceCount = nMon + Math.round((NV + NS) * k); smokeMat.uniforms.uAlphaK.value = alphaK * (1 + .45 * (1 - k));
+    geo.instanceCount = nMon + Math.round(NV * k); smokeMat.uniforms.uAlphaK.value = alphaK * (1 + .45 * (1 - k));
   };
   A.update = (dt, camera) => {
     if (!cam0) A.reset(camera);
@@ -326,7 +395,8 @@ export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso
       let rho = shared.uR.value * (.22 + 1.2 * .32 + 1.5 * eng) * (.7 + .4 * m.rho) * lerp(1, .3, col);
       if (A.phase === 'engulf' && A.tE >= 0) { const te = t - A.tE; if (i === 0) rho = lerp(rho, 1.4, sstep(5, 9, te) * (.5 + .5 * Math.sin(te * .6))); }   // uno si avvicina troppo
       const hy = (A.phase === 'engulf' || A.phase === 'release' ? .3 : .6) + m.hy * (A.phase === 'engulf' || A.phase === 'release' ? 2.6 * SZ : 6.5 * SZ) + Math.sin(t * .35 + m.ph) * .4;   // in volo dentro il vortice, a quote diverse
-      m.x = centre.x + Math.cos(m.th) * rho; m.z = centre.y + Math.sin(m.th) * rho;
+      spine(hy / shared.uH.value, t);
+      m.x = centre.x + spineAt.x + Math.cos(m.th) * rho; m.z = centre.y + spineAt.y + Math.sin(m.th) * rho;
       shared.uMon.value[i].set(m.x, hy, m.z, m.body);
       shared.uMonB.value[i].set(m.ph, m.sc, A.phase === 'charge' ? .8 : A.phase === 'engulf' ? .4 : 0, m.vis);
     });
