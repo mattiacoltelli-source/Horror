@@ -31,6 +31,8 @@ export function createAudio() {
   const sfxBuf = {};   // suoni registrati (mp3 corti, mono): { nome: AudioBuffer }, caricati dopo il primo tocco
   const A = {
     get ready() { return ok; },
+    // per chi posa suoni propri nel mondo (prova ?presenza=1)
+    bus() { return ok && !silenced && !paused ? { ctx, out: master, verb: verbSend } : null; },
     get ambienceAllowed() { return ok && duckLevel > 0.5; },
     blackSun(position){return ok?createBlackSunAudio(ctx,noiseBuf,master,verbSend,position):null;},
     collapseScene(position){return ok?createCollapseAudio(ctx,noiseBuf,master,verbSend,position):null;},
