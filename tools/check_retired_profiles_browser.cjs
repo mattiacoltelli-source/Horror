@@ -19,12 +19,12 @@ const {serve,launch}=require('./visual-qa/browser.cjs');
   await p.goto(server.base,{waitUntil:'networkidle'});assert.equal(await p.evaluate(()=>localStorage.getItem('ng_name')),null);assert.equal(await p.evaluate(()=>localStorage.getItem('ng_ckpt')),'checkpoint');assert.equal(await p.locator('#intro').evaluate(o=>o.classList.contains('asking')),true);
   await p.goto(server.base+'?base=1',{waitUntil:'networkidle'});
   await p.locator('#intro h1').click({clickCount:7,delay:35});await p.locator('#profile-menu').waitFor({state:'visible'});
-  const names=await p.locator('#profile-menu a').allTextContents();assert.deepEqual(names,['Alice','Elisa','Gabriele','Matilde','Rebecca','Yana']);result.profiles=names;await p.screenshot({path:path.join(out,'remaining-profiles.jpg'),type:'jpeg',quality:85});
+  const names=await p.locator('#profile-menu a').allTextContents();assert.deepEqual(names,['Alice','Elisa','Gabriele','Matilde','Pelli','Rebecca','Yana']);result.profiles=names;await p.screenshot({path:path.join(out,'remaining-profiles.jpg'),type:'jpeg',quality:85});
   await p.keyboard.press('Escape');
-  for(const [key,name]of [['elisa','Elisa'],['yana','Yana'],['alice','Alice'],['rebecca','Rebecca'],['gabriele','Gabriele'],['matilde','Matilde'],['mati','Matilde'],['Marco','Marco']]){
+  for(const [key,name]of [['elisa','Elisa'],['yana','Yana'],['alice','Alice'],['rebecca','Rebecca'],['gabriele','Gabriele'],['matilde','Matilde'],['mati','Matilde'],['pelli','Pelli'],['Marco','Marco']]){
    await p.goto(server.base+'?per='+key,{waitUntil:'networkidle'});assert.equal((await personal()).name,name);
   }
-  assert.deepEqual(result.errors,[]);result.scope='Intro URL/storage migration, six real picker entries, retained preset/alias and generic names; no rendering changes.';
+  assert.deepEqual(result.errors,[]);result.scope='Intro URL/storage migration, seven real picker entries, retained preset/alias and generic names; no rendering changes.';
   fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));await c.close();
  }finally{await browser.close();await server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

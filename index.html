@@ -144,6 +144,7 @@
 (function () {
   var el = document.getElementById('loadmsg'); if (!el) return;
   var PROF = { elisa: ['Elisa', 'i capelli rossi si vedono anche al buio.', 'qualcuno ti ricorda. rossa, come lei.'], yana: ['Yana', 'gli occhi azzurri si vedono anche al buio.', 'il nome è scritto con due grafie diverse.'], gabriele: ['Gabriele', 'a quest\'ora nessuno entra per caso, Gabriele.', 'nel registro il tuo nome c\'era già.', 'm'], alice: ['Alice', 'il tuo nome è già sul registro, Alice.', 'nel registro il tuo nome c\'era già.'], rebecca: ['Rebecca', 'in reparto la chiamavano Reb, Rebecca.', 'nel registro il tuo nome c\'era già.'] };
+  PROF.pelli = ['Pelli', 'dici di non avere paura, Pelli.', 'nel registro il tuo nome c\'era già.', 'm'];
   PROF.matilde = PROF.mati = ['Matilde', 'in reparto la chiamavano Mati, Matilde.', 'i capelli biondi si vedono anche al buio.'];
   var km = /[?&]per=([^&]+)/i.exec(location.search), kn = km ? decodeURIComponent(km[1]) : '', gm = /[?&]g=m/i.test(location.search), pr = kn && PROF[kn.toLowerCase()];
   if (!pr && kn && !/^(steve|tommy|laya|laia)$/i.test(kn.trim()) && /^[A-Za-zÀ-ÖØ-öø-ÿ' -]{2,14}$/.test(kn)) { var NN = kn.charAt(0).toUpperCase() + kn.slice(1); pr = [NN, 'a quest\'ora nessuno entra per caso, ' + NN + '.', 'nel registro il tuo nome c\'era già.', gm ? 'm' : 'f']; }
