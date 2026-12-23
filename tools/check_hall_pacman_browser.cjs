@@ -70,7 +70,7 @@ const arc = async (page, cx, cy, r, a0, a1, n = 70) => {
     if (on('3')) { const { ctx, page, errors } = await boot(browser, '?per=alice&pacman=0&start=porta&debug=1'); await toPortal(page);
       const info = await page.evaluate(() => { const A = __g.hall.alice; let held = false; for (let i = 0; i < 90; i++) { __g.sim(.5, 1 / 30); if (A.holding) held = true; } return { gate: !!A.gate, held, done: A.done }; });
       assert.equal(info.gate, false); assert.equal(info.held, false); assert.ok(info.done); assert.deepEqual(errors, []); await ctx.close(); }
-    // ---- 4) Alice: l'eclissi. Il soffitto si apre, lo sguardo sale, le figure salgono nel cielo, poi tutto torna com'era
+    // ---- 4) Alice: l'eclissi. Il soffitto si apre, lo sguardo sale, le figure salgono nel cielo, poi se ne va; il tetto resta aperto
     if (on('4')) { const { ctx, page, errors } = await boot(browser, '?per=alice&start=porta&debug=1'); await toPortal(page);
       const start = await page.evaluate(() => { const A = __g.hall.alice; for (let i = 0; i < 160 && !A.holding; i++) __g.sim(.25, 1 / 30); const G = A.gate; return { state: G.state, ecl: !!G.openRoof, alive: A.debug.C.filter((x) => !x.dead && x.vis > .02).length, pitch: __g.camera.rotation.x }; });
       assert.ok(start.ecl && start.state === 'draw' && start.alive >= 6, 'eclissi in attesa del disegno ' + JSON.stringify(start));
@@ -81,7 +81,7 @@ const arc = async (page, cx, cy, r, a0, a1, n = 70) => {
       for (let i = 0; i < 100; i++) { if (await page.evaluate(() => __g.hall.alice.gate.state === 'done')) break; await page.evaluate(() => __g.sim(.5, 1 / 30)); if (i === 8) await shot(page, 'e7-via'); }
       await page.evaluate(() => __g.sim(1, 1 / 30)); await shot(page, 'e8-fine');
       const end = await page.evaluate(() => { const A = __g.hall.alice; return { state: A.gate.state, fed: A.gate.stats?.fed, alive: A.debug.C.filter((x) => !x.dead && x.vis > .02).length, lid: __g.scene.getObjectByName('soffitto-separato').visible, sky: __g.scene.getObjectByName('universo').visible, frozen: __g.player.frozen, owner: !!__g.player.motionOwner, dim: A.dim }; });
-      assert.equal(end.state, 'done'); assert.ok(end.fed >= 6); assert.equal(end.alive, 0, 'tutte le figure salite'); assert.ok(end.lid && !end.sky && !end.frozen && !end.owner && end.dim === 0, 'tutto torna com\'era ' + JSON.stringify(end));
+      assert.equal(end.state, 'done'); assert.ok(end.fed >= 6); assert.equal(end.alive, 0, 'tutte le figure salite'); assert.ok(!end.lid && end.sky && !end.frozen && !end.owner && end.dim === 0, 'tetto aperto, giocatore e luci a posto ' + JSON.stringify(end));
       for (let i = 0; i < 60; i++) { if (await page.evaluate(() => __g.hall.alice.done && __g.door.state !== 'portal')) break; await page.evaluate(() => __g.sim(.5, 1 / 30)); }
       assert.equal(await page.evaluate(() => __g.door.state), 'choice', 'la sala prosegue verso la scelta');
       assert.deepEqual(errors, [], 'nessun errore (eclissi)'); results.eclissi = end; await ctx.close(); }

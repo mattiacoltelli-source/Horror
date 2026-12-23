@@ -671,7 +671,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
   // posizione di una creatura al tempo tt: a casa (con respiro) oppure lungo il suo percorso. Nessuna allocazione.
   function placeC(c, tt, out, t) {
     if (c.suck && tt >= c.suck.t0) {   // risucchio: prima (le figure grandi) si piegano verso la bocca e resistono tremando, poi vengono strappate via lungo una curva che accelera
-      const s = c.suck, kk = clamp((tt - s.t0) / s.T, 0, 1), rho = s.rho || 0, k = rho > 0 ? clamp((kk - rho) / (1 - rho), 0, 1) : kk, e = Math.pow(k, 1.7), w = 1 - e;
+      const s = c.suck, kk = clamp((tt - s.t0) / s.T, 0, 1), rho = s.rho || 0, k = rho > 0 ? clamp((kk - rho) / (1 - rho), 0, 1) : kk, e = Math.pow(k, s.keep ? 1.25 : 1.7), w = 1 - e;
       const sw = Math.sin(e * Math.PI) * s.swirl, ca = Math.cos(e * 5.2 * c.side + c.seed), sa = Math.sin(e * 5.2 * c.side + c.seed);
       out[0] = w * w * s.from[0] + 2 * w * e * s.ctrl[0] + e * e * s.to[0] + sw * ca;
       out[1] = w * w * s.from[1] + 2 * w * e * s.ctrl[1] + e * e * s.to[1] + sw * sa * .7;
@@ -722,7 +722,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
       if (c.suck && t >= c.suck.t0) {   // il corpo si scioglie in fumo, si allunga verso la bocca e sparisce all'ultimo
         const kR = clamp((t - c.suck.t0) / c.suck.T, 0, 1), rho = c.suck.rho || 0; kS = rho > 0 ? clamp((kR - rho) / (1 - rho), 0, 1) : kR; resistK = rho > 0 ? smooth(kR / rho, 0, 1) * (kR < rho ? 1 : 1 - kS) : 0;
         const keep = c.suck.keep;   // keep: salita lunga (eclissi), restano fumo com'e' fin quasi alla bocca
-        loose = lerp(loose, keep ? .15 : 1, Math.max(smooth(kS, 0, .55), .35 * resistK)); vis *= 1 - Math.pow(smooth(kS, keep ? .78 : .12, 1), 1.15);   // la figura sfuma piano piano lungo tutto l'avvicinamento (non di colpo alla fine) spread = Math.max(spread, .6 * smooth(kS, .2, .9));
+        loose = lerp(loose, keep ? .15 : 1, Math.max(smooth(kS, 0, .55), .35 * resistK)); vis *= 1 - Math.pow(smooth(kS, keep ? .9 : .12, 1), 1.15);   // la figura sfuma piano piano lungo tutto l'avvicinamento (non di colpo alla fine) spread = Math.max(spread, .6 * smooth(kS, .2, .9));
         if (kS >= 1) c.dead = true;
       }
       if (c.dead) vis = 0;
@@ -736,7 +736,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
       const face = c.suck?.keep && t >= c.suck.t0 ? 1 - smooth((t - c.suck.t0) / c.suck.T, 0, .72) : 1;
       c.eye = clamp(eye, 0, 1.2) * face; c.face = face;
       const lit = c.path ? clamp(.12 + (c.pos[2] - (PORTAL.z + 1)) / 18, .12, .75) + (c.tier === 1 ? .22 : c.tier === 2 ? .3 : 0) + .3 * mat : (c.tier > 0 ? .2 : 0); const litB = A.litBoost * (c.tier > 0 ? 1 : .6);
-      state[o + 3] = c.sy * (1 - .55 * smooth(kS, .5, 1)); state[o + 7] = c.sx * (1 - .55 * smooth(kS, .5, 1)); state[o + 11] = loose; state[o + 15] = vis;
+      const thin = c.suck?.keep ? .7 : .55; state[o + 3] = c.sy * (1 - thin * smooth(kS, .5, 1)); state[o + 7] = c.sx * (1 - thin * smooth(kS, .5, 1)); state[o + 11] = loose; state[o + 15] = vis;
       state[o + 16] = c.eye; state[o + 17] = spread; state[o + 18] = lit + litB; state[o + 19] = c.path && tau > 0 ? smooth(tau, .12, .3) : 0;
       state[o + 20] = face; state[o + 21] = kS > 0 ? Math.max(stretch, 1 + 1.6 * Math.sin(Math.PI * Math.min(1, kS * 1.1)), 1 + .7 * resistK) : (resistK > 0 ? Math.max(stretch, 1 + .7 * resistK) : stretch); state[o + 22] = c.tier; state[o + 23] = c.mat || 0;
       state[o] = c.pos[0]; state[o + 1] = c.pos[1]; state[o + 2] = c.pos[2];
@@ -824,7 +824,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
       const T = main ? 2.3 + 1.0 * rnd() + .04 * d : far ? .8 + .5 * rnd() + .03 * d : (moving ? 1.1 : 1.5) + .9 * rnd() + .05 * d, rs = main ? .5 + .6 * rnd() : far ? 0 : .2 * rnd();
       const t0 = tcNow + (moving ? 0 : (d / maxD) * Math.max(.5, seconds - 3.4) + rnd() * .35) + (slow > 1 ? rnd() * (slow - 1) * 3 : 0);
       const fr = [front[0] + (rnd() - .5) * 1.4, front[1] + (rnd() - .5) * 1.1, front[2] + (rnd() - .5) * 1.4], dl = Math.hypot(fr[0] - c.pos[0], fr[1] - c.pos[1], fr[2] - c.pos[2]) || 1;
-      c.suck = { keep: slow > 1, t0, T: T * slow, rho: rs / T, lean: main ? .9 + .5 * rnd() : .3, shake: main ? 1 : .4, dir: [(fr[0] - c.pos[0]) / dl, (fr[1] - c.pos[1]) / dl, (fr[2] - c.pos[2]) / dl], from: [c.pos[0], c.pos[1], c.pos[2]], ctrl: fr, to: [mouth[0] + (rnd() - .5) * .4, mouth[1] + (rnd() - .5) * .4, mouth[2] + (rnd() - .5) * .4], swirl: (main ? .5 : .3) + .5 * rnd() };
+      c.suck = { keep: slow > 1, t0, T: T * slow, rho: rs / T, lean: main ? .9 + .5 * rnd() : .3, shake: main ? 1 : .4, dir: [(fr[0] - c.pos[0]) / dl, (fr[1] - c.pos[1]) / dl, (fr[2] - c.pos[2]) / dl], from: [c.pos[0], c.pos[1], c.pos[2]], ctrl: fr, to: [mouth[0] + (rnd() - .5) * .4, mouth[1] + (rnd() - .5) * .4, mouth[2] + (rnd() - .5) * .4], swirl: ((main ? .5 : .3) + .5 * rnd()) * (slow > 1 ? 2.4 : 1) };
       end = Math.max(end, t0 + T * slow);
     }
     A.suckEnd = end; return { duration: end - tcNow, count: live.length };
