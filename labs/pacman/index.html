@@ -21,6 +21,7 @@ body.pm #ui,body.pm #smk{display:none}
 <label>Emissione<input type="range" id="s-emit" min="0" max="1" step=".05"><span></span></label>
 <div class="row"><button id="s-orig">Originale (tutto 0)</button><button id="s-def">Predefinito</button></div></details>
 <details id="pm" open><summary>Pac-Man (prova)</summary><div class="row"><button id="pm-go">Risucchio ▶</button><button id="pm-van">Svanimento ▶</button><button id="pm-re">Rimetti scena</button><button id="pm-loop">Ripeti: no</button><button id="pm-pause">Pausa</button></div><div id="pm-old">Il codice del gioco in memoria e' vecchio: <a href="../../aggiorna.html">tocca qui per aggiornarlo</a>, poi riapri il laboratorio.</div><div id="pm-sl"></div><div class="row"><button id="pm-copy">Copia valori</button><button id="pm-def">Predefiniti</button></div><textarea id="pm-out" readonly style="display:none"></textarea></details>
+<button id="ombra" style="position:fixed;z-index:5;top:22px;right:8px;min-height:44px;padding:0 14px;border:1px solid #fff4;border-radius:10px;background:#111d;color:#ddd;font:13px system-ui"></button>
 <div id="ui"><button id="re">Ricomincia</button><button id="inv">Salta all'invasione</button><button id="slow">Tempo ×1</button><button id="horn">Corna</button></div>
 <script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script>
 <script type="module">
@@ -30,7 +31,7 @@ import * as THREE from 'three';
 import { createHallPortal } from '../../js/events/hall-portal.js';
 const q = new URLSearchParams(location.search);
 let PM = null; try { PM = await import('../../js/events/hall-pacman.js'); } catch (e) { console.warn('Pac-Man non disponibile', e); }
-const createHallPacman = PM?.createHallPacman, PACMAN_TUNE = PM?.PACMAN_TUNE || {};
+const createHallPacman = PM?.createHallPacman, PACMAN_TUNE = PM?.PACMAN_TUNE || {}, SHADOW = PM?.PACMAN_SHADOW || {};
 const canvas = document.getElementById('c'), st = document.getElementById('st');
 if (q.get('ui') === '0') document.getElementById('ui').style.display = 'none';
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -101,6 +102,10 @@ if (!G) btn('pm').style.display = 'none'; else {
 if (G) { for (const id of ['re', 'inv']) btn(id).style.display = 'none'; ready0(); }
 btn('re').onclick = () => { A.done = false; restart(); }; btn('inv').onclick = () => fwd(Math.max(0, 12.3 - A.t));
 btn('horn').onclick = () => setHorns(!hornsOn);
+// PRIMA / DOPO: il Pac-Man in penombra (?ombra=1); il pulsante ricarica per ripartire puliti
+{ const b = btn('ombra'), on = q.get('ombra') === '1'; b.textContent = on ? 'Ora: penombra' : 'Ora: originale'; if (!G || q.get('ui') === '0') b.style.display = 'none';
+  b.onclick = () => { const u = new URL(location); u.searchParams.set('ombra', on ? '0' : '1'); location.href = u; };
+  if (on && G) { G.retune({ ...PACMAN_TUNE, ...SHADOW }); ready0(); } }
 setHorns(hornsOn);
 btn('slow').onclick = e => { speed = speed === 1 ? .35 : 1; e.target.textContent = 'Tempo ×' + speed; };
 let drag = false, lx = 0, ly = 0;
@@ -115,5 +120,5 @@ function frame(now) {
   st.textContent = `${G ? G.state + '  ' : ''}${A.phase}  t ${A.t.toFixed(1)} s  ${fps.toFixed(0)} fps  chiamate ${renderer.info.render.calls}`;
   renderer.render(scene, camera); requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame); window.__lab = { bench(n = 20) { const t0 = performance.now(); for (let i = 0; i < n; i++) renderer.render(scene, camera); const gl = renderer.getContext(); const px = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return (performance.now() - t0) / n; }, A, scene, camera, renderer, fwd, set(o) { ({ yaw = yaw, pitch = pitch } = o); }, get cam() { return camera; } };
+requestAnimationFrame(frame); window.__lab = { G, step(sec) { paused = true; for (let t = 0; t < sec; t += 1 / 30) { A.update(1 / 30, camera); player.motionOwner?.updatePlayer?.(1 / 30); camera.updateMatrixWorld(true); } renderer.render(scene, camera); window.__png = canvas.toDataURL(); return G.state; }, bench(n = 20) { const t0 = performance.now(); for (let i = 0; i < n; i++) renderer.render(scene, camera); const gl = renderer.getContext(); const px = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return (performance.now() - t0) / n; }, A, scene, camera, renderer, fwd, set(o) { ({ yaw = yaw, pitch = pitch } = o); }, get cam() { return camera; } };
 </script>

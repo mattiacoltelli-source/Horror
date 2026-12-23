@@ -56,7 +56,7 @@ const FOG_F = `#include <fog_pars_fragment>`;
 
 // corpo: roccia carbonizzata con placche e crepe di brace (texture ritagliata dal riferimento, in triplanare), occhi rossi da fantasma sopra il labbro, gola quasi nera
 const BODY_FRAG = `
-  uniform float uTime, uMouth, uFade, uSuck, uPulse, uRockOn, uEye, uReveal, uDissolve, uCrackAmt, uBurnGlow, uCorner; uniform vec3 uCrackCol, uTintBody, uTintEye; uniform sampler2D uRock; varying vec3 vLocal, vN, vView; varying vec2 vUv;
+  uniform float uTime, uMouth, uFade, uSuck, uPulse, uRockOn, uEye, uReveal, uDissolve, uCrackAmt, uBurnGlow, uCorner, uRim; uniform vec3 uCrackCol, uTintBody, uTintEye; uniform sampler2D uRock; varying vec3 vLocal, vN, vView; varying vec2 vUv;
   ${NOISE}
   ${ERODE}
   ${FOG_F}
@@ -137,6 +137,7 @@ const BODY_FRAG = `
         col = mix(col, ball, smoothstep(rb, rb * .93, rr));
       }
     }
+    col += vec3(.2, .17, .2) * pow(1. - max(dot(N, V), 0.), 4.) * uRim;   // filo di luce sul bordo (solo in penombra)
     col = mix(col, vec3(.01, .008, .01), ed * .9) + uCrackCol * uBurnGlow * pow(ed, 3.) * (.45 + .9 * vn(p * 26. + uTime * 1.6));   // bordo che brucia: nero con brace viva
     gl_FragColor = vec4(col * mix(.05, 1., uReveal), 1.);
     #include <tonemapping_fragment>
@@ -248,7 +249,7 @@ function lipTeeth(side, count, low) {
 }
 
 export function createPacmanDemon({ lowQuality = false } = {}) {
-  const U = { uTime: { value: 0 }, uMouth: { value: .05 }, uFade: { value: 0 }, uSuck: { value: 0 }, uPulse: { value: 0 }, uRockOn: { value: 0 }, uEye: { value: 1 }, uReveal: { value: 1 }, uDissolve: { value: 0 }, uCrackCol: { value: new THREE.Vector3(1, .25, .04) }, uTintBody: { value: new THREE.Vector3(1, 1, 1) }, uTintEye: { value: new THREE.Vector3(1, 1, 1) }, uTintFlesh: { value: new THREE.Vector3(1, 1, 1) }, uTintTooth: { value: new THREE.Vector3(1, 1, 1) }, uCrackAmt: { value: 1 }, uBurnGlow: { value: 1 }, uCorner: { value: 1 }, uSpotK: { value: 1 }, uSpots: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 1, 0, 0)) }, uRock: { value: null } };
+  const U = { uTime: { value: 0 }, uMouth: { value: .05 }, uFade: { value: 0 }, uSuck: { value: 0 }, uPulse: { value: 0 }, uRockOn: { value: 0 }, uEye: { value: 1 }, uRim: { value: 0 }, uReveal: { value: 1 }, uDissolve: { value: 0 }, uCrackCol: { value: new THREE.Vector3(1, .25, .04) }, uTintBody: { value: new THREE.Vector3(1, 1, 1) }, uTintEye: { value: new THREE.Vector3(1, 1, 1) }, uTintFlesh: { value: new THREE.Vector3(1, 1, 1) }, uTintTooth: { value: new THREE.Vector3(1, 1, 1) }, uCrackAmt: { value: 1 }, uBurnGlow: { value: 1 }, uCorner: { value: 1 }, uSpotK: { value: 1 }, uSpots: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 1, 0, 0)) }, uRock: { value: null } };
   const bodyMat = mat(BODY_FRAG, U, BODY_VERT), cutMat = mat(CUT_FRAG, U), toothMat = mat(TOOTH_FRAG, U);
   // texture della roccia: caricata senza bloccare nulla; finche' non arriva il corpo usa un rumore scuro
   const rockTex = new THREE.Texture(); rockTex.wrapS = rockTex.wrapT = THREE.RepeatWrapping; rockTex.colorSpace = THREE.SRGBColorSpace; rockTex.anisotropy = 4; U.uRock.value = rockTex;

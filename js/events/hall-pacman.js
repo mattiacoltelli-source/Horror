@@ -14,6 +14,7 @@ import { createPacmanDemon } from '../world/pacman-demon.js';
 import { createPacmanSmoke } from './pacman-smoke.js';
 import { createPacmanAura } from '../world/pacman-aura.js';
 import { createPacmanSigil } from './pacman-sigil.js';
+import { createSmokePuffs } from '../world/smoke-puffs.js';
 import { PORTAL } from './hall-portal.js';
 
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -22,6 +23,9 @@ const sss = (x) => { x = clamp(x, 0, 1); return x * x * x * (x * (6 * x - 15) + 
 export const PACMAN_TIMING = { beat: .8, form: 3.8, open: 3.8, swallow: 1.3, grin: 1.2, vanish: 2.8 };
 // valori regolabili (laboratorio: labs/pacman/): posizione a destra/avanti/altezza rispetto a chi guarda, raggio, rotazione della bocca, sguardo verso di lui, campo visivo (largo: il mostro vicino e di lato sta nell'inquadratura), imbuto, trasparenza fumi, vortice, alone, occhio, durata del risucchio
 export const PACMAN_TUNE = { side: 4, fwd: 9, up: .9, r: 1.16, mouthYaw: .65, look: .16, fov: 100, funnel: .6, smokeAlpha: .55, vortex: 1.2, aura: .96, eye: .7, feed: 8.4, wispRate: 1.45, wispTurns: 1.5, wispSize: 1.65, vTurns: 2.15, vSize: 1, vLen: 1.7, vSpeed: 1, crackGlow: .4, crackHue: .04, crackAmt: 1, burnGlow: .6, vDur: 3.4, vSpots: 1, fil: 1, filLen: 1.4, filThin: 1, filDark: .35, haze: .3 };
+// PENOMBRA (per ora solo nel laboratorio, ?ombra=1): lontano verso il portale, quasi nero controluce, entra ed esce lentamente nel fumo.
+export const PACMAN_SHADOW = { ombra: 1, side: .5, fwd: 21, up: 1.5, r: 1.35, mouthYaw: 1.45, look: 0, fov: 68, eye: .45, crackGlow: .05, burnGlow: .5, smokeAlpha: .45, aura: .7, vDur: 6 };
+const SHADOW_FORM = 6;
 const MOUTH = { closed: .045, wide: .84 };
 
 export function createHallPacman({ group, camera, player, controls, audio, say, lowQuality = false, timing = {} }) {
@@ -32,7 +36,7 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
   const smoke = createPacmanSmoke({ lowQuality }); group.add(smoke.points); G.smoke = smoke;
   const aura = createPacmanAura({ lowQuality }); group.add(aura.points); G.aura = aura;
   const sigil = createPacmanSigil({ audio }); G.sigil = sigil;
-  let A = null, snd = null, fx = null, owner = null, saved = null, feedDur = 0;
+  let puffs = null, A = null, snd = null, fx = null, owner = null, saved = null, feedDur = 0;
   const UP = new THREE.Vector3(0, 1, 0), E0 = new THREE.Vector3(), Q0 = new THREE.Quaternion(), FH = new THREE.Vector3(), RT = new THREE.Vector3();
   const PF = new THREE.Vector3(), XA = new THREE.Vector3(), M = new THREE.Vector3(), FR = new THREE.Vector3();
   const xA = new THREE.Vector3(), yA = new THREE.Vector3(), zA = new THREE.Vector3(), mb = new THREE.Matrix4(), qEx = new THREE.Quaternion(), qRoll = new THREE.Quaternion();
@@ -57,7 +61,16 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
   const aim = (from, to, out) => { mb.lookAt(from, to, UP); return out.setFromRotationMatrix(mb); };
   const setBasis = () => { zA.crossVectors(xA, UP).normalize(); yA.crossVectors(zA, xA).normalize(); mb.makeBasis(xA, yA, zA); demon.group.quaternion.setFromRotationMatrix(mb); };
 
-  const applyLook = () => { smoke.alphaMul = Tn.smokeAlpha; smoke.turns = Tn.wispTurns; smoke.sizeMul = Tn.wispSize; Object.assign(aura.look, { alpha: Tn.aura, vortex: Tn.vortex, turns: Tn.vTurns, size: Tn.vSize, len: Tn.vLen, speed: Tn.vSpeed }); demon.uniforms.uEye.value = Tn.eye; demon.setCracks({ glow: Tn.crackGlow, hue: Tn.crackHue, amt: Tn.crackAmt, burn: Tn.burnGlow }); demon.uniforms.uSpotK.value = Tn.vSpots; Object.assign(aura.look, { haze: Tn.haze, fil: Tn.fil, filLen: Tn.filLen, filThin: Tn.filThin, filDark: Tn.filDark }); T.vanish = Tn.vDur; };
+  const applyLook = () => { smoke.alphaMul = Tn.smokeAlpha; smoke.turns = Tn.wispTurns; smoke.sizeMul = Tn.wispSize; Object.assign(aura.look, { alpha: Tn.aura, vortex: Tn.vortex, turns: Tn.vTurns, size: Tn.vSize, len: Tn.vLen, speed: Tn.vSpeed }); demon.uniforms.uEye.value = Tn.eye; demon.setCracks({ glow: Tn.crackGlow, hue: Tn.crackHue, amt: Tn.crackAmt, burn: Tn.burnGlow }); demon.uniforms.uSpotK.value = Tn.vSpots; Object.assign(aura.look, { haze: Tn.haze, fil: Tn.fil, filLen: Tn.filLen, filThin: Tn.filThin, filDark: Tn.filDark }); T.vanish = Tn.vDur;
+    const o = !!Tn.ombra, tint = (part, k) => demon.setTint(part, k, k, k);
+    tint('body', o ? .16 : 1); tint('flesh', o ? .4 : 1); tint('tooth', o ? .22 : 1); tint('eye', o ? .8 : 1); demon.uniforms.uRim.value = o ? 1 : 0; T.form = o ? SHADOW_FORM : (timing.form ?? PACMAN_TIMING.form);
+    if (o && !puffs) puffs = createSmokePuffs({ parent: group, count: lowQuality ? 30 : 46, reduced: RM }); };
+  // volute nate dentro il disco del corpo, rivolte a chi guarda
+  const puffAt = new THREE.Vector3(), toEye = new THREE.Vector3(), sideV = new THREE.Vector3(), upV = new THREE.Vector3();
+  const burst = (spread, opacity) => {
+    toEye.copy(camera.position).sub(PF).normalize(); sideV.crossVectors(UP, toEye).normalize(); upV.crossVectors(toEye, sideV);
+    puffs?.burst((i, rnd) => { const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * .72 * Tn.r; return puffAt.copy(PF).addScaledVector(sideV, Math.cos(a) * d).addScaledVector(upV, Math.sin(a) * d).addScaledVector(toEye, Tn.r * 1.05); }, Tn.r * 1.1, spread, opacity);
+  };
   // posizione del mostro e della camera rispetto a chi guarda (ricalcolabile dal laboratorio mentre la scena gira)
   function layout() {
     // alla destra del giocatore e un po' avanti (l'inquadratura resta dritta sulla sala: a destra il mostro, di profilo, al centro le figure e il portale); la bocca guarda a sinistra, verso la sala
@@ -92,6 +105,7 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
   G.beginForm = () => {
     if (G.state !== 'draw') return;
     G.state = 'form'; G.t = 0; demon.group.visible = true; demon.group.scale.setScalar(.01);
+    if (Tn.ombra) burst(T.form * .55, 1.4);
     snd = audio?.pacman?.([PF.x, PF.y, PF.z]) || null; audio?.swell?.(3.6, .5);
   };
 
@@ -104,6 +118,8 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
     } else if (G.state === 'form') {
       const u = clamp((t - T.beat) / (T.form - T.beat), 0, 1), e = sss(u);
       demon.setFade(clamp(u * 1.5, 0, 1)); demon.group.scale.setScalar(Tn.r * lerp(.3, 1, e) * (1 + .04 * Math.sin(Math.PI * clamp(u * 1.2, 0, 1))));
+      // in penombra non cresce: affiora a chiazze dal fumo, a grandezza piena
+      if (Tn.ombra) { demon.setFade(u > 0 ? 1 : 0); demon.group.scale.setScalar(Tn.r); demon.setDissolve(1 - ss(u)); }
       demon.group.position.copy(PF); demon.group.position.y += .05 * Math.sin(t * 1.3); demon.setMouth(MOUTH.closed + .012 * Math.sin(t * 2.3) + .08 * ss((u - .6) / .4)); demon.uniforms.uPulse.value = .5 + .5 * Math.sin(t * 3.1);
       // la luce sfarfalla e cede, compare una sagoma buia, poi si materializza e solo alla fine si accendono gli occhi
       const fl = RM ? 0 : t < 1.5 ? (Math.sin(t * 41) + Math.sin(t * 23 + 1) > .5 ? 1 : 0) * ss(t / .15) * (1 - ss((t - 1.1) / .4)) : 0;
@@ -114,7 +130,7 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
       if (t >= T.form) { G.state = 'open'; G.t = 0; audio?.heartbeat?.(.8); shake = .4; G.mouth0 = demon.mouth; }
     } else if (G.state === 'open') {
       const u = clamp(t / T.open, 0, 1), e = sss(u);
-      demon.setMouth(lerp(G.mouth0, MOUTH.wide, e)); demon.uniforms.uSuck.value = .3 * ss(u); demon.uniforms.uPulse.value = .5 + .5 * Math.sin(t * 3.4 + u * 4);
+      demon.setDissolve(0); demon.setMouth(lerp(G.mouth0, MOUTH.wide, e)); demon.uniforms.uSuck.value = .3 * ss(u); demon.uniforms.uPulse.value = .5 + .5 * Math.sin(t * 3.4 + u * 4);
       demon.group.position.copy(PF); demon.group.position.y += .05 * Math.sin(t * 1.3); demon.group.scale.setScalar(Tn.r * (1 + .03 * Math.sin(t * 3.1) * u));
       camPos.copy(E0).addScaledVector(FH, RM ? 0 : .25 + .15 * ss(u)); camQ.copy(QL); camFov = Tn.fov; setFx(.45); demon.uniforms.uReveal.value = 1;
       snd?.drive(e, .15 * u, 1); shake = Math.max(shake, .12 * u);
@@ -145,7 +161,7 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
       if (t >= T.swallow) { G.state = 'grin'; G.t = 0; }
     } else if (G.state === 'grin') {
       demon.setMouth(MOUTH.closed + .02 + .012 * Math.sin(t * 2)); demon.uniforms.uPulse.value = .5 + .5 * Math.sin(t * 2.4); snd?.drive(0, 0, .5); setFx(.45 + .4 * Math.max(0, 1 - t / .35));
-      if (t >= T.grin) { G.state = 'vanish'; G.t = 0; qEx.copy(camQ); G.cam0 = camPos.clone(); G.fov0 = camFov; pickSpots(); }
+      if (t >= T.grin) { G.state = 'vanish'; G.t = 0; qEx.copy(camQ); G.cam0 = camPos.clone(); G.fov0 = camFov; pickSpots(); if (Tn.ombra) burst(T.vanish * .6, 1.8); }
     } else if (G.state === 'vanish') {
       const u = clamp(t / T.vanish, 0, 1), e = ss(u);
       demon.setFade(1); demon.setDissolve(clamp((u - .08) / .84, 0, 1)); demon.group.scale.setScalar(Tn.r * lerp(1, 1.04, e)); setFx(.45 * (1 - e)); snd?.drive(0, 0, 1 - u); A.litBoost = .22 * (1 - e);
@@ -156,7 +172,7 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
     }
     // fumo nero che trasuda dal corpo: lieve a riposo, piu' fitto mentre risucchia
     if (demon.group.visible && G.state !== 'idle' && G.state !== 'done') { aura.points.visible = true; aura.update(dt, camera, demon.group.position, demon.group.scale.x, (G.state === 'vanish' ? 0 : .55 + .6 * demon.uniforms.uSuck.value) * Math.min(1, demon.uniforms.uFade.value + .001), XA, M, G.state === 'open' || G.state === 'feed' || G.state === 'swallow' ? demon.uniforms.uSuck.value : 0, G.state === 'vanish' ? clamp(G.t / T.vanish * 1.2, 0, 1) : 0); }
-    smoke.update(dt, camera);
+    smoke.update(dt, camera); puffs?.update(dt, camera);
   };
 
   // banco di prova: salta dritto allo svanimento (il Pac-Man e' gia' li', bocca chiusa)
@@ -166,21 +182,21 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
     camPos.copy(E0).addScaledVector(FH, RM ? 0 : .65); camQ.copy(QL); camFov = Tn.fov; G.state = 'grin'; G.t = T.grin; applyPose();
   };
   G.finish = () => {
-    demon.group.visible = false; demon.setFade(0); demon.setDissolve(0); demon.setSpots([], spG); smoke.clear(); aura.clear(); snd?.stop?.(1.4); snd = null; setFx(0); roll = 0;
+    demon.group.visible = false; demon.setFade(0); demon.setDissolve(0); demon.setSpots([], spG); smoke.clear(); aura.clear(); puffs?.clear(); snd?.stop?.(1.4); snd = null; setFx(0); roll = 0;
     if (saved) { camera.fov = saved.fov; camera.near = saved.near; camera.updateProjectionMatrix(); player.yaw = saved.yaw; player.pitch = saved.pitch; if (controls) controls.lookOnly = saved.lookOnly; controls?.reset?.(); player.frozen = saved.frozen; if (player.motionOwner === owner) player.motionOwner = saved.owner; }
     G.state = 'done'; if (A) { A.dim = 0; A.litBoost = 0; } G.hush = .9;
   };
-  G.reset = () => { sigil.stop(); G.hush = 0; if (A) { A.dim = 0; A.litBoost = 0; } demon.group.visible = false; demon.setFade(0); demon.setDissolve(0); demon.setSpots([], spG); smoke.clear(); aura.clear(); G.state = 'idle'; G.t = 0; G.closed = false; if (fx) setFx(0); };
+  G.reset = () => { sigil.stop(); G.hush = 0; if (A) { A.dim = 0; A.litBoost = 0; } demon.group.visible = false; demon.setFade(0); demon.setDissolve(0); demon.setSpots([], spG); smoke.clear(); aura.clear(); puffs?.clear(); G.state = 'idle'; G.t = 0; G.closed = false; if (fx) setFx(0); };
   G.release = () => {
     sigil.stop();
     if (G.state !== 'idle' && G.state !== 'done' && saved) { snd?.stop?.(.6); snd = null; camera.fov = saved.fov; camera.updateProjectionMatrix(); player.yaw = saved.yaw; player.pitch = saved.pitch; if (controls) controls.lookOnly = saved.lookOnly; controls?.reset?.(); player.frozen = saved.frozen; if (player.motionOwner === owner) player.motionOwner = saved.owner; }
     G.hush = 0; if (A) { A.dim = 0; A.litBoost = 0; }
-    demon.group.visible = false; smoke.clear(); aura.clear(); if (fx) setFx(0); G.state = G.state === 'done' ? 'done' : 'idle';
+    demon.group.visible = false; smoke.clear(); aura.clear(); puffs?.clear(); if (fx) setFx(0); G.state = G.state === 'done' ? 'done' : 'idle';
   };
   G.prepare = async (renderer, camera_, scene) => {
     const was = demon.group.visible; demon.group.visible = true; demon.setFade(1); demon.group.scale.setScalar(.01); demon.group.position.set(0, -50, 0); smoke.points.visible = true; aura.points.visible = true;
     try { await demon.ready; if (demon.texture.image) renderer.initTexture?.(demon.texture); await (renderer.compileAsync ? renderer.compileAsync(group, camera_, scene) : renderer.compile(group, camera_, scene)); await firstDrawAll(renderer, scene, camera_, [demon.group, smoke.points, aura.points], yieldPreparation); } finally { demon.group.visible = was; demon.setFade(0); smoke.points.visible = false; aura.points.visible = false; }
   };
-  G.dispose = () => { G.release(); sigil.dispose(); demon.dispose(); smoke.dispose(); aura.dispose(); group.remove(demon.group); group.remove(smoke.points); group.remove(aura.points); fx?.root.remove(); fx = null; };
+  G.dispose = () => { G.release(); sigil.dispose(); demon.dispose(); smoke.dispose(); aura.dispose(); puffs?.dispose(); group.remove(demon.group); group.remove(smoke.points); group.remove(aura.points); fx?.root.remove(); fx = null; };
   return G;
 }
