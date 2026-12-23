@@ -22,6 +22,9 @@ export const HAND_POSES = {
 };
 
 let source = null;
+// partenze a riposo per una mano 'vigile' (hands[].from): sta cosi' finche' non ti avvicini, poi passa alla sua posa e fa gli stessi gesti delle altre
+const RESTS = { abbandonata: { phi: -1.45, tilt: .30, roll: .16, wrist: [.50, .07, 0], f: [.16, .34, .22], s: .055, t: [.06, .20, .22] } };
+
 export const loadWallHand = (base = 'assets/') => source ??= (async () => {
   const tl = new THREE.TextureLoader(), [gltf, map, normalMap] = await Promise.all([new GLTFLoader().loadAsync(base + 'models/wall_hand.glb'), tl.loadAsync(base + 'tex/wall_hand_c.webp'), tl.loadAsync(base + 'tex/wall_hand_n.webp')]);
   map.colorSpace = THREE.SRGBColorSpace; map.flipY = normalMap.flipY = false; map.anisotropy = 4;
@@ -272,6 +275,10 @@ function createHand({ rig, h, cut, row, bones, segs, drop, basis, L, pale, cold,
   FINGERS.forEach((f, i) => { const v = P.touch ? .25 : 1; pose.f[f] = [P.f[0] + (rnd(20 + i) - .5) * .26 * v + (i - 1.5) * .05, P.f[1] * (1 + (rnd(24 + i) - .5) * .5 * v) + (i - 1.5) * .04, P.f[2] * (1 + (rnd(28 + i) - .5) * .4 * v), (1.35 - i) * P.s + (rnd(32 + i) - .5) * .05]; pose.add[f] = 0; });
   pose.f.thumb = [P.t[0], P.t[1], P.t[2], 0]; pose.add.thumb = 0;
 
+  // mano abbandonata: dorso in su, il polso cede, le dita si chiudono un po' di piu' verso il mignolo
+  const F = RESTS[h.from], own = F && { wrist: pose.wrist, f: pose.f }, loose = F && { thumb: [...F.t, 0] }, qb = new THREE.Quaternion(), pb = new V3(); if (F) { FINGERS.forEach((f, i) => { loose[f] = [F.f[0] + i * .05 + (rnd(40 + i) - .5) * .08, F.f[1] + i * .09 + (rnd(44 + i) - .5) * .10, F.f[2] + i * .05, (1.35 - i) * F.s]; }); pose.wrist = [...own.wrist]; pose.f = {}; for (const f of ALL) pose.f[f] = [...own.f[f]]; }
+  const settle = (k) => { for (let i = 0; i < 3; i++) pose.wrist[i] = lerp(F.wrist[i], own.wrist[i], k); for (const f of ALL) for (let i = 0; i < 4; i++) pose.f[f][i] = lerp(loose[f][i], own.f[f][i], k); };
+
   const e = new THREE.Euler(), q = new THREE.Quaternion(), qa = new THREE.Quaternion(), d = new V3(), u = new V3(), D = new V3(), X = new V3(), M = new THREE.Matrix4(), mir = h.left ? -1 : 1;
   const aim = (ph, ti, ro, o2, sx = 0, sy = 0) => {   // orienta il braccio: d = direzione, D = dorso della mano (sempre dalla parte della stanza quando si piega sul muro)
     const c = mir * Math.cos(ph); u.set(c, Math.sin(ph), 0); d.copy(u).multiplyScalar(Math.sin(ti)); d.z = Math.cos(ti); D.copy(u).multiplyScalar(-Math.cos(ti)); D.z = Math.sin(ti); X.crossVectors(D, d); M.makeBasis(X, D, d); reach.quaternion.setFromRotationMatrix(M).multiply(q.setFromAxisAngle(tmpZ, ro)); reach.position.copy(d).multiplyScalar(o2); reach.position.x += sx * mir; reach.position.y += sy;
@@ -314,7 +321,10 @@ function createHand({ rig, h, cut, row, bones, segs, drop, basis, L, pale, cold,
       return;
     }
     const kx = near * .75, ex2 = pose.out + br + near * .055 + g * .03, aimPh = Math.atan2(S.ty, S.tx * mir * 1 || 1e-6), aimT = Math.min(.42, Math.hypot(S.tx, S.ty) * .7);
-    aim(phi, tilt, roll + (alive ? wave(t, 9) * .05 * m : 0), ex2); if (kx > .001) { qa.copy(reach.quaternion); const px = reach.position.x, py = reach.position.y, pz = reach.position.z; aim(P.phi, .12, roll * .4, ex2); q.setFromAxisAngle(u.set(-S.ty, S.tx * mir, 0).normalize().lengthSq() ? u : UP, aimT); reach.quaternion.premultiply(q); reach.position.applyQuaternion(q); reach.quaternion.slerpQuaternions(qa, reach.quaternion.clone(), kx); reach.position.lerpVectors(d.set(px, py, pz), reach.position, kx); }
+    const turn = alive ? wave(t, 9) * .05 * m : 0;
+    if (F) { settle(near); aim(F.phi, F.tilt, F.roll + turn, ex2); qb.copy(reach.quaternion); pb.copy(reach.position); }
+    aim(phi, tilt, roll + turn, ex2); if (F) { reach.quaternion.slerpQuaternions(qb, qa.copy(reach.quaternion), near); reach.position.lerpVectors(pb, d.copy(reach.position), near); }
+    if (kx > .001) { qa.copy(reach.quaternion); const px = reach.position.x, py = reach.position.y, pz = reach.position.z; aim(P.phi, .12, roll * .4, ex2); q.setFromAxisAngle(u.set(-S.ty, S.tx * mir, 0).normalize().lengthSq() ? u : UP, aimT); reach.quaternion.premultiply(q); reach.position.applyQuaternion(q); reach.quaternion.slerpQuaternions(qa, reach.quaternion.clone(), kx); reach.position.lerpVectors(d.set(px, py, pz), reach.position, kx); }
     bend('wrist', lerp(pose.wrist[0], -.34, near) + (alive ? wave(t, 5) * .075 * m : 0) + g * .25 + tr, pose.wrist[1] + (alive ? wave(t, 7) * .04 * m : 0), pose.wrist[2]);
     ALL.forEach((f, i) => { const a = alive ? (wave(t, 4 - i) * .17 * m + squeeze * (.45 + .1 * i) * sm(0, .7, squeeze + .2)) : 0; finger(f, pose.add[f] * (1 - near) + a * (1 - near * .6) + g * (1.55 + .1 * i) + tr * (i - 2), near * .62 * (1 - g), near * .55 * (1 - g)); });
   };
