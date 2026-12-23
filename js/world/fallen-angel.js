@@ -29,7 +29,7 @@ export function createFallenAngel({ parent, position = [0, 59.6, -872.3], height
         float up=texture2D(map,vUv+vec2(0.,.007)).a,l=texture2D(map,vUv+vec2(-.005,.004)).a,r=texture2D(map,vUv+vec2(.005,.004)).a;
         float rim=clamp(1.-min(up,min(l,r)),0.,1.);
         float eat=smoothstep(-.35,.35,uShow*1.7-.35-texture2D(uNoise,vUv*1.7).r*.999);   // si forma e si consuma a chiazze morbide
-        gl_FragColor=vec4(t.rgb*(uWing>0.?.048:.061)*vec3(.88,.92,1.)+vec3(.054,.061,.077)*rim*.55,t.a*eat);
+        gl_FragColor=vec4(t.rgb*(uWing>0.?.036:.046)*vec3(.88,.92,1.)+vec3(.041,.046,.058)*rim*.55,t.a*eat);
         #include <colorspace_fragment>
       }` });
   const mesh = (geometry, mat, order) => { const m = new THREE.Mesh(geometry, mat); m.renderOrder = order; m.frustumCulled = false; return m; };
