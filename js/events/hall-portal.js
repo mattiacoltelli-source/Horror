@@ -56,7 +56,7 @@ export const CROWD_LOOK = { seed: 5821, width: [.9, 1.14], height: [.9, 1.12], d
 
 // Fumo "di sigaretta" delle creature (tutti 0..1; 0 = aspetto di prima, `?sala=orig` li azzera): trasparenza, volute allungate, movimento di salita, emissione continua.
 export const SMOKE_FLOW = { trans: .8, stretch: .8, flow: .7, emit: .55 };
-export function createHallPortal({ scene, group, audio = null, lights = null, lowQuality = false, reduced = false, palettes = CROWD_PALETTES, look: lookOpts = {}, smoke: smokeOpts = {} }) {
+export function createHallPortal({ scene, group, audio = null, lights = null, lowQuality = false, reduced = false, palettes = CROWD_PALETTES, look: lookOpts = {}, smoke: smokeOpts = {}, ceil = HALL.y1 }) {   // ceil: fin dove possono salire le creature (oltre HALL.y1 solo senza tetto)
   const low = lowQuality || !!globalThis.__lowQ;
   const A = { live: false, started: false, done: false, t: 0, phase: 'idle', open: 0, energy: 0, glow: 0, invading: false, tInvade: -1, ready: false, variant: 'portal-1', stats: null, gate: null, holding: false, held: 0, holdAt: -1, gateDone: false, kick: 0, dim: 0, litBoost: 0 };   // gate: solo versione Alice (Pac-Man cinematografico); senza gate niente di questo cambia
   let seed = 90417; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
@@ -260,7 +260,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
           behind = smoothstep(uPortal.z + .1, uPortal.z - .4, p.z);
         }
         // contenimento nella sala: le particelle scivolano lungo pareti, pavimento e soffitto
-        p.x = clamp(p.x, -${(HALL.x).toFixed(2)}, ${(HALL.x).toFixed(2)}); p.y = clamp(p.y, ${HALL.y0}, ${HALL.y1}); p.z = clamp(p.z, ${HALL.zFar}, ${HALL.zNear.toFixed(2)});
+        p.x = clamp(p.x, -${(HALL.x).toFixed(2)}, ${(HALL.x).toFixed(2)}); p.y = clamp(p.y, ${HALL.y0}, ${ceil.toFixed(2)}); p.z = clamp(p.z, ${HALL.zFar}, ${HALL.zNear.toFixed(2)});
         float hb = clamp((aTarget.y + 1.05) / 2.1, 0.0, 1.0);
         float core = kind < .5 ? (1.0 - smoothstep(.0, .62, abs(aTarget.x))) * (1.0 - smoothstep(.12, .62, abs(hb - .5))) : (kind < 1.5 ? .35 : 0.0);
         float rt = fract(phase * .159 + aB.z * .77 + .37);
@@ -332,7 +332,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
         float fk = (aB.z > .5 ? 1.0 : 0.0) * uSprite * clamp(E.w * .62 + F.w * .38, 0.0, 1.0);   // fk: volto illustrato presente, gli occhi vanno nelle sue orbite
         vec3 t3 = turb(head * .9 + vec3(aB.y * 6.0), uTime * 2.4) * (.13 + .13 * gust + loose * 1.0 + E.y * .8) * (1.0 - .9 * fk);
         head += vec3(t3.x * .55, clamp(t3.y * .55, -.03, .08), t3.z * .55);
-        head.x = clamp(head.x, -${HALL.x}, ${HALL.x}); head.y = clamp(head.y, ${HALL.y0}, ${HALL.y1}); head.z = clamp(head.z, ${HALL.zFar}, ${HALL.zNear.toFixed(2)});
+        head.x = clamp(head.x, -${HALL.x}, ${HALL.x}); head.y = clamp(head.y, ${HALL.y0}, ${ceil.toFixed(2)}); head.z = clamp(head.z, ${HALL.zFar}, ${HALL.zNear.toFixed(2)});
         vec4 mv = modelViewMatrix * vec4(head, 1.0); float depth = -mv.z;
         float fsz = 1.15 * (1.0 + depth * .03) * (.94 + .1 * S0.w);
         float sep = mix((.07 + .006 * aB.y + depth * .0042) * S1.w, .098 * fsz, fk), wd = mix((.14 + depth * .011) * (.9 + .2 * aB.y), .133 * fsz, fk);
@@ -370,7 +370,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
         vec3 t3 = turb(head * .9 + vec3(L4.y), tq * 2.4) * (.13 + .13 * gust + loose * 1.0 + E.y * .8) * (1.0 - .9 * fk);
         head += vec3(t3.x * .55, clamp(t3.y * .55, -.03, .08), t3.z * .55);
         head.x += sin(tq * L3.w + L4.y * 1.37 + 2.1) * L3.z * (.4 + .6 * (1.0 - smoothstep(.12, .34, loose)));   // stessa oscillazione del corpo
-        head.x = clamp(head.x, -${HALL.x}, ${HALL.x}); head.y = clamp(head.y, ${HALL.y0}, ${HALL.y1}); head.z = clamp(head.z, ${HALL.zFar}, ${HALL.zNear.toFixed(2)});
+        head.x = clamp(head.x, -${HALL.x}, ${HALL.x}); head.y = clamp(head.y, ${HALL.y0}, ${ceil.toFixed(2)}); head.z = clamp(head.z, ${HALL.zFar}, ${HALL.zNear.toFixed(2)});
         vec4 mv = viewMatrix * vec4(head, 1.0); float depth = -mv.z;
         float fsz = 1.15 * (1.0 + depth * .03) * (.94 + .1 * S0.w);
         float sep = mix(.1 + depth * .007, .098 * fsz, fk) * (.94 + .1 * S0.w), W = sep * 8.4, H = W * .599;   // canvas 768x460, come nel tunnel
@@ -698,7 +698,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
       // il giocatore non viene mai attraversato: distanza minima in orizzontale
       const dx = c.pos[0] - cam.x, dz = c.pos[2] - cam.z, dh = Math.hypot(dx, dz);
       if (dh < 1.35 && Math.abs(c.pos[1] - cam.y) < 1.8) { const e = .95 + dh * .296, k = e / Math.max(dh, .05); const ux = dh > .05 ? dx : c.side, uz = dh > .05 ? dz : -.1; c.pos[0] = cam.x + ux * k; c.pos[2] = cam.z + uz * k; }   // spinta continua: mai a meno di ~1 m dal giocatore, senza scatti
-      c.pos[0] = clamp(c.pos[0], -HALL.x + .4, HALL.x - .4); c.pos[1] = clamp(c.pos[1], .4, HALL.y1 - .3); c.pos[2] = clamp(c.pos[2], HALL.zFar, HALL.zNear + .2);
+      c.pos[0] = clamp(c.pos[0], -HALL.x + .4, HALL.x - .4); c.pos[1] = clamp(c.pos[1], .4, ceil - .3); c.pos[2] = clamp(c.pos[2], HALL.zFar, HALL.zNear + .2);
       // visibilita', dissoluzione, occhi
       const tau = c.path ? (t - c.delay) / c.T : -1, watch = c.kind === 'watcher';
       let vis = smooth(t, c.appear, c.appear + 1.7) * (1 - .52 * clamp(c.depth / 6.5, 0, 1) * (c.path && tau > .02 ? 0 : 1)), spread = 0, loose;

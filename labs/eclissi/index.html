@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Laboratorio · L'eclissi</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas#c { display: block; width: 100vw; height: 100dvh; touch-action: none; }
+  #ui { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 10px); display: flex; gap: 8px; justify-content: center; z-index: 60; }
+  button { min-height: 44px; padding: 0 16px; border: 1px solid #fff3; border-radius: 10px; background: #111c; color: #ddd; font: 14px system-ui; }
+</style>
+<script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js", "three/addons/": "../../vendor/three/addons/" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui"><button id="re">Da capo</button><button id="skip">Salta il disegno</button></div>
+<script type="module">
+import * as THREE from 'three';
+import { createHallPortal } from '../../js/events/hall-portal.js';
+import { createHallEclipse } from '../../js/events/hall-eclipse.js';
+const q = new URLSearchParams(location.search), canvas = document.getElementById('c'), low = q.get('q') === 'low';
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q.has('dpr') ? +q.get('dpr') : 1.6)); renderer.setSize(innerWidth, innerHeight, false);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x000000); scene.fog = new THREE.FogExp2(0x040506, .03);
+const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, .05, 160); camera.rotation.order = 'YXZ';
+scene.add(new THREE.HemisphereLight(0x6a7488, 0x14110f, .3));
+const mat = new THREE.MeshStandardMaterial({ color: 0x17181b, roughness: .92 });
+const mk = (w, h, x, y, z, rx, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); scene.add(m); };
+mk(12, 46, 0, 0, -69, -Math.PI / 2, 0); mk(46, 6, -6, 3, -69, 0, Math.PI / 2); mk(46, 6, 6, 3, -69, 0, -Math.PI / 2); mk(12, 6, 0, 3, -92, 0, 0);
+for (const [x, z] of [[-3.4, -61.5], [3.6, -86.5], [-3.6, -86]]) { const l = new THREE.PointLight(0xffc27a, 6, 15, 2); l.position.set(x, 3.4, z); scene.add(l); }
+const group = new THREE.Group(); scene.add(group);
+const player = { frozen: false, yaw: 0, pitch: 0, speedNow: 0, motionOwner: null };
+const A = createHallPortal({ scene, group, lowQuality: low, ceil: 40 });
+const G = createHallEclipse({ group, camera, player, controls: null, say() {}, lowQuality: low });
+A.arm(G);
+camera.position.set(.1, 1.62, -51); await A.prepare(renderer, camera); await G.prepare(renderer, camera, scene);
+// si parte con le figure gia' in sala, un attimo dopo compare il disegno
+const restart = () => { player.motionOwner = null; player.frozen = false; player.pitch = 0; camera.position.set(.1, 1.62, -51); camera.rotation.set(0, 0, 0); A.done = false; A.enable(); A.start(); camera.updateMatrixWorld(true);
+  for (let i = 0; i < 1600 && !A.holding; i++) A.update(.05, camera); };
+restart();
+document.getElementById('re').onclick = restart;
+document.getElementById('skip').onclick = () => { if (G.state === 'draw') { G.sigil.stop(); G.begin(); } };
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+const tick = (dt) => { if (!player.motionOwner) camera.rotation.set(player.pitch, player.yaw, 0); camera.updateMatrixWorld(true); A.update(dt, camera); player.motionOwner?.updatePlayer(); camera.updateMatrixWorld(true); };
+let last = performance.now(), manual = false;
+const frame = (now) => { const dt = Math.min(.05, (now - last) / 1000); last = now; if (!manual) { tick(dt); renderer.render(scene, camera); } requestAnimationFrame(frame); };
+requestAnimationFrame(frame);
+window.__lab = { G, A, step(sec) { manual = true; for (let t = 0; t < sec; t += 1 / 30) tick(1 / 30); renderer.render(scene, camera); return { state: G.state, t: +G.t.toFixed(1), png: canvas.toDataURL() }; } };
+window.__ready = true;
+</script>
+</body>
+</html>

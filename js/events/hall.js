@@ -36,8 +36,8 @@ export function createHall({ scene, mats, lights, alice = null }) {   // alice: 
   };
 
   // la sala: pavimento, soffitto, muri di mattoni, pilastri; il vano della porta combacia con quello del tunnel
-  const room = buildRoom(mats, { z0: Z_END - 0.35, w: 12, l: 40, h: 6, wall: 'brick', floor: 'hfloor', ceil: 'stone', pillarEvery: 6, door: { w: DOOR.w, h: DOOR.h }, dark: 0.9, seed: 11 });
-  grp.add(room.group); H.bounds = room.bounds; decorHall(grp, Z_END - 0.35);
+  const room = buildRoom(mats, { z0: Z_END - 0.35, w: 12, l: 40, h: 6, wall: 'brick', floor: 'hfloor', ceil: 'stone', separateCeiling: !!AL?.gate?.openRoof, pillarEvery: 6, door: { w: DOOR.w, h: DOOR.h }, dark: 0.9, seed: 11 });
+  grp.add(room.group); H.bounds = room.bounds; AL?.gate?.openRoof?.(room.ceiling); decorHall(grp, Z_END - 0.35);
   // grande apertura luminosa in fondo (è il controluce delle sagome)
   const wc = document.createElement('canvas'); wc.width = 256; wc.height = 256; const wg = wc.getContext('2d');
   const rg = wg.createRadialGradient(128, 150, 10, 128, 150, 128); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(.55, 'rgba(255,255,255,.8)'); rg.addColorStop(1, 'rgba(255,255,255,0)');

@@ -174,14 +174,15 @@ const drainTuneReady = drainPresence.engine === 'flow-2' && q.get('mostro') !== 
 import('./events/portal-eyes.js').then(m => m.upgradeTunnelEyes(drainPresence)).catch(error => console.warn('Fire eyes unavailable; keeping the original eyes', error));
 // Sala della folla: il portale con le creature di fumo (approvato in Alice) vale per tutte le versioni; ?sala=orig o "riduci movimento" restano sull'evento originale.
 const hallPortalOn = q.get('sala') !== 'orig' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-let hallPortalModule = null, hallPacmanModule = null;
+let hallPortalModule = null, hallPacmanModule = null, hallEclipseModule = null;
+const hallEclipseOn = hallPortalOn && PKEY === 'alice' && q.get('pacman') !== '0' && q.get('eclissi') !== '0';   // Alice: il soffitto si apre e il Pac-Man e' un'eclissi nel cielo
 const hallPacmanOn = hallPortalOn && q.get('pacman') !== '0';   // Pac-Man da disegnare nella sala della folla (approvato in Alice, ora in tutte le versioni; ?pacman=0 lo spegne)
 // Aspetto della folla scelto nel Creature Lab (js/events/creature-saved.js, HALL_CROWD). ?mostro=orig: aspetto originale. I moduli si caricano prima, cosi' l'applicazione e' sincrona e avviene prima di prepare().
 let hallTune = null;
 const hallTuneReady = hallPortalOn && q.get('mostro') !== 'orig'
   ? Promise.all([import('./events/creature-tuning.js'), import('./events/creature-config.js'), import('./events/creature-saved.js')]).then(([t, c, s]) => { hallTune = { t, cfg: c.parseConfig(s.HALL_CROWD) }; }).catch(error => console.warn('Hall crowd look unavailable; keeping the default look', error))
   : Promise.resolve();
-const hallPortalReady = hallPortalOn ? Promise.all([import('./events/hall-portal.js').then(m => { hallPortalModule = m; }), hallTuneReady, hallPacmanOn ? import('./events/hall-pacman.js').then(m => { hallPacmanModule = m; }).catch(error => console.warn('Pac-Man unavailable; hall continues without it', error)) : null]).then(() => {}).catch(error => console.warn('Hall portal unavailable; keeping the original hall', error)) : Promise.resolve();
+const hallPortalReady = hallPortalOn ? Promise.all([import('./events/hall-portal.js').then(m => { hallPortalModule = m; }), hallTuneReady, hallEclipseOn ? import('./events/hall-eclipse.js').then(m => { hallEclipseModule = m; }).catch(error => console.warn('Eclissi non disponibile', error)) : null, hallPacmanOn ? import('./events/hall-pacman.js').then(m => { hallPacmanModule = m; }).catch(error => console.warn('Pac-Man unavailable; hall continues without it', error)) : null]).then(() => {}).catch(error => console.warn('Hall portal unavailable; keeping the original hall', error)) : Promise.resolve();
 // porta laterale del tunnel + passaggio che si piega (?porta=0 la spegne; i varchi restano chiusi dai tamponi)
 const sideFold = createSideFold({ scene, tunnel: tunnelG, mats, player, camera, audio, lights, instab, gaze, getSpace: () => space, say: (...a) => say(...a) });
 if (new URLSearchParams(location.search).get('porta') === '0') { sideFold.enabled = false; sideFold.group.visible = false; player.constrainMove = null; tunnelG.userData.plugs[0].visible = true; }
@@ -291,7 +292,7 @@ function tuneHallAlice(A) {
 }
 function detail(id,value){decorateRoom(id,value.group,{mats,rats,room:value});return value;}
 assets.register('combat',ensureCombat);
-assets.register('hall',()=>{hall = createHall({ scene, mats, lights, alice: hallPortalModule ? (o) => { const A = tuneHallAlice(hallPortalModule.createHallPortal({ ...o, audio, lowQuality: QUAL === 'low' })); if (hallPacmanModule) { const G = hallPacmanModule.createHallPacman({ group: o.group, camera, player, controls, audio, say, lowQuality: QUAL === 'low' }); if (PKEY === 'alice' && q.get('ombra') !== '0') G.retune({ ...hallPacmanModule.PACMAN_SHADOW }); A.arm(G); } return A; } : null }); return detail('hall',hall);});
+assets.register('hall',()=>{hall = createHall({ scene, mats, lights, alice: hallPortalModule ? (o) => { const A = tuneHallAlice(hallPortalModule.createHallPortal({ ...o, audio, lowQuality: QUAL === 'low', ...(hallEclipseModule ? { ceil: 40 } : {}) })); if (hallEclipseModule) A.arm(hallEclipseModule.createHallEclipse({ group: o.group, camera, player, controls, audio, say, lowQuality: QUAL === 'low' })); else if (hallPacmanModule) { const G = hallPacmanModule.createHallPacman({ group: o.group, camera, player, controls, audio, say, lowQuality: QUAL === 'low' }); if (PKEY === 'alice' && q.get('ombra') !== '0') G.retune({ ...hallPacmanModule.PACMAN_SHADOW }); A.arm(G); } return A; } : null }); return detail('hall',hall);});
 assets.register('space',()=>{space = createSpaceFall({ renderer, camera, player, audio, say }); space.assetRoots=[space.scene];space.invalidate=()=>{space.prepared=space.compiled=false;};return space;});
 assets.register('cellar',()=>{
   space=assets.get('space');cellar = createCellar({ scene, mats, player, camera, renderer, audio, lights, instab, say, hall, flags, story, flash, warm, space, gaze, actBtn: $('act'), onSave: () => saveCkpt('cellar') });
