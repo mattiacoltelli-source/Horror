@@ -119,6 +119,9 @@ const BODY_FRAG = `
       // occhi: una cavita' scavata nella roccia (bordo irregolare, buio sul fondo) e dentro una palla rossa lucida con la pupilla a fessura, come nel riferimento; due, uno per lato
       col *= uTintBody;   // tinta del corpo (1,1,1 = originale)
       vec3 ev = normalize(vec3(.1, .52, .84 * sign(p.z + 1e-4)));
+      // in penombra l'occhio segue il labbro alto: a bocca spalancata la testa si piega indietro (e l'occhio si stringe)
+      float gape = uRim > .5 ? smoothstep(.05, .84, uMouth) : 0., tip = .3 * gape;
+      ev.xy = mat2(cos(tip), sin(tip), -sin(tip), cos(tip)) * ev.xy;
       vec3 eu = normalize(vec3(0., 1., 0.) - ev * ev.y), ep = cross(eu, ev);
       vec2 q = vec2(dot(P, ep), dot(P, eu)) - vec2(dot(ev, ep), dot(ev, eu));
       float er = length(q), rc = .31 * (.82 + .36 * vn(P * 13. + 5.)) * (1. + .12 * smoothstep(0., .2, q.y));
@@ -130,14 +133,14 @@ const BODY_FRAG = `
         // in penombra: occhio vero, infossato e socchiuso, scuro e bagnato, con il riflesso pallido degli animali al buio
         float lx = qb.x / .2, ly = qb.y + .3 * qb.x * sign(ep.x);                       // mandorla inclinata: l'angolo verso la bocca e' piu' basso
         float blink = smoothstep(.012, .045, abs(fract(uTime / 5.7) - .5));              // un battito di palpebre ogni tanto
-        float h = .072 * max(0., 1. - lx * lx) * (.12 + .88 * blink);
+        float h = .082 * (1. - .32 * gape) * max(0., 1. - lx * lx) * (.12 + .88 * blink);
         float open = smoothstep(h, h * .55, abs(ly)) * step(abs(lx), 1.);
         col *= 1. - .6 * smoothstep(.07, .0, abs(abs(ly) - h - .012)) * step(abs(lx), 1.15);   // piega scura delle palpebre
         vec2 iq = vec2(qb.x, ly); float ir = length(iq);
         float grain = .65 + .7 * vn(vec3(atan(iq.y, iq.x) * 9., ir * 40., 2.));          // fibre dell'iride
         vec3 ball = vec3(.022, .014, .012) * (1. - .5 * abs(lx));                        // il bianco non e' bianco: quasi nero
         ball = mix(ball, vec3(.12, .062, .016) * grain, smoothstep(.092, .074, ir));      // iride ambra spenta
-        ball = mix(ball, vec3(.004, .002, .001), smoothstep(.04, .028, ir));             // pupilla tonda
+        ball = mix(ball, vec3(.004, .002, .001), smoothstep(.042 - .014 * uSuck, .03 - .014 * uSuck, ir));   // pupilla tonda, si stringe mentre risucchia
         ball *= .35 + .65 * smoothstep(h, -h, ly);                                       // ombra della palpebra alta
         ball += vec3(.7, .66, .55) * smoothstep(.021, .005, length(iq - vec2(-.022, .016)));   // un solo riflesso, piccolo
         col = mix(col, ball * (1. + .4 * uSuck) * smoothstep(.62, 1., uReveal) * (1. - smoothstep(.05, .45, uDissolve)), open);
