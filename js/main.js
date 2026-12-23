@@ -304,7 +304,7 @@ assets.register('morgue',()=>{morgue = createMorgue({ scene, mats, player, camer
 assets.register('warehouse',()=>{assets.get('combat');wh = createWarehouse({ scene, mats, player, camera, controls, audio, lights, renderer, instab, say, hall, combat, story, flags, gaze, actBtn: $('act'),onEscapeDeath:()=>story.goto('warehouse',true) /* si ricomincia subito dall'ingresso del magazzino, senza schermata di fine */ }); return detail('warehouse',wh);});
 assets.register('tower',()=>{assets.get('combat');tower = createTower({ scene, mats, player, camera, audio, lights, instab, say, flags, scare, finish: (m, f, l) => (dawn ? dawn.start(m) : finish(m, f, l)), warm, flash, actBtn: $('act'), combat }); return detail('tower',tower);});
 assets.register('chapel',()=>{
-  chapel=createImpossibleChapel({scene,mats,player,camera,controls,audio,lights,story,prepare:prepareScene,renderer,actBtn:$('act'),fade:$('fade'),subtitle:hint,stopVoices:stopWhispers,getCellar:()=>cellar,planetSky:sideFold.landscape,soleLight:warm,vortex:true,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
+  chapel=createImpossibleChapel({scene,mats,player,camera,controls,audio,lights,story,prepare:prepareScene,renderer,actBtn:$('act'),fade:$('fade'),subtitle:hint,stopVoices:stopWhispers,getCellar:()=>cellar,planetSky:sideFold.landscape,soleLight:warm,vortex:true,livingDebris:PKEY==='alice',reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
   chapel.assetRoots=[chapel.ascent.realm];return chapel;
 });
 // Costruire una stanza blocca il telefono per 200-300 ms: si fa al buio, alla fine del caricamento precedente, non mentre si cammina (le soglie in streamStep restano come riserva).

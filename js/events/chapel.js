@@ -7,7 +7,7 @@ import { createChapelView, CHAPEL, CHAPEL_PRACTICAL_LIGHTS } from '../world/impo
 
 export const CHAPEL_DOOR={x:-1.68,y:1.04,z:-487.5};
 export const CHAPEL_FINAL_SIGIL=CHAPEL.sigil;
-export function createImpossibleChapel(options){return createChapelVisit({...options,vortex:!!options.vortex&&!options.reduced,view:createChapelView({mats:options.mats,reduced:options.reduced,planetSky:options.planetSky,lowQuality:!!globalThis.__lowQ})});}
+export function createImpossibleChapel(options){return createChapelVisit({...options,vortex:!!options.vortex&&!options.reduced,view:createChapelView({mats:options.mats,reduced:options.reduced,planetSky:options.planetSky,lowQuality:!!globalThis.__lowQ,livingDebris:!!options.livingDebris})});}
 
 export function createChapelVisit({view,scene,camera,player,lights,audio,story,prepare,renderer,controls,actBtn,fade,subtitle,stopVoices=()=>{},getCellar=()=>null,soleLight,reduced=false,vortex=false}){
   const C={...view,state:'idle',near:false,occupied:false,requestStart:false,time:0,finale:false},direction=new THREE.Vector3(),position=new THREE.Vector3(),baseFov=camera.fov;
