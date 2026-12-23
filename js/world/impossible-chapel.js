@@ -25,9 +25,9 @@ import { createChapelNoise, installChapelAging, chapelAgingMode } from './chapel
 export { CHAPEL_CANDLES, CHAPEL_PRACTICAL_LIGHTS, CHAPEL_CANDLE_FIXTURES } from './chapel-candles.js';
 
 export const CHAPEL = { z0:-800, width:44, length:72, columnHeight:480, altar:[-12,12,-865,-853], sigil:[0,1.62,-839], entry:[0,1.05,-800.12] };
-export function createChapelView({mats,reduced=false,lowQuality=false,planetSky,livingDebris=false}) {
+export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}) {
   const group=new THREE.Group();group.name='cappella-impossibile';group.visible=false;
-  const fracture=createChapelFracture({parent:group,low:lowQuality,reduced,living:livingDebris});
+  const fracture=createChapelFracture({parent:group,low:lowQuality,reduced});
   const batches={stone:[],spire:[],floor:[],metal:[],cloth:[],plinth:[]},columns=[];
   const loader=new THREE.TextureLoader(),jobs=[],surfaceStatus={loaded:0,expected:3,missing:[],errors:[]};
   const surfaceTexture=(name,fallback,srgb=true)=>{
