@@ -73,7 +73,9 @@ const arc = async (page, cx, cy, r, a0, a1, n = 70) => {
     // ---- 4) tutte le versioni: l'eclissi. Il soffitto si apre, lo sguardo sale, le figure salgono nel cielo, poi se ne va; il tetto resta aperto
     if (on('4')) { const { ctx, page, errors } = await boot(browser, '?start=porta&debug=1'); await toPortal(page);
       const start = await page.evaluate(() => { const A = __g.hall.alice; for (let i = 0; i < 160 && !A.holding; i++) __g.sim(.25, 1 / 30); const G = A.gate; return { state: G.state, ecl: !!G.openRoof, alive: A.debug.C.filter((x) => !x.dead && x.vis > .02).length, pitch: __g.camera.rotation.x }; });
-      assert.ok(start.ecl && start.state === 'draw' && start.alive >= 6, 'eclissi in attesa del disegno ' + JSON.stringify(start));
+      assert.ok(start.ecl && start.state === 'open' && start.alive >= 6, 'eclissi: prima si apre il tetto ' + JSON.stringify(start));
+      await page.evaluate(() => { for (let i = 0; i < 40 && __g.hall.alice.gate.state !== 'draw'; i++) __g.sim(.25, 1 / 30); });
+      assert.equal(await page.evaluate(() => __g.hall.alice.gate.state), 'draw', 'poi aspetta il disegno');
       await page.evaluate(() => { const G = __g.hall.alice.gate; G.sigil.stop(); G.begin(); });
       const marks = [['e1-tetto', 2], ['e2-cielo', 4], ['e3-arriva', 3], ['e4-apre', 3], ['e5-risucchia', 3], ['e6-risucchia', 4]]; let up = 0, roof = true;
       for (const [n, sec] of marks) { await page.evaluate((x) => __g.sim(x, 1 / 30), sec); await shot(page, n); const s = await page.evaluate(() => ({ p: __g.camera.rotation.x, lid: __g.scene.getObjectByName('soffitto-separato').visible })); up = Math.max(up, s.p); roof = roof && s.lid; }
@@ -85,7 +87,7 @@ const arc = async (page, cx, cy, r, a0, a1, n = 70) => {
       for (let i = 0; i < 60; i++) { if (await page.evaluate(() => __g.hall.alice.done && __g.door.state !== 'portal')) break; await page.evaluate(() => __g.sim(.5, 1 / 30)); }
       assert.equal(await page.evaluate(() => __g.door.state), 'choice', 'la sala prosegue verso la scelta');
       assert.deepEqual(errors, [], 'nessun errore (eclissi)'); results.eclissi = end; await ctx.close(); }
-    // ---- 5) Alice: prima si apre il tetto, poi si disegna col fumo nel cielo (con il mouse), e il mostro nasce li'
+    // ---- 5) col dito: prima si apre il tetto, poi si disegna col fumo nel cielo (con il mouse), e il mostro nasce li'
     if (on('5')) { const { ctx, page, errors } = await boot(browser, '?per=alice&start=porta&debug=1'); await toPortal(page);
       const start = await page.evaluate(() => { const A = __g.hall.alice; for (let i = 0; i < 160 && !A.holding; i++) __g.sim(.25, 1 / 30); return { state: A.gate.state, overlay: A.gate.sigil.active }; });
       assert.deepEqual(start, { state: 'open', overlay: false }, 'prima si apre il tetto ' + JSON.stringify(start));

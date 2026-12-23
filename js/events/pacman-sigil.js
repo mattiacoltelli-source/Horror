@@ -47,7 +47,7 @@ export function createSigilTracker(opts = {}) {
   return T;
 }
 
-// smoke: si disegna con il fumo (eclissi, versione Alice) invece che con la luce; S.place() puo' dire dove sta la figura sullo schermo { cx, cy, R, rot }
+// smoke: si disegna con il fumo (eclissi) invece che con la luce; S.place() puo' dire dove sta la figura sullo schermo { cx, cy, R, rot }
 export function createPacmanSigil({ audio, onChange, smoke = false } = {}) {
   const S = { active: false, done: false, t: 0, tr: createSigilTracker(), cv: null, ctx: null, w: 0, h: 0, dpr: 1, cx: 0, cy: 0, R: 100, ripples: [], flare: -1, finishCb: null, pid: null, pos: null, assisted: false, fillRate: 0, idle: 0, sparks: [], motes: [], touched: false };
   const ASH = [214, 202, 182], EMB = [255, 104, 52], WARM = [255, 214, 168], rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a)).toFixed(3)})`, ss = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };

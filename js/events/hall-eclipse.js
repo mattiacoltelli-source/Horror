@@ -1,11 +1,11 @@
-// L'ECLISSI (versione Alice; ?eclissi=0 la spegne; prova in labs/eclissi): disegnato il Pac-Man, il soffitto della sala si smonta e sopra c'e' l'universo.
+// L'ECLISSI (tutte le versioni; ?eclissi=0 la spegne; prova in labs/eclissi): disegnato il Pac-Man, il soffitto della sala si smonta e sopra c'e' l'universo.
 // Il mostro non e' un modello: e' un buco nero nel cielo, visto di profilo e lontanissimo, che spegne le stelle; i fantasmi salgono fin dentro la sua bocca.
 // Stessa interfaccia del gate di hall-pacman.js (onHold / update / reset / prepare), cosi' si innesta sul portale senza toccarlo.
 import * as THREE from 'three';
 import { createPacmanSigil } from './pacman-sigil.js';
 import { createSmokePuffs } from '../world/smoke-puffs.js';
 
-export const ECLIPSE = { elev: .54, radius: .185, lookUp: .36, ceilY: 6, open: 9, arrive: 7, appear: 5, feedAt: 14, seconds: 10, slow: 1.8, vanish: 6, dist: 24, mouthAx: 4.36, smokeDraw: false, drawAt: 5.8 };   // smokeDraw (versione Alice): prima si apre il tetto, poi si disegna il mostro nel cielo con il fumo   // mouthAx: verso della bocca nel piano del cielo (4.71 = dritto in giu')
+export const ECLIPSE = { elev: .54, radius: .185, lookUp: .36, ceilY: 6, open: 9, arrive: 7, appear: 5, feedAt: 14, seconds: 10, slow: 1.8, vanish: 6, dist: 24, mouthAx: 4.36, smokeDraw: true, drawAt: 5.8 };   // smokeDraw: prima si apre il tetto, poi si disegna il mostro nel cielo con il fumo   // mouthAx: verso della bocca nel piano del cielo (4.71 = dritto in giu')
 
 const SPOTS = 22;   // punti in cui nascono le volute: gli stessi per il fumo e per la sagoma
 const SKY_VERT = `varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); }`;   // sempre centrato su chi guarda
@@ -74,7 +74,7 @@ const SKY_FRAG = `precision highp float;
       float fn = fbm(vec3(p.x * 2.3 + uTime * 1.5, fu * 1.3, uTime * .25)), fn2 = fbm(vec3(p.x * 6. + uTime * 3., fu * 3., 3.));
       float fa = smoothstep(.36, .74, fn * .72 + fn2 * .28) * exp(-fu * fu * .9) * smoothstep(2.9, 1.3, p.x) * smoothstep(.1, .46, hr) * step(0., p.x) * uFlow;
       col = mix(col, vec3(.095, .095, .125) * (.7 + .8 * fn2), min(1., fa * .95) * (1. - uPull));
-      // versione Alice: risucchio vero. Imbuto a tromba che si avvita nella gola, sbuffi tirati per lungo che accelerano avvicinandosi
+      // risucchio vero: Imbuto a tromba che si avvita nella gola, sbuffi tirati per lungo che accelerano avvicinandosi
       if (uPull > 0. && uFlow > 0. && hr < 3.4) {
         float x = max(p.x, 0.), s = hr * hr * .7 + hr * .8, run = s + uTime * 1.9;   // s va come hr^2: a velocita' costante in s, il fumo accelera verso la gola
         float wd = .025 + .08 * x + .13 * x * x, tw = sin(sqrt(hr) * 7.5 + uTime * 3.2) * .55 * smoothstep(.1, .7, hr) * smoothstep(2.2, .6, hr);
