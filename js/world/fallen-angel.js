@@ -10,6 +10,9 @@ import { loadSmokeLookTextures } from '../events/smoke-look.js';
 const WAIT = 4, STAY = 5, IN = 4, OUT = 6;   // secondi: attesa dall'ingresso, permanenza, comparsa, dissolvenza
 const WINGS = [[-.2, -.12], [-.34, -.05]];      // ali spalancate: [rotazione alla spalla, caduta della punta]
 const PUFFS = 56;
+// punti (pixel delle texture) ben dentro la sagoma: le volute di fumo nascono solo da qui. Se cambiano le immagini vanno ricampionati.
+const BODY_PTS = [[282,684],[480,1272],[390,78],[510,414],[270,1014],[252,318],[546,726],[486,948],[276,1272],[336,498],[420,264],[336,852],[444,1110],[534,570],[420,654],[216,564]];
+const WING_PTS = [[[582,504],[924,498],[258,462],[756,750],[444,336],[402,606],[750,420],[612,324],[780,582],[552,654],[330,366],[666,582],[294,570],[492,438],[870,642],[486,546],[822,492],[624,420],[702,498],[366,516]], [[702,498],[222,492],[462,306],[786,756],[462,606],[924,498],[276,294],[630,666],[636,336],[522,456],[366,426],[816,606],[336,552],[810,456],[594,546],[720,396],[264,396],[708,600],[624,438],[366,330]]];
 
 export function createFallenAngel({ parent, position = [0, 59.6, -872.3], height = 12.8, reduced = false }) {
   const group = new THREE.Group(); group.name = 'angelo-caduto'; group.position.set(...position); group.rotation.order = 'YXZ'; parent.add(group);
@@ -45,11 +48,11 @@ export function createFallenAngel({ parent, position = [0, 59.6, -872.3], height
 
   // immagine del corpo 756x1344: piedi a y=1285, spalle a y=330. Ali 1024x1024: attacco in (915,500), punta verso -x.
   const k = height / 1250, bodyG = new THREE.PlaneGeometry(756 * k, 1344 * k); bodyG.translate(0, (1285 - 672) * k, 0);
-  group.add(mesh(bodyG, material(load('body'), { bend: { value: 0 }, curl: { value: 0 }, wing: 0 }), 22));
+  const body = mesh(bodyG, material(load('body'), { bend: { value: 0 }, curl: { value: 0 }, wing: 0 }), 22); group.add(body);
   const W = height * .82, wk = W / 870;
   const wing = (name, side) => { const g = new THREE.PlaneGeometry(1024 * wk, 1024 * wk, 32, 8); g.translate((512 - 915) * wk, (500 - 512) * wk, 0);
-    const u = { bend: { value: 0 }, curl: { value: 0 }, wing: W }, root = new THREE.Group();
-    root.position.set(-side * height * .052, (1285 - 330) * k, -.25); root.scale.x = side; root.add(mesh(g, material(load(name), u), 21)); group.add(root); return u; };
+    const u = { bend: { value: 0 }, curl: { value: 0 }, wing: W }, root = new THREE.Group(), m = mesh(g, material(load(name), u), 21); u.mesh = m;
+    root.position.set(-side * height * .052, (1285 - 330) * k, -.25); root.scale.x = side; root.add(m); group.add(root); return u; };
   const wings = [wing('wing_b', 1), wing('wing_a', -1)];
 
   wings.forEach((u, i) => { u.bend.value = WINGS[i][0]; u.curl.value = WINGS[i][1]; });
@@ -65,14 +68,23 @@ export function createFallenAngel({ parent, position = [0, 59.6, -872.3], height
   smoke.name = 'angelo-fumo'; smoke.visible = false; parent.add(smoke);
   jobs.push(loadSmokeLookTextures().then((t) => { su.uAtlas.value = t?.atlas || null; }).catch(() => {}));
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // un punto della sagoma in coordinate di scena: stessa piega delle ali dello shader
+  const anchor = new THREE.Vector3(), pick = (i) => {
+    const n = WING_PTS[0].length + WING_PTS[1].length + BODY_PTS.length, j = (i * 23) % n;   // 23: alterna corpo e ali
+    const side = j < 20 ? 0 : j < 40 ? 1 : -1;
+    if (side < 0) { const [x, y] = BODY_PTS[j - 40]; anchor.set((x - 378) * k, (1285 - y) * k, 0); return anchor.applyMatrix4(body.matrixWorld); }
+    const [x, y] = WING_PTS[side][j % 20], u = wings[side], vx = (x - 915) * wk, vy = (500 - y) * wk, d = THREE.MathUtils.clamp(-vx / W, 0, 1);
+    const a = u.bend.value * THREE.MathUtils.smoothstep(d, 0, .25) + u.curl.value * d * d, c = Math.cos(a), sn = Math.sin(a);
+    return anchor.set(c * vx - sn * vy, sn * vx + c * vy, 0).applyMatrix4(u.mesh.matrixWorld);
+  };
   const burst = (spread, strength) => {   // spread = secondi in cui nascono le volute
     su.uOpacity.value = strength;
+    group.updateWorldMatrix(true, true);
     for (let i = 0; i < PUFFS; i++) {
-      const x = (rnd() - .5) * height * (i % 2 ? 1.2 : .3), y = height * (i % 2 ? .5 + rnd() * .35 : rnd() * .95);   // meta' sulle ali, meta' sul corpo
-      iPos.setXYZ(i, position[0] + x, position[1] + y, position[2] + .6 + rnd());
-      const life = 3.5 + rnd() * 2.5;
-      iA.setXYZW(i, -rnd() * spread / life, height * (.2 + rnd() * .14), (rnd() - .5) * 1.3, 1 + rnd() * .5); iB.setXY(i, rnd(), 0);
-      vel.set([x * (.03 + rnd() * .05), .15 + rnd() * .55, height * (.02 + rnd() * .035), life], i * 4);   // deriva x, salita, crescita, durata
+      const p = pick(i), x = p.x - position[0], life = 3.5 + rnd() * 2.5;
+      iPos.setXYZ(i, p.x, p.y, p.z + .4);
+      iA.setXYZW(i, -rnd() * spread / life, height * (.22 + rnd() * .07), (rnd() - .5) * 1.3, 1 + rnd() * .3); iB.setXY(i, rnd(), 0);
+      vel.set([x * (.008 + rnd() * .012), .05 + rnd() * .2, height * (.006 + rnd() * .012), life], i * 4);   // deriva x, salita, crescita, durata: restano sulla sagoma
     }
     iB.needsUpdate = true; smoke.visible = !reduced && !!su.uAtlas.value;
   };
@@ -110,7 +122,7 @@ export function createFallenAngel({ parent, position = [0, 59.6, -872.3], height
         if (ndc.z < 1 && Math.abs(ndc.x) < .8 && Math.abs(ndc.y) < .9) { go('present'); group.visible = true; burst(IN * .6, 1.1); }
       } else if (phase === 'present') {
         show.value = THREE.MathUtils.smoothstep(t, 0, IN);
-        if (t >= IN + STAY) { go('vanishing'); burst(OUT * .65, 1.7); }
+        if (t >= IN + STAY) { go('vanishing'); burst(OUT * .65, 2); }
       } else if (phase === 'vanishing') {
         show.value = 1 - THREE.MathUtils.smoothstep(t, 0, OUT);
         if (!show.value) { go('gone'); group.visible = false; }
