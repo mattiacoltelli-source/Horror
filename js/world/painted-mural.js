@@ -79,3 +79,13 @@ export function addInfernalMural(group) {
   weatherMuralEdges(mesh);
   mesh.name = 'murale-infernale-del-tunnel'; return mesh;
 }
+
+// ultima campata a destra, prima della grata in fondo
+export function addPacmanMural(group) {
+  const mesh = writingDecals(group, [{
+    img: 'assets/tex/pic_mural_pacman.webp', aspect: 1280 / 720,
+    p: [1.38, 1.14, -47.1], wall: '-x', w: 3.9, rot: 0, a: .96, plain: true,
+  }])[0];
+  weatherMuralEdges(mesh);
+  mesh.name = 'murale-pacman-del-tunnel'; return mesh;
+}
