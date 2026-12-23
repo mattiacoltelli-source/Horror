@@ -25,6 +25,7 @@ import { createHall } from './events/hall.js';
 import { createChapelEpilogue } from './events/chapel-epilogue.js';
 import { createCellar } from './events/cellar.js';
 import { createTower } from './events/tower.js';
+import { createTunnelHands } from './world/tunnel-hands.js';
 import { createDrainPresence } from './events/drain-presence.js';
 import { createFlowDrain } from './events/drain-presence-flow.js';
 import { createBreath } from './world/breath.js';
@@ -116,6 +117,9 @@ const screenRipples = createScreenRipples(renderer);   // onde d'acqua sullo sch
 // ---------- oggetti di scena ----------
 const gl = new GLTFLoader();
 const initialResources = [];
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let tunnelHands = null;   // le mani nella parete sotto la seconda lampada
+initialResources.push(createTunnelHands({ tunnel: tunnelG, bricks: tunnelG.children.find(o => o.isMesh && o.material.map === mats.brick.map).material, lamp: () => lights.lamps[1], low: QUAL === 'low' }).then(h => { tunnelHands = h; }).catch(error => console.warn('Tunnel hands unavailable', error)));
 function normalize(obj, h) {
   const b = new THREE.Box3().setFromObject(obj), s = h / (b.max.y - b.min.y);
   obj.scale.multiplyScalar(s); b.setFromObject(obj);
@@ -444,7 +448,7 @@ function tick(dt, hallDt = dt) {
   doorEvent?.update(hallDt);
   scare?.update(dt);
   hall?.update(hallDt, camera);
-  dust.update(dt, time); tunnelMist.update(dt, time);
+  dust.update(dt, time); tunnelMist.update(dt, time); if (tunnelG.visible && player.pos.z > -32) tunnelHands?.update(time, camera.position, reducedMotion, player.pos.z > -18.5 ? camera : null);   // davanti allo specchio si disegnano tutte: il riflesso le vede anche se la camera no
   dawn?.update(dt);
   cellar?.update(dt);
   tower?.update(dt, time);
@@ -492,7 +496,7 @@ requestAnimationFrame((n) => { last = n; frame(n); });
 
 // debug/test: ?debug=1 espone il gioco e permette di saltare avanti
 if (q.has('debug')) {
-  window.__g = { sideFold, drainPresence, get space() { return space; }, get breath() { return breath; }, rats, say, get notes() { return notes; }, get dawn() { return dawn; }, flags, get combat() { return combat; }, get wh() { return wh; }, get morgue() { return morgue; }, get ward() { return ward; }, get story() { return story; }, get cellar() { return cellar; }, get tower() { return tower; }, get hall() { return hall; }, get scare() { return scare; }, get door() { return doorEvent; }, THREE, scene, camera, player, glassEvent, lights, instab, audio, renderer, enter,
+  window.__g = { get tunnelHands() { return tunnelHands; }, sideFold, drainPresence, get space() { return space; }, get breath() { return breath; }, rats, say, get notes() { return notes; }, get dawn() { return dawn; }, flags, get combat() { return combat; }, get wh() { return wh; }, get morgue() { return morgue; }, get ward() { return ward; }, get story() { return story; }, get cellar() { return cellar; }, get tower() { return tower; }, get hall() { return hall; }, get scare() { return scare; }, get door() { return doorEvent; }, THREE, scene, camera, player, glassEvent, lights, instab, audio, renderer, enter,
     sim(sec, dt = 0.05) { for (let t = 0; t < sec; t += dt) tick(dt); },
     tp(z, yaw = 0) { player.pos.set(0.1, 1.62, z); player.yaw = yaw; player.pitch = 0; } };
   window.__g.gaze=gaze;

@@ -151,23 +151,24 @@ function slab(S, at, dirs, c, R, dir, lift, key, tone, uvk) {
 }
 
 // disposizione varia: mai due pose uguali vicine, distanze minime, destre e sinistre, taglie, angoli. area: [a0, a1, y0, y1]; poses: un nome ripetuto esce piu' spesso;
-// watch: quota di mani 'vigili'; verso: -1 se la luce verso cui si tendono sta a sinistra; avoid: rettangoli liberi [a, y, larghezza, altezza]
-export function scatterHands({ area: [a0, a1, y0, y1], count = 6, seed = 1, minGap = .62, poses = Object.keys(HAND_POSES), avoid = [], scale = [.94, 1.18], watch = 0, verso = 1 }) {
+// watch: quota di mani 'vigili'; verso: -1 se la luce verso cui si tendono sta a sinistra; avoid: rettangoli liberi [a, y, larghezza, altezza]; focus: punto [a, y] verso cui si tendono tutte
+export function scatterHands({ area: [a0, a1, y0, y1], count = 6, seed = 1, minGap = .62, poses = Object.keys(HAND_POSES), avoid = [], scale = [.94, 1.18], watch = 0, verso = 1, focus = null }) {
   const out = []; let last = '';
   for (let tries = 0; out.length < count && tries < count * 90; tries++) {
     const h = (k) => H(tries + seed * 131, k * 5 + 1, seed + k), a = lerp(a0, a1, h(1)), y = lerp(y0, y1, h(2));
     if (out.some((o) => Math.hypot(o.a - a, (o.y - y) * 1.15) < minGap) || avoid.some(([p, q, w, v]) => Math.abs(a - p) < w / 2 + .25 && Math.abs(y - q) < v / 2 + .25)) continue;
     const near = [...out].sort((p, q) => Math.hypot(p.a - a, p.y - y) - Math.hypot(q.a - a, q.y - y)).slice(0, 2).map((o) => o.pose), free = poses.filter((p) => p !== last && !near.includes(p)), pose = free.length ? free[Math.floor(h(3) * free.length) % free.length] : poses[0]; last = pose;
     const phi = HAND_POSES[pose].phi;
-    out.push({ a, y, pose, seed: tries * 17 + seed, left: h(4) > .5, scale: lerp(scale[0], scale[1], h(5)), life: h(7) < watch && !HAND_POSES[pose].touch ? 'vigile' : h(6) > .45 ? 'viva' : 'ferma', phi: verso < 0 ? PI - phi : phi });
+    out.push({ a, y, pose, seed: tries * 17 + seed, left: h(4) > .5, scale: lerp(scale[0], scale[1], h(5)), life: h(7) < watch && !HAND_POSES[pose].touch ? 'vigile' : h(6) > .45 ? 'viva' : 'ferma', phi: focus && !HAND_POSES[pose].touch && pose !== 'pendente' ? Math.atan2(focus[1] - y, focus[0] - a) : verso < 0 ? PI - phi : phi });
   }
   return out;
 }
 
 // wall: { mesh (o elenco: pietre + fondo delle fughe), o:[x,y,z] (punto a=0,y=0), r:[..] (verso di a), n:[..] (verso la stanza) } nelle coordinate di parent; hands: [{ a, y, pose, left, scale, life, phi?, seed? }]
+// hands[].range: moltiplica la distanza a cui una mano 'vigile' si accorge di chi arriva (1 = da 2,7 m)
 // key(v): scrive in v la posizione mondo della luce principale e ritorna la sua forza 0..1 (di solito la torcia); fixed: quella luce non si muove (finestra, lampada), le ombre si calcolano solo quando si muove la mano
-// drop: lunghezza massima dell'ombra in metri; pale: chiarezza della pelle
-export async function createWallHands({ parent, wall, hands, material, base = 'assets/', floor = null, tone = .42, pale = 1, uvScale = 1.1, low = globalThis.__quality === 'low', key = null, fixed = false, lift = fixed ? 0 : .75, drop = fixed ? .30 : .16 }) {
+// drop: lunghezza massima dell'ombra in metri; pale: chiarezza della pelle; cold: 0..1 pelle piu' livida, per staccare dalle luci calde; crack: spessore delle crepe
+export async function createWallHands({ parent, wall, hands, material, base = 'assets/', floor = null, tone = .42, pale = 1, cold = 0, crack = 1, uvScale = 1.1, low = globalThis.__quality === 'low', key = null, fixed = false, lift = fixed ? 0 : .75, drop = fixed ? .30 : .16 }) {
   const src = await loadWallHand(base), group = new THREE.Group(); group.name = 'mani-del-muro'; parent.add(group);
   const o = new V3(...wall.o), r = new V3(...wall.r), n = new V3(...wall.n), ex = new V3().crossVectors(UP, n), flip = Math.sign(ex.dot(r)) || 1, tmp = new V3();
   const at = ([a, y, z]) => [o.x + r.x * a + n.x * z, o.y + y, o.z + r.z * a + n.z * z], dirs = ([a, y, z]) => nrm(r.x * a + n.x * z, y, r.z * a + n.z * z), toWall = (v) => { v.sub(o); return v.set(v.dot(r), v.y, v.dot(n)); };
@@ -194,7 +195,7 @@ export async function createWallHands({ parent, wall, hands, material, base = 'a
     }
     // crepe: strisce sottili appoggiate alla quota vera delle pietre
     for (let k = 0; k < (low ? 4 : 9); k++) {
-      const i = Math.floor((k + rh(k, 50)) / 9 * N) % N; let [a, y] = c.poly[i], pz = null; const dir = Math.atan2(y - c.at[1], a - c.at[0]) + (rh(k, 51) - .5) * .8, steps = 6 + Math.floor(16 * rh(k, 53) ** 1.4), w0 = .0022 + .0024 * rh(k, 52); let w = w0;
+      const i = Math.floor((k + rh(k, 50)) / 9 * N) % N; let [a, y] = c.poly[i], pz = null; const dir = Math.atan2(y - c.at[1], a - c.at[0]) + (rh(k, 51) - .5) * .8, steps = 6 + Math.floor(16 * rh(k, 53) ** 1.4), w0 = (.0022 + .0024 * rh(k, 52)) * crack; let w = w0;
       for (let s = 0; s < steps; s++) {
         const t = dir + (rh(k * 23 + s, 55) - .5) * 2.1, l = .007 + .016 * rh(k * 23 + s, 54), a2 = a + Math.cos(t) * l, y2 = y + Math.sin(t) * l, w2 = w0 * (1 - (s + 1) / steps) * (.6 + .8 * rh(k * 23 + s, 56)) + .0003, z1 = pz ?? depth(ci, a, y), z2 = depth(ci, a2, y2), nx = -Math.sin(t), ny = Math.cos(t);
         if (z1 !== null && z2 !== null && Math.abs(z1 - z2) < .03) { const e = .0014, Q = [[a + nx * w, y + ny * w, z1 + e], [a - nx * w, y - ny * w, z1 + e], [a2 - nx * w2, y2 - ny * w2, z2 + e], [a2 + nx * w2, y2 + ny * w2, z2 + e]].map(at), d = [.006, .005, .004]; S.quad(Q, n.toArray(), [[0, 0], [.01, 0], [.01, .01], [0, .01]], [d, d, d, d]); }
@@ -209,7 +210,7 @@ export async function createWallHands({ parent, wall, hands, material, base = 'a
   const n0 = specs.length, tex = (w) => { const t = new THREE.DataTexture(new Float32Array(w * n0 * 4), w, n0, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; }, bones = tex(ROW), segs = tex(SEG * 2 + 1), rig = rigOf(src), uK = { value: .6 };
   const L = new V3(), eye = new V3(), inv = new THREE.Matrix4(), light = () => { let k = .55; if (key) { k = key(L); L.applyMatrix4(inv); } else L.copy(eye); L.y += lift; return k; };
   group.updateWorldMatrix(true, false); inv.copy(group.matrixWorld).invert(); eye.set(o.x + n.x * 2, o.y + 1.6, o.z + n.z * 2); light();
-  const list = specs.map((h, i) => createHand({ rig, h, cut: cuts[i], row: i, bones: bones.image.data, segs: segs.image.data, drop, basis: { ex, n, pos: at([h.a, h.y, 0]), flip }, L, pale, group }));
+  const list = specs.map((h, i) => createHand({ rig, h, cut: cuts[i], row: i, bones: bones.image.data, segs: segs.image.data, drop, basis: { ex, n, pos: at([h.a, h.y, 0]), flip }, L, pale, cold, group }));
   const mat = skin(src, { uBones: { value: bones }, uWall: { value: new THREE.Vector4(n.x, n.y, n.z, -n.dot(o)) } }), hub = new THREE.Box3().setFromPoints(list.map((m) => m.root.position)).expandByScalar(.45).getBoundingSphere(new THREE.Sphere());
   const lods = low ? ['mano-lontana', 'mano-folla'] : ['mano-vicina', 'mano-lontana', 'mano-folla'], reachOf = low ? [2.4, 99] : [2.3, 5, 99], most = low ? [6, 999] : [4, 12, 999];
   const batches = lods.map((name) => [false, true].map((left) => {
@@ -258,10 +259,10 @@ function shadowGeometry(list, at, fixed) {
   }
   const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', p, 3], ['aAt', q, 2], ['aEdge', e, 2], ['aRow', w, 1]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); g.setIndex(ix); return g;
 }
-function createHand({ rig, h, cut, row, bones, segs, drop, basis, L, pale, group }) {
+function createHand({ rig, h, cut, row, bones, segs, drop, basis, L, pale, cold, group }) {
   const P = h.P, rnd = (k) => H(h.seed, k, 77), root = new THREE.Group(), mirror = new THREE.Group(), reach = new THREE.Group(), model = rig.bones.clone(true), B = {}; root.name = 'mano-' + h.pose;
   root.position.set(...basis.pos); root.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(basis.ex, UP, basis.n)); root.updateMatrix(); root.matrixAutoUpdate = false; group.add(root); mirror.scale.set(h.left ? -h.S : h.S, h.S, h.S); mirror.add(reach); reach.add(model);
-  model.traverse((o) => { if (o.isBone) B[o.name] = o; }); const chain = rig.names.map((k) => B[k]), tint = new THREE.Color().setHSL(.055 + .03 * rnd(1), .10 + .16 * rnd(2), .46 + .12 * rnd(3)).multiplyScalar(pale), at0 = row * ROW * 4; bones.set([tint.r, tint.g, tint.b, 1], at0 + BONES * 12);
+  model.traverse((o) => { if (o.isBone) B[o.name] = o; }); const chain = rig.names.map((k) => B[k]), tint = new THREE.Color().setHSL(.055 + .03 * rnd(1), .10 + .16 * rnd(2), .46 + .12 * rnd(3)).multiplyScalar(pale).multiply(new THREE.Color(1 - .10 * cold, 1 + .02 * cold, 1 + .26 * cold)), at0 = row * ROW * 4; bones.set([tint.r, tint.g, tint.b, 1], at0 + BONES * 12);
   const rest = {}; for (const k in B) rest[k] = B[k].quaternion.clone();
   // il modello esce dal muro: braccio lungo +z, dorso verso +y, polso nell'origine
   model.updateMatrixWorld(true); const m4 = new THREE.Matrix4().copy(model.matrixWorld).invert(), aq = new THREE.Quaternion(), wp = new V3(), sc = new V3(); m4.clone().multiply(B.arm.matrixWorld).decompose(wp, aq, sc); m4.clone().multiply(B.wrist.matrixWorld).decompose(wp, new THREE.Quaternion(), sc);
@@ -297,7 +298,7 @@ function createHand({ rig, h, cut, row, bones, segs, drop, basis, L, pale, group
   const span = () => { const o2 = []; for (let i = 0; i < SEG; i++) { const k = row0 + i * 8; o2.push([segs[k], segs[k + 1], segs[k + 4] + segs[k + 6]], [segs[k + 2], segs[k + 3], segs[k + 5] + segs[k + 7]]); } return o2; };
   const write = () => chain.forEach((b, i) => { M.multiplyMatrices(root.matrix, b.matrixWorld).multiply(rig.inverse[i]); const e2 = M.elements, k = at0 + i * 12; for (let y = 0; y < 3; y++) for (let x = 0; x < 4; x++) bones[k + y * 4 + x] = e2[x * 4 + y]; });
   // movimento: lento, sfasato dal mignolo all'indice; ogni tanto una stretta. 'vigile': la mano si accorge di chi arriva
-  const life = h.life || 'ferma', ph = rnd(50) * 40, sp = .8 + .5 * rnd(51), S = { near: 0, grab: 0, wait: 0, twitch: 0, tx: 0, ty: 0, still: false, dist: 9 };
+  const life = h.life || 'ferma', ph = rnd(50) * 40, sp = .8 + .5 * rnd(51), S = { near: 0, grab: 0, far: 1 / (h.range || 1), wait: 0, twitch: 0, tx: 0, ty: 0, still: false, dist: 9 };
   const wave = (t, k) => Math.sin(t * .53 * sp + ph + k * .62) * .55 + Math.sin(t * .29 * sp + ph * 1.7 + k * .41) * .45;
   const act = (dt, t, eye, reduced) => {
     const m = reduced ? .25 : 1, alive = life !== 'ferma'; let near = 0;
@@ -322,7 +323,7 @@ function createHand({ rig, h, cut, row, bones, segs, drop, basis, L, pale, group
   return {
     root, row, spec: h, joints: J, state: S, cut, pose, add: pose.add, flipSign: basis.flip, span,
     update(dt, t, eye, L, reduced, frame, fixed) {   // ritorna 1 se si e' mossa, +2 se e' cambiata l'ombra
-      const p = root.position, dist = Math.hypot(eye.x - p.x, eye.z - p.z), dy = eye.y - p.y; S.dist = Math.hypot(dist, dy * .5); S.range = Math.hypot(dist, dy); eyeL.copy(eye).applyMatrix4(rootInv); S.dt = Math.min(.12, (S.dt || 0) + dt); let w = 0;
+      const p = root.position, dist = Math.hypot(eye.x - p.x, eye.z - p.z), dy = eye.y - p.y; S.dist = Math.hypot(dist, dy * .5) * S.far; S.range = Math.hypot(dist, dy); eyeL.copy(eye).applyMatrix4(rootInv); S.dt = Math.min(.12, (S.dt || 0) + dt); let w = 0;
       if (S.still && S.range > 3.6 && (frame + row) % (S.range > 7 ? 4 : 2)) return 0;
       if (S.range < 14 && (life !== 'ferma' || !S.still)) { act(S.dt, t, eye, reduced); refresh(); S.still = true; w = 1; } S.dt = 0;
       if (!S.lit || (fixed ? w : S.range < 7)) { Lw.copy(L).applyMatrix4(rootInv); shade(S.range > 4.5 && !P.touch && life !== 'ferma'); S.lit = true; w |= 2; }
