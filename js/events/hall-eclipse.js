@@ -3,9 +3,8 @@
 // Stessa interfaccia del gate di hall-pacman.js (onHold / update / reset / prepare), cosi' si innesta sul portale senza toccarlo.
 import * as THREE from 'three';
 import { createPacmanSigil } from './pacman-sigil.js';
-import { createSmokePuffs } from '../world/smoke-puffs.js';
 
-export const ECLIPSE = { elev: .54, radius: .185, lookUp: .36, ceilY: 6, open: 4.5, arrive: 3.5, arriveT: 6.5, feedAt: 10, seconds: 9, leave: 5.5, shut: 4.5, dist: 40 };
+export const ECLIPSE = { elev: .54, radius: .185, lookUp: .36, ceilY: 6, open: 9, arrive: 7, arriveT: 6.5, feedAt: 14, seconds: 10, slow: 1.8, leave: 5.5, shut: 6.5, dist: 24 };
 
 const SKY_VERT = `varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
 const SKY_FRAG = `precision highp float;
@@ -92,7 +91,6 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
   // il soffitto vero della sala (hall.js): i blocchi ne prendono la pietra
   G.openRoof = (ceiling) => { if (!ceiling) return; lid = ceiling; const map = ceiling.material?.map; if (map) { tiles.material.map = map; tiles.material.color.set(0x2a2a2e); tiles.material.needsUpdate = true; } lastRoof = -1; roof(0); };
 
-  let puffs = createSmokePuffs({ parent: group, count: lowQuality ? 36 : 64 });
   const E0 = new THREE.Vector3(), C = new THREE.Vector3(), M = new THREE.Vector3(), F = new THREE.Vector3(), P = new THREE.Vector3(), R = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   let A = null, saved = null, yaw0 = 0, pitch0 = 0, fed = false, feedEnd = 0;
   const dirAt = (azim, elev, out) => out.set(Math.sin(yaw0 + azim) * -Math.cos(elev), Math.sin(elev), -Math.cos(yaw0 + azim) * Math.cos(elev));
@@ -108,7 +106,7 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
   };
   G.begin = () => { if (G.state === 'draw') { G.state = 'show'; G.t = 0; bitten = false; sky.visible = true; audio?.swell?.(3.6, .5); } };
   const finish = () => {
-    G.state = 'done'; G.pitch = pitch0; sky.visible = false; roof(0); puffs.clear(); snd?.stop?.(1.4); snd = null;
+    G.state = 'done'; G.pitch = pitch0; sky.visible = false; roof(0); snd?.stop?.(1.4); snd = null;
     if (saved) { player.frozen = saved.frozen; player.motionOwner = saved.owner; if (controls) controls.lookOnly = saved.lookOnly; player.pitch = pitch0; camera.rotation.set(pitch0, yaw0, 0); }
     A?.endHold?.();
   };
@@ -118,11 +116,11 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
     A = portal; G.t += dt; U.uTime.value += dt; sigil.update(dt); sky.position.copy(camera.position);
     if (G.state !== 'show') return;
     const t = G.t, tClose = fed ? feedEnd : 1e9, tShut = tClose + 1.6 + Tn.leave;
-    const open = ss(t / Tn.open), shut = ss((t - tShut) / Tn.shut);
+    const open = clamp((t - .6) / Tn.open), shut = ss((t - tShut) / Tn.shut);
     roof(open * (1 - shut)); U.uOpen.value = ss(t / 2.5) * (1 - shut);
     A.dim = .6 * open * (1 - shut);
     // lo sguardo sale piano e torna giu' solo alla fine
-    G.pitch = lerp(lerp(pitch0, Tn.lookUp, ss((t - 1.2) / 5)), pitch0, shut);
+    G.pitch = lerp(lerp(pitch0, Tn.lookUp, ss((t - .3) / 5)), pitch0, shut);
     // arrivo: scivola da un lato, da piccolo e lontano; poi se ne va rimpicciolendo
     const arr = ss((t - Tn.arrive) / Tn.arriveT), away = ss((t - tClose - 1.6) / Tn.leave);
     dirAt(lerp(.42, 0, arr) - .25 * away, Tn.elev + .1 * away, U.uC.value);
@@ -140,20 +138,16 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
       const mr = Tn.radius * Tn.dist;
       M.copy(E0).addScaledVector(C, Tn.dist).addScaledVector(R, -.12 * mr).addScaledVector(P, -.12 * mr);
       F.set(E0.x * .3, 9, E0.z - 19);
-      const r = A.absorb({ mouth: M.toArray(), front: F.toArray(), seconds: Tn.seconds });
+      const r = A.absorb({ mouth: M.toArray(), front: F.toArray(), seconds: Tn.seconds, slow: Tn.slow });
       fed = true; feedEnd = t + r.duration + .6; G.stats = { fed: r.count };
-      // la colonna di fumo che sale dalla sala alla bocca, sempre piu' sottile
-      puffs.burst((i, rn) => { const u = (i + rn()) / (lowQuality ? 36 : 64), w = 1 - u, sp = 2.6 * w * w + .25;
-        return new THREE.Vector3(w * w * E0.x * .3 + 2 * w * u * F.x + u * u * M.x + (rn() - .5) * sp, w * w * 2 + 2 * w * u * F.y + u * u * M.y + (rn() - .5) * sp, w * w * (E0.z - 15) + 2 * w * u * F.z + u * u * M.z + (rn() - .5) * sp); }, 2.6, Tn.seconds * .8, 1.7);
     }
-    puffs.update(dt, camera);
     if (fed && t >= tShut + Tn.shut) finish();
   };
   G.reset = () => {
     snd?.stop?.(.6); snd = null; sigil.stop(); if (G.state !== 'idle' && G.state !== 'done' && saved) { player.frozen = saved.frozen; player.motionOwner = saved.owner; }
-    G.state = 'idle'; G.t = 0; fed = false; sky.visible = false; roof(0); puffs.clear(); U.uShow.value = U.uOpen.value = U.uSuck.value = 0;
+    G.state = 'idle'; G.t = 0; fed = false; sky.visible = false; roof(0); U.uShow.value = U.uOpen.value = U.uSuck.value = 0;
   };
-  G.prepare = async (renderer, camera_, scene) => { await puffs.ready; const v = sky.visible; sky.visible = true; try { renderer.compile(scene, camera_); } finally { sky.visible = v; } };
-  G.dispose = () => { G.reset(); sigil.dispose(); puffs.dispose(); puffs = null; for (const o of [sky, tiles]) { o.geometry.dispose(); o.material.dispose(); group.remove(o); } };
+  G.prepare = async (renderer, camera_, scene) => { const v = sky.visible; sky.visible = true; try { renderer.compile(scene, camera_); } finally { sky.visible = v; } };
+  G.dispose = () => { G.reset(); sigil.dispose(); for (const o of [sky, tiles]) { o.geometry.dispose(); o.material.dispose(); group.remove(o); } };
   return G;
 }

@@ -219,7 +219,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
           float orb = tq * (.55 + .35 * fract(phase * 2.3)) + phase * 6.1;
           p += vec3(sin(orb) * .07, cos(orb * .83 + phase) * .06, cos(orb * 1.17) * .07) * (1.0 - .8 * hornK);
           scale = aA.x * (.62 + .38 * S0.w) * (1.0 + loose * .5 + spread * 1.0) * (1.0 + .5 * (F.z > .5 ? 1.0 - smoothstep(.1, .62, h) : 0.0)) * mix(1.0, nh ? .3 + .8 * hornR : .62 - .3 * hornT, hornK);   // in basso fumo piu' gonfio; le corna sono sottili e si assottigliano in punta
-          alpha = L0.w * aA.y * (1.25 + 2.2 * mk) * vis * (1.0 - .42 * loose) * pow(1.0 - spread, 1.4) * mix(1.0, (nh ? 2.17 : 1.5) * (1.0 - .35 * hornT) * (hornP && hm > .5 ? .62 : 1.0), hornK) * (1.0 - .6 * smoothstep(.72, .88, h) * uSprite * clamp(E.w * .62 + F.w * .38, 0.0, 1.0));   // corna nitide
+          alpha = L0.w * aA.y * (1.25 + 2.2 * mk) * vis * (1.0 - .42 * loose) * pow(1.0 - spread, 1.4) * mix(1.0, (nh ? 2.17 : 1.5) * (1.0 - .35 * hornT) * (hornP && hm > .5 ? .62 : 1.0), hornK) * (1.0 - .6 * smoothstep(.72, .88, h) * uSprite * F.x * clamp(E.w * .62 + F.w * .38, 0.0, 1.0));   // corna nitide
           erode = .12 + spread * .8 + loose * .36;
           behind = smoothstep(uPortal.z + .12, uPortal.z - .4, p.z) * F.x;
           float dc = distance(cameraPosition, c);
@@ -284,10 +284,13 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
         float pd = length(p - uPortal.xyz), front = smoothstep(-1.0, 3.0, p.z - uPortal.z) * (1.0 - behind);
         vec3 base = L0.rgb * (.5 + .8 * lit) * (.8 + .4 * fract(phase * 7.3));
         vCol = base + mix(vec3(.24, .12, .4), L0.rgb * 3.0, .5) * exp(-pd / 8.0) * uGlow * (.25 + .75 * front) * .5 * (.35 + lit) * .6;
+        ${ceil > HALL.y1 ? '{ float up = smoothstep(2.6, 7.0, p.y); vCol = mix(vCol, vec3(.14, .145, .19), up); vAlpha = min(1.0, vAlpha * (1.0 + 1.4 * up)); }' : ''}   // senza tetto: contro il cielo (piu' chiaro del nero della sala) restano dello stesso grigio
         vPal = vCol; vEm0 = L1.rgb; vEm1 = L2.rgb; vTm = L4.xy; vTint = .88 + .24 * fract(phase * 3.7); vLod = lod; vVn = vein; vEmb = emb; vCore = core; vTile = tid;
+        ${ceil > HALL.y1 ? '{ float cool = 1.0 - smoothstep(2.6, 5.0, p.y); vEmb *= cool; vVn *= cool; vCore *= cool; }' : ''}   // salendo si spengono braci e venature
         vB = vec3((vWorld.x - cc.x) / sxw, (vWorld.y - cc.y) / syw + 1.05 / max(L3.y, .2), (vWorld.z - cc.z) / sxw);   // posizione nel corpo: le vene seguono la figura anche quando si muove
         if (cull > .5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         #include <fog_vertex>
+        ${ceil > HALL.y1 ? '#ifdef USE_FOG\n vFogDepth = min(vFogDepth, 16.0);\n #endif' : ''}   // senza tetto: salendo restano del colore che hanno in sala, la nebbia non li spegne
       }`,
     fragmentShader: `uniform sampler2D uMap, uNoise; uniform float uTime; uniform vec4 uPortal; uniform vec2 uAx;
       varying vec2 vUv; varying float vAlpha, vErode, vSeed, vBehind; varying vec3 vWorld, vCol;
@@ -405,7 +408,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
       vec4 mvPosition = modelViewMatrix * vec4(wp, 1.0);
       gl_Position = projectionMatrix * mvPosition;
       vUv = uv; vSeed = fract(aB.x * .173); vSp = spread; vMat = mat; vHm = L4.w;
-      vA = S3.w * fs * smoothstep(.5, 1.6, -mvPosition.z);
+      vA = S3.w * fs * F.x * smoothstep(.5, 1.6, -mvPosition.z);
       float pd = length(c - uPortal.xyz); vCol = (L0.rgb * .52 + vec3(.075, .08, .095)) * 2.4 + vec3(.2, .1, .34) * exp(-pd / 9.0) * uGlow * .45 * .7;   // volti e corna piu' leggibili: fumo chiaro, appena tinto dalla tavolozza
       #include <fog_vertex>
     }`;
@@ -718,7 +721,8 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
       let kS = 0, resistK = 0;
       if (c.suck && t >= c.suck.t0) {   // il corpo si scioglie in fumo, si allunga verso la bocca e sparisce all'ultimo
         const kR = clamp((t - c.suck.t0) / c.suck.T, 0, 1), rho = c.suck.rho || 0; kS = rho > 0 ? clamp((kR - rho) / (1 - rho), 0, 1) : kR; resistK = rho > 0 ? smooth(kR / rho, 0, 1) * (kR < rho ? 1 : 1 - kS) : 0;
-        loose = lerp(loose, 1, Math.max(smooth(kS, 0, .55), .35 * resistK)); vis *= 1 - Math.pow(smooth(kS, .12, 1), 1.15);   // la figura sfuma piano piano lungo tutto l'avvicinamento (non di colpo alla fine) spread = Math.max(spread, .6 * smooth(kS, .2, .9));
+        const keep = c.suck.keep;   // keep: salita lunga (eclissi), restano fumo com'e' fin quasi alla bocca
+        loose = lerp(loose, keep ? .15 : 1, Math.max(smooth(kS, 0, .55), .35 * resistK)); vis *= 1 - Math.pow(smooth(kS, keep ? .78 : .12, 1), 1.15);   // la figura sfuma piano piano lungo tutto l'avvicinamento (non di colpo alla fine) spread = Math.max(spread, .6 * smooth(kS, .2, .9));
         if (kS >= 1) c.dead = true;
       }
       if (c.dead) vis = 0;
@@ -728,11 +732,13 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
       eye *= c.path ? .62 + .38 * gateOf(c, t) : (.72 + .28 * gateOf(c, t * .7)) * (1 + .5 * smooth(t, TIMELINE.tell - .3, TIMELINE.tell + .3));
       if (c.tier > 0 && c.path) eye = Math.max(eye, .95 * mat * (1 - spread));
       if (kS > 0) eye *= 1 - smooth(kS, .2, .9);
-      c.eye = clamp(eye, 0, 1.2);
+      // salita lunga (eclissi): le maschere (occhi, volto, mostro nel fumo) svaniscono appena parte il risucchio e alla bocca non ci sono piu'; il fumo resta
+      const face = c.suck?.keep && t >= c.suck.t0 ? 1 - smooth((t - c.suck.t0) / c.suck.T, 0, .72) : 1;
+      c.eye = clamp(eye, 0, 1.2) * face; c.face = face;
       const lit = c.path ? clamp(.12 + (c.pos[2] - (PORTAL.z + 1)) / 18, .12, .75) + (c.tier === 1 ? .22 : c.tier === 2 ? .3 : 0) + .3 * mat : (c.tier > 0 ? .2 : 0); const litB = A.litBoost * (c.tier > 0 ? 1 : .6);
       state[o + 3] = c.sy * (1 - .55 * smooth(kS, .5, 1)); state[o + 7] = c.sx * (1 - .55 * smooth(kS, .5, 1)); state[o + 11] = loose; state[o + 15] = vis;
       state[o + 16] = c.eye; state[o + 17] = spread; state[o + 18] = lit + litB; state[o + 19] = c.path && tau > 0 ? smooth(tau, .12, .3) : 0;
-      state[o + 20] = 1; state[o + 21] = kS > 0 ? Math.max(stretch, 1 + 1.6 * Math.sin(Math.PI * Math.min(1, kS * 1.1)), 1 + .7 * resistK) : (resistK > 0 ? Math.max(stretch, 1 + .7 * resistK) : stretch); state[o + 22] = c.tier; state[o + 23] = c.mat || 0;
+      state[o + 20] = face; state[o + 21] = kS > 0 ? Math.max(stretch, 1 + 1.6 * Math.sin(Math.PI * Math.min(1, kS * 1.1)), 1 + .7 * resistK) : (resistK > 0 ? Math.max(stretch, 1 + .7 * resistK) : stretch); state[o + 22] = c.tier; state[o + 23] = c.mat || 0;
       state[o] = c.pos[0]; state[o + 1] = c.pos[1]; state[o + 2] = c.pos[2];
     }
     // residui: nascono dal corpo delle creature in volo
@@ -807,7 +813,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
   A.release = () => { if (!A.live) return; A.gate?.release?.(); A.holding = false; A.live = false; sndRumble?.stop?.(1.5); movers.forEach((m) => m.b.stop(1.2)); sndRumble = null; movers.length = 0; for (const o of [smoke, eyes, eyes2, portal, spill, tallFog, spriteFace]) o.visible = false; };
   // --- Pac-Man (solo Alice): il tempo della regia si ferma quando le figure sono arrivate; il gate (hall-pacman.js) decide quando risucchiarle
   A.arm = (gate) => { A.gate = gate; };
-  A.absorb = ({ mouth, front, seconds = 4.6 }) => {   // mouth/front: punti [x,y,z] (dentro la bocca / davanti alla bocca). Ritorna la durata totale
+  A.absorb = ({ mouth, front, seconds = 4.6, slow = 1 }) => {   // slow: viaggio piu' lungo e partenze piu' scaglionate   // mouth/front: punti [x,y,z] (dentro la bocca / davanti alla bocca). Ritorna la durata totale
     const tcNow = A.t + A.held; let maxD = 1e-3; const live = C.filter((c) => !c.dead && c.vis > .02);
     for (const c of live) maxD = Math.max(maxD, Math.hypot(c.pos[0] - mouth[0], c.pos[1] - mouth[1], c.pos[2] - mouth[2]));
     let end = tcNow;
@@ -816,10 +822,10 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
       // gerarchia: lontane = strappate in fretta; intermedie = traiettoria ben leggibile; principali = piu' lunghe, resistono e tremano prima dello strappo
       const main = c.tier === 2 || c === watcher, far = !main && d > .62 * maxD;
       const T = main ? 2.3 + 1.0 * rnd() + .04 * d : far ? .8 + .5 * rnd() + .03 * d : (moving ? 1.1 : 1.5) + .9 * rnd() + .05 * d, rs = main ? .5 + .6 * rnd() : far ? 0 : .2 * rnd();
-      const t0 = tcNow + (moving ? 0 : (d / maxD) * Math.max(.5, seconds - 3.4) + rnd() * .35);
+      const t0 = tcNow + (moving ? 0 : (d / maxD) * Math.max(.5, seconds - 3.4) + rnd() * .35) + (slow > 1 ? rnd() * (slow - 1) * 3 : 0);
       const fr = [front[0] + (rnd() - .5) * 1.4, front[1] + (rnd() - .5) * 1.1, front[2] + (rnd() - .5) * 1.4], dl = Math.hypot(fr[0] - c.pos[0], fr[1] - c.pos[1], fr[2] - c.pos[2]) || 1;
-      c.suck = { t0, T, rho: rs / T, lean: main ? .9 + .5 * rnd() : .3, shake: main ? 1 : .4, dir: [(fr[0] - c.pos[0]) / dl, (fr[1] - c.pos[1]) / dl, (fr[2] - c.pos[2]) / dl], from: [c.pos[0], c.pos[1], c.pos[2]], ctrl: fr, to: [mouth[0] + (rnd() - .5) * .4, mouth[1] + (rnd() - .5) * .4, mouth[2] + (rnd() - .5) * .4], swirl: (main ? .5 : .3) + .5 * rnd() };
-      end = Math.max(end, t0 + T);
+      c.suck = { keep: slow > 1, t0, T: T * slow, rho: rs / T, lean: main ? .9 + .5 * rnd() : .3, shake: main ? 1 : .4, dir: [(fr[0] - c.pos[0]) / dl, (fr[1] - c.pos[1]) / dl, (fr[2] - c.pos[2]) / dl], from: [c.pos[0], c.pos[1], c.pos[2]], ctrl: fr, to: [mouth[0] + (rnd() - .5) * .4, mouth[1] + (rnd() - .5) * .4, mouth[2] + (rnd() - .5) * .4], swirl: (main ? .5 : .3) + .5 * rnd() };
+      end = Math.max(end, t0 + T * slow);
     }
     A.suckEnd = end; return { duration: end - tcNow, count: live.length };
   };
