@@ -34,8 +34,8 @@ const arc = async (page, cx, cy, r, a0, a1, n = 70) => {
       const info = await page.evaluate(() => { const A = __g.hall.alice; let held = false; for (let i = 0; i < 90; i++) { __g.sim(.5, 1 / 30); if (A.holding) held = true; } return { gate: !!A.gate, held, done: A.done, overlay: !!document.getElementById('pacman-sigil') }; });
       assert.equal(info.gate, true, qs + ': c\'e\' il Pac-Man'); assert.equal(info.held, true, qs + ': la sala aspetta il disegno'); assert.equal(info.overlay, true, qs + ': c\'e\' la guida'); assert.equal(info.done, false);
       assert.deepEqual(errors, [], 'nessun errore ' + qs); results[qs] = info; await ctx.close(); }
-    // ---- 2) Elisa (Alice ha l'eclissi, caso 4): il tempo si ferma, parte la ripresa (si forma di fianco, la camera entra, risucchia, esce) e le figure spariscono
-    if (on('2')) { const { ctx, page, errors } = await boot(browser, '?per=elisa&start=porta&debug=1'); await toPortal(page);
+    // ---- 2) la sequenza precedente (?eclissi=0): il tempo si ferma, parte la ripresa (si forma di fianco, la camera entra, risucchia, esce) e le figure spariscono
+    if (on('2')) { const { ctx, page, errors } = await boot(browser, '?per=elisa&eclissi=0&start=porta&debug=1'); await toPortal(page);
       assert.equal(await page.evaluate(() => !!__g.hall.alice.gate), true, 'Alice: gate presente');
       const cam0 = await page.evaluate(() => { const A = __g.hall.alice; for (let i = 0; i < 160 && !A.holding; i++) __g.sim(.25, 1 / 30); const c = __g.camera; return { p: c.position.toArray(), fov: c.fov, holding: A.holding, state: A.gate.state, alive: A.debug.C.filter((x) => !x.dead && x.vis > .02).length, frozen: __g.player.frozen, t: A.t }; });
       assert.ok(cam0.holding && cam0.state === 'draw', 'tempo fermo, tracciato da disegnare subito ' + JSON.stringify(cam0)); assert.ok(cam0.alive >= 6, 'le figure sono in sala (' + cam0.alive + ')'); assert.ok(cam0.frozen, 'giocatore fermo');
@@ -70,8 +70,8 @@ const arc = async (page, cx, cy, r, a0, a1, n = 70) => {
     if (on('3')) { const { ctx, page, errors } = await boot(browser, '?per=alice&pacman=0&start=porta&debug=1'); await toPortal(page);
       const info = await page.evaluate(() => { const A = __g.hall.alice; let held = false; for (let i = 0; i < 90; i++) { __g.sim(.5, 1 / 30); if (A.holding) held = true; } return { gate: !!A.gate, held, done: A.done }; });
       assert.equal(info.gate, false); assert.equal(info.held, false); assert.ok(info.done); assert.deepEqual(errors, []); await ctx.close(); }
-    // ---- 4) Alice: l'eclissi. Il soffitto si apre, lo sguardo sale, le figure salgono nel cielo, poi se ne va; il tetto resta aperto
-    if (on('4')) { const { ctx, page, errors } = await boot(browser, '?per=alice&start=porta&debug=1'); await toPortal(page);
+    // ---- 4) tutte le versioni: l'eclissi. Il soffitto si apre, lo sguardo sale, le figure salgono nel cielo, poi se ne va; il tetto resta aperto
+    if (on('4')) { const { ctx, page, errors } = await boot(browser, '?start=porta&debug=1'); await toPortal(page);
       const start = await page.evaluate(() => { const A = __g.hall.alice; for (let i = 0; i < 160 && !A.holding; i++) __g.sim(.25, 1 / 30); const G = A.gate; return { state: G.state, ecl: !!G.openRoof, alive: A.debug.C.filter((x) => !x.dead && x.vis > .02).length, pitch: __g.camera.rotation.x }; });
       assert.ok(start.ecl && start.state === 'draw' && start.alive >= 6, 'eclissi in attesa del disegno ' + JSON.stringify(start));
       await page.evaluate(() => { const G = __g.hall.alice.gate; G.sigil.stop(); G.begin(); });
