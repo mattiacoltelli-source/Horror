@@ -1,7 +1,7 @@
 // Le mani di suor Agnese: lo stesso modello delle mani del muro (17 ossa, pelle vera), montato dal polsino in giu' al posto di avambracci e dita del vecchio modello.
 // Si fa una volta sola sul modello condiviso, prima delle copie. Se il modello delle mani non arriva restano quelle di prima.
 import * as THREE from 'three';
-import { loadWallHand } from './wall-hands.js';
+import { loadWallHand, handWave } from './wall-hands.js';
 
 const V3 = THREE.Vector3, FINGERS = ['index', 'middle', 'ring', 'pinky'], { lerp } = THREE.MathUtils;
 // dal centro del polsino al polso, e verso del dorso, nella posa di riferimento del modello
@@ -61,7 +61,7 @@ export function createHandLife(root) {
       const k = state.tension, m = reduced ? .25 : 1, close = distance < 3.2;
       for (const h of hands) {
         if (h.near.length) for (const [list, on] of [[h.near, close], [h.far, !close]]) for (const o of list) o.visible = on;
-        const w = (n) => (Math.sin(t * .47 + h.ph + n * .62) * .55 + Math.sin(t * .27 + h.ph * 1.7 + n * .41) * .45) * m, tr = k * Math.sin(t * 21 + h.ph) * .008 * m;
+        const w = (n) => handWave(t, h.ph + n * 1.9, 1.05, n * .62) * m, tr = k * Math.sin(t * 21 + h.ph) * .008 * m;
         bend(h, 'wrist', lerp(REST.wrist[0], CLAW.wrist[0], k) + w(5) * .05 + tr, lerp(REST.wrist[1], CLAW.wrist[1], k) + w(7) * .03, 0);
         FINGERS.forEach((f, i) => { const a = REST[f], b = CLAW[f], s = w(4 - i) * (.10 + .06 * k), open = (1.35 - i) * lerp(REST.fan, CLAW.fan, k); bend(h, f + '1', lerp(a[0], b[0], k) + s * .5 + tr * i, 0, open); bend(h, f + '2', lerp(a[1], b[1], k) + s, 0, 0); bend(h, f + '3', lerp(a[2], b[2], k) + s * .6, 0, 0); });
         for (let j = 0; j < 3; j++) bend(h, 'thumb' + (j + 1), lerp(REST.thumb[j], CLAW.thumb[j], k) + w(8) * .05, 0, j ? 0 : -lerp(REST.close, CLAW.close, k));

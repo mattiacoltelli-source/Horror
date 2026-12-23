@@ -167,6 +167,13 @@ export function scatterHands({ area: [a0, a1, y0, y1], count = 6, seed = 1, minG
   return out;
 }
 
+// Movimento "vivo" delle dita (-1..1): l'orologio di ogni dito corre irregolare (si ferma, riparte, esita) e ogni tanto parte un piccolo scatto
+export function handWave(t, seed, speed = 1, lag = 0) {
+  const u = t + 1.15 * Math.sin(t * .67 + seed) + .55 * Math.sin(t * 1.63 + seed * 2.3);
+  const jerk = Math.pow(Math.max(0, Math.sin(t * .91 + seed * 3.1) * Math.sin(t * 1.77 + seed * 1.3)), 14);
+  return Math.sin(u * .62 * speed + seed * .4 + lag) * .55 + Math.sin(u * .35 * speed + seed * 1.7 + lag * .66) * .45 - jerk * .7;
+}
+
 // wall: { mesh (o elenco: pietre + fondo delle fughe), o:[x,y,z] (punto a=0,y=0), r:[..] (verso di a), n:[..] (verso la stanza) } nelle coordinate di parent; hands: [{ a, y, pose, left, scale, life, phi?, seed? }]
 // hands[].range: moltiplica la distanza a cui una mano 'vigile' si accorge di chi arriva (1 = da 2,7 m)
 // key(v): scrive in v la posizione mondo della luce principale e ritorna la sua forza 0..1 (di solito la torcia); fixed: quella luce non si muove (finestra, lampada), le ombre si calcolano solo quando si muove la mano
@@ -306,7 +313,7 @@ function createHand({ rig, h, cut, row, bones, segs, drop, basis, L, pale, cold,
   const write = () => chain.forEach((b, i) => { M.multiplyMatrices(root.matrix, b.matrixWorld).multiply(rig.inverse[i]); const e2 = M.elements, k = at0 + i * 12; for (let y = 0; y < 3; y++) for (let x = 0; x < 4; x++) bones[k + y * 4 + x] = e2[x * 4 + y]; });
   // movimento: lento, sfasato dal mignolo all'indice; ogni tanto una stretta. 'vigile': la mano si accorge di chi arriva
   const life = h.life || 'ferma', ph = rnd(50) * 40, sp = .8 + .5 * rnd(51), S = { near: 0, grab: 0, far: 1 / (h.range || 1), wait: 0, twitch: 0, tx: 0, ty: 0, still: false, dist: 9 };
-  const wave = (t, k) => Math.sin(t * .53 * sp + ph + k * .62) * .55 + Math.sin(t * .29 * sp + ph * 1.7 + k * .41) * .45;
+  const wave = (t, k) => handWave(t, ph + k * 1.9, sp * .95, k * .62);
   const act = (dt, t, eye, reduced) => {
     const m = reduced ? .25 : 1, alive = life !== 'ferma'; let near = 0;
     if (life === 'vigile') {
