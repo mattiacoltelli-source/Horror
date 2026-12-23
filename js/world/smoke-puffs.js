@@ -20,11 +20,12 @@ export function createSmokePuffs({ parent, count = 40, reduced = false }) {
     mesh, ready,
     clear() { mesh.visible = false; },
     // point(i, rnd) -> Vector3 dentro la figura; size = lato di una voluta; spread = secondi in cui nascono
-    burst(point, size, spread, opacity = 1.5) {
+    // delay(i, rnd) = dopo quanti secondi nasce la voluta i (se manca: a caso entro spread)
+    burst(point, size, spread, opacity = 1.5, delay = null) {
       if (reduced || !u.uAtlas.value) return;
       for (let i = 0; i < count; i++) {
         const p = point(i, rnd), life = 3 + rnd() * 2;
-        iPos.setXYZ(i, p.x, p.y, p.z); iA.setXYZW(i, -rnd() * spread / life, size * (.8 + rnd() * .4), (rnd() - .5) * 1.3, 1 + rnd() * .3); iB.setXY(i, rnd(), 0);
+        iPos.setXYZ(i, p.x, p.y, p.z); iA.setXYZW(i, -(delay ? Math.max(0, delay(i, rnd)) : rnd() * spread) / life, size * (.8 + rnd() * .4), (rnd() - .5) * 1.3, 1 + rnd() * .3); iB.setXY(i, rnd(), 0);
         vel.set([.04 + rnd() * .12, size * (.01 + rnd() * .03), life], i * 3);   // salita, crescita, durata
       }
       u.uOpacity.value = opacity; iPos.needsUpdate = iA.needsUpdate = iB.needsUpdate = true; mesh.visible = true;
