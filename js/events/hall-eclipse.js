@@ -74,20 +74,18 @@ const SKY_FRAG = `precision highp float;
       float fn = fbm(vec3(p.x * 2.3 + uTime * 1.5, fu * 1.3, uTime * .25)), fn2 = fbm(vec3(p.x * 6. + uTime * 3., fu * 3., 3.));
       float fa = smoothstep(.36, .74, fn * .72 + fn2 * .28) * exp(-fu * fu * .9) * smoothstep(2.9, 1.3, p.x) * smoothstep(.1, .46, hr) * step(0., p.x) * uFlow;
       col = mix(col, vec3(.095, .095, .125) * (.7 + .8 * fn2), min(1., fa * .95) * (1. - uPull));
-      // versione Alice: risucchio vero. Imbuto a tromba che si avvita nella gola, filamenti tirati per lungo che accelerano avvicinandosi, linee d'aria che convergono
+      // versione Alice: risucchio vero. Imbuto a tromba che si avvita nella gola, sbuffi tirati per lungo che accelerano avvicinandosi
       if (uPull > 0. && uFlow > 0. && hr < 3.4) {
         float x = max(p.x, 0.), s = hr * hr * .7 + hr * .8, run = s + uTime * 1.9;   // s va come hr^2: a velocita' costante in s, il fumo accelera verso la gola
         float wd = .025 + .08 * x + .13 * x * x, tw = sin(sqrt(hr) * 7.5 + uTime * 3.2) * .55 * smoothstep(.1, .7, hr) * smoothstep(2.2, .6, hr);
         float fu = p.y / wd + tw + (vn(vec3(run * .9, p.y * 2., 1.)) - .5) * .7;
         float str = vn(vec3(fu * 3.1, run * 1.7, .5)) * .68 + vn(vec3(fu * 7.5 + 4., run * 3.1, 2.)) * .32;
-        float fil = smoothstep(.45, .8, str), gulp = smoothstep(.3, .75, vn(vec3(run * 2.3, 3., 7.)));
+        float gulp = smoothstep(.3, .75, vn(vec3(run * 2.3, 3., 7.)));
         float env = exp(-fu * fu * .75) * smoothstep(3., 1.7, p.x) * smoothstep(.06, .34, hr) * step(0., p.x);
-        float far = smoothstep(.7, 1.9, hr), soft = smoothstep(.34, .76, fn * .7 + fn2 * .3);   // lontano e' ancora fumo morbido, vicino alla gola si tira in fili
-        float body_ = env * mix(.2 + .95 * fil, .12 + .55 * soft + .16 * fil, far) * (.6 + .65 * gulp) * (1. + .7 * exp(-pow((hr - .48) * 2.6, 2.)));
-        col = mix(col, vec3(.095, .095, .125) * (.7 + mix(.95 * fil, .5 * soft, far) + .25 * gulp), min(1., body_ * 1.05) * uFlow);
-        float wa = atan(p.y, x + .001), cone = smoothstep(1.15, .25, abs(wa)) * smoothstep(2.3, 1., hr) * smoothstep(.28, .7, hr) * step(0., p.x);
-        float ray = smoothstep(.66, .9, vn(vec3(wa * 17. + tw, s * 1.1 + uTime * 3.4, 9.)));
-        col += vec3(.055, .060, .085) * ray * cone * uFlow;
+        // stesso fumo delle figure (hall-portal, contro il cielo): stesso grigio vCol * mix(.5, 1.18, c), stessa trasparenza, sbuffi morbidi
+        float c = vn(vec3(fu * 1.6, run * 1.5, 4.)) * .65 + vn(vec3(p * 11. + run * .7, uTime * .3)) * .35;
+        float body_ = env * smoothstep(.22, .78, c * .75 + str * .45) * (.75 + .35 * gulp);
+        col = mix(col, vec3(.14, .145, .19) * mix(.5, 1.18, c), min(.5, body_ * .55) * uFlow);
       }
     }
     gl_FragColor = vec4(col * uOpen, 1.);
@@ -157,7 +155,7 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
   };
   // fine: il tetto resta aperto (e il cielo resta) finche' si e' nella stanza; torna solo ricominciando (reset)
   const finish = () => {
-    G.state = 'done'; G.pitch = pitch0; roof(1); if (A) A.yearn = 0; U.uShow.value = U.uSuck.value = U.uFlow.value = 0; puffs.clear(); snd?.stop?.(1.4); snd = null;
+    G.state = 'done'; G.pitch = pitch0; roof(1); U.uShow.value = U.uSuck.value = U.uFlow.value = 0; puffs.clear(); snd?.stop?.(1.4); snd = null;
     if (saved) { player.frozen = saved.frozen; player.motionOwner = saved.owner; if (controls) controls.lookOnly = saved.lookOnly; player.pitch = pitch0; camera.rotation.set(pitch0, yaw0, 0); }
     A?.endHold?.();
   };
@@ -181,11 +179,9 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
     A = portal; G.t += dt; sigil.update(dt);
     if (G.state === 'open' || G.state === 'draw') {
       if (!Tn.smokeDraw) return;
-      // il tetto si apre e lo sguardo sale; poi i fili di fumo della folla seguono il disegno
+      // il tetto si apre e lo sguardo sale, poi si disegna
       tr += dt; roof(clamp((tr - .6) / Tn.open)); U.uOpen.value = ss(tr / 2.5); A.dim = .6 * ss(tr / Tn.open); G.pitch = lerp(pitch0, Tn.lookUp, ss((tr - .3) / 5));
       if (G.state === 'open') { if (tr >= Tn.drawAt) startDraw(); return; }
-      const k = sigil.tr.progress(), in_ = ss((tr - Tn.drawAt) / 2.5);
-      U.uFlow.value = in_ * (.3 + .7 * k); A.yearn = in_ * (.4 + .6 * k);
       return;
     }
     if (G.state !== 'show') return;
@@ -204,8 +200,7 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
     U.uT.value = smoked ? tMode : -1; U.uShow.value = smoked && away < 1 ? 1 : 0;
     puffs.update(dt, camera);
     const gape = ss((t - Tn.feedAt + 1.6) / 2.4) * (1 - ss((t - tClose) / 1.3));
-    const drawn = Tn.smokeDraw ? 1 - ss((t - Tn.arrive + .8) / 3) : 0; A.yearn = drawn;
-    U.uFlow.value = fed ? ss((t - Tn.feedAt - 1) / 3) * (1 - ss((t - tClose + 2.5) / 2.5)) : drawn;
+    U.uFlow.value = fed ? ss((t - Tn.feedAt - 1) / 3) * (1 - ss((t - tClose + 2.5) / 2.5)) : 0;   // il risucchio parte solo a Pac-Man completo
     // col disegno di fumo nasce gia' con la forma tracciata (bocca aperta), poi la spalanca e morde
     const rest = Tn.smokeDraw ? .6 : .03;
     U.uMouth.value = lerp(lerp(rest, .71 * (1 + .035 * Math.sin(t * 2.3)), gape), .03, ss((t - tClose) / 1.3)); U.uSuck.value = gape;
@@ -225,7 +220,7 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
   };
   G.reset = () => {
     snd?.stop?.(.6); snd = null; sigil.stop(); puffs.clear(); if (G.state !== 'idle' && G.state !== 'done' && saved) { player.frozen = saved.frozen; player.motionOwner = saved.owner; }
-    G.state = 'idle'; G.t = 0; tr = 0; fed = false; if (A) A.yearn = 0; sky.visible = false; roof(0); U.uShow.value = U.uOpen.value = U.uSuck.value = U.uFlow.value = 0;
+    G.state = 'idle'; G.t = 0; tr = 0; fed = false; sky.visible = false; roof(0); U.uShow.value = U.uOpen.value = U.uSuck.value = U.uFlow.value = 0;
   };
   G.prepare = async (renderer, camera_, scene) => { await puffs.ready; const v = sky.visible; sky.visible = true; try { renderer.compile(scene, camera_); } finally { sky.visible = v; } };
   G.dispose = () => { G.reset(); sigil.dispose(); puffs.dispose(); puffs = null; for (const o of [sky, tiles]) { o.geometry.dispose(); o.material.dispose(); group.remove(o); } };

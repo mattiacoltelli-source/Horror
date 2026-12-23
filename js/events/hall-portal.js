@@ -740,10 +740,6 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
       state[o + 16] = c.eye; state[o + 17] = spread; state[o + 18] = lit + litB; state[o + 19] = c.path && tau > 0 ? smooth(tau, .12, .3) : 0;
       state[o + 20] = face; state[o + 21] = kS > 0 ? Math.max(stretch, 1 + 1.6 * Math.sin(Math.PI * Math.min(1, kS * 1.1)), 1 + .7 * resistK) : (resistK > 0 ? Math.max(stretch, 1 + .7 * resistK) : stretch); state[o + 22] = c.tier; state[o + 23] = c.mat || 0;
       state[o] = c.pos[0]; state[o + 1] = c.pos[1]; state[o + 2] = c.pos[2];
-      if (A.yearn > 0 && !c.suck && A.gate) {   // si protendono verso il disegno nel cielo (eclissi col fumo): si allungano in alto a ondate
-        const y = A.yearn * (.7 + .3 * Math.sin(t * 1.1 + c.seed * 3)), dx = cam.x - c.pos[0], dz = cam.z - 9 - c.pos[2], d = Math.hypot(dx, dz) || 1;
-        state[o] += dx / d * .45 * y; state[o + 2] += dz / d * .45 * y; state[o + 3] *= 1 + .5 * y; state[o + 21] = Math.max(state[o + 21], 1 + 1.1 * y);
-      }
     }
     // residui: nascono dal corpo delle creature in volo
     if (invading) {

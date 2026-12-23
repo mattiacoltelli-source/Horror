@@ -99,8 +99,8 @@ const arc = async (page, cx, cy, r, a0, a1, n = 70) => {
       assert.equal(await page.evaluate(() => __g.hall.alice.gate.sigil.assisted), false, 'disegnato a mano');
       for (const [n, sec] of [['f3', 1.2], ['f4', 2], ['f5', 3], ['f6', 6]]) { await page.evaluate((x) => __g.sim(x, 1 / 30), sec); await shot(page, n); }
       for (let i = 0; i < 100; i++) { if (await page.evaluate(() => __g.hall.alice.gate.state === 'done')) break; await page.evaluate(() => __g.sim(.5, 1 / 30)); }
-      const end = await page.evaluate(() => { const A = __g.hall.alice; return { state: A.gate.state, yearn: A.yearn, frozen: __g.player.frozen, fed: A.gate.stats?.fed }; });
-      assert.ok(end.state === 'done' && !end.yearn && !end.frozen && end.fed > 0, 'fine ' + JSON.stringify(end));
+      const end = await page.evaluate(() => { const A = __g.hall.alice; return { state: A.gate.state, frozen: __g.player.frozen, fed: A.gate.stats?.fed }; });
+      assert.ok(end.state === 'done' && !end.frozen && end.fed > 0, 'fine ' + JSON.stringify(end));
       assert.deepEqual(errors, [], 'nessun errore (fumo)'); results.fumo = end; await ctx.close(); }
     console.log('PASS hall pacman', JSON.stringify(results));
   } finally { await browser.close(); }
