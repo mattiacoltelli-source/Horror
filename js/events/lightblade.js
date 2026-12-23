@@ -1,15 +1,16 @@
 // FINALE ALTERNATIVO — L'ONDA DI PLASMA: si arriva nella torre dal portale della cripta con un nucleo di plasma in mano (accumulato attraversando le stelle).
 // Suor Agnese compare in fondo alla stanza e avanza piano. Quando vuoi premi ONDA: il nucleo si carica, poi una sfera d'urto bianca esplode da te e attraversa la stanza.
-// Dove passa, la suora evapora come un'ombra (fumo nero che sale, figura che si allunga e si assottiglia). Poi il finale.
+// Dove colpisce, la suora si consuma a chiazze morbide e si disfa in volute di fumo, come l'angelo della cappella. Poi il finale.
 // Nessuna luce in piu' nella scena: il nucleo e l'onda illuminano usando la luce "warm" della torre (numero di luci invariato, nessuna ricompilazione).
 import * as THREE from 'three';
 import { loadAgnese, createAgnesePresence } from '../world/agnese-presence.js';
+import { createSmokeBurst } from '../world/smoke-burst.js';
+import { getNoiseTexture } from './drain-presence-flow.js';
+
+const MELT = 4.6;   // secondi perche' la figura si consumi del tutto
 
 const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 2, 64, 64, 62);
   r.addColorStop(0, 'rgba(230,233,229,1)'); r.addColorStop(0.25, 'rgba(128,149,164,.55)'); r.addColorStop(1, 'rgba(89,103,116,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-const smokeTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  r.addColorStop(0, 'rgba(8,8,10,.9)'); r.addColorStop(0.5, 'rgba(10,10,14,.45)'); r.addColorStop(1, 'rgba(10,10,14,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
 
 export function createLightBlade({ group, camera, player, audio, say, warm, finish, z0, text }) {
@@ -81,26 +82,19 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
   const NB = 48, bPos = new Float32Array(NB * 3), bVel = Array.from({ length: NB }, () => new THREE.Vector3());
   const bursts = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(bPos, 3)), new THREE.PointsMaterial({ map: glowTex, color: 0xb3b7b2, size: 0.12, sizeAttenuation: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0 })); bursts.visible = false; bursts.frustumCulled = false; bursts.renderOrder = 12; group.add(bursts);
   const bStart = new THREE.Vector3(), bTarget = new THREE.Vector3(), bDir = new THREE.Vector3(); let bDur = 0.7, hot = -1;
-  // ---- morphing: la suora si scioglie in una spirale di fumo, dai piedi alla testa, con un bordo di plasma che la consuma ----
-  const DIS = { uDis: { value: 0 }, uC: { value: new THREE.Vector3() }, uImp: { value: new THREE.Vector3(0, 1.3, 0) }, uTop: { value: 1.95 } };
+  // ---- dissolvenza: si consuma a chiazze morbide, a partire dal punto colpito; il bordo si scurisce e diventa fumo ----
+  const DIS = { uShow: { value: 1 }, uImp: { value: new THREE.Vector3(0, 1.3, 0) }, uMelt: { value: getNoiseTexture() } };
   const patchDissolve = (mt) => {
     mt.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, DIS);
-      sh.vertexShader = 'uniform float uDis, uTop; uniform vec3 uC, uImp; varying float vP; varying vec3 vW;\nfloat dh(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }\n' + sh.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>
-        { vec4 wp = modelMatrix * vec4(transformed, 1.0); float h = clamp(wp.y / uTop, 0.0, 1.2);
-          float n = dh(floor(wp.xyz * 14.0)) * 0.5 + dh(floor(wp.xyz * 5.0)) * 0.5;
-          float fp = uDis * 1.55 - h + (n - 0.5) * 0.3 * min(1.0, uDis * 6.0); float p = uDis > 0.002 ? clamp(fp / 0.42, 0.0, 1.0) : 0.0; vP = p; p = p * p * (3.0 - 2.0 * p);
-          vec2 d = wp.xz - uC.xz; float r = length(d), a = atan(d.y, d.x) + p * (2.2 + h * 4.0) * (0.5 + n);
-          r *= 1.0 - 0.55 * p; wp.x = uC.x + cos(a) * r; wp.z = uC.z + sin(a) * r;
-          wp.y += p * p * (0.35 + h * 1.1 + n * 0.5);
-          wp.xyz = mix(wp.xyz, uImp + (wp.xyz - uImp) * 0.5, p * 0.35 * (1.0 - h * 0.5));
-          vW = wp.xyz; transformed = (inverse(modelMatrix) * wp).xyz; }`);
-      sh.fragmentShader = 'varying float vP; varying vec3 vW;\nfloat fh(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }\n' + sh.fragmentShader
+      sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = 'uniform sampler2D uMelt; uniform float uShow; uniform vec3 uImp; varying vec3 vW;\n' + sh.fragmentShader
         .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
-          float fn = fh(floor(vW * 38.0)) * 0.6 + fh(floor(vW * 15.0)) * 0.4;
-          if (vP > 0.02 && vP + (fn - 0.5) * 0.5 > 0.92) discard;`)
-        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          { float ed = smoothstep(0.0, 0.1, vP) * (1.0 - smoothstep(0.35, 0.8, vP)); totalEmissiveRadiance += vec3(0.22, 0.29, 0.32) * ed * 0.8; diffuseColor.rgb *= 1.0 - 0.7 * smoothstep(0.3, 0.9, vP); }`);
+          float eat = 1.0;
+          if (uShow < 1.0) { vec3 q = vW - uImp;
+            float n = texture2D(uMelt, vec2(q.x + q.z * .6, q.y) * .62).r * .65 + texture2D(uMelt, vec2(q.z - q.x * .4, q.y + .37) * 1.15).g * .35;
+            eat = smoothstep(-.3, .3, uShow * 2.0 - .3 - n - .4 * (1.0 - min(1.0, length(q) / 1.3)));
+            diffuseColor.a *= eat; diffuseColor.rgb *= .12 + .88 * eat * eat; if (diffuseColor.a < .03) discard; }`);
     };
     mt.customProgramCacheKey = () => 'nun-dissolve';
   };
@@ -114,12 +108,8 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
     m.traverse((o) => { if (o.isMesh) { o.material = [].concat(o.material).map((mt) => { const k = mt.clone(); k.transparent = true; patchDissolve(k); mats.push(k); matColors.push(k.color.clone()); return k; }); if (o.material.length === 1) o.material = o.material[0]; } });
     nun.add(m); model = m; actor = B.actor = createAgnesePresence({root:m,animations:g.animations,container:nun,view:camera,audio}); actor.stop(); B.ready = true;
   }).catch((e) => { console.warn('onda di plasma: modello della suora non disponibile', e); B.failed = true; });
-  B.prepare = async () => { await B.load(); return [nun,hand,bolt,wave,ring,burst,bursts,flash,smoke.pts]; };
-  // ---- fumo d'ombra ----
-  const N = 70, smoke = { pos: new Float32Array(N * 3), vel: [], life: new Float32Array(N), pts: null };
-  { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(smoke.pos, 3));
-    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: smokeTex, color: 0x000000, size: 0.8, sizeAttenuation: true, transparent: true, depthWrite: false, opacity: 0, fog: false })); pts.frustumCulled = false; pts.visible = false; group.add(pts); smoke.pts = pts;
-    for (let i = 0; i < N; i++) smoke.vel.push(new THREE.Vector3()); }
+  B.prepare = async () => { await B.load(); await smoke.ready; return [nun,hand,bolt,wave,ring,burst,bursts,flash,smoke.mesh]; };
+  const smoke = createSmokeBurst({ parent: group, camera, reduced });
 
   const dir = new THREE.Vector3(), btn = () => document.getElementById('fire');
   let onKey = null, saved = null, waveO = new THREE.Vector3(), nunDist = 99, dis = -1, away = new THREE.Vector3();
@@ -134,10 +124,10 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
     saved = { c: warm.color.getHex(), i: warm.intensity }; warm.color.setHex(0x9ca9b0);
     onKey = (e) => { if (e.code === 'Space') release(); }; addEventListener('keydown', onKey);
     const b = btn(); if (b) { B.onBtn = (e) => { e.preventDefault(); release(); }; b.addEventListener('pointerdown', B.onBtn); }
-    await B.load();
+    await B.load(); await smoke.ready;
     if (!B.active || generation !== startGeneration) return;
     if (B.failed) { B.state = 'end'; B.t = 2.5; return; }
-    nun.position.set(0, 0, player.pos.z - 9.5); nun.rotation.set(0, Math.atan2(player.pos.x-nun.position.x,player.pos.z-nun.position.z), 0); nun.visible = true; for (let i=0;i<mats.length;i++) { mats[i].opacity = 1; mats[i].color.copy(matColors[i]); } DIS.uDis.value = 0;
+    nun.position.set(0, 0, player.pos.z - 9.5); nun.rotation.set(0, Math.atan2(player.pos.x-nun.position.x,player.pos.z-nun.position.z), 0); nun.visible = true; for (let i=0;i<mats.length;i++) { mats[i].opacity = 1; mats[i].color.copy(matColors[i]); } DIS.uShow.value = 1;
     nun.scale.set(1, 1, 1); actor?.reset('approach');
     audio.swell?.(3, 0.5); B.state = 'come'; B.t = 0;
   };
@@ -146,11 +136,9 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
   // la visuale si gira piano verso la suora, cosi' si vede il colpo partire e arrivare
   const aim = (dt, rate) => { const dx = nun.position.x - player.pos.x, dz = nun.position.z - player.pos.z; const ty = Math.atan2(-dx, -dz); let d = ty - player.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); player.yaw += d * Math.min(1, dt * rate); player.pitch += (0.05 - player.pitch) * Math.min(1, dt * rate); };
   const startDissolve = () => {
-    dis = 0; audio.whisper?.(1.6, 0.18); smoke.pts.visible = true; smoke.pts.material.opacity = 0.8;
+    dis = 0; audio.whisper?.(1.6, 0.18); DIS.uImp.value.copy(waveO);
     away.set(nun.position.x - player.pos.x, 0, nun.position.z - player.pos.z).normalize();
-    for (let i = 0; i < N; i++) { const a = Math.random() * 6.28, r = Math.random() * 0.35;
-      smoke.pos[i * 3] = nun.position.x + Math.cos(a) * r; smoke.pos[i * 3 + 1] = 0.2 + Math.random() * 1.7; smoke.pos[i * 3 + 2] = nun.position.z + Math.sin(a) * r;
-      smoke.vel[i].set((Math.random() - 0.5) * 0.35 + away.x * 0.4, 0.5 + Math.random() * 0.9, (Math.random() - 0.5) * 0.35 + away.z * 0.4); }
+    smoke.start(nun.position.x, nun.position.z, nun.rotation.y, 1.95, MELT * .7);
   };
   B.update = (dt) => {
     if (!B.active) return; tAll += dt; B.t += dt;
@@ -200,13 +188,12 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
       warm.position.set(waveO.x, 1.6, waveO.z + 0.8); warm.intensity = 11 * (1 - k) + 1;
       if (B.t >= 1.1) { wave.visible = ring.visible = burst.visible = bursts.visible = false; B.state = 'after'; B.t = 0; }
     }
-    if (dis >= 0) {   // la suora si scioglie: spirale di fumo dai piedi alla testa, bordo di plasma, particelle nere che salgono
-      dis += dt; const k = Math.min(1, dis / 2.9); DIS.uDis.value = k * k * (3 - 2 * k) * 0.35 + k * 0.65; DIS.uC.value.set(nun.position.x, 0, nun.position.z); DIS.uImp.value.copy(waveO);
+    smoke.update(dt);
+    if (dis >= 0) {   // la suora si consuma nel fumo, ferma: solo un passo indietro per il colpo
+      dis += dt; DIS.uShow.value = 1 - THREE.MathUtils.smoothstep(dis, 0, MELT);
       const h = Math.max(0, 1 - dis / 0.35); for (let i=0;i<mats.length;i++) mats[i].color.copy(matColors[i]).multiplyScalar(1 + 0.2 * h);
-      nun.position.addScaledVector(away, dt * 0.15 * (1 - k)); nun.rotation.y += dt * (0.3 + k * 0.6);
-      for (let i = 0; i < N; i++) { smoke.pos[i * 3] += smoke.vel[i].x * dt; smoke.pos[i * 3 + 1] += smoke.vel[i].y * dt; smoke.pos[i * 3 + 2] += smoke.vel[i].z * dt; }
-      smoke.pts.geometry.attributes.position.needsUpdate = true; smoke.pts.material.opacity = 0.8 * (1 - Math.max(0, (k - 0.6) / 0.4));
-      if (dis >= 3.2) { nun.visible = false; actor?.stop(); smoke.pts.visible = false; dis = -2; DIS.uDis.value = 0; }
+      nun.position.addScaledVector(away, dt * 0.15 * Math.max(0, 1 - dis / 1.5));
+      if (dis >= MELT) { nun.visible = false; actor?.stop(); dis = -2; DIS.uShow.value = 1; }
     }
     if (st === 'wave' || st === 'after' || st === 'end') hand.visible = false;
     if (st === 'after') { flash.material.opacity = Math.max(0, flash.material.opacity - dt * 2); charge = Math.max(0, charge - dt * 1.5); B.lightUp(0.6);
@@ -217,7 +204,7 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
       if (B.t >= 3.2) B.finish();
     }
   };
-  const cleanup = () => { actor?.stop(); nun.visible = false; smoke.pts.visible = false; hand.visible = false; showBtn(false); wave.visible = ring.visible = bolt.visible = burst.visible = bursts.visible = false; flash.material.opacity = 0; if (onKey) removeEventListener('keydown', onKey); const b = btn(); if (b && B.onBtn) b.removeEventListener('pointerdown', B.onBtn); if (saved) { warm.color.setHex(saved.c); warm.intensity = saved.i; } };
+  const cleanup = () => { actor?.stop(); nun.visible = false; smoke.stop(); hand.visible = false; showBtn(false); wave.visible = ring.visible = bolt.visible = burst.visible = bursts.visible = false; flash.material.opacity = 0; if (onKey) removeEventListener('keydown', onKey); const b = btn(); if (b && B.onBtn) b.removeEventListener('pointerdown', B.onBtn); if (saved) { warm.color.setHex(saved.c); warm.intensity = saved.i; } };
   B.finish = () => { if (!B.active) return; ++startGeneration; B.active = false; B.state = 'done'; cleanup(); finish?.(text); };
   B.abort = () => { ++startGeneration; if (!B.active) return; B.active = false; B.state = 'idle'; dis = -1; cleanup(); };
   return B;

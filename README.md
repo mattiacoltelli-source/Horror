@@ -114,6 +114,8 @@ In gioco, in tutte le versioni, stanno nel tunnel (`js/world/tunnel-hands.js`): 
 
 Le stesse mani sono anche quelle di **suor Agnese** (`js/world/agnese-hands.js`): dal polsino in giù sostituiscono avambracci e dita del suo modello, in tutte le scene in cui compare. A riposo pendono, ad artiglio quando viene verso di te. Il file del personaggio non cambia: se il modello delle mani non si carica restano quelle di prima.
 
+Nel finale con la **palla di energia** suor Agnese si consuma a chiazze e si disfa in volute di fumo, come l'angelo della cappella (`js/world/smoke-burst.js`, durata `MELT` in `js/events/lightblade.js`).
+
 ## Effetto della piega nel reparto
 Di default (in tutte le versioni; `?piega=0` la spegne) il corridoio del reparto si flette a S e si torce un po' sul proprio asse (circa 27° al massimo) per un attimo (circa 11 s), poi torna dritto prima dell'obitorio. Collisioni, posizioni ed eventi non cambiano: cambia solo il disegno (`js/world/bend.js`, stessa matematica di `labs/space-fold`). Con `?piega=0` non viene caricato niente. Con «movimento ridotto» del sistema l'effetto è più piccolo e senza allargamento del campo visivo.
 
