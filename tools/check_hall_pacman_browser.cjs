@@ -85,6 +85,23 @@ const arc = async (page, cx, cy, r, a0, a1, n = 70) => {
       for (let i = 0; i < 60; i++) { if (await page.evaluate(() => __g.hall.alice.done && __g.door.state !== 'portal')) break; await page.evaluate(() => __g.sim(.5, 1 / 30)); }
       assert.equal(await page.evaluate(() => __g.door.state), 'choice', 'la sala prosegue verso la scelta');
       assert.deepEqual(errors, [], 'nessun errore (eclissi)'); results.eclissi = end; await ctx.close(); }
+    // ---- 5) Alice: prima si apre il tetto, poi si disegna col fumo nel cielo (con il mouse), e il mostro nasce li'
+    if (on('5')) { const { ctx, page, errors } = await boot(browser, '?per=alice&start=porta&debug=1'); await toPortal(page);
+      const start = await page.evaluate(() => { const A = __g.hall.alice; for (let i = 0; i < 160 && !A.holding; i++) __g.sim(.25, 1 / 30); return { state: A.gate.state, overlay: A.gate.sigil.active }; });
+      assert.deepEqual(start, { state: 'open', overlay: false }, 'prima si apre il tetto ' + JSON.stringify(start));
+      await page.evaluate(() => { for (let i = 0; i < 40 && __g.hall.alice.gate.state !== 'draw'; i++) __g.sim(.25, 1 / 30); __g.sim(1.5, 1 / 30); });
+      const draw = await page.evaluate(() => { const g = __g.hall.alice.gate; return { state: g.state, look: __g.camera.rotation.x, lid: __g.hall.group.getObjectByName('soffitto-separato')?.visible, pts: g.sigil.tr.path.map((p) => [p.x, p.y]), w: innerWidth, h: innerHeight }; });
+      assert.ok(draw.state === 'draw' && draw.look > .3 && !draw.lid, 'cielo aperto, si disegna guardando in alto');
+      assert.ok(draw.pts.every(([x, y]) => x > 0 && x < draw.w && y > 0 && y < draw.h), 'la figura sta tutta nello schermo'); await shot(page, 'f0-traccia');
+      await page.mouse.move(...draw.pts[0]); await page.mouse.down();
+      for (let i = 1; i < draw.pts.length; i++) { await page.mouse.move(...draw.pts[i]); if (i % 4 === 0) await page.evaluate(() => __g.sim(.03, 1 / 30)); if (i === 90) await shot(page, 'f1-meta'); }
+      await page.mouse.up(); await page.evaluate(() => __g.sim(.3, 1 / 30)); await shot(page, 'f2-chiuso');
+      assert.equal(await page.evaluate(() => __g.hall.alice.gate.sigil.assisted), false, 'disegnato a mano');
+      for (const [n, sec] of [['f3', 1.2], ['f4', 2], ['f5', 3], ['f6', 6]]) { await page.evaluate((x) => __g.sim(x, 1 / 30), sec); await shot(page, n); }
+      for (let i = 0; i < 100; i++) { if (await page.evaluate(() => __g.hall.alice.gate.state === 'done')) break; await page.evaluate(() => __g.sim(.5, 1 / 30)); }
+      const end = await page.evaluate(() => { const A = __g.hall.alice; return { state: A.gate.state, yearn: A.yearn, frozen: __g.player.frozen, fed: A.gate.stats?.fed }; });
+      assert.ok(end.state === 'done' && !end.yearn && !end.frozen && end.fed > 0, 'fine ' + JSON.stringify(end));
+      assert.deepEqual(errors, [], 'nessun errore (fumo)'); results.fumo = end; await ctx.close(); }
     console.log('PASS hall pacman', JSON.stringify(results));
   } finally { await browser.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });

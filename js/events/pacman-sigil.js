@@ -9,14 +9,15 @@ const TAU = Math.PI * 2;
 export const SIGIL = { mouth: .62, cover: .93, tolMin: 22, tolK: .2, samples: 150, stray: 2.4, assist: 75, rise: 4.5, speed: .36 };   // mouth = mezza apertura (rad); assist = secondi dopo i quali il disegno si completa da solo (nessuno resta bloccato)
 
 // il tracciato: apice -> labbro alto -> arco in senso antiorario (sullo schermo) attorno a tutto il cerchio -> labbro basso -> apice. Coordinate schermo (y verso il basso), bocca a destra.
-export function sigilPath(cx, cy, R, n = SIGIL.samples, mouth = SIGIL.mouth) {
+export function sigilPath(cx, cy, R, n = SIGIL.samples, mouth = SIGIL.mouth, rot = 0) {
   const arc = R * (TAU - 2 * mouth), lip = R, total = 2 * lip + arc, pts = [];
   const at = (d) => {
     if (d <= lip) { const k = d / lip; return { x: cx + Math.cos(-mouth) * R * k, y: cy + Math.sin(-mouth) * R * k }; }
     if (d <= lip + arc) { const a = -mouth - (d - lip) / R; return { x: cx + Math.cos(a) * R, y: cy + Math.sin(a) * R }; }
     const k = 1 - (d - lip - arc) / lip; return { x: cx + Math.cos(mouth) * R * k, y: cy + Math.sin(mouth) * R * k };
   };
-  for (let i = 0; i < n; i++) pts.push(at(total * i / (n - 1)));
+  const cr = Math.cos(rot), sr = Math.sin(rot);
+  for (let i = 0; i < n; i++) { const p = at(total * i / (n - 1)); pts.push(rot ? { x: cx + (p.x - cx) * cr - (p.y - cy) * sr, y: cy + (p.x - cx) * sr + (p.y - cy) * cr } : p); }
   return { pts, length: total };
 }
 
@@ -46,7 +47,8 @@ export function createSigilTracker(opts = {}) {
   return T;
 }
 
-export function createPacmanSigil({ audio, onChange } = {}) {
+// smoke: si disegna con il fumo (eclissi, versione Alice) invece che con la luce; S.place() puo' dire dove sta la figura sullo schermo { cx, cy, R, rot }
+export function createPacmanSigil({ audio, onChange, smoke = false } = {}) {
   const S = { active: false, done: false, t: 0, tr: createSigilTracker(), cv: null, ctx: null, w: 0, h: 0, dpr: 1, cx: 0, cy: 0, R: 100, ripples: [], flare: -1, finishCb: null, pid: null, pos: null, assisted: false, fillRate: 0, idle: 0, sparks: [], motes: [], touched: false };
   const ASH = [214, 202, 182], EMB = [255, 104, 52], WARM = [255, 214, 168], rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a)).toFixed(3)})`, ss = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
   const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -55,7 +57,8 @@ export function createPacmanSigil({ audio, onChange } = {}) {
     const w = innerWidth, h = innerHeight; S.w = w; S.h = h; S.dpr = Math.min(devicePixelRatio || 1, 2);
     const cv = S.cv; cv.width = Math.round(w * S.dpr); cv.height = Math.round(h * S.dpr);
     S.R = Math.max(70, Math.min(w * .33, h * .3)); S.cx = w * .5 - S.R * .12; S.cy = h * .46;   // il baricentro e' spostato: la bocca a destra occupa meno spazio
-    const p = sigilPath(S.cx, S.cy, S.R); S.tr.setPath(p, Math.max(SIGIL.tolMin, S.R * SIGIL.tolK)); S.len = p.length;
+    const at = S.place?.(w, h); if (at) { S.R = Math.max(70, Math.min(at.R, w * .42, h * .3)); S.cx = at.cx; S.cy = at.cy; }
+    const p = sigilPath(S.cx, S.cy, S.R, SIGIL.samples, SIGIL.mouth, at?.rot || 0); S.tr.setPath(p, Math.max(SIGIL.tolMin, S.R * SIGIL.tolK)); S.len = p.length;
     const q = p.pts; S.nx = new Float32Array(q.length); S.ny = new Float32Array(q.length);
     for (let i = 0; i < q.length; i++) { const a = q[Math.max(0, i - 1)], b = q[Math.min(q.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.y - a.y) || 1; S.nx[i] = -(b.y - a.y) / l; S.ny[i] = (b.x - a.x) / l; }
   }
@@ -74,6 +77,7 @@ export function createPacmanSigil({ audio, onChange } = {}) {
         const p = xy(ev); S.tr.move(p.x, p.y); S.pos = p; const l = S.last;
         if (!l || Math.hypot(p.x - l.x, p.y - l.y) > 30 || S.t - l.t > .16) { ripple(p.x, p.y, .62); S.last = { ...p, t: S.t }; }
         if (Math.random() < .35) spark(p.x, p.y, 1);
+        if (smoke && (!S.lastPuff || Math.hypot(p.x - S.lastPuff.x, p.y - S.lastPuff.y) > 13)) { puff(p.x, p.y, .8); S.lastPuff = p; if (S.tr.count - buzzed >= 7) { buzzed = S.tr.count; buzz(9); } }
       }
       if (S.tr.done) complete(false); onChange?.(S);
     }, { passive: false });
@@ -84,22 +88,54 @@ export function createPacmanSigil({ audio, onChange } = {}) {
   }
   // un sasso nell'acqua: se la scheda puo' si deforma davvero la scena (passaggio a schermo intero), altrimenti anelli 2D
   function ripple(x, y, k = 1, big = false) {
+    if (smoke) return;
     if (rippleBus.available) { rippleBus.add(x / S.w, 1 - y / S.h, { amp: k, big, t0: rippleBus.now }); return; }
     const R = S.ripples; if (R.length > 26) R.shift(); R.push({ x, y, t: S.t, k, big });
   }
   // faville: puntini di luce che salgono e si spengono
   function spark(x, y, n = 1, big = false) {
+    if (smoke) return;
     for (let i = 0; i < n; i++) { if (S.sparks.length > 90) S.sparks.shift(); const a = Math.random() * TAU, v = (big ? 60 : 22) * (.4 + Math.random()); S.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 14, t: 0, life: .7 + Math.random() * (big ? 1.1 : .6), r: .8 + Math.random() * (big ? 2.2 : 1.4), warm: Math.random() < .4 }); }
   }
   function complete(assisted) {
     if (S.done) return; S.done = true; S.assisted = assisted; S.flare = 0; S.pid = null; S.pos = null; S.cv.style.pointerEvents = 'none';
-    for (let i = 0; i < 3; i++) { if (rippleBus.available) rippleBus.add(S.cx / S.w, 1 - S.cy / S.h, { amp: 1.5, big: true, t0: rippleBus.now + i * .23 }); else S.ripples.push({ x: S.cx, y: S.cy, t: S.t + i * .23, k: 1.5, big: true }); }
+    if (smoke) { const P = S.tr.path; for (let i = 0; i < P.length; i += 3) puff(P[i].x, P[i].y, 1.5); buzz([30, 50, 70]); }
+    for (let i = 0; i < 3 && !smoke; i++) { if (rippleBus.available) rippleBus.add(S.cx / S.w, 1 - S.cy / S.h, { amp: 1.5, big: true, t0: rippleBus.now + i * .23 }); else S.ripples.push({ x: S.cx, y: S.cy, t: S.t + i * .23, k: 1.5, big: true }); }
     const P = S.tr.path; for (let i = 0; i < P.length; i += 2) spark(P[i].x, P[i].y, 1, true);
     audio?.swell?.(1.8, .5); audio?.heartbeat?.(.7);
   }
 
+  // ---- il fumo: batuffoli disegnati una volta sola e poi ristampati (costo basso anche sul telefono)
+  let inks = null, puffs = [], buzzed = 0;
+  const buzz = (v) => { try { navigator.vibrate?.(v); } catch (_) { /* non tutti i telefoni */ } };
+  const sprite = (rgb, a) => { const cv = document.createElement('canvas'); cv.width = cv.height = 96; const g = cv.getContext('2d'); let sd = 977; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 22; i++) { const an = r() * TAU, d = Math.sqrt(r()) * 26, x = 48 + Math.cos(an) * d, y = 48 + Math.sin(an) * d * .85, s = 9 + r() * 14, gr = g.createRadialGradient(x, y, 0, x, y, s); gr.addColorStop(0, `rgba(${rgb},${a * (.5 + r() * .5)})`); gr.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = gr; g.fillRect(x - s, y - s, s * 2, s * 2); }
+    return cv; };
+  const stamp = (img, x, y, s, rot, a) => { if (a <= .01) return; const c = S.ctx; c.save(); c.translate(x, y); c.rotate(rot); c.globalAlpha = Math.min(1, a); c.drawImage(img, -s / 2, -s / 2, s, s); c.restore(); };
+  function puff(x, y, k = 1) { if (puffs.length > 110) puffs.shift(); puffs.push({ x: x + (Math.random() - .5) * 8, y: y + (Math.random() - .5) * 8, vx: (Math.random() - .5) * 16, vy: -8 - Math.random() * 22 * k, t: 0, life: 1 + Math.random() * .9 * k, s: (26 + Math.random() * 22) * k, rot: Math.random() * TAU, w: (Math.random() - .5) * 1.4 }); }
+  function drawSmoke(dt) {
+    const c = S.ctx, T = S.tr, P = T.path; if (!c || !P) return;
+    inks ??= { dark: sprite('3,3,7', .75), pale: sprite('150,152,182', .42) };
+    c.setTransform(S.dpr, 0, 0, S.dpr, 0, 0); c.clearRect(0, 0, S.w, S.h); c.globalCompositeOperation = 'source-over';
+    const t = S.t, fade = ss(t / 1.2), out = S.flare >= 0 ? 1 - ss(S.flare / .7) : 1, k = S.R / 115;
+    const wob = (i, amp) => [Math.sin(t * 1.3 + i * .37) * amp + Math.sin(t * .7 + i * .11) * amp, Math.cos(t * 1.1 + i * .29) * amp - Math.max(0, Math.sin(t * .9 + i * .53)) * amp];
+    // la traccia da seguire: volute chiare e rade
+    for (let i = 0; i < P.length; i += 4) { const [dx, dy] = wob(i, 3), b = T.bright[i]; stamp(inks.pale, P[i].x + dx, P[i].y + dy, (20 + 7 * Math.sin(t * 1.7 + i)) * k, i + t * .3, .34 * fade * (1 - b) * out); }
+    // il tratto disegnato: fumo nero e denso, con un alone chiaro che lo stacca dal cielo
+    for (const [img, size, a] of [[inks.pale, 52, .34], [inks.dark, 38, .95]])
+      for (let i = 0; i < P.length; i += 2) { const b = T.bright[i]; if (b < .02) continue; const [dx, dy] = wob(i, 4); stamp(img, P[i].x + dx, P[i].y + dy, size * k * (.85 + .25 * Math.sin(i * .21 - t * 2)), i * .7 + t * (i % 4 ? .5 : -.4), a * b * out); }
+    // la scia viva del dito e gli sbuffi
+    for (let i = puffs.length - 1; i >= 0; i--) { const q = puffs[i]; q.t += dt; if (q.t > q.life) { puffs.splice(i, 1); continue; } const u = q.t / q.life; q.x += q.vx * dt; q.y += q.vy * dt; q.rot += q.w * dt;
+      const s = q.s * k * (.8 + u * 1.3), a = (1 - u) * (1 - u); stamp(inks.pale, q.x, q.y, s * 1.3, q.rot, a * .28); stamp(inks.dark, q.x, q.y, s, -q.rot, a * .8); }
+    // finche' il dito non tocca: un filo di fumo mostra da dove partire e in che verso
+    if (!S.done && !S.touched) { const f = (t * SIGIL.speed) % 1.25; for (let n = 0; n < 9; n++) { const i = Math.floor((f - n * .016) * (P.length - 1)); if (i < 0 || i >= P.length) continue; stamp(inks.pale, P[i].x, P[i].y, (38 - n * 2.6) * k, n + t, (.75 - n * .07) * fade); } }
+    if (S.pos && !S.done) { stamp(inks.pale, S.pos.x, S.pos.y, 70 * k, t * 1.4, .5); stamp(inks.dark, S.pos.x, S.pos.y, 44 * k, -t * 1.8, .9); }
+    c.globalAlpha = 1;
+  }
+
   // ---- API
   S.start = (cb) => {
+  const start = S.start; S.start = (cb) => { puffs = []; buzzed = 0; S.lastPuff = null; start(cb); };
     make(); layout(); S.tr.reset(); rippleBus.clear(); S.active = true; S.done = false; S.t = 0; S.flare = -1; S.finishCb = cb || null; S.ripples.length = 0; S.sparks.length = 0; S.assisted = false; S.pid = null; S.pos = null; S.idle = 0; S.touched = false; S.fillRate = 0;
     S.motes = Array.from({ length: 26 }, () => { const a = Math.random() * TAU, r = S.R * (.2 + 1.15 * Math.random()); return { x: S.cx + Math.cos(a) * r, y: S.cy + Math.sin(a) * r, ph: Math.random() * TAU, s: .4 + Math.random(), z: .5 + Math.random() }; });
     S.cv.style.pointerEvents = 'auto'; S.cv.style.opacity = 1; draw(0);
@@ -128,6 +164,7 @@ export function createPacmanSigil({ audio, onChange } = {}) {
   };
 
   function draw(dt) {
+    if (smoke) return drawSmoke(dt);
     const c = S.ctx, T = S.tr, P = T.path; if (!c || !P) return;
     c.setTransform(S.dpr, 0, 0, S.dpr, 0, 0); c.clearRect(0, 0, S.w, S.h); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round'; c.lineJoin = 'round';
     const t = S.t, fadeIn = ss(t / .4), reduce = reduceMotion(), flare = S.flare >= 0 ? ss(S.flare / .3) : 0, fl2 = S.flare >= 0 ? Math.max(0, 1 - S.flare / 1.3) : 0;
