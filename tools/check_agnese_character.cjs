@@ -43,11 +43,19 @@ function geometryOnlyGlb(gltf){
  const gltf=await new Promise((resolve,reject)=>new loader.namespace.GLTFLoader().parse(array,'',resolve,reject));
  let mesh;gltf.scene.traverse(o=>{if(o.isSkinnedMesh)mesh=o;});assert.ok(mesh);mesh.material.map=new THREE.Texture({width:2048,height:2048});
  let loads=0;const module=new vm.SourceTextModule(fs.readFileSync(path.join(root,'js/world/agnese-presence.js'),'utf8'),{context});
- await module.link(name=>name==='three'?three:synthetic({GLTFLoader:class{async loadAsync(url){assert.equal(url,asset);loads++;return gltf;}}}));await module.evaluate();
+ // Le mani: modulo vero e modello vero delle mani del muro (senza immagini). La mesh del personaggio si alleggerisce solo a runtime, il GLB resta intatto.
+ const palmFile=fs.readFileSync(path.join(root,'assets/models/wall_hand.glb')),palm=await new Promise((resolve,reject)=>new loader.namespace.GLTFLoader().parse(palmFile.buffer.slice(palmFile.byteOffset,palmFile.byteOffset+palmFile.byteLength),'',resolve,reject));
+ const handsModule=new vm.SourceTextModule(fs.readFileSync(path.join(root,'js/world/agnese-hands.js'),'utf8'),{context});await handsModule.link(name=>name==='three'?three:synthetic({loadWallHand:async()=>({scene:palm.scene,map:new THREE.Texture(),normalMap:new THREE.Texture()})}));
+ const trianglesBefore=mesh.geometry.index.count/3;
+ await module.link(name=>name==='three'?three:name==='./agnese-hands.js'?handsModule:synthetic({GLTFLoader:class{async loadAsync(url){assert.equal(url,asset);loads++;return gltf;}}}));await module.evaluate();
  const {loadAgnese,createAgnesePresence}=module.namespace;
  const instances=await Promise.all([loadAgnese(),loadAgnese(),loadAgnese()]);assert.equal(loads,1,'one parse/load promise for all appearances');
  const skins=instances.map(g=>{let m;g.scene.traverse(o=>{if(o.isSkinnedMesh)m=o;});return m;});
  for(let i=1;i<3;i++){assert.notEqual(instances[0].scene,instances[i].scene);assert.equal(skins[0].geometry,skins[i].geometry);assert.equal(skins[0].material,skins[i].material);assert.equal(skins[0].material.map,skins[i].material.map);assert.notEqual(skins[0].skeleton,skins[i].skeleton);assert.notEqual(skins[0].skeleton.bones[0],skins[i].skeleton.bones[0]);}
+ {const g=instances[0].scene,wrists=[];assert.ok(mesh.geometry.index.count/3<trianglesBefore-8000,'old hands and forearms removed');g.updateMatrixWorld(true);
+  for(const side of ['L','R']){const hand=g.getObjectByName('mano'+side);assert.ok(hand,'hand '+side);assert.equal(hand.parent.name,'hand'+side);const parts=[];hand.traverse(o=>{if(o.isSkinnedMesh)parts.push(o);});assert.equal(parts.filter(o=>o.visible).length,1,'one draw per hand');assert.ok(parts.every(o=>o.skeleton.bones.every(b=>{let p=b;while(p&&p!==hand)p=p.parent;return p===hand;})),'each hand owns its bones');
+   const at=n=>{let b=null;hand.traverse(o=>{if(o.isBone&&o.name===n)b=o;});return b.getWorldPosition(new THREE.Vector3());},w=at('wrist'),tip=at('middle3');wrists.push(w);assert.ok(tip.y<w.y-.12,'fingers point down');assert.ok(at('index1').z>at('pinky1').z,'index and thumb in front');}
+  assert.ok(wrists[0].x<-.3&&wrists[1].x>.1,'one hand per side');}
  const bone0=skins[0].skeleton.bones[0],bone1=skins[1].skeleton.bones[0],q1=bone1.quaternion.clone();bone0.rotateX(.1);assert.ok(bone1.quaternion.equals(q1),'independent actor pose');
 
  async function setup(reduced=false,audio){const loaded=await loadAgnese(),container=new THREE.Group(),view=new THREE.PerspectiveCamera();container.add(loaded.scene);view.position.set(3,1.73,3);const actor=createAgnesePresence({root:loaded.scene,animations:loaded.animations,container,view,audio,reduced});return{...loaded,container,view,actor};}

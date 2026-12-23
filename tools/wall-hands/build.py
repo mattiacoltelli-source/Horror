@@ -169,8 +169,17 @@ def bake(V,T,U):
     soft=nd.gaussian_filter(1-mk,2)[...,None];nz=nd.gaussian_filter(rng.standard_normal((TEX,TEX)),.8);nz2=nd.gaussian_filter(rng.standard_normal((TEX,TEX)),2.2)*3
     im*=1+((nz*.035+nz2*.03)[...,None])*(.45+.8*soft)
     big=nd.gaussian_filter(rng.standard_normal((TEX,TEX)),14)*30;gr=np.clip(big*.5+nd.gaussian_filter(rng.standard_normal((TEX,TEX)),4)*3-.12,0,1)[...,None];im=im*(1-gr*.50)+np.array([.20,.175,.15])*gr*.22   # polvere e sporco di muro
-    g=(im@np.array([.3,.59,.11]))[...,None];im=g+(im-g)*.80;im=np.clip(im,0,1)
-    L=im@np.array([.3,.59,.11]);H=(nd.gaussian_filter(L,.8)-nd.gaussian_filter(L,9))*1.0+.45*(nd.gaussian_filter(L,3)-nd.gaussian_filter(L,22));nb_=nd.gaussian_filter(nail,1.);H=np.clip(H,-.16,.16)*(1-.85*nb_)+Hv+.10*nb_-.13*nd.gaussian_filter(rim,1.2);H=H*np.clip(nd.gaussian_filter(cov.astype(float),2)*2-1,0,1);gy,gx=np.gradient(H);S=13.;nm=unit(np.stack([-gx*S,gy*S,np.ones_like(H)],-1))   # glTF/three: verde verso l'alto
+    g=(im@np.array([.3,.59,.11]))[...,None];im=g+(im-g)*.80
+    # giunta del polso: i due fogli arrivano allo stesso colore sul bordo comune (larga la tinta, stretto il dettaglio) e il rilievo si spegne li'
+    m=12;f_=np.tile(np.arange(m)/m,n)[:,None];e0=np.repeat(np.arange(n),m);e1=(e0+1)%n;ring=V[loop][e0]*(1-f_)+V[loop][e1]*f_;hA=np.zeros((n,2));hB=np.zeros((n,2));hC=np.zeros((n,2))
+    for k in range(n):
+        i=np.nonzero((T0==loop[k]).any(1)&(T0==loop[(k+1)%n]).any(1))[0][0];q=list(T0[i]);ia,ib=q.index(loop[k]),q.index(loop[(k+1)%n]);hA[k],hB[k],hC[k]=U0[i,ia],U0[i,ib],U0[i,3-ia-ib]
+    uh=hA[e0]*(1-f_)+hB[e0]*f_;uh=uh+unit(hC[e0]-uh)*1.5/TEX;ka_=np.array([uva(0,k) for k in range(n+1)]);ua=ka_[e0]*(1-f_)+ka_[e0+1]*f_+[1.5/TEX,0]
+    see=lambda uv:np.stack([nd.map_coordinates(im[...,i],[uv[:,1]*TEX-.5,uv[:,0]*TEX-.5],order=1,mode='nearest') for i in range(3)],1);half=(see(uh)-see(ua))/2;wide=nd.gaussian_filter1d(half,m*1.2,axis=0,mode='wrap');fine=half-wide
+    from scipy.spatial import cKDTree
+    far_,near=nd.distance_transform_edt(~cov,return_indices=True);yy,xx=np.nonzero(far_<10);sy,sx=near[0][yy,xx],near[1][yy,xx];ds,at_=cKDTree(ring).query(pp[sy,sx]);sg=np.where(arm[sy,sx],1.,-1.)[:,None]
+    im[yy,xx]+=sg*(wide[at_]*(1-sm(0,.030,ds))[:,None]+fine[at_]*(1-sm(0,.007,ds))[:,None]);flatH=np.ones((TEX,TEX));flatH[yy,xx]=sm(.0005,.011,ds);im=np.clip(im,0,1)
+    L=im@np.array([.3,.59,.11]);H=(nd.gaussian_filter(L,.8)-nd.gaussian_filter(L,9))*1.0+.45*(nd.gaussian_filter(L,3)-nd.gaussian_filter(L,22));nb_=nd.gaussian_filter(nail,1.);H=np.clip(H,-.16,.16)*(1-.85*nb_)+Hv+.10*nb_-.13*nd.gaussian_filter(rim,1.2);H=H*np.clip(nd.gaussian_filter(cov.astype(float),2)*2-1,0,1)*flatH;gy,gx=np.gradient(H);S=13.;nm=unit(np.stack([-gx*S,gy*S,np.ones_like(H)],-1))   # glTF/three: verde verso l'alto
     return im,nm,cov
 if '--no-tex' not in sys.argv:
     col,nm,cov=bake(V,T1,U1);Image.fromarray((col*255).round().astype(np.uint8)).save(OUT+'tex/wall_hand_c.webp',quality=86,method=6);Image.fromarray(((nm*.5+.5)*255).round().astype(np.uint8)).save(OUT+'tex/wall_hand_n.webp',quality=84,method=6)

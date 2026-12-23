@@ -2,10 +2,11 @@
 // No timers, scene additions, cloth simulation, per-frame allocations or loads.
 import * as THREE from 'three';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
+import { mountHands, createHandLife } from './agnese-hands.js';
 
 let source;
 export async function loadAgnese() {
-  source ??= new GLTFLoader().loadAsync('assets/models/agnese/suor-agnese.glb').then(async gltf=>{await weave(gltf.scene);return gltf;}).catch(error=>{source=null;throw error;});
+  source ??= new GLTFLoader().loadAsync('assets/models/agnese/suor-agnese.glb').then(async gltf=>{await Promise.all([weave(gltf.scene),mountHands(gltf.scene).catch(error=>console.warn('Agnese hands unavailable; keeping the original ones',error))]);return gltf;}).catch(error=>{source=null;throw error;});
   const gltf=await source, scene=gltf.scene.clone(true), pairs=new Map();
   const pair=(a,b)=>{pairs.set(a,b);for(let i=0;i<a.children.length;i++)pair(a.children[i],b.children[i]);};pair(gltf.scene,scene);
   // SkeletonUtils' relevant operation, limited to this known GLB hierarchy.
@@ -57,13 +58,14 @@ export function createAgnesePresence({root,animations=[],container,view,audio,re
   const restore=()=>{for(const r of rest){r.bone.position.copy(r.p);r.bone.quaternion.copy(r.q);r.bone.scale.copy(r.s);}};
   const rotate=(bone,x,y,z)=>{if(!bone)return;euler.set(x,y,z);q.setFromEuler(euler);bone.quaternion.multiply(q);};
   const featureRotate=(bone,radians)=>{if(!bone)return;q.setFromAxisAngle(featureAxes.get(bone),radians);bone.quaternion.multiply(q);};
+  const handLife=createHandLife(root);
   root.updateMatrixWorld(true);
   for(const foot of feet)if(foot.bone){foot.bone.getWorldPosition(foot.base);container.worldToLocal(foot.base);}
   const actor={mixer,state,
     reset(mode='watch',useSignature=true){
       clothSound?.stop();clothSound=null;mixer.stopAllAction();restore();state.active=true;state.time=0;state.eyeYaw=state.headYaw=state.headTilt=state.blink=state.walk=state.distance=0;state.mode=mode;state.signature=signature=!!useSignature;state.updates=0;
       blinkAt=3.1;blinkT=-1;cloth=false;
-      container.getWorldPosition(previous);state.bodyYaw=container.rotation.y;
+      container.getWorldPosition(previous);state.bodyYaw=container.rotation.y;handLife.reset();
       const action=mode==='scare'?actions.Apparition:actions.Idle;
       if(action){action.reset().setEffectiveTimeScale(mode==='scare'?1.5:1).setEffectiveWeight(1);action.setLoop(mode==='scare'?THREE.LoopOnce:THREE.LoopRepeat,Infinity);action.clampWhenFinished=mode==='scare';action.play();}
     },
@@ -95,6 +97,7 @@ export function createAgnesePresence({root,animations=[],container,view,audio,re
         const tension=.075+.045*(.5+.5*Math.sin(state.time*.53+.9));
         for(let i=0;i<fingers.length;i++)featureRotate(fingers[i],tension*(.8+(i%4)*.11));
       }
+      handLife.update(dt,state.time,mode,distance,reduced);
       // Iris tracking precedes head/body. Eyelids blink only at close range;
       // subtle mouth movement stays a posture change rather than lip sync.
       for(const b of eyes)featureRotate(b,state.eyeYaw*.42);
