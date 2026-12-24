@@ -45,7 +45,7 @@ function geometryOnlyGlb(gltf){
  let loads=0;const module=new vm.SourceTextModule(fs.readFileSync(path.join(root,'js/world/agnese-presence.js'),'utf8'),{context});
  // Le mani: modulo vero e modello vero delle mani del muro (senza immagini). La mesh del personaggio si alleggerisce solo a runtime, il GLB resta intatto.
  const palmFile=fs.readFileSync(path.join(root,'assets/models/wall_hand.glb')),palm=await new Promise((resolve,reject)=>new loader.namespace.GLTFLoader().parse(palmFile.buffer.slice(palmFile.byteOffset,palmFile.byteOffset+palmFile.byteLength),'',resolve,reject));
- const handsModule=new vm.SourceTextModule(fs.readFileSync(path.join(root,'js/world/agnese-hands.js'),'utf8'),{context});await handsModule.link(name=>name==='three'?three:synthetic({loadWallHand:async()=>({scene:palm.scene,map:new THREE.Texture(),normalMap:new THREE.Texture()})}));
+ const handsModule=new vm.SourceTextModule(fs.readFileSync(path.join(root,'js/world/agnese-hands.js'),'utf8'),{context});await handsModule.link(name=>name==='three'?three:synthetic({handWave:(t,ph,speed=1,offset=0)=>Math.sin(t*speed+ph+offset)*.6,loadWallHand:async()=>({scene:palm.scene,map:new THREE.Texture(),normalMap:new THREE.Texture()})}));
  const trianglesBefore=mesh.geometry.index.count/3;
  await module.link(name=>name==='three'?three:name==='./agnese-hands.js'?handsModule:synthetic({GLTFLoader:class{async loadAsync(url){assert.equal(url,asset);loads++;return gltf;}}}));await module.evaluate();
  const {loadAgnese,createAgnesePresence}=module.namespace;
@@ -79,6 +79,17 @@ function geometryOnlyGlb(gltf){
  const r=await setup(true);r.actor.reset('watch');for(let i=0;i<420;i++)r.actor.update(1/60);
  assert.equal(r.actor.state.blink,0);assert.equal(r.actor.state.headTilt,0,'reduced motion omits ornamental tilt/blinks');
  assert.ok(Math.abs(r.actor.state.headYaw)<=.27,'necessary gaze remains bounded');
+
+ {// carica finale: le braccia si alzano verso la gola, l'avambraccio resta attaccato al gomito, le mani si stringono solo nello spavento
+  const g=await setup();g.view.position.set(0,1.62,3);g.actor.reset('watch',false);for(let i=0;i<30;i++)g.actor.update(1/60,'watch');
+  const at=(o)=>o.getWorldPosition(new THREE.Vector3()),hand=['L','R'].map(k=>g.scene.getObjectByName('mano'+k)),arm=['L','R'].map(k=>g.scene.getObjectByName('arm'+k)),elbow=h=>h.localToWorld(new THREE.Vector3(0,-h.userData.elbow,0));
+  g.scene.updateMatrixWorld(true);const low=hand.map(at),reach=hand.map((h,i)=>elbow(h).distanceTo(at(arm[i])));assert.ok(low.every(p=>p.y<1.05),'arms hang at rest');assert.equal(g.actor.state.reach,0);
+  g.actor.reset('rush',false);for(let i=0;i<30;i++)g.actor.update(1/60,'rush');g.scene.updateMatrixWorld(true);
+  hand.forEach((h,i)=>{const p=at(h);assert.ok(p.y>1.2&&p.z>low[i].z+.2,'hand raised towards the throat: '+p.toArray());assert.ok(Math.abs(elbow(h).distanceTo(at(arm[i]))-reach[i])<.012,'forearm stays in the cuff');});
+  assert.equal(g.actor.state.reach,1);assert.equal(g.actor.state.grip,0);
+  g.actor.reset('scare');for(let i=0;i<30;i++)g.actor.update(1/60,'scare');assert.equal(g.actor.state.grip,1,'hands close in the final scare');
+  g.actor.reset('watch',false);g.actor.update(1/60,'watch');g.scene.updateMatrixWorld(true);assert.ok(hand.every(h=>at(h).y<1.05),'arms go back down');g.actor.stop();
+  const sleeve={L:0,R:0},J=mesh.geometry.attributes.skinIndex,P=mesh.geometry.attributes.position,names=mesh.skeleton.bones.map(b=>b.name.replaceAll('.',''));for(let v=0;v<P.count;v++)for(const k of ['L','R'])if(names[J.getX(v)]==='arm'+k&&P.getY(v)>1.2)sleeve[k]++;assert.ok(sleeve.L>50&&sleeve.R>50,'sleeves follow the arms '+JSON.stringify(sleeve));}
 
  let sounds=0,stops=0;const a=await setup(false,{ambienceAllowed:true,agneseCloth:()=>{sounds++;return{stop(){stops++;}};}});
  a.actor.reset('watch');for(let i=0;i<600;i++)a.actor.update(1/60);assert.equal(sounds,1,'one quiet cloth cue per acknowledgement, no loop');a.actor.stop();assert.equal(stops,1,'stop cancels owned cue');

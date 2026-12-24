@@ -2,7 +2,7 @@
 // No timers, scene additions, cloth simulation, per-frame allocations or loads.
 import * as THREE from 'three';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
-import { mountHands, createHandLife } from './agnese-hands.js';
+import { mountHands, createHandLife, createArmReach } from './agnese-hands.js';
 
 let source;
 export async function loadAgnese() {
@@ -53,19 +53,19 @@ export function createAgnesePresence({root,animations=[],container,view,audio,re
   const featureAxes=new Map();for(const b of [...eyes,...lids,...fingers])if(b)featureAxes.set(b,new THREE.Vector3().fromArray(b.userData.motionAxis||[1,0,0]).normalize());
   const feet=['L','R'].map(side=>({bone:bone('foot.'+side),leg:bone('leg.'+side),base:new THREE.Vector3()}));
   const position=new THREE.Vector3(),previous=new THREE.Vector3(),eye=new THREE.Vector3(),local=new THREE.Vector3(),target=new THREE.Vector3(),segment=new THREE.Vector3(),restSegment=new THREE.Vector3(),q=new THREE.Quaternion(),inverse=new THREE.Quaternion(),swing=new THREE.Quaternion(),euler=new THREE.Euler();
-  const state={active:false,time:0,eyeYaw:0,headYaw:0,headTilt:0,bodyYaw:0,blink:0,walk:0,distance:0,mode:'watch',signature:false,updates:0};
+  const state={active:false,time:0,eyeYaw:0,headYaw:0,headTilt:0,bodyYaw:0,blink:0,walk:0,distance:0,mode:'watch',signature:false,updates:0,reach:0,grip:0};
   let blinkAt=3.1,blinkT=-1,signature=false,cloth=false,clothSound=null;
   const restore=()=>{for(const r of rest){r.bone.position.copy(r.p);r.bone.quaternion.copy(r.q);r.bone.scale.copy(r.s);}};
   const rotate=(bone,x,y,z)=>{if(!bone)return;euler.set(x,y,z);q.setFromEuler(euler);bone.quaternion.multiply(q);};
   const featureRotate=(bone,radians)=>{if(!bone)return;q.setFromAxisAngle(featureAxes.get(bone),radians);bone.quaternion.multiply(q);};
-  const handLife=createHandLife(root);
+  const handLife=createHandLife(root),armReach=createArmReach(root,bone);
   root.updateMatrixWorld(true);
   for(const foot of feet)if(foot.bone){foot.bone.getWorldPosition(foot.base);container.worldToLocal(foot.base);}
   const actor={mixer,state,
     reset(mode='watch',useSignature=true){
       clothSound?.stop();clothSound=null;mixer.stopAllAction();restore();state.active=true;state.time=0;state.eyeYaw=state.headYaw=state.headTilt=state.blink=state.walk=state.distance=0;state.mode=mode;state.signature=signature=!!useSignature;state.updates=0;
       blinkAt=3.1;blinkT=-1;cloth=false;
-      container.getWorldPosition(previous);state.bodyYaw=container.rotation.y;handLife.reset();
+      container.getWorldPosition(previous);state.bodyYaw=container.rotation.y;handLife.reset();state.reach=mode==='scare'?1:mode==='rush'?.3:0;state.grip=0;
       const action=mode==='scare'?actions.Apparition:actions.Idle;
       if(action){action.reset().setEffectiveTimeScale(mode==='scare'?1.5:1).setEffectiveWeight(1);action.setLoop(mode==='scare'?THREE.LoopOnce:THREE.LoopRepeat,Infinity);action.clampWhenFinished=mode==='scare';action.play();}
     },
@@ -97,7 +97,11 @@ export function createAgnesePresence({root,animations=[],container,view,audio,re
         const tension=.075+.045*(.5+.5*Math.sin(state.time*.53+.9));
         for(let i=0;i<fingers.length;i++)featureRotate(fingers[i],tension*(.8+(i%4)*.11));
       }
-      handLife.update(dt,state.time,mode,distance,reduced);
+      // Carica finale e spavento: le braccia si alzano verso la gola di chi guarda, il busto si butta avanti, poi le mani si stringono.
+      const strangle=mode==='rush'||mode==='scare';
+      state.reach=clamp(state.reach+(strangle?dt/.28:-dt/.6),0,1);state.grip=clamp(state.grip+(mode==='scare'?dt/.34:-dt/.3),0,1);
+      if(state.reach>0){const k=smooth(state.reach,0,1);if(mode!=='scare')rotate(body,.13*k,0,0);armReach(eye,container,k,smooth(state.grip,0,1),state.time,reduced);}
+      handLife.update(dt,state.time,mode,distance,reduced,smooth(state.reach,0,1),smooth(state.grip,0,1));
       // Iris tracking precedes head/body. Eyelids blink only at close range;
       // subtle mouth movement stays a posture change rather than lip sync.
       for(const b of eyes)featureRotate(b,state.eyeYaw*.42);
