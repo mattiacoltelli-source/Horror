@@ -101,8 +101,8 @@ const SIZE_GLSL = `vec2 figSize(float sy, float sx, float ey, float dist) {
       }`;
 
 export const figureVS = (rows, TURB_GLSL, clampGLSL) => `attribute float aCreature; attribute vec4 aB; attribute vec2 aTile;
-    uniform sampler2D uState, uLook; uniform float uTime, uGlow; uniform vec4 uPortal; uniform vec4 uFig[${rows}]; uniform float uForm[${rows}]; uniform vec3 uMot[${rows}];
-    varying vec3 vMot; varying vec2 vUv; varying float vA, vSeed, vSp, vMat, vEye; varying vec3 vCol, vEm; varying vec4 vFig; varying vec2 vTile;
+    uniform sampler2D uState, uLook; uniform float uTime, uGlow; uniform vec4 uPortal; uniform vec4 uFig[${rows}]; uniform float uForm[${rows}]; uniform vec3 uMot[${rows}]; uniform float uSuckC[${rows}];
+    varying float vSuck; varying vec3 vMot; varying vec2 vUv; varying float vA, vSeed, vSp, vMat, vEye; varying vec3 vCol, vEm; varying vec4 vFig; varying vec2 vTile;
     #include <fog_pars_vertex>
     ${TURB_GLSL}
     ${SIZE_GLSL}
@@ -130,6 +130,7 @@ export const figureVS = (rows, TURB_GLSL, clampGLSL) => `attribute float aCreatu
       float form = uForm[row];
       float amount = smoothstep(.6, 1.0, form);
       vMot = vec3(uMot[row].x, uMot[row].y, amount);
+      vSuck = uSuckC[row];
       vUv = uv; vSeed = fract(aB.x * .173); vSp = spread; vMat = form; vFig = figEyes(fg, uMot[row], uTime, amount); vTile = aTile;
       vA = S3.w * smoothstep(.0, .4, form) * F.x * smoothstep(.5, 1.6, -mvPosition.z);
       vEye = clamp(E.x, 0.0, 1.0) * (1.0 - smoothstep(.22, .72, loose)) * (1.0 - smoothstep(.15, .9, spread));
@@ -141,7 +142,7 @@ export const figureVS = (rows, TURB_GLSL, clampGLSL) => `attribute float aCreatu
 export const figureFS = `#define GAIN .95   // presenza del velo (mai piu' di CAP: il fumo resta trasparente)
     #define CAP .48
     uniform sampler2D uTex, uNoise; uniform float uTime;
-    varying vec3 vMot; varying vec2 vUv; varying float vA, vSeed, vSp, vMat, vEye; varying vec3 vCol, vEm; varying vec4 vFig; varying vec2 vTile;
+    varying float vSuck; varying vec3 vMot; varying vec2 vUv; varying float vA, vSeed, vSp, vMat, vEye; varying vec3 vCol, vEm; varying vec4 vFig; varying vec2 vTile;
     #include <fog_pars_fragment>
     ${MOTION_GLSL}
     float lum(vec2 f, float bias) {
@@ -157,6 +158,15 @@ export const figureFS = `#define GAIN .95   // presenza del velo (mai piu' di CA
       vec2 n1 = texture2D(uNoise, vUv * 1.3 + vec2(vSeed * 7.0 + uTime * .035, -uTime * .09)).gb - .5;
       vec2 n2 = texture2D(uNoise, vUv * 3.1 + vec2(vSeed * 3.0 - uTime * .06, -uTime * .17) + n1 * .3).gb - .5;
       vec2 w = (n1 + n2 * .5) * ag;
+      // risucchio: il velo se ne va dall'alto in basso, sfilacciandosi verso la bocca, insieme alle particelle
+      float left = 1.0;
+      if (vSuck > 0.0) {
+        float ord = (1.0 - clamp(vUv.y * 1.2, 0.0, 1.0)) * .65 + clamp(.5 + (n1.x + n2.y) * 1.3, 0.0, 1.0) * .35, at = ord * .64 + .04;
+        float pre = smoothstep(at - .28, at + .06, vSuck);
+        w += vec2((vUv.x - .5) * .35 * pre + n1.x * .16 * pre, -pre * (.2 + .25 * max(0.0, n2.x + .3)));   // si allunga in fili verso l'alto
+        left = 1.0 - smoothstep(at - .04, at + .12, vSuck);
+        left *= mix(1.0, smoothstep(0.0, .3, vUv.x) * smoothstep(0.0, .3, 1.0 - vUv.x) * smoothstep(0.0, .45, 1.0 - vUv.y), smoothstep(0.0, .3, vSuck));   // i fili tirati non devono mostrare il bordo del riquadro
+      }
       float l = mix(lum(vUv + w, .1), lum(vUv + w * 2.0, 2.6), .28 + .3 * low);   // contorni morbidi, niente ritaglio
       // volute che salgono e mangiano la figura: non e' mai piena due volte nello stesso punto
       float veil = texture2D(uNoise, vec2(vUv.x * 2.2 + n1.x * .5 + vSeed * 2.0, vUv.y * 1.2 - uTime * .11)).r;
@@ -165,12 +175,12 @@ export const figureFS = `#define GAIN .95   // presenza del velo (mai piu' di CA
       float nz = texture2D(uNoise, vUv * 2.3 + vec2(vSeed * 5.0, -uTime * .1)).r;
       float grow = smoothstep(.0, .35, nz - (1.0 - vMat * 1.35) + .2);
       float ero = vSp * 1.35, gone = smoothstep(ero - .35, ero, nz * 1.1 + .02);
-      float a = min(l * GAIN * holes, CAP) * grow * gone * vA;
+      float a = min(l * GAIN * holes, CAP) * grow * gone * vA * left;
       vec3 col = vCol * mix(1.2, 2.7, smoothstep(.1, .85, l));
       // alone nelle orbite, del colore degli occhi: si vede anche da lontano, dove le orbite sono piccole
       vec2 dir = vec2(cos(vFig.w), sin(vFig.w)), p = vec2(vUv.x - .5 - vFig.x, (vUv.y - vFig.y) * 1.5);
       vec2 q1 = p - dir * vFig.z, q2 = p + dir * vFig.z;
-      float r2 = vFig.z * vFig.z * .45, halo = (exp(-dot(q1, q1) / r2) + exp(-dot(q2, q2) / r2)) * vEye * vA * .5;
+      float r2 = vFig.z * vFig.z * .45, halo = (exp(-dot(q1, q1) / r2) + exp(-dot(q2, q2) / r2)) * vEye * vA * .5 * (1.0 - smoothstep(.6, .9, vSuck));
       col = mix(col, vEm * 1.5, clamp(halo, 0.0, 1.0)); a = max(a, halo * .65);
       if (a < .004) discard;
       gl_FragColor = vec4(col, a);
@@ -198,9 +208,29 @@ export function patchEyesVS(src, rows) {
 
 // fumo a particelle: davanti a una figura formata diventa un velo (le venature restano); durante il risucchio le figure
 // svaniscono e il fumo torna pieno
+// RISUCCHIO: la figura non vola via intera. Ogni particella parte per conto suo (prima quelle in alto), accelera in un filo
+// ritorto fino alla bocca, si assottiglia e sparisce; quello che resta della figura sta dov'e' finche' non tocca a lui.
+const SUCK_GLSL = `if (kind < .5 && uSuckC[int(aCreature + .5)] > 0.0) {
+          float ord = (1.0 - clamp((aTarget.y + 1.05) / 2.1, 0.0, 1.0)) * .65 + fract(phase * 7.31 + aB.z * 3.1) * .35;
+          float k = clamp((uSuckC[int(aCreature + .5)] - ord * .64) / .36, 0.0, 1.0);
+          if (k > 0.0) {
+            float e = k * k * (1.6 - .6 * k);
+            vec3 goal = uMouthW + (vec3(fract(phase * 3.7), fract(phase * 5.9), fract(phase * 8.3)) - .5) * 1.4;
+            vec3 mid = mix(p, goal, .3) + vec3(sin(phase * 4.0) * 1.2, 1.6, cos(phase * 3.0) * 1.2);
+            vec3 q = mix(mix(p, mid, e), mix(mid, goal, e), e);
+            float turn = e * 7.0 + phase * 2.0; q.xy += vec2(cos(turn), sin(turn)) * .55 * sin(3.14159 * e);
+            vel = normalize(mix(mid - p, goal - mid, e) + 1e-4) * 6.0; p = q;
+            float go = smoothstep(0.0, .25, k);
+            aspect = mix(aspect, 4.2, go); scale *= mix(1.0, .55, go) * (1.0 - .5 * smoothstep(.7, 1.0, k)); flowK = max(flowK, go);
+            alpha *= (1.0 + .9 * sin(3.14159 * k)) * (1.0 - smoothstep(.8, 1.0, k));
+            behind = 0.0; spinUp = 0.0; vein *= 1.0 - go; emb = 0.0;
+          }
+        }`;
+
 export function patchSmokeVS(src, rows) {
   let v = swap(src, 'varying vec2 vUv, vTm;', 'varying float vBody; varying vec2 vUv, vTm;');
-  v = swap(v, 'void main() {\n        float spinUp', `uniform float uForm[${rows}]; uniform vec3 uMot[${rows}];\n      ${MOTION_GLSL}\n      void main() {\n        float spinUp`);
+  v = swap(v, 'vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);', `${SUCK_GLSL}\n        vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);`);
+  v = swap(v, 'void main() {\n        float spinUp', `uniform float uSuckC[${rows}]; uniform vec3 uMouthW; uniform float uForm[${rows}]; uniform vec3 uMot[${rows}];\n      ${MOTION_GLSL}\n      void main() {\n        float spinUp`);
   v = swap(v, 'p = c + vec3(aTarget.x * S1.w * L3.x, (aTarget.y + 1.05) * syw - 1.05 * S0.w, aTarget.z * S1.w);',
     `float far = F.z > .5 ? 1.0 + .01 * distance(cameraPosition, c) : 1.0;
           vec3 at = aTarget; vec3 mot = uMot[int(aCreature + .5)];

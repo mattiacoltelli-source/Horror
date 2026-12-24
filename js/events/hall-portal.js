@@ -395,7 +395,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
   if (fig) {
     eye2U.uFig = { value: fig.eyes.map((v) => new THREE.Vector4(v.x, v.y, v.z, v.w)) };
     eye2Mat.vertexShader = patchEyesVS(eye2Mat.vertexShader, NC); eye2Mat.fragmentShader = patchEyesFS(eye2Mat.fragmentShader);
-    smokeMat.vertexShader = patchSmokeVS(smokeMat.vertexShader, NC); uniforms.uForm = eye2U.uForm = fig.form; uniforms.uMot = eye2U.uMot = { value: fig.mot.value.map((v) => new THREE.Vector3(v.x, v.y, v.z)) };
+    smokeMat.vertexShader = patchSmokeVS(smokeMat.vertexShader, NC); uniforms.uForm = eye2U.uForm = fig.form; uniforms.uSuckC = { value: new Float32Array(NC) }; uniforms.uMouthW = { value: new THREE.Vector3() }; uniforms.uMot = eye2U.uMot = { value: fig.mot.value.map((v) => new THREE.Vector3(v.x, v.y, v.z)) };
   }
 
   // ---- volto illustrato di fumo (luminosita' = trasparenza): billboard verticale sulla testa dei mostri. Il corpo resta fumo a particelle; gli occhi rossi restano nostri, animati ----
@@ -450,7 +450,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
   if (fig) {   // stesso oggetto dei volti (accensione, spegnimento e dissolvenze restano quelli), con figura intera e disegnato sotto il fumo
     sg.setAttribute('aTile', new THREE.InstancedBufferAttribute(new Float32Array(monsters.flatMap((c) => [fig.tile[c.i * 2], fig.tile[c.i * 2 + 1]])), 2));
     spriteFace.material.vertexShader = figureVS(NC, TURB_GLSL, `head.x = clamp(head.x, -${HALL.x}, ${HALL.x}); head.y = clamp(head.y, ${HALL.y0}, ${ceil.toFixed(2)}); head.z = clamp(head.z, ${HALL.zFar}, ${HALL.zNear.toFixed(2)});`);
-    spriteFace.material.fragmentShader = figureFS; spriteFace.material.uniforms.uFig = eye2U.uFig; spriteFace.material.uniforms.uForm = fig.form; spriteFace.material.uniforms.uMot = uniforms.uMot; spriteFace.renderOrder = 5.9;
+    spriteFace.material.fragmentShader = figureFS; spriteFace.material.uniforms.uFig = eye2U.uFig; spriteFace.material.uniforms.uForm = fig.form; spriteFace.material.uniforms.uMot = uniforms.uMot; spriteFace.material.uniforms.uSuckC = uniforms.uSuckC; spriteFace.renderOrder = 5.9;
   }
   let spritesOk = false, spritesP = null;
   function loadSprites() {   // se l'immagine non carica (offline senza cache) resta il fumo a particelle con le corna procedurali
@@ -685,6 +685,11 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
   function placeC(c, tt, out, t) {
     if (c.suck && tt >= c.suck.t0) {   // risucchio: prima (le figure grandi) si piegano verso la bocca e resistono tremando, poi vengono strappate via lungo una curva che accelera
       const s = c.suck, kk = clamp((tt - s.t0) / s.T, 0, 1), rho = s.rho || 0, k = rho > 0 ? clamp((kk - rho) / (1 - rho), 0, 1) : kk, e = Math.pow(k, s.keep ? 1.25 : 1.7), w = 1 - e;
+      if (fig && s.keep) {   // figure di fumo: restano dove sono (appena tirate verso la bocca); a partire sono le particelle, una per volta (hall-figures.js)
+        const lean = .35 * smooth(kk, 0, .5), trem = .025 * Math.sin(Math.PI * kk);
+        out[0] = s.from[0] + s.dir[0] * lean + Math.sin(tt * 23 + c.seed * 9) * trem; out[1] = s.from[1] + s.dir[1] * lean * .5; out[2] = s.from[2] + s.dir[2] * lean + Math.sin(tt * 19 + c.seed * 3) * trem;
+        return out;
+      }
       const sw = Math.sin(e * Math.PI) * s.swirl, ca = Math.cos(e * 5.2 * c.side + c.seed), sa = Math.sin(e * 5.2 * c.side + c.seed);
       out[0] = w * w * s.from[0] + 2 * w * e * s.ctrl[0] + e * e * s.to[0] + sw * ca;
       out[1] = w * w * s.from[1] + 2 * w * e * s.ctrl[1] + e * e * s.to[1] + sw * sa * .7;
@@ -731,11 +736,11 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
         else loose = .1;
       } else loose = .08 + .06 * Math.sin(t * .7 + c.seed) + .12 * smooth(t, TIMELINE.tell - .4, TIMELINE.tell + .4);
       c.mat = mat;
-      let kS = 0, resistK = 0;
+      let kS = 0, resistK = 0; const thread = !!(fig && c.suck?.keep);   // risucchio a fili (figure di fumo)
       if (c.suck && t >= c.suck.t0) {   // il corpo si scioglie in fumo, si allunga verso la bocca e sparisce all'ultimo
         const kR = clamp((t - c.suck.t0) / c.suck.T, 0, 1), rho = c.suck.rho || 0; kS = rho > 0 ? clamp((kR - rho) / (1 - rho), 0, 1) : kR; resistK = rho > 0 ? smooth(kR / rho, 0, 1) * (kR < rho ? 1 : 1 - kS) : 0;
         const keep = c.suck.keep;   // keep: salita lunga (eclissi), restano fumo com'e' fin quasi alla bocca
-        loose = lerp(loose, keep ? .15 : 1, Math.max(smooth(kS, 0, .55), .35 * resistK)); vis *= 1 - Math.pow(smooth(kS, keep ? .9 : .12, 1), 1.15);   // la figura sfuma piano piano lungo tutto l'avvicinamento (non di colpo alla fine) spread = Math.max(spread, .6 * smooth(kS, .2, .9));
+        loose = lerp(loose, keep ? .15 : 1, Math.max(smooth(kS, 0, .55), .35 * resistK)); if (!thread) vis *= 1 - Math.pow(smooth(kS, keep ? .9 : .12, 1), 1.15);   // la figura sfuma piano piano lungo tutto l'avvicinamento (non di colpo alla fine) spread = Math.max(spread, .6 * smooth(kS, .2, .9));
         if (kS >= 1) c.dead = true;
       }
       if (c.dead) vis = 0;
@@ -745,14 +750,15 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
       let eye = smooth(t, c.eyeAt, c.eyeAt + 1.1) * (1 - spread);
       eye *= c.path ? .62 + .38 * gateOf(c, t) : (.72 + .28 * gateOf(c, t * .7)) * (1 + .5 * smooth(t, TIMELINE.tell - .3, TIMELINE.tell + .3));
       if (c.tier > 0 && c.path) eye = Math.max(eye, .95 * mat * (1 - spread));
-      if (kS > 0) eye *= 1 - smooth(kS, .2, .9);
+      if (kS > 0) eye *= 1 - (thread ? smooth(kS, .6, .9) : smooth(kS, .2, .9));
+      if (fig) uniforms.uSuckC.value[c.i] = thread ? kS : 0;
       // salita lunga (eclissi): le maschere (occhi, volto, mostro nel fumo) svaniscono appena parte il risucchio e alla bocca non ci sono piu'; il fumo resta
-      const face = c.suck?.keep && t >= c.suck.t0 ? 1 - smooth((t - c.suck.t0) / c.suck.T, 0, .72) : 1;
-      c.eye = clamp(eye, 0, 1.2) * face; c.face = face;
+      const face = thread ? 1 - smooth(kS, .8, 1) : c.suck?.keep && t >= c.suck.t0 ? 1 - smooth((t - c.suck.t0) / c.suck.T, 0, .72) : 1;
+      c.eye = clamp(eye, 0, 1.2) * (thread ? 1 : face); c.face = face;
       const lit = c.path ? clamp(.12 + (c.pos[2] - (PORTAL.z + 1)) / 18, .12, .75) + (c.tier === 1 ? .22 : c.tier === 2 ? .3 : 0) + .3 * mat : (c.tier > 0 ? .2 : 0); const litB = A.litBoost * (c.tier > 0 ? 1 : .6);
-      const thin = c.suck?.keep ? .7 : .55; state[o + 3] = c.sy * (1 - thin * smooth(kS, .5, 1)); state[o + 7] = c.sx * (1 - thin * smooth(kS, .5, 1)); state[o + 11] = loose; state[o + 15] = vis;
+      const thin = thread ? 0 : c.suck?.keep ? .7 : .55; state[o + 3] = c.sy * (1 - thin * smooth(kS, .5, 1)); state[o + 7] = c.sx * (1 - thin * smooth(kS, .5, 1)); state[o + 11] = loose; state[o + 15] = vis;
       state[o + 16] = c.eye; state[o + 17] = spread; state[o + 18] = lit + litB; state[o + 19] = c.path && tau > 0 ? smooth(tau, .12, .3) : 0;
-      state[o + 20] = face; state[o + 21] = kS > 0 ? Math.max(stretch, 1 + 1.6 * Math.sin(Math.PI * Math.min(1, kS * 1.1)), 1 + .7 * resistK) : (resistK > 0 ? Math.max(stretch, 1 + .7 * resistK) : stretch); state[o + 22] = c.tier; state[o + 23] = c.mat || 0;
+      state[o + 20] = face; state[o + 21] = kS > 0 && !thread ? Math.max(stretch, 1 + 1.6 * Math.sin(Math.PI * Math.min(1, kS * 1.1)), 1 + .7 * resistK) : (resistK > 0 ? Math.max(stretch, 1 + .7 * resistK) : stretch); state[o + 22] = c.tier; state[o + 23] = c.mat || 0;
       state[o] = c.pos[0]; state[o + 1] = c.pos[1]; state[o + 2] = c.pos[2];
     }
     // residui: nascono dal corpo delle creature in volo
@@ -828,6 +834,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
   // --- Pac-Man (solo Alice): il tempo della regia si ferma quando le figure sono arrivate; il gate (hall-pacman.js) decide quando risucchiarle
   A.arm = (gate) => { A.gate = gate; };
   A.absorb = ({ mouth, front, seconds = 4.6, slow = 1 }) => {   // slow: viaggio piu' lungo e partenze piu' scaglionate   // mouth/front: punti [x,y,z] (dentro la bocca / davanti alla bocca). Ritorna la durata totale
+    uniforms.uMouthW?.value.fromArray(mouth);
     const tcNow = A.t + A.held; let maxD = 1e-3; const live = C.filter((c) => !c.dead && c.vis > .02);
     for (const c of live) maxD = Math.max(maxD, Math.hypot(c.pos[0] - mouth[0], c.pos[1] - mouth[1], c.pos[2] - mouth[2]));
     let end = tcNow;
