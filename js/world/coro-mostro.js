@@ -101,6 +101,12 @@ vec3 tri(float k){vec3 w=pow(abs(normalize(vN_)),vec3(4.));w/=w.x+w.y+w.z;return
     g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(Wt, 4)); return g;
   };
   const rigid = (g, bone) => weigh(g, () => [bone, bone, 0]);
+  // il moncone dietro il polso si piega dentro l'avambraccio: dritto, spuntava come un tallone tagliato
+  const tuck = (g, W, dir, E) => {
+    const P = g.attributes.position, p = V(0, 0, 0), f = dir.clone().normalize(), up = E.clone().sub(W).normalize().add(f);
+    for (let i = 0; i < P.count; i++) { const back = -p.fromBufferAttribute(P, i).sub(W).dot(f); if (back > 0) { p.addScaledVector(up, back).multiplyScalar(1 - .25 * sm(back, 0, .06)).add(W); P.setXYZ(i, p.x, p.y, p.z); } }
+    g.computeVertexNormals(); g.attributes.aP.copy(P);
+  };
   const skinned = (geos, mat, skeleton) => {
     const g = mergeGeometries(geos); geos.forEach((x) => x.dispose()); g.morphTargetsRelative = true;
     const m = new THREE.SkinnedMesh(g, mat); m.castShadow = m.receiveShadow = true; group.add(m); m.boundingSphere = new THREE.Sphere(V(0, 1.1, 0), 2.6); m.updateMatrixWorld(true); m.bind(skeleton, m.matrixWorld); return m;
@@ -115,7 +121,7 @@ vec3 tri(float k){vec3 w=pow(abs(normalize(vN_)),vec3(4.));w/=w.x+w.y+w.z;return
     const hands = [], gr = limbs.length % 2;
     await pause();
     hands.push(handGeo(!low && !lite && W.z > .3 ? 'mano-vicina' : 'mano-lontana', W, dir, back, size * 1.12, mirror, pose, ao, .25, gr));
-    if (walks) rigid(hands[0], 2);
+    if (walks) { rigid(hands[0], 2); tuck(hands[0], W, dir, E); }
     for (let i = 0; i < grips; i++) {   // mani piccole aggrappate all'arto
       const first = rnd() < .65, k = .15 + rnd() * .7, a = first ? S : E, b = first ? E : W, axis = b.clone().sub(a).normalize();
       const out = V(rnd() - .5, rnd() * .4, rnd() * .9).addScaledVector(axis, -axis.dot(V(0, 0, 1)) * .5).addScaledVector(axis, 0); out.addScaledVector(axis, -out.dot(axis)).normalize();
@@ -244,7 +250,8 @@ vec3 tri(float k){vec3 w=pow(abs(normalize(vN_)),vec3(4.));w/=w.x+w.y+w.z;return
       wrist.copy(s0).addScaledVector(d, reach);
       const [b0, b1, b2] = l.bones;
       b0.position.copy(s0); b0.quaternion.copy(frame(fx.copy(elbow).sub(s0).clone(), pole)).multiply(l.rest[0]);
-      b1.position.copy(elbow).add(goal).sub(wrist);   // tutto steso: l'avambraccio si allunga di un pelo, la mano non scivola b1.quaternion.copy(frame(fx.copy(wrist).sub(elbow).clone(), pole)).multiply(l.rest[1]);
+      b1.position.copy(elbow).add(goal).sub(wrist);   // tutto steso: l'avambraccio si allunga di un pelo, la mano non scivola
+      b1.quaternion.copy(frame(fx.copy(wrist).sub(elbow).clone(), pole)).multiply(l.rest[1]);
       // polso: in volo le dita pendono, prima di toccare si aprono in su, poi il palmo si stende
       const air = l.p < 1 ? Math.sin(Math.PI * l.p) : 0, tilt = air * (1.15 * (1 - l.p) - .4 * l.p) + (i < 2 ? -.5 * lunge : 0);
       b2.position.copy(goal); b2.quaternion.setFromAxisAngle(l.tiltAxis, tilt).multiply(qy.setFromAxisAngle(l.n, air * (l.jit - .5) * .3));
