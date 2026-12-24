@@ -7,6 +7,7 @@ import { createSmokePuffs } from '../world/smoke-puffs.js';
 
 export const ECLIPSE = { elev: .54, radius: .185, lookUp: .36, ceilY: 6, open: 9, arrive: 7, appear: 5, feedAt: 14, seconds: 10, slow: 1.8, vanish: 6, dist: 24, mouthAx: 4.36, smokeDraw: true, drawAt: 5.8 };   // smokeDraw: prima si apre il tetto, poi si disegna il mostro nel cielo con il fumo   // mouthAx: verso della bocca nel piano del cielo (4.71 = dritto in giu')
 
+const AIM = .11;   // quanto a destra del portale si guarda (radianti): il portale resta un filo a sinistra
 const SPOTS = 22;   // punti in cui nascono le volute: gli stessi per il fumo e per la sagoma
 const SKY_VERT = `varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); }`;   // sempre centrato su chi guarda
 const SKY_FRAG = `precision highp float;
@@ -251,8 +252,7 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
   const eyeStep = () => {
     const t = G.eyeClock ?? performance.now() * .001, dt = Math.min(.1, Math.max(0, t - eyeLast)); eyeLast = t;
     const look = Math.floor(t / 3.4 + hash(Math.floor(t / 7.9)) * 1.7);                       // ogni tanto sposta lo sguardo, di poco
-    const turn = Math.max(-1, Math.min(1, ((player.yaw || 0) - yaw0) * 1.6));                  // se ti muovi, ti segue
-    const tx = (hash(look) - .5) * .034 + turn * .024 - .004, ty = -.004 - hash(look + .5) * .012;   // in basso: verso di te
+    const tx = (hash(look) - .5) * .034 - .004, ty = -.004 - hash(look + .5) * .012;   // in basso: verso di te
     const k = 1 - Math.exp(-dt * 2.2); gx += (tx - gx) * k; gy += (ty - gy) * k;
     const w = Math.floor(t / 5.7), tw = t - w * 5.7 - 1 - hash(w) * 3.5;                       // contrazione
     const twitch = bump(tw, 0, .16) + .7 * bump(tw, .23, .36);
@@ -288,7 +288,7 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
 
   let puffs = createSmokePuffs({ parent: group, count: lowQuality ? 34 : 56 }), smoked = 0;
   const E0 = new THREE.Vector3(), C = new THREE.Vector3(), M = new THREE.Vector3(), F = new THREE.Vector3(), P = new THREE.Vector3(), R = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-  let A = null, saved = null, yaw0 = 0, pitch0 = 0, fed = false, feedEnd = 0, tr = 0;   // tr: da quanto si sta aprendo il tetto
+  let A = null, saved = null, yawFrom = 0, yaw0 = 0, pitch0 = 0, fed = false, feedEnd = 0, tr = 0;   // tr: da quanto si sta aprendo il tetto
   const dirAt = (azim, elev, out) => out.set(Math.sin(yaw0 + azim) * -Math.cos(elev), Math.sin(elev), -Math.cos(yaw0 + azim) * Math.cos(elev));
   const owner = { updatePlayer() { camera.position.copy(E0); camera.rotation.set(G.pitch, player.yaw, 0); } };
 
@@ -303,7 +303,10 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
   const startDraw = () => { G.state = 'draw'; sigil.start(() => G.begin()); ask(); };
   G.onHold = (portal) => {
     A = portal; G.state = Tn.smokeDraw ? 'open' : 'draw'; G.t = 0; tr = 0; fed = false; bitten = false; smoked = 0;
-    E0.copy(camera.position); yaw0 = player.yaw || 0; pitch0 = G.pitch = player.pitch || 0;
+    E0.copy(camera.position); yawFrom = player.yaw || 0; pitch0 = G.pitch = player.pitch || 0;
+    // il mostro nasce sempre nello stesso punto rispetto ai fantasmi, ovunque si stesse guardando: sopra il portale, appena a destra (la bocca punta giu' verso di loro)
+    const hole = group.getObjectByName('portale-della-sala'), px = hole?.position.x ?? 0, pz = hole?.position.z ?? E0.z - 30;
+    yaw0 = Math.atan2(E0.x - px, E0.z - pz) - AIM;
     saved = { frozen: player.frozen, owner: player.motionOwner ?? null, lookOnly: controls?.lookOnly ?? false };
     player.frozen = true; player.speedNow = 0; if (controls) controls.lookOnly = true; player.motionOwner = owner;
     if (Tn.smokeDraw) { dirAt(0, Tn.elev, U.uC.value); U.uT.value = -1; U.uMode.value = 1; sky.visible = true; audio?.swell?.(3.6, .5); }
@@ -337,10 +340,13 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
   G.update = (dt, cameraRef, portal) => {
     if (G.state === 'idle' || G.state === 'done') return;
     A = portal; G.t += dt; sigil.update(dt);
+    controls?.consumeLook?.();   // durante la scena lo sguardo lo guida il gioco: i trascinamenti non si accumulano per dopo
     if (G.state === 'open' || G.state === 'draw') {
       if (!Tn.smokeDraw) return;
       // il tetto si apre e lo sguardo sale, poi si disegna
-      tr += dt; roof(clamp((tr - .6) / Tn.open)); U.uOpen.value = ss(tr / 2.5); A.dim = .6 * ss(tr / Tn.open); G.pitch = lerp(pitch0, Tn.lookUp, ss((tr - .3) / 5));
+      tr += dt; roof(clamp((tr - .6) / Tn.open));
+      player.yaw = yawFrom + Math.atan2(Math.sin(yaw0 - yawFrom), Math.cos(yaw0 - yawFrom)) * ss((tr - .3) / 4.7);   // lentamente, mentre si alza: finito prima del disegno
+      U.uOpen.value = ss(tr / 2.5); A.dim = .6 * ss(tr / Tn.open); G.pitch = lerp(pitch0, Tn.lookUp, ss((tr - .3) / 5));
       if (G.state === 'open') { if (tr >= Tn.drawAt) startDraw(); return; }
       return;
     }
