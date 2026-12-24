@@ -812,7 +812,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
     if (!sucking) { lens.hide(); return; }   // la lente resta solo nella bocca del Pac-Man: attorno al portale sembrava muoversi con la camera
     const k = smooth(tc, suckStart, suckStart + 1.8) * (1 - smooth(tc, A.suckEnd - .4, A.suckEnd + .9));   // vortice di aspirazione e luce in gola, a boccate
     const gulp = .72 + .28 * Math.sin(tc * 7.3) * Math.sin(tc * 2.9 + 1);
-    lens.set(uniforms.uMouthW.value.toArray(), 4.6, k * .85, k * gulp, -1, tc);
+    lens.set(uniforms.uMouthW.value.toArray(), 4.6, k * .55, k * gulp * .65, -1, tc);
   }
 
   // avvio dell'invasione: tutti i percorsi, con ritardi diversi
