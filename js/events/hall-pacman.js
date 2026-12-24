@@ -211,7 +211,7 @@ export function createHallPacman({ group, camera, player, controls, audio, say, 
     demon.group.visible = false; smoke.clear(); aura.clear(); puffs?.clear(); if (halo) halo.visible = false; if (fx) setFx(0); G.state = G.state === 'done' ? 'done' : 'idle';
   };
   G.prepare = async (renderer, camera_, scene) => {
-    const was = demon.group.visible; demon.group.visible = true; demon.setFade(1); demon.group.scale.setScalar(.01); demon.group.position.set(0, -50, 0); smoke.points.visible = true; aura.points.visible = true; if (puffs) { await puffs.ready; puffs.mesh.visible = true; }
+    const was = demon.group.visible; demon.group.visible = true; demon.setFade(1); demon.group.scale.setScalar(.01); demon.group.position.set(0, -50, 0); smoke.points.visible = true; aura.points.visible = true; if (puffs) { puffs.bake(renderer); puffs.mesh.visible = true; }
     try { await demon.ready; if (demon.texture.image) renderer.initTexture?.(demon.texture); await (renderer.compileAsync ? renderer.compileAsync(group, camera_, scene) : renderer.compile(group, camera_, scene)); await firstDrawAll(renderer, scene, camera_, [demon.group, smoke.points, aura.points, ...(puffs ? [puffs.mesh] : [])], yieldPreparation); } finally { demon.group.visible = was; demon.setFade(0); smoke.points.visible = false; aura.points.visible = false; puffs?.clear(); if (halo) halo.visible = false; }
   };
   G.dispose = () => { G.release(); sigil.dispose(); demon.dispose(); smoke.dispose(); aura.dispose(); puffs?.dispose(); if (halo) { halo.material.map.dispose(); halo.material.dispose(); group.remove(halo); } group.remove(demon.group); group.remove(smoke.points); group.remove(aura.points); fx?.root.remove(); fx = null; };

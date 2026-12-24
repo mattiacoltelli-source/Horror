@@ -361,7 +361,7 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
     snd?.stop?.(.6); snd = null; sigil.stop(); puffs.clear(); if (G.state !== 'idle' && G.state !== 'done' && saved) { player.frozen = saved.frozen; player.motionOwner = saved.owner; }
     G.state = 'idle'; G.t = 0; tr = 0; fed = false; sky.visible = false; roof(0); U.uShow.value = U.uOpen.value = U.uSuck.value = U.uFlow.value = U.uTurn.value = U.uAim.value = 0;
   };
-  G.prepare = async (renderer, camera_, scene) => { await puffs.ready; await flesh; const v = sky.visible; sky.visible = true; try { renderer.compile(scene, camera_); } finally { sky.visible = v; } };
+  G.prepare = async (renderer, camera_, scene) => { puffs.bake(renderer); await flesh; const v = sky.visible; sky.visible = true; try { renderer.compile(scene, camera_); } finally { sky.visible = v; } };
   G.dispose = () => { G.reset(); sigil.dispose(); U.uFlesh.value?.dispose(); puffs.dispose(); puffs = null; for (const o of [sky, tiles]) { o.geometry.dispose(); o.material.dispose(); group.remove(o); } };
   return G;
 }
