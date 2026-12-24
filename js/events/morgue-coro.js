@@ -9,7 +9,7 @@ const SOUNDS = ['orecchio', 'sussurro', 'passo0', 'passo1', 'passo2', 'passo3'];
 // x: centro del tunnel; zMouth: dove comincia; wall: x della parete destra del tunnel
 export function createMorgueCoro({ group, player, audio, lights, x, zMouth, width, wall }) {
   const S = .9, root = new THREE.Group(); root.position.x = x; root.scale.setScalar(S); group.add(root);   // un filo piu' piccolo: mani e piedi non affondano nelle piastrelle
-  const home = zMouth - 10.5, far = zMouth - 2.3;   // parte in penombra, con il rosso alle spalle; non esce mai dal tunnel: il suo davanti arriva a un metro dalla soglia
+  const home = zMouth - 14.5, far = zMouth - 2.3;   // parte in penombra, con il rosso alle spalle; non esce mai dal tunnel: il suo davanti arriva a un metro dalla soglia
   const C = { pushed: 0, state: 'idle', mostro: null, z: home };
   let st = 0, T = 0, goal = home, vz = 0, next = 4, moved = false, lunge = 0, anger = 0, from = null, lastStep = 0, dist = 99;
 

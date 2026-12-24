@@ -86,10 +86,10 @@ export function createMorgue({ scene, mats, player, camera, audio, lights, insta
     const L = c.getObjectByName('large_castle_door_left'), R = c.getObjectByName('large_castle_door_right'); L?.rotation.set(0, 0, 0); R?.rotation.set(0, 0, 0); g.add(c); M.group.add(g);
     doors.push({ sx: 1, set: (o) => { if (L) L.rotation.y = o; if (R) R.rotation.y = -o; }, open: 0, target: 0 }); });
   // sinistra: nessuna porta. In fondo al tunnel una lampada rossa lo mette in controluce
-  const glowRed = redLight(M.group, { x: -w / 2 + .34, y: 2.3, z: zFar - 15.5, dir: -1, size: 2.6 });
-  const haze = redHaze(M.group, { x: tx, y: 1.1, z: zFar - 17, w: TUNNEL.w * 1.6, h: 3.2 });   // dietro di lui: la sagoma si staglia anche da lontano
+  const glowRed = redLight(M.group, { x: -w / 2 + .34, y: 2.3, z: zFar - 19.5, dir: -1, size: 2.6 });
+  const haze = redHaze(M.group, { x: tx, y: 1.1, z: zFar - 21, w: TUNNEL.w * 1.6, h: 3.2 });   // dietro di lui: la sagoma si staglia anche da lontano
   // oltre, sempre piu' fioche: il tunnel continua e la fine non si vede
-  const farRed = [[zFar - 22, -1, .5], [zFar - 29, 1, .3]].map(([z, dir, dim]) => redLight(M.group, { x: dir < 0 ? -w / 2 + .34 : twall - .34, y: 2.3, z, dir, size: 1.8, dim }));
+  const farRed = [[zFar - 26, -1, .5], [zFar - 32, 1, .3]].map(([z, dir, dim]) => redLight(M.group, { x: dir < 0 ? -w / 2 + .34 : twall - .34, y: 2.3, z, dir, size: 1.8, dim }));
   M.coro = createMorgueCoro({ group: M.group, player, audio, lights, x: tx, zMouth: zFar, width: TUNNEL.w - .5, wall: twall });   // tra le piastrelle restano 1,8 m
   // impronte di piedi nudi, rosso scuro e bagnate: dalla sedia alla porta in fondo; compaiono solo dopo lo sfarfallio
   const tl = new THREE.TextureLoader(), fL = tl.load('assets/tex/foot_l.png'), fR = tl.load('assets/tex/foot_r.png'); fL.colorSpace = fR.colorSpace = THREE.SRGBColorSpace; const prints = new THREE.Group(); prints.visible = false; M.group.add(prints);
@@ -111,7 +111,7 @@ export function createMorgue({ scene, mats, player, camera, audio, lights, insta
     M.cones.forEach((c) => (c.visible = true)); M.puddles.forEach((c) => (c.visible = true));
     if (M.back) M.back.visible = !seamless; if (M.entry) M.entry.visible = !seamless;   // dal reparto la soglia e' aperta: niente tappo nero
     if (!seamless) { player.box = M.bounds; player.pos.set(0, 1.62, z0 - 1.4); player.yaw = 0; player.pitch = 0; player.frozen = false; }   // arrivando dal reparto non si sposta il giocatore
-    lights.setLamps(lampPos, 1.9, 0xb8e8c8); { const red = lights.addLamp(tx, 2.4, zFar - 14.5, 0xff2414); red.base = 1.2; } M.coro.enter(); lights.grade({ fog: 0x030a06, hemi: [0x2a5a40, 0x08100a, 0.42], density: 0.042, over: seamless ? 1.3 : 0 }); audio.duck(1, 1.5); instab.set(0.1, 6);
+    lights.setLamps(lampPos, 1.9, 0xb8e8c8); { const red = lights.addLamp(tx, 2.4, zFar - 18.5, 0xff2414); red.base = 1.2; } M.coro.enter(); lights.grade({ fog: 0x030a06, hemi: [0x2a5a40, 0x08100a, 0.42], density: 0.042, over: seamless ? 1.3 : 0 }); audio.duck(1, 1.5); instab.set(0.1, 6);
   };
   M.leave = () => { M.coro.leave(); M.seep?.reset(); M.group.visible = false; if (actBtn) actBtn.classList.add('hidden'); };
   M.open = () => { if (!M.near) return; const d = M.near; d.target = 1.5; M.near = null; audio.squeak?.(0.9, new THREE.Vector3(d.sx * 2.2, 1, zFar + 1)); if (actBtn) actBtn.classList.add('hidden'); };
