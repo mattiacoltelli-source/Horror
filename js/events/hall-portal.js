@@ -395,7 +395,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
   if (fig) {
     eye2U.uFig = { value: fig.eyes.map((v) => new THREE.Vector4(v.x, v.y, v.z, v.w)) };
     eye2Mat.vertexShader = patchEyesVS(eye2Mat.vertexShader, NC); eye2Mat.fragmentShader = patchEyesFS(eye2Mat.fragmentShader);
-    smokeMat.vertexShader = patchSmokeVS(smokeMat.vertexShader, NC); uniforms.uForm = fig.form;
+    smokeMat.vertexShader = patchSmokeVS(smokeMat.vertexShader, NC); uniforms.uForm = eye2U.uForm = fig.form; uniforms.uMot = eye2U.uMot = { value: fig.mot.value.map((v) => new THREE.Vector3(v.x, v.y, v.z)) };
   }
 
   // ---- volto illustrato di fumo (luminosita' = trasparenza): billboard verticale sulla testa dei mostri. Il corpo resta fumo a particelle; gli occhi rossi restano nostri, animati ----
@@ -450,7 +450,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
   if (fig) {   // stesso oggetto dei volti (accensione, spegnimento e dissolvenze restano quelli), con figura intera e disegnato sotto il fumo
     sg.setAttribute('aTile', new THREE.InstancedBufferAttribute(new Float32Array(monsters.flatMap((c) => [fig.tile[c.i * 2], fig.tile[c.i * 2 + 1]])), 2));
     spriteFace.material.vertexShader = figureVS(NC, TURB_GLSL, `head.x = clamp(head.x, -${HALL.x}, ${HALL.x}); head.y = clamp(head.y, ${HALL.y0}, ${ceil.toFixed(2)}); head.z = clamp(head.z, ${HALL.zFar}, ${HALL.zNear.toFixed(2)});`);
-    spriteFace.material.fragmentShader = figureFS; spriteFace.material.uniforms.uFig = eye2U.uFig; spriteFace.material.uniforms.uForm = fig.form; spriteFace.renderOrder = 5.9;
+    spriteFace.material.fragmentShader = figureFS; spriteFace.material.uniforms.uFig = eye2U.uFig; spriteFace.material.uniforms.uForm = fig.form; spriteFace.material.uniforms.uMot = uniforms.uMot; spriteFace.renderOrder = 5.9;
   }
   let spritesOk = false, spritesP = null;
   function loadSprites() {   // se l'immagine non carica (offline senza cache) resta il fumo a particelle con le corna procedurali

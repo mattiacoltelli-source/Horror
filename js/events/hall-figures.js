@@ -17,8 +17,8 @@ const TILES = [
   { dx: 0, ey: .720, hs: .0421, ang: 0 },                  // 6 due corna
 ];
 // chi e' chi: [tessera, specchiata]; i grandi (il primo e' il guardiano) e i medi, in ordine di creazione
-const HERO = [[5, false], [0, false], [4, false]];
-const MID = [[6, false], [1, false], [2, false], [3, false], [4, true], [0, true], [6, true], [3, true]];
+const HERO = [[5, false, 2], [0, false], [4, false]];
+const MID = [[6, false], [1, false], [2, false], [3, false, 4], [4, true, 3], [0, true], [6, true, 1], [3, true]];
 export const BODY_SMOKE = .7;   // quanto resta del fumo a particelle quando il velo della figura e' affiorato (le venature restano piene)
 // 128 punti per sagoma (x, y dal basso, 0..255), dal piu' importante: anche i primi N coprono tutta la figura
 const POINTS = [
@@ -34,16 +34,17 @@ const POINTS = [
 const swap = (src, a, b) => { if (!src.includes(a)) throw new Error('hall figures patch: ' + a.slice(0, 48)); return src.replace(a, b); };
 
 export function figureLayout(creatures, rows) {
-  const eyes = new Float32Array(rows * 4), tile = new Float32Array(rows * 2);   // per riga: (dx, ey, hs, ang) e (tessera, specchiata)
+  const eyes = new Float32Array(rows * 4), tile = new Float32Array(rows * 2), mot = new Float32Array(rows * 3);   // per riga: (dx, ey, hs, ang), (tessera, specchiata), (movimento, verso, ey)
   let mid = 0, hero = 0;
   for (const c of creatures) {
     if (c.tier === 0) continue;
-    const [t, m] = c.tier === 2 ? HERO[hero++ % HERO.length] : MID[mid++ % MID.length], T = TILES[t], s = m ? -1 : 1;
+    const [t, m, kind = 0] = c.tier === 2 ? HERO[hero++ % HERO.length] : MID[mid++ % MID.length], T = TILES[t], s = m ? -1 : 1;
     eyes.set([T.dx * s, T.ey, T.hs, (T.ang * s + (T.flip || 0)) * Math.PI / 180], c.i * 4);
     tile.set([t, m ? 1 : 0], c.i * 2);
+    mot.set([kind, s, T.ey], c.i * 3);
   }
   const vec = Array.from({ length: rows }, (_, i) => ({ x: eyes[i * 4], y: eyes[i * 4 + 1], z: eyes[i * 4 + 2], w: eyes[i * 4 + 3] }));
-  return { eyes: vec, tile, form: { value: new Float32Array(rows) } };   // form: quanto e' affiorata la figura di ogni creatura
+  return { eyes: vec, tile, form: { value: new Float32Array(rows) }, mot: { value: Array.from({ length: rows }, (_, i) => ({ x: mot[i * 3], y: mot[i * 3 + 1] || 1, z: mot[i * 3 + 2] || 1 })) } };   // form: quanto e' affiorata la figura di ogni creatura
 }
 
 // le particelle di fumo dei mostri prendono la forma della loro sagoma (nelle coordinate del corpo: piedi a terra, occhi a 1,91)
@@ -63,17 +64,49 @@ export function shapeSmoke(creatures, layout, aCreature, aTarget, aA, aB) {
   }
 }
 
+// MOVIMENTI (pochi e lenti, solo su quattro figure): e' una deformazione morbida dello spazio della sagoma, applicata
+// insieme alle particelle e al velo, quindi si piega il fumo e non un pezzo rigido. q = punto nell'immagine (0..1, y in alto).
+// 1 collo: piega la testa e resta a guardarti; 2 ali: un battito lento; 3 braccia: ondeggiano sfasate; 4 mano: si protende
+// Chi si muove e' scritto in HERO/MID (terzo valore): le figure piu' in vista.
+const MOTION_GLSL = `float figTilt(float t) { return .3 * smoothstep(-.45, .7, sin(t * .46)); }   // piega piano, resta, torna
+      vec2 figMove(float kind, vec2 q, float t) {
+        if (kind < .5) return vec2(0.0);
+        float side = q.x < .5 ? -1.0 : 1.0, ax = abs(q.x - .5);
+        if (kind < 1.5) {
+          float w = smoothstep(.58, .74, q.y) * (1.0 - smoothstep(.17, .32, ax)), a = figTilt(t) * w;
+          vec2 r = vec2(q.x - .5, (q.y - .63) * 1.5), rr = vec2(r.x * cos(a) - r.y * sin(a), r.x * sin(a) + r.y * cos(a));
+          return vec2(rr.x - r.x, (rr.y - r.y) / 1.5);
+        }
+        if (kind < 2.5) {   // l'onda parte dalle spalle e arriva in ritardo alle punte: come fumo
+          float w = smoothstep(.12, .4, ax) * smoothstep(.44, .6, q.y) * (1.0 - smoothstep(.86, .97, q.y)), ph = t * 1.15 - ax * 7.0;
+          return w * vec2(side * .022 * cos(ph), .05 * sin(ph));
+        }
+        if (kind < 3.5) {
+          float w = smoothstep(.09, .28, ax) * smoothstep(.1, .22, q.y) * (1.0 - smoothstep(.66, .76, q.y)), ph = t * .85 + q.y * 12.0 + side * 1.9 - ax * 6.0;
+          return w * vec2(side * .02 * cos(ph * .8), .032 * sin(ph));
+        }
+        vec2 r = q - vec2(.22, .62); float w = exp(-dot(r * vec2(1.0, 1.5), r * vec2(1.0, 1.5)) / .025), k = sin(t * .6);
+        return w * (r * .26 * k + vec2(.012 * sin(t * 1.3 + r.y * 22.0), .02 * sin(t * .9)));
+      }
+      // occhi e alone seguono la testa che si piega
+      vec4 figEyes(vec4 fg, vec3 mot, float t, float amount) {
+        if (mot.x < .5 || mot.x > 1.5) return fg;
+        vec2 q = vec2(.5 + fg.x * mot.y, fg.y), d = figMove(mot.x, q, t) * amount;
+        return vec4(fg.x + d.x * mot.y, fg.y + d.y, fg.z, fg.w + figTilt(t) * amount * mot.y);
+      }`;
+
 // altezza e larghezza della figura (metri): l'altezza e' quella che porta gli occhi dove gia' erano (1,91 volte la scala del corpo)
 const SIZE_GLSL = `vec2 figSize(float sy, float sx, float ey, float dist) {
         float H = (1.0 + dist * .01) * 1.91 * sy / ey; return vec2(H * .6667 * clamp(sx / max(sy, .01), .85, 1.12), H);
       }`;
 
 export const figureVS = (rows, TURB_GLSL, clampGLSL) => `attribute float aCreature; attribute vec4 aB; attribute vec2 aTile;
-    uniform sampler2D uState, uLook; uniform float uTime, uGlow; uniform vec4 uPortal; uniform vec4 uFig[${rows}]; uniform float uForm[${rows}];
-    varying vec2 vUv; varying float vA, vSeed, vSp, vMat, vEye; varying vec3 vCol, vEm; varying vec4 vFig; varying vec2 vTile;
+    uniform sampler2D uState, uLook; uniform float uTime, uGlow; uniform vec4 uPortal; uniform vec4 uFig[${rows}]; uniform float uForm[${rows}]; uniform vec3 uMot[${rows}];
+    varying vec3 vMot; varying vec2 vUv; varying float vA, vSeed, vSp, vMat, vEye; varying vec3 vCol, vEm; varying vec4 vFig; varying vec2 vTile;
     #include <fog_pars_vertex>
     ${TURB_GLSL}
     ${SIZE_GLSL}
+    ${MOTION_GLSL}
     void main() {
       int row = int(aCreature + .5);
       vec4 S0 = texelFetch(uState, ivec2(0, row), 0), S1 = texelFetch(uState, ivec2(1, row), 0), S2 = texelFetch(uState, ivec2(2, row), 0), S3 = texelFetch(uState, ivec2(3, row), 0), E = texelFetch(uState, ivec2(4, row), 0), F = texelFetch(uState, ivec2(5, row), 0);
@@ -95,7 +128,9 @@ export const figureVS = (rows, TURB_GLSL, clampGLSL) => `attribute float aCreatu
       vec4 mvPosition = modelViewMatrix * vec4(wp, 1.0);
       gl_Position = projectionMatrix * mvPosition;
       float form = uForm[row];
-      vUv = uv; vSeed = fract(aB.x * .173); vSp = spread; vMat = form; vFig = fg; vTile = aTile;
+      float amount = smoothstep(.6, 1.0, form);
+      vMot = vec3(uMot[row].x, uMot[row].y, amount);
+      vUv = uv; vSeed = fract(aB.x * .173); vSp = spread; vMat = form; vFig = figEyes(fg, uMot[row], uTime, amount); vTile = aTile;
       vA = S3.w * smoothstep(.0, .4, form) * F.x * smoothstep(.5, 1.6, -mvPosition.z);
       vEye = clamp(E.x, 0.0, 1.0) * (1.0 - smoothstep(.22, .72, loose)) * (1.0 - smoothstep(.15, .9, spread));
       vEm = mix(L1.rgb, L2.rgb, .6);
@@ -106,12 +141,14 @@ export const figureVS = (rows, TURB_GLSL, clampGLSL) => `attribute float aCreatu
 export const figureFS = `#define GAIN .95   // presenza del velo (mai piu' di CAP: il fumo resta trasparente)
     #define CAP .48
     uniform sampler2D uTex, uNoise; uniform float uTime;
-    varying vec2 vUv; varying float vA, vSeed, vSp, vMat, vEye; varying vec3 vCol, vEm; varying vec4 vFig; varying vec2 vTile;
+    varying vec3 vMot; varying vec2 vUv; varying float vA, vSeed, vSp, vMat, vEye; varying vec3 vCol, vEm; varying vec4 vFig; varying vec2 vTile;
     #include <fog_pars_fragment>
+    ${MOTION_GLSL}
     float lum(vec2 f, float bias) {
-      float u = vTile.y > .5 ? 1.0 - f.x : f.x;
+      vec2 q = vec2(vTile.y > .5 ? 1.0 - f.x : f.x, f.y);
+      q -= figMove(vMot.x, q, uTime) * vMot.z;
       float t = floor(vTile.x + .5);   // il numero della tessera arriva interpolato: va arrotondato
-      return texture2D(uTex, (vec2(mod(t, 4.0), 1.0 - floor(t / 4.0)) + clamp(vec2(u, f.y), .004, .996)) * vec2(.25, .5), bias).r;
+      return texture2D(uTex, (vec2(mod(t, 4.0), 1.0 - floor(t / 4.0)) + clamp(q, .004, .996)) * vec2(.25, .5), bias).r;
     }
     void main() {
       // il fumo scorre sempre: poco sulla testa (orbite e occhi restano al loro posto), molto in basso e mentre si forma
@@ -144,12 +181,13 @@ export const figureFS = `#define GAIN .95   // presenza del velo (mai piu' di CA
 
 // occhi a texture: nelle orbite della figura di quella creatura (posizione, distanza tra gli occhi, inclinazione)
 export function patchEyesVS(src, rows) {
-  let v = swap(src, 'void main() {', `uniform vec4 uFig[${rows}];\n      ${SIZE_GLSL}\n      void main() {`);
+  let v = swap(src, 'void main() {', `uniform vec4 uFig[${rows}]; uniform float uForm[${rows}]; uniform vec3 uMot[${rows}];\n      ${SIZE_GLSL}\n      ${MOTION_GLSL}\n      void main() {`);
   v = swap(v, 'vec4 mv = viewMatrix * vec4(head, 1.0); float depth = -mv.z;',
     `vec4 fg = uFig[row]; vec2 fsize = vec2(0.0);
         if (fg.z > 0.0) {
           float dist = distance(cameraPosition, head), sy = S0.w * L3.y; fsize = figSize(sy, S1.w * L3.x, fg.y, dist);
           vec3 d = cameraPosition - head; vec3 right = normalize(vec3(d.z, 0.0, -d.x) + vec3(1e-4, 0.0, 0.0));
+          fg = figEyes(fg, uMot[row], uTime, smoothstep(.6, 1.0, uForm[row]));
           head += right * fg.x * fsize.x + vec3(0.0, fg.y * fsize.y - 1.91 * sy, 0.0);
         }
         vec4 mv = viewMatrix * vec4(head, 1.0); float depth = -mv.z;`);
@@ -162,9 +200,16 @@ export function patchEyesVS(src, rows) {
 // svaniscono e il fumo torna pieno
 export function patchSmokeVS(src, rows) {
   let v = swap(src, 'varying vec2 vUv, vTm;', 'varying float vBody; varying vec2 vUv, vTm;');
-  v = swap(v, 'void main() {\n        float spinUp', `uniform float uForm[${rows}];\n      void main() {\n        float spinUp`);
+  v = swap(v, 'void main() {\n        float spinUp', `uniform float uForm[${rows}]; uniform vec3 uMot[${rows}];\n      ${MOTION_GLSL}\n      void main() {\n        float spinUp`);
   v = swap(v, 'p = c + vec3(aTarget.x * S1.w * L3.x, (aTarget.y + 1.05) * syw - 1.05 * S0.w, aTarget.z * S1.w);',
-    'float far = F.z > .5 ? 1.0 + .01 * distance(cameraPosition, c) : 1.0;\n          p = c + vec3(aTarget.x * S1.w * L3.x * far, (aTarget.y + 1.05) * syw * far - 1.05 * S0.w, aTarget.z * S1.w);');
+    `float far = F.z > .5 ? 1.0 + .01 * distance(cameraPosition, c) : 1.0;
+          vec3 at = aTarget; vec3 mot = uMot[int(aCreature + .5)];
+          if (mot.x > .5) {   // stessa deformazione del velo, nelle coordinate dell'immagine
+            float tall = 1.91 / mot.z; vec2 q = vec2((at.x - .08) / (tall * .6667) * mot.y + .5, (at.y + 1.05) / tall);
+            vec2 dq = figMove(mot.x, q, uTime) * smoothstep(.6, 1.0, uForm[int(aCreature + .5)]);
+            at.x += dq.x * mot.y * tall * .6667; at.y += dq.y * tall;
+          }
+          p = c + vec3(at.x * S1.w * L3.x * far, (at.y + 1.05) * syw * far - 1.05 * S0.w, at.z * S1.w);`);
   return swap(v, '#include <fog_vertex>', `vBody = 1.0;
         if (kind < .5) { vec4 Ff = st(5, int(aCreature + .5)); if (Ff.z > .5) vBody = mix(1.0, ${BODY_SMOKE.toFixed(2)}, Ff.x * uForm[int(aCreature + .5)]); }
         #include <fog_vertex>`);
