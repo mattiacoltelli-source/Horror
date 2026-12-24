@@ -57,7 +57,7 @@ const ambientVS = vert('uniform float uGround;', `
   float f = fract(aS.x + uTime * .075 * (.7 + .6 * aS.y));   // nebbia pesante: esce dalla base del portale e avanza sul pavimento allargandosi
   p = vec3(uPortal.x + (aS.z - .5) * (2.0 + f * 8.5), .25 + aS.w * .4 + sin(uTime * .7 + aS.x * 20.0) * .08, uPortal.z + .5 + f * f * 9.0 + f * 7.0);
   p += turb(p * .6 + vec3(aS.y * 7.0), uTime * .8) * .6 * f;
-  size = 1.7 + f * 2.6; alpha = uGround * smoothstep(0.0, .1, f) * (1.0 - smoothstep(.6, 1.0, f)) * .75; erode = .04 + f * .4; lit = 1.0 - smoothstep(0.0, .5, f);`);
+  size = 1.7 + f * 2.6; alpha = uGround * smoothstep(0.0, .1, f) * (1.0 - smoothstep(.6, 1.0, f)) * .23; erode = .04 + f * .4; lit = 1.0 - smoothstep(0.0, .5, f);`);
 
 // ---- per mostro: colata dal portale e condensazione (nascita); vortice verso la bocca (risucchio) ----
 const creatureVS = (rows, R) => vert(`attribute float aCreature, aKind; attribute vec2 aBody; uniform sampler2D uState, uLook; uniform vec3 uMouthW, uFrontW; uniform float uBirth[${rows}], uPull[${rows}];`, `
@@ -92,7 +92,7 @@ const creatureVS = (rows, R) => vert(`attribute float aCreature, aKind; attribut
         float env = sin(3.14159 * s), an = s * 6.0 + aS.z * 6.2832 + uTime;
         p += vec3(cos(an), sin(an) * .5, sin(an * .7)) * env * (.2 + .3 * aS.w) + turb(p * .55 + vec3(aS.x * 6.0), uTime * .9) * env * .45;
         size = mix(.5, .85 + .6 * aS.z, smoothstep(0.0, .6, s));
-        alpha = smoothstep(0.0, .12, h) * (1.0 - smoothstep(.68, 1.0, h)) * .7; erode = .03 + .4 * smoothstep(.55, 1.0, h); lit = m * m;
+        alpha = smoothstep(0.0, .12, h) * (1.0 - smoothstep(.68, 1.0, h)) * .21; erode = .03 + .4 * smoothstep(.55, 1.0, h); lit = m * m;
       }
     } else {   // spirale: gira attorno al corpo alla quota a cui la figura sta nascendo, con una scia sotto
       float g = (b - .28) / .7;
@@ -103,7 +103,7 @@ const creatureVS = (rows, R) => vert(`attribute float aCreature, aKind; attribut
         p += turb(p * 1.6 + vec3(aS.w * 5.0), uTime * 1.3) * .07;
         vel = vec3(-sin(an), .2, cos(an)) * 3.0; stretchK = .5;
         size = (.62 - .4 * trail) * (.85 + .3 * aS.z);
-        alpha = smoothstep(0.0, .1, g) * (1.0 - smoothstep(.8, 1.0, g)) * (1.0 - .6 * trail) * .8; erode = .02 + .2 * trail; lit = 1.6 - 1.2 * trail;
+        alpha = smoothstep(0.0, .1, g) * (1.0 - smoothstep(.8, 1.0, g)) * (1.0 - .6 * trail) * .24; erode = .02 + .2 * trail; lit = 1.6 - 1.2 * trail;
       }
     }
   }`);

@@ -280,9 +280,8 @@ export const figureFS = `#define GAIN 1.55   // presenza del velo (mai piu' di C
       float lit_ = smoothstep(0.0, .25, vDrag) * (1.0 - smoothstep(.55, 1.0, vSuck));   // la luce della gola la raggiunge: si vede mentre viene tirata
       col = mix(col, vec3(.34, .2, .66) * (.5 + 1.1 * l), lit_ * .55);
       a = min(a * (1.0 + 1.1 * lit_), .5);
-      // mentre sale e' piu' presente (si deve vedere crescere), il bordo che si forma e' chiaro; finita la salita torna velo
-      float forming = 1.0 - smoothstep(.95, 1.3, vRise);
-      col = col * (1.0 + .5 * forming) + vec3(.34, .33, .38) * edge_; a = min(a * (1.0 + .9 * forming + 2.2 * edge_), .62) * risen;
+      // il bordo che si sta formando e' appena piu' chiaro (si deve vedere crescere), sempre velo
+      col += vec3(.24, .23, .27) * edge_; a = min(a * (1.0 + .6 * edge_), .5) * risen;
       col = mix(col, vec3(.8, .09, .05) * (.55 + 1.3 * l), gArm * foc * .6);   // le braccia prendono un riflesso rosso cupo
       // alone nelle orbite, del colore degli occhi: si vede anche da lontano, dove le orbite sono piccole
       vec2 dir = vec2(cos(vFig.w), sin(vFig.w)), p = vec2(vUv.x - .5 - vFig.x, (vUv.y - vFig.y) * 1.5);
@@ -359,7 +358,7 @@ const SUCK_GLSL = `if (kind < .5 && uSuckC[int(aCreature + .5)] > 0.0) {
         }`;
 
 export function patchSmokeVS(src, rows) {
-  let v = swap(src, 'varying vec2 vUv, vTm;', 'varying float vBody; varying vec2 vUv, vTm;');
+  let v = swap(src, 'varying vec2 vUv, vTm;', 'varying float vThin, vBody; varying vec2 vUv, vTm;');
   v = swap(v, 'vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);', `${SUCK_GLSL}\n        vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);`);
   v = swap(v, 'void main() {\n        float spinUp', `${CAST_GLSL}\n      ${RISE_GLSL}\n      uniform float uGhost; uniform float uSuckC[${rows}]; uniform vec3 uMouthW, uFrontW; uniform float uVfx; uniform float uBirth[${rows}], uPull[${rows}]; uniform float uForm[${rows}]; uniform vec3 uMot[${rows}];\n      ${MOTION_GLSL}\n      void main() {\n        float spinUp`);
   v = swap(v, 'p = c + vec3(aTarget.x * S1.w * L3.x, (aTarget.y + 1.05) * syw - 1.05 * S0.w, aTarget.z * S1.w);',
@@ -379,14 +378,15 @@ export function patchSmokeVS(src, rows) {
             at.x = (q.x - .5) * mot.y * tall * .6667 + .08; at.y = q.y * tall - 1.05;
           }
           p = c + vec3(at.x * S1.w * L3.x * far, (at.y + 1.05) * syw * far - 1.05 * S0.w, at.z * S1.w);`);
-  return swap(v, '#include <fog_vertex>', `vBody = 1.0;
+  return swap(v, '#include <fog_vertex>', `vBody = 1.0; vThin = 1.0;
+        if (uVfx > .5 && st(5, int(aCreature + .5)).z > .5) vThin = mix(.3, 1.0, smoothstep(0.0, .4, max(uPull[int(aCreature + .5)], uSuckC[int(aCreature + .5)])));   // il fumo delle figure e' molto trasparente; torna pieno solo nel risucchio
         if (kind < .5) { vec4 Ff = st(5, int(aCreature + .5)); if (Ff.z > .5) vBody = mix(1.0, ${BODY_SMOKE.toFixed(2)} * uGhost, Ff.x * uForm[int(aCreature + .5)]); }
         #include <fog_vertex>`);
 }
 export function patchSmokeFS(src) {
-  let f = swap(src, 'void main() {\n    float t =', 'varying float vBody;\n  void main() {\n    float t =');
-  f = swap(f, 'varying float vBody;', 'uniform float uGhost; varying float vBody;');
-  return swap(f, '#include <fog_fragment>', 'gl_FragColor.a *= mix(vBody, mix(vBody, 1.0, uGhost < .999 ? .65 : 1.0), smoothstep(0.0, .2, vk));   // nei fantasmi le venature restano piu\' presenti del corpo\n    #include <fog_fragment>');
+  let f = swap(src, 'void main() {\n    float t =', 'varying float vBody, vThin;\n  void main() {\n    float t =');
+  f = swap(f, 'varying float vBody, vThin;', 'uniform float uGhost; varying float vBody, vThin;');
+  return swap(f, '#include <fog_fragment>', 'gl_FragColor.a *= mix(vBody, mix(vBody, 1.0, uGhost < .999 ? .65 : 1.0), smoothstep(0.0, .2, vk)) * vThin;   // nei fantasmi le venature restano piu\' presenti del corpo\n    #include <fog_fragment>');
 }
 
 // crepe degli occhi: con gli occhi piccoli (orbite) viste da lontano il loro bagliore riempiva tutto il quadrato

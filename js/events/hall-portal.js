@@ -471,11 +471,11 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
 
   // ======================= portale =======================
   let plasmaTex = null, plasmaObj = null;
-  const portalU = { uPulse: { value: 0 }, uT: { value: 0 }, uOpen: { value: 0 }, uEnergy: { value: 0 }, uFlash: { value: 0 }, uPl: { value: null }, uPlOn: { value: 0 }, uNoise: { value: noise } };
+  const portalU = { uT: { value: 0 }, uOpen: { value: 0 }, uEnergy: { value: 0 }, uFlash: { value: 0 }, uPl: { value: null }, uPlOn: { value: 0 }, uNoise: { value: noise } };
   const portalMat = new THREE.ShaderMaterial({ uniforms: portalU, transparent: true, depthWrite: false, depthTest: true, fog: false,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec2 vP; uniform float uT, uOpen, uEnergy, uFlash, uPlOn, uPulse; uniform sampler2D uPl, uNoise;
+    fragmentShader: `varying vec2 vP; uniform float uT, uOpen, uEnergy, uFlash, uPlOn; uniform sampler2D uPl, uNoise;
       const float R = ${PORTAL.r.toFixed(2)};
       float nz(vec2 p) { return texture2D(uNoise, p * .125).r; }
       float fbm(vec2 p) { return nz(p) * .5 + nz(p * 2.07 + 3.7) * .3 + nz(p * 4.3 + 9.1) * .2; }
@@ -484,12 +484,11 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
         float rnd = smoothstep(.0, .96, o), tall = smoothstep(.0, .55, o);
         // strappo verticale che si apre a cerchio: l'ellisse si allarga in larghezza
         vec2 ax = vec2(mix(.07, 1.0, pow(rnd, .9)), mix(.07, 1.0, pow(rnd, .9))) * R;   // si apre gia' frontale: un punto che cresce in cerchio, mai un profilo
-        ax *= 1.0 + .075 * uPulse;   // il battito che precede e accompagna le nascite
         vec2 n = vP / ax; float dn = length(n), a = atan(n.y, n.x);
-        float lt = uT * .55;
+        float lt = uT * .55, le = uT * .1;   // le: il bordo cambia forma appena, il portale resta fermo
         vec2 ca = vec2(cos(a), sin(a));
         vec2 cj = mix(vec2(abs(ca.x), ca.y), ca, smoothstep(.4, .92, rnd));   // fessura: bordo speculare, simmetrico e dritto; poi sempre piu' organico
-        float jag = fbm(cj * 1.5 + vec2(lt, lt * .6)) * .62 + fbm(cj * 3.4 + vec2(4.0 - lt * 1.7, lt)) * .3 + (nz(cj * 5.0 + 2.0) - .5) * .25;
+        float jag = fbm(cj * 1.5 + vec2(le, le * .6)) * .62 + fbm(cj * 3.4 + vec2(4.0 - le * 1.7, le)) * .3 + (nz(cj * 5.0 + 2.0) - .5) * .25;
         float amp = (mix(.62, .3, rnd) + .12 * uEnergy) * mix(.3, 1.0, smoothstep(.0, .6, rnd));
         float edgeN = 1.0 + (jag - .55) * amp * 1.5;
         float inside = 1.0 - smoothstep(edgeN - .05, edgeN + .012, dn);
@@ -504,7 +503,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
         // bordo: luce sottile e forte, brace nei punti dove il rumore sale
         float dEdge = (dn - edgeN) * min(ax.x, ax.y);
         float rim = exp(-pow(dEdge / .032, 2.0)), rim2 = exp(-pow(dEdge / .17, 2.0));
-        float hotspot = smoothstep(.5, .9, fbm(ca * 2.0 + vec2(11.0 - lt * 2.0, 0.0)));
+        float hotspot = smoothstep(.5, .9, fbm(ca * 2.0 + vec2(11.0 - le * 2.0, 0.0)));
         vec3 rimCol = mix(vec3(.42, .38, .85), vec3(1.0, .26, .14), hotspot * .85) * rim * (.95 + .8 * uEnergy) + vec3(.22, .1, .5) * rim2 * (.3 + .4 * uEnergy);
         // anello di energia (shader chronos a bassa risoluzione), piegato sul bordo organico e virato su viola/ruggine
         vec3 pl = vec3(0.0); float plA = 0.0;
@@ -522,14 +521,11 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
         float fil = max(1.0 - smoothstep(.0, .055, ridge), (1.0 - smoothstep(.0, .035, ridge2)) * .8);
         float reach = (.55 + .45 * uEnergy) * (.35 + .65 * rnd);
         float fade = exp(-outd * 2.1 / max(reach, .1)) * step(1.0, dn) * smoothstep(.0, .2, o);
-        float wave = .5 + .5 * sin(outd * 7.0 - uT * 3.0 + fbm(vP * 1.3) * 6.0);
+        float wave = .5 + .5 * sin(outd * 7.0 + fbm(vP * 1.3) * 6.0);
         vec3 filCol = vec3(.48, .3, .9) * fil * fade * (.45 + 1.2 * wave * wave) * (.7 + .8 * uEnergy);
         float halo = exp(-outd * 1.6) * step(1.0, dn) * (.07 + .09 * uEnergy) * smoothstep(.0, .3, o);
         vec3 col = voidCol * inside + rimCol + filCol + pl + vec3(.2, .09, .36) * halo + uFlash * vec3(.8, .75, 1.0) * (rim + rim2 * .5) * 1.2;
-        // il colpo: un anello che si stacca dal bordo e si allarga
-        float shock = exp(-pow((outd - (1.0 - uPulse) * 1.3) / .07, 2.0)) * step(1.0, dn) * uPulse * step(.002, uPulse);
-        col += vec3(.5, .32, .95) * shock * 1.1;
-        float alpha = clamp(inside + rim * .6 + fil * fade * .5 + halo + plA + shock * .5, 0.0, 1.0);
+        float alpha = clamp(inside + rim * .6 + fil * fade * .5 + halo + plA, 0.0, 1.0);
         if (alpha < .004) discard;
         col = clamp(col, 0.0, 2.4);
         gl_FragColor = vec4(col * min(1.0, alpha * 1.05) / max(alpha, .001) * alpha, alpha);
@@ -807,26 +803,16 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
   }
 
   // effetti di nascita e risucchio: visibilita', battiti del portale, lente (aria che si piega)
-  let bornAct = 0, beats = [], suckStart = 0;
-  const PRE_BEATS = [8.2, 9.5, 10.5, 11.25, 11.75], portalAt = [0, 0, 0];
+  let bornAct = 0, suckStart = 0;
   function vfxStep(t, tc, open) {
     const sucking = A.suckEnd > 0 && tc < A.suckEnd + 1;
-    let pulse = 0;
-    for (const b of PRE_BEATS) if (t >= b && t < TIMELINE.invade + 1) pulse = Math.max(pulse, Math.exp(-(t - b) * 3.4));
-    for (const b of beats) if (tc >= b) pulse = Math.max(pulse, Math.exp(-(tc - b) * 3.0));
-    pulse *= smooth(open, .6, 1); portalU.uPulse.value = pulse;
     // nebbia che cola dal portale: solo durante l'evocazione, poi ne resta un velo
     vfx.show(smooth(open, .6, 1) * smooth(t, TIMELINE.invade - .5, TIMELINE.invade + .6) * (.2 + .8 * bornAct) * (sucking ? 1 - smooth(tc, suckStart, suckStart + 2) : 1), bornAct > 0 || sucking);
     if (!lens) return;
-    if (sucking) {   // vortice di aspirazione e luce in gola, a boccate
-      const k = smooth(tc, suckStart, suckStart + 1.8) * (1 - smooth(tc, A.suckEnd - .4, A.suckEnd + .9));
-      const gulp = .72 + .28 * Math.sin(tc * 7.3) * Math.sin(tc * 2.9 + 1);
-      lens.set(uniforms.uMouthW.value.toArray(), 4.6, k * .85, k * gulp, -1, tc);
-    } else {
-      portalAt[0] = portal.position.x; portalAt[1] = PORTAL.y; portalAt[2] = PORTAL.z;
-      const amp = Math.max(pulse * .9, bornAct * .6, .22 * smooth(t, 7.6, 10.5) * (1 - smooth(tc, TIMELINE.invade + 5, TIMELINE.invade + 7)));
-      lens.set(portalAt, PORTAL.r * 2.1, amp * smooth(open, .6, 1), (pulse * .55 + bornAct * .3) * smooth(open, .6, 1), 1, tc);
-    }
+    if (!sucking) { lens.hide(); return; }   // la lente resta solo nella bocca del Pac-Man: attorno al portale sembrava muoversi con la camera
+    const k = smooth(tc, suckStart, suckStart + 1.8) * (1 - smooth(tc, A.suckEnd - .4, A.suckEnd + .9));   // vortice di aspirazione e luce in gola, a boccate
+    const gulp = .72 + .28 * Math.sin(tc * 7.3) * Math.sin(tc * 2.9 + 1);
+    lens.set(uniforms.uMouthW.value.toArray(), 4.6, k * .85, k * gulp, -1, tc);
   }
 
   // avvio dell'invasione: tutti i percorsi, con ritardi diversi
@@ -841,12 +827,11 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
       let arrive = t; for (const c of C) if (c.tier > 0) { c.hold = 999; arrive = Math.max(arrive, c.delay + c.T); }
       A.holdAt = Math.min(arrive + (vfx ? 1.5 : .6), TIMELINE.close - .35); A.gateDone = false; A.held = 0; A.holding = false;
     }
-    beats = [t, ...C.filter((c) => c.tier > 0).map((c) => c.delay - .2)];
     sndRumble?.invade?.();
   }
 
   // ======================= ciclo di vita =======================
-  A.enable = () => { A.suckEnd = 0; A.vfxAim = 0; beats = []; bornAct = 0; if (vfx) { vfx.visible = false; vfx.birth.fill(0); vfx.pull.fill(0); } lens?.hide(); portalLamp ??= null; A.kick = 0; A.dim = 0; A.litBoost = 0; A.holding = false; A.held = 0; A.holdAt = -1; A.gateDone = false; A.gate?.reset?.(); for (const c of C) c.suck = null; A.live = true; A.started = false; A.done = false; A.t = 0; A.phase = 'wait'; A.invading = false; tInv = -1; for (const c of C) { c.path = null; c.dead = false; c.speed = 0; } smoke.visible = eyes.visible = portal.visible = spill.visible = tallFog.visible = true; spriteFace.visible = spritesOk; eyes2.visible = eyes2Ok;
+  A.enable = () => { A.suckEnd = 0; A.vfxAim = 0; bornAct = 0; if (vfx) { vfx.visible = false; vfx.birth.fill(0); vfx.pull.fill(0); } lens?.hide(); portalLamp ??= null; A.kick = 0; A.dim = 0; A.litBoost = 0; A.holding = false; A.held = 0; A.holdAt = -1; A.gateDone = false; A.gate?.reset?.(); for (const c of C) c.suck = null; A.live = true; A.started = false; A.done = false; A.t = 0; A.phase = 'wait'; A.invading = false; tInv = -1; for (const c of C) { c.path = null; c.dead = false; c.speed = 0; } smoke.visible = eyes.visible = portal.visible = spill.visible = tallFog.visible = true; spriteFace.visible = spritesOk; eyes2.visible = eyes2Ok;
     if (lights?.addLamp && lights.lamps.length < 4) { portalLamp = lights.addLamp(PORTAL.x, PORTAL.y, PORTAL.z + 1.6, 0x9a78ff); portalLamp.mode = 'ext'; portalLamp.ext = 0; } };
   // il portale si apre sempre sulla verticale del giocatore: parete del portale perpendicolare alla sua direzione di marcia, mai di taglio
   const homes0 = C.map((c) => c.home[0]); let offX = 0;
@@ -856,7 +841,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
     for (const c of C) c.home[0] = homes0[c.i] + nx;
     if (portalLamp) portalLamp.x = nx;
   }
-  A.start = () => { if (A.started) return; A.started = true; A.t = 0; A.phase = 'presence'; recenter(camera0.position.x); ensureAudio(); };
+  A.start = () => { if (A.started) return; A.started = true; A.t = 0; A.phase = 'presence'; recenter(PORTAL.x); ensureAudio(); };   // il portale sta fermo al centro della sala
   A.prepare = async (renderer, camera) => {
     if (A.ready) return;
     renderer.initTexture?.(mist); renderer.initTexture?.(noise); renderer.initTexture?.(stateTex);
@@ -918,7 +903,6 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
     if (A.done) return;
     if (A.holding) A.held += dt; else A.t += dt;
     const t = A.t, tc = t + A.held; uniforms.uTime.value += dt;   // t: tempo della regia (fermo durante il Pac-Man); tc: tempo vivo delle creature
-    if (t < 5.5) { const tx = clamp(camera0.position.x, -1.6, 1.6), cx = portal.position.x; recenter(cx + clamp(tx - cx, -dt * 2.5, dt * 2.5)); }   // finche' il portale e' una fessura sottile segue il giocatore; poi resta fermo
     // fasi e apertura: lenta, a strappi, mai lineare
     if (t < TIMELINE.tear) A.phase = 'presence';
     else if (t < TIMELINE.openEnd) A.phase = 'opening';
@@ -930,17 +914,18 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
     if (A.gate && !A.gateDone && !A.holding && tInv >= 0 && A.holdAt > 0 && t >= A.holdAt) { A.holding = true; A.gate.onHold?.(A); }
     if (A.gate) A.gate.update?.(dt, camera0, A);
     const u = clamp((t - TIMELINE.tear) / (TIMELINE.openEnd - TIMELINE.tear), 0, 1);
-    let open = u < 1 ? (u * u * (3 - 2 * u)) * (.94 + .06 * Math.sin(u * 23)) + .035 * Math.sin(u * 9.3) * Math.sin(u * Math.PI) : 1;
-    if (t >= TIMELINE.close) { const k = clamp((t - TIMELINE.close) / (TIMELINE.closeEnd - TIMELINE.close), 0, 1); open = 1 - Math.pow(k, 1.6) * (1 - .0) + .05 * Math.sin(k * 31) * (1 - k); }
+    let open = u < 1 ? u * u * (3 - 2 * u) : 1;
+    if (t >= TIMELINE.close) { const k = clamp((t - TIMELINE.close) / (TIMELINE.closeEnd - TIMELINE.close), 0, 1); open = 1 - Math.pow(k, 1.6); }
     open = clamp(open, 0, 1); A.open = open;
     const tell = smooth(t, TIMELINE.tell, TIMELINE.tell + .6) * (1 - smooth(t, TIMELINE.invade, TIMELINE.invade + .1));
     const surge = tInv >= 0 ? Math.exp(-(t - tInv) / 3.2) : 0;
     A.kick = Math.max(0, A.kick - dt * 1.8);
     A.energy = clamp(.28 + .22 * Math.sin(t * 2.1) * Math.sin(t * .83) + .35 * smooth(open, .1, 1) + .5 * surge + .3 * tell + .7 * A.kick, 0, 1.4);
-    A.glow = open * (.4 + .6 * A.energy);
-    portalU.uOpen.value = open; portalU.uT.value = t; portalU.uEnergy.value = A.energy; portalU.uFlash.value = .5 * A.kick + (tInv >= 0 ? Math.exp(-(t - tInv) * 5) : 0) + (t > TIMELINE.closeEnd - .5 ? smooth(t, TIMELINE.closeEnd - .5, TIMELINE.closeEnd) * (1 - smooth(t, TIMELINE.closeEnd, TIMELINE.closeEnd + .25)) : 0);
-    uniforms.uGlow.value = A.glow; fogU.uGlow.value = A.glow; fogU.uSurge.value = surge * (1 - smooth(t, TIMELINE.close, TIMELINE.closeEnd));
-    spillMat.uniforms.uAmt.value = A.glow * (1 + .6 * surge);
+    const steady = .4 + .35 * smooth(open, .1, 1);   // la luce del portale non pulsa (A.energy resta per i lampioni e il rombo)
+    A.glow = open * (.4 + .6 * steady);
+    portalU.uOpen.value = open; portalU.uT.value = t; portalU.uEnergy.value = steady; portalU.uFlash.value = t > TIMELINE.closeEnd - .5 ? smooth(t, TIMELINE.closeEnd - .5, TIMELINE.closeEnd) * (1 - smooth(t, TIMELINE.closeEnd, TIMELINE.closeEnd + .25)) : 0;
+    uniforms.uGlow.value = A.glow; fogU.uGlow.value = A.glow; fogU.uSurge.value = 0;
+    spillMat.uniforms.uAmt.value = A.glow;
     uniforms.uMassT.value = tInv >= 0 ? t - tInv : -10;
     // taglio degli occhi/corpi dietro al disco: segue l'apertura reale
     const ex = PORTAL.r * lerp(.07, 1, Math.pow(smooth(open, 0, .96), .9)) * .92, ey = ex;
