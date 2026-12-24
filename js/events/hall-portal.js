@@ -768,13 +768,13 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
       eye *= c.path ? .62 + .38 * gateOf(c, t) : (.72 + .28 * gateOf(c, t * .7)) * (1 + .5 * smooth(t, TIMELINE.tell - .3, TIMELINE.tell + .3));
       if (c.tier > 0 && c.path) eye = Math.max(eye, .95 * mat * (1 - spread));
       if (vfx && c.tier > 0) eye *= smooth(born, .7, .93) * (1 + .9 * Math.sin(Math.PI * clamp((born - .76) / .24, 0, 1)));   // gli occhi si accendono per ultimi, con un lampo
-      if (kS > 0) eye *= 1 - (thread ? smooth(kS, .6, .9) : smooth(kS, .2, .9));
+      if (kS > 0) eye *= 1 - (thread ? smooth(kS, .12, .4) : smooth(kS, .2, .9));
       if (fig) uniforms.uSuckC.value[c.i] = thread ? kS : 0;
       // salita lunga (eclissi): le maschere (occhi, volto, mostro nel fumo) svaniscono appena parte il risucchio e alla bocca non ci sono piu'; il fumo resta
       const face = thread ? 1 - smooth(kS, .8, 1) : c.suck?.keep && t >= c.suck.t0 ? 1 - smooth((t - c.suck.t0) / c.suck.T, 0, .72) : 1;
       c.eye = clamp(eye, 0, vfx ? 1.6 : 1.2) * (thread ? 1 : face); c.face = face;
       if (vfx && c.tier > 0) {   // i filamenti cominciano a staccarsi appena la bocca tira, e finiscono quando la creatura sparisce
-        const pl = c.suck && A.suckEnd > 0 ? clamp((t - suckStart) / Math.max(1, c.suck.t0 + c.suck.T - suckStart), 0, 1) : 0;
+        const pl = c.suck && A.suckEnd > 0 ? clamp((t - c.suck.t0 + .6) / (c.suck.T + .6), 0, 1) : 0;   // si tende verso la bocca solo quando tocca a lui
         vfx.pull[c.i] = pl;
         if (pl > 0 && pl < 1) { const w = Math.sin(Math.PI * pl); aimSum += (c.pos[0] - cam.x) * w; aimW += w; }
       }
@@ -807,7 +807,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
   function vfxStep(t, tc, open) {
     const sucking = A.suckEnd > 0 && tc < A.suckEnd + 1;
     // nebbia che cola dal portale: solo durante l'evocazione, poi ne resta un velo
-    vfx.show(smooth(open, .6, 1) * smooth(t, TIMELINE.invade - .5, TIMELINE.invade + .6) * (.2 + .8 * bornAct) * (sucking ? 1 - smooth(tc, suckStart, suckStart + 2) : 1), bornAct > 0 || sucking);
+    vfx.show(smooth(open, .6, 1) * smooth(t, TIMELINE.invade - .5, TIMELINE.invade + .6) * (.2 + .8 * bornAct) * (sucking ? 1 - smooth(tc, suckStart, suckStart + 2) : 1), bornAct > 0);
     if (!lens) return;
     if (!sucking) { lens.hide(); return; }   // la lente resta solo nella bocca del Pac-Man: attorno al portale sembrava muoversi con la camera
     const k = smooth(tc, suckStart, suckStart + 1.8) * (1 - smooth(tc, A.suckEnd - .4, A.suckEnd + .9));   // vortice di aspirazione e luce in gola, a boccate
@@ -876,6 +876,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
     const tcNow = A.t + A.held; suckStart = tcNow; let maxD = 1e-3; const live = C.filter((c) => !c.dead && c.vis > .02);
     for (const c of live) maxD = Math.max(maxD, Math.hypot(c.pos[0] - mouth[0], c.pos[1] - mouth[1], c.pos[2] - mouth[2]));
     let end = tcNow;
+    const near = (c) => Math.hypot(c.pos[0] - camera0.position.x, c.pos[2] - camera0.position.z), queue = fig && vfx && slow > 1 ? [...live].sort((a, b) => near(a) - near(b)) : [];
     for (const c of live) {
       const d = Math.hypot(c.pos[0] - mouth[0], c.pos[1] - mouth[1], c.pos[2] - mouth[2]), moving = c.speed > 1.2;
       // gerarchia: lontane = strappate in fretta; intermedie = traiettoria ben leggibile; principali = piu' lunghe, resistono e tremano prima dello strappo
@@ -884,7 +885,9 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
       const t0 = tcNow + (moving ? 0 : (d / maxD) * Math.max(.5, seconds - 3.4) + rnd() * .35) + (slow > 1 ? rnd() * (slow - 1) * 3 : 0);
       const fr = [front[0] + (rnd() - .5) * 1.4, front[1] + (rnd() - .5) * 1.1, front[2] + (rnd() - .5) * 1.4], dl = Math.hypot(fr[0] - c.pos[0], fr[1] - c.pos[1], fr[2] - c.pos[2]) || 1;
       c.suck = { keep: slow > 1, t0, T: T * slow, rho: rs / T, lean: main ? .9 + .5 * rnd() : .3, shake: main ? 1 : .4, dir: [(fr[0] - c.pos[0]) / dl, (fr[1] - c.pos[1]) / dl, (fr[2] - c.pos[2]) / dl], from: [c.pos[0], c.pos[1], c.pos[2]], ctrl: fr, to: [mouth[0] + (rnd() - .5) * .4, mouth[1] + (rnd() - .5) * .4, mouth[2] + (rnd() - .5) * .4], swirl: ((main ? .5 : .3) + .5 * rnd()) * (slow > 1 ? 2.4 : 1) };
-      end = Math.max(end, t0 + T * slow);
+      const n = queue.indexOf(c);
+      if (n >= 0) Object.assign(c.suck, { t0: tcNow + .3 + n * (8.4 / Math.max(1, queue.length - 1)), T: 3.2, rho: 0 });
+      end = Math.max(end, c.suck.t0 + c.suck.T);
     }
     A.suckEnd = end; return { duration: end - tcNow, count: live.length };
   };

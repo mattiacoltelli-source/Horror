@@ -1,5 +1,5 @@
 // COMBATTIMENTO NELLA SALA — la regia. Si aggancia al portale come la sequenza del Pac-Man (A.arm): quando le figure sono arrivate il tempo
-// della sala si ferma e partono i due colpi (frattura, mano). Ogni colpo schivato lascia tre bruciature a terra; insieme disegnano il Pac-Man.
+// della sala si ferma e partono i tre colpi (sfera, frattura, mano). Ogni colpo schivato lascia due bruciature a terra; insieme disegnano il Pac-Man.
 // Nel gioco: tutte le versioni (?lotta=0 lo spegne), davanti alla scena dell'eclissi (chainCombat). Prova a colpi singoli in labs/lotta/.
 import * as THREE from 'three';
 import { handAt, eyeHeight, ARMS } from './hall-figures.js';

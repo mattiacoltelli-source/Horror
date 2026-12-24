@@ -1,6 +1,6 @@
 // SALA DELLA FOLLA — effetti di NASCITA e RISUCCHIO dei mostri di fumo (la stessa materia, percorsa nei due versi).
 //  - nascita: il fumo esce dal portale, cola sul pavimento fino al posto di ogni mostro, poi una spirale sale con la figura che cresce dai piedi;
-//  - risucchio: dalla sagoma il fumo si stira a vortice, sempre piu' veloce, dentro la bocca del Pac-Man.
+//  - risucchio: qui non si crea niente; viene aspirato solo il fumo dei mostri (hall-figures.js). Resta la lente nella bocca.
 // Solo fumo grigio (hall-smoke-atlas.js: sbuffi volumetrici con ombre proprie), niente fili ne' scintille. Tutto il movimento e' nello shader:
 // nessuna allocazione per fotogramma, due draw call accese solo mentre serve. In piu' una LENTE che piega l'aria attorno al portale o alla bocca.
 import * as THREE from 'three';
@@ -60,27 +60,15 @@ const ambientVS = vert('uniform float uGround;', `
   size = 1.7 + f * 2.6; alpha = uGround * smoothstep(0.0, .1, f) * (1.0 - smoothstep(.6, 1.0, f)) * .23; erode = .04 + f * .4; lit = 1.0 - smoothstep(0.0, .5, f);`);
 
 // ---- per mostro: colata dal portale e condensazione (nascita); vortice verso la bocca (risucchio) ----
-const creatureVS = (rows, R) => vert(`attribute float aCreature, aKind; attribute vec2 aBody; uniform sampler2D uState, uLook; uniform vec3 uMouthW, uFrontW; uniform float uBirth[${rows}], uPull[${rows}];`, `
+const creatureVS = (rows, R) => vert(`attribute float aCreature, aKind; attribute vec2 aBody; uniform sampler2D uState, uLook; uniform float uBirth[${rows}], uPull[${rows}];`, `
   int row = int(aCreature + .5);
-  float k = uPull[row], b = uBirth[row]; bool sucking = k > 0.0;
-  if (sucking || (b > 0.0 && b < 1.0)) {
+  float b = uBirth[row];
+  if (uPull[row] <= 0.0 && b > 0.0 && b < 1.0) {
     vec4 S0 = texelFetch(uState, ivec2(0, row), 0), S1 = texelFetch(uState, ivec2(1, row), 0), L3 = texelFetch(uLook, ivec2(3, row), 0);
     vec3 c = mix(S0.xyz, S1.xyz, .5);
     float far = 1.0 + .01 * distance(cameraPosition, c), sx = S1.w * L3.x, sy = S0.w * L3.y, hh = clamp((aBody.y + 1.05) / 2.1, 0.0, 1.0);
     vec3 body = c + vec3(aBody.x * sx * far, (aBody.y + 1.05) * sy * far - 1.05 * S0.w, (aS.w - .5) * .3);
-    if (sucking) {
-      float q = (k - ((1.0 - hh) * .55 + aS.x * .45) * .3) / .7, h = q <= 0.0 || q >= 1.0 ? 0.0 : fract(q * 2.0 + aS.w * .25);
-      if (h > 0.0) {
-        float s = h * h, m = 1.0 - s;
-        vec3 P1 = body + vec3((aS.y - .5) * 3.0, .4 + aS.z * 1.7, (aS.w - .5) * 2.6), P2 = uFrontW + (aS.yzw - .5) * 2.2, P3 = uMouthW + (aS.zwx - .5) * 1.1;
-        vec3 ax = normalize(P3 - body + vec3(0.0, 0.0, 1e-4)), U = normalize(cross(ax, vec3(0.0, 1.0, 0.0)) + vec3(1e-4, 0.0, 0.0)), V = cross(U, ax);
-        float an = s * (7.0 + 5.0 * aS.y) + aS.z * 6.2832 + uTime * 2.4, rad = (.3 + 1.0 * aS.w) * sin(3.14159 * s) * (1.0 - .55 * s);
-        p = body * m * m * m + P1 * 3.0 * m * m * s + P2 * 3.0 * m * s * s + P3 * s * s * s + (U * cos(an) + V * sin(an)) * rad;
-        p += turb(p * .7 + vec3(aS.x * 8.0), uTime * 1.6) * .3 * sin(3.14159 * s);
-        vel = (P2 - body) * (.25 + s) + (V * cos(an) - U * sin(an)) * rad * 2.0;
-        stretchK = .05 + .35 * s; size = mix(1.9 + .9 * aS.z, .65, s); alpha = smoothstep(0.0, .2, h) * (1.0 - smoothstep(.82, 1.0, h)) * .72; erode = .01 + .08 * s; lit = .3 + .7 * s;
-      }
-    } else if (aKind < .5) {   // colata: esce dal disco, scende rasoterra e si raccoglie dove nascera' il mostro
+    if (aKind < .5) {   // colata: esce dal disco, scende rasoterra e si raccoglie dove nascera' il mostro
       float h = (b - aS.x * .18) / .32;
       if (h > 0.0 && h < 1.0) {
         float a0 = aS.y * 6.2832, r0 = sqrt(aS.z) * ${R.toFixed(2)} * .7, s = 1.0 - pow(1.0 - h, 1.7), m = 1.0 - s;
@@ -122,7 +110,7 @@ export function createHallVfx({ group, rows, creatures, point, uniforms, portalR
   let seed = 3301; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   const shared = { uTime: uniforms.uTime, uPortal: uniforms.uPortal, uNoise: { value: getNoiseTexture() }, uAtlas: { value: atlas.texture } };
   const amb = { ...shared, uGround: { value: 0 } };
-  const own = { ...shared, uState: uniforms.uState, uLook: uniforms.uLook, uPull: { value: pull }, uBirth: { value: birth }, uMouthW: uniforms.uMouthW, uFrontW: { value: front } };
+  const own = { ...shared, uState: uniforms.uState, uLook: uniforms.uLook, uPull: { value: pull }, uBirth: { value: birth } };
   const mat = (vs, u) => new THREE.ShaderMaterial({ uniforms: u, vertexShader: vs, fragmentShader: frag, transparent: true, depthWrite: false, depthTest: true, fog: false, side: THREE.DoubleSide,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
   const quad = new THREE.PlaneGeometry(1, 1);

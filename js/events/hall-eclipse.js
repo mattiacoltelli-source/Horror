@@ -196,24 +196,6 @@ MAW_SOURCE
         col = mix(col, vec3(.040, .044, .070), min(.7, v1 * .7 + v2 * .4) * where_ * vis);
       }
 #endif
-      // il fumo dei fantasmi risucchiato: un imbuto che dalla sala sale e si avvita fin dentro la gola (stesso grigio trasparente)
-      float wd = .07 + .27 * max(p.x, 0.), fu = p.y / wd + sin(p.x * 4.2 + uTime * 2.6) * .45 * min(p.x, 1.);
-      float fn = fbm(vec3(p.x * 2.3 + uTime * 1.5, fu * 1.3, uTime * .25)), fn2 = fbm(vec3(p.x * 6. + uTime * 3., fu * 3., 3.));
-      float fa = smoothstep(.36, .74, fn * .72 + fn2 * .28) * exp(-fu * fu * .9) * smoothstep(2.9, 1.3, p.x) * smoothstep(.1, .46, hr) * step(0., p.x) * uFlow;
-      col = mix(col, vec3(.095, .095, .125) * (.7 + .8 * fn2), min(1., fa * .95) * (1. - uPull));
-      // risucchio vero: Imbuto a tromba che si avvita nella gola, sbuffi tirati per lungo che accelerano avvicinandosi
-      if (uPull > 0. && uFlow > 0. && hr < 3.4) {
-        float x = max(p.x, 0.), s = hr * hr * .7 + hr * .8, run = s + uTime * 1.9;   // s va come hr^2: a velocita' costante in s, il fumo accelera verso la gola
-        float wd = .025 + .08 * x + .13 * x * x, tw = sin(sqrt(hr) * 7.5 + uTime * 3.2) * .55 * smoothstep(.1, .7, hr) * smoothstep(2.2, .6, hr);
-        float fu = p.y / wd + tw + (vn(vec3(run * .9, p.y * 2., 1.)) - .5) * .7;
-        float str = vn(vec3(fu * 3.1, run * 1.7, .5)) * .68 + vn(vec3(fu * 7.5 + 4., run * 3.1, 2.)) * .32;
-        float gulp = smoothstep(.3, .75, vn(vec3(run * 2.3, 3., 7.)));
-        float env = exp(-fu * fu * .75) * smoothstep(3., 1.7, p.x) * smoothstep(.06, .34, hr) * step(0., p.x);
-        // stesso fumo delle figure (hall-portal, contro il cielo): stesso grigio vCol * mix(.5, 1.18, c), stessa trasparenza, sbuffi morbidi
-        float c = vn(vec3(fu * 1.6, run * 1.5, 4.)) * .65 + vn(vec3(p * 11. + run * .7, uTime * .3)) * .35;
-        float body_ = env * smoothstep(.22, .78, c * .75 + str * .45) * (.75 + .35 * gulp);
-        col = mix(col, vec3(.14, .145, .19) * mix(.5, 1.18, c), min(.5, body_ * .55) * uFlow);
-      }
     }
     gl_FragColor = vec4(col * uOpen, 1.);
     #include <tonemapping_fragment>

@@ -275,7 +275,7 @@ export const figureFS = `#define GAIN 1.55   // presenza del velo (mai piu' di C
       float nz = texture2D(uNoise, vUv * 2.3 + vec2(vSeed * 5.0, -uTime * .1)).r;
       float grow = smoothstep(.0, .35, nz - (1.0 - vMat * 1.35) + .2);
       float ero = vSp * 1.35, gone = smoothstep(ero - .35, ero, nz * 1.1 + .02);
-      float a = min(l * GAIN * holes * (1.0 + .35 * foc), CAP) * grow * gone * vA * left * min(1.0, uGhost * (1.0 + .45 * foc) + gArm * foc * .6);
+      float a = min(l * GAIN * holes * (1.0 + .35 * foc), CAP) * grow * gone * vA * left * min(1.0, uGhost * (1.0 + .45 * foc) + gArm * foc * .6) * .7;
       vec3 col = vCol * mix(1.6, 3.6, smoothstep(.1, .85, l));   // chiaro ma sottile: si riconosce e si vede attraverso
       float lit_ = smoothstep(0.0, .25, vDrag) * (1.0 - smoothstep(.55, 1.0, vSuck));   // la luce della gola la raggiunge: si vede mentre viene tirata
       col = mix(col, vec3(.34, .2, .66) * (.5 + 1.1 * l), lit_ * .55);
@@ -316,9 +316,10 @@ export function patchEyesVS(src, rows) {
 // svaniscono e il fumo torna pieno
 // RISUCCHIO: la figura non vola via intera. Ogni particella parte per conto suo (prima quelle in alto), accelera in un filo
 // ritorto fino alla bocca, si assottiglia e sparisce; quello che resta della figura sta dov'e' finche' non tocca a lui.
-const SUCK_GLSL = `if (kind < .5 && uSuckC[int(aCreature + .5)] > 0.0) {
+const SUCK_GLSL = `float fly_ = 0.0;   // quanto questa particella e' in viaggio verso la bocca
+        if (kind < .5 && uSuckC[int(aCreature + .5)] > 0.0) {
           float ord = (1.0 - clamp((aTarget.y + 1.05) / 2.1, 0.0, 1.0)) * .65 + fract(phase * 7.31 + aB.z * 3.1) * .35;
-          float k = clamp((uSuckC[int(aCreature + .5)] - ord * .64) / .36, 0.0, 1.0);
+          float k = clamp((uSuckC[int(aCreature + .5)] - ord * .5) / .5, 0.0, 1.0);
           if (k > 0.0) {
             float e = k * k * (1.6 - .6 * k); vec3 p0 = p;
             vec3 goal = uMouthW + (vec3(fract(phase * 3.7), fract(phase * 5.9), fract(phase * 8.3)) - .5) * 1.4;
@@ -326,16 +327,17 @@ const SUCK_GLSL = `if (kind < .5 && uSuckC[int(aCreature + .5)] > 0.0) {
             vec3 q = mix(mix(p, mid, e), mix(mid, goal, e), e);
             float turn = e * 7.0 + phase * 2.0; q.xy += vec2(cos(turn), sin(turn)) * .55 * sin(3.14159 * e);
             vel = normalize(mix(mid - p, goal - mid, e) + 1e-4) * 6.0; p = q;
-            float go = smoothstep(0.0, .25, k);
-            aspect = mix(aspect, 4.2, go); scale *= mix(1.0, .55, go) * (1.0 - .5 * smoothstep(.7, 1.0, k)); flowK = max(flowK, go);
-            alpha *= (1.0 + .9 * sin(3.14159 * k)) * (1.0 - smoothstep(.8, 1.0, k));
+            float go = smoothstep(0.0, .25, k); fly_ = smoothstep(0.0, .15, k) * (1.0 - smoothstep(.95, 1.0, k));
+            aspect = mix(aspect, 4.2, go); scale *= mix(1.0, .55, go) * (1.0 - .4 * smoothstep(.85, 1.0, k)); flowK = max(flowK, go);
+            alpha *= (1.0 + .9 * sin(3.14159 * k)) * (1.0 - smoothstep(.93, 1.0, k));
             behind = 0.0; spinUp = 0.0; vein *= 1.0 - go; emb = 0.0;
             if (uVfx > .5) {   // passa davanti alla bocca, si avvita e accelera: a fili, non a nuvola
-              float a3 = pow(k, 2.3), m3 = 1.0 - a3, turn3 = a3 * 14.0 + phase * 2.0 + uTime * 2.0;
+              float a3 = pow(k, 1.35), m3 = 1.0 - a3, turn3 = a3 * 14.0 + phase * 2.0 + uTime * 2.0;
               vec3 from3 = p0, c1 = from3 + vec3((fract(phase * 2.9) - .5) * 3.0, .6 + 1.6 * fract(phase * 4.7), (fract(phase * 6.1) - .5) * 2.4), c2 = uFrontW + (vec3(fract(phase * 5.9), fract(phase * 8.3), fract(phase * 3.7)) - .5) * 2.0;
               vec3 nx = from3 * m3 * m3 * m3 + c1 * 3.0 * m3 * m3 * a3 + c2 * 3.0 * m3 * a3 * a3 + goal * a3 * a3 * a3;
               nx.xy += vec2(cos(turn3), sin(turn3)) * (.35 + .75 * fract(phase * 1.9)) * sin(3.14159 * a3) * (1.0 - .6 * a3);
-              vel = normalize(mix(c1 - from3, goal - c2, a3) + 1e-4) * (2.0 + 9.0 * a3); p = nx; aspect = mix(1.4, 5.5, a3) * go + (1.0 - go);
+              vel = normalize(mix(c1 - from3, goal - c2, a3) + 1e-4) * (2.0 + 9.0 * a3); p = nx; aspect = mix(1.2, 2.6, a3) * go + (1.0 - go);
+              scale *= 1.0 + fly_ * (1.8 + 2.0 * sin(3.14159 * a3)); alpha = max(alpha, .36 * fly_); erode *= 1.0 - .5 * fly_; if (aTarget.y < 40.0 && fly_ > 0.0) cull = 0.0;   // in volo e' fumo vero: sbuffi grandi, tutti (niente LOD)
             }
           }
         }
@@ -379,8 +381,10 @@ export function patchSmokeVS(src, rows) {
           }
           p = c + vec3(at.x * S1.w * L3.x * far, (at.y + 1.05) * syw * far - 1.05 * S0.w, at.z * S1.w);`);
   return swap(v, '#include <fog_vertex>', `vBody = 1.0; vThin = 1.0;
-        if (uVfx > .5 && st(5, int(aCreature + .5)).z > .5) vThin = mix(.3, 1.0, smoothstep(0.0, .4, max(uPull[int(aCreature + .5)], uSuckC[int(aCreature + .5)])));   // il fumo delle figure e' molto trasparente; torna pieno solo nel risucchio
-        if (kind < .5) { vec4 Ff = st(5, int(aCreature + .5)); if (Ff.z > .5) vBody = mix(1.0, ${BODY_SMOKE.toFixed(2)} * uGhost, Ff.x * uForm[int(aCreature + .5)]); }
+        bool thin_ = kind < .5 && uVfx > .5 && st(5, int(aCreature + .5)).z > .5; if (thin_) vThin = mix(.21, 1.0, fly_);   // il fumo delle figure e' molto trasparente; si addensa solo quello che sta gia' volando verso la bocca (niente fumo in piu')
+        if (kind < .5) { vec4 Ff = st(5, int(aCreature + .5)); if (Ff.z > .5) vBody = mix(1.0, ${BODY_SMOKE.toFixed(2)} * uGhost, (thin_ ? 1.0 : Ff.x) * uForm[int(aCreature + .5)]); }
+        vBody = mix(vBody, 1.0, fly_);
+        vCol = mix(vCol, vec3(.165, .17, .22), fly_); vPal = vCol; vEmb *= 1.0 - fly_; vVn *= 1.0 - fly_;   // in volo ha il grigio delle figure
         #include <fog_vertex>`);
 }
 export function patchSmokeFS(src) {

@@ -1,13 +1,14 @@
-// COMBATTIMENTO NELLA SALA — le regole, senza grafica: i due colpi, il riconoscimento dello swipe e la schivata.
+// COMBATTIMENTO NELLA SALA — le regole, senza grafica: i tre colpi, il riconoscimento dello swipe e la schivata.
 // Coordinate locali: x a destra di chi guarda, y in su. 'safe' = verso in cui ci si salva (+1 destra, -1 sinistra).
 
 export const LIVES = 3, CHECKPOINT = 1;   // finite le vite si riparte dall'inizio o dal secondo colpo
 // warn: secondi dal preavviso all'impatto; window: durata utile della schivata; at: ritardo del colpo successivo nello stesso passo
 export const PATTERN = [
+  { warn: 1.8, window: .9, items: [{ type: 'core', safe: 1 }] },
   { warn: 1.45, window: .72, items: [{ type: 'fracture', safe: 1 }] },
   { warn: 1.35, window: .66, items: [{ type: 'hand', safe: -1 }] },
 ];
-export const MARKS = 6;   // bruciature a terra che disegnano il Pac-Man: se ne accendono tre per ogni colpo schivato
+export const MARKS = 6;   // bruciature a terra che disegnano il Pac-Man: se ne accendono due per ogni colpo schivato
 export const needed = (it) => (it.type === 'blade' ? 'up' : it.type === 'wave' ? 'down' : it.safe > 0 ? 'right' : 'left');
 
 export const DODGE = { rise: .15, fall: .28, side: 1.3, up: .85, down: .75 };
