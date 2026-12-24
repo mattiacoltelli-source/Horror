@@ -83,7 +83,7 @@ const SKY_FRAG = `precision highp float;
           + vec3(.040, .006, .050) * pow(max(dot(N, Lp), 0.), 2.) * (.4 + 1.2 * relief)
           + vec3(.070, .092, .160) * pow(1. - z, 4.) * smoothstep(-.1, .9, dot(N.xy, Lk.xy));
         // 7: occhio predatore dentro un'orbita scavata: iride fibrosa, pupilla verticale, cornea umida, palpebre che affiorano dal fumo
-        vec2 eq = q - (m * .12 - k * .52);
+        vec2 eq = (q - (m * .12 - k * .52)) / 1.35;                                     // 1.35 = grandezza dell'occhio
         vec2 er = vec2(eq.x * .929 + eq.y * .371, -eq.x * .371 + eq.y * .929);          // scende verso il muso
         rockCol *= 1. - .93 * exp(-pow(length(er / vec2(.215, .130)), 3.));             // cavita'
         float ex = er.x / .132, arch = pow(max(0., 1. - ex * ex), .75);
@@ -198,7 +198,7 @@ const SKY_FRAG = `precision highp float;
       }
       // il fumo attraversa l'orbita: filamenti lenti, ogni tanto quasi lo coprono
       if (len < 1.2) {
-        vec2 eq2 = q - (m * .12 - k * .52);
+        vec2 eq2 = (q - (m * .12 - k * .52)) / 1.35;
         float near_ = exp(-pow(length(eq2 / vec2(.20, .12)), 4.));
         float bend_ = (fbm(vec3(eq2 * 7., uTime * .09)) - .5) * .11;
         float f1 = smoothstep(.46, .70, fbm(vec3((eq2.x + uTime * .018) * 8., (eq2.y + bend_) * 34., uTime * .06)));
