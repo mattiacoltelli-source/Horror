@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>Laboratorio · Il corridoio del Coro</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; width: 100vw; height: 100dvh; }
+  #go { position: fixed; right: 18px; bottom: calc(env(safe-area-inset-bottom) + 22px); width: 92px; height: 92px; border-radius: 50%; border: 1px solid #fff3; background: #1118; color: #bbb; font: 13px system-ui; }
+  #veil { position: fixed; inset: 0; background: #2a0000; opacity: 0; pointer-events: none; }
+  #msg { position: fixed; left: 16px; right: 16px; top: 42%; text-align: center; color: #bbb; font: 15px/1.5 'Courier New', monospace; letter-spacing: .06em; pointer-events: none; transition: opacity .5s; text-shadow: 0 0 8px #000; }
+  #again { position: fixed; left: 50%; top: 56%; transform: translateX(-50%); min-height: 44px; padding: 0 20px; border: 1px solid #fff4; border-radius: 10px; background: #111d; color: #ddd; font: 14px system-ui; display: none; }
+</style>
+<script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js", "three/addons/": "../../vendor/three/addons/" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas><div id="veil"></div><div id="msg">carico…</div>
+<button id="go">AVANTI</button><button id="again">Da capo</button>
+<script type="module" src="./corridoio.js"></script>
+</body>
+</html>
