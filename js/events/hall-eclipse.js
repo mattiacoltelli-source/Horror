@@ -133,7 +133,7 @@ MAW_SOURCE
 #endif
       // gola: dentro la bocca le stelle si vedono ancora, con un alone scuro che le inghiotte
 #ifdef SOLIDO
-      const float swallow_ = .3;
+      const float swallow_ = .1;
 #else
       const float swallow_ = .85;
 #endif
@@ -170,7 +170,6 @@ MAW_SOURCE
       float deep = smoothstep(.85, .12, hr) * throat_ * uShow * vis * smoothstep(.04, .3, uMouth);
       float fold = smoothstep(.5, .85, fbm(vec3(th * 5., hr * 7. + uTime * 1.6 * uSuck, 4.))) * smoothstep(.1, .3, hr);
       #ifdef SOLIDO
-      col = mix(col, vec3(.008, .010, .022) + vec3(.012, .010, .026) * fold, deep * .7);
 #else
       col = mix(col, vec3(.0012, .0008, .0012) + vec3(.022, .004, .005) * fold, deep);
 #endif
@@ -225,8 +224,12 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
   const sigil = createPacmanSigil({ smoke: Tn.smokeDraw }); G.sigil = sigil;
   const clamp = (v) => Math.max(0, Math.min(1, v)), ss = (v) => { v = clamp(v); return v * v * (3 - 2 * v); }, lerp = (a, b, k) => a + (b - a) * k;
 
-  const U = { uTime: { value: 0 }, uOpen: { value: 0 }, uShow: { value: 0 }, uMouth: { value: .03 }, uTurn: { value: 0 }, uRad: { value: Tn.radius }, uSuck: { value: 0 }, uFlow: { value: 0 }, uT: { value: -1 }, uEye: { value: new THREE.Vector4(1, 0, 0, 1) }, uPup: { value: .0085 }, uMode: { value: 1 }, uPull: { value: Tn.smokeDraw ? 1 : 0 }, uSpot: { value: Array.from({ length: SPOTS }, () => new THREE.Vector3()) }, uC: { value: new THREE.Vector3(0, .5, -.87) } };
+  const U = { uTime: { value: 0 }, uOpen: { value: 0 }, uShow: { value: 0 }, uMouth: { value: .03 }, uTurn: { value: 0 }, uFlesh: { value: null }, uFleshOn: { value: 0 }, uRad: { value: Tn.radius }, uSuck: { value: 0 }, uFlow: { value: 0 }, uT: { value: -1 }, uEye: { value: new THREE.Vector4(1, 0, 0, 1) }, uPup: { value: .0085 }, uMode: { value: 1 }, uPull: { value: Tn.smokeDraw ? 1 : 0 }, uSpot: { value: Array.from({ length: SPOTS }, () => new THREE.Vector3()) }, uC: { value: new THREE.Vector3(0, .5, -.87) } };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(45, 32, 20), new THREE.ShaderMaterial({ uniforms: U, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG.replace('MAW_SOURCE', MAW_GLSL).replaceAll('MOUTH_AX', Tn.mouthAx.toFixed(3)).replaceAll('SPOTS', String(SPOTS)), side: THREE.BackSide, depthWrite: false, fog: false, defines: (Tn.solid ?? true) ? { SOLIDO: '' } : {} }));   // mostro tridimensionale in tutte le versioni (approvato in Alice)
+  // la carne dell'interno della bocca (specchiata ai bordi: nessuna giuntura)
+  const flesh = new Promise((done) => new THREE.TextureLoader().load(new URL('../../assets/tex/maw_flesh.webp', import.meta.url).href, (t) => {
+    t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; U.uFlesh.value = t; U.uFleshOn.value = 1; done();
+  }, undefined, done));
   sky.name = 'universo'; sky.renderOrder = -10; sky.frustumCulled = false; sky.visible = false; group.add(sky);
   // l'occhio e' vivo: sguardo lento che ti cerca, contrazioni involontarie, strette e un battito raro e lentissimo
   const hash = (n) => { const x = Math.sin(n * 91.7 + 13.1) * 43758.5453; return x - Math.floor(x); };
@@ -354,7 +357,7 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
     const rest = Tn.smokeDraw ? .6 : .03;
     U.uMouth.value = lerp(lerp(rest, .71 * (1 + .035 * Math.sin(t * 2.3)), gape), .03, ss((t - tClose) / 1.3)); U.uSuck.value = gape;
     // si forma di profilo, come l'hai disegnato, poi gira la testa verso di te (e non sta mai ferma del tutto)
-    U.uTurn.value = ss((t - Tn.arrive - 2.5) / 5) * (.58 + .12 * gape + .07 * Math.sin(t * .55));
+    U.uTurn.value = ss((t - Tn.arrive - 2.5) / 5) * (.54 - .08 * gape + .07 * Math.sin(t * .55));
     // voce del mostro: lontana, cresce con la bocca e finisce con il morso
     if (!snd && t >= Tn.arrive) snd = audio?.pacman?.([E0.x, 8, E0.z - 24]) || null;
     snd?.drive(gape, .2 * gape, (.3 + .7 * arr) * (1 - away));
@@ -373,7 +376,7 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
     snd?.stop?.(.6); snd = null; sigil.stop(); puffs.clear(); if (G.state !== 'idle' && G.state !== 'done' && saved) { player.frozen = saved.frozen; player.motionOwner = saved.owner; }
     G.state = 'idle'; G.t = 0; tr = 0; fed = false; sky.visible = false; roof(0); U.uShow.value = U.uOpen.value = U.uSuck.value = U.uFlow.value = U.uTurn.value = 0;
   };
-  G.prepare = async (renderer, camera_, scene) => { await puffs.ready; const v = sky.visible; sky.visible = true; try { renderer.compile(scene, camera_); } finally { sky.visible = v; } };
-  G.dispose = () => { G.reset(); sigil.dispose(); puffs.dispose(); puffs = null; for (const o of [sky, tiles]) { o.geometry.dispose(); o.material.dispose(); group.remove(o); } };
+  G.prepare = async (renderer, camera_, scene) => { await puffs.ready; await flesh; const v = sky.visible; sky.visible = true; try { renderer.compile(scene, camera_); } finally { sky.visible = v; } };
+  G.dispose = () => { G.reset(); sigil.dispose(); U.uFlesh.value?.dispose(); puffs.dispose(); puffs = null; for (const o of [sky, tiles]) { o.geometry.dispose(); o.material.dispose(); group.remove(o); } };
   return G;
 }
