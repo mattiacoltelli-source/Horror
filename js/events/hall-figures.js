@@ -181,7 +181,7 @@ export const figureVS = (rows, TURB_GLSL, clampGLSL) => `attribute float aCreatu
       vA = S3.w * smoothstep(.0, .4, form) * F.x * smoothstep(.5, 1.6, -mvPosition.z);
       vEye = clamp(E.x, 0.0, 1.0) * (1.0 - smoothstep(.22, .72, loose)) * (1.0 - smoothstep(.15, .9, spread));
       vEm = mix(L1.rgb, L2.rgb, .6);
-      float pd = length(head - uPortal.xyz); vCol = (L0.rgb * .52 + vec3(.075, .08, .095)) * 2.4 + vec3(.2, .1, .34) * exp(-pd / 9.0) * uGlow * .45 * .7;   // stessa luce e tinta dei volti di prima
+      float pd = length(head - uPortal.xyz); vCol = (L0.rgb * .52 + vec3(.075, .08, .095)) * 2.4 + vec3(.17, .17, .19) * exp(-pd / 9.0) * uGlow * .45 * .7;   // stessa luce e tinta dei volti di prima
       #include <fog_vertex>
     }`;
 
@@ -263,7 +263,7 @@ export const figureFS = `#define GAIN .95   // presenza del velo (mai piu' di CA
       float a = min(l * GAIN * holes * (1.0 + .35 * foc), CAP) * grow * gone * vA * left * min(1.0, uGhost * (1.0 + .45 * foc) + gArm * foc * .6);
       vec3 col = vCol * mix(1.2, 2.7, smoothstep(.1, .85, l));
       float lit_ = smoothstep(0.0, .25, vDrag) * (1.0 - smoothstep(.55, 1.0, vSuck));   // la luce della gola la raggiunge: si vede mentre viene tirata
-      col = mix(col, vec3(.34, .2, .66) * (.5 + 1.1 * l), lit_ * .55);
+      col = mix(col, vec3(.3, .3, .32) * (.5 + 1.1 * l), lit_ * .55);
       a = min(a * (1.0 + 1.1 * lit_), .5);
       col = mix(col, vec3(.8, .09, .05) * (.55 + 1.3 * l), gArm * foc * .6);   // le braccia prendono un riflesso rosso cupo
       // alone nelle orbite, del colore degli occhi: si vede anche da lontano, dove le orbite sono piccole

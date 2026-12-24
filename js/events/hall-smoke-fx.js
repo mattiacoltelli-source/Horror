@@ -3,12 +3,13 @@
 // `parts` raccoglie cio' che un attacco possiede, per scalarne la densita' sui telefoni lenti e liberarlo alla fine.
 import * as THREE from 'three';
 import { TURB_GLSL, getNoiseTexture } from './drain-presence-flow.js';
+import { getSmokeAtlas } from './hall-smoke-atlas.js';
 
-export function createFxKit() {
-  const noise = getNoiseTexture(), quad = new THREE.PlaneGeometry(1, 1);
+export function createFxKit({ low = false } = {}) {
+  const atlas = getSmokeAtlas({ low }), noise = getNoiseTexture(), quad = new THREE.PlaneGeometry(1, 1);
   let seed = 424243; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   const HEAD = `uniform sampler2D uNoise; uniform float uTime, uT, uOp; ${TURB_GLSL}`;
-  const uniforms = (extra = {}) => ({ uNoise: { value: noise }, uTime: { value: 0 }, uT: { value: 0 }, uOp: { value: 0 }, ...extra });
+  const uniforms = (extra = {}) => ({ uNoise: { value: noise }, uAtlas: { value: atlas.texture }, uTime: { value: 0 }, uT: { value: 0 }, uOp: { value: 0 }, ...extra });
 
   const instanced = (base, count, attrs) => {
     const g = new THREE.InstancedBufferGeometry(); g.index = base.index; g.setAttribute('position', base.attributes.position); g.setAttribute('uv', base.attributes.uv);
@@ -21,19 +22,19 @@ export function createFxKit() {
   const premult = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
   const mount = (parts, group, mesh, order, count = 0) => { mesh.renderOrder = order; mesh.frustumCulled = false; group.add(mesh); parts.push({ mesh, count }); return mesh; };
 
-  // ---- SBUFFI: billboard con un finto volume (normale di sfera piegata dal rumore), brace rossa dall'interno.
+  // ---- SBUFFI: billboard con il fumo volumetrico cotto (hall-smoke-atlas.js), brace rossa dall'interno.
   // `motion` e' GLSL che, da aS (0..1 x4) e dalle uniformi, scrive: vec3 p; float size, alpha, heat;
-  const PUFF_FS = `uniform sampler2D uNoise; uniform float uTime; varying vec2 vUv; varying float vA, vSeed, vHeat;
+  const PUFF_FS = `uniform sampler2D uAtlas, uNoise; uniform float uTime; varying vec2 vUv; varying float vA, vSeed, vHeat;
     void main() {
-      vec2 d = vUv * 2.0 - 1.0; float r = length(d);
-      vec2 w = texture2D(uNoise, vUv * .5 + vec2(vSeed * 3.1, vSeed * 7.7 - uTime * .13)).gb - .5;
-      float n = texture2D(uNoise, vUv * 1.15 + w * .85 + vec2(vSeed * 5.3 + uTime * .05, -uTime * .21)).r;
-      float a = smoothstep(1.0, .1, r + (n - .5) * 1.5) * smoothstep(1.0, .66, r) * smoothstep(.2, .74, n) * vA;
+      vec2 uv = vUv + (texture2D(uNoise, vUv * .85 + vec2(vSeed * 3.1, vSeed * 7.7 - uTime * .1)).gb - .5) * .2;
+      float tile = floor(fract(vSeed * 13.7) * 4.0);
+      vec4 s = texture2D(uAtlas, (clamp(uv, .006, .994) + vec2(mod(tile, 2.0), floor(tile * .5))) * .5);
+      float n = texture2D(uNoise, uv * 1.9 + vec2(vSeed * 5.0 + uTime * .05, -uTime * .15)).r;
+      float a = smoothstep(.04, 1.15, s.a * (.6 + .8 * n)) * min(vA, 1.0) * .86;
       if (a < .004) discard;
-      vec3 N = normalize(vec3(d + w * 1.5, sqrt(max(0.0, 1.0 - min(r * r, 1.0))) + .05));
-      float top = clamp(dot(N, vec3(-.36, .76, .54)), 0.0, 1.0);
-      vec3 col = mix(vec3(.0025, .002, .0045), vec3(.062, .052, .086), top * top * (.35 + 1.1 * n));
-      col += vec3(.6, .035, .012) * vHeat * smoothstep(.55, .92, n) * (1.0 - r * .6) + vec3(.13, .007, .004) * vHeat * clamp(-d.y + .2, 0.0, 1.0);
+      float key = s.r * s.r * .8 + s.r * .2;
+      vec3 col = (vec3(.0022, .0023, .003) + vec3(.095, .09, .088) * key + vec3(.045, .045, .052) * s.g) * (.7 + .6 * n);
+      col += (vec3(.16, .009, .003) * smoothstep(.4, .85, s.b) * n * n + vec3(.012, .0008, .0005)) * min(vHeat, 1.2);   // brace appena, il fumo resta fumo
       gl_FragColor = vec4(col, a);
       #include <colorspace_fragment>
     }`;
@@ -61,8 +62,8 @@ export function createFxKit() {
       float x = abs(vUv.x - .5) * 2.0 + (n - .5) * 1.5 + (n2 - .5) * .8;
       float a = vA * smoothstep(1.0, -.2, x) * smoothstep(.2, .72, n2 * .55 + n * .55);
       if (a < .004) discard;
-      vec3 col = mix(vec3(.006, .004, .012), vec3(.06, .045, .098), n2 * n2 * 1.6) + vec3(.34, .018, .006) * vHeat * (.25 + n2) * smoothstep(.8, .0, x);
-      gl_FragColor = vec4(col * a, a * (.92 - .25 * vHeat));
+      vec3 col = mix(vec3(.005, .0052, .0065), vec3(.058, .055, .055), n2 * n2 * 1.6) + vec3(.11, .007, .002) * min(vHeat, 1.2) * n2 * smoothstep(.8, .0, x);
+      a *= .7; gl_FragColor = vec4(col * a, a);
       #include <colorspace_fragment>
     }`;
   const strip = new THREE.PlaneGeometry(1, 1, 1, 16);
@@ -98,7 +99,7 @@ export function createFxKit() {
       a = max(a, uOp * edge * .85);   // il filo del colpo si legge sempre
       a *= smoothstep(.3, 1.9, vV.z) * mix(1.0, smoothstep(.5, .32, abs(vO.x) + (m - .5) * .12), uEnds);
       if (a < .006) discard;
-      vec3 col = mix(vec3(.0018, .0014, .0036), vec3(.05, .04, .076), pow(1.0 - f, 2.0) * (.35 + body) + max(0.0, d - .55) * .9);
+      vec3 col = mix(vec3(.0018, .0019, .0023), vec3(.05, .048, .049), pow(1.0 - f, 2.0) * (.35 + body) + max(0.0, d - .55) * .9);
       col += vec3(.17, .008, .004) * smoothstep(.55, .75, d) * (.12 + vHeat);
       col += vec3(.7, .05, .018) * edge * (.35 + body);
       gl_FragColor = vec4(col, a);
@@ -116,5 +117,5 @@ export function createFxKit() {
     return mount(parts, group, new THREE.Mesh(geometry, material(own, vs, SHELL_FS)), order);
   }
 
-  return { rnd, uniforms, puffs, ribbons, shell, mount, material, premult, quad, strip, dispose() { quad.dispose(); strip.dispose(); } };
+  return { atlas, rnd, uniforms, puffs, ribbons, shell, mount, material, premult, quad, strip, dispose() { quad.dispose(); strip.dispose(); atlas.dispose(); } };
 }

@@ -1,10 +1,10 @@
 // COMBATTIMENTO NELLA SALA — la regia. Si aggancia al portale come la sequenza del Pac-Man (A.arm): quando le figure sono arrivate il tempo
-// della sala si ferma e partono i sei colpi. Ogni colpo schivato lascia una bruciatura a terra; insieme disegnano il Pac-Man.
-// Nel gioco: solo versione Alice (?lotta=0 lo spegne), davanti alla scena dell'eclissi (chainCombat). Prova a colpi singoli in labs/lotta/.
+// della sala si ferma e partono i due colpi (frattura, mano). Ogni colpo schivato lascia tre bruciature a terra; insieme disegnano il Pac-Man.
+// Nel gioco: tutte le versioni (?lotta=0 lo spegne), davanti alla scena dell'eclissi (chainCombat). Prova a colpi singoli in labs/lotta/.
 import * as THREE from 'three';
 import { handAt, eyeHeight, ARMS } from './hall-figures.js';
 import { PORTAL } from './hall-portal.js';
-import { LIVES, CHECKPOINT, PATTERN, needed, createDodge, createSwipe } from './hall-combat-rules.js';
+import { LIVES, CHECKPOINT, PATTERN, MARKS, needed, createDodge, createSwipe } from './hall-combat-rules.js';
 import { createHallAttacks } from './hall-attacks.js';
 
 const clamp = (v) => Math.max(0, Math.min(1, v)), ss = (v) => { v = clamp(v); return v * v * (3 - 2 * v); }, lerp = (a, b, k) => a + (b - a) * k;
@@ -40,7 +40,8 @@ export function createHallCombat({ group, camera, player = null, controls = null
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: attacks.textures.cracks, color: 0x9c2416, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     m.rotation.x = -Math.PI / 2; m.position.set(x, .025, z); m.scale.setScalar(size); m.renderOrder = 6; root.add(m); return m;
   };
-  const markAt = (i) => { const a = (40 + i * 280 / (PATTERN.length - 1)) * Math.PI / 180; return decal(Math.cos(a) * 1.7, -7.4 - Math.sin(a) * 1.7, 1.35); };
+  const markAt = (i) => { const a = (40 + i * 280 / (MARKS - 1)) * Math.PI / 180; return decal(Math.cos(a) * 1.7, -7.4 - Math.sin(a) * 1.7, 1.35); };
+  const PER = MARKS / PATTERN.length;   // bruciature per colpo
   const clearMarks = (from = 0) => { for (const m of marks.splice(from)) { root.remove(m); m.geometry.dispose(); m.material.dispose(); } if (!from && heart) { root.remove(heart); heart.geometry.dispose(); heart.material.dispose(); heart = null; } };
 
   // ---- quasi niente interfaccia: tre braci per le vite, un bordo rosso quando colpito, una freccia tenue la prima volta
@@ -125,10 +126,10 @@ export function createHallCombat({ group, camera, player = null, controls = null
   function endStep() {
     still();
     if (failed && !G.mercy) {
-      if (G.lives <= 0) { G.lives = LIVES; G.step = G.step >= CHECKPOINT ? CHECKPOINT : 0; clearMarks(G.step); G.last = 'ricomincia'; showLives(); G.mercy = ++G.falls >= 3; }   // nessuno resta bloccato: dopo tre cadute i colpi presi contano lo stesso
+      if (G.lives <= 0) { G.lives = LIVES; G.step = G.step >= CHECKPOINT ? CHECKPOINT : 0; clearMarks(G.step * PER); G.last = 'ricomincia'; showLives(); G.mercy = ++G.falls >= 3; }   // nessuno resta bloccato: dopo tre cadute i colpi presi contano lo stesso
       wait = 1.5; return;
     }
-    if (!marks[G.step]) marks[G.step] = markAt(G.step);
+    for (let i = G.step * PER; i < (G.step + 1) * PER; i++) if (!marks[i]) marks[i] = markAt(i);
     sfx.mark();
     if (G.single) { wait = 1.6; return; }   // prova di un colpo solo: si ripete
     G.step++; wait = 1.25;
@@ -165,7 +166,7 @@ export function createHallCombat({ group, camera, player = null, controls = null
   G.start = ({ step = 0, single = false, immortal = false } = {}) => {
     if (!A) return false;
     attacks.clear(); clearMarks(0); dodge.reset(); swipe?.reset(); seen = new Set();
-    for (let i = 0; i < step; i++) marks[i] = markAt(i);
+    for (let i = 0; i < step * PER; i++) marks[i] = markAt(i);
     Object.assign(G, { step, single, immortal, lives: LIVES, last: '', falls: 0, mercy: false }); items = []; still(); wait = Math.max(1.3, glide + .6 - intro); slow = 0; flash = 0; failed = false;
     showLives(); setState('fight'); return true;
   };
@@ -211,7 +212,7 @@ export function createHallCombat({ group, camera, player = null, controls = null
   G.prepare = async (renderer, cam, scene) => {
     await attacks.ready;
     const was = root.visible; root.visible = true; root.position.set(0, -60, 0);
-    try { await attacks.warm(renderer, cam, scene); } finally { root.visible = was; }
+    try { await attacks.warm(renderer, cam, scene, [...new Set(PATTERN.flatMap((P) => P.items.map((it) => it.type)))]); } finally { root.visible = was; }
   };
   const free = () => { if (saved && player) { player.frozen = saved.frozen; player.motionOwner = saved.owner; if (controls) controls.lookOnly = saved.lookOnly; saved = null; } };
   // vinto: si restituisce la vista a chi viene dopo (l'eclissi), dallo sguardo attuale; le bruciature restano e si spengono

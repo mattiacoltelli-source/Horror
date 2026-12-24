@@ -179,7 +179,7 @@ const hallPortalOn = q.get('sala') !== 'orig' && !matchMedia('(prefers-reduced-m
 let hallPortalModule = null, hallPacmanModule = null, hallEclipseModule = null, hallCombatModule = null;
 const hallEclipseOn = hallPortalOn && q.get('pacman') !== '0' && q.get('eclissi') !== '0';   // il soffitto si apre e il Pac-Man e' un'eclissi nel cielo (approvato in Alice, ora in tutte le versioni; ?eclissi=0: la sequenza precedente)
 const hallPacmanOn = hallPortalOn && q.get('pacman') !== '0';   // Pac-Man da disegnare nella sala della folla (approvato in Alice, ora in tutte le versioni; ?pacman=0 lo spegne)
-const hallCombatOn = hallEclipseOn && q.get('lotta') !== '0';   // prima del Pac-Man, sei colpi da schivare con il dito (tutte le versioni; ?lotta=0 lo spegne)
+const hallCombatOn = hallEclipseOn && q.get('lotta') !== '0';   // prima del Pac-Man, due colpi da schivare con il dito (tutte le versioni; ?lotta=0 lo spegne)
 // Aspetto della folla scelto nel Creature Lab (js/events/creature-saved.js, HALL_CROWD). ?mostro=orig: aspetto originale. I moduli si caricano prima, cosi' l'applicazione e' sincrona e avviene prima di prepare().
 let hallTune = null;
 const hallTuneReady = hallPortalOn && q.get('mostro') !== 'orig'

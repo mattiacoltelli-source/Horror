@@ -53,7 +53,7 @@ for (let i = 0; i < 2000 && !A.holding; i++) A.update(.05, camera);   // salta l
 let immortal = q.get('immortale') === '1';
 const button = (label, fn) => { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { unlock(); fn(b); }; ui.appendChild(b); return b; };
 button('▶ Tutto', () => combat.start({ immortal }));
-for (let i = 0; i < 8; i++) button(String(i + 1), () => combat.start({ step: i, single: true, immortal }));
+for (let i = 0; i < PATTERN_N; i++) button(String(i + 1), () => combat.start({ step: i, single: true, immortal }));
 button('Immortale', (b) => { immortal = !immortal; combat.immortal = immortal; b.setAttribute('aria-pressed', immortal); }).setAttribute('aria-pressed', immortal);
 button('Stop', () => combat.stop());
 
@@ -65,6 +65,6 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 window.__lab = { combat, A, paused: false, step(dt = 1 / 30) { A.update(dt, camera); }, draw() { renderer.render(scene, camera); }, calls: () => renderer.info.render.calls, info: () => ({ ...renderer.info.memory, programs: renderer.info.programs.length, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) };
-if (q.has('colpo')) combat.start({ step: Math.max(0, Math.min(7, +q.get('colpo') - 1)), single: true, immortal });
+if (q.has('colpo')) combat.start({ step: Math.max(0, Math.min(PATTERN_N - 1, +q.get('colpo') - 1)), single: true, immortal });
 requestAnimationFrame(frame);
 </script>

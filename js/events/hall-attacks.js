@@ -78,7 +78,7 @@ export function createHallAttacks({ parent, lowQuality = false }) {
   const glowTex = canvas([[0, 'rgba(255,190,170,1)'], [.25, 'rgba(255,40,20,.8)'], [1, 'rgba(120,0,0,0)']]);
   const pitTex = canvas([[0, 'rgba(0,0,0,.95)'], [.6, 'rgba(0,0,0,.7)'], [1, 'rgba(0,0,0,0)']]);
 
-  const kit = createFxKit();
+  const kit = createFxKit({ low: lowQuality });
   const geo = {
     blade: bladeGeometry(lowQuality ? 36 : 56, lowQuality ? 10 : 14),
     wave: waveGeometry(lowQuality ? 36 : 56, lowQuality ? 12 : 18),
@@ -506,10 +506,10 @@ export function createHallAttacks({ parent, lowQuality = false }) {
     get level() { return level; },
     clear() { for (const a of [...live]) a.remove(); },
     // prima della lotta: tutto costruito, immagini caricate sulla scheda video, programmi compilati
-    async warm(renderer, camera, scene) {
-      await ready;
+    async warm(renderer, camera, scene, types = Object.keys(BUILD)) {
+      await ready; kit.atlas.bake(renderer);
       for (const t of [...Object.values(T), glowTex, pitTex]) if (!broken.has(t)) renderer.initTexture?.(t);
-      const probe = Object.keys(BUILD).map((type) => this.spawn(type, { from: new THREE.Vector3(0, 1, -10), eyes: null, warn: 1, safe: 1 }));
+      const probe = types.map((type) => this.spawn(type, { from: new THREE.Vector3(0, 1, -10), eyes: null, warn: 1, safe: 1 }));
       for (const p of probe) p.update(.5);
       try { await (renderer.compileAsync ? renderer.compileAsync(scene, camera) : renderer.compile(scene, camera)); } finally { for (const p of probe) p.remove(); }
     },
