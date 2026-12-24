@@ -19,6 +19,7 @@ import { Z_END } from '../world/tunnel.js';
 import { REGIONS, getNoiseTexture, TURB_GLSL, turbulence } from './drain-presence-flow.js';
 import { EYE_FRAG, CRACK_VERT, hallCrackFrag, loadEyeTextures } from './portal-eyes.js';
 import { hallLookFrag, loadSmokeLookTextures } from './smoke-look.js';
+import { figureLayout, figureVS, figureFS, patchEyesVS, patchSmokeVS, patchSmokeFS } from './hall-figures.js';
 
 export const PORTAL = { x: 0, y: 2.65, z: -87.5, r: 2.55 };   // 4 m piu' indietro di prima (-83.5): figure e portale si vedono tutti con l'inquadratura normale
 const REACH = 4.4;                                                   // mezzo lato del quad del portale (alone compreso)
@@ -56,7 +57,7 @@ export const CROWD_LOOK = { seed: 5821, width: [.9, 1.14], height: [.9, 1.12], d
 
 // Fumo "di sigaretta" delle creature (tutti 0..1; 0 = aspetto di prima, `?sala=orig` li azzera): trasparenza, volute allungate, movimento di salita, emissione continua.
 export const SMOKE_FLOW = { trans: .8, stretch: .8, flow: .7, emit: .55 };
-export function createHallPortal({ scene, group, audio = null, lights = null, lowQuality = false, reduced = false, palettes = CROWD_PALETTES, look: lookOpts = {}, smoke: smokeOpts = {}, ceil = HALL.y1 }) {   // ceil: fin dove possono salire le creature (oltre HALL.y1 solo senza tetto)
+export function createHallPortal({ scene, group, audio = null, lights = null, figures = false, lowQuality = false, reduced = false, palettes = CROWD_PALETTES, look: lookOpts = {}, smoke: smokeOpts = {}, ceil = HALL.y1 }) {   // ceil: fin dove possono salire le creature (oltre HALL.y1 solo senza tetto)
   const low = lowQuality || !!globalThis.__lowQ;
   const A = { live: false, started: false, done: false, t: 0, phase: 'idle', open: 0, energy: 0, glow: 0, invading: false, tInvade: -1, ready: false, variant: 'portal-1', stats: null, gate: null, holding: false, held: 0, holdAt: -1, gateDone: false, kick: 0, dim: 0, litBoost: 0 };   // gate: solo versione Alice (Pac-Man cinematografico); senza gate niente di questo cambia
   let seed = 90417; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
@@ -389,6 +390,12 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
     fragmentShader: hallCrackFrag() });
   const eyes2 = new THREE.Mesh(e2, eye2Mat); eyes2.name = 'occhi-fratture-mostri'; eyes2.frustumCulled = false; eyes2.renderOrder = 6.5; eyes2.visible = false; group.add(eyes2);
   let eyes2Ok = false;
+  const fig = figures ? figureLayout(C, NC) : null;   // figure intere al posto dei volti (hall-figures.js)
+  if (fig) {
+    eye2U.uFig = { value: fig.eyes.map((v) => new THREE.Vector4(v.x, v.y, v.z, v.w)) };
+    eye2Mat.vertexShader = patchEyesVS(eye2Mat.vertexShader, NC);
+    smokeMat.vertexShader = patchSmokeVS(smokeMat.vertexShader);
+  }
 
   // ---- volto illustrato di fumo (luminosita' = trasparenza): billboard verticale sulla testa dei mostri. Il corpo resta fumo a particelle; gli occhi rossi restano nostri, animati ----
   const spriteU = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTex: { value: null }, uLook: { value: null } }]);
@@ -439,10 +446,15 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
   Object.assign(spriteU, { uLook: uniforms.uLook, uState: uniforms.uState, uNoise: uniforms.uNoise, uTime: uniforms.uTime, uPortal: uniforms.uPortal, uGlow: uniforms.uGlow });
   const spriteFace = new THREE.Mesh(sg, new THREE.ShaderMaterial({ uniforms: spriteU, transparent: true, depthWrite: false, depthTest: true, fog: true, vertexShader: spriteVS, fragmentShader: spriteFS }));
   spriteFace.frustumCulled = false; spriteFace.renderOrder = 6.3; spriteFace.visible = false; spriteFace.name = 'volto-di-fumo'; group.add(spriteFace);
+  if (fig) {   // stesso oggetto dei volti (accensione, spegnimento e dissolvenze restano quelli), con figura intera e disegnato sotto il fumo
+    sg.setAttribute('aTile', new THREE.InstancedBufferAttribute(new Float32Array(monsters.flatMap((c) => [fig.tile[c.i * 2], fig.tile[c.i * 2 + 1]])), 2));
+    spriteFace.material.vertexShader = figureVS(NC, TURB_GLSL, `head.x = clamp(head.x, -${HALL.x}, ${HALL.x}); head.y = clamp(head.y, ${HALL.y0}, ${ceil.toFixed(2)}); head.z = clamp(head.z, ${HALL.zFar}, ${HALL.zNear.toFixed(2)});`);
+    spriteFace.material.fragmentShader = figureFS; spriteFace.material.uniforms.uFig = eye2U.uFig; spriteFace.renderOrder = 5.9;
+  }
   let spritesOk = false, spritesP = null;
   function loadSprites() {   // se l'immagine non carica (offline senza cache) resta il fumo a particelle con le corna procedurali
     return spritesP ??= new Promise((res) => {
-      new THREE.TextureLoader().load(new URL('./portal-faces.webp', import.meta.url).href, (t) => {
+      new THREE.TextureLoader().load(new URL(figures ? './portal-figures.webp' : './portal-faces.webp', import.meta.url).href, (t) => {
         t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
         spriteU.uTex.value = t; uniforms.uSprite.value = 1; spritesOk = true; res(true);
       }, undefined, () => res(false));
@@ -795,7 +807,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, lo
     const [look, eyeT] = await Promise.all([loadSmokeLookTextures().catch(() => null), loadEyeTextures().catch(() => null)]);
     if (look) {
       uniforms.uAtlas.value = look.atlas; uniforms.uVein.value = look.veins; renderer.initTexture?.(look.atlas); renderer.initTexture?.(look.veins);
-      try { smokeMat.fragmentShader = hallLookFrag(); uniforms.uDens.value = LK.dens; smokeMat.needsUpdate = true; A.look = true; } catch (e) { console.warn(e.message); }
+      try { smokeMat.fragmentShader = figures ? patchSmokeFS(hallLookFrag()) : hallLookFrag(); uniforms.uDens.value = LK.dens; smokeMat.needsUpdate = true; A.look = true; } catch (e) { console.warn(e.message); }
     }
     if (eyeT) {
       eye2U.uEye.value = eyeT[0]; eye2U.uCrk.value = eyeT[1]; renderer.initTexture?.(eyeT[0]); renderer.initTexture?.(eyeT[1]);
