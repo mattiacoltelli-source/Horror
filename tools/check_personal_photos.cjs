@@ -3,11 +3,11 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
 (async()=>{
  const root=path.resolve(__dirname,'..'),source=fs.readFileSync(path.join(root,'js/personal.js'),'utf8');
- for(const [query,file] of [['',''],['?per=elisa','pic_elisa_altar_burnt.webp'],['?per=ELISA','pic_elisa_altar_burnt.webp'],['?per=yana','pic_yana.jpg'],['?per=alice','pic_alice.jpg'],['?per=rebecca','pic_rebecca.jpg'],['?per=laya',''],['?per=steve',''],['?per=mati','pic_mati_altar_burnt.webp'],['?per=matilde','pic_mati_altar_burnt.webp'],['?per=MATI','pic_mati_altar_burnt.webp'],['?per=tommy',''],['?per=gabriele',''],['?per=marco&g=m',''],['?per=%3Cbad%3E','']]){
+ for(const [query,file] of [['',''],['?per=elisa','pic_elisa_altar_burnt.webp'],['?per=ELISA','pic_elisa_altar_burnt.webp'],['?per=yana','pic_yana.jpg'],['?per=alice','pic_alice.jpg'],['?per=rebecca','pic_rebecca.jpg'],['?per=laya',''],['?per=steve',''],['?per=mati','pic_mati_altar_burnt.webp'],['?per=matilde','pic_mati_altar_burnt.webp'],['?per=MATI','pic_mati_altar_burnt.webp'],['?per=tommy',''],['?per=gabriele',''],['?per=pelli',''],['?per=marco&g=m',''],['?per=%3Cbad%3E','']]){
   const context=vm.createContext({URLSearchParams,location:{search:query}}),mod=new vm.SourceTextModule(source,{context});
   await mod.link(()=>{throw Error('Unexpected import');});await mod.evaluate();const p=mod.namespace.ALTAR_PHOTO;
   assert.equal(p?.file||'',file,query||'standard');
-  assert.deepEqual(Array.from(mod.namespace.personalVersions(),p=>p.name),['Alice','Elisa','Gabriele','Matilde','Rebecca','Yana']);
+  assert.deepEqual(Array.from(mod.namespace.personalVersions(),p=>p.name),['Alice','Elisa','Gabriele','Matilde','Pelli','Rebecca','Yana']);
   if(/per=(laya|steve|tommy)$/i.test(query)){assert.equal(mod.namespace.P,null);assert.equal(mod.namespace.PKEY,'');assert.equal(mod.namespace.PHOTO,'');assert.equal(mod.namespace.CITY,'');assert.equal(mod.namespace.BDAY,'');}
   if(p){assert.ok(p.aspect>0&&Number.isFinite(p.aspect));assert.ok(fs.existsSync(path.join(root,'assets/tex',p.file)));}
   if(/per=(mati|matilde)$/i.test(query)){
