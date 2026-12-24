@@ -64,7 +64,7 @@ function frame(now) {
   if (!window.__lab.paused) { A.update(dt, camera); renderer.render(scene, camera); }   // in pausa (prove automatiche) non si ridisegna
   requestAnimationFrame(frame);
 }
-window.__lab = { combat, A, paused: false, step(dt = 1 / 30) { A.update(dt, camera); }, draw() { renderer.render(scene, camera); }, calls: () => renderer.info.render.calls };
+window.__lab = { combat, A, paused: false, step(dt = 1 / 30) { A.update(dt, camera); }, draw() { renderer.render(scene, camera); }, calls: () => renderer.info.render.calls, info: () => ({ ...renderer.info.memory, programs: renderer.info.programs.length, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) };
 if (q.has('colpo')) combat.start({ step: Math.max(0, Math.min(7, +q.get('colpo') - 1)), single: true, immortal });
 requestAnimationFrame(frame);
 </script>

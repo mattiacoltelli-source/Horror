@@ -178,6 +178,7 @@ export function createHallCombat({ group, camera, player = null, controls = null
     camera = cameraRef || camera;
     if (kept) { for (const m of marks) if (m) m.material.opacity = Math.max(0, m.material.opacity - real * .12); if (heart) heart.material.opacity = Math.max(0, heart.material.opacity - real * .12); return; }   // passata la mano: le bruciature si spengono piano
     controls?.consumeLook?.();
+    attacks.tick(real);
     slow = Math.max(0, slow - real); const dt = real * (slow > 0 ? .35 : 1);
     G.t += dt; intro += real; flash = Math.max(0, flash - real * 1.6);
     dodge.step(dt); attacks.update(dt);
@@ -209,9 +210,8 @@ export function createHallCombat({ group, camera, player = null, controls = null
 
   G.prepare = async (renderer, cam, scene) => {
     await attacks.ready;
-    const probe = ['core', 'blade', 'fracture', 'hand'].map((t) => attacks.spawn(t, { from: new THREE.Vector3(0, 1, -10), warn: 1, safe: 1, eyes: null }));
-    const was = root.visible; root.visible = true; root.position.set(0, -60, 0); for (const p of probe) p.update(.5);
-    try { await (renderer.compileAsync ? renderer.compileAsync(scene, cam) : renderer.compile(scene, cam)); } finally { for (const p of probe) p.remove(); root.visible = was; }
+    const was = root.visible; root.visible = true; root.position.set(0, -60, 0);
+    try { await attacks.warm(renderer, cam, scene); } finally { root.visible = was; }
   };
   const free = () => { if (saved && player) { player.frozen = saved.frozen; player.motionOwner = saved.owner; if (controls) controls.lookOnly = saved.lookOnly; saved = null; } };
   // vinto: si restituisce la vista a chi viene dopo (l'eclissi), dallo sguardo attuale; le bruciature restano e si spengono

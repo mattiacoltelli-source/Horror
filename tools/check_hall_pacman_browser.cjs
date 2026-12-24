@@ -105,9 +105,9 @@ const arc = async (page, cx, cy, r, a0, a1, n = 70) => {
       assert.ok(end.state === 'done' && !end.frozen && end.fed > 0, 'fine ' + JSON.stringify(end));
       assert.deepEqual(errors, [], 'nessun errore (fumo)'); results.fumo = end; await ctx.close(); }
     // Alice: prima il combattimento (otto colpi superati da tastiera), poi la stessa scena dell'eclissi
-    if (on('6')) { const { ctx, page, errors } = await boot(browser, '?per=alice&start=porta&debug=1'); await toPortal(page);
+    for (const qs of ['?per=alice&start=porta&debug=1', '?start=porta&debug=1']) if (on('6')) { const { ctx, page, errors } = await boot(browser, qs); await toPortal(page);
       const start = await page.evaluate(() => { const A = __g.hall.alice; for (let i = 0; i < 160 && !A.holding; i++) __g.sim(.25, 1 / 30); return { state: A.gate.state, frozen: __g.player.frozen, roof: !!A.gate.openRoof }; });
-      assert.deepEqual(start, { state: 'combat', frozen: true, roof: true }, 'Alice: parte il combattimento ' + JSON.stringify(start));
+      assert.deepEqual(start, { state: 'combat', frozen: true, roof: true }, qs + ': parte il combattimento ' + JSON.stringify(start));
       const fight = await page.evaluate(() => { const G = __g.hall.alice.gate, C = G.combat, KEY = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' }; let marks = 0, hits = 0;
         for (let i = 0; i < 6000 && G.state === 'combat'; i++) { const c = C.info(), it = c.items.find((v) => !v.done); if (it && it.left <= .4) dispatchEvent(new KeyboardEvent('keydown', { code: KEY[it.need] })); if (c.last === 'colpito') hits++; marks = Math.max(marks, c.marks); __g.sim(1 / 30, 1 / 30); }
         return { state: G.state, marks, hits }; });

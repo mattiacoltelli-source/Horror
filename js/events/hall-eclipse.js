@@ -19,6 +19,7 @@ const SKY_FRAG = `precision highp float;
     return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
   float fbm(vec3 p) { float a = .5, s = 0.; for (int i = 0; i < 4; i++) { s += a * vn(p); p = p * 2.03 + 7.1; a *= .5; } return s; }
   uniform float uTurn;   // di quanto la testa si e' girata verso chi guarda
+  uniform float uAim;    // piccola rotazione del muso verso cio' che sta aspirando
 #ifdef SOLIDO
 MAW_SOURCE
 #endif
@@ -37,6 +38,7 @@ MAW_SOURCE
     if ((uShow > .001 || uFlow > .001) && front > .5) {
       vec3 R = normalize(cross(uC, vec3(0., 1., 0.))), U = cross(R, uC);
       vec2 q = vec2(dot(d, R), dot(d, U)) / front / uRad;
+      q = mat2(cos(uAim), -sin(uAim), sin(uAim), cos(uAim)) * q;
       float ax = MOUTH_AX; vec2 m = vec2(cos(ax), sin(ax)), k = vec2(-m.y, m.x);
       vec2 p = vec2(dot(q, m), dot(q, k));                       // x lungo la bocca, y verso il labbro
       float len = length(q), ang = atan(q.y, q.x);
@@ -224,7 +226,7 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
   const sigil = createPacmanSigil({ smoke: Tn.smokeDraw }); G.sigil = sigil;
   const clamp = (v) => Math.max(0, Math.min(1, v)), ss = (v) => { v = clamp(v); return v * v * (3 - 2 * v); }, lerp = (a, b, k) => a + (b - a) * k;
 
-  const U = { uTime: { value: 0 }, uOpen: { value: 0 }, uShow: { value: 0 }, uMouth: { value: .03 }, uTurn: { value: 0 }, uFlesh: { value: null }, uFleshOn: { value: 0 }, uRad: { value: Tn.radius }, uSuck: { value: 0 }, uFlow: { value: 0 }, uT: { value: -1 }, uEye: { value: new THREE.Vector4(1, 0, 0, 1) }, uPup: { value: .0085 }, uMode: { value: 1 }, uPull: { value: Tn.smokeDraw ? 1 : 0 }, uSpot: { value: Array.from({ length: SPOTS }, () => new THREE.Vector3()) }, uC: { value: new THREE.Vector3(0, .5, -.87) } };
+  const U = { uTime: { value: 0 }, uOpen: { value: 0 }, uShow: { value: 0 }, uMouth: { value: .03 }, uTurn: { value: 0 }, uAim: { value: 0 }, uFlesh: { value: null }, uFleshOn: { value: 0 }, uRad: { value: Tn.radius }, uSuck: { value: 0 }, uFlow: { value: 0 }, uT: { value: -1 }, uEye: { value: new THREE.Vector4(1, 0, 0, 1) }, uPup: { value: .0085 }, uMode: { value: 1 }, uPull: { value: Tn.smokeDraw ? 1 : 0 }, uSpot: { value: Array.from({ length: SPOTS }, () => new THREE.Vector3()) }, uC: { value: new THREE.Vector3(0, .5, -.87) } };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(45, 32, 20), new THREE.ShaderMaterial({ uniforms: U, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG.replace('MAW_SOURCE', MAW_GLSL).replaceAll('MOUTH_AX', Tn.mouthAx.toFixed(3)).replaceAll('SPOTS', String(SPOTS)), side: THREE.BackSide, depthWrite: false, fog: false, defines: (Tn.solid ?? true) ? { SOLIDO: '' } : {} }));   // mostro tridimensionale in tutte le versioni (approvato in Alice)
   // la carne dell'interno della bocca (specchiata ai bordi: nessuna giuntura)
   const flesh = new Promise((done) => new THREE.TextureLoader().load(new URL('../../assets/tex/maw_flesh.webp', import.meta.url).href, (t) => {
@@ -351,6 +353,7 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
     if (smoked) tMode += dt;
     U.uT.value = smoked ? tMode : -1; U.uShow.value = smoked && away < 1 ? 1 : 0;
     puffs.update(dt, camera);
+    U.uAim.value += ((portal.vfxAim || 0) * ss((t - Tn.feedAt) / 1.5) - U.uAim.value) * Math.min(1, dt * 1.4);
     const gape = ss((t - Tn.feedAt + 1.6) / 2.4) * (1 - ss((t - tClose) / 1.3));
     U.uFlow.value = fed ? ss((t - Tn.feedAt - 1) / 3) * (1 - ss((t - tClose + 2.5) / 2.5)) : 0;   // il risucchio parte solo a Pac-Man completo
     // col disegno di fumo nasce gia' con la forma tracciata (bocca aperta), poi la spalanca e morde
@@ -374,7 +377,7 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
   };
   G.reset = () => {
     snd?.stop?.(.6); snd = null; sigil.stop(); puffs.clear(); if (G.state !== 'idle' && G.state !== 'done' && saved) { player.frozen = saved.frozen; player.motionOwner = saved.owner; }
-    G.state = 'idle'; G.t = 0; tr = 0; fed = false; sky.visible = false; roof(0); U.uShow.value = U.uOpen.value = U.uSuck.value = U.uFlow.value = U.uTurn.value = 0;
+    G.state = 'idle'; G.t = 0; tr = 0; fed = false; sky.visible = false; roof(0); U.uShow.value = U.uOpen.value = U.uSuck.value = U.uFlow.value = U.uTurn.value = U.uAim.value = 0;
   };
   G.prepare = async (renderer, camera_, scene) => { await puffs.ready; await flesh; const v = sky.visible; sky.visible = true; try { renderer.compile(scene, camera_); } finally { sky.visible = v; } };
   G.dispose = () => { G.reset(); sigil.dispose(); U.uFlesh.value?.dispose(); puffs.dispose(); puffs = null; for (const o of [sky, tiles]) { o.geometry.dispose(); o.material.dispose(); group.remove(o); } };

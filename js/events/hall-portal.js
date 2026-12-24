@@ -1,5 +1,5 @@
 // SALA DELLA FOLLA — versione Alice: un portale verticale che si apre in fondo alla sala e una moltitudine di creature di fumo che lo attraversa.
-// Caricato solo per ?per=alice (import dinamico da main.js): le altre versioni non lo scaricano e non lo eseguono mai.
+// Vale per tutte le versioni (import dinamico da main.js; ?sala=orig torna all'evento originale).
 //
 //  - nebbia: gia' presente all'ingresso (foschia bassa della sala + nuvole alte istanziate), mossa da un campo a divergenza nulla;
 //  - portale: un solo quad con shader procedurale (strappo verticale -> cerchio, bordo turbolento, vuoto con controluce, filamenti)
@@ -19,7 +19,8 @@ import { Z_END } from '../world/tunnel.js';
 import { REGIONS, getNoiseTexture, TURB_GLSL, turbulence } from './drain-presence-flow.js';
 import { EYE_FRAG, CRACK_VERT, hallCrackFrag, loadEyeTextures } from './portal-eyes.js';
 import { hallLookFrag, loadSmokeLookTextures } from './smoke-look.js';
-import { figureLayout, shapeSmoke, figureVS, figureFS, patchEyesVS, patchEyesFS, patchSmokeVS, patchSmokeFS } from './hall-figures.js';
+import { figureLayout, shapeSmoke, bodyPoint, figureVS, figureFS, patchEyesVS, patchEyesFS, patchSmokeVS, patchSmokeFS } from './hall-figures.js';
+import { createHallVfx, createVortexLens } from './hall-vfx.js';
 
 export const PORTAL = { x: 0, y: 2.65, z: -87.5, r: 2.55 };   // 4 m piu' indietro di prima (-83.5): figure e portale si vedono tutti con l'inquadratura normale
 const REACH = 4.4;                                                   // mezzo lato del quad del portale (alone compreso)
@@ -57,7 +58,7 @@ export const CROWD_LOOK = { seed: 5821, width: [.9, 1.14], height: [.9, 1.12], d
 
 // Fumo "di sigaretta" delle creature (tutti 0..1; 0 = aspetto di prima, `?sala=orig` li azzera): trasparenza, volute allungate, movimento di salita, emissione continua.
 export const SMOKE_FLOW = { trans: .8, stretch: .8, flow: .7, emit: .55 };
-export function createHallPortal({ scene, group, audio = null, lights = null, figures = false, ghost = 1, lowQuality = false, reduced = false, palettes = CROWD_PALETTES, look: lookOpts = {}, smoke: smokeOpts = {}, ceil = HALL.y1 }) {   // ceil: fin dove possono salire le creature (oltre HALL.y1 solo senza tetto)
+export function createHallPortal({ scene, group, audio = null, lights = null, figures = false, ghost = 1, vfx: vfxOn = false, lowQuality = false, reduced = false, palettes = CROWD_PALETTES, look: lookOpts = {}, smoke: smokeOpts = {}, ceil = HALL.y1 }) {   // ceil: fin dove possono salire le creature (oltre HALL.y1 solo senza tetto)
   const low = lowQuality || !!globalThis.__lowQ;
   const A = { live: false, started: false, done: false, t: 0, phase: 'idle', open: 0, energy: 0, glow: 0, invading: false, tInvade: -1, ready: false, variant: 'portal-1', stats: null, gate: null, holding: false, held: 0, holdAt: -1, gateDone: false, kick: 0, dim: 0, litBoost: 0 };   // gate: solo versione Alice (Pac-Man cinematografico); senza gate niente di questo cambia
   let seed = 90417; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
@@ -135,6 +136,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
       aB.push(clamp(hh * .62 + (rnd() - .5) * .22, 0, 1), rnd() * .5, rnd(), 0);
     }
   }
+  let vfx = null, lens = null;
   const fig = figures ? figureLayout(C, NC) : null;   // sagome di fumo al posto dei volti (hall-figures.js)
   if (fig) shapeSmoke(C, fig, aCreature, aTarget, aA, aB);
   const HP_N = (lookOpts.horns ?? true) ? (low ? 14 : 30) : 0;   // particelle dedicate alle corna disegnate: stesso fumo del corpo, generatore a parte (horns:false = nessuna)
@@ -396,6 +398,11 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
     eye2U.uFig = { value: fig.eyes.map((v) => new THREE.Vector4(v.x, v.y, v.z, v.w)) };
     eye2Mat.vertexShader = patchEyesVS(eye2Mat.vertexShader, NC); eye2Mat.fragmentShader = patchEyesFS(eye2Mat.fragmentShader);
     smokeMat.vertexShader = patchSmokeVS(smokeMat.vertexShader, NC); uniforms.uForm = eye2U.uForm = fig.form; uniforms.uSuckC = { value: new Float32Array(NC) }; uniforms.uCast = { value: Array.from({ length: 3 }, () => new THREE.Vector4(-1, 0, 0, 0)) }; uniforms.uMouthW = { value: new THREE.Vector3() }; uniforms.uGhost = { value: ghost }; /* < 1: figure piu' trasparenti, fantasmi (occhi invariati) */ uniforms.uMot = eye2U.uMot = { value: fig.mot.value.map((v) => new THREE.Vector3(v.x, v.y, v.z)) };
+    if (vfxOn) {   // nascita dai filamenti e risucchio a vortice (hall-vfx.js)
+      vfx = createHallVfx({ group, rows: NC, creatures: C.filter((c) => c.tier > 0), point: (c, n) => bodyPoint(fig, c, n), uniforms, low });
+      lens = low || reduced ? null : createVortexLens({ group });
+    }
+    uniforms.uVfx = { value: vfx ? 1 : 0 }; uniforms.uBirth = { value: vfx ? vfx.birth : new Float32Array(NC).fill(1) }; uniforms.uFrontW = { value: vfx ? vfx.front : new THREE.Vector3() }; uniforms.uPull = { value: vfx ? vfx.pull : new Float32Array(NC) };
   }
 
   // ---- volto illustrato di fumo (luminosita' = trasparenza): billboard verticale sulla testa dei mostri. Il corpo resta fumo a particelle; gli occhi rossi restano nostri, animati ----
@@ -450,7 +457,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
   if (fig) {   // stesso oggetto dei volti (accensione, spegnimento e dissolvenze restano quelli), con figura intera e disegnato sotto il fumo
     sg.setAttribute('aTile', new THREE.InstancedBufferAttribute(new Float32Array(monsters.flatMap((c) => [fig.tile[c.i * 2], fig.tile[c.i * 2 + 1]])), 2));
     spriteFace.material.vertexShader = figureVS(NC, TURB_GLSL, `head.x = clamp(head.x, -${HALL.x}, ${HALL.x}); head.y = clamp(head.y, ${HALL.y0}, ${ceil.toFixed(2)}); head.z = clamp(head.z, ${HALL.zFar}, ${HALL.zNear.toFixed(2)});`);
-    spriteFace.material.fragmentShader = figureFS; spriteFace.material.uniforms.uFig = eye2U.uFig; spriteFace.material.uniforms.uForm = fig.form; spriteFace.material.uniforms.uMot = uniforms.uMot; spriteFace.material.uniforms.uSuckC = uniforms.uSuckC; spriteFace.material.uniforms.uCast = uniforms.uCast; spriteFace.material.uniforms.uGhost = uniforms.uGhost; spriteFace.renderOrder = 5.9;
+    spriteFace.material.fragmentShader = figureFS; spriteFace.material.uniforms.uFig = eye2U.uFig; spriteFace.material.uniforms.uForm = fig.form; spriteFace.material.uniforms.uMot = uniforms.uMot; spriteFace.material.uniforms.uSuckC = uniforms.uSuckC; spriteFace.material.uniforms.uCast = uniforms.uCast; spriteFace.material.uniforms.uGhost = uniforms.uGhost; spriteFace.material.uniforms.uVfx = uniforms.uVfx; spriteFace.material.uniforms.uMouthW = uniforms.uMouthW; spriteFace.material.uniforms.uPull = uniforms.uPull; spriteFace.renderOrder = 5.9;
   }
   let spritesOk = false, spritesP = null;
   function loadSprites() {   // se l'immagine non carica (offline senza cache) resta il fumo a particelle con le corna procedurali
@@ -464,11 +471,11 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
 
   // ======================= portale =======================
   let plasmaTex = null, plasmaObj = null;
-  const portalU = { uT: { value: 0 }, uOpen: { value: 0 }, uEnergy: { value: 0 }, uFlash: { value: 0 }, uPl: { value: null }, uPlOn: { value: 0 }, uNoise: { value: noise } };
+  const portalU = { uPulse: { value: 0 }, uT: { value: 0 }, uOpen: { value: 0 }, uEnergy: { value: 0 }, uFlash: { value: 0 }, uPl: { value: null }, uPlOn: { value: 0 }, uNoise: { value: noise } };
   const portalMat = new THREE.ShaderMaterial({ uniforms: portalU, transparent: true, depthWrite: false, depthTest: true, fog: false,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec2 vP; uniform float uT, uOpen, uEnergy, uFlash, uPlOn; uniform sampler2D uPl, uNoise;
+    fragmentShader: `varying vec2 vP; uniform float uT, uOpen, uEnergy, uFlash, uPlOn, uPulse; uniform sampler2D uPl, uNoise;
       const float R = ${PORTAL.r.toFixed(2)};
       float nz(vec2 p) { return texture2D(uNoise, p * .125).r; }
       float fbm(vec2 p) { return nz(p) * .5 + nz(p * 2.07 + 3.7) * .3 + nz(p * 4.3 + 9.1) * .2; }
@@ -477,6 +484,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
         float rnd = smoothstep(.0, .96, o), tall = smoothstep(.0, .55, o);
         // strappo verticale che si apre a cerchio: l'ellisse si allarga in larghezza
         vec2 ax = vec2(mix(.07, 1.0, pow(rnd, .9)), mix(.07, 1.0, pow(rnd, .9))) * R;   // si apre gia' frontale: un punto che cresce in cerchio, mai un profilo
+        ax *= 1.0 + .075 * uPulse;   // il battito che precede e accompagna le nascite
         vec2 n = vP / ax; float dn = length(n), a = atan(n.y, n.x);
         float lt = uT * .55;
         vec2 ca = vec2(cos(a), sin(a));
@@ -518,7 +526,10 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
         vec3 filCol = vec3(.48, .3, .9) * fil * fade * (.45 + 1.2 * wave * wave) * (.7 + .8 * uEnergy);
         float halo = exp(-outd * 1.6) * step(1.0, dn) * (.07 + .09 * uEnergy) * smoothstep(.0, .3, o);
         vec3 col = voidCol * inside + rimCol + filCol + pl + vec3(.2, .09, .36) * halo + uFlash * vec3(.8, .75, 1.0) * (rim + rim2 * .5) * 1.2;
-        float alpha = clamp(inside + rim * .6 + fil * fade * .5 + halo + plA, 0.0, 1.0);
+        // il colpo: un anello che si stacca dal bordo e si allarga
+        float shock = exp(-pow((outd - (1.0 - uPulse) * 1.3) / .07, 2.0)) * step(1.0, dn) * uPulse * step(.002, uPulse);
+        col += vec3(.5, .32, .95) * shock * 1.1;
+        float alpha = clamp(inside + rim * .6 + fil * fade * .5 + halo + plA + shock * .5, 0.0, 1.0);
         if (alpha < .004) discard;
         col = clamp(col, 0.0, 2.4);
         gl_FragColor = vec4(col * min(1.0, alpha * 1.05) / max(alpha, .001) * alpha, alpha);
@@ -711,6 +722,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
   const poolScratch = new Array(C.length), resPos = [0, 0, 0], resVel = [0, 0, 0];
   function updateCreatures(dt, t) {
     const invading = tInv >= 0, ti = invading ? t - tInv : -1;
+    bornAct = 0; let aimSum = 0, aimW = 0;
     for (const c of C) {
       const stretch = c.tier > 0 ? clamp(1 + c.speed * .05, 1, 1.9) : clamp(1 + c.speed * .06, 1, 2.1), o = c.i * 24;
       placeC(c, t, c.pos, t); const lean = c.lean || 0; c.pos[2] += lean; c.pos[1] += lean * .2;   // chi attacca si sporge verso il giocatore
@@ -736,6 +748,12 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
         else loose = .1;
       } else loose = .08 + .06 * Math.sin(t * .7 + c.seed) + .12 * smooth(t, TIMELINE.tell - .4, TIMELINE.tell + .4);
       c.mat = mat;
+      let born = 1;   // nascita: da quando il primo filamento esce a quando la figura e' raccolta (con il tempo vivo, anche a regia ferma)
+      if (vfx && c.tier > 0) {
+        born = c.path ? clamp((t - c.delay + .25) / (c.T + 1.55), 0, 1) : 0; vfx.birth[c.i] = born;
+        vis *= smooth(born, .2, .72); loose = lerp(loose, .6, 1 - smooth(born, .45, .92));
+        if (born > 0 && born < 1) bornAct = Math.max(bornAct, Math.sin(Math.PI * born));
+      }
       let kS = 0, resistK = 0; const thread = !!(fig && c.suck?.keep);   // risucchio a fili (figure di fumo)
       if (c.suck && t >= c.suck.t0) {   // il corpo si scioglie in fumo, si allunga verso la bocca e sparisce all'ultimo
         const kR = clamp((t - c.suck.t0) / c.suck.T, 0, 1), rho = c.suck.rho || 0; kS = rho > 0 ? clamp((kR - rho) / (1 - rho), 0, 1) : kR; resistK = rho > 0 ? smooth(kR / rho, 0, 1) * (kR < rho ? 1 : 1 - kS) : 0;
@@ -746,15 +764,21 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
       if (c.dead) vis = 0;
       for (let i = 0; i < 3; i++) c.prev[i] = c.pos[i];
       c.vis = vis; c.loose = loose; c.spread = spread;
-      if (fig) fig.form.value[c.i] = c.path ? smooth(t, c.delay + .55 * c.T, c.delay + c.T + 2.8) : 0;   // il velo affiora dopo l'arrivo, con il tempo vivo (anche a regia ferma)
+      if (fig) fig.form.value[c.i] = vfx ? smooth(born, .5, 1) : c.path ? smooth(t, c.delay + .55 * c.T, c.delay + c.T + 2.8) : 0;   // il velo affiora dopo l'arrivo, con il tempo vivo (anche a regia ferma)
       let eye = smooth(t, c.eyeAt, c.eyeAt + 1.1) * (1 - spread);
       eye *= c.path ? .62 + .38 * gateOf(c, t) : (.72 + .28 * gateOf(c, t * .7)) * (1 + .5 * smooth(t, TIMELINE.tell - .3, TIMELINE.tell + .3));
       if (c.tier > 0 && c.path) eye = Math.max(eye, .95 * mat * (1 - spread));
+      if (vfx && c.tier > 0) eye *= smooth(born, .7, .93) * (1 + .9 * Math.sin(Math.PI * clamp((born - .76) / .24, 0, 1)));   // gli occhi si accendono per ultimi, con un lampo
       if (kS > 0) eye *= 1 - (thread ? smooth(kS, .6, .9) : smooth(kS, .2, .9));
       if (fig) uniforms.uSuckC.value[c.i] = thread ? kS : 0;
       // salita lunga (eclissi): le maschere (occhi, volto, mostro nel fumo) svaniscono appena parte il risucchio e alla bocca non ci sono piu'; il fumo resta
       const face = thread ? 1 - smooth(kS, .8, 1) : c.suck?.keep && t >= c.suck.t0 ? 1 - smooth((t - c.suck.t0) / c.suck.T, 0, .72) : 1;
-      c.eye = clamp(eye, 0, 1.2) * (thread ? 1 : face); c.face = face;
+      c.eye = clamp(eye, 0, vfx ? 1.6 : 1.2) * (thread ? 1 : face); c.face = face;
+      if (vfx && c.tier > 0) {   // i filamenti cominciano a staccarsi appena la bocca tira, e finiscono quando la creatura sparisce
+        const pl = c.suck && A.suckEnd > 0 ? clamp((t - suckStart) / Math.max(1, c.suck.t0 + c.suck.T - suckStart), 0, 1) : 0;
+        vfx.pull[c.i] = pl;
+        if (pl > 0 && pl < 1) { const w = Math.sin(Math.PI * pl); aimSum += (c.pos[0] - cam.x) * w; aimW += w; }
+      }
       const lit = c.path ? clamp(.12 + (c.pos[2] - (PORTAL.z + 1)) / 18, .12, .75) + (c.tier === 1 ? .22 : c.tier === 2 ? .3 : 0) + .3 * mat : (c.tier > 0 ? .2 : 0); const litB = A.litBoost * (c.tier > 0 ? 1 : .6);
       const thin = thread ? 0 : c.suck?.keep ? .7 : .55; state[o + 3] = c.sy * (1 - thin * smooth(kS, .5, 1)); state[o + 7] = c.sx * (1 - thin * smooth(kS, .5, 1)); state[o + 11] = loose; state[o + 15] = vis;
       state[o + 16] = c.eye; state[o + 17] = spread; state[o + 18] = lit + litB; state[o + 19] = c.path && tau > 0 ? smooth(tau, .12, .3) : 0;
@@ -776,6 +800,29 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
       }
     }
     for (const c of C) { c.prevF[0] = c.pos[0]; c.prevF[1] = c.pos[1]; c.prevF[2] = c.pos[2]; }
+    A.vfxAim = aimW > .05 ? clamp(aimSum / aimW / 6, -1, 1) * .2 : 0;   // il Pac-Man si orienta verso quello che sta aspirando
+  }
+
+  // effetti di nascita e risucchio: visibilita', battiti del portale, lente (aria che si piega)
+  let bornAct = 0, beats = [], suckStart = 0;
+  const PRE_BEATS = [8.2, 9.5, 10.5, 11.25, 11.75], portalAt = [0, 0, 0];
+  function vfxStep(t, tc, open) {
+    const sucking = A.suckEnd > 0 && tc < A.suckEnd + 1;
+    vfx.visible = bornAct > 0 || sucking;
+    let pulse = 0;
+    for (const b of PRE_BEATS) if (t >= b && t < TIMELINE.invade + 1) pulse = Math.max(pulse, Math.exp(-(t - b) * 3.4));
+    for (const b of beats) if (tc >= b) pulse = Math.max(pulse, Math.exp(-(tc - b) * 3.0));
+    pulse *= smooth(open, .6, 1); portalU.uPulse.value = pulse;
+    if (!lens) return;
+    if (sucking) {   // vortice di aspirazione e luce in gola, a boccate
+      const k = smooth(tc, suckStart, suckStart + 1.8) * (1 - smooth(tc, A.suckEnd - .4, A.suckEnd + .9));
+      const gulp = .72 + .28 * Math.sin(tc * 7.3) * Math.sin(tc * 2.9 + 1);
+      lens.set(uniforms.uMouthW.value.toArray(), 4.6, k * .85, k * gulp, -1, tc);
+    } else {
+      portalAt[0] = portal.position.x; portalAt[1] = PORTAL.y; portalAt[2] = PORTAL.z;
+      const amp = Math.max(pulse * .9, bornAct * .6, .22 * smooth(t, 7.6, 10.5) * (1 - smooth(tc, TIMELINE.invade + 5, TIMELINE.invade + 7)));
+      lens.set(portalAt, PORTAL.r * 2.1, amp * smooth(open, .6, 1), (pulse * .55 + bornAct * .3) * smooth(open, .6, 1), 1, tc);
+    }
   }
 
   // avvio dell'invasione: tutti i percorsi, con ritardi diversi
@@ -790,11 +837,12 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
       let arrive = t; for (const c of C) if (c.tier > 0) { c.hold = 999; arrive = Math.max(arrive, c.delay + c.T); }
       A.holdAt = Math.min(arrive + .6, TIMELINE.close - .35); A.gateDone = false; A.held = 0; A.holding = false;
     }
+    beats = [t, ...C.filter((c) => c.tier > 0).map((c) => c.delay - .2)];
     sndRumble?.invade?.();
   }
 
   // ======================= ciclo di vita =======================
-  A.enable = () => { portalLamp ??= null; A.kick = 0; A.dim = 0; A.litBoost = 0; A.holding = false; A.held = 0; A.holdAt = -1; A.gateDone = false; A.gate?.reset?.(); for (const c of C) c.suck = null; A.live = true; A.started = false; A.done = false; A.t = 0; A.phase = 'wait'; A.invading = false; tInv = -1; for (const c of C) { c.path = null; c.dead = false; c.speed = 0; } smoke.visible = eyes.visible = portal.visible = spill.visible = tallFog.visible = true; spriteFace.visible = spritesOk; eyes2.visible = eyes2Ok;
+  A.enable = () => { A.suckEnd = 0; A.vfxAim = 0; beats = []; bornAct = 0; if (vfx) { vfx.visible = false; vfx.birth.fill(0); vfx.pull.fill(0); } lens?.hide(); portalLamp ??= null; A.kick = 0; A.dim = 0; A.litBoost = 0; A.holding = false; A.held = 0; A.holdAt = -1; A.gateDone = false; A.gate?.reset?.(); for (const c of C) c.suck = null; A.live = true; A.started = false; A.done = false; A.t = 0; A.phase = 'wait'; A.invading = false; tInv = -1; for (const c of C) { c.path = null; c.dead = false; c.speed = 0; } smoke.visible = eyes.visible = portal.visible = spill.visible = tallFog.visible = true; spriteFace.visible = spritesOk; eyes2.visible = eyes2Ok;
     if (lights?.addLamp && lights.lamps.length < 4) { portalLamp = lights.addLamp(PORTAL.x, PORTAL.y, PORTAL.z + 1.6, 0x9a78ff); portalLamp.mode = 'ext'; portalLamp.ext = 0; } };
   // il portale si apre sempre sulla verticale del giocatore: parete del portale perpendicolare alla sua direzione di marcia, mai di taglio
   const homes0 = C.map((c) => c.home[0]); let offX = 0;
@@ -824,18 +872,18 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
     // compila adesso i programmi del portale e delle creature: sono nascosti fino all'apertura e il precaricamento generale non li vede,
     // quindi al primo frame visibile la sala si bloccava per ~1 s (misurato su telefono)
     try {
-      const objs = [smoke, eyes, eyes2, portal, spill, tallFog, spriteFace], vis = objs.map((o) => o.visible); objs.forEach((o) => { o.visible = true; });
+      const objs = [smoke, eyes, eyes2, portal, spill, tallFog, spriteFace, ...(vfx?.meshes || []), ...(lens ? [lens.mesh] : [])], vis = objs.map((o) => o.visible); objs.forEach((o) => { o.visible = true; });
       try { await (renderer.compileAsync ? renderer.compileAsync(group, camera, scene) : renderer.compile(group, camera, scene)); await firstDrawAll(renderer, scene, camera, objs, yieldPreparation); } finally { objs.forEach((o, i) => { o.visible = vis[i]; }); }
     } catch (e) { console.warn('Hall portal shader warm-up skipped', e?.message || e); }
     try { await A.gate?.prepare?.(renderer, camera, scene); } catch (e) { console.warn('Pac-Man warm-up skipped', e?.message || e); }
     A.ready = true;
   };
-  A.release = () => { if (!A.live) return; A.gate?.release?.(); A.holding = false; A.live = false; sndRumble?.stop?.(1.5); movers.forEach((m) => m.b.stop(1.2)); sndRumble = null; movers.length = 0; for (const o of [smoke, eyes, eyes2, portal, spill, tallFog, spriteFace]) o.visible = false; };
+  A.release = () => { if (!A.live) return; A.gate?.release?.(); A.holding = false; A.live = false; sndRumble?.stop?.(1.5); movers.forEach((m) => m.b.stop(1.2)); sndRumble = null; movers.length = 0; for (const o of [smoke, eyes, eyes2, portal, spill, tallFog, spriteFace]) o.visible = false; if (vfx) vfx.visible = false; lens?.hide(); };
   // --- Pac-Man (solo Alice): il tempo della regia si ferma quando le figure sono arrivate; il gate (hall-pacman.js) decide quando risucchiarle
   A.arm = (gate) => { A.gate = gate; };
   A.absorb = ({ mouth, front, seconds = 4.6, slow = 1 }) => {   // slow: viaggio piu' lungo e partenze piu' scaglionate   // mouth/front: punti [x,y,z] (dentro la bocca / davanti alla bocca). Ritorna la durata totale
-    uniforms.uMouthW?.value.fromArray(mouth);
-    const tcNow = A.t + A.held; let maxD = 1e-3; const live = C.filter((c) => !c.dead && c.vis > .02);
+    uniforms.uMouthW?.value.fromArray(mouth); vfx?.front.fromArray(front);
+    const tcNow = A.t + A.held; suckStart = tcNow; let maxD = 1e-3; const live = C.filter((c) => !c.dead && c.vis > .02);
     for (const c of live) maxD = Math.max(maxD, Math.hypot(c.pos[0] - mouth[0], c.pos[1] - mouth[1], c.pos[2] - mouth[2]));
     let end = tcNow;
     for (const c of live) {
@@ -896,6 +944,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
     plasmaClock += dt; if (plasmaObj && open > .05 && plasmaClock > 1 / 30) { plasmaObj.update(plasmaClock, t, 3); plasmaClock = 0; }
     updateCreatures(dt, tc);
     stateTex.needsUpdate = true;
+    if (vfx) vfxStep(t, tc, open);
     lampsExt(open, A.energy, t);
     // audio
     audioClock += dt;
@@ -904,13 +953,13 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
       sndRumble.drive?.(open, A.energy, tell, tInv >= 0 ? clamp((t - tInv) / 8, 0, 1) : 0, A.phase === 'closing' || A.phase === 'ending' ? smooth(t, TIMELINE.close, TIMELINE.closeEnd) : 0);
       for (const m of movers) { const c = m.c, k = c.path ? smooth(c.vis, 0, .4) * (1 - c.spread) : 0; m.b.set(c.pos[0], c.pos[1], c.pos[2]); m.b.drive(.55 * k, clamp(c.speed * .16, 0, 1)); }
     }
-    if (t >= TIMELINE.end) { A.done = true; A.phase = 'done'; sndRumble?.stop?.(2.4); movers.forEach((m) => m.b.stop(1.4)); sndRumble = null; movers.length = 0; for (const o of [smoke, eyes, eyes2, portal, spill, spriteFace]) o.visible = false; }
+    if (t >= TIMELINE.end) { A.done = true; A.phase = 'done'; sndRumble?.stop?.(2.4); movers.forEach((m) => m.b.stop(1.4)); sndRumble = null; movers.length = 0; for (const o of [smoke, eyes, eyes2, portal, spill, spriteFace]) o.visible = false; if (vfx) vfx.visible = false; lens?.hide(); }
   };
   A.metrics = { palettes: C.map((c) => c.look.palette), creatures: NC, instances, eyeInstances: eA.length, texturedEyes: mons0.length, fogWisps: FOG, residues: NR, mass: MASS, drawCalls: 6, tiers: TIERS.map((t) => `${t.name}:${t.n}x${t.parts}`) };
   A.smoke = { get params() { const v = uniforms.uSmk.value; return { trans: v.x, stretch: v.y, flow: v.z, emit: v.w }; }, set(o) { const v = uniforms.uSmk.value; if (o.trans !== undefined) v.x = o.trans; if (o.stretch !== undefined) v.y = o.stretch; if (o.flow !== undefined) v.z = o.flow; if (o.emit !== undefined) v.w = o.emit; } };
-  A.debug = { C, look, uniforms, portalU, state, get tInv() { return tInv; }, TIMELINE, meshes: { smoke, eyes, eyes2, portal, spill, tallFog, spriteFace } };
+  A.debug = { C, look, uniforms, portalU, state, get lens() { return lens; }, get vfx() { return vfx; }, get tInv() { return tInv; }, TIMELINE, meshes: { smoke, eyes, eyes2, portal, spill, tallFog, spriteFace } };
   A.forceTime = (t) => { A.t = t; };
   // rilascio delle risorse GPU proprie dell'istanza (il gioco non lo chiama: serve al banco di prova, che ricostruisce la folla piu' volte)
-  A.dispose = () => { A.gate?.dispose?.(); A.release(); plasmaObj?.dispose?.(); plasmaObj = null; lookTex.dispose(); stateTex.dispose(); spriteU.uTex.value?.dispose?.(); };
+  A.dispose = () => { A.gate?.dispose?.(); A.release(); vfx?.dispose(); lens?.dispose(); plasmaObj?.dispose?.(); plasmaObj = null; lookTex.dispose(); stateTex.dispose(); spriteU.uTex.value?.dispose?.(); };
   return A;
 }
