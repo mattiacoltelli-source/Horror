@@ -1,7 +1,8 @@
-// SALA DELLA FOLLA — figure intere di fumo (solo versione Alice), al posto dei tre volti con le corna.
-// Sette figure in un'unica immagine (portal-figures.webp, 4 x 2 tessere, la luminosita' e' la trasparenza), stese sui mostri.
-// Restano quelli della folla: colore e luminosita' (stessa formula dei volti), occhi colorati con le crepe (spostati nelle
-// orbite di ogni figura) e il fumo a particelle con i capillari, che qui e' un velo piu' leggero davanti alla figura.
+// SALA DELLA FOLLA — figure di fumo (solo versione Alice), al posto dei tre volti con le corna.
+// Sette sagome in un'unica immagine (portal-figures.webp, 4 x 2 tessere, la luminosita' e' la trasparenza).
+// Chi fa la figura e' il fumo: le particelle dei mostri (le stesse del mostro del tunnel, con i capillari) hanno come
+// bersaglio i punti della sagoma, quindi escono sciolte dal portale e si addensano in quella forma. L'immagine e' solo un
+// velo trasparente, mosso e bucato dal fumo, che affiora piano quando sono arrivate. Gli occhi colorati stanno nelle orbite.
 
 // per ogni tessera: dx = centro degli occhi rispetto alla mezzeria (frazione della larghezza), ey = altezza degli occhi
 // (frazione dal basso), hs = mezza distanza tra le orbite (frazione della larghezza), ang = inclinazione (gradi);
@@ -18,7 +19,17 @@ const TILES = [
 // chi e' chi: [tessera, specchiata]; i grandi (il primo e' il guardiano) e i medi, in ordine di creazione
 const HERO = [[5, false], [0, false], [4, false]];
 const MID = [[6, false], [1, false], [2, false], [3, false], [4, true], [0, true], [6, true], [3, true]];
-export const BODY_SMOKE = .42;   // quanto resta del fumo a particelle davanti a una figura formata (le venature restano piene)
+export const BODY_SMOKE = .7;   // quanto resta del fumo a particelle quando il velo della figura e' affiorato (le venature restano piene)
+// 128 punti per sagoma (x, y dal basso, 0..255), dal piu' importante: anche i primi N coprono tutta la figura
+const POINTS = [
+  'fMrUMCZb3pyIcySfbT/jaH6ew8UrLzzFqE4hfVxhnLVSimO1rY/STqHilzNc1OWCdBmhzL6rNUSjZkOuj4pwir49K7i8HdS2Om1enJmjyHcyj8WWQx1+uBVrV0+N1UY1GklQvY9Xr72me2Z1fivgP3TabajZW4Or23W3LS2reWU8nK/VUMp0UY3APLomcMCHl0SBki1Pa803gM8jvrZXqbLIw2YhipyS140hPFdBqqvUqGgm6k+DPGGR2cVywKg9cJrPQo+aYYSqnovMMCOjWZLfcrFXbYGAnIRexRKEK83KvT89i6NIKmZO6nMrl5lwiDJ5bjexH2MVd42xQ5FoWQ==',
+  'j98VJd5FUI9oSbSSiBOSbVXKw8WmPH6rK0zoHkZrfozFZWYqmcBtcq3Vt3stNVyzhleZn8owctdmnK0mo0+Sf89UgTNGV+MvUH2tx5QjXjqZj2tej0SvtWaHSDCLzy0dgXghQZxeg5qcMG0MmdVe1XK2Rro6h+Ngdx60bWjDo+EoW3I9fmbXOqN3fE7PHR8vcpS5h7nNNyqBgqqcbag/YVJFNVR84XB9V3KmhVeXt0VI2rxZWcBhUZQ6o2mPlnJpHBlcMKi9fgmIpMpcS3WeRby7aOGNxUiFUGGZzHTMppSXh2s1i05yiuomdJ7lPGNr10yctmF9vHONYZwYZpSB1w==',
+  'cIpw3XQR3mPDqENOnm68LzzDSHKNtYFFOpnZh2G6o4+vT14vntVS1YHKw3OLKttEKGOGe4OeqKNZnM3AXn3DlK24tGNwXkOuK4RozYaMSGC8hIvhoTh3uspXa05GhN51RjhyNbk/o38wcnJ9XHDIZZfDjVZc4VXDfm3boVmMsplj1y1JcqZ51Ggg41S0qFVEyEmXqcCezTiNcq1rl5l+HldUhsA3aDVXvLGortJua+lGzVysmXhLo566i9VIkrxrNY06e2PF1JZ5j5IeVXhQtWOFt41rsXzmyIpolqFjhoSXMHTMdD/SfWh3ftyvWX6ueSpDaaNELZ9BRHmHsniUjw==',
+  'gchmIrlyLX3XKjW1eZJwYaZJxaZZ86EjUp6NeKiRJJlGRVzVfKx5QshXV3eyzUiKykGICZTfWTWXuJ5lY710gGFPJqiSiJfPqDWSn4hXzxZ3cmGPa54/pGYJqH+BL9RoqqEtjIG4a8x5GMBlxTLDI7mIPzVDe6EUgaFts15pkkmBiF7kdMCLwEGXr1yjw1KUbTW8TIbVXkItwotpYy1GwKZw1Deq3M1Ml5R50HCKkqyPOF6ZoVayKlIit5SIgHlodFG0rF4WTS+eP43KHKG3e3cjPIVjgB+PbZaNFG1HRrDXIGh1mX9+epduMJ83dWNcXqSvaIuzP49yplzMNauDTg==',
+  'iNyLLxx3vIJro2hwyk4Vru+wo7A1TpJTl3A6l+1rjY9eSc2eecBGf0NluWZ5EI2jr55csWuI13hrW3mwUp+o7H57ZiYNY5fNeUGZP6iNeZfZqyimod1VjKjATTNQcq11mWGDzI+xMHq+koMevlntn1x9ozJBV5Lpo1YkaXyknoB51RKffmttT3C4vkFyMJyZl9fIe4uEhl6GOmZl3m2SST9Ci9SImZLhXJZjPHSPQ42PaIhzi71ZvrlM6HUVbaamhuZrrEiXV6mXqYarQ0xwf9uha5cwnpm7sm2tgoGejSUkruOAS2uNxYNKfjAoc3lzkntmtXBpfLjFpGtEOn3KRA==',
+  'XKaXKOrHzXMSV2PsY2mqoaHSF8UakaFWgYpNOGvKS4joo3lE7VcwcoOzPLrDureIl3Kc7GsiOp4Qq3mfWU6ICYjK1JKUl1zZZn+0QWOUfHOBW486S3ftc89elKichLR3Nc+eujBeEnNGq1LFxaNyvVCaOkfvj63FbTjZsdTCOn3lZo3alGNcXBpmctkoqI29KL3Df7yuj0qyYYEmgZYyjG2pcIqLfXwYqpStMIufbVQrl57fo0l5x7xT2W2mrnKW157vtnJhWbG30oapfjfeWZzFIW5onq2AXs9jRKhtj4qPMINoTUVm4nKzj1SoIKNgvJchWejSnJ9I0n5PQXC3pA==',
+  'cr7NJTpWuXtoGUuSflGe68BPfHqhnzItYeueNZnNd6NeNUhzow5X1Jxoj7M8EWhlmYjAZcM6XE53j6FKt5I6QY0grdp30GGCYZmIwoELfDDDEUOEbbCoJT9ljXKL3Wtyi5leJn5hoXpDIndBuaSNpn62Zs2GhaO9rYetyojNr22elL4rnFlVxddHWd9NW7JbXI2NPHzHyFkyIo8TxUVITFBobVdNMFxBcoS5HZ4bfqs8NVChzTA6SqbSyht+cJxBlLs8jGtHw4iIj41PYb2j4XKZqpG+bnAoaDyUxWiRTX1ruJIrQSuLe6EteRZXG2vFa3uvmpKCoXBwa1KHXHKDoQ==',
+];
 
 const swap = (src, a, b) => { if (!src.includes(a)) throw new Error('hall figures patch: ' + a.slice(0, 48)); return src.replace(a, b); };
 
@@ -32,7 +43,24 @@ export function figureLayout(creatures, rows) {
     tile.set([t, m ? 1 : 0], c.i * 2);
   }
   const vec = Array.from({ length: rows }, (_, i) => ({ x: eyes[i * 4], y: eyes[i * 4 + 1], z: eyes[i * 4 + 2], w: eyes[i * 4 + 3] }));
-  return { eyes: vec, tile };
+  return { eyes: vec, tile, form: { value: new Float32Array(rows) } };   // form: quanto e' affiorata la figura di ogni creatura
+}
+
+// le particelle di fumo dei mostri prendono la forma della loro sagoma (nelle coordinate del corpo: piedi a terra, occhi a 1,91)
+export function shapeSmoke(creatures, layout, aCreature, aTarget, aA, aB) {
+  const count = new Map(), pts = POINTS.map((b) => Uint8Array.from(atob(b), (ch) => ch.charCodeAt(0)));
+  let seed = 5151; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  for (let i = 0; i < aCreature.length; i++) {
+    const c = creatures[aCreature[i]]; if (!c || c.tier === 0 || aA[i * 4 + 3] !== 0) continue;
+    const k = count.get(c.i) || 0; count.set(c.i, k + 1);
+    const t = layout.tile[c.i * 2], mirror = layout.tile[c.i * 2 + 1], T = TILES[t], P = pts[t], n = k % 128, tall = 1.91 / T.ey;
+    const u = P[n * 2] / 255 + (rnd() - .5) * .025, v = P[n * 2 + 1] / 255 + (rnd() - .5) * .018, old = aTarget[i * 3 + 1] + 1.05;
+    aTarget[i * 3] = (u - .5) * (mirror ? -1 : 1) * tall * .6667 + .08;
+    aTarget[i * 3 + 1] = v * tall - 1.05;
+    aTarget[i * 3 + 2] = (rnd() - .5) * .22;
+    aA[i * 4] *= .66;   // batuffoli un po' piu' piccoli: braccia, corna e ali si leggono
+    aB[i * 4] = Math.max(0, Math.min(1, aB[i * 4] + (v * tall - old) / 2.1 * .62));   // la scia segue la nuova altezza
+  }
 }
 
 // altezza e larghezza della figura (metri): l'altezza e' quella che porta gli occhi dove gia' erano (1,91 volte la scala del corpo)
@@ -41,7 +69,7 @@ const SIZE_GLSL = `vec2 figSize(float sy, float sx, float ey, float dist) {
       }`;
 
 export const figureVS = (rows, TURB_GLSL, clampGLSL) => `attribute float aCreature; attribute vec4 aB; attribute vec2 aTile;
-    uniform sampler2D uState, uLook; uniform float uTime, uGlow; uniform vec4 uPortal; uniform vec4 uFig[${rows}];
+    uniform sampler2D uState, uLook; uniform float uTime, uGlow; uniform vec4 uPortal; uniform vec4 uFig[${rows}]; uniform float uForm[${rows}];
     varying vec2 vUv; varying float vA, vSeed, vSp, vMat, vEye; varying vec3 vCol, vEm; varying vec4 vFig; varying vec2 vTile;
     #include <fog_pars_vertex>
     ${TURB_GLSL}
@@ -66,15 +94,17 @@ export const figureVS = (rows, TURB_GLSL, clampGLSL) => `attribute float aCreatu
       vec3 wp = vec3(head.x, head.y - 1.91 * sy, head.z) + right * (position.x * size.x * breath) + vec3(0.0, (position.y + .5) * size.y * breath, 0.0);
       vec4 mvPosition = modelViewMatrix * vec4(wp, 1.0);
       gl_Position = projectionMatrix * mvPosition;
-      vUv = uv; vSeed = fract(aB.x * .173); vSp = spread; vMat = mat; vFig = fg; vTile = aTile;
-      vA = S3.w * fs * F.x * smoothstep(.5, 1.6, -mvPosition.z);
+      float form = uForm[row];
+      vUv = uv; vSeed = fract(aB.x * .173); vSp = spread; vMat = form; vFig = fg; vTile = aTile;
+      vA = S3.w * smoothstep(.0, .4, form) * F.x * smoothstep(.5, 1.6, -mvPosition.z);
       vEye = clamp(E.x, 0.0, 1.0) * (1.0 - smoothstep(.22, .72, loose)) * (1.0 - smoothstep(.15, .9, spread));
       vEm = mix(L1.rgb, L2.rgb, .6);
       float pd = length(head - uPortal.xyz); vCol = (L0.rgb * .52 + vec3(.075, .08, .095)) * 2.4 + vec3(.2, .1, .34) * exp(-pd / 9.0) * uGlow * .45 * .7;   // stessa luce e tinta dei volti di prima
       #include <fog_vertex>
     }`;
 
-export const figureFS = `#define GAIN .66   // presenza della figura: tarata sui volti di prima
+export const figureFS = `#define GAIN .95   // presenza del velo (mai piu' di CAP: il fumo resta trasparente)
+    #define CAP .48
     uniform sampler2D uTex, uNoise; uniform float uTime;
     varying vec2 vUv; varying float vA, vSeed, vSp, vMat, vEye; varying vec3 vCol, vEm; varying vec4 vFig; varying vec2 vTile;
     #include <fog_pars_fragment>
@@ -84,14 +114,22 @@ export const figureFS = `#define GAIN .66   // presenza della figura: tarata sui
       return texture2D(uTex, (vec2(mod(t, 4.0), 1.0 - floor(t / 4.0)) + clamp(vec2(u, f.y), .004, .996)) * vec2(.25, .5), bias).r;
     }
     void main() {
-      // il fumo scorre: poco sulla testa (orbite e occhi restano al loro posto), di piu' in basso, molto mentre si forma o si scioglie
-      float low = 1.0 - smoothstep(.15, .65, vUv.y), ag = .006 + .03 * low + .05 * vSp + .02 * (1.0 - smoothstep(.55, 1.0, vMat));
-      vec2 n = texture2D(uNoise, vUv * 1.7 + vec2(vSeed * 7.0 + uTime * .05, -uTime * .08)).gb - .5;
-      float l = mix(lum(vUv + n * ag, -.2), lum(vUv + n * ag * 1.8, 2.6), .22 + .2 * low);
+      // il fumo scorre sempre: poco sulla testa (orbite e occhi restano al loro posto), molto in basso e mentre si forma
+      float low = 1.0 - smoothstep(.2, .75, vUv.y), unformed = 1.0 - vMat;
+      float ag = .012 + .045 * low + .09 * vSp + .16 * unformed * unformed;
+      vec2 n1 = texture2D(uNoise, vUv * 1.3 + vec2(vSeed * 7.0 + uTime * .035, -uTime * .09)).gb - .5;
+      vec2 n2 = texture2D(uNoise, vUv * 3.1 + vec2(vSeed * 3.0 - uTime * .06, -uTime * .17) + n1 * .3).gb - .5;
+      vec2 w = (n1 + n2 * .5) * ag;
+      float l = mix(lum(vUv + w, .1), lum(vUv + w * 2.0, 2.6), .28 + .3 * low);   // contorni morbidi, niente ritaglio
+      // volute che salgono e mangiano la figura: non e' mai piena due volte nello stesso punto
+      float veil = texture2D(uNoise, vec2(vUv.x * 2.2 + n1.x * .5 + vSeed * 2.0, vUv.y * 1.2 - uTime * .11)).r;
+      float holes = mix(.45 + .2 * smoothstep(.6, .85, vUv.y), 1.2, smoothstep(.22, .72, veil));
+      // affiora a chiazze mentre il fumo si addensa; si scioglie allo stesso modo
       float nz = texture2D(uNoise, vUv * 2.3 + vec2(vSeed * 5.0, -uTime * .1)).r;
-      float ero = max(vSp, .6 * (1.0 - smoothstep(.0, 1.0, vMat))) * 1.35;
-      float a = clamp(l, 0.0, 1.0) * smoothstep(ero - .35, ero, nz * 1.1 + .02) * vA * GAIN;
-      vec3 col = vCol * mix(1.2, 3.0, smoothstep(.1, .85, l));
+      float grow = smoothstep(.0, .35, nz - (1.0 - vMat * 1.35) + .2);
+      float ero = vSp * 1.35, gone = smoothstep(ero - .35, ero, nz * 1.1 + .02);
+      float a = min(l * GAIN * holes, CAP) * grow * gone * vA;
+      vec3 col = vCol * mix(1.2, 2.7, smoothstep(.1, .85, l));
       // alone nelle orbite, del colore degli occhi: si vede anche da lontano, dove le orbite sono piccole
       vec2 dir = vec2(cos(vFig.w), sin(vFig.w)), p = vec2(vUv.x - .5 - vFig.x, (vUv.y - vFig.y) * 1.5);
       vec2 q1 = p - dir * vFig.z, q2 = p + dir * vFig.z;
@@ -122,13 +160,21 @@ export function patchEyesVS(src, rows) {
 
 // fumo a particelle: davanti a una figura formata diventa un velo (le venature restano); durante il risucchio le figure
 // svaniscono e il fumo torna pieno
-export function patchSmokeVS(src) {
+export function patchSmokeVS(src, rows) {
   let v = swap(src, 'varying vec2 vUv, vTm;', 'varying float vBody; varying vec2 vUv, vTm;');
+  v = swap(v, 'void main() {\n        float spinUp', `uniform float uForm[${rows}];\n      void main() {\n        float spinUp`);
+  v = swap(v, 'p = c + vec3(aTarget.x * S1.w * L3.x, (aTarget.y + 1.05) * syw - 1.05 * S0.w, aTarget.z * S1.w);',
+    'float far = F.z > .5 ? 1.0 + .01 * distance(cameraPosition, c) : 1.0;\n          p = c + vec3(aTarget.x * S1.w * L3.x * far, (aTarget.y + 1.05) * syw * far - 1.05 * S0.w, aTarget.z * S1.w);');
   return swap(v, '#include <fog_vertex>', `vBody = 1.0;
-        if (kind < .5) { vec4 Ff = st(5, int(aCreature + .5)), Ef = st(4, int(aCreature + .5)); if (Ff.z > .5) vBody = mix(1.0, ${BODY_SMOKE.toFixed(2)}, Ff.x * clamp(Ef.w * .62 + Ff.w * .38, 0.0, 1.0)); }
+        if (kind < .5) { vec4 Ff = st(5, int(aCreature + .5)); if (Ff.z > .5) vBody = mix(1.0, ${BODY_SMOKE.toFixed(2)}, Ff.x * uForm[int(aCreature + .5)]); }
         #include <fog_vertex>`);
 }
 export function patchSmokeFS(src) {
   let f = swap(src, 'void main() {\n    float t =', 'varying float vBody;\n  void main() {\n    float t =');
   return swap(f, '#include <fog_fragment>', 'gl_FragColor.a *= mix(vBody, 1.0, smoothstep(0.0, .2, vk));\n    #include <fog_fragment>');
+}
+
+// crepe degli occhi: con gli occhi piccoli (orbite) viste da lontano il loro bagliore riempiva tutto il quadrato
+export function patchEyesFS(src) {
+  return swap(src, 'float veil = texture2D(uNoise,', 'crack *= (1.0 - smoothstep(.45, 1.0, length((vUv - .5) * vec2(2.0, 2.2)))) * (1.0 - .8 * smoothstep(3.0, 9.0, tpp));\n    float veil = texture2D(uNoise,');
 }

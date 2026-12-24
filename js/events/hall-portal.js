@@ -19,7 +19,7 @@ import { Z_END } from '../world/tunnel.js';
 import { REGIONS, getNoiseTexture, TURB_GLSL, turbulence } from './drain-presence-flow.js';
 import { EYE_FRAG, CRACK_VERT, hallCrackFrag, loadEyeTextures } from './portal-eyes.js';
 import { hallLookFrag, loadSmokeLookTextures } from './smoke-look.js';
-import { figureLayout, figureVS, figureFS, patchEyesVS, patchSmokeVS, patchSmokeFS } from './hall-figures.js';
+import { figureLayout, shapeSmoke, figureVS, figureFS, patchEyesVS, patchEyesFS, patchSmokeVS, patchSmokeFS } from './hall-figures.js';
 
 export const PORTAL = { x: 0, y: 2.65, z: -87.5, r: 2.55 };   // 4 m piu' indietro di prima (-83.5): figure e portale si vedono tutti con l'inquadratura normale
 const REACH = 4.4;                                                   // mezzo lato del quad del portale (alone compreso)
@@ -135,6 +135,8 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
       aB.push(clamp(hh * .62 + (rnd() - .5) * .22, 0, 1), rnd() * .5, rnd(), 0);
     }
   }
+  const fig = figures ? figureLayout(C, NC) : null;   // sagome di fumo al posto dei volti (hall-figures.js)
+  if (fig) shapeSmoke(C, fig, aCreature, aTarget, aA, aB);
   const HP_N = (lookOpts.horns ?? true) ? (low ? 14 : 30) : 0;   // particelle dedicate alle corna disegnate: stesso fumo del corpo, generatore a parte (horns:false = nessuna)
   for (let j = 0; j < NR; j++) { aCreature.push(0); aTarget.push(0, 0, 0); aA.push(.55 + rnd() * .5, .14 + rnd() * .07, rnd() * TAU, 1); aB.push(0, 0, 0, j); }
   for (let j = 0; j < MASS; j++) {
@@ -390,11 +392,10 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
     fragmentShader: hallCrackFrag() });
   const eyes2 = new THREE.Mesh(e2, eye2Mat); eyes2.name = 'occhi-fratture-mostri'; eyes2.frustumCulled = false; eyes2.renderOrder = 6.5; eyes2.visible = false; group.add(eyes2);
   let eyes2Ok = false;
-  const fig = figures ? figureLayout(C, NC) : null;   // figure intere al posto dei volti (hall-figures.js)
   if (fig) {
     eye2U.uFig = { value: fig.eyes.map((v) => new THREE.Vector4(v.x, v.y, v.z, v.w)) };
-    eye2Mat.vertexShader = patchEyesVS(eye2Mat.vertexShader, NC);
-    smokeMat.vertexShader = patchSmokeVS(smokeMat.vertexShader);
+    eye2Mat.vertexShader = patchEyesVS(eye2Mat.vertexShader, NC); eye2Mat.fragmentShader = patchEyesFS(eye2Mat.fragmentShader);
+    smokeMat.vertexShader = patchSmokeVS(smokeMat.vertexShader, NC); uniforms.uForm = fig.form;
   }
 
   // ---- volto illustrato di fumo (luminosita' = trasparenza): billboard verticale sulla testa dei mostri. Il corpo resta fumo a particelle; gli occhi rossi restano nostri, animati ----
@@ -449,7 +450,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
   if (fig) {   // stesso oggetto dei volti (accensione, spegnimento e dissolvenze restano quelli), con figura intera e disegnato sotto il fumo
     sg.setAttribute('aTile', new THREE.InstancedBufferAttribute(new Float32Array(monsters.flatMap((c) => [fig.tile[c.i * 2], fig.tile[c.i * 2 + 1]])), 2));
     spriteFace.material.vertexShader = figureVS(NC, TURB_GLSL, `head.x = clamp(head.x, -${HALL.x}, ${HALL.x}); head.y = clamp(head.y, ${HALL.y0}, ${ceil.toFixed(2)}); head.z = clamp(head.z, ${HALL.zFar}, ${HALL.zNear.toFixed(2)});`);
-    spriteFace.material.fragmentShader = figureFS; spriteFace.material.uniforms.uFig = eye2U.uFig; spriteFace.renderOrder = 5.9;
+    spriteFace.material.fragmentShader = figureFS; spriteFace.material.uniforms.uFig = eye2U.uFig; spriteFace.material.uniforms.uForm = fig.form; spriteFace.renderOrder = 5.9;
   }
   let spritesOk = false, spritesP = null;
   function loadSprites() {   // se l'immagine non carica (offline senza cache) resta il fumo a particelle con le corna procedurali
@@ -740,6 +741,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
       if (c.dead) vis = 0;
       for (let i = 0; i < 3; i++) c.prev[i] = c.pos[i];
       c.vis = vis; c.loose = loose; c.spread = spread;
+      if (fig) fig.form.value[c.i] = c.path ? smooth(t, c.delay + .55 * c.T, c.delay + c.T + 2.8) : 0;   // il velo affiora dopo l'arrivo, con il tempo vivo (anche a regia ferma)
       let eye = smooth(t, c.eyeAt, c.eyeAt + 1.1) * (1 - spread);
       eye *= c.path ? .62 + .38 * gateOf(c, t) : (.72 + .28 * gateOf(c, t * .7)) * (1 + .5 * smooth(t, TIMELINE.tell - .3, TIMELINE.tell + .3));
       if (c.tier > 0 && c.path) eye = Math.max(eye, .95 * mat * (1 - spread));
