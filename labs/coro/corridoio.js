@@ -49,14 +49,14 @@ const red = new THREE.PointLight(0xff1a0c, 14, 9, 1.8); red.position.set(0, 1.9,
 const under = new THREE.PointLight(0xff2a14, 1.6, 2.6, 2); scene.add(under);
 
 const player = { z: 7.6, x: 0, yaw: 0, pitch: -.04, walk: false, bob: 0 };
-let T = 0, mostro, wallHands = [], fail = 0, state = 'idle', st = 0, next = 3.5, creepZ = -1.6, mz = -1.6, step = 0, lunge = 0, anger = 0, dim = 1, push = null, won = false;
+let T = 0, mostro, wallHands = [], fail = 0, state = 'idle', st = 0, next = 3.5, creepZ = -1.6, mz = -1.6, vz = 0, moved = false, calm = false, lastStep = 0, lunge = 0, anger = 0, dim = 1, push = null, won = false;
 
 // --- suoni (dopo il primo tocco)
 let ac = null, buf = {}, drone = null;
 async function sound() {
   if (ac) return; ac = new AudioContext();
   const load = async (n) => { try { buf[n] = await ac.decodeAudioData(await (await fetch('../presenza/' + n + '.mp3')).arrayBuffer()); } catch { /* si gioca lo stesso, in silenzio */ } };
-  ['sussurro', 'orecchio', 'legno0', 'legno1', 'legno2'].forEach(load);
+  ['sussurro', 'orecchio', 'legno0', 'legno1', 'legno2', ...Array.from({ length: 8 }, (_, i) => 'passo' + i)].forEach(load);
   drone = ac.createGain(); drone.gain.value = .05; drone.connect(ac.destination);
   for (const f of [41, 43.5, 61.7]) { const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = f; o.connect(drone); o.start(); }
 }
@@ -71,12 +71,14 @@ function update(dt) {
   for (const L of lamps) { const f = Math.sin(T * 23 + L.seed) * Math.sin(T * 7.3 + L.seed * 2); L.level = f > .62 ? .12 : .85 + .15 * Math.sin(T * 41 + L.seed); }
   if (state === 'idle' && !won) {
     next -= dt;
-    if (next <= 0) { state = 'dark'; st = 0; play('legno' + Math.floor(Math.random() * 3), .7, .8 + Math.random() * .3, Math.random() - .5); }
+    // nella luce avanza a tratti: qualche passo, poi si ferma ad ascoltare
+    const reachZ = Math.min(1.8, player.z - 2.7); if (T % 3.8 < 2.6 && reachZ > creepZ) creepZ = Math.min(reachZ, creepZ + dt * .30);
+    if (next <= 0 && !calm) { state = 'dark'; st = 0; moved = false; play('legno' + Math.floor(Math.random() * 3), .7, .8 + Math.random() * .3, Math.random() - .5); }
     if (dist < 1.25) { state = 'lunge'; st = 0; fail++; push = { from: player.z, to: Math.min(7.6, player.z + 3.2) }; play('orecchio', .9); play('legno1', 1, .6); navigator.vibrate?.([60, 40, 160]); }
   } else if (state === 'dark') {
     // salta la luce, lui avanza; quando torna e' piu' vicino
     const len = .75 + fail * .12; dim = st < .08 ? .15 : st < .14 ? .8 : st < len ? 0 : 1;
-    if (st > len * .5 && !step) { step = .001; creepZ = Math.max(creepZ, Math.min(creepZ + .55, 1.8, player.z - 2.7)); if (dist < 4) play('sussurro', .55, .85); }
+    if (st > len * .5 && !moved) { moved = true; creepZ = Math.max(creepZ, Math.min(creepZ + .55, 1.8, player.z - 2.7)); mz = creepZ; vz = 0; mostro.plant(mz); if (dist < 4) play('sussurro', .55, .85); }
     if (st >= len) { state = 'idle'; st = 0; dim = 1; next = 2.6 + Math.random() * 2.6 - fail * .4; }
   } else if (state === 'lunge') {
     lunge = st < .18 ? st / .18 : Math.max(0, 1 - (st - .55) / .7);
@@ -91,9 +93,8 @@ function update(dt) {
     if (st > .6 && mostro.group.visible) { mostro.group.visible = false; play('sussurro', .8, .6); play('legno2', .8, .5); }
     if (st > 3.3) { state = 'gone'; dim = 1; say('…se n\'è andato. per ora', 3200); }
   }
-  if (step) { step += dt * 1.6; if (step >= 1) step = 0; }
   if (state !== 'lunge') camera.rotation.z = 0;
-  mz += (creepZ - mz) * Math.min(1, dt * (state === 'dark' ? 30 : 4));
+  vz += (THREE.MathUtils.clamp((creepZ - mz) * 3, -.8, .8) - vz) * Math.min(1, dt * 5); mz += vz * dt;   // parte e si ferma senza scatti, anche all'indietro
   anger += ((mostro.group.visible ? THREE.MathUtils.clamp((3.4 - dist) / 2, 0, 1) : 0) - anger) * Math.min(1, dt * 3);
   if (player.walk && state !== 'lunge' && state !== 'leave' && !won) { player.z -= dt * 1.25; player.bob += dt * 7.5; }
   if (state === 'gone' && player.z < -5.4 && !won) { won = true; say('sei passato', 0); $('again').style.display = 'block'; }
@@ -107,17 +108,18 @@ function update(dt) {
   torch.intensity = 6 * (dead ? .03 : state === 'dark' ? .3 : 1);
   for (const L of lamps) { L.l.intensity = L.base * L.level * dim; L.b.material.color.setScalar(.04 + .9 * L.level * dim); }
   red.intensity = 14 * (.82 + .18 * Math.sin(T * 1.9)) * (dim * .9 + .1);
-  mostro.group.position.z = mz; mostro.group.position.x = Math.sin(T * .6) * .015;
   top.position.set(-.35, H - .05, mz + 1.5); top.target.position.set(0, .9, mz); top.intensity = mostro.group.visible ? 10 * dim * (.7 + .3 * lamps[1].level) : 0;
   under.position.set(.5, .35, mz - 1.2); under.intensity = mostro.group.visible ? 1.6 * dim : 0;
-  mostro.update(T, { anger, step, lunge });
+  mostro.update(T, dt, { z: mz, anger, lunge });
   for (const h of wallHands) h.update(T, camera.position, false, camera);
 }
 let tick = 0;
 const render = () => { renderer.shadowMap.needsUpdate = manual || tick++ % 2 === 0; renderer.render(scene, camera); };
 
 (async () => {
-  mostro = await createMostro({ low, halfWidth: W }); scene.add(mostro.group); mostro.group.position.z = mz;
+  mostro = await createMostro({ low, halfWidth: W }); scene.add(mostro.group); mostro.plant(mz); mostro.update(0, 0, { z: mz });
+  // ogni mano che tocca terra fa rumore, piu' forte se e' vicina
+  mostro.onStep = (l) => { if (!mostro.group.visible || T - lastStep < .09) return; lastStep = T; play('passo' + Math.floor(Math.random() * 8), .5 / (1 + Math.max(0, player.z - mz - 1) * .35), .5 + Math.random() * .22, THREE.MathUtils.clamp(l.home.x * .7, -1, 1)); };
   // il nido in fondo: la massa di mani di prima, contro la luce rossa
   const nest = await createCoro({ low: true }); nest.group.position.set(.05, -.05, -7.9); nest.group.scale.set(1.05, .98, .7); scene.add(nest.group);
   // mani dai muri, lungo il cammino
@@ -133,7 +135,7 @@ const render = () => { renderer.shadowMap.needsUpdate = manual || tick++ % 2 ===
   } catch (e) { console.error('mani del muro', e); }
   renderer.compile(scene, camera);
   say('tieni premuto AVANTI · trascina per guardare', 4200);
-  window.__c = { player, stats: mostro.stats, step(sec, dt = 1 / 30) { for (let t = 0; t < sec; t += dt) update(dt); render(); }, get state() { return state; }, get fail() { return fail; }, get mz() { return mz; }, info: () => renderer.info.render };
+  window.__c = { player, gait: mostro.gait, set calm(v) { calm = v; }, stats: mostro.stats, step(sec, dt = 1 / 30) { for (let t = 0; t < sec; t += dt) update(dt); render(); }, get state() { return state; }, get fail() { return fail; }, get mz() { return mz; }, info: () => renderer.info.render };
   if (manual) { window.__c.step(.1); return; }
   let last = performance.now(), slow = 0, frames = 0, ratio = dpr;
   renderer.setAnimationLoop((now) => {

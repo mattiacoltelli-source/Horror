@@ -1,6 +1,6 @@
 // IL CORO (dalla foto): un nucleo di mani intrecciate, arti grossi e muscolosi che puntano a terra e ai muri, braccia che cercano.
 // Le mani sono il modello a 17 ossa del gioco, messo in posa e fissato; gli arti sono modellati qui. Stessa pelle per tutto.
-// Dita: due pose per mano (morph), a gruppi alternati. Arti: ognuno ruota dalla sua spalla.
+// Dita: due pose per mano (morph), a gruppi alternati. Le 13 membra a terra e sui muri camminano (spalla-gomito-polso); le braccia alte ruotano dalla spalla.
 import * as THREE from 'three';
 import { mergeGeometries } from '../../vendor/three/utils/BufferGeometryUtils.js';
 import { createHandKit } from './kit.js';
@@ -42,7 +42,8 @@ vec3 tri(float k){vec3 w=pow(abs(normalize(vN_)),vec3(4.));w/=w.x+w.y+w.z;return
 
   const group = new THREE.Group(); group.name = 'il-coro';
   const C = V(0, 1.12, -.12), R = V(.50, .54, .46);
-  const body = new THREE.Group(); body.position.copy(C); group.add(body);
+  const torso = new THREE.Group(); torso.position.copy(C); group.add(torso);   // tutto cio' che pende sulle gambe
+  const body = new THREE.Group(); torso.add(body);
   const addMesh = (parent, geos, mat, origin) => {
     if (!geos.length) return null; const g = mergeGeometries(geos); geos.forEach((x) => x.dispose());
     g.morphTargetsRelative = true;   // l'unione perde questa impostazione: senza, le mani vengono risucchiate verso il perno
@@ -89,25 +90,55 @@ vec3 tri(float k){vec3 w=pow(abs(normalize(vN_)),vec3(4.));w/=w.x+w.y+w.z;return
     for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const q = i * (M + 1) + j; ix.push(q, q + 1, q + M + 1, q + 1, q + M + 2, q + M + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); g.setIndex(ix); g.computeVertexNormals();
-    g.setAttribute('aP', g.attributes.position.clone()); return g;
+    g.setAttribute('aP', g.attributes.position.clone()); g.userData = { N, M, uE }; return g;
   };
 
-  const limbs = [];
+  // --- ossa degli arti che camminano: 0 braccio, 1 avambraccio, 2 mano (ognuno mosso per conto suo, pelle sfumata al gomito)
+  const weigh = (g, fn) => {
+    const n = g.attributes.position.count, I = new Uint16Array(n * 4), Wt = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) { const [a, b, k] = fn(i); I.set([a, b, 0, 0], i * 4); Wt.set([1 - k, k, 0, 0], i * 4); }
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(Wt, 4)); return g;
+  };
+  const rigid = (g, bone) => weigh(g, () => [bone, bone, 0]);
+  const skinned = (geos, mat, skeleton) => {
+    const g = mergeGeometries(geos); geos.forEach((x) => x.dispose()); g.morphTargetsRelative = true;
+    const m = new THREE.SkinnedMesh(g, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; group.add(m); m.updateMatrixWorld(true); m.bind(skeleton, m.matrixWorld); return m;
+  };
+
+  const limbs = [], gait = [];
+  const M4 = new THREE.Matrix4(), fx = V(0, 0, 0), fy = V(0, 0, 0), fz = V(0, 0, 0);
+  const frame = (d, pole) => { fx.copy(d).normalize(); fy.copy(pole).addScaledVector(fx, -pole.dot(fx)).normalize(); fz.crossVectors(fx, fy); return new THREE.Quaternion().setFromRotationMatrix(M4.makeBasis(fx, fy, fz)); };
   const limb = (kind, S, E, W, { r = .10, size = 1.6, dir, back, pose, mirror = rnd() < .5, grips = 4 } = {}) => {
-    const pivot = new THREE.Group(); pivot.position.copy(S); group.add(pivot);
-    const wristR = .030 * size;
-    addMesh(pivot, [limbGeo(S, E, W, r, wristR, rnd() * 6.28)], limbMat, S);
+    const walks = kind !== 'arm', wristR = .030 * size;
+    const tube = limbGeo(S, E, W, r, wristR, rnd() * 6.28);
     const hands = [], gr = limbs.length % 2;
     hands.push(handGeo(!low && W.z > .3 ? 'mano-vicina' : 'mano-lontana', W, dir, back, size * 1.12, mirror, pose, ao, .25, gr));
+    if (walks) rigid(hands[0], 2);
     for (let i = 0; i < grips; i++) {   // mani piccole aggrappate all'arto
       const first = rnd() < .65, k = .15 + rnd() * .7, a = first ? S : E, b = first ? E : W, axis = b.clone().sub(a).normalize();
       const out = V(rnd() - .5, rnd() * .4, rnd() * .9).addScaledVector(axis, -axis.dot(V(0, 0, 1)) * .5).addScaledVector(axis, 0); out.addScaledVector(axis, -out.dot(axis)).normalize();
       const around = new THREE.Vector3().crossVectors(axis, out).multiplyScalar(rnd() < .5 ? 1 : -1);
       const at = a.clone().lerp(b, k).addScaledVector(out, r * (first ? 1.05 : .72)).addScaledVector(around, -.07);
-      hands.push(handGeo('mano-folla', at, around.addScaledVector(out, -.25).normalize(), out, 1.05 + rnd() * .3, rnd() < .5, pick(['stretta', 'artiglio', 'stretta']), ao, 1, gr));
+      const g = handGeo('mano-folla', at, around.addScaledVector(out, -.25).normalize(), out, 1.05 + rnd() * .3, rnd() < .5, pick(['stretta', 'artiglio', 'stretta']), ao, 1, gr);
+      hands.push(walks ? rigid(g, first ? 0 : 1) : g);
     }
-    const m = addMesh(pivot, hands, handMat, S); flex.push(m);
-    limbs.push({ kind, pivot, side: Math.sign(S.x) || 1, ph: rnd() * 6.28 });
+    const ph = rnd() * 6.28, side = Math.sign(S.x) || 1;
+    if (!walks) {
+      const pivot = new THREE.Group(); pivot.position.copy(S).sub(C); torso.add(pivot);
+      addMesh(pivot, [tube], limbMat, S); flex.push(addMesh(pivot, hands, handMat, S));
+      limbs.push({ kind, pivot, side, ph }); return;
+    }
+    const { N, M, uE } = tube.userData;
+    weigh(tube, (i) => { const u = Math.floor(i / (M + 1)) / N; return u < uE + .09 ? [0, 1, sm(u, uE - .09, uE + .09)] : [1, 2, sm(u, .93, 1) * .7]; });
+    const bones = [S, E, W].map((p) => { const bn = new THREE.Bone(); bn.position.copy(p); group.add(bn); bn.updateMatrixWorld(true); return bn; });
+    const skeleton = new THREE.Skeleton(bones);
+    skinned([tube], limbMat, skeleton);
+    const mesh = skinned(hands, handMat, skeleton); flex.push(mesh);
+    const axis = W.clone().sub(S).normalize(), pole = E.clone().sub(S); pole.addScaledVector(axis, -pole.dot(axis)).normalize();
+    const n = kind === 'wall' ? V(-Math.sign(W.x), 0, 0) : V(0, 1, 0), fwd = dir.clone().addScaledVector(n, -dir.dot(n)).normalize();
+    limbs.push({ kind, side, ph });
+    gait.push({ kind, side, mesh, bones, S: S.clone(), home: W.clone(), pole, n, tiltAxis: n.clone().cross(fwd), L1: S.distanceTo(E), L2: E.distanceTo(W),
+      rest: [frame(E.clone().sub(S), pole).invert(), frame(W.clone().sub(E), pole).invert()], foot: W.clone(), from: W.clone(), to: W.clone(), p: 1, dur: .4, lift: .15, jit: Math.random() });
   };
 
   const w = halfWidth - .035;
@@ -125,6 +156,8 @@ vec3 tri(float k){vec3 w=pow(abs(normalize(vN_)),vec3(4.));w/=w.x+w.y+w.z;return
     [[-.36, 1.22, .24], [-.72, 1.20, .62], [-.42, 1.02, 1.02]], [[-.05, 1.55, -.25], [-.18, 2.12, -.55], [-.05, 2.28, -.18]]]
     .forEach(([S, E, Wp], i) => { const t = V(...Wp), e = V(...E), dir = t.clone().sub(e).normalize().add(V(0, -.55, .15)).normalize();
       limb('arm', V(...S), e, t, { r: i < 4 ? .095 : .075, size: 1.45, dir, back: V(0, .9, .35), pose: i % 2 ? 'cerca' : 'artiglio', grips: 3 }); });
+  // due gruppi che si alternano: sinistra/destra e davanti/dietro sfasati (prima le 9 a terra, poi le 4 sui muri)
+  [0, 1, 1, 0, 0, 1, 1, 0, 1, 1, 0, 1, 0].forEach((grp, i) => { gait[i].grp = grp; });
 
   // --- nucleo: carne sotto, poi mani che la stringono e braccia sottili che si accavallano
   const core = new THREE.SphereGeometry(1, 72, 54); { const P = core.attributes.position, col = [], p = V(0, 0, 0);
@@ -153,20 +186,94 @@ vec3 tri(float k){vec3 w=pow(abs(normalize(vN_)),vec3(4.));w/=w.x+w.y+w.z;return
 
   let triangles = 0; group.traverse((o) => { if (o.isMesh) triangles += o.geometry.index.count / 3; });
 
-  // t: secondi; anger: 0..1; step: 0..1 fase del passo (avanza); lunge: 0..1 lo scatto
-  const update = (t, { anger = 0, step = 0, lunge = 0 } = {}) => {
-    const a = 1 + anger * 2;
-    flex.forEach((m, i) => { m.morphTargetInfluences[0] = Math.max(0, kit.wave(t, i * 1.7, a) * .9 + anger * .2 + lunge); m.morphTargetInfluences[1] = Math.max(0, kit.wave(t, i * 1.7 + 3.1, a) * .9 + anger * .2 + lunge); });
-    const br = Math.sin(t * 1.3) * .018 + Math.sin(t * 3.1) * .006;
-    body.scale.set(1 + br, 1 - br * .7, 1 + br); body.rotation.z = Math.sin(t * .47) * .02;
-    limbs.forEach((l, i) => {
-      const w_ = kit.wave(t, l.ph, a * .8), r = l.pivot.rotation;
-      if (l.kind === 'arm') r.set(w_ * .07 + lunge * .34, kit.wave(t, l.ph + 2, a) * .09, l.side * (w_ * .03 - lunge * .08));
-      else if (l.kind === 'leg') { const s = step > 0 ? Math.max(0, Math.sin(step * Math.PI * 2 + (i % 2) * Math.PI)) : 0; r.set(-s * .16, 0, l.side * s * .05); }
-      else r.set(w_ * .012, 0, 0);
-      l.pivot.scale.setScalar(l.kind === 'arm' ? 1 + lunge * .22 : 1);
+  // --- camminata: la mano appoggiata resta ferma dov'e' (coordinate del corridoio), il corpo le passa sopra; quando resta troppo indietro si alza e va avanti
+  const api = { onStep: null };
+  const s0 = V(0, 0, 0), goal = V(0, 0, 0), d = V(0, 0, 0), pole = V(0, 0, 0), elbow = V(0, 0, 0), wrist = V(0, 0, 0), qa = new THREE.Quaternion(), qy = new THREE.Quaternion();
+  let at = 0, vz = 0, bob = 0, bobV = 0, sway = 0, fidget = 2;
+  const plant = (z) => { at = z; vz = 0; bob = bobV = sway = 0; for (const l of gait) { l.foot.copy(l.home); l.foot.z += z + (l.jit - .5) * .08; l.p = 1; } };
+  const step = (l, to, dur, lift) => { l.from.copy(l.foot); l.to.copy(to); l.p = 0; l.dur = dur; l.lift = lift; };
+  const walk = (dt, z) => {
+    if (Math.abs(z - at) > .25) plant(z);   // spostato al buio: le mani si ritrovano gia' a posto
+    if (dt <= 0) return;
+    vz += ((z - at) / dt - vz) * Math.min(1, dt * 8); at = z;
+    const speed = Math.abs(vz), moving = speed > .04;
+    let air = 0;
+    for (const l of gait) {
+      if (l.p >= 1) continue;
+      l.p = Math.min(1, l.p + dt / l.dur);
+      const k = l.p * l.p * (3 - 2 * l.p);
+      l.foot.lerpVectors(l.from, l.to, k).addScaledVector(l.n, l.lift * Math.sin(Math.PI * Math.pow(l.p, .8)));   // si stacca svelta, ricade di peso
+      if (l.p < 1) air++; else { bobV -= .075; api.onStep?.(l); }
+    }
+    // chi e' rimasto piu' indietro parte per primo; l'altro gruppo aspetta che quello in volo stia per atterrare
+    const due = [];
+    for (const l of gait) {
+      if (l.p < 1) continue;
+      const dz = z + l.home.z - l.foot.z, off = Math.hypot(l.home.x - l.foot.x, l.home.y - l.foot.y, dz);
+      const late = moving ? dz * Math.sign(vz) - (.16 + .08 * l.jit) : off - .12;
+      if (late > 0 || off > .42) due.push([Math.max(late, off - .42), l]);
+    }
+    due.sort((a, b) => b[0] - a[0]);
+    for (const [, l] of due) {
+      if (air >= 4 || gait.some((o) => o.p < .62 && o.grp !== l.grp)) continue;
+      const dur = THREE.MathUtils.clamp(.64 - speed * .42, .28, .64) * (.85 + .3 * l.jit);
+      goal.copy(l.home); goal.z += z + vz * dur + THREE.MathUtils.clamp(vz * .65, -.24, .24) + (Math.random() - .5) * .05;
+      if (l.kind === 'leg') goal.x += (Math.random() - .5) * .06;
+      step(l, goal, dur, (l.kind === 'leg' ? .22 : .15) * (.8 + .5 * Math.random())); air++;
+    }
+    // da fermo ogni tanto una mano si alza e tasta piu' in la'
+    if (!moving && !air && (fidget -= dt) < 0) {
+      const l = gait[Math.floor(Math.random() * gait.length)];
+      goal.copy(l.home); goal.z += z + (Math.random() - .5) * .14; if (l.kind === 'leg') goal.x += (Math.random() - .5) * .14;
+      step(l, goal, .6 + Math.random() * .3, .2); fidget = 1.4 + Math.random() * 2.6;
+    }
+  };
+  // gomito e polso di ogni arto: la spalla segue il busto, la mano sta dove e' appoggiata
+  const solve = (lunge) => {
+    gait.forEach((l, i) => {
+      s0.copy(l.S).sub(C).applyQuaternion(torso.quaternion).add(torso.position);
+      goal.copy(l.foot); goal.z -= at;
+      if (i < 2) { goal.y += .46 * lunge; goal.z += .28 * lunge; }   // nello scatto le due davanti si alzano verso di te
+      d.copy(goal).sub(s0); const reach = THREE.MathUtils.clamp(d.length(), Math.abs(l.L1 - l.L2) + .03, (l.L1 + l.L2) * .998); d.normalize();
+      pole.copy(l.pole).applyQuaternion(torso.quaternion); pole.addScaledVector(d, -pole.dot(d)).normalize();
+      const cos = THREE.MathUtils.clamp((l.L1 * l.L1 + reach * reach - l.L2 * l.L2) / (2 * l.L1 * reach), -1, 1);
+      elbow.copy(s0).addScaledVector(d, l.L1 * cos).addScaledVector(pole, l.L1 * Math.sqrt(1 - cos * cos));
+      wrist.copy(s0).addScaledVector(d, reach);
+      const [b0, b1, b2] = l.bones;
+      b0.position.copy(s0); b0.quaternion.copy(frame(fx.copy(elbow).sub(s0).clone(), pole)).multiply(l.rest[0]);
+      b1.position.copy(elbow).add(goal).sub(wrist);   // tutto steso: l'avambraccio si allunga di un pelo, la mano non scivola b1.quaternion.copy(frame(fx.copy(wrist).sub(elbow).clone(), pole)).multiply(l.rest[1]);
+      // polso: in volo le dita pendono, prima di toccare si aprono in su, poi il palmo si stende
+      const air = l.p < 1 ? Math.sin(Math.PI * l.p) : 0, tilt = air * (1.15 * (1 - l.p) - .4 * l.p) + (i < 2 ? -.5 * lunge : 0);
+      b2.position.copy(goal); b2.quaternion.setFromAxisAngle(l.tiltAxis, tilt).multiply(qy.setFromAxisAngle(l.n, air * (l.jit - .5) * .3));
+      l.reach = reach / (l.L1 + l.L2); l.gap = wrist.distanceTo(goal);   // quanto si e' allungato
     });
   };
-  update(0);
-  return { group, update, stats: { triangles, limbs: limbs.length } };
+
+  // t, dt: secondi; z: dove sta la creatura nel corridoio; anger: 0..1; lunge: 0..1 lo scatto
+  const update = (t, dt, { z = 0, anger = 0, lunge = 0 } = {}) => {
+    group.position.z = z; walk(dt, z);
+    const a = 1 + anger * 2;
+    // il busto: si abbassa quando le mani picchiano a terra, si butta sul lato che regge, si piega nel verso in cui va
+    let lean = 0, air = 0; for (const l of gait) if (l.p < 1) { air++; lean -= l.side * Math.sin(Math.PI * l.p); }
+    for (let left = Math.min(dt, .1); left > 0; left -= .016) { const h = Math.min(left, .016); bobV += ((-.012 * air - bob) * 70 - bobV * 9) * h; bob += bobV * h; }
+    sway += (THREE.MathUtils.clamp(lean * .03, -.06, .06) - sway) * Math.min(1, dt * 5);
+    torso.position.set(C.x + sway, C.y + bob + Math.sin(t * 1.3) * .008, C.z + lunge * .22);
+    torso.rotation.set(THREE.MathUtils.clamp(vz * .14, -.1, .1) + lunge * .12 + bobV * .12, Math.sin(t * .47) * .02 + sway * .5, -sway * .9);
+    flex.forEach((m, i) => {
+      const own = gait.find((l) => l.mesh === m), curl = own && own.p < 1 ? Math.sin(Math.PI * own.p) * .9 : 0;
+      m.morphTargetInfluences[0] = Math.max(0, kit.wave(t, i * 1.7, a) * (own ? .35 : .9) + anger * .2 + lunge + curl);
+      m.morphTargetInfluences[1] = Math.max(0, kit.wave(t, i * 1.7 + 3.1, a) * (own ? .35 : .9) + anger * .2 + lunge + curl);
+    });
+    const br = Math.sin(t * 1.3) * .018 + Math.sin(t * 3.1) * .006;
+    body.scale.set(1 + br, 1 - br * .7, 1 + br);
+    for (const l of limbs) {
+      if (!l.pivot) continue;
+      const w_ = kit.wave(t, l.ph, a * .8);
+      l.pivot.rotation.set(w_ * .07 + lunge * .34 - bobV * .5, kit.wave(t, l.ph + 2, a) * .09 + sway * .8, l.side * (w_ * .03 - lunge * .08) + sway * .6);
+      l.pivot.scale.setScalar(1 + lunge * .22);
+    }
+    solve(lunge);
+  };
+  plant(0); update(0, 0, {});
+  return Object.assign(api, { group, update, plant, gait, stats: { triangles, limbs: limbs.length } });
 }
