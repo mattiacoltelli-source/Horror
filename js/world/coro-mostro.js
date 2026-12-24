@@ -61,10 +61,26 @@ vec3 tri(float k){vec3 w=pow(abs(normalize(vN_)),vec3(4.));w/=w.x+w.y+w.z;return
     return g;
   };
 
+  // il moncone dietro il polso curva ed entra nella carne (verso `into`): dritto, spuntava come un polso tagliato
+  const tuck = (g, W, dir, into, size) => {
+    const P = g.attributes.position, p = V(0, 0, 0), f = dir.clone().normalize(), t = into.clone().sub(W), deep = t.length(); t.normalize();
+    const A = Math.max(1e-4, Math.acos(THREE.MathUtils.clamp(-f.dot(t), -1, 1))), side = t.clone().addScaledVector(f, -t.dot(f)).normalize(), ax = side.clone().cross(f), L = .03 * size, stretch = Math.max(1, (deep - L * .6) / (.025 * size));
+    for (let i = 0; i < P.count; i++) {
+      const s = -p.fromBufferAttribute(P, i).sub(W).dot(f); if (s <= 0) continue;
+      const a = A * Math.min(1, s / L), r = L / A;
+      p.addScaledVector(f, s).applyAxisAngle(ax, a).multiplyScalar(1 - .2 * Math.min(1, s / L) - .75 * sm(s, L, .053 * size)).addScaledVector(f, -r * Math.sin(a)).addScaledVector(side, r * (1 - Math.cos(a))).addScaledVector(t, Math.max(0, s - L) * stretch).add(W);
+      P.setXYZ(i, p.x, p.y, p.z);
+    }
+    g.computeVertexNormals(); g.attributes.aP.copy(P); return g;
+  };
+
   // --- arti: spalla, gomito, polso; la carne si gonfia sui muscoli e si stringe su gomito e polso
+  const limbPath = (S, E, W) => {
+    const path = new THREE.CurvePath(), a = S.clone().lerp(E, .78), b = E.clone().lerp(W, .22);
+    path.add(new THREE.LineCurve3(S, a)); path.add(new THREE.QuadraticBezierCurve3(a, E, b)); path.add(new THREE.LineCurve3(b, W)); return path;
+  };
   const limbGeo = (S, E, W, r, wristR, twist) => {
-    const N = 34, M = 16, path = new THREE.CurvePath(), a = S.clone().lerp(E, .78), b = E.clone().lerp(W, .22);
-    path.add(new THREE.LineCurve3(S, a)); path.add(new THREE.QuadraticBezierCurve3(a, E, b)); path.add(new THREE.LineCurve3(b, W));
+    const N = 34, M = 16, path = limbPath(S, E, W);
     const uE = S.distanceTo(E) / (S.distanceTo(E) + E.distanceTo(W));
     // CurvePath.getPoint e' gia' proporzionale alla lunghezza (getPointAt no): assi trasportati lungo la curva, senza torsioni
     const pts = Array.from({ length: N + 1 }, (_, i) => path.getPoint(i / N)), frames = { normals: [], binormals: [] };
@@ -101,12 +117,6 @@ vec3 tri(float k){vec3 w=pow(abs(normalize(vN_)),vec3(4.));w/=w.x+w.y+w.z;return
     g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(Wt, 4)); return g;
   };
   const rigid = (g, bone) => weigh(g, () => [bone, bone, 0]);
-  // il moncone dietro il polso si piega dentro l'avambraccio: dritto, spuntava come un tallone tagliato
-  const tuck = (g, W, dir, E) => {
-    const P = g.attributes.position, p = V(0, 0, 0), f = dir.clone().normalize(), up = E.clone().sub(W).normalize().add(f);
-    for (let i = 0; i < P.count; i++) { const back = -p.fromBufferAttribute(P, i).sub(W).dot(f); if (back > 0) { p.addScaledVector(up, back).multiplyScalar(1 - .25 * sm(back, 0, .06)).add(W); P.setXYZ(i, p.x, p.y, p.z); } }
-    g.computeVertexNormals(); g.attributes.aP.copy(P);
-  };
   const skinned = (geos, mat, skeleton) => {
     const g = mergeGeometries(geos); geos.forEach((x) => x.dispose()); g.morphTargetsRelative = true;
     const m = new THREE.SkinnedMesh(g, mat); m.castShadow = m.receiveShadow = true; group.add(m); m.boundingSphere = new THREE.Sphere(V(0, 1.1, 0), 2.6); m.updateMatrixWorld(true); m.bind(skeleton, m.matrixWorld); return m;
@@ -121,13 +131,15 @@ vec3 tri(float k){vec3 w=pow(abs(normalize(vN_)),vec3(4.));w/=w.x+w.y+w.z;return
     const hands = [], gr = limbs.length % 2;
     await pause();
     hands.push(handGeo(!low && !lite && W.z > .3 ? 'mano-vicina' : 'mano-lontana', W, dir, back, size * 1.12, mirror, pose, ao, .25, gr));
-    if (walks) { rigid(hands[0], 2); tuck(hands[0], W, dir, E); }
+    tuck(hands[0], W, dir, W.clone().lerp(E, .15), size); if (walks) rigid(hands[0], 2);
+    const path = limbPath(S, E, W), uE = S.distanceTo(E) / (S.distanceTo(E) + E.distanceTo(W));
     for (let i = 0; i < grips; i++) {   // mani piccole aggrappate all'arto
-      const first = rnd() < .65, k = .15 + rnd() * .7, a = first ? S : E, b = first ? E : W, axis = b.clone().sub(a).normalize();
+      const first = rnd() < .65, k = .15 + rnd() * .7, u = first ? k * uE : uE + k * (1 - uE), mid = path.getPoint(u), axis = path.getPoint(u + .02).sub(path.getPoint(u - .02)).normalize();
       const out = V(rnd() - .5, rnd() * .4, rnd() * .9).addScaledVector(axis, -axis.dot(V(0, 0, 1)) * .5).addScaledVector(axis, 0); out.addScaledVector(axis, -out.dot(axis)).normalize();
       const around = new THREE.Vector3().crossVectors(axis, out).multiplyScalar(rnd() < .5 ? 1 : -1);
-      const at = a.clone().lerp(b, k).addScaledVector(out, r * (first ? 1.05 : .72)).addScaledVector(around, -.07);
-      const g = handGeo('mano-folla', at, around.addScaledVector(out, -.25).normalize(), out, 1.05 + rnd() * .3, rnd() < .5, pick(['stretta', 'artiglio', 'stretta']), ao, 1, gr);
+      const at = mid.clone().addScaledVector(out, r * (first ? 1.05 : .72)).addScaledVector(around, -.07);
+      const sz = 1.05 + rnd() * .3, g = handGeo('mano-folla', at, around.addScaledVector(out, -.25).normalize(), out, sz, rnd() < .5, pick(['stretta', 'artiglio', 'stretta']), ao, 1, gr);
+      tuck(g, at, around, mid, sz);
       hands.push(walks ? rigid(g, first ? 0 : 1) : g);
     }
     const ph = rnd() * 6.28, side = Math.sign(S.x) || 1;
@@ -136,7 +148,7 @@ vec3 tri(float k){vec3 w=pow(abs(normalize(vN_)),vec3(4.));w/=w.x+w.y+w.z;return
       addMesh(pivot, [tube], limbMat, S); flex.push(addMesh(pivot, hands, handMat, S));
       limbs.push({ kind, pivot, side, ph }); return;
     }
-    const { N, M, uE } = tube.userData;
+    const { N, M } = tube.userData;
     weigh(tube, (i) => { const u = Math.floor(i / (M + 1)) / N; return u < uE + .09 ? [0, 1, sm(u, uE - .09, uE + .09)] : [1, 2, sm(u, .93, 1) * .7]; });
     const bones = [S, E, W].map((p) => { const bn = new THREE.Bone(); bn.position.copy(p); group.add(bn); bn.updateMatrixWorld(true); return bn; });
     const skeleton = new THREE.Skeleton(bones);
@@ -179,7 +191,8 @@ vec3 tri(float k){vec3 w=pow(abs(normalize(vN_)),vec3(4.));w/=w.x+w.y+w.z;return
     const u = 1 - 2 * (i + .5) / count, t = i * 2.39996, p = surf(u, t, .94 + rnd() * .16), out = p.clone().sub(C).divide(R).divide(R).normalize();
     const dir = V(rnd() - .5, rnd() - .5, rnd() - .5).addScaledVector(out, 0); dir.addScaledVector(out, -dir.dot(out)).normalize().addScaledVector(out, -.18).normalize();
     p.addScaledVector(dir, -.09);
-    coreHands.push(handGeo(out.z > .6 ? 'mano-lontana' : 'mano-folla', p, dir, out, 1.25 + rnd() * .45, rnd() < .5, pick(['stretta', 'stretta', 'artiglio', 'molle']), ao, 1, i % 2));
+    const sz = 1.25 + rnd() * .45;
+    coreHands.push(tuck(handGeo(out.z > .6 ? 'mano-lontana' : 'mano-folla', p, dir, out, sz, rnd() < .5, pick(['stretta', 'stretta', 'artiglio', 'molle']), ao, 1, i % 2), p, dir, p.clone().addScaledVector(out, -.12), sz));
   }
   const arms = [];
   for (let i = 0; i < 9; i++) {   // avambracci che si incrociano davanti al nucleo
@@ -188,7 +201,8 @@ vec3 tri(float k){vec3 w=pow(abs(normalize(vN_)),vec3(4.));w/=w.x+w.y+w.z;return
     arms.push(limbGeo(S, E, W, .062, .034, rnd() * 6.28));
     const dir = W.clone().sub(E).normalize(), out = W.clone().sub(C).normalize(); dir.addScaledVector(out, -.35).normalize();
     await pause();
-    coreHands.push(handGeo(low || lite ? 'mano-lontana' : 'mano-vicina', W, dir, out, 1.35 + rnd() * .3, i % 2 === 0, pick(['stretta', 'artiglio', 'molle']), ao, .6, i % 2));
+    const sz = 1.35 + rnd() * .3;
+    coreHands.push(tuck(handGeo(low || lite ? 'mano-lontana' : 'mano-vicina', W, dir, out, sz, i % 2 === 0, pick(['stretta', 'artiglio', 'molle']), ao, .6, i % 2), W, dir, W.clone().lerp(E, .3), sz));
   }
   addMesh(body, arms, limbMat, C);
   flex.push(addMesh(body, coreHands, handMat, C));
