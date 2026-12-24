@@ -9,7 +9,7 @@ const SOUNDS = ['orecchio', 'sussurro', 'passo0', 'passo1', 'passo2', 'passo3'];
 // x: centro del tunnel; zMouth: dove comincia; wall: x della parete destra del tunnel
 export function createMorgueCoro({ group, player, audio, lights, x, zMouth, width, wall }) {
   const S = .9, root = new THREE.Group(); root.position.x = x; root.scale.setScalar(S); group.add(root);   // un filo piu' piccolo: mani e piedi non affondano nelle piastrelle
-  const home = zMouth - 6.8, far = zMouth - 2.3;   // non esce mai dal tunnel: il suo davanti arriva a un metro dalla soglia
+  const home = zMouth - 10.5, far = zMouth - 2.3;   // parte in penombra, con il rosso alle spalle; non esce mai dal tunnel: il suo davanti arriva a un metro dalla soglia
   const C = { pushed: 0, state: 'idle', mostro: null, z: home };
   let st = 0, T = 0, goal = home, vz = 0, next = 4, moved = false, lunge = 0, anger = 0, from = null, lastStep = 0, dist = 99;
 
@@ -45,7 +45,7 @@ export function createMorgueCoro({ group, player, audio, lights, x, zMouth, widt
     if (C.state === 'idle') {
       // ti ha visto: viene verso la soglia a tratti, qualche passo e poi ascolta. Se ti allontani torna in fondo
       const want = near ? Math.max(home, Math.min(far, P.z - 2.7)) : home;
-      if (want < goal) goal = want; else if (T % 3.8 < 2.6) goal = Math.min(want, goal + dt * .34);
+      if (want < goal) goal = want; else if (T % 3.8 < 2.6) goal = Math.min(want, goal + dt * .4);
       if (inTunnel) {
         if ((next -= dt) <= 0) { C.state = 'dark'; st = 0; moved = false; lights.torchKill(.75, .01); lights.lamp(1, 'flicker', .9); }
         if (dist < 1.25) { C.state = 'lunge'; st = 0; C.pushed++; from = { x: P.x, z: P.z }; player.frozen = true; player.addShake(1.4); lights.torchStutter(.9); play('orecchio', .9); navigator.vibrate?.([60, 40, 160]); }
