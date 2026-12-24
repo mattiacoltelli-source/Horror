@@ -1,18 +1,19 @@
 // SALA DELLA FOLLA — effetti di NASCITA e RISUCCHIO dei mostri di fumo (la stessa materia, percorsa nei due versi).
-//  - il portale fuma: sbuffi che rotolano dal bordo e una nebbia pesante che cola sul pavimento;
-//  - nascita: per ogni mostro il fumo esce dal portale, scende rasoterra, risale e si condensa nella sua sagoma;
+//  - nascita: il fumo esce dal portale, cola sul pavimento fino al posto di ogni mostro, poi una spirale sale con la figura che cresce dai piedi;
 //  - risucchio: dalla sagoma il fumo si stira a vortice, sempre piu' veloce, dentro la bocca del Pac-Man.
 // Solo fumo grigio (hall-smoke-atlas.js: sbuffi volumetrici con ombre proprie), niente fili ne' scintille. Tutto il movimento e' nello shader:
 // nessuna allocazione per fotogramma, due draw call accese solo mentre serve. In piu' una LENTE che piega l'aria attorno al portale o alla bocca.
 import * as THREE from 'three';
 import { TURB_GLSL, getNoiseTexture } from './drain-presence-flow.js';
 import { getSmokeAtlas } from './hall-smoke-atlas.js';
+import { RISE_GLSL } from './hall-figures.js';
 
 // vertice comune: dato il moto (p, vel, size, alpha, erode) costruisce il quadrato rivolto alla camera, stirato lungo il movimento
 const vert = (decl, motion) => `
   attribute vec4 aS; ${decl}
   uniform sampler2D uNoise; uniform float uTime; uniform vec4 uPortal;
   ${TURB_GLSL}
+  ${RISE_GLSL}
   varying vec2 vUv; varying float vA, vErode, vSeed, vTile, vY, vLit;
   void main() {
     vec3 p = vec3(0.0), vel = vec3(0.0); float size = 0.0, alpha = 0.0, erode = 0.0, stretchK = 0.0, lit = 0.0;
@@ -52,19 +53,11 @@ const frag = `uniform sampler2D uAtlas, uNoise; uniform float uTime;
   }`;
 
 // ---- il portale che fuma e la nebbia che cola (non dipendono dai mostri) ----
-const ambientVS = (R) => vert('attribute float aKind; uniform float uBreath, uGround;', `
-  if (aKind < .5) {   // nebbia pesante: esce dalla base del portale e avanza sul pavimento allargandosi
-    float f = fract(aS.x + uTime * .055 * (.7 + .6 * aS.y));
-    p = vec3(uPortal.x + (aS.z - .5) * (2.2 + f * 8.5), .3 + aS.w * .45 + sin(uTime * .7 + aS.x * 20.0) * .08, uPortal.z + .6 + f * f * 9.0 + f * 7.0);
-    p += turb(p * .6 + vec3(aS.y * 7.0), uTime * .8) * .6 * f;
-    size = 1.9 + f * 2.6; alpha = uGround * smoothstep(0.0, .1, f) * (1.0 - smoothstep(.6, 1.0, f)) * .8; erode = .04 + f * .4; lit = 1.0 - smoothstep(0.0, .5, f);
-  } else {   // volute che rotolano dal bordo: escono, si gonfiano, ricadono per il peso
-    float f = fract(aS.z + uTime * .15 * (.6 + .8 * aS.w)), an = aS.x * 6.2832 + uTime * (.16 + .2 * aS.y) + f * 1.3;
-    float r = ${R.toFixed(2)} * (.74 + .34 * aS.y + f * .6);
-    p = vec3(uPortal.x + cos(an) * r, uPortal.y + sin(an) * r - f * f * (1.0 + 1.6 * aS.y), uPortal.z + .25 + f * (1.6 + 2.6 * aS.w));
-    p += turb(p * .8 + vec3(aS.x * 9.0), uTime) * (.2 + .5 * f);
-    size = 1.5 + f * 2.4; alpha = uBreath * smoothstep(0.0, .12, f) * (1.0 - smoothstep(.55, 1.0, f)) * 1.25; erode = .02 + f * .42; lit = 1.0 - f;
-  }`);
+const ambientVS = vert('uniform float uGround;', `
+  float f = fract(aS.x + uTime * .075 * (.7 + .6 * aS.y));   // nebbia pesante: esce dalla base del portale e avanza sul pavimento allargandosi
+  p = vec3(uPortal.x + (aS.z - .5) * (2.0 + f * 8.5), .25 + aS.w * .4 + sin(uTime * .7 + aS.x * 20.0) * .08, uPortal.z + .5 + f * f * 9.0 + f * 7.0);
+  p += turb(p * .6 + vec3(aS.y * 7.0), uTime * .8) * .6 * f;
+  size = 1.7 + f * 2.6; alpha = uGround * smoothstep(0.0, .1, f) * (1.0 - smoothstep(.6, 1.0, f)) * .75; erode = .04 + f * .4; lit = 1.0 - smoothstep(0.0, .5, f);`);
 
 // ---- per mostro: colata dal portale e condensazione (nascita); vortice verso la bocca (risucchio) ----
 const creatureVS = (rows, R) => vert(`attribute float aCreature, aKind; attribute vec2 aBody; uniform sampler2D uState, uLook; uniform vec3 uMouthW, uFrontW; uniform float uBirth[${rows}], uPull[${rows}];`, `
@@ -87,26 +80,30 @@ const creatureVS = (rows, R) => vert(`attribute float aCreature, aKind; attribut
         vel = (P2 - body) * (.25 + s) + (V * cos(an) - U * sin(an)) * rad * 2.0;
         stretchK = .05 + .35 * s; size = mix(1.9 + .9 * aS.z, .65, s); alpha = smoothstep(0.0, .2, h) * (1.0 - smoothstep(.82, 1.0, h)) * .72; erode = .01 + .08 * s; lit = .3 + .7 * s;
       }
-    } else if (aKind < .5) {   // colata: fuori dal disco, giu' rasoterra, e su fino al mostro
-      float h = (b - aS.x * .42) / .52;
+    } else if (aKind < .5) {   // colata: esce dal disco, scende rasoterra e si raccoglie dove nascera' il mostro
+      float h = (b - aS.x * .24) / .36;
       if (h > 0.0 && h < 1.0) {
-        float a0 = aS.y * 6.2832, r0 = sqrt(aS.z) * ${R.toFixed(2)} * .72, s = 1.0 - pow(1.0 - h, 1.6), m = 1.0 - s;
+        float a0 = aS.y * 6.2832, r0 = sqrt(aS.z) * ${R.toFixed(2)} * .7, s = 1.0 - pow(1.0 - h, 1.7), m = 1.0 - s;
+        vec3 foot = vec3(c.x + (aS.z - .5) * 1.2 * sx, c.y - 1.05 * S0.w + .2 + aS.y * .35, c.z + (aS.w - .5) * .9);
         vec3 P0 = vec3(uPortal.x + cos(a0) * r0, uPortal.y + sin(a0) * r0, uPortal.z + .1);
-        vec3 P1 = P0 + vec3((aS.w - .5) * 1.8, -.7, 2.4 + 2.4 * aS.w);
-        vec3 P2 = vec3(body.x + (aS.z - .5) * 2.0, .45 + aS.y * .7, body.z - .8 + (aS.w - .5) * 2.2);
-        p = P0 * m * m * m + P1 * 3.0 * m * m * s + P2 * 3.0 * m * s * s + body * s * s * s;
-        float an = s * 5.0 + aS.z * 6.2832 + uTime * .8, env = sin(3.14159 * s);
-        p += vec3(cos(an), sin(an) * .7, sin(an * .7)) * env * (.25 + .4 * aS.w) + turb(p * .55 + vec3(aS.x * 6.0), uTime * .9) * env * .55;
-        size = mix(.8, 2.0 + aS.z * 1.1, smoothstep(0.0, .5, s)) * (1.0 - .5 * smoothstep(.62, 1.0, s));
-        alpha = smoothstep(0.0, .1, h) * (1.0 - smoothstep(.74, 1.0, h)) * .92; erode = .02 + .55 * smoothstep(.55, 1.0, h); lit = m * m;
+        vec3 P1 = P0 + vec3((aS.w - .5) * 1.8, -.5, 2.0 + 2.0 * aS.w);
+        vec3 P2 = vec3(foot.x + (aS.y - .5) * 2.4, .3 + aS.z * .4, foot.z - 1.4);
+        p = P0 * m * m * m + P1 * 3.0 * m * m * s + P2 * 3.0 * m * s * s + foot * s * s * s;
+        float env = sin(3.14159 * s), an = s * 6.0 + aS.z * 6.2832 + uTime;
+        p += vec3(cos(an), sin(an) * .5, sin(an * .7)) * env * (.2 + .3 * aS.w) + turb(p * .55 + vec3(aS.x * 6.0), uTime * .9) * env * .45;
+        size = mix(.7, 1.5 + aS.z, smoothstep(0.0, .6, s));
+        alpha = smoothstep(0.0, .12, h) * (1.0 - smoothstep(.72, 1.0, h)) * .9; erode = .02 + .4 * smoothstep(.6, 1.0, h); lit = m * m;
       }
-    } else {   // condensazione: un turbine che si stringe sulla sagoma e la scopre sfilacciandosi
-      float g = clamp((b - .34 - aS.x * .14) / .42, 0.0, 1.0);
-      if (g > 0.0) {
-        float o = 1.0 - g, an = aS.y * 6.2832 + uTime * 1.1 + o * 3.4, rad = (.35 + 1.5 * aS.z) * o * o;
-        p = body + vec3(cos(an) * rad, sin(an * 1.3) * rad * .45 + (aS.w - .5) * .25, sin(an) * rad * .55);
-        p += turb(p * 1.1 + vec3(aS.w * 5.0), uTime * 1.2) * .22;
-        size = mix(1.6, .6 + .4 * aS.z, g); alpha = smoothstep(0.0, .25, g) * (1.0 - smoothstep(.72, .99, b)) * .85; erode = .04 + .6 * smoothstep(.56, .98, b); lit = .25;
+    } else {   // spirale: gira attorno al corpo alla quota a cui la figura sta nascendo, con una scia sotto
+      float g = (b - .28) / .7;
+      if (g > 0.0 && g < 1.0) {
+        float trail = aS.x, y = clamp(riseFront(b) - trail * .34, 0.0, 1.08);
+        float an = aS.y * .9 + b * 17.0 - trail * 5.0 + float(row) * 2.1 + uTime * .6, rad = (.52 + .3 * aS.z) * sx * (1.0 - .35 * y) + .12;
+        p = vec3(c.x + cos(an) * rad, c.y - 1.05 * S0.w + y * 2.3 * sy + (aS.w - .5) * .22, c.z + sin(an) * rad * .7);
+        p += turb(p * 1.3 + vec3(aS.w * 5.0), uTime * 1.3) * .14;
+        vel = vec3(-sin(an), .35, cos(an)) * 3.0; stretchK = .35;
+        size = (.75 - .35 * trail) * (.8 + .4 * aS.z);
+        alpha = smoothstep(0.0, .12, g) * (1.0 - smoothstep(.8, 1.0, g)) * (1.0 - .5 * trail) * .9; erode = .04 + .25 * trail; lit = .9 - .5 * trail;
       }
     }
   }`);
@@ -124,18 +121,18 @@ export function createHallVfx({ group, rows, creatures, point, uniforms, portalR
   const atlas = getSmokeAtlas({ low });
   let seed = 3301; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   const shared = { uTime: uniforms.uTime, uPortal: uniforms.uPortal, uNoise: { value: getNoiseTexture() }, uAtlas: { value: atlas.texture } };
-  const amb = { ...shared, uBreath: { value: 0 }, uGround: { value: 0 } };
+  const amb = { ...shared, uGround: { value: 0 } };
   const own = { ...shared, uState: uniforms.uState, uLook: uniforms.uLook, uPull: { value: pull }, uBirth: { value: birth }, uMouthW: uniforms.uMouthW, uFrontW: { value: front } };
   const mat = (vs, u) => new THREE.ShaderMaterial({ uniforms: u, vertexShader: vs, fragmentShader: frag, transparent: true, depthWrite: false, depthTest: true, fog: false, side: THREE.DoubleSide,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
   const quad = new THREE.PlaneGeometry(1, 1);
-  const A = { s: [], aKind: [] };
-  for (const [kind, n] of [[0, low ? 22 : 40], [1, low ? 36 : 64]]) for (let i = 0; i < n; i++) { A.s.push((i + rnd()) / n, rnd(), rnd(), rnd()); A.aKind.push(kind); }
+  const A = { s: [] };
+  for (let i = 0, n = low ? 24 : 44; i < n; i++) A.s.push((i + rnd()) / n, rnd(), rnd(), rnd());
   const C = { s: [], aKind: [], aCreature: [], aBody: [] };
-  for (const c of creatures) for (const [kind, n] of [[0, low ? 12 : 20], [1, low ? 10 : 18]]) for (let i = 0; i < n; i++) {
+  for (const c of creatures) for (const [kind, n] of [[0, low ? 12 : 20], [1, low ? 16 : 26]]) for (let i = 0; i < n; i++) {
     C.s.push((i + rnd()) / n, rnd(), rnd(), rnd()); C.aKind.push(kind); C.aCreature.push(c.i); C.aBody.push(...point(c, Math.floor(((i * 53 + kind * 29) % 128 + rnd()) % 128)));
   }
-  const ambient = new THREE.Mesh(instanced(quad, A, [['aKind', 1]]), mat(ambientVS(portalR), amb));
+  const ambient = new THREE.Mesh(instanced(quad, A, []), mat(ambientVS, amb));
   const bodies = new THREE.Mesh(instanced(quad, C, [['aKind', 1], ['aCreature', 1], ['aBody', 2]]), mat(creatureVS(rows, portalR), own));
   ambient.name = 'fumo-del-portale'; bodies.name = 'fumo-dei-mostri';
   // il fumo del portale sta dietro le figure (subito dopo il disco), quello che le forma davanti
@@ -143,8 +140,8 @@ export function createHallVfx({ group, rows, creatures, point, uniforms, portalR
   return {
     birth, pull, front, atlas, meshes: [ambient, bodies],
     bake: (renderer) => atlas.bake(renderer),
-    // breath: quanto fuma il bordo; ground: quanta nebbia cola; bodies: c'e' un mostro che nasce o viene aspirato
-    show(breath, ground, active) { amb.uBreath.value = breath; amb.uGround.value = ground; ambient.visible = breath + ground > .004; bodies.visible = active; },
+    // ground: quanta nebbia cola dal portale; active: c'e' un mostro che nasce o viene aspirato
+    show(ground, active) { amb.uGround.value = ground; ambient.visible = ground > .004; bodies.visible = active; },
     set visible(v) { ambient.visible = bodies.visible = v; },
     dispose() { for (const m of [ambient, bodies]) { m.geometry.dispose(); m.material.dispose(); group.remove(m); } atlas.dispose(); },
   };
@@ -155,7 +152,7 @@ const LENS_PX = 448;
 export function createVortexLens({ group }) {
   let tex = null;
   const U = { uTex: { value: null }, uNoise: { value: getNoiseTexture() }, uCorner: { value: new THREE.Vector2() }, uMid: { value: new THREE.Vector2() }, uRad: { value: 1 }, uScreen: { value: new THREE.Vector2(1, 1) },
-    uAmp: { value: 0 }, uLight: { value: 0 }, uDir: { value: 1 }, uT: { value: 0 }, uCol: { value: new THREE.Color(.17, .17, .18) } };
+    uAmp: { value: 0 }, uLight: { value: 0 }, uDir: { value: 1 }, uT: { value: 0 }, uCol: { value: new THREE.Color(.36, .18, .66) } };
   const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, depthTest: false, fog: false, toneMapped: false,
     vertexShader: 'uniform vec2 uMid, uScreen; uniform float uRad; void main() { vec2 px = uMid + position.xy * uRad; gl_Position = vec4(px / uScreen * 2.0 - 1.0, 0.0, 1.0); }',
     fragmentShader: `uniform sampler2D uTex, uNoise; uniform vec2 uCorner, uMid; uniform float uRad, uAmp, uLight, uDir, uT; uniform vec3 uCol;
@@ -173,7 +170,7 @@ export function createVortexLens({ group }) {
         // luce: cuore acceso e bracci a spirale
         float arm = texture2D(uNoise, vec2(ang * 3.0 / 6.2832 + r * .9 + uT * .12 * uDir, r * 1.3 - uT * .55 * uDir)).r;
         float arms = smoothstep(.55, .86, arm) * smoothstep(.02, .2, r) * k * k;
-        col += uCol * uLight * (arms * .5 + exp(-r * r * 26.0) * .4);
+        col += uCol * uLight * (arms * 1.25 + exp(-r * r * 26.0) * .85) + vec3(.5, .42, .9) * uLight * exp(-r * r * 130.0) * .7;
         gl_FragColor = vec4(col, smoothstep(1.0, .86, r));
       }` });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); mesh.name = 'lente-vortice'; mesh.frustumCulled = false; mesh.renderOrder = 30; mesh.visible = false; group.add(mesh);

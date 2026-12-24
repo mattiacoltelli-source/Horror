@@ -288,7 +288,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
         // colore: fumo scuro con la tinta della creatura; solo chi e' uscito prende luce (dal portale, calda dai lampioni)
         float pd = length(p - uPortal.xyz), front = smoothstep(-1.0, 3.0, p.z - uPortal.z) * (1.0 - behind);
         vec3 base = L0.rgb * (.5 + .8 * lit) * (.8 + .4 * fract(phase * 7.3));
-        vCol = base + mix(vec3(.2, .2, .22), L0.rgb * 3.0, .5) * exp(-pd / 8.0) * uGlow * (.25 + .75 * front) * .5 * (.35 + lit) * .6;
+        vCol = base + mix(vec3(.24, .12, .4), L0.rgb * 3.0, .5) * exp(-pd / 8.0) * uGlow * (.25 + .75 * front) * .5 * (.35 + lit) * .6;
         ${ceil > HALL.y1 ? '{ float up = smoothstep(2.6, 7.0, p.y); vCol = mix(vCol, vec3(.14, .145, .19), up); vAlpha = min(1.0, vAlpha * (1.0 + 1.4 * up)); }' : ''}   // senza tetto: contro il cielo (piu' chiaro del nero della sala) restano dello stesso grigio
         vPal = vCol; vEm0 = L1.rgb; vEm1 = L2.rgb; vTm = L4.xy; vTint = .88 + .24 * fract(phase * 3.7); vLod = lod; vVn = vein; vEmb = emb; vCore = core; vTile = tid;
         ${ceil > HALL.y1 ? '{ float cool = 1.0 - smoothstep(2.6, 5.0, p.y); vEmb *= cool; vVn *= cool; vCore *= cool; }' : ''}   // salendo si spengono braci e venature
@@ -398,7 +398,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
     eye2U.uFig = { value: fig.eyes.map((v) => new THREE.Vector4(v.x, v.y, v.z, v.w)) };
     eye2Mat.vertexShader = patchEyesVS(eye2Mat.vertexShader, NC); eye2Mat.fragmentShader = patchEyesFS(eye2Mat.fragmentShader);
     smokeMat.vertexShader = patchSmokeVS(smokeMat.vertexShader, NC); uniforms.uForm = eye2U.uForm = fig.form; uniforms.uSuckC = { value: new Float32Array(NC) }; uniforms.uCast = { value: Array.from({ length: 3 }, () => new THREE.Vector4(-1, 0, 0, 0)) }; uniforms.uMouthW = { value: new THREE.Vector3() }; uniforms.uGhost = { value: ghost }; /* < 1: figure piu' trasparenti, fantasmi (occhi invariati) */ uniforms.uMot = eye2U.uMot = { value: fig.mot.value.map((v) => new THREE.Vector3(v.x, v.y, v.z)) };
-    if (vfxOn) {   // il portale che fuma, la nascita dal fumo e il risucchio (hall-vfx.js)
+    if (vfxOn) {   // il fumo che esce dal portale, la nascita dal basso e il risucchio (hall-vfx.js)
       vfx = createHallVfx({ group, rows: NC, creatures: C.filter((c) => c.tier > 0), point: (c, n) => bodyPoint(fig, c, n), uniforms, portalR: PORTAL.r, low });
       lens = low || reduced ? null : createVortexLens({ group });
     }
@@ -424,7 +424,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
       gl_Position = projectionMatrix * mvPosition;
       vUv = uv; vSeed = fract(aB.x * .173); vSp = spread; vMat = mat; vHm = L4.w;
       vA = S3.w * fs * F.x * smoothstep(.5, 1.6, -mvPosition.z);
-      float pd = length(c - uPortal.xyz); vCol = (L0.rgb * .52 + vec3(.075, .08, .095)) * 2.4 + vec3(.17, .17, .19) * exp(-pd / 9.0) * uGlow * .45 * .7;   // volti e corna piu' leggibili: fumo chiaro, appena tinto dalla tavolozza
+      float pd = length(c - uPortal.xyz); vCol = (L0.rgb * .52 + vec3(.075, .08, .095)) * 2.4 + vec3(.2, .1, .34) * exp(-pd / 9.0) * uGlow * .45 * .7;   // volti e corna piu' leggibili: fumo chiaro, appena tinto dalla tavolozza
       #include <fog_vertex>
     }`;
   const spriteFS = `uniform sampler2D uTex, uNoise; uniform float uTime; varying vec2 vUv; varying float vA, vSeed, vSp, vMat, vHm; varying vec3 vCol;
@@ -457,7 +457,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
   if (fig) {   // stesso oggetto dei volti (accensione, spegnimento e dissolvenze restano quelli), con figura intera e disegnato sotto il fumo
     sg.setAttribute('aTile', new THREE.InstancedBufferAttribute(new Float32Array(monsters.flatMap((c) => [fig.tile[c.i * 2], fig.tile[c.i * 2 + 1]])), 2));
     spriteFace.material.vertexShader = figureVS(NC, TURB_GLSL, `head.x = clamp(head.x, -${HALL.x}, ${HALL.x}); head.y = clamp(head.y, ${HALL.y0}, ${ceil.toFixed(2)}); head.z = clamp(head.z, ${HALL.zFar}, ${HALL.zNear.toFixed(2)});`);
-    spriteFace.material.fragmentShader = figureFS; spriteFace.material.uniforms.uFig = eye2U.uFig; spriteFace.material.uniforms.uForm = fig.form; spriteFace.material.uniforms.uMot = uniforms.uMot; spriteFace.material.uniforms.uSuckC = uniforms.uSuckC; spriteFace.material.uniforms.uCast = uniforms.uCast; spriteFace.material.uniforms.uGhost = uniforms.uGhost; spriteFace.material.uniforms.uVfx = uniforms.uVfx; spriteFace.material.uniforms.uMouthW = uniforms.uMouthW; spriteFace.material.uniforms.uPull = uniforms.uPull; spriteFace.renderOrder = 5.9;
+    spriteFace.material.fragmentShader = figureFS; spriteFace.material.uniforms.uFig = eye2U.uFig; spriteFace.material.uniforms.uForm = fig.form; spriteFace.material.uniforms.uMot = uniforms.uMot; spriteFace.material.uniforms.uSuckC = uniforms.uSuckC; spriteFace.material.uniforms.uCast = uniforms.uCast; spriteFace.material.uniforms.uGhost = uniforms.uGhost; spriteFace.material.uniforms.uVfx = uniforms.uVfx; spriteFace.material.uniforms.uBirth = uniforms.uBirth; spriteFace.material.uniforms.uMouthW = uniforms.uMouthW; spriteFace.material.uniforms.uPull = uniforms.uPull; spriteFace.renderOrder = 5.9;
   }
   let spritesOk = false, spritesP = null;
   function loadSprites() {   // se l'immagine non carica (offline senza cache) resta il fumo a particelle con le corna procedurali
@@ -494,41 +494,41 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
         float edgeN = 1.0 + (jag - .55) * amp * 1.5;
         float inside = 1.0 - smoothstep(edgeN - .05, edgeN + .012, dn);
         float rel = dn / max(edgeN, .05);
-        // interno: abisso quasi nero con spirali di fumo grigio che scendono verso il centro; le creature stanno davanti a questo fondo
+        // interno: controluce di foschia viola/rosso, spirali di fumo che scendono verso il centro; le creature stanno davanti a questo fondo
         vec2 w2 = vec2(fbm(vP * .8 + vec2(lt * .4, 0.0)), fbm(vP * .8 + 5.0 - vec2(0.0, lt * .5))) - .5;
         float ph = a + log(max(rel, .04)) * 1.7 - lt * .8; float sp = fbm(vec2(cos(ph), sin(ph)) * 1.3 + vec2(rel * 2.2 + w2.x * 1.6 - lt * .35, 0.0));
         float deep = 1.0 - smoothstep(.0, 1.0, rel);
-        vec3 voidCol = vec3(.008, .008, .01) + vec3(.035, .035, .04) * deep * (.3 + 1.2 * sp) + vec3(.07, .068, .068) * smoothstep(.45, 1.0, rel) * smoothstep(.25, .75, sp + w2.y);
-        voidCol += vec3(.3, .3, .32) * pow(max(0.0, sp - .55), 2.0) * 1.6 * smoothstep(.1, .8, rel);
+        vec3 voidCol = vec3(.04, .01, .07) + vec3(.4, .08, .4) * deep * (.45 + .9 * sp) + vec3(.34, .05, .09) * smoothstep(.25, .95, rel) * (.5 + .7 * w2.y);
+        voidCol += vec3(.4, .2, .6) * pow(max(0.0, sp - .55), 2.0) * 1.6 * deep;
         voidCol *= .72 + .5 * uEnergy;
         // bordo: luce sottile e forte, brace nei punti dove il rumore sale
         float dEdge = (dn - edgeN) * min(ax.x, ax.y);
-        float rim = exp(-pow(dEdge / .12, 2.0)) * smoothstep(.3, .75, fbm(cj * 4.2 + vec2(lt * 1.8, -lt))), rim2 = exp(-pow(dEdge / .34, 2.0));
+        float rim = exp(-pow(dEdge / .032, 2.0)), rim2 = exp(-pow(dEdge / .17, 2.0));
         float hotspot = smoothstep(.5, .9, fbm(ca * 2.0 + vec2(11.0 - lt * 2.0, 0.0)));
-        vec3 rimCol = mix(vec3(.14, .14, .15), vec3(.26, .09, .05), hotspot * .6) * rim * (.8 + .5 * uEnergy) + vec3(.07, .07, .078) * rim2 * (.5 + .4 * uEnergy);
-        // anello di plasma a bassa risoluzione, piegato sul bordo organico e reso cenere
+        vec3 rimCol = mix(vec3(.42, .38, .85), vec3(1.0, .26, .14), hotspot * .85) * rim * (.95 + .8 * uEnergy) + vec3(.22, .1, .5) * rim2 * (.3 + .4 * uEnergy);
+        // anello di energia (shader chronos a bassa risoluzione), piegato sul bordo organico e virato su viola/ruggine
         vec3 pl = vec3(0.0); float plA = 0.0;
         if (uPlOn > .5) {
           vec2 pu = n / max(edgeN, .3) * .857; vec2 tuv = pu * .5 + .5;
           if (tuv.x > .01 && tuv.x < .99 && tuv.y > .01 && tuv.y < .99) {
             float win = (1.0 - smoothstep(1.0, 1.16, rel)) * smoothstep(.55, .98, rel + .1);
             vec3 t = texture2D(uPl, tuv).rgb; float l = dot(t, vec3(.3, .55, .15));
-            pl = vec3(l) * vec3(.3, .3, .32) * win; plA = clamp(max(max(pl.r, pl.g), pl.b) * 1.8, 0.0, 1.0);
+            pl = mix(t, vec3(l), .5) * vec3(.82, .55, 1.0) * win * 1.35; plA = clamp(max(max(pl.r, pl.g), pl.b) * 1.8, 0.0, 1.0);
           }
         }
-        // sfilacci di fumo fuori dal bordo e alone
+        // filamenti di energia fuori dal bordo (venature radiali che pulsano) e alone
         float outd = max(dn - edgeN, 0.0);
         float ridge = abs(fbm(ca * 2.2 + vec2(outd * 2.2 - lt * 1.4, lt * .4)) - .5), ridge2 = abs(fbm(ca * 4.6 + vec2(outd * 4.5 - lt * 2.2, 7.0 - lt * .3)) - .5);
         float fil = max(1.0 - smoothstep(.0, .055, ridge), (1.0 - smoothstep(.0, .035, ridge2)) * .8);
         float reach = (.55 + .45 * uEnergy) * (.35 + .65 * rnd);
         float fade = exp(-outd * 2.1 / max(reach, .1)) * step(1.0, dn) * smoothstep(.0, .2, o);
         float wave = .5 + .5 * sin(outd * 7.0 - uT * 3.0 + fbm(vP * 1.3) * 6.0);
-        vec3 filCol = vec3(.08, .08, .09) * fil * fade * (.45 + .7 * wave * wave);
+        vec3 filCol = vec3(.48, .3, .9) * fil * fade * (.45 + 1.2 * wave * wave) * (.7 + .8 * uEnergy);
         float halo = exp(-outd * 1.6) * step(1.0, dn) * (.07 + .09 * uEnergy) * smoothstep(.0, .3, o);
-        vec3 col = voidCol * inside + rimCol + filCol + pl + vec3(.1, .1, .11) * halo + uFlash * vec3(.55, .54, .52) * (rim + rim2 * .5);
+        vec3 col = voidCol * inside + rimCol + filCol + pl + vec3(.2, .09, .36) * halo + uFlash * vec3(.8, .75, 1.0) * (rim + rim2 * .5) * 1.2;
         // il colpo: un anello che si stacca dal bordo e si allarga
         float shock = exp(-pow((outd - (1.0 - uPulse) * 1.3) / .07, 2.0)) * step(1.0, dn) * uPulse * step(.002, uPulse);
-        col += vec3(.2, .2, .22) * shock;
+        col += vec3(.5, .32, .95) * shock * 1.1;
         float alpha = clamp(inside + rim * .6 + fil * fade * .5 + halo + plA + shock * .5, 0.0, 1.0);
         if (alpha < .004) discard;
         col = clamp(col, 0.0, 2.4);
@@ -557,7 +557,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
         float v = texture2D(uNoise, vW.xz * .09 + vW.y * .05 + vec2(uT * .02, -uT * .03)).r;
         float a = uAmt * k * (.55 + .7 * v) * smoothstep(-.4, 1.2, vW.z - (uC.z - 5.0)) * .5;
         if (a < .003) discard;
-        gl_FragColor = vec4(vec3(.2, .2, .22) * a, a);
+        gl_FragColor = vec4(vec3(.5, .27, .85) * a, a);
       }` });
   const spill = new THREE.Mesh(spillGeo, spillMat); spill.frustumCulled = false; spill.renderOrder = 1; spill.name = 'bagliore-portale'; group.add(spill);
 
@@ -585,7 +585,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
         gl_Position = projectionMatrix * mvPosition; vUv = uv;
         float pd = distance(p, uPortal.xyz);
         vAlpha = aS.y * smoothstep(1.3, 4.0, depth) * (1.0 + .5 * uSurge) * uFade;
-        vCol = vec3(.2, .22, .26) * .55 + vec3(.3, .3, .32) * exp(-pd / 12.0) * uGlow * 1.05;
+        vCol = vec3(.2, .22, .26) * .55 + vec3(.46, .26, .72) * exp(-pd / 12.0) * uGlow * 1.05;
         #include <fog_vertex>
       }`,
     fragmentShader: `uniform sampler2D uMap; varying vec2 vUv; varying float vAlpha; varying vec3 vCol;
@@ -711,6 +711,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
       }
       return out;
     }
+    if (vfx && c.path && c.tier > 0) return evalPath(c.path, 1, out);   // nascono al loro posto: dal portale esce il fumo, non la figura
     if (!c.path || tt - c.delay < 0) {
       turbulence(c.home[0], c.home[1], c.home[2], tt * 1.1 + c.seed, tmpT);
       out[0] = c.home[0] + tmpT.x * .5; out[1] = c.home[1] + tmpT.y * .4 + .05 * Math.sin(tt * .8 + c.seed); out[2] = c.home[2] + tmpT.z * .8;
@@ -719,6 +720,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
     }
     const x = clamp((tt - c.delay) / c.T, 0, 1); return evalPath(c.path, 1 - Math.pow(1 - x, 1.5), out);   // parte a razzo, poi rallenta e si scioglie
   }
+  const born_ = (c, t) => c.path ? clamp((t - c.delay + .25) / (c.T + 1.55), 0, 1) : 0;
   const poolScratch = new Array(C.length), resPos = [0, 0, 0], resVel = [0, 0, 0];
   function updateCreatures(dt, t) {
     const invading = tInv >= 0, ti = invading ? t - tInv : -1;
@@ -747,11 +749,12 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
         else if (tau > 0) loose = Math.max(clamp(.2 + .5 * smooth(c.speed, 1.5, 7) + .2 * (.5 + .5 * Math.sin(t * .9 + c.seed * 3) * Math.sin(t * .37 + c.seed)), 0, 1), .5 * smooth(tau, .02, .16));
         else loose = .1;
       } else loose = .08 + .06 * Math.sin(t * .7 + c.seed) + .12 * smooth(t, TIMELINE.tell - .4, TIMELINE.tell + .4);
+      if (vfx && c.tier > 0) mat = smooth(born_(c, t), .34, .92);
       c.mat = mat;
-      let born = 1;   // nascita: da quando il primo filamento esce a quando la figura e' raccolta (con il tempo vivo, anche a regia ferma)
+      let born = 1;   // nascita: da quando il fumo esce dal portale a quando la figura e' salita tutta (con il tempo vivo, anche a regia ferma)
       if (vfx && c.tier > 0) {
-        born = c.path ? clamp((t - c.delay + .25) / (c.T + 1.55), 0, 1) : 0; vfx.birth[c.i] = born;
-        vis *= smooth(born, .2, .72); loose = lerp(loose, .6, 1 - smooth(born, .45, .92));
+        born = born_(c, t); vfx.birth[c.i] = born;
+        vis *= smooth(born, .28, .46); loose = lerp(loose, .3, 1 - smooth(born, .45, .92));
         if (born > 0 && born < 1) bornAct = Math.max(bornAct, Math.sin(Math.PI * born));
       }
       let kS = 0, resistK = 0; const thread = !!(fig && c.suck?.keep);   // risucchio a fili (figure di fumo)
@@ -764,7 +767,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
       if (c.dead) vis = 0;
       for (let i = 0; i < 3; i++) c.prev[i] = c.pos[i];
       c.vis = vis; c.loose = loose; c.spread = spread;
-      if (fig) fig.form.value[c.i] = vfx ? smooth(born, .5, 1) : c.path ? smooth(t, c.delay + .55 * c.T, c.delay + c.T + 2.8) : 0;   // il velo affiora dopo l'arrivo, con il tempo vivo (anche a regia ferma)
+      if (fig) fig.form.value[c.i] = vfx ? smooth(born, .28, .62) : c.path ? smooth(t, c.delay + .55 * c.T, c.delay + c.T + 2.8) : 0;   // il velo affiora dopo l'arrivo, con il tempo vivo (anche a regia ferma)
       let eye = smooth(t, c.eyeAt, c.eyeAt + 1.1) * (1 - spread);
       eye *= c.path ? .62 + .38 * gateOf(c, t) : (.72 + .28 * gateOf(c, t * .7)) * (1 + .5 * smooth(t, TIMELINE.tell - .3, TIMELINE.tell + .3));
       if (c.tier > 0 && c.path) eye = Math.max(eye, .95 * mat * (1 - spread));
@@ -812,8 +815,8 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
     for (const b of PRE_BEATS) if (t >= b && t < TIMELINE.invade + 1) pulse = Math.max(pulse, Math.exp(-(t - b) * 3.4));
     for (const b of beats) if (tc >= b) pulse = Math.max(pulse, Math.exp(-(tc - b) * 3.0));
     pulse *= smooth(open, .6, 1); portalU.uPulse.value = pulse;
-    const calm = sucking ? 1 - .7 * smooth(tc, suckStart, suckStart + 2) : 1;
-    vfx.show(smooth(open, .35, 1) * (.62 + .38 * Math.max(pulse, bornAct)) * calm, smooth(open, .6, 1) * smooth(t, 8, 11.5) * (.4 + .6 * bornAct) * calm, bornAct > 0 || sucking);
+    // nebbia che cola dal portale: solo durante l'evocazione, poi ne resta un velo
+    vfx.show(smooth(open, .6, 1) * smooth(t, TIMELINE.invade - .5, TIMELINE.invade + .6) * (.2 + .8 * bornAct) * (sucking ? 1 - smooth(tc, suckStart, suckStart + 2) : 1), bornAct > 0 || sucking);
     if (!lens) return;
     if (sucking) {   // vortice di aspirazione e luce in gola, a boccate
       const k = smooth(tc, suckStart, suckStart + 1.8) * (1 - smooth(tc, A.suckEnd - .4, A.suckEnd + .9));
