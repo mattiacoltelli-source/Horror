@@ -713,8 +713,8 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
     const invading = tInv >= 0, ti = invading ? t - tInv : -1;
     for (const c of C) {
       const stretch = c.tier > 0 ? clamp(1 + c.speed * .05, 1, 1.9) : clamp(1 + c.speed * .06, 1, 2.1), o = c.i * 24;
-      placeC(c, t, c.pos, t);
-      for (let k = 0; k < 3; k++) { placeC(c, t - HIST[k] * stretch, P3, t); const q = o + (k + 1) * 4; state[q] = P3[0]; state[q + 1] = P3[1]; state[q + 2] = P3[2]; }
+      placeC(c, t, c.pos, t); const lean = c.lean || 0; c.pos[2] += lean; c.pos[1] += lean * .2;   // chi attacca si sporge verso il giocatore
+      for (let k = 0; k < 3; k++) { placeC(c, t - HIST[k] * stretch, P3, t); P3[2] += lean; P3[1] += lean * .2; const q = o + (k + 1) * 4; state[q] = P3[0]; state[q + 1] = P3[1]; state[q + 2] = P3[2]; }
       c.speed += (Math.hypot(c.pos[0] - c.prev[0], c.pos[1] - c.prev[1], c.pos[2] - c.prev[2]) / Math.max(dt, 1e-3) - c.speed) * Math.min(1, dt / .15);
       // il giocatore non viene mai attraversato: distanza minima in orizzontale
       const dx = c.pos[0] - cam.x, dz = c.pos[2] - cam.z, dh = Math.hypot(dx, dz);

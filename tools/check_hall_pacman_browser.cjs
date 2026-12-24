@@ -88,7 +88,7 @@ const arc = async (page, cx, cy, r, a0, a1, n = 70) => {
       assert.equal(await page.evaluate(() => __g.door.state), 'choice', 'la sala prosegue verso la scelta');
       assert.deepEqual(errors, [], 'nessun errore (eclissi)'); results.eclissi = end; await ctx.close(); }
     // ---- 5) col dito: prima si apre il tetto, poi si disegna col fumo nel cielo (con il mouse), e il mostro nasce li'
-    if (on('5')) { const { ctx, page, errors } = await boot(browser, '?per=alice&start=porta&debug=1'); await toPortal(page);
+    if (on('5')) { const { ctx, page, errors } = await boot(browser, '?per=alice&lotta=0&start=porta&debug=1'); await toPortal(page);
       const start = await page.evaluate(() => { const A = __g.hall.alice; for (let i = 0; i < 160 && !A.holding; i++) __g.sim(.25, 1 / 30); return { state: A.gate.state, overlay: A.gate.sigil.active }; });
       assert.deepEqual(start, { state: 'open', overlay: false }, 'prima si apre il tetto ' + JSON.stringify(start));
       await page.evaluate(() => { for (let i = 0; i < 40 && __g.hall.alice.gate.state !== 'draw'; i++) __g.sim(.25, 1 / 30); __g.sim(1.5, 1 / 30); });
@@ -104,6 +104,18 @@ const arc = async (page, cx, cy, r, a0, a1, n = 70) => {
       const end = await page.evaluate(() => { const A = __g.hall.alice; return { state: A.gate.state, frozen: __g.player.frozen, fed: A.gate.stats?.fed }; });
       assert.ok(end.state === 'done' && !end.frozen && end.fed > 0, 'fine ' + JSON.stringify(end));
       assert.deepEqual(errors, [], 'nessun errore (fumo)'); results.fumo = end; await ctx.close(); }
+    // Alice: prima il combattimento (otto colpi superati da tastiera), poi la stessa scena dell'eclissi
+    if (on('6')) { const { ctx, page, errors } = await boot(browser, '?per=alice&start=porta&debug=1'); await toPortal(page);
+      const start = await page.evaluate(() => { const A = __g.hall.alice; for (let i = 0; i < 160 && !A.holding; i++) __g.sim(.25, 1 / 30); return { state: A.gate.state, frozen: __g.player.frozen, roof: !!A.gate.openRoof }; });
+      assert.deepEqual(start, { state: 'combat', frozen: true, roof: true }, 'Alice: parte il combattimento ' + JSON.stringify(start));
+      const fight = await page.evaluate(() => { const G = __g.hall.alice.gate, C = G.combat, KEY = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' }; let marks = 0, hits = 0;
+        for (let i = 0; i < 6000 && G.state === 'combat'; i++) { const c = C.info(), it = c.items.find((v) => !v.done); if (it && it.left <= .4) dispatchEvent(new KeyboardEvent('keydown', { code: KEY[it.need] })); if (c.last === 'colpito') hits++; marks = Math.max(marks, c.marks); __g.sim(1 / 30, 1 / 30); }
+        return { state: G.state, marks, hits }; });
+      assert.deepEqual(fight, { state: 'open', marks: 8, hits: 0 }, 'otto colpi schivati, poi si apre il tetto ' + JSON.stringify(fight));
+      await page.evaluate(() => { for (let i = 0; i < 40 && __g.hall.alice.gate.state !== 'draw'; i++) __g.sim(.25, 1 / 30); __g.hall.alice.gate.sigil.stop(); __g.hall.alice.gate.begin(); for (let i = 0; i < 120 && __g.hall.alice.gate.state !== 'done'; i++) __g.sim(.5, 1 / 30); });
+      const end = await page.evaluate(() => { const A = __g.hall.alice; return { state: A.gate.state, frozen: __g.player.frozen, fed: A.gate.stats?.fed > 0 }; });
+      assert.deepEqual(end, { state: 'done', frozen: false, fed: true }, 'fine ' + JSON.stringify(end));
+      assert.deepEqual(errors, [], 'nessun errore (combattimento)'); results.lotta = fight; await ctx.close(); }
     console.log('PASS hall pacman', JSON.stringify(results));
   } finally { await browser.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });
