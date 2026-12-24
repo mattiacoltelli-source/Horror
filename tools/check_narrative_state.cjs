@@ -111,7 +111,7 @@ assert.deepEqual(mirror.calls.at(-1), ['position', -1.3, 1.62, -210]);
       assert.equal(text.split('\n')[0],base.split('\n')[0],'A/B label and personalized prefix are preserved');
       assert.ok(text.endsWith(base.split('\n').slice(1).join('\n')),'the original ambiguous conclusion remains last');
       assert.ok(text.length<650&&!/undefined|\[object Object\]/.test(text));
-      if(door==='red')assert.ok(text.includes('seguito la luce'));if(door==='breath')assert.ok(text.includes('respiro è passato'));
+      if(door==='red')assert.ok(text.includes('Non ti hanno voluto'));if(door==='breath')assert.ok(text.includes('respiro è passato'));
       if(noGun)assert.ok(text.includes('lasciato l’arma'));else if(weapon)assert.ok(text.includes(weapon==='axe'?'ascia è rimasta':'pistola è rimasta'));
       assert.equal(text.includes('arrivat'+suffix+' fino alla mia firma'), notes===1);
     }

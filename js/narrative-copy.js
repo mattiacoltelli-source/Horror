@@ -80,7 +80,7 @@ export const CODA = ['il cancello era chiuso da dentro.', 'nel verbale ho lascia
 export function agneseEnding(base, flags = {}) {
   if (base === ENDINGS.BLADE) return base;
   const reply = [];
-  if (flags.door === 'red') reply.push('Hai seguito la luce.');
+  if (flags.door === 'red') reply.push('Non ti hanno voluto.');
   else if (flags.door === 'breath') reply.push('Quel respiro è passato con te.');
   if (flags.noGun) reply.push('Hai lasciato l’arma.');
   else if (flags.weapon === 'axe') reply.push('L’ascia è rimasta dentro.');
