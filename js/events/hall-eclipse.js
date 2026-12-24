@@ -91,9 +91,7 @@ const SKY_FRAG = `precision highp float;
         float top = (.040 + .021 * ex) * arch * uEye.x - .006 * (1. - uEye.x) + warp;   // palpebra alta pesante: piu' bassa davanti
         float bot = -.036 * arch * (.45 + .55 * uEye.x) + warp * .6;
         float ball = smoothstep(-.004, .004, top - er.y) * smoothstep(-.004, .004, er.y - bot) * step(abs(ex), 1.);
-        // pelle: arcata che incombe, piega sopra la palpebra, bordi appena lucidi
-        float brow = er.y - (.078 + .036 * ex - .020 * ex * ex);
-        rockCol += vec3(.020, .022, .038) * exp(-brow * brow / .00035) * smoothstep(1.35, .5, abs(ex)) * (.4 + 1.1 * vn(vec3(er * 28., 1.)));
+        // pelle: piega sopra la palpebra, bordi appena lucidi
         float fold = er.y - top - .022 - .006 * ex;
         rockCol *= 1. - .55 * exp(-fold * fold / .00008) * arch;
         rockCol += vec3(.022, .012, .018) * exp(-pow((er.y - top - .007) / .006, 2.)) * arch;
