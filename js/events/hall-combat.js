@@ -1,0 +1,191 @@
+// COMBATTIMENTO NELLA SALA — la regia. Si aggancia al portale come la sequenza del Pac-Man (A.arm): quando le figure sono arrivate il tempo
+// della sala si ferma e partono gli otto colpi. Ogni colpo schivato lascia una bruciatura a terra; insieme disegnano il Pac-Man.
+// Passo 1: provato solo in labs/lotta/ (il gioco non lo carica ancora).
+import * as THREE from 'three';
+import { PORTAL } from './hall-portal.js';
+import { LIVES, CHECKPOINT, PATTERN, needed, createDodge, createSwipe } from './hall-combat-rules.js';
+import { createHallAttacks } from './hall-attacks.js';
+
+const clamp = (v) => Math.max(0, Math.min(1, v)), ss = (v) => { v = clamp(v); return v * v * (3 - 2 * v); }, lerp = (a, b, k) => a + (b - a) * k;
+const FOV = 74, ARROW = { left: 180, right: 0, up: -90, down: 90 };
+
+// suoni di sintesi: carica, passaggio, colpo, bruciatura
+function createSfx(context) {
+  let ctx = null, noise = null;
+  const C = () => { ctx ||= context?.() || null; if (!ctx) return null; if (!noise) { noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return ctx; };
+  const env = (g, t, peak, a, d) => { g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); };
+  const tone = (type, f0, f1, peak, a, d) => { const c = C(); if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + a + d); env(g, t, peak, a, d); o.connect(g).connect(c.destination); o.start(t); o.stop(t + a + d + .05); };
+  const hiss = (f0, f1, peak, a, d, q = 1.2) => { const c = C(); if (!c) return; const t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = noise; s.loop = true; f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + a + d); env(g, t, peak, a, d); s.connect(f).connect(g).connect(c.destination); s.start(t); s.stop(t + a + d + .05); };
+  return {
+    charge(dur) { tone('sawtooth', 48, 150, .07, dur * .5, dur * .15); hiss(180, 900, .08, dur * .5, dur * .15, 3); },
+    pass() { hiss(2400, 260, .35, .06, .4, 1.4); },
+    hit() { tone('sine', 110, 28, .7, .005, .5); hiss(900, 90, .5, .005, .45, .6); },
+    mark() { tone('triangle', 92, 88, .2, .01, 1.1); tone('sine', 139, 137, .1, .01, 1.1); },
+    win() { tone('sawtooth', 30, 62, .28, 1.6, 1.6); hiss(90, 500, .25, 2, 1.2, .8); },
+  };
+}
+
+export function createHallCombat({ group, camera, player = null, controls = null, audioContext = null, lowQuality = false, reduced = false, onReady = null, onWin = null, onState = null } = {}) {
+  const G = { state: 'idle', t: 0, step: 0, lives: LIVES, immortal: false, single: false, hits: 0, last: '' };
+  const root = new THREE.Group(); root.name = 'combattimento'; root.visible = false; group.add(root);
+  const attacks = createHallAttacks({ parent: root, lowQuality }), dodge = createDodge(), sfx = createSfx(audioContext);
+  const E0 = new THREE.Vector3(), Q0 = new THREE.Quaternion(), QA = new THREE.Quaternion(), Q = new THREE.Quaternion(), EU = new THREE.Euler(0, 0, 0, 'YXZ'), V = new THREE.Vector3(), R = new THREE.Vector3(), M4 = new THREE.Matrix4();
+  let A = null, items = [], wait = 0, intro = 0, slow = 0, shake = 0, flash = 0, saved = null, fov0 = 68, ui = null, swipe = null, seen = new Set(), failed = false, owner = null;
+
+  // ---- bruciature: otto punti di un cerchio con lo spicchio della bocca a destra
+  const marks = []; let heart = null;
+  const decal = (x, z, size) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: attacks.textures.cracks, color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set(x, .025, z); m.scale.setScalar(size); m.renderOrder = 6; root.add(m); return m;
+  };
+  const markAt = (i) => { const a = (40 + i * 40) * Math.PI / 180; return decal(Math.cos(a) * 1.7, -7.4 - Math.sin(a) * 1.7, 1.35); };
+  const clearMarks = (from = 0) => { for (const m of marks.splice(from)) { root.remove(m); m.geometry.dispose(); m.material.dispose(); } if (!from && heart) { root.remove(heart); heart.geometry.dispose(); heart.material.dispose(); heart = null; } };
+
+  // ---- quasi niente interfaccia: tre braci per le vite, un bordo rosso quando colpito, una freccia tenue la prima volta
+  const makeUi = () => {
+    if (ui) return ui;
+    const box = document.createElement('div'); box.id = 'combat-fx'; box.setAttribute('aria-hidden', 'true'); box.style.cssText = 'position:fixed;inset:0;z-index:3;pointer-events:none;overflow:hidden';
+    const red = document.createElement('div'); red.style.cssText = 'position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,transparent 30%,rgba(120,0,0,.55) 70%,rgba(30,0,0,.95))';
+    const lives = document.createElement('div'); lives.style.cssText = 'position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);left:0;right:0;display:flex;gap:12px;justify-content:center';
+    for (let i = 0; i < LIVES; i++) { const d = document.createElement('i'); d.style.cssText = 'width:7px;height:7px;border-radius:50%;background:#c7361c;box-shadow:0 0 9px 2px #a01c08;transition:opacity .4s'; lives.appendChild(d); }
+    const arrow = document.createElement('div'); arrow.style.cssText = 'position:absolute;left:50%;top:64%;width:120px;height:120px;margin:-60px;opacity:0;transition:opacity .25s;filter:blur(1.5px) drop-shadow(0 0 8px #7a1208)';
+    arrow.innerHTML = '<svg viewBox="0 0 100 100" width="120" height="120" fill="none" stroke="#e8d8d0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 50H80M58 26L82 50L58 74"/></svg>';
+    box.append(red, lives, arrow); document.body.appendChild(box); return (ui = { box, red, lives, arrow });
+  };
+  const showLives = () => { [...makeUi().lives.children].forEach((d, i) => { d.style.opacity = i < G.lives ? 1 : .12; }); };
+  const setState = (s) => { G.state = s; G.t = 0; onState?.(G); };
+
+  // ---- chi attacca: un mostro in piedi, dalla parte opposta a quella in cui ci si salva
+  const toLocal = (x, y, z) => root.worldToLocal(new THREE.Vector3(x, y, z));
+  const attacker = (safe = 0) => {
+    const list = (A?.debug?.C || []).filter((c) => c.tier > 0 && !c.dead);
+    let best = null, score = 1e9;
+    for (const c of list) { const p = toLocal(c.pos[0], c.pos[1], c.pos[2]); if (p.z > -5) continue; const s = Math.abs(p.x - (-safe * 2.2)) + Math.random() * 1.6 - (c.tier === 2 ? .6 : 0); if (s < score) { score = s; best = c; } }
+    if (!best) return { from: new THREE.Vector3(-safe * 2, 1.4, -14), eyes: null };
+    return { from: toLocal(best.pos[0], best.pos[1] + .3 * best.sy, best.pos[2] + .3), eyes: toLocal(best.pos[0], best.pos[1] + .88 * best.sy, best.pos[2] + .25) };
+  };
+
+  const launch = () => {
+    const P = PATTERN[G.step]; failed = false; G.hits = 0;
+    items = P.items.map((it) => {
+      const who = attacker(it.safe || 0), delay = it.at || 0;
+      return { it, need: needed(it), warn: P.warn, window: P.window, delay, t: -delay, done: false, sfx: false, pass: false, fx: attacks.spawn(it.type, { ...who, warn: P.warn, safe: it.safe || 0, delay }) };
+    });
+    onState?.(G);
+  };
+
+  const swiped = (dir) => {
+    if (G.state !== 'fight') return;
+    const next = items.find((i) => !i.done);
+    if (!dodge.start(dir, next?.window ?? .8)) return;
+    if (next) next.swipeAt = next.t;
+    try { navigator.vibrate?.(8); } catch (_) {}
+  };
+
+  function impact(i) {
+    i.done = true;
+    if (dodge.evades(i.need)) {
+      G.last = 'schivato'; sfx.pass();
+      if (!reduced && i.swipeAt !== undefined && i.warn - i.swipeAt < .3) slow = .5;   // all'ultimo istante: un attimo al rallentatore
+      return;
+    }
+    G.last = 'colpito'; G.hits++; failed = true; flash = 1; shake = reduced ? 0 : 1; sfx.hit(); i.fx.remove();
+    try { navigator.vibrate?.(90); } catch (_) {}
+    if (!G.immortal) G.lives = Math.max(0, G.lives - 1);
+    showLives();
+  }
+
+  function endStep() {
+    if (failed) {
+      if (G.lives <= 0) { G.lives = LIVES; G.step = G.step >= CHECKPOINT ? CHECKPOINT : 0; clearMarks(G.step); G.last = 'ricomincia'; showLives(); }
+      wait = 1.5; return;
+    }
+    if (!marks[G.step]) marks[G.step] = markAt(G.step);
+    sfx.mark();
+    if (G.single) { wait = 1.6; return; }   // prova di un colpo solo: si ripete
+    G.step++; wait = 1.25;
+    if (G.step >= PATTERN.length) { items = []; setState('win'); heart = decal(0, -7.4, .4); sfx.win(); shake = reduced ? 0 : .5; }
+  }
+
+  function pose(dt) {
+    if (!camera) return;
+    shake = Math.max(0, shake - dt * 2.2);
+    const k = ss(intro / 1.2), win = G.state === 'win' ? ss(G.t / 2) : 0;
+    Q.slerpQuaternions(Q0, QA, k); R.set(1, 0, 0).applyQuaternion(QA);
+    const x = dodge.x, y = dodge.y;
+    camera.position.copy(E0).addScaledVector(R, x); camera.position.y += y - .06 * (dodge.dir === 'up' ? clamp((dodge.t - dodge.hold) / .3) * (y > 0 ? 1 : 0) : 0);
+    if (shake > .001) { camera.position.x += Math.sin(G.t * 97) * .06 * shake; camera.position.y += Math.cos(G.t * 83) * .05 * shake; }
+    EU.set(-y * .07 - .3 * win, 0, -x * .04 + Math.sin(G.t * 71) * .03 * shake);
+    camera.quaternion.copy(Q).multiply(QA.clone().setFromEuler(EU));
+    const f = lerp(fov0, FOV, k); if (Math.abs(camera.fov - f) > .02) { camera.fov = f; camera.updateProjectionMatrix(); }
+    player?.forward?.set(0, 0, -1).applyQuaternion(camera.quaternion);
+  }
+
+  G.onHold = (portal) => {
+    A = portal; E0.copy(camera.position); Q0.copy(camera.quaternion); fov0 = camera.fov;
+    M4.lookAt(E0, V.set(PORTAL.x, 1.5, PORTAL.z), THREE.Object3D.DEFAULT_UP); QA.setFromRotationMatrix(M4);
+    // cornice locale: ai piedi di chi guarda, -z verso il portale
+    root.position.set(E0.x, E0.y - 1.62, E0.z); root.rotation.set(0, Math.atan2(E0.x - PORTAL.x, E0.z - PORTAL.z), 0); root.visible = true; root.updateMatrixWorld(true);
+    if (player) { saved = { frozen: player.frozen, owner: player.motionOwner ?? null, lookOnly: controls?.lookOnly ?? false }; player.frozen = true; player.speedNow = 0; controls?.reset?.(); if (controls) controls.lookOnly = true; owner = { updatePlayer() {} }; player.motionOwner = owner; }
+    swipe ||= createSwipe(swiped, { enabled: () => G.state === 'fight' });
+    intro = 0; setState('ready'); onReady?.(G);
+  };
+
+  // avvia (o riavvia) dal colpo indicato; single: ripete sempre quello
+  G.start = ({ step = 0, single = false, immortal = false } = {}) => {
+    if (!A) return false;
+    attacks.clear(); clearMarks(0); dodge.reset(); swipe?.reset(); seen = new Set();
+    for (let i = 0; i < step; i++) marks[i] = markAt(i);
+    Object.assign(G, { step, single, immortal, lives: LIVES, last: '' }); items = []; wait = 1.3; slow = 0; flash = 0; failed = false;
+    showLives(); setState('fight'); return true;
+  };
+  G.stop = () => { if (!A) return; attacks.clear(); clearMarks(0); dodge.reset(); items = []; if (ui) { ui.box.style.display = 'none'; } setState('ready'); };
+  G.swipe = swiped;
+  G.info = () => ({ state: G.state, step: G.step, lives: G.lives, hits: G.hits, last: G.last, items: items.map((i) => ({ type: i.it.type, need: i.need, left: i.warn - i.t, done: i.done })), x: dodge.x, y: dodge.y, marks: marks.filter(Boolean).length });
+
+  G.update = (real, cameraRef) => {
+    if (G.state === 'idle') return;
+    camera = cameraRef || camera;
+    slow = Math.max(0, slow - real); const dt = real * (slow > 0 ? .35 : 1);
+    G.t += dt; intro += real; flash = Math.max(0, flash - real * 1.6);
+    dodge.step(dt); attacks.update(dt);
+    if (ui) { ui.box.style.display = G.state === 'ready' ? 'none' : ''; ui.red.style.opacity = Math.max(flash, G.state === 'fight' ? (LIVES - G.lives) * .14 : 0).toFixed(3); }
+    marks.forEach((m, i) => { if (m) m.material.opacity += ((G.state === 'win' ? 1 : .55 + .1 * Math.sin(G.t * 3 + i)) - m.material.opacity) * Math.min(1, real * 2.5); });
+    if (G.state === 'fight') {
+      if (!items.length) { wait -= dt; if (wait <= 0) launch(); }
+      let arrow = null;
+      for (const i of items) {
+        i.t += dt;
+        if (i.t >= 0 && !i.sfx) { i.sfx = true; sfx.charge(i.warn); }
+        if (!i.done && i.t >= 0 && !seen.has(i.need) && !arrow) arrow = i.need;
+        if (!i.done && i.t >= i.warn) { impact(i); seen.add(i.need); }
+      }
+      if (ui) { ui.arrow.style.opacity = arrow ? .55 : 0; if (arrow) ui.arrow.style.transform = `rotate(${ARROW[arrow]}deg)`; }
+      if (items.length && items.every((i) => i.done && i.t > i.warn + .6)) { items = []; endStep(); }
+    } else if (G.state === 'win') {
+      // le bruciature si accendono e dal centro si apre la frattura: qui, nel gioco, si aprira' il soffitto
+      if (ui) { ui.arrow.style.opacity = 0; ui.lives.style.opacity = Math.max(0, 1 - G.t); }
+      if (heart) { const u = ss((G.t - .6) / 2.6); heart.scale.setScalar(.4 + 6.5 * u); heart.material.opacity = u; heart.rotation.z = u * .25; }
+      shake = Math.max(shake, reduced ? 0 : .35 * ss((G.t - 1) / 2) * (1 - ss((G.t - 3.6) / .8)));
+      if (G.t > 4.6) { setState('done'); onWin?.(G); }
+    }
+    if (ui && G.state !== 'win') ui.lives.style.opacity = 1;
+    pose(real);
+  };
+
+  G.prepare = async (renderer, cam, scene) => {
+    await attacks.ready;
+    const probe = ['core', 'blade', 'fracture', 'hand'].map((t) => attacks.spawn(t, { from: new THREE.Vector3(0, 1, -10), warn: 1, safe: 1, eyes: null }));
+    const was = root.visible; root.visible = true; root.position.set(0, -60, 0); for (const p of probe) p.update(.5);
+    try { await (renderer.compileAsync ? renderer.compileAsync(scene, cam) : renderer.compile(scene, cam)); } finally { for (const p of probe) p.remove(); root.visible = was; }
+  };
+  G.release = () => {
+    attacks.clear(); clearMarks(0); dodge.reset(); items = []; root.visible = false; if (ui) ui.box.style.display = 'none';
+    if (saved && player) { player.frozen = saved.frozen; player.motionOwner = saved.owner; if (controls) controls.lookOnly = saved.lookOnly; saved = null; }
+    if (G.state !== 'idle' && camera) { camera.fov = fov0; camera.updateProjectionMatrix(); }
+    G.state = 'idle';
+  };
+  G.reset = G.release;
+  G.dispose = () => { G.release(); swipe?.dispose(); ui?.box.remove(); attacks.dispose(); group.remove(root); };
+  return G;
+}
