@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { createPacmanSigil } from './pacman-sigil.js';
 import { createSmokePuffs } from '../world/smoke-puffs.js';
+import { MAW_GLSL } from './pacman-maw.js';
 
 export const ECLIPSE = { elev: .54, radius: .185, lookUp: .36, ceilY: 6, open: 9, arrive: 7, appear: 5, feedAt: 14, seconds: 10, slow: 1.8, vanish: 6, dist: 24, mouthAx: 4.36, smokeDraw: true, drawAt: 5.8 };   // smokeDraw: prima si apre il tetto, poi si disegna il mostro nel cielo con il fumo   // mouthAx: verso della bocca nel piano del cielo (4.71 = dritto in giu')
 
@@ -17,6 +18,10 @@ const SKY_FRAG = `precision highp float;
   float vn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
     return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
   float fbm(vec3 p) { float a = .5, s = 0.; for (int i = 0; i < 4; i++) { s += a * vn(p); p = p * 2.03 + 7.1; a *= .5; } return s; }
+  uniform float uTurn;   // di quanto la testa si e' girata verso chi guarda
+#ifdef SOLIDO
+MAW_SOURCE
+#endif
   float stars(vec3 d, float scale, float th) { vec3 p = d * scale, i = floor(p); float h = h3(i); if (h < th) return 0.;
     vec3 o = vec3(h3(i + 1.3), h3(i + 4.7), h3(i + 8.9)) * .6 + .2; float m = (h - th) / (1. - th);
     return smoothstep(.22, .0, length(p - i - o)) * (.25 + .75 * m * m) * (.85 + .15 * sin(uTime * (1. + 3. * m) + h * 40.)); }
@@ -43,12 +48,6 @@ const SKY_FRAG = `precision highp float;
 #endif
       // bocca: cuneo con i denti che fanno parte della sagoma
       float edge = abs(p.y) - max(p.x, 0.) * tan(uMouth) - .004;
-#ifdef SOLIDO
-      float side_ = sign(p.y), open0 = smoothstep(.05, .3, uMouth);
-      float half_ = max(p.x, 0.) * tan(uMouth) + .004 + open0 * (-.085 * sin(clamp(p.x, 0., 1.) * 3.1416) * (side_ > 0. ? 1. : .8)
-        + ((vn(vec3(p.x * 7.5, side_ * 3., 1.)) - .5) * .04 + (vn(vec3(p.x * 21., side_ * 5., 2.)) - .5) * .022) * smoothstep(.08, .35, p.x));
-      edge = abs(p.y) - half_;
-#endif
       float cell = p.x * 11. + (p.y > 0. ? 0. : .5), tri = 1. - abs(fract(cell) - .5) * 2.;
       float tooth = tri * tri * (.09 + .13 * h3(vec3(floor(cell), sign(p.y), 5.))) * smoothstep(.3, .5, p.x) * smoothstep(.04, .22, uMouth);
 #ifdef SOLIDO
@@ -56,7 +55,10 @@ const SKY_FRAG = `precision highp float;
 #endif
       float mouth = p.x > 0. ? smoothstep(.01, -.01, edge + tooth) * smoothstep(.035, .12, uMouth) : 0.;
 #ifdef SOLIDO
-      mouth = p.x > 0. ? smoothstep(.022, -.022, edge) * smoothstep(.035, .12, uMouth) : 0.;
+      // 'mouth' e' solo dove si vede attraverso: il resto della bocca e' volume (pacman-maw.js)
+      float fit = 1. / (1.012 + rock);   // l'interno segue il bordo mosso della sagoma
+      vec3 inCol; float inDepth, inRim, kind = maw(p * fit, uMouth, uTurn, m, k, inCol, inDepth, inRim);
+      mouth = kind > 1.5 ? 1. : 0.;
 #endif
       float sil = body * (1. - mouth);
       // rilievo appena percettibile e filo di luce solo dal lato della nebulosa
@@ -72,6 +74,7 @@ const SKY_FRAG = `precision highp float;
       vec2 e = p - vec2(.12, -.52);   // sul labbro alto
       rockCol += vec3(.55, .27, .05) * smoothstep(1., .2, length(e / vec2(.06, .022))) * .8 + vec3(.05, .018, .003) * exp(-dot(e, e) * 180.);
 #ifdef SOLIDO
+      vec2 eyeAt = mawView(vec3(.17, -.66, .731), uTurn).xy;   // l'occhio sta sulla testa: si gira con lei
       // 1-2: il corpo e' una sfera di fumo: luce fredda dall'alto, riflesso viola del portale da sotto, il bordo gira nel buio
       if (len < 1.45) {
         float z = sqrt(max(0., 1. - min(1., len * len)));
@@ -83,7 +86,7 @@ const SKY_FRAG = `precision highp float;
           + vec3(.040, .006, .050) * pow(max(dot(N, Lp), 0.), 2.) * (.4 + 1.2 * relief)
           + vec3(.070, .092, .160) * pow(1. - z, 4.) * smoothstep(-.1, .9, dot(N.xy, Lk.xy));
         // 7: occhio predatore dentro un'orbita scavata: iride fibrosa, pupilla verticale, cornea umida, palpebre che affiorano dal fumo
-        vec2 eq = (q - (m * .12 - k * .52)) / 1.35;                                     // 1.35 = grandezza dell'occhio
+        vec2 eq = (q - (m * eyeAt.x + k * eyeAt.y)) / 1.35;                                     // 1.35 = grandezza dell'occhio
         vec2 er = vec2(eq.x * .929 + eq.y * .371, -eq.x * .371 + eq.y * .929);          // scende verso il muso
         rockCol *= 1. - .93 * exp(-pow(length(er / vec2(.215, .130)), 3.));             // cavita'
         float ex = er.x / .132, arch = pow(max(0., 1. - ex * ex), .75);
@@ -126,6 +129,7 @@ const SKY_FRAG = `precision highp float;
           rockCol = mix(rockCol, eye, ball);
         }
       }
+      if (kind > .5 && kind < 1.5) rockCol = mix(inCol, rockCol * 1.25, inRim);
 #endif
       // gola: dentro la bocca le stelle si vedono ancora, con un alone scuro che le inghiotte
 #ifdef SOLIDO
@@ -140,6 +144,9 @@ const SKY_FRAG = `precision highp float;
       if (len < 1.9) for (int i = 0; i < SPOTS; i++) field = min(field, uSpot[i].z + length(q - uSpot[i].xy) * 1.5);
       field += wob;
       float grown = smoothstep(field + .25, field + 1.5, uT), vis = uMode > 1.5 ? 1. - smoothstep(field + .15, field + 1.3, uT) : grown;
+#ifdef SOLIDO
+      haze *= kind > .5 && kind < 1.5 ? .3 : 1.;   // dentro la bocca niente foschia: il fondo resta nero
+#endif
       col = mix(col, rockCol + haze * .55, sil * vis);
 #ifdef SOLIDO
       // 6 (dietro): volute che girano piano oltre il bordo
@@ -168,35 +175,11 @@ const SKY_FRAG = `precision highp float;
       col = mix(col, vec3(.0012, .0008, .0012) + vec3(.022, .004, .005) * fold, deep);
 #endif
 #ifdef SOLIDO
-      // l'interno e' lo stesso fumo del corpo, in ombra    2: denti diversi, inclinati verso la gola e piantati nella gengiva
-      if (p.x > 0. && len < 1.15) {
-        float side_ = sign(p.y), open_ = smoothstep(.08, .3, uMouth), in_ = mouth * body * vis * open_ * uShow;
-        float w = half_, sd = p.y / max(w, .004), di = w - abs(p.y);
-        float puff = fbm(vec3(q * 4.2 + vec2(uTime * .05, -uTime * .03), 8.));
-        vec3 inner = mix(vec3(.007, .009, .020), vec3(.026, .016, .044), smoothstep(.3, .95, p.x)) * (.55 + .9 * puff);
-        col = mix(col, inner, in_ * smoothstep(.15, .95, abs(sd)) * smoothstep(1.06, .78, len) * .9);
-        for (int i = 0; i < 5; i++) {
-          float fi = float(i), r1 = h3(vec3(fi, side_, 3.)), r2 = h3(vec3(fi, side_, 9.));
-          float fang = side_ > 0. ? (i == 3 ? 1. : 0.) : (i == 2 ? 1. : 0.);
-          float x0 = .24 + fi * .098 + (r1 - .5) * .035 + (side_ > 0. ? .025 : 0.);
-          float tl = min(w * .8, .055 + .04 * r2 + .065 * fang);
-          float u = clamp(di / max(tl, .001), 0., 1.);
-          float cx = p.x - x0 - di * tan(uMouth) * .8 + di * di * 1.5;         // esce perpendicolare alla mascella, la punta piega verso la gola
-          float hw = (.030 + .010 * r1 + .016 * fang) * pow(1. - u, 1.05) * 1.08;
-          float on = smoothstep(.008, -.005, abs(cx) - hw) * step(-.035, di) * step(di, tl) * step(.001, tl);
-          float cyl = sqrt(max(0., 1. - pow(cx / max(hw, .001), 2.)));
-          vec3 ivory = vec3(.105, .092, .092) * (.10 + .90 * cyl) * (.55 + .6 * smoothstep(-hw, hw, cx * side_)) * (.9 + .2 * vn(vec3(q * 30., 3.))) * (.55 + .45 * smoothstep(.2, .9, p.x));
-          ivory = mix(vec3(.018, .010, .028), ivory, smoothstep(-.02, .065, di));
-          ivory += vec3(.030, .005, .042) * (side_ > 0. ? 1. : .3) * (1. - cyl);
-          col = mix(col, ivory, on * open_ * vis * uShow * smoothstep(.97, .86, len));   // mai oltre il bordo della palla
-        }
-        // il bordo della bocca resta fumo: un'ombra morbida che copre la radice dei denti
-        float root_ = smoothstep(.040, -.004, abs(di + .014)) * smoothstep(.16, .34, p.x);
-        col = mix(col, vec3(.008, .007, .018) * (.6 + .9 * puff), root_ * .8 * open_ * vis * uShow * body);
-      }
+      // i fili di saliva stanno davanti a quello che c'e' dentro
+      if (len < 1.05 && vis > 0.) { vec4 sl = mawStrands(p * fit, inDepth, uMouth, uTurn); col = mix(col, sl.rgb, sl.a * vis * uShow * body); }
       // il fumo attraversa l'orbita: filamenti lenti, ogni tanto quasi lo coprono
       if (len < 1.2) {
-        vec2 eq2 = (q - (m * .12 - k * .52)) / 1.35;
+        vec2 eq2 = (q - (m * eyeAt.x + k * eyeAt.y)) / 1.35;
         float near_ = exp(-pow(length(eq2 / vec2(.20, .12)), 4.));
         float bend_ = (fbm(vec3(eq2 * 7., uTime * .09)) - .5) * .11;
         float f1 = smoothstep(.46, .70, fbm(vec3((eq2.x + uTime * .018) * 8., (eq2.y + bend_) * 34., uTime * .06)));
@@ -242,8 +225,8 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
   const sigil = createPacmanSigil({ smoke: Tn.smokeDraw }); G.sigil = sigil;
   const clamp = (v) => Math.max(0, Math.min(1, v)), ss = (v) => { v = clamp(v); return v * v * (3 - 2 * v); }, lerp = (a, b, k) => a + (b - a) * k;
 
-  const U = { uTime: { value: 0 }, uOpen: { value: 0 }, uShow: { value: 0 }, uMouth: { value: .03 }, uRad: { value: Tn.radius }, uSuck: { value: 0 }, uFlow: { value: 0 }, uT: { value: -1 }, uEye: { value: new THREE.Vector4(1, 0, 0, 1) }, uPup: { value: .0085 }, uMode: { value: 1 }, uPull: { value: Tn.smokeDraw ? 1 : 0 }, uSpot: { value: Array.from({ length: SPOTS }, () => new THREE.Vector3()) }, uC: { value: new THREE.Vector3(0, .5, -.87) } };
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(45, 32, 20), new THREE.ShaderMaterial({ uniforms: U, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG.replaceAll('MOUTH_AX', Tn.mouthAx.toFixed(3)).replaceAll('SPOTS', String(SPOTS)), side: THREE.BackSide, depthWrite: false, fog: false, defines: (Tn.solid ?? true) ? { SOLIDO: '' } : {} }));   // mostro tridimensionale in tutte le versioni (approvato in Alice)
+  const U = { uTime: { value: 0 }, uOpen: { value: 0 }, uShow: { value: 0 }, uMouth: { value: .03 }, uTurn: { value: 0 }, uRad: { value: Tn.radius }, uSuck: { value: 0 }, uFlow: { value: 0 }, uT: { value: -1 }, uEye: { value: new THREE.Vector4(1, 0, 0, 1) }, uPup: { value: .0085 }, uMode: { value: 1 }, uPull: { value: Tn.smokeDraw ? 1 : 0 }, uSpot: { value: Array.from({ length: SPOTS }, () => new THREE.Vector3()) }, uC: { value: new THREE.Vector3(0, .5, -.87) } };
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(45, 32, 20), new THREE.ShaderMaterial({ uniforms: U, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG.replace('MAW_SOURCE', MAW_GLSL).replaceAll('MOUTH_AX', Tn.mouthAx.toFixed(3)).replaceAll('SPOTS', String(SPOTS)), side: THREE.BackSide, depthWrite: false, fog: false, defines: (Tn.solid ?? true) ? { SOLIDO: '' } : {} }));   // mostro tridimensionale in tutte le versioni (approvato in Alice)
   sky.name = 'universo'; sky.renderOrder = -10; sky.frustumCulled = false; sky.visible = false; group.add(sky);
   // l'occhio e' vivo: sguardo lento che ti cerca, contrazioni involontarie, strette e un battito raro e lentissimo
   const hash = (n) => { const x = Math.sin(n * 91.7 + 13.1) * 43758.5453; return x - Math.floor(x); };
@@ -370,6 +353,8 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
     // col disegno di fumo nasce gia' con la forma tracciata (bocca aperta), poi la spalanca e morde
     const rest = Tn.smokeDraw ? .6 : .03;
     U.uMouth.value = lerp(lerp(rest, .71 * (1 + .035 * Math.sin(t * 2.3)), gape), .03, ss((t - tClose) / 1.3)); U.uSuck.value = gape;
+    // si forma di profilo, come l'hai disegnato, poi gira la testa verso di te (e non sta mai ferma del tutto)
+    U.uTurn.value = ss((t - Tn.arrive - 2.5) / 5) * (.58 + .12 * gape + .07 * Math.sin(t * .55));
     // voce del mostro: lontana, cresce con la bocca e finisce con il morso
     if (!snd && t >= Tn.arrive) snd = audio?.pacman?.([E0.x, 8, E0.z - 24]) || null;
     snd?.drive(gape, .2 * gape, (.3 + .7 * arr) * (1 - away));
@@ -386,7 +371,7 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
   };
   G.reset = () => {
     snd?.stop?.(.6); snd = null; sigil.stop(); puffs.clear(); if (G.state !== 'idle' && G.state !== 'done' && saved) { player.frozen = saved.frozen; player.motionOwner = saved.owner; }
-    G.state = 'idle'; G.t = 0; tr = 0; fed = false; sky.visible = false; roof(0); U.uShow.value = U.uOpen.value = U.uSuck.value = U.uFlow.value = 0;
+    G.state = 'idle'; G.t = 0; tr = 0; fed = false; sky.visible = false; roof(0); U.uShow.value = U.uOpen.value = U.uSuck.value = U.uFlow.value = U.uTurn.value = 0;
   };
   G.prepare = async (renderer, camera_, scene) => { await puffs.ready; const v = sky.visible; sky.visible = true; try { renderer.compile(scene, camera_); } finally { sky.visible = v; } };
   G.dispose = () => { G.reset(); sigil.dispose(); puffs.dispose(); puffs = null; for (const o of [sky, tiles]) { o.geometry.dispose(); o.material.dispose(); group.remove(o); } };
