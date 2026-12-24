@@ -395,7 +395,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
   if (fig) {
     eye2U.uFig = { value: fig.eyes.map((v) => new THREE.Vector4(v.x, v.y, v.z, v.w)) };
     eye2Mat.vertexShader = patchEyesVS(eye2Mat.vertexShader, NC); eye2Mat.fragmentShader = patchEyesFS(eye2Mat.fragmentShader);
-    smokeMat.vertexShader = patchSmokeVS(smokeMat.vertexShader, NC); uniforms.uForm = eye2U.uForm = fig.form; uniforms.uSuckC = { value: new Float32Array(NC) }; uniforms.uMouthW = { value: new THREE.Vector3() }; uniforms.uMot = eye2U.uMot = { value: fig.mot.value.map((v) => new THREE.Vector3(v.x, v.y, v.z)) };
+    smokeMat.vertexShader = patchSmokeVS(smokeMat.vertexShader, NC); uniforms.uForm = eye2U.uForm = fig.form; uniforms.uSuckC = { value: new Float32Array(NC) }; uniforms.uCast = { value: Array.from({ length: 3 }, () => new THREE.Vector4(-1, 0, 0, 0)) }; uniforms.uMouthW = { value: new THREE.Vector3() }; uniforms.uMot = eye2U.uMot = { value: fig.mot.value.map((v) => new THREE.Vector3(v.x, v.y, v.z)) };
   }
 
   // ---- volto illustrato di fumo (luminosita' = trasparenza): billboard verticale sulla testa dei mostri. Il corpo resta fumo a particelle; gli occhi rossi restano nostri, animati ----
@@ -450,7 +450,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
   if (fig) {   // stesso oggetto dei volti (accensione, spegnimento e dissolvenze restano quelli), con figura intera e disegnato sotto il fumo
     sg.setAttribute('aTile', new THREE.InstancedBufferAttribute(new Float32Array(monsters.flatMap((c) => [fig.tile[c.i * 2], fig.tile[c.i * 2 + 1]])), 2));
     spriteFace.material.vertexShader = figureVS(NC, TURB_GLSL, `head.x = clamp(head.x, -${HALL.x}, ${HALL.x}); head.y = clamp(head.y, ${HALL.y0}, ${ceil.toFixed(2)}); head.z = clamp(head.z, ${HALL.zFar}, ${HALL.zNear.toFixed(2)});`);
-    spriteFace.material.fragmentShader = figureFS; spriteFace.material.uniforms.uFig = eye2U.uFig; spriteFace.material.uniforms.uForm = fig.form; spriteFace.material.uniforms.uMot = uniforms.uMot; spriteFace.material.uniforms.uSuckC = uniforms.uSuckC; spriteFace.renderOrder = 5.9;
+    spriteFace.material.fragmentShader = figureFS; spriteFace.material.uniforms.uFig = eye2U.uFig; spriteFace.material.uniforms.uForm = fig.form; spriteFace.material.uniforms.uMot = uniforms.uMot; spriteFace.material.uniforms.uSuckC = uniforms.uSuckC; spriteFace.material.uniforms.uCast = uniforms.uCast; spriteFace.renderOrder = 5.9;
   }
   let spritesOk = false, spritesP = null;
   function loadSprites() {   // se l'immagine non carica (offline senza cache) resta il fumo a particelle con le corna procedurali
@@ -851,6 +851,9 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
     A.suckEnd = end; return { duration: end - tcNow, count: live.length };
   };
   A.endHold = () => { A.holding = false; A.gateDone = true; };
+  // combattimento: chi attacca alza le braccia di fumo (fino a tre insieme). tileOf: quale sagoma e' (null se non ne ha)
+  A.tileOf = (c) => (fig && c.tier > 0 ? { tile: fig.tile[c.i * 2], mirror: fig.tile[c.i * 2 + 1] } : null);
+  A.cast = (slot, c, amount) => { const v = uniforms.uCast?.value[slot]; if (!v) return; if (!c || !amount) v.set(-1, 0, 0, 0); else v.set(c.i, amount, fig.tile[c.i * 2], 0); };
   A.lampIdle = () => { const L = lights?.lamps; if (L) for (let i = 0; i < 3; i++) if (L[i]) { L[i].mode = 'pulse'; } };
 
   let plasmaClock = 0, audioClock = 0, wispClock = 0;

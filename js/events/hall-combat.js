@@ -2,6 +2,7 @@
 // della sala si ferma e partono gli otto colpi. Ogni colpo schivato lascia una bruciatura a terra; insieme disegnano il Pac-Man.
 // Nel gioco: solo versione Alice (?lotta=0 lo spegne), davanti alla scena dell'eclissi (chainCombat). Prova a colpi singoli in labs/lotta/.
 import * as THREE from 'three';
+import { handAt, eyeHeight, ARMS } from './hall-figures.js';
 import { PORTAL } from './hall-portal.js';
 import { LIVES, CHECKPOINT, PATTERN, needed, createDodge, createSwipe } from './hall-combat-rules.js';
 import { createHallAttacks } from './hall-attacks.js';
@@ -36,7 +37,7 @@ export function createHallCombat({ group, camera, player = null, controls = null
   // ---- bruciature: otto punti di un cerchio con lo spicchio della bocca a destra
   const marks = []; let heart = null;
   const decal = (x, z, size) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: attacks.textures.cracks, color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: attacks.textures.cracks, color: 0x9c2416, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     m.rotation.x = -Math.PI / 2; m.position.set(x, .025, z); m.scale.setScalar(size); m.renderOrder = 6; root.add(m); return m;
   };
   const markAt = (i) => { const a = (40 + i * 40) * Math.PI / 180; return decal(Math.cos(a) * 1.7, -7.4 - Math.sin(a) * 1.7, 1.35); };
@@ -58,19 +59,42 @@ export function createHallCombat({ group, camera, player = null, controls = null
 
   // ---- chi attacca: un mostro in piedi, dalla parte opposta a quella in cui ci si salva
   const toLocal = (x, y, z) => root.worldToLocal(new THREE.Vector3(x, y, z));
-  const attacker = (safe = 0) => {
-    const list = (A?.debug?.C || []).filter((c) => c.tier > 0 && !c.dead);
+  const attacker = (safe = 0, busy = []) => {
+    const list = (A?.debug?.C || []).filter((c) => c.tier > 0 && !c.dead && !busy.includes(c));
     let best = null, score = 1e9;
-    for (const c of list) { const p = toLocal(c.pos[0], c.pos[1], c.pos[2]); if (p.z > -5) continue; const s = Math.abs(p.x - (-safe * 2.2)) + Math.random() * 1.6 - (c.tier === 2 ? .6 : 0); if (s < score) { score = s; best = c; } }
+    for (const c of list) {
+      const p = toLocal(c.pos[0], c.pos[1], c.pos[2]); if (p.z > -5) continue;
+      const T = A.tileOf?.(c), off = Math.max(0, Math.abs(p.x) + p.z * .27);   // fuori dall'inquadratura o senza braccia: solo se non c'e' altro
+      const s = Math.abs(p.x - (-safe * 1.6)) + Math.random() * 1.2 - p.z * .22 - (c.tier === 2 ? 1 : 0) + off * 6 + (T && ARMS[T.tile] ? ([5, 6, 3, 1].includes(T.tile) ? 0 : 6) : 20);   // meglio se davanti e con le braccia ben staccate
+      if (s < score) { score = s; best = c; }
+    }
     if (!best) return { from: new THREE.Vector3(-safe * 2, 1.4, -14), eyes: null };
-    return { c: best, from: toLocal(best.pos[0], best.pos[1] + .3 * best.sy, best.pos[2] + .3), eyes: toLocal(best.pos[0], best.pos[1] + .88 * best.sy, best.pos[2] + .25) };
+    const from = toLocal(best.pos[0], best.pos[1] + .3 * best.sy, best.pos[2] + .3), eyes = toLocal(best.pos[0], best.pos[1] + .88 * best.sy, best.pos[2] + .25), T = A.tileOf?.(best);
+    if (!T || !ARMS[T.tile]) return { c: best, from, eyes };
+    // dove sono le sue mani: le stesse regole del disegno (hall-figures.js), nella cornice di chi guarda
+    const feet = toLocal(best.pos[0], best.pos[1] - 1.05 * best.sy, best.pos[2] + .2), now = () => toLocal(best.pos[0], best.pos[1] - 1.05 * best.sy, best.pos[2] + .2);
+    const H = (1 + feet.length() * .01) * 1.91 * best.sy / eyeHeight(T.tile), W = H * .6667;
+    const armed = { c: best, eyes, tile: T.tile, raise: 0, hands: null };
+    const at = [new THREE.Vector3(), new THREE.Vector3()];
+    armed.hands = () => { const f = now(); eyes.set(f.x, f.y + 1.93 * best.sy, f.z + .05); return at.map((v, side) => { const [u, y] = handAt(T.tile, side, armed.raise); return v.set(f.x + ((T.mirror ? 1 - u : u) - .5) * W, f.y + y * H, f.z); }); };
+    armed.from = (() => { armed.raise = 1; const [a, b] = armed.hands(); const m = a.clone().lerp(b, .5); armed.raise = 0; return m.lerp(new THREE.Vector3(0, 1.5, 0), .08); })();   // il colpo nasce tra le mani alzate
+    return armed;
+  };
+  // braccia: si alzano mentre carica, poi le scaglia in avanti e tornano giu'
+  const raise = (t, warn) => {
+    if (t <= 0) return 0;
+    const go = warn * .5;
+    if (t < go) return ss(t / (warn * .42)) * (1 + .03 * Math.sin(t * 34));
+    if (t < go + .16) return lerp(1, -.28, ss((t - go) / .16));
+    return -.28 * (1 - ss((t - go - .16) / .55));
   };
 
   const launch = () => {
     const P = PATTERN[G.step]; failed = false; G.hits = 0;
-    items = P.items.map((it) => {
-      const who = attacker(it.safe || 0), delay = it.at || 0;
-      return { it, c: who.c, need: needed(it), warn: P.warn, window: P.window, delay, t: -delay, done: false, sfx: false, pass: false, fx: attacks.spawn(it.type, { ...who, warn: P.warn, safe: it.safe || 0, delay }) };
+    const busy = [];
+    items = P.items.map((it, slot) => {
+      const who = attacker(it.safe || 0, busy), delay = it.at || 0; if (who.c) busy.push(who.c);
+      return { it, who, slot, c: who.c, need: needed(it), warn: P.warn, window: P.window, delay, t: -delay, done: false, sfx: false, pass: false, fx: attacks.spawn(it.type, { from: who.from, eyes: who.eyes, hands: who.hands, warn: P.warn, safe: it.safe || 0, delay, lead: () => dodge.x }) };
     });
     onState?.(G);
   };
@@ -96,7 +120,7 @@ export function createHallCombat({ group, camera, player = null, controls = null
     showLives();
   }
 
-  const still = () => { for (const c of A?.debug?.C || []) c.lean = 0; };
+  const still = () => { for (const c of A?.debug?.C || []) c.lean = 0; for (let i = 0; i < 3; i++) A?.cast?.(i, null, 0); };
 
   function endStep() {
     still();
@@ -166,7 +190,8 @@ export function createHallCombat({ group, camera, player = null, controls = null
         i.t += dt;
         if (i.t >= 0 && !i.sfx) { i.sfx = true; sfx.charge(i.warn); }
         if (!i.done && i.t >= 0 && !seen.has(i.need) && !arrow) arrow = i.need;
-        if (i.c) i.c.lean = .9 * ss((i.t - .05) / (i.warn * .45)) * (1 - ss((i.t - i.warn + .15) / .6));
+        if (i.c) i.c.lean = 1.6 * ss((i.t - .05) / (i.warn * .45)) * (1 - ss((i.t - i.warn + .15) / .6));
+        if (i.who.hands) { i.who.raise = raise(i.t, i.warn); A.cast(i.slot, i.c, i.who.raise); }
         if (!i.done && i.t >= i.warn) { impact(i); seen.add(i.need); }
       }
       if (ui) { ui.arrow.style.opacity = arrow ? .55 : 0; if (arrow) ui.arrow.style.transform = `rotate(${ARROW[arrow]}deg)`; }

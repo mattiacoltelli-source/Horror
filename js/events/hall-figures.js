@@ -19,6 +19,37 @@ const TILES = [
 // chi e' chi: [tessera, specchiata]; i grandi (il primo e' il guardiano) e i medi, in ordine di creazione
 const HERO = [[5, false, 2], [0, false], [4, false]];
 const MID = [[6, false], [1, false], [2, false], [3, false, 4], [4, true, 3], [0, true], [6, true, 1], [3, true]];
+// BRACCIA per chi attacca (combattimento): per tessera, spalla (distanza dalla mezzeria, altezza), quanto si alza (rad), lunghezza
+// (in larghezze), zona del braccio (distanza minima dalla mezzeria, da y, a y) e le mani a riposo. Il cappuccio a mani giunte (2) non attacca.
+export const ARMS = [
+  { s: [.22, .69], a: 1.85, len: .80, z: [.215, .08, .70], hands: [[.17, .14], [.83, .14]] },
+  { s: [.17, .56], a: 1.90, len: .72, z: [.175, .08, .57], hands: [[.14, .15], [.86, .15]] },
+  null,
+  { s: [.17, .56], a: 1.85, len: .72, z: [.170, .06, .57], hands: [[.16, .63], [.81, .12]] },
+  { s: [.15, .66], a: 0.95, len: .62, z: [.165, .35, .73], hands: [[.07, .67], [.93, .67]] },
+  { s: [.18, .57], a: 1.55, len: .66, z: [.190, .20, .59], hands: [[.13, .38], [.87, .38]] },
+  { s: [.19, .56], a: 1.90, len: .72, z: [.185, .05, .58], hands: [[.22, .12], [.78, .12]] },
+];
+export const eyeHeight = (tile) => TILES[tile].ey;   // altezza degli occhi nella tessera (dal basso)
+const armAngle = (A, r) => A.a * (.55 + .65 * Math.min(1, r / A.len));   // le punte girano piu' delle spalle: il braccio si incurva come fumo
+// dove sta una mano (coordinate immagine) con le braccia alzate di `cast`; side: 0 sinistra, 1 destra
+export function handAt(tile, side, cast) {
+  const A = ARMS[tile], sd = side ? 1 : -1, sx = .5 + sd * A.s[0], [hx, hy] = A.hands[side];
+  const x = hx - sx, y = (hy - A.s[1]) * 1.5, a = sd * cast * armAngle(A, Math.hypot(x, y)), c = Math.cos(a), s = Math.sin(a);
+  return [sx + x * c - y * s, A.s[1] + (x * s + y * c) / 1.5];
+}
+const f = (n) => n.toFixed(3), v4 = (l) => `vec4[7](${l.map((v) => `vec4(${v.map(f).join(', ')})`).join(', ')})`;
+const CAST_GLSL = `const vec4 ARM_A[7] = ${v4(ARMS.map((A) => (A ? [A.s[0], A.s[1], A.a, A.len] : [0, 0, 0, 1])))};
+      const vec4 ARM_Z[7] = ${v4(ARMS.map((A) => (A ? [...A.z, 0] : [9, 0, 0, 0])))};
+      uniform vec4 uCast[3];   // chi sta attaccando: (riga, braccia alzate, tessera, -)
+      float castOf(int row, out int tile) { for (int i = 0; i < 3; i++) if (int(uCast[i].x + .5) == row && abs(uCast[i].y) > .004) { tile = int(uCast[i].z + .5); return uCast[i].y; } tile = 0; return 0.0; }
+      float armMask(vec2 p, int t, float side) { vec4 z = ARM_Z[t]; return smoothstep(z.x - .02, z.x + .015, (p.x - .5) * side) * smoothstep(z.y - .03, z.y + .02, p.y) * (1.0 - smoothstep(z.z - .02, z.z + .03, p.y)); }
+      vec2 armTurn(vec2 p, int t, float side, float amount) {   // ruota p attorno alla spalla (amount: verso e forza)
+        vec4 A = ARM_A[t]; vec2 S = vec2(.5 + side * A.x, A.y), r = (p - S) * vec2(1.0, 1.5);
+        float a = side * amount * A.z * (.55 + .65 * min(1.0, length(r) / A.w)), c = cos(a), s = sin(a);
+        return S + vec2(r.x * c - r.y * s, r.x * s + r.y * c) / vec2(1.0, 1.5);
+      }`;
+
 export const BODY_SMOKE = .7;   // quanto resta del fumo a particelle quando il velo della figura e' affiorato (le venature restano piene)
 // 128 punti per sagoma (x, y dal basso, 0..255), dal piu' importante: anche i primi N coprono tutta la figura
 const POINTS = [
@@ -102,11 +133,12 @@ const SIZE_GLSL = `vec2 figSize(float sy, float sx, float ey, float dist) {
 
 export const figureVS = (rows, TURB_GLSL, clampGLSL) => `attribute float aCreature; attribute vec4 aB; attribute vec2 aTile;
     uniform sampler2D uState, uLook; uniform float uTime, uGlow; uniform vec4 uPortal; uniform vec4 uFig[${rows}]; uniform float uForm[${rows}]; uniform vec3 uMot[${rows}]; uniform float uSuckC[${rows}];
-    varying float vSuck; varying vec3 vMot; varying vec2 vUv; varying float vA, vSeed, vSp, vMat, vEye; varying vec3 vCol, vEm; varying vec4 vFig; varying vec2 vTile;
+    varying float vSuck; varying vec2 vCast; varying vec3 vMot; varying vec2 vUv; varying float vA, vSeed, vSp, vMat, vEye; varying vec3 vCol, vEm; varying vec4 vFig; varying vec2 vTile;
     #include <fog_pars_vertex>
     ${TURB_GLSL}
     ${SIZE_GLSL}
     ${MOTION_GLSL}
+    ${CAST_GLSL}
     void main() {
       int row = int(aCreature + .5);
       vec4 S0 = texelFetch(uState, ivec2(0, row), 0), S1 = texelFetch(uState, ivec2(1, row), 0), S2 = texelFetch(uState, ivec2(2, row), 0), S3 = texelFetch(uState, ivec2(3, row), 0), E = texelFetch(uState, ivec2(4, row), 0), F = texelFetch(uState, ivec2(5, row), 0);
@@ -124,14 +156,15 @@ export const figureVS = (rows, TURB_GLSL, clampGLSL) => `attribute float aCreatu
       vec2 size = figSize(sy, S1.w * L3.x, fg.y, dist);
       vec3 d = cameraPosition - head; vec3 right = normalize(vec3(d.z, 0.0, -d.x) + vec3(1e-4, 0.0, 0.0));
       float breath = 1.0 + .012 * sin(uTime * .9 + aB.x * 9.0);
-      vec3 wp = vec3(head.x, head.y - 1.91 * sy, head.z) + right * (position.x * size.x * breath) + vec3(0.0, (position.y + .5) * size.y * breath, 0.0);
+      int armTile; float castK = castOf(row, armTile), grow2 = 1.0 + .65 * min(1.0, abs(castK) * 1.6);   // braccia alzate: serve spazio sopra e ai lati
+      vec3 wp = vec3(head.x, head.y - 1.91 * sy, head.z) + right * (position.x * size.x * breath * grow2) + vec3(0.0, (position.y + .5) * size.y * breath * grow2, 0.0);
       vec4 mvPosition = modelViewMatrix * vec4(wp, 1.0);
       gl_Position = projectionMatrix * mvPosition;
       float form = uForm[row];
       float amount = smoothstep(.6, 1.0, form);
       vMot = vec3(uMot[row].x, uMot[row].y, amount);
-      vSuck = uSuckC[row];
-      vUv = uv; vSeed = fract(aB.x * .173); vSp = spread; vMat = form; vFig = figEyes(fg, uMot[row], uTime, amount); vTile = aTile;
+      vSuck = uSuckC[row]; vCast = vec2(castK, float(armTile));
+      vUv = vec2((uv.x - .5) * grow2 + .5, uv.y * grow2); vSeed = fract(aB.x * .173); vSp = spread; vMat = form; vFig = figEyes(fg, uMot[row], uTime, amount); vTile = aTile;
       vA = S3.w * smoothstep(.0, .4, form) * F.x * smoothstep(.5, 1.6, -mvPosition.z);
       vEye = clamp(E.x, 0.0, 1.0) * (1.0 - smoothstep(.22, .72, loose)) * (1.0 - smoothstep(.15, .9, spread));
       vEm = mix(L1.rgb, L2.rgb, .6);
@@ -142,14 +175,28 @@ export const figureVS = (rows, TURB_GLSL, clampGLSL) => `attribute float aCreatu
 export const figureFS = `#define GAIN .95   // presenza del velo (mai piu' di CAP: il fumo resta trasparente)
     #define CAP .48
     uniform sampler2D uTex, uNoise; uniform float uTime;
-    varying float vSuck; varying vec3 vMot; varying vec2 vUv; varying float vA, vSeed, vSp, vMat, vEye; varying vec3 vCol, vEm; varying vec4 vFig; varying vec2 vTile;
+    varying float vSuck; varying vec2 vCast; varying vec3 vMot; varying vec2 vUv; varying float vA, vSeed, vSp, vMat, vEye; varying vec3 vCol, vEm; varying vec4 vFig; varying vec2 vTile;
     #include <fog_pars_fragment>
     ${MOTION_GLSL}
+    ${CAST_GLSL}
+    float tileAt(vec2 q, float t, float bias) {
+      float in_ = step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0);
+      return in_ * texture2D(uTex, (vec2(mod(t, 4.0), 1.0 - floor(t / 4.0)) + clamp(q, .004, .996)) * vec2(.25, .5), bias).r;
+    }
+    float gArm = 0.0;   // quanto questo punto e' un braccio alzato
     float lum(vec2 f, float bias) {
       vec2 q = vec2(vTile.y > .5 ? 1.0 - f.x : f.x, f.y);
       q -= figMove(vMot.x, q, uTime) * vMot.z;
       float t = floor(vTile.x + .5);   // il numero della tessera arriva interpolato: va arrotondato
-      return texture2D(uTex, (vec2(mod(t, 4.0), 1.0 - floor(t / 4.0)) + clamp(q, .004, .996)) * vec2(.25, .5), bias).r;
+      if (abs(vCast.x) <= .004) return tileAt(q, t, bias);
+      int at = int(vCast.y + .5); float keep = 1.0, arms = 0.0;
+      for (int i = 0; i < 2; i++) {
+        float side = i == 0 ? -1.0 : 1.0; vec2 src = armTurn(q, at, side, -vCast.x);   // da dove viene questo punto
+        float piece = tileAt(src, t, bias) * armMask(src, at, side); arms = max(arms, piece);
+        gArm = max(gArm, smoothstep(.04, .3, piece));
+        keep *= 1.0 - armMask(q, at, side);
+      }
+      return max(tileAt(q, t, bias) * keep, arms);
     }
     void main() {
       // il fumo scorre sempre: poco sulla testa (orbite e occhi restano al loro posto), molto in basso e mentre si forma
@@ -167,7 +214,8 @@ export const figureFS = `#define GAIN .95   // presenza del velo (mai piu' di CA
         left = 1.0 - smoothstep(at - .04, at + .12, vSuck);
         left *= mix(1.0, smoothstep(0.0, .3, vUv.x) * smoothstep(0.0, .3, 1.0 - vUv.x) * smoothstep(0.0, .45, 1.0 - vUv.y), smoothstep(0.0, .3, vSuck));   // i fili tirati non devono mostrare il bordo del riquadro
       }
-      float l = mix(lum(vUv + w, .1), lum(vUv + w * 2.0, 2.6), .28 + .3 * low);   // contorni morbidi, niente ritaglio
+      float foc = smoothstep(0.0, .35, abs(vCast.x));   // sta attaccando: la sagoma si fa netta ed esce dalla folla
+      float l = mix(lum(vUv + w * (1.0 - .6 * foc), .1), lum(vUv + w * 2.0, 2.6), (.28 + .3 * low) * (1.0 - .8 * foc));   // contorni morbidi, niente ritaglio
       // volute che salgono e mangiano la figura: non e' mai piena due volte nello stesso punto
       float veil = texture2D(uNoise, vec2(vUv.x * 2.2 + n1.x * .5 + vSeed * 2.0, vUv.y * 1.2 - uTime * .11)).r;
       float holes = mix(.45 + .2 * smoothstep(.6, .85, vUv.y), 1.2, smoothstep(.22, .72, veil));
@@ -175,8 +223,9 @@ export const figureFS = `#define GAIN .95   // presenza del velo (mai piu' di CA
       float nz = texture2D(uNoise, vUv * 2.3 + vec2(vSeed * 5.0, -uTime * .1)).r;
       float grow = smoothstep(.0, .35, nz - (1.0 - vMat * 1.35) + .2);
       float ero = vSp * 1.35, gone = smoothstep(ero - .35, ero, nz * 1.1 + .02);
-      float a = min(l * GAIN * holes, CAP) * grow * gone * vA * left;
-      vec3 col = vCol * mix(1.2, 2.7, smoothstep(.1, .85, l));
+      float a = min(l * GAIN * holes * (1.0 + 1.3 * foc), CAP + .34 * foc) * grow * gone * vA * left;
+      vec3 col = vCol * mix(1.2, 2.7, smoothstep(.1, .85, l)) * (1.0 + .3 * foc);
+      col = mix(col, vec3(.75, .07, .035) * (.5 + 1.1 * l), gArm * foc * .7);   // le braccia si accendono di rosso cupo
       // alone nelle orbite, del colore degli occhi: si vede anche da lontano, dove le orbite sono piccole
       vec2 dir = vec2(cos(vFig.w), sin(vFig.w)), p = vec2(vUv.x - .5 - vFig.x, (vUv.y - vFig.y) * 1.5);
       vec2 q1 = p - dir * vFig.z, q2 = p + dir * vFig.z;
@@ -230,7 +279,7 @@ const SUCK_GLSL = `if (kind < .5 && uSuckC[int(aCreature + .5)] > 0.0) {
 export function patchSmokeVS(src, rows) {
   let v = swap(src, 'varying vec2 vUv, vTm;', 'varying float vBody; varying vec2 vUv, vTm;');
   v = swap(v, 'vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);', `${SUCK_GLSL}\n        vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);`);
-  v = swap(v, 'void main() {\n        float spinUp', `uniform float uSuckC[${rows}]; uniform vec3 uMouthW; uniform float uForm[${rows}]; uniform vec3 uMot[${rows}];\n      ${MOTION_GLSL}\n      void main() {\n        float spinUp`);
+  v = swap(v, 'void main() {\n        float spinUp', `${CAST_GLSL}\n      uniform float uSuckC[${rows}]; uniform vec3 uMouthW; uniform float uForm[${rows}]; uniform vec3 uMot[${rows}];\n      ${MOTION_GLSL}\n      void main() {\n        float spinUp`);
   v = swap(v, 'p = c + vec3(aTarget.x * S1.w * L3.x, (aTarget.y + 1.05) * syw - 1.05 * S0.w, aTarget.z * S1.w);',
     `float far = F.z > .5 ? 1.0 + .01 * distance(cameraPosition, c) : 1.0;
           vec3 at = aTarget; vec3 mot = uMot[int(aCreature + .5)];
@@ -238,6 +287,12 @@ export function patchSmokeVS(src, rows) {
             float tall = 1.91 / mot.z; vec2 q = vec2((at.x - .08) / (tall * .6667) * mot.y + .5, (at.y + 1.05) / tall);
             vec2 dq = figMove(mot.x, q, uTime) * smoothstep(.6, 1.0, uForm[int(aCreature + .5)]);
             at.x += dq.x * mot.y * tall * .6667; at.y += dq.y * tall;
+          }
+          int armTile; float castK = castOf(int(aCreature + .5), armTile);
+          if (castK != 0.0) {
+            float tall = 1.91 / mot.z; vec2 q = vec2((at.x - .08) / (tall * .6667) * mot.y + .5, (at.y + 1.05) / tall);
+            for (int i = 0; i < 2; i++) { float side = i == 0 ? -1.0 : 1.0; if (armMask(q, armTile, side) > .5) { q = armTurn(q, armTile, side, castK); break; } }
+            at.x = (q.x - .5) * mot.y * tall * .6667 + .08; at.y = q.y * tall - 1.05;
           }
           p = c + vec3(at.x * S1.w * L3.x * far, (at.y + 1.05) * syw * far - 1.05 * S0.w, at.z * S1.w);`);
   return swap(v, '#include <fog_vertex>', `vBody = 1.0;
