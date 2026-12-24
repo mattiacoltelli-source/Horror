@@ -190,8 +190,8 @@ export const figureVS = (rows, TURB_GLSL, clampGLSL) => `attribute float aCreatu
       #include <fog_vertex>
     }`;
 
-export const figureFS = `#define GAIN .8   // presenza del velo (mai piu' di CAP: il fumo resta trasparente, si deve vedere attraverso)
-    #define CAP .34
+export const figureFS = `#define GAIN 1.55   // presenza del velo (mai piu' di CAP: il fumo resta trasparente, si deve vedere attraverso)
+    #define CAP .5
     uniform sampler2D uTex, uNoise; uniform float uTime, uGhost, uVfx;
     varying float vRise; varying float vDrag; varying vec2 vPull; varying float vSuck; varying vec2 vCast; varying vec3 vMot; varying vec2 vUv; varying float vA, vSeed, vSp, vMat, vEye; varying vec3 vCol, vEm; varying vec4 vFig; varying vec2 vTile;
     #include <fog_pars_fragment>
@@ -262,25 +262,27 @@ export const figureFS = `#define GAIN .8   // presenza del velo (mai piu' di CAP
       }
       float foc = smoothstep(0.0, .35, abs(vCast.x));   // sta attaccando: esce appena dalla folla, sempre fumo
       gWisp = (n1 * .09 + n2 * .055) * foc;
-      float l = mix(lum(vUv + w, 1.1), lum(vUv + w * 2.0, 3.2), .42 + .3 * low);   // contorni sfatti, niente ritaglio
+      float l = mix(lum(vUv + w, .4), lum(vUv + w * 2.0, 2.7), .3 + .3 * low);   // contorni sfatti, niente ritaglio
       // scie che si staccano dai bordi e salgono
       float thread_ = texture2D(uNoise, vec2(vUv.x * 4.0 + n1.x * 1.4 + vSeed, vUv.y * 1.5 - uTime * .3)).r;
       l = max(l, lum(vUv + w * 1.5 + vec2(n2.x * .1, -.085), 2.8) * smoothstep(.42, .75, thread_) * .9);
       // volute che salgono e mangiano la figura: non e' mai piena due volte nello stesso punto
       float veil = texture2D(uNoise, vec2(vUv.x * 2.2 + n1.x * .5 + vSeed * 2.0, vUv.y * 1.2 - uTime * .11)).r;
       veil = mix(veil, texture2D(uNoise, vec2(vUv.x * 4.3 - uTime * .035 + vSeed * 5.0, vUv.y * 2.4 - uTime * .24) + n2 * .4).g, .45);
-      float holes = mix(.1 + .4 * smoothstep(.62, .86, vUv.y), 1.3, smoothstep(.3, .68, veil));
+      float holes = mix(.34 + .4 * smoothstep(.62, .86, vUv.y), 1.35, smoothstep(.3, .68, veil));
       holes *= mix(.18, 1.0, smoothstep(.02, .5, vUv.y));   // in basso non ha piedi: si perde nella nebbia
       // affiora a chiazze mentre il fumo si addensa; si scioglie allo stesso modo
       float nz = texture2D(uNoise, vUv * 2.3 + vec2(vSeed * 5.0, -uTime * .1)).r;
       float grow = smoothstep(.0, .35, nz - (1.0 - vMat * 1.35) + .2);
       float ero = vSp * 1.35, gone = smoothstep(ero - .35, ero, nz * 1.1 + .02);
       float a = min(l * GAIN * holes * (1.0 + .35 * foc), CAP) * grow * gone * vA * left * min(1.0, uGhost * (1.0 + .45 * foc) + gArm * foc * .6);
-      vec3 col = vCol * mix(1.2, 2.7, smoothstep(.1, .85, l));
+      vec3 col = vCol * mix(1.6, 3.6, smoothstep(.1, .85, l));   // chiaro ma sottile: si riconosce e si vede attraverso
       float lit_ = smoothstep(0.0, .25, vDrag) * (1.0 - smoothstep(.55, 1.0, vSuck));   // la luce della gola la raggiunge: si vede mentre viene tirata
       col = mix(col, vec3(.34, .2, .66) * (.5 + 1.1 * l), lit_ * .55);
       a = min(a * (1.0 + 1.1 * lit_), .5);
-      col += vec3(.16, .155, .18) * edge_; a = min(a * (1.0 + 1.3 * edge_), .6) * risen;   // il bordo che si sta formando e' piu' chiaro e denso
+      // mentre sale e' piu' presente (si deve vedere crescere), il bordo che si forma e' chiaro; finita la salita torna velo
+      float forming = 1.0 - smoothstep(.95, 1.3, vRise);
+      col = col * (1.0 + .5 * forming) + vec3(.34, .33, .38) * edge_; a = min(a * (1.0 + .9 * forming + 2.2 * edge_), .62) * risen;
       col = mix(col, vec3(.8, .09, .05) * (.55 + 1.3 * l), gArm * foc * .6);   // le braccia prendono un riflesso rosso cupo
       // alone nelle orbite, del colore degli occhi: si vede anche da lontano, dove le orbite sono piccole
       vec2 dir = vec2(cos(vFig.w), sin(vFig.w)), p = vec2(vUv.x - .5 - vFig.x, (vUv.y - vFig.y) * 1.5);

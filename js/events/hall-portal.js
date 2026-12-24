@@ -720,7 +720,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
     }
     const x = clamp((tt - c.delay) / c.T, 0, 1); return evalPath(c.path, 1 - Math.pow(1 - x, 1.5), out);   // parte a razzo, poi rallenta e si scioglie
   }
-  const born_ = (c, t) => c.path ? clamp((t - c.delay + .25) / (c.T + 1.55), 0, 1) : 0;
+  const born_ = (c, t) => c.path ? clamp((t - c.delay + .25) / (c.T + 2.3), 0, 1) : 0;
   const poolScratch = new Array(C.length), resPos = [0, 0, 0], resVel = [0, 0, 0];
   function updateCreatures(dt, t) {
     const invading = tInv >= 0, ti = invading ? t - tInv : -1;
@@ -839,7 +839,7 @@ export function createHallPortal({ scene, group, audio = null, lights = null, fi
     }
     if (A.gate) {   // Alice con il Pac-Man: le figure restano in piedi (niente dissolvenza) e il tempo si ferma quando sono arrivate tutte
       let arrive = t; for (const c of C) if (c.tier > 0) { c.hold = 999; arrive = Math.max(arrive, c.delay + c.T); }
-      A.holdAt = Math.min(arrive + .6, TIMELINE.close - .35); A.gateDone = false; A.held = 0; A.holding = false;
+      A.holdAt = Math.min(arrive + (vfx ? 1.5 : .6), TIMELINE.close - .35); A.gateDone = false; A.held = 0; A.holding = false;
     }
     beats = [t, ...C.filter((c) => c.tier > 0).map((c) => c.delay - .2)];
     sndRumble?.invade?.();

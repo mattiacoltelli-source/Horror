@@ -81,29 +81,29 @@ const creatureVS = (rows, R) => vert(`attribute float aCreature, aKind; attribut
         stretchK = .05 + .35 * s; size = mix(1.9 + .9 * aS.z, .65, s); alpha = smoothstep(0.0, .2, h) * (1.0 - smoothstep(.82, 1.0, h)) * .72; erode = .01 + .08 * s; lit = .3 + .7 * s;
       }
     } else if (aKind < .5) {   // colata: esce dal disco, scende rasoterra e si raccoglie dove nascera' il mostro
-      float h = (b - aS.x * .24) / .36;
+      float h = (b - aS.x * .18) / .32;
       if (h > 0.0 && h < 1.0) {
         float a0 = aS.y * 6.2832, r0 = sqrt(aS.z) * ${R.toFixed(2)} * .7, s = 1.0 - pow(1.0 - h, 1.7), m = 1.0 - s;
-        vec3 foot = vec3(c.x + (aS.z - .5) * 1.2 * sx, c.y - 1.05 * S0.w + .2 + aS.y * .35, c.z + (aS.w - .5) * .9);
+        vec3 foot = vec3(c.x + (aS.z - .5) * 1.3 * sx, c.y - 1.05 * S0.w + .1 + aS.y * .2, c.z + (aS.w - .5) * .9);
         vec3 P0 = vec3(uPortal.x + cos(a0) * r0, uPortal.y + sin(a0) * r0, uPortal.z + .1);
         vec3 P1 = P0 + vec3((aS.w - .5) * 1.8, -.5, 2.0 + 2.0 * aS.w);
         vec3 P2 = vec3(foot.x + (aS.y - .5) * 2.4, .3 + aS.z * .4, foot.z - 1.4);
         p = P0 * m * m * m + P1 * 3.0 * m * m * s + P2 * 3.0 * m * s * s + foot * s * s * s;
         float env = sin(3.14159 * s), an = s * 6.0 + aS.z * 6.2832 + uTime;
         p += vec3(cos(an), sin(an) * .5, sin(an * .7)) * env * (.2 + .3 * aS.w) + turb(p * .55 + vec3(aS.x * 6.0), uTime * .9) * env * .45;
-        size = mix(.7, 1.5 + aS.z, smoothstep(0.0, .6, s));
-        alpha = smoothstep(0.0, .12, h) * (1.0 - smoothstep(.72, 1.0, h)) * .9; erode = .02 + .4 * smoothstep(.6, 1.0, h); lit = m * m;
+        size = mix(.5, .85 + .6 * aS.z, smoothstep(0.0, .6, s));
+        alpha = smoothstep(0.0, .12, h) * (1.0 - smoothstep(.68, 1.0, h)) * .7; erode = .03 + .4 * smoothstep(.55, 1.0, h); lit = m * m;
       }
     } else {   // spirale: gira attorno al corpo alla quota a cui la figura sta nascendo, con una scia sotto
       float g = (b - .28) / .7;
       if (g > 0.0 && g < 1.0) {
-        float trail = aS.x, y = clamp(riseFront(b) - trail * .34, 0.0, 1.08);
-        float an = aS.y * .9 + b * 17.0 - trail * 5.0 + float(row) * 2.1 + uTime * .6, rad = (.52 + .3 * aS.z) * sx * (1.0 - .35 * y) + .12;
-        p = vec3(c.x + cos(an) * rad, c.y - 1.05 * S0.w + y * 2.3 * sy + (aS.w - .5) * .22, c.z + sin(an) * rad * .7);
-        p += turb(p * 1.3 + vec3(aS.w * 5.0), uTime * 1.3) * .14;
-        vel = vec3(-sin(an), .35, cos(an)) * 3.0; stretchK = .35;
-        size = (.75 - .35 * trail) * (.8 + .4 * aS.z);
-        alpha = smoothstep(0.0, .12, g) * (1.0 - smoothstep(.8, 1.0, g)) * (1.0 - .5 * trail) * .9; erode = .04 + .25 * trail; lit = .9 - .5 * trail;
+        float trail = fract(aS.x * 2.0), arm = step(.5, aS.x), y = clamp(riseFront(b) - trail * .42, 0.0, 1.08);   // due scie opposte, a elica
+        float an = b * 15.0 - trail * 6.5 + arm * 3.1416 + float(row) * 2.1 + (aS.y - .5) * .25, rad = (.62 + .12 * aS.z) * sx * (1.0 - .3 * y) + .12;
+        p = vec3(c.x + cos(an) * rad, c.y - 1.05 * S0.w + y * 2.3 * sy + (aS.w - .5) * .08, c.z + sin(an) * rad * .7 + .15);
+        p += turb(p * 1.6 + vec3(aS.w * 5.0), uTime * 1.3) * .07;
+        vel = vec3(-sin(an), .2, cos(an)) * 3.0; stretchK = .5;
+        size = (.62 - .4 * trail) * (.85 + .3 * aS.z);
+        alpha = smoothstep(0.0, .1, g) * (1.0 - smoothstep(.8, 1.0, g)) * (1.0 - .6 * trail) * .8; erode = .02 + .2 * trail; lit = 1.6 - 1.2 * trail;
       }
     }
   }`);
