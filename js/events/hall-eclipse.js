@@ -357,7 +357,7 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
     const rest = Tn.smokeDraw ? .6 : .03;
     U.uMouth.value = lerp(lerp(rest, .71 * (1 + .035 * Math.sin(t * 2.3)), gape), .03, ss((t - tClose) / 1.3)); U.uSuck.value = gape;
     // si forma di profilo, come l'hai disegnato, poi gira la testa verso di te (e non sta mai ferma del tutto)
-    U.uTurn.value = ss((t - Tn.arrive - 2.5) / 5) * (.54 - .08 * gape + .07 * Math.sin(t * .55));
+    U.uTurn.value = ss((t - Tn.arrive - 2.5) / 5) * (.34 - .06 * gape + .05 * Math.sin(t * .55));
     // voce del mostro: lontana, cresce con la bocca e finisce con il morso
     if (!snd && t >= Tn.arrive) snd = audio?.pacman?.([E0.x, 8, E0.z - 24]) || null;
     snd?.drive(gape, .2 * gape, (.3 + .7 * arr) * (1 - away));
