@@ -30,7 +30,7 @@ const arc = async (page, cx, cy, r, a0, a1, n = 70) => {
   const results = {}, on = (n) => !process.env.CASI || process.env.CASI.split(',').includes(n);   // CASI=1,2,3 esegue solo quei casi (per lanciarli in parallelo); senza, tutti
   try {
     // ---- 1) tutte le versioni (standard e profili): il Pac-Man c'e' e il tempo della sala si ferma ad aspettare il disegno
-    for (const qs of ['?start=porta&debug=1', '?per=elisa&start=porta&debug=1']) if (on('1')) { const { ctx, page, errors } = await boot(browser, qs); await toPortal(page);
+    for (const qs of ['?lotta=0&start=porta&debug=1', '?per=elisa&lotta=0&start=porta&debug=1']) if (on('1')) { const { ctx, page, errors } = await boot(browser, qs); await toPortal(page);
       const info = await page.evaluate(() => { const A = __g.hall.alice; let held = false; for (let i = 0; i < 90; i++) { __g.sim(.5, 1 / 30); if (A.holding) held = true; } return { gate: !!A.gate, held, done: A.done, overlay: !!document.getElementById('pacman-sigil') }; });
       assert.equal(info.gate, true, qs + ': c\'e\' il Pac-Man'); assert.equal(info.held, true, qs + ': la sala aspetta il disegno'); assert.equal(info.overlay, true, qs + ': c\'e\' la guida'); assert.equal(info.done, false);
       assert.deepEqual(errors, [], 'nessun errore ' + qs); results[qs] = info; await ctx.close(); }
@@ -71,7 +71,7 @@ const arc = async (page, cx, cy, r, a0, a1, n = 70) => {
       const info = await page.evaluate(() => { const A = __g.hall.alice; let held = false; for (let i = 0; i < 90; i++) { __g.sim(.5, 1 / 30); if (A.holding) held = true; } return { gate: !!A.gate, held, done: A.done }; });
       assert.equal(info.gate, false); assert.equal(info.held, false); assert.ok(info.done); assert.deepEqual(errors, []); await ctx.close(); }
     // ---- 4) tutte le versioni: l'eclissi. Il soffitto si apre, lo sguardo sale, le figure salgono nel cielo, poi se ne va; il tetto resta aperto
-    if (on('4')) { const { ctx, page, errors } = await boot(browser, '?start=porta&debug=1'); await toPortal(page);
+    if (on('4')) { const { ctx, page, errors } = await boot(browser, '?lotta=0&start=porta&debug=1'); await toPortal(page);
       const start = await page.evaluate(() => { const A = __g.hall.alice; for (let i = 0; i < 160 && !A.holding; i++) __g.sim(.25, 1 / 30); const G = A.gate; return { state: G.state, ecl: !!G.openRoof, alive: A.debug.C.filter((x) => !x.dead && x.vis > .02).length, pitch: __g.camera.rotation.x }; });
       assert.ok(start.ecl && start.state === 'open' && start.alive >= 6, 'eclissi: prima si apre il tetto ' + JSON.stringify(start));
       await page.evaluate(() => { for (let i = 0; i < 40 && __g.hall.alice.gate.state !== 'draw'; i++) __g.sim(.25, 1 / 30); });
