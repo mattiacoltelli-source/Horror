@@ -174,7 +174,7 @@ export const figureVS = (rows, TURB_GLSL, clampGLSL) => `attribute float aCreatu
 
 export const figureFS = `#define GAIN .95   // presenza del velo (mai piu' di CAP: il fumo resta trasparente)
     #define CAP .48
-    uniform sampler2D uTex, uNoise; uniform float uTime;
+    uniform sampler2D uTex, uNoise; uniform float uTime, uGhost;
     varying float vSuck; varying vec2 vCast; varying vec3 vMot; varying vec2 vUv; varying float vA, vSeed, vSp, vMat, vEye; varying vec3 vCol, vEm; varying vec4 vFig; varying vec2 vTile;
     #include <fog_pars_fragment>
     ${MOTION_GLSL}
@@ -184,6 +184,7 @@ export const figureFS = `#define GAIN .95   // presenza del velo (mai piu' di CA
       return in_ * texture2D(uTex, (vec2(mod(t, 4.0), 1.0 - floor(t / 4.0)) + clamp(q, .004, .996)) * vec2(.25, .5), bias).r;
     }
     float gArm = 0.0;   // quanto questo punto e' un braccio alzato
+    vec2 gWisp = vec2(0.0);   // il braccio non ha contorni: il punto da cui si legge ondeggia nel fumo
     float lum(vec2 f, float bias) {
       vec2 q = vec2(vTile.y > .5 ? 1.0 - f.x : f.x, f.y);
       q -= figMove(vMot.x, q, uTime) * vMot.z;
@@ -191,8 +192,14 @@ export const figureFS = `#define GAIN .95   // presenza del velo (mai piu' di CA
       if (abs(vCast.x) <= .004) return tileAt(q, t, bias);
       int at = int(vCast.y + .5); float keep = 1.0, arms = 0.0;
       for (int i = 0; i < 2; i++) {
-        float side = i == 0 ? -1.0 : 1.0; vec2 src = armTurn(q, at, side, -vCast.x);   // da dove viene questo punto
-        float piece = tileAt(src, t, bias) * armMask(src, at, side); arms = max(arms, piece);
+        float side = i == 0 ? -1.0 : 1.0, piece = 0.0;
+        for (int k = 0; k < 3; k++) {   // il braccio e la sua scia: due fantasmi di se stesso un po' piu' indietro
+          float step_ = 1.0 - .24 * float(k); vec2 src = armTurn(q, at, side, -vCast.x * step_) + gWisp * (1.0 + .5 * float(k));
+          piece = max(piece, tileAt(src, t, bias + .6 + .9 * float(k)) * armMask(src, at, side) * (1.0 - .28 * float(k)));
+        }
+        float streak = texture2D(uNoise, q * vec2(2.6, 4.2) + vec2(side * uTime * .12, -uTime * .5)).r;
+        piece *= .5 + 1.4 * smoothstep(.25, .72, streak);   // a fili e a vuoti
+        arms = max(arms, piece);
         gArm = max(gArm, smoothstep(.04, .3, piece));
         keep *= 1.0 - armMask(q, at, side);
       }
@@ -214,8 +221,9 @@ export const figureFS = `#define GAIN .95   // presenza del velo (mai piu' di CA
         left = 1.0 - smoothstep(at - .04, at + .12, vSuck);
         left *= mix(1.0, smoothstep(0.0, .3, vUv.x) * smoothstep(0.0, .3, 1.0 - vUv.x) * smoothstep(0.0, .45, 1.0 - vUv.y), smoothstep(0.0, .3, vSuck));   // i fili tirati non devono mostrare il bordo del riquadro
       }
-      float foc = smoothstep(0.0, .35, abs(vCast.x));   // sta attaccando: la sagoma si fa netta ed esce dalla folla
-      float l = mix(lum(vUv + w * (1.0 - .6 * foc), .1), lum(vUv + w * 2.0, 2.6), (.28 + .3 * low) * (1.0 - .8 * foc));   // contorni morbidi, niente ritaglio
+      float foc = smoothstep(0.0, .35, abs(vCast.x));   // sta attaccando: esce appena dalla folla, sempre fumo
+      gWisp = (n1 * .09 + n2 * .055) * foc;
+      float l = mix(lum(vUv + w, .1), lum(vUv + w * 2.0, 2.6), .28 + .3 * low);   // contorni morbidi, niente ritaglio
       // volute che salgono e mangiano la figura: non e' mai piena due volte nello stesso punto
       float veil = texture2D(uNoise, vec2(vUv.x * 2.2 + n1.x * .5 + vSeed * 2.0, vUv.y * 1.2 - uTime * .11)).r;
       float holes = mix(.45 + .2 * smoothstep(.6, .85, vUv.y), 1.2, smoothstep(.22, .72, veil));
@@ -223,9 +231,9 @@ export const figureFS = `#define GAIN .95   // presenza del velo (mai piu' di CA
       float nz = texture2D(uNoise, vUv * 2.3 + vec2(vSeed * 5.0, -uTime * .1)).r;
       float grow = smoothstep(.0, .35, nz - (1.0 - vMat * 1.35) + .2);
       float ero = vSp * 1.35, gone = smoothstep(ero - .35, ero, nz * 1.1 + .02);
-      float a = min(l * GAIN * holes * (1.0 + 1.3 * foc), CAP + .34 * foc) * grow * gone * vA * left;
-      vec3 col = vCol * mix(1.2, 2.7, smoothstep(.1, .85, l)) * (1.0 + .3 * foc);
-      col = mix(col, vec3(.75, .07, .035) * (.5 + 1.1 * l), gArm * foc * .7);   // le braccia si accendono di rosso cupo
+      float a = min(l * GAIN * holes * (1.0 + .35 * foc), CAP) * grow * gone * vA * left * min(1.0, uGhost * (1.0 + .45 * foc) + gArm * foc * .6);
+      vec3 col = vCol * mix(1.2, 2.7, smoothstep(.1, .85, l));
+      col = mix(col, vec3(.8, .09, .05) * (.55 + 1.3 * l), gArm * foc * .6);   // le braccia prendono un riflesso rosso cupo
       // alone nelle orbite, del colore degli occhi: si vede anche da lontano, dove le orbite sono piccole
       vec2 dir = vec2(cos(vFig.w), sin(vFig.w)), p = vec2(vUv.x - .5 - vFig.x, (vUv.y - vFig.y) * 1.5);
       vec2 q1 = p - dir * vFig.z, q2 = p + dir * vFig.z;
@@ -279,7 +287,7 @@ const SUCK_GLSL = `if (kind < .5 && uSuckC[int(aCreature + .5)] > 0.0) {
 export function patchSmokeVS(src, rows) {
   let v = swap(src, 'varying vec2 vUv, vTm;', 'varying float vBody; varying vec2 vUv, vTm;');
   v = swap(v, 'vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);', `${SUCK_GLSL}\n        vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);`);
-  v = swap(v, 'void main() {\n        float spinUp', `${CAST_GLSL}\n      uniform float uSuckC[${rows}]; uniform vec3 uMouthW; uniform float uForm[${rows}]; uniform vec3 uMot[${rows}];\n      ${MOTION_GLSL}\n      void main() {\n        float spinUp`);
+  v = swap(v, 'void main() {\n        float spinUp', `${CAST_GLSL}\n      uniform float uGhost; uniform float uSuckC[${rows}]; uniform vec3 uMouthW; uniform float uForm[${rows}]; uniform vec3 uMot[${rows}];\n      ${MOTION_GLSL}\n      void main() {\n        float spinUp`);
   v = swap(v, 'p = c + vec3(aTarget.x * S1.w * L3.x, (aTarget.y + 1.05) * syw - 1.05 * S0.w, aTarget.z * S1.w);',
     `float far = F.z > .5 ? 1.0 + .01 * distance(cameraPosition, c) : 1.0;
           vec3 at = aTarget; vec3 mot = uMot[int(aCreature + .5)];
@@ -291,17 +299,20 @@ export function patchSmokeVS(src, rows) {
           int armTile; float castK = castOf(int(aCreature + .5), armTile);
           if (castK != 0.0) {
             float tall = 1.91 / mot.z; vec2 q = vec2((at.x - .08) / (tall * .6667) * mot.y + .5, (at.y + 1.05) / tall);
-            for (int i = 0; i < 2; i++) { float side = i == 0 ? -1.0 : 1.0; if (armMask(q, armTile, side) > .5) { q = armTurn(q, armTile, side, castK); break; } }
+            for (int i = 0; i < 2; i++) { float side = i == 0 ? -1.0 : 1.0; if (armMask(q, armTile, side) > .5) {
+              float lag = fract(phase * 5.17 + aB.x * 3.3);   // non tutte arrivano in cima: resta una scia
+              q = armTurn(q, armTile, side, castK * (1.0 - .45 * lag * lag)) + vec2(sin(phase * 3.0 + uTime * 2.1), cos(phase * 5.0 + uTime * 1.7)) * .035 * min(1.0, abs(castK)); break; } }
             at.x = (q.x - .5) * mot.y * tall * .6667 + .08; at.y = q.y * tall - 1.05;
           }
           p = c + vec3(at.x * S1.w * L3.x * far, (at.y + 1.05) * syw * far - 1.05 * S0.w, at.z * S1.w);`);
   return swap(v, '#include <fog_vertex>', `vBody = 1.0;
-        if (kind < .5) { vec4 Ff = st(5, int(aCreature + .5)); if (Ff.z > .5) vBody = mix(1.0, ${BODY_SMOKE.toFixed(2)}, Ff.x * uForm[int(aCreature + .5)]); }
+        if (kind < .5) { vec4 Ff = st(5, int(aCreature + .5)); if (Ff.z > .5) vBody = mix(1.0, ${BODY_SMOKE.toFixed(2)} * uGhost, Ff.x * uForm[int(aCreature + .5)]); }
         #include <fog_vertex>`);
 }
 export function patchSmokeFS(src) {
   let f = swap(src, 'void main() {\n    float t =', 'varying float vBody;\n  void main() {\n    float t =');
-  return swap(f, '#include <fog_fragment>', 'gl_FragColor.a *= mix(vBody, 1.0, smoothstep(0.0, .2, vk));\n    #include <fog_fragment>');
+  f = swap(f, 'varying float vBody;', 'uniform float uGhost; varying float vBody;');
+  return swap(f, '#include <fog_fragment>', 'gl_FragColor.a *= mix(vBody, mix(vBody, 1.0, uGhost < .999 ? .65 : 1.0), smoothstep(0.0, .2, vk));   // nei fantasmi le venature restano piu\' presenti del corpo\n    #include <fog_fragment>');
 }
 
 // crepe degli occhi: con gli occhi piccoli (orbite) viste da lontano il loro bagliore riempiva tutto il quadrato

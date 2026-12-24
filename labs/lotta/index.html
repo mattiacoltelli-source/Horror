@@ -13,6 +13,8 @@
 import * as THREE from 'three';
 import { createHallPortal } from '../../js/events/hall-portal.js';
 import { createHallCombat } from '../../js/events/hall-combat.js';
+import { PATTERN } from '../../js/events/hall-combat-rules.js';
+const PATTERN_N = PATTERN.length;
 import { tuneHallCrowd } from '../../js/events/creature-tuning.js';
 import { parseConfig } from '../../js/events/creature-config.js';
 import { HALL_CROWD } from '../../js/events/creature-saved.js';
@@ -31,7 +33,7 @@ mk(11.2, 44, 0, 0, -70, -Math.PI / 2, 0); mk(11.2, 44, 0, 5.6, -70, Math.PI / 2,
 for (const [x, z] of [[-3.4, -61.5], [3.6, -58], [3.6, -86.5], [-3.6, -86]]) { const l = new THREE.PointLight(0xffc27a, 6, 14, 2); l.position.set(x, 3.4, z); scene.add(l); }
 const group = new THREE.Group(); scene.add(group);
 
-let A = createHallPortal({ scene, group, audio: null, lights: null, lowQuality: low, figures: true });
+let A = createHallPortal({ scene, group, audio: null, lights: null, lowQuality: low, figures: true, ghost: .4 });
 try { const cfg = parseConfig(HALL_CROWD); if (cfg.ok) tuneHallCrowd(A).apply(cfg.params); } catch (e) { console.warn('aspetto della folla', e); }
 
 let audio = null;
@@ -40,7 +42,7 @@ addEventListener('pointerdown', unlock);
 
 const RESULT = { '': '', schivato: 'schivato', colpito: 'colpito', ricomincia: 'vite finite: si riparte' };
 const describe = (G) => G.state === 'ready' ? 'Scorri il dito per schivare: sinistra, destra, su (salto), giù (ti abbassi).'
-  : G.state === 'fight' ? `colpo ${G.step + 1}/8 ${RESULT[G.last] || ''}` : G.state === 'win' ? 'le bruciature si uniscono…' : 'Fine della prova. Nel gioco qui si apre il soffitto.';
+  : G.state === 'fight' ? `colpo ${G.step + 1}/${PATTERN_N} ${RESULT[G.last] || ''}` : G.state === 'win' ? 'le bruciature si uniscono…' : 'Fine della prova. Nel gioco qui si apre il soffitto.';
 const combat = createHallCombat({ group, camera, bus: () => audio && { ctx: audio, out: audio.destination }, lowQuality: low, onState: (G) => { st.textContent = describe(G); } });
 A.arm(combat);
 

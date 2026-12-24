@@ -7,19 +7,15 @@ const clamp = (v) => Math.max(0, Math.min(1, v)), ss = (v) => { v = clamp(v); re
 const tex = (name) => new URL(`../../assets/tex/${name}`, import.meta.url).href;
 
 const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
-// le immagini sono su nero: il nero diventa trasparente, il rosso puo' accendersi. uRep > 0: ripetuta a specchio in lunghezza
-const FRAG = `uniform sampler2D map; uniform float uTime, uOp, uGlow, uWarp, uDisc, uReveal, uRep, uAdd; uniform vec2 uFlip; uniform vec3 uTint; varying vec2 vUv;
+// le immagini sono su nero: il nero diventa trasparente, il rosso puo' accendersi
+const FRAG = `uniform sampler2D map; uniform float uTime, uOp, uGlow, uWarp, uDisc, uReveal, uAdd; uniform vec2 uFlip; uniform vec3 uTint; varying vec2 vUv;
 void main(){
   vec2 uv = mix(vUv, 1.0 - vUv, uFlip);
   uv += uWarp * vec2(sin(uv.y * 11.0 + uTime * 3.1) + .5 * sin(uv.y * 23.0 - uTime * 4.7), cos(uv.x * 9.0 + uTime * 2.6) + .5 * cos(uv.x * 21.0 - uTime * 3.9));
-  vec3 c;
-  if (uRep > 0.0) {   // crepa lunga: la stessa rete ripetuta a specchio, due strati sfalsati per non vedere le singole stelle
-    float m1 = 1.0 - abs(mod(uv.y * uRep, 2.0) - 1.0), m2 = 1.0 - abs(mod(uv.y * uRep * 1.3 + .7, 2.0) - 1.0);
-    c = max(texture2D(map, vec2(.2 + .6 * clamp(uv.x, 0.0, 1.0), .2 + .6 * m1)).rgb, texture2D(map, vec2(.8 - .6 * clamp(uv.x, 0.0, 1.0), .22 + .56 * m2)).rgb);
-  } else c = texture2D(map, clamp(uv, 0.0, 1.0)).rgb;
+  vec3 c = texture2D(map, clamp(uv, 0.0, 1.0)).rgb;
   float lum = max(c.r, max(c.g, c.b)), hot = smoothstep(.015, .25, c.r - max(c.g, c.b));
   vec2 edge = min(vUv, 1.0 - vUv);
-  float a = smoothstep(.004, .04, lum) * (uRep > 0.0 ? smoothstep(0.0, .12, edge.x) : smoothstep(0.0, .05, min(edge.x, edge.y)));
+  float a = smoothstep(.004, .04, lum) * smoothstep(0.0, .05, min(edge.x, edge.y));
   if (uDisc > 0.0) a = max(a, uDisc * smoothstep(.34, .2, length(vUv - .5)));
   a *= uOp * smoothstep(0.0, .1, uReveal - (1.0 - vUv.y));
   vec3 col = c * (1.0 + uGlow * hot * 4.0);
@@ -29,13 +25,37 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
+// LA CREPA: pietra spaccata (con la sua trasparenza, cosi' il nero dell'abisso resta nero) e, a parte, dove si accende:
+// R = fondo della fessura, G = riverbero sulle labbra di pietra. uGap la spalanca: le due sponde si allontanano.
+const FISSURE = `uniform sampler2D map, emap; uniform float uTime, uOp, uRep, uReveal, uHeat, uGap; varying vec2 vUv;
+float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+void main(){
+  float y = vUv.y * uRep;
+  float d = vUv.x - .5 + .034 * sin(y * 4.1) + .019 * sin(y * 11.3 + 1.7) + .012 * (vn(vec2(y * 17.0, 3.0)) - .5);   // non corre mai dritta
+  float ad = abs(d), gap = uGap * (.55 + .9 * vn(vec2(y * 9.0, 7.0)));
+  vec2 uv = vec2(.5 + sign(d) * max(ad - gap, 0.0), y);
+  float inside = 1.0 - smoothstep(gap * .75, gap + .003, ad);
+  vec4 c = texture2D(map, uv); vec2 g = texture2D(emap, uv).rg;
+  // in fondo all'abisso: braci che scorrono lente, a chiazze; il resto resta nero
+  float n = vn(vec2(d * 55.0 + 9.0, y * 13.0 - uTime * 1.3)) * .6 + vn(vec2(d * 130.0, y * 34.0 - uTime * 2.6)) * .4;
+  float ember = max(g.r, inside * .7) * smoothstep(.36, .82, n);
+  vec3 col = mix(c.rgb * .85, vec3(.002, 0.0, 0.0), max(inside, g.r * .8));
+  col += (vec3(.2, .004, .001) * ember + vec3(.014, .0004, .0002) * max(g.r, inside) + vec3(.026, .0006, .0003) * g.g) * uHeat;
+  float a = max(c.a, inside) * uOp * smoothstep(0.0, .1, uReveal - (1.0 - vUv.y)) * smoothstep(0.0, .22, 1.0 - vUv.y);
+  gl_FragColor = vec4(col, a);
+  #include <colorspace_fragment>
+}`;
+
 export function createHallAttacks({ parent, lowQuality = false }) {
   const loader = new THREE.TextureLoader();
   const load = (n) => new Promise((done) => loader.load(tex(n), (t) => { t.colorSpace = THREE.SRGBColorSpace; done(t); }, undefined, () => done(new THREE.Texture())));
   const T = {}; let handScene = null;
-  const ready = Promise.all([load('hall_core.webp'), load('hall_scythe.webp'), load('hall_cracks.webp'),
+  const ready = Promise.all([load('hall_core.webp'), load('hall_scythe.webp'), load('hall_cracks.webp'), load('hall_fissure.webp'), load('hall_fissure_glow.webp'),
     new GLTFLoader().loadAsync(new URL('../../assets/models/wall_hand.glb', import.meta.url).href).catch((e) => { console.warn('mano non disponibile', e); return null; })])
-    .then(([core, scythe, cracks, hand]) => { Object.assign(T, { core, scythe, cracks }); handScene = hand?.scene || null; });
+    .then(([core, scythe, cracks, fissure, glow, hand]) => {
+      glow.colorSpace = THREE.NoColorSpace; for (const t of [fissure, glow]) { t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.needsUpdate = true; }
+      Object.assign(T, { core, scythe, cracks, fissure, glow }); handScene = hand?.scene || null; });
 
   const glowCanvas = document.createElement('canvas'); glowCanvas.width = glowCanvas.height = 64;
   { const g = glowCanvas.getContext('2d'), r = g.createRadialGradient(32, 32, 1, 32, 32, 32); r.addColorStop(0, 'rgba(255,190,170,1)'); r.addColorStop(.25, 'rgba(255,40,20,.8)'); r.addColorStop(1, 'rgba(120,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }
@@ -45,9 +65,9 @@ export function createHallAttacks({ parent, lowQuality = false }) {
   { const g = pitCanvas.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,.95)'); r.addColorStop(.6, 'rgba(0,0,0,.7)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }
   const pitTex = new THREE.CanvasTexture(pitCanvas);
   const geo = new THREE.PlaneGeometry(1, 1), live = new Set(), owned = new Set();
-  const mat = (map, { add = false, glow = 1, warp = .008, disc = 0, rep = 0, flip = [0, 0], tint = [1, 1, 1] } = {}) => {
+  const mat = (map, { add = false, glow = 1, warp = .008, disc = 0, flip = [0, 0], tint = [1, 1, 1] } = {}) => {
     const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending,
-      uniforms: { map: { value: map }, uTint: { value: new THREE.Vector3(...tint) }, uTime: { value: 0 }, uOp: { value: 0 }, uGlow: { value: glow }, uWarp: { value: warp }, uDisc: { value: disc }, uReveal: { value: 2 }, uRep: { value: rep }, uAdd: { value: add ? 1 : 0 }, uFlip: { value: new THREE.Vector2(...flip) } },
+      uniforms: { map: { value: map }, uTint: { value: new THREE.Vector3(...tint) }, uTime: { value: 0 }, uOp: { value: 0 }, uGlow: { value: glow }, uWarp: { value: warp }, uDisc: { value: disc }, uReveal: { value: 2 }, uAdd: { value: add ? 1 : 0 }, uFlip: { value: new THREE.Vector2(...flip) } },
       vertexShader: VERT, fragmentShader: FRAG });
     owned.add(m); return m;
   };
@@ -56,7 +76,7 @@ export function createHallAttacks({ parent, lowQuality = false }) {
   const flare = (group, at, size = 1) => {   // gli occhi (e le mani) di chi attacca si accendono
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0, fog: false }));
     s.position.copy(at); s.renderOrder = 9; group.add(s); owned.add(s.material);
-    return (t, warn, to) => { const k = ss(t / (warn * .5)) * (1 - ss((t - warn * .55) / (warn * .25))); if (to) s.position.copy(to); s.material.opacity = k * (size < 1 ? .7 : 1); s.scale.setScalar(size * (.4 + 1.5 * k * (1 + .12 * Math.sin(t * 31)))); };
+    return (t, warn, to) => { const k = ss(t / (warn * .5)) * (1 - ss((t - warn * .55) / (warn * .25))); if (to) s.position.copy(to); s.material.opacity = k * (size < 1 ? .5 : 1); s.scale.setScalar(size * (.4 + 1.5 * k * (1 + .12 * Math.sin(t * 31)))); };
   };
 
   const BUILD = {
@@ -69,7 +89,7 @@ export function createHallAttacks({ parent, lowQuality = false }) {
       return (t) => {
         const tc = o.warn * .52;
         let s, op = 1, gl = 1;
-        if (t < tc) { const u = clamp(t / tc); P.copy(start); s = lerp(.2, 2.1, ss(u)) * (1 - .25 * ss((u - .75) / .25)); op = ss(u * 1.6); gl = .5 + 1.6 * u * u; }
+        if (t < tc) { const u = clamp(t / tc); P.copy(start); s = lerp(.2, 1.45, ss(u)) * (1 - .25 * ss((u - .75) / .25)); op = ss(u * 1.6); gl = .5 + 1.6 * u * u; }
         else { at((t - tc) / (o.warn - tc), P); s = 1.35; gl = 1.8; op = 1 - ss((t - o.warn - .12) / .2); }
         set(body, P.x, P.y, P.z, s, s, P.z > .4 ? 0 : op); set(glow, P.x, P.y, P.z + .02, s * 1.12, s * 1.12, P.z > .4 ? 0 : op * gl * .6);
         body.rotation.z = t * 1.7; glow.rotation.z = -t * 2.3;
@@ -97,26 +117,30 @@ export function createHallAttacks({ parent, lowQuality = false }) {
     },
     // FRATTURA: la crepa corre sul pavimento dal mostro fino a te, poi il punto esplode in fumo rosso
     fracture(g, o) {
-      const len = Math.max(6, -o.from.z - .8), x = -o.safe * .65, w = 1.8;
-      const pit = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: pitTex, transparent: true, opacity: 0, depthWrite: false, fog: false })); pit.renderOrder = 5; pit.rotation.x = -Math.PI / 2; pit.position.set(x, .02, -.8 - len / 2); pit.scale.set(w * 1.5, len * 1.15, 1); g.add(pit); owned.add(pit.material);
-      const lane = quad(g, mat(T.cracks, { glow: .05, warp: .006, rep: len / w, tint: [.34, .09, .09] }), 6), hot = quad(g, mat(T.cracks, { add: true, glow: .2, rep: len / w, tint: [.34, .012, .008] }), 7);
-      for (const m of [lane, hot]) m.rotation.x = -Math.PI / 2;
+      const near = .6, len = Math.max(6, -o.from.z) + near, x = -o.safe * .2, w = 2.6, zc = near - len / 2;
+      const pit = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: pitTex, transparent: true, opacity: 0, depthWrite: false, fog: false })); pit.renderOrder = 5; pit.rotation.x = -Math.PI / 2; pit.position.set(x, .02, zc); pit.scale.set(w * 1.3, len * 1.1, 1); g.add(pit); owned.add(pit.material);
+      const stone = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: VERT, fragmentShader: FISSURE,
+        uniforms: { map: { value: T.fissure }, emap: { value: T.glow }, uTime: { value: 0 }, uOp: { value: 0 }, uRep: { value: len / w }, uReveal: { value: 0 }, uHeat: { value: 0 }, uGap: { value: 0 } } });
+      owned.add(stone);
+      const lane = quad(g, stone, 6); lane.rotation.x = -Math.PI / 2;
       const spout = Array.from({ length: lowQuality ? 3 : 5 }, (_, i) => { const m = quad(g, mat(T.scythe, { glow: .2, warp: .035, tint: i % 2 ? [.08, .03, .04] : [.34, .06, .05] })); m.rotation.z = Math.PI / 2; m.rotation.y = (i - 2) * .5; return m; });
       return (t) => {
-        const k = clamp(t / (o.warn * .92)), fade = 1 - ss((t - o.warn - .25) / .45), pulse = .75 + .25 * Math.sin(t * (8 + 14 * k));
-        pit.material.opacity = .9 * fade * ss(k * 1.4);
-        for (const [m, op] of [[lane, fade], [hot, fade * pulse * (.15 + .85 * ss((t - o.warn * .7) / (o.warn * .3)))]]) { set(m, x, .03, -.8 - len / 2, w, len, op); m.material.uniforms.uReveal.value = k * 1.12; }
+        const k = clamp(t / (o.warn * .92)), fade = 1 - ss((t - o.warn - .25) / .45), pulse = .8 + .2 * Math.sin(t * (8 + 14 * k)), burst = ss((t - o.warn * .72) / (o.warn * .28));
+        pit.material.opacity = .65 * fade * ss(k * 1.4);
+        set(lane, x, .03, zc, w, len, fade); const u = stone.uniforms; u.uReveal.value = k * 1.12; u.uHeat.value = (.18 + .4 * k + .9 * burst) * pulse; u.uGap.value = .065 * ss((t - o.warn + .14) / .2);
         const e = ss((t - o.warn + .06) / .16);
-        spout.forEach((m, i) => { const h = 3.6 * e * (.7 + .15 * i); set(m, x + (i - 2) * .32, h * .42, -1.3 - .55 * i, h, 1.3, e * fade * (t > o.warn - .06 ? 1 : 0)); });
+        spout.forEach((m, i) => { const h = 3.6 * e * (.7 + .15 * i); set(m, x + (i - 2) * .32, h * .42, -1.3 - .55 * i, h, 1.3, .5 * e * fade * (t > o.warn - .06 ? 1 : 0)); });
       };
     },
     // IL PUGNO DELL'ABISSO: la mano si addensa in alto, si stringe, si tira indietro e ti piomba addosso dalle nocche
     hand(g, o) {
       const rig = new THREE.Group(); g.add(rig);
       const skin = new THREE.MeshLambertMaterial({ color: 0x0b0607, transparent: true });   // Lambert: nessun riflesso, resta nera anche sotto i lampioni
-      skin.onBeforeCompile = (s) => {   // pelle carbonizzata: quasi nera, bordo rosso cupo, poche vene accese
+      const smokeT = { value: 0 };
+      skin.onBeforeCompile = (s) => {   // pugno di fumo nero e denso: bordo rosso cupo, contorni che ribollono e si sfaldano
+        s.uniforms.uT = smokeT;
         s.vertexShader = 'varying vec3 vBind;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBind = position;');
-        s.fragmentShader = `varying vec3 vBind;
+        s.fragmentShader = `varying vec3 vBind; uniform float uT;
           float hh(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
           float vn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
             return mix(mix(mix(hh(i), hh(i + vec3(1,0,0)), f.x), mix(hh(i + vec3(0,1,0)), hh(i + vec3(1,1,0)), f.x), f.y), mix(mix(hh(i + vec3(0,0,1)), hh(i + vec3(1,0,1)), f.x), mix(hh(i + vec3(0,1,1)), hh(i + vec3(1,1,1)), f.x), f.y), f.z); }
@@ -124,7 +148,10 @@ export function createHallAttacks({ parent, lowQuality = false }) {
           vec3 nn = normalize(vNormal); float rim = pow(1.0 - abs(dot(nn, normalize(vViewPosition))), 2.4);
           float grain = vn(vBind * 95.0) * .6 + vn(vBind * 230.0) * .4, vein = 1.0 - smoothstep(.0, .035, abs(vn(vBind * 34.0 + grain * .8) - .5));
           diffuseColor.rgb *= .1 + .5 * grain;
-          float tail = 1.0 - smoothstep(.04, .2, vBind.y + (grain - .5) * .09); diffuseColor.a *= tail;   // l'avambraccio si sfalda nel buio, niente tubo mozzato
+          float tail = 1.0 - smoothstep(.0, .2, vBind.y + (grain - .5) * .09);
+          float face_ = abs(dot(normalize(vNormal), normalize(vViewPosition)));
+          float boil = vn(vBind * 24.0 + vec3(0.0, -uT * 2.2, uT * .7)) * .65 + vn(vBind * 61.0 + vec3(uT * 1.6, -uT * 3.4, 0.0)) * .35;
+          diffuseColor.a *= tail * smoothstep(.2, .68, face_ * .55 + boil * .75) * .78;   // l'avambraccio si sfalda nel buio, niente tubo mozzato
           totalEmissiveRadiance += vec3(.27, .01, .005) * rim * (.35 + 1.1 * grain) + vec3(.3, .009, .004) * vein * smoothstep(.45, .75, grain) + vec3(.026, .019, .022) * pow(max(dot(nn, normalize(vec3(-.3, .8, .5))), 0.0), 2.0) * (.5 + grain);`);
       };
       owned.add(skin);
@@ -151,12 +178,13 @@ export function createHallAttacks({ parent, lowQuality = false }) {
         const lead = o.lead?.() ?? 0; if (Math.abs(lead) > Math.abs(drift)) drift = lead;   // il pugno ti segue un poco: ti passa accanto invece di uscire dall'inquadratura
         P.x += drift * .42 * ss((t - tr) / .3);
         P.x += Math.sin(t * 57) * shake; P.y += Math.cos(t * 49) * shake;
-        rig.position.copy(P); rig.rotation.set(0, s * .28, -s * .45 * (1 - ss(t / o.warn) * .6));
+        smokeT.value = t; rig.position.copy(P); rig.rotation.set(0, s * .28, -s * .45 * (1 - ss(t / o.warn) * .6));
         if (model) { model.rotation.set(pitch, 0, 0); model.position.copy(core).multiplyScalar(-S).applyEuler(model.rotation); }
         skin.opacity = ss(t / .3) * (1 - ss((t - o.warn - .12) / .3)); rig.visible = skin.opacity > .01;
         for (const b of bones) b.quaternion.copy(b.userData.q0).multiply(q.setFromAxisAngle(X, lerp(-.15, -1.5, clench) * (b.name.startsWith('thumb') ? .66 : 1)));
         back.set(-s * .25, .55, -1).normalize();   // scia di fumo nero lungo il braccio (ne nasconde la fine)
-        smoke.forEach((m, i) => { const d = .5 + .42 * i, h = 1.5 + .28 * i; set(m, P.x + back.x * d + Math.sin(t * 3 + i * 2) * .12, P.y + back.y * d + Math.cos(t * 2.3 + i) * .12, P.z + back.z * d - .25, h * 1.6, h * .7, .85 * skin.opacity * (1 - i * .1)); m.rotation.z = Math.atan2(back.y, back.x) + Math.sin(t * 2 + i) * .4; });
+        smoke.forEach((m, i) => { const d = .5 + .42 * i, h = 1.5 + .28 * i; const near = i < 2;   // i primi due lo avvolgono: non resta un contorno netto
+          set(m, P.x + (near ? (i - .5) * .25 : back.x * d) + Math.sin(t * 3 + i * 2) * .12, P.y + (near ? 0 : back.y * d) + Math.cos(t * 2.3 + i) * .12, P.z + (near ? .35 : back.z * d - .25), h * 1.6, h * (near ? 1.0 : .7), (near ? .55 : .85) * skin.opacity * (1 - i * .1)); m.rotation.z = Math.atan2(back.y, back.x) + Math.sin(t * 2 + i) * .4; });
       };
     },
   };
@@ -167,7 +195,7 @@ export function createHallAttacks({ parent, lowQuality = false }) {
     spawn(type, o) {
       const g = new THREE.Group(); parent.add(g);
       const before = new Set(owned), step = BUILD[type](g, o), eye = o.eyes ? flare(g, o.eyes, .45) : null;
-      const fists = o.hands ? [0, 1].map(() => flare(g, new THREE.Vector3(), .65)) : null;
+      const fists = o.hands ? [0, 1].map(() => flare(g, new THREE.Vector3(), .4)) : null;
       const mine = [...owned].filter((m) => !before.has(m));
       const a = { type, t: -(o.delay || 0), group: g, update(dt) { a.t += dt; g.visible = a.t >= 0; if (a.t < 0) return; for (const m of mine) if (m.uniforms) m.uniforms.uTime.value = a.t; step(a.t); eye?.(a.t, o.warn, o.eyes); if (fists) o.hands().forEach((p, i) => fists[i]?.(a.t, o.warn, p)); if (a.t > o.warn + .8) a.remove(); },
         remove() { if (!live.delete(a)) return; parent.remove(g); for (const m of mine) { m.dispose(); owned.delete(m); } } };

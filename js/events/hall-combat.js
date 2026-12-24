@@ -1,5 +1,5 @@
 // COMBATTIMENTO NELLA SALA — la regia. Si aggancia al portale come la sequenza del Pac-Man (A.arm): quando le figure sono arrivate il tempo
-// della sala si ferma e partono gli otto colpi. Ogni colpo schivato lascia una bruciatura a terra; insieme disegnano il Pac-Man.
+// della sala si ferma e partono i sei colpi. Ogni colpo schivato lascia una bruciatura a terra; insieme disegnano il Pac-Man.
 // Nel gioco: solo versione Alice (?lotta=0 lo spegne), davanti alla scena dell'eclissi (chainCombat). Prova a colpi singoli in labs/lotta/.
 import * as THREE from 'three';
 import { handAt, eyeHeight, ARMS } from './hall-figures.js';
@@ -34,13 +34,13 @@ export function createHallCombat({ group, camera, player = null, controls = null
   const E0 = new THREE.Vector3(), Es = new THREE.Vector3(), AIM = new THREE.Vector3(), Q0 = new THREE.Quaternion(), QA = new THREE.Quaternion(), Q = new THREE.Quaternion(), EU = new THREE.Euler(0, 0, 0, 'YXZ'), V = new THREE.Vector3(), R = new THREE.Vector3(), M4 = new THREE.Matrix4();
   let glide = 1.2, kept = false, A = null, items = [], wait = 0, intro = 0, slow = 0, shake = 0, flash = 0, saved = null, fov0 = 68, ui = null, swipe = null, seen = new Set(), failed = false, owner = null;
 
-  // ---- bruciature: otto punti di un cerchio con lo spicchio della bocca a destra
+  // ---- bruciature: sei punti di un cerchio con lo spicchio della bocca a destra
   const marks = []; let heart = null;
   const decal = (x, z, size) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: attacks.textures.cracks, color: 0x9c2416, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     m.rotation.x = -Math.PI / 2; m.position.set(x, .025, z); m.scale.setScalar(size); m.renderOrder = 6; root.add(m); return m;
   };
-  const markAt = (i) => { const a = (40 + i * 40) * Math.PI / 180; return decal(Math.cos(a) * 1.7, -7.4 - Math.sin(a) * 1.7, 1.35); };
+  const markAt = (i) => { const a = (40 + i * 280 / (PATTERN.length - 1)) * Math.PI / 180; return decal(Math.cos(a) * 1.7, -7.4 - Math.sin(a) * 1.7, 1.35); };
   const clearMarks = (from = 0) => { for (const m of marks.splice(from)) { root.remove(m); m.geometry.dispose(); m.material.dispose(); } if (!from && heart) { root.remove(heart); heart.geometry.dispose(); heart.material.dispose(); heart = null; } };
 
   // ---- quasi niente interfaccia: tre braci per le vite, un bordo rosso quando colpito, una freccia tenue la prima volta
@@ -65,7 +65,7 @@ export function createHallCombat({ group, camera, player = null, controls = null
     for (const c of list) {
       const p = toLocal(c.pos[0], c.pos[1], c.pos[2]); if (p.z > -5) continue;
       const T = A.tileOf?.(c), off = Math.max(0, Math.abs(p.x) + p.z * .27);   // fuori dall'inquadratura o senza braccia: solo se non c'e' altro
-      const s = Math.abs(p.x - (-safe * 1.6)) + Math.random() * 1.2 - p.z * .22 - (c.tier === 2 ? 1 : 0) + off * 6 + (T && ARMS[T.tile] ? ([5, 6, 3, 1].includes(T.tile) ? 0 : 6) : 20);   // meglio se davanti e con le braccia ben staccate
+      const s = Math.abs(p.x - (-safe * 1.6)) + Math.random() * 1.2 - p.z * .55 - (c.tier === 2 ? 1 : 0) + off * 6 + (T && ARMS[T.tile] ? ([5, 6, 3, 1].includes(T.tile) ? 0 : 6) : 20);   // meglio se davanti e con le braccia ben staccate
       if (s < score) { score = s; best = c; }
     }
     if (!best) return { from: new THREE.Vector3(-safe * 2, 1.4, -14), eyes: null };
