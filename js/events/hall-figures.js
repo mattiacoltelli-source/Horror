@@ -1,4 +1,4 @@
-// SALA DELLA FOLLA — figure di fumo (solo versione Alice), al posto dei tre volti con le corna.
+// SALA DELLA FOLLA — figure di fumo (tutte le versioni; ?figure=0: i volti di prima), al posto dei tre volti con le corna.
 // Sette sagome in un'unica immagine (portal-figures.webp, 4 x 2 tessere, la luminosita' e' la trasparenza).
 // Chi fa la figura e' il fumo: le particelle dei mostri (le stesse del mostro del tunnel, con i capillari) hanno come
 // bersaglio i punti della sagoma, quindi escono sciolte dal portale e si addensano in quella forma. L'immagine e' solo un
