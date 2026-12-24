@@ -12,6 +12,7 @@ const SPOTS = 22;   // punti in cui nascono le volute: gli stessi per il fumo e 
 const SKY_VERT = `varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); }`;   // sempre centrato su chi guarda
 const SKY_FRAG = `precision highp float;
   uniform float uTime, uOpen, uShow, uMouth, uRad, uSuck, uFlow, uT, uMode, uPull; uniform vec3 uC; uniform vec3 uSpot[SPOTS]; varying vec3 vDir;
+  uniform vec4 uEye; uniform float uPup;   // occhio (versione solida): apertura delle palpebre, sguardo x/y, intensita'; larghezza della pupilla
   float h3(vec3 p) { p = fract(p * .3183099 + vec3(.1, .2, .3)); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float vn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
     return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
@@ -81,16 +82,51 @@ const SKY_FRAG = `precision highp float;
         rockCol = vec3(.0016, .0018, .0030) + vec3(.017, .023, .044) * key * key * (.35 + 1.3 * relief) * (.55 + .8 * h)
           + vec3(.040, .006, .050) * pow(max(dot(N, Lp), 0.), 2.) * (.4 + 1.2 * relief)
           + vec3(.070, .092, .160) * pow(1. - z, 4.) * smoothstep(-.1, .9, dot(N.xy, Lk.xy));
-        // 7: occhio: una fessura a mandorla che scende verso il muso, infossata in un'ombra
+        // 7: occhio predatore dentro un'orbita scavata: iride fibrosa, pupilla verticale, cornea umida, palpebre che affiorano dal fumo
         vec2 eq = q - (m * .12 - k * .52);
-        vec2 er = vec2(eq.x * .921 + eq.y * .389, -eq.x * .389 + eq.y * .921);
-        rockCol *= 1. - .85 * exp(-dot(er / vec2(.17, .095), er / vec2(.17, .095)));
-        float ex = er.x / .095, arch = max(0., 1. - ex * ex);
-        float top = (.020 + .006 * ex) * arch, bot = -.026 * arch;
-        float ball = smoothstep(-.006, .006, top - er.y) * smoothstep(-.006, .006, er.y - bot) * step(abs(ex), 1.);
-        float slit = smoothstep(1., .3, length((er - vec2(-.012, -.003)) / vec2(.008, .030)));
-        rockCol += vec3(.045, .018, .002) * exp(-dot(er / vec2(.10, .045), er / vec2(.10, .045)));
-        rockCol = mix(rockCol, mix(vec3(.30, .085, .008), vec3(.72, .40, .06), exp(-dot(er / vec2(.045, .022), er / vec2(.045, .022)))) * (1. - .85 * slit), ball);
+        vec2 er = vec2(eq.x * .929 + eq.y * .371, -eq.x * .371 + eq.y * .929);          // scende verso il muso
+        rockCol *= 1. - .93 * exp(-pow(length(er / vec2(.215, .130)), 3.));             // cavita'
+        float ex = er.x / .132, arch = pow(max(0., 1. - ex * ex), .75);
+        float warp = (vn(vec3(er * 34., 2.)) - .5) * .009 + (vn(vec3(er * 90., 5.)) - .5) * .004;
+        float top = (.040 + .021 * ex) * arch * uEye.x - .006 * (1. - uEye.x) + warp;   // palpebra alta pesante: piu' bassa davanti
+        float bot = -.036 * arch * (.45 + .55 * uEye.x) + warp * .6;
+        float ball = smoothstep(-.004, .004, top - er.y) * smoothstep(-.004, .004, er.y - bot) * step(abs(ex), 1.);
+        // pelle: arcata che incombe, piega sopra la palpebra, bordi appena lucidi
+        float brow = er.y - (.078 + .036 * ex - .020 * ex * ex);
+        rockCol += vec3(.020, .022, .038) * exp(-brow * brow / .00035) * smoothstep(1.35, .5, abs(ex)) * (.4 + 1.1 * vn(vec3(er * 28., 1.)));
+        float fold = er.y - top - .022 - .006 * ex;
+        rockCol *= 1. - .55 * exp(-fold * fold / .00008) * arch;
+        rockCol += vec3(.022, .012, .018) * exp(-pow((er.y - top - .007) / .006, 2.)) * arch;
+        rockCol += vec3(.040, .016, .012) * exp(-pow((er.y - bot + .006) / .0045, 2.)) * arch;
+        // calore che l'occhio getta sulla carne li' intorno, poco
+        rockCol += vec3(.026, .009, .001) * exp(-dot(er / vec2(.15, .085), er / vec2(.15, .085))) * uEye.x * uEye.w;
+        if (ball > 0.) {
+          vec2 g = eq - uEye.yz;                                    // centro dell'iride: segue lo sguardo
+          float r = length(g / vec2(1., .96)), an = atan(g.y, g.x), ri = .056;
+          float fib = vn(vec3(an * 11., r * 46., 1.)) * .55 + vn(vec3(an * 29., r * 110., 4.)) * .45;
+          float spots = smoothstep(.66, .86, vn(vec3(g * 150., 7.)));
+          vec3 iris = mix(vec3(.66, .36, .022), vec3(.46, .12, .004), smoothstep(.12, .72, r / ri));
+          iris = mix(iris, vec3(.17, .028, .002), smoothstep(.66, 1., r / ri));
+          iris *= .22 + 1.4 * fib;
+          iris = mix(iris, vec3(.10, .025, .004), spots * .55);
+          iris += vec3(.30, .15, .01) * exp(-pow((r - .019 - .006 * fib) / .0055, 2.));       // collaretto
+          vec3 sclera = mix(vec3(.105, .040, .010), vec3(.022, .005, .002), smoothstep(.05, .13, length(eq)));
+          sclera += vec3(.07, .006, .002) * smoothstep(.62, .8, vn(vec3(eq.x * 75., eq.y * 190., 3.)));   // venature
+          vec3 eye = mix(iris, sclera, smoothstep(ri - .006, ri + .004, r + (fib - .5) * .006));
+          eye *= 1. - .65 * exp(-pow((r - ri) / .006, 2.));                                   // anello scuro
+          float ph = .052, py = g.y / ph;
+          float pw = uPup * pow(max(0., 1. - py * py), .9) + (vn(vec3(g.y * 160., 2., 1.)) - .5) * .0014;
+          float pup = smoothstep(.0022, -.0018, abs(g.x + .06 * g.y) - pw) * step(abs(py), 1.);
+          eye = mix(eye, vec3(.0008, .0004, .0002), pup);
+          eye *= (.72 + .5 * uEye.w) * (1. + .3 * uSuck);
+          eye *= 1. - .80 * smoothstep(.026, .0, top - er.y);                                 // ombra della palpebra
+          eye *= 1. - .45 * smoothstep(.016, .0, er.y - bot);
+          eye *= .45 + .55 * smoothstep(1.02, .45, abs(ex));                                  // il globo gira nel buio agli angoli
+          vec2 h1 = (g - vec2(-.019, .016)) / vec2(.0085, .006), h2_ = (g - vec2(.021, -.015)) / vec2(.016, .005);
+          eye += vec3(.55, .60, .72) * smoothstep(1., .2, length(h1)) * .9 + vec3(.14, .10, .07) * exp(-dot(h2_, h2_));   // riflessi umidi
+          eye += vec3(.20, .15, .12) * exp(-pow((er.y - bot - .004) / .0022, 2.)) * smoothstep(.9, .3, abs(ex)) * (.5 + .8 * vn(vec3(er.x * 120., uTime * .3, 1.)));
+          rockCol = mix(rockCol, eye, ball);
+        }
       }
 #endif
       // gola: dentro la bocca le stelle si vedono ancora, con un alone scuro che le inghiotte
@@ -160,6 +196,16 @@ const SKY_FRAG = `precision highp float;
         float root_ = smoothstep(.040, -.004, abs(di + .014)) * smoothstep(.16, .34, p.x);
         col = mix(col, vec3(.008, .007, .018) * (.6 + .9 * puff), root_ * .8 * open_ * vis * uShow * body);
       }
+      // il fumo attraversa l'orbita: filamenti lenti, ogni tanto quasi lo coprono
+      if (len < 1.2) {
+        vec2 eq2 = q - (m * .12 - k * .52);
+        float near_ = exp(-pow(length(eq2 / vec2(.20, .12)), 4.));
+        float bend_ = (fbm(vec3(eq2 * 7., uTime * .09)) - .5) * .11;
+        float f1 = smoothstep(.46, .70, fbm(vec3((eq2.x + uTime * .018) * 8., (eq2.y + bend_) * 34., uTime * .06)));
+        float hide_ = smoothstep(.45, .85, vn(vec3(uTime * .13, 3., 1.)));
+        float rimS = smoothstep(.55, 1.25, length(eq2 / vec2(.14, .062)));
+        col = mix(col, vec3(.018, .019, .036), min(.9, f1 * (.55 + .35 * hide_) + rimS * f1 * .4) * near_ * vis);
+      }
       // 6 (davanti): veli di fumo che gli passano sopra, a due velocita'
       if (len < 1.5) {
         float v1 = smoothstep(.50, .82, fbm(vec3(q * vec2(1.5, 3.1) + vec2(uTime * .085, 0.), uTime * .04)));
@@ -198,10 +244,28 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
   const sigil = createPacmanSigil({ smoke: Tn.smokeDraw }); G.sigil = sigil;
   const clamp = (v) => Math.max(0, Math.min(1, v)), ss = (v) => { v = clamp(v); return v * v * (3 - 2 * v); }, lerp = (a, b, k) => a + (b - a) * k;
 
-  const U = { uTime: { value: 0 }, uOpen: { value: 0 }, uShow: { value: 0 }, uMouth: { value: .03 }, uRad: { value: Tn.radius }, uSuck: { value: 0 }, uFlow: { value: 0 }, uT: { value: -1 }, uMode: { value: 1 }, uPull: { value: Tn.smokeDraw ? 1 : 0 }, uSpot: { value: Array.from({ length: SPOTS }, () => new THREE.Vector3()) }, uC: { value: new THREE.Vector3(0, .5, -.87) } };
+  const U = { uTime: { value: 0 }, uOpen: { value: 0 }, uShow: { value: 0 }, uMouth: { value: .03 }, uRad: { value: Tn.radius }, uSuck: { value: 0 }, uFlow: { value: 0 }, uT: { value: -1 }, uEye: { value: new THREE.Vector4(1, 0, 0, 1) }, uPup: { value: .0085 }, uMode: { value: 1 }, uPull: { value: Tn.smokeDraw ? 1 : 0 }, uSpot: { value: Array.from({ length: SPOTS }, () => new THREE.Vector3()) }, uC: { value: new THREE.Vector3(0, .5, -.87) } };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(45, 32, 20), new THREE.ShaderMaterial({ uniforms: U, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG.replaceAll('MOUTH_AX', Tn.mouthAx.toFixed(3)).replaceAll('SPOTS', String(SPOTS)), side: THREE.BackSide, depthWrite: false, fog: false, defines: (Tn.solid ?? PKEY === 'alice') ? { SOLIDO: '' } : {} }));
   sky.name = 'universo'; sky.renderOrder = -10; sky.frustumCulled = false; sky.visible = false; group.add(sky);
-  sky.onBeforeRender = () => { U.uTime.value = performance.now() * .001 % 1000; };   // il cielo resta vivo anche quando la scena e' finita
+  // l'occhio e' vivo: sguardo lento che ti cerca, contrazioni involontarie, strette e un battito raro e lentissimo
+  const hash = (n) => { const x = Math.sin(n * 91.7 + 13.1) * 43758.5453; return x - Math.floor(x); };
+  const bump = (v, a, b) => v < a || v > b ? 0 : Math.sin((v - a) / (b - a) * Math.PI);
+  let eyeLast = 0, gx = 0, gy = -.006;
+  const eyeStep = () => {
+    const t = G.eyeClock ?? performance.now() * .001, dt = Math.min(.1, Math.max(0, t - eyeLast)); eyeLast = t;
+    const look = Math.floor(t / 3.4 + hash(Math.floor(t / 7.9)) * 1.7);                       // ogni tanto sposta lo sguardo, di poco
+    const turn = Math.max(-1, Math.min(1, ((player.yaw || 0) - yaw0) * 1.6));                  // se ti muovi, ti segue
+    const tx = (hash(look) - .5) * .034 + turn * .024 - .004, ty = -.004 - hash(look + .5) * .012;   // in basso: verso di te
+    const k = 1 - Math.exp(-dt * 2.2); gx += (tx - gx) * k; gy += (ty - gy) * k;
+    const w = Math.floor(t / 5.7), tw = t - w * 5.7 - 1 - hash(w) * 3.5;                       // contrazione
+    const twitch = bump(tw, 0, .16) + .7 * bump(tw, .23, .36);
+    const b = Math.floor(t / 19), tb = t - b * 19 - 6 - hash(b + 7) * 9;                       // battito: chiude piano, resta, riapre
+    const blink = tb < 0 || tb > 2.1 ? 0 : tb < .7 ? ss(tb / .7) : tb < 1.05 ? 1 : 1 - ss((tb - 1.05) / 1.05);
+    const squint = ss((Math.sin(t * .37) + Math.sin(t * .91 + 2)) * .5 + .35) * .26 + .18 * U.uSuck.value;
+    U.uEye.value.set(Math.max(0, (1 - squint - .28 * twitch) * (1 - blink)), gx, gy, .92 + .08 * Math.sin(t * 1.7) * Math.sin(t * .63) + .12 * twitch);
+    U.uPup.value = .0062 + .0045 * hash(look + 9) * (1 - U.uSuck.value) - .0025 * twitch;
+  };
+  sky.onBeforeRender = () => { U.uTime.value = performance.now() * .001 % 1000; eyeStep(); };   // il cielo resta vivo anche quando la scena e' finita
 
   // il soffitto a blocchi: da chiuso e' un tetto, poi i blocchi si staccano (prima al centro) e salgono nel buio
   const NX = 8, NZ = 29, W = 12 / NX, D = 40 / NZ;   // come la sala vera: 12 x 40 m
