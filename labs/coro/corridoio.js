@@ -1,7 +1,7 @@
 // Il corridoio stretto: piastrelle, intonaco che si stacca, tubi, mani dal muro, lampade che saltano. In fondo, nella luce rossa, il nido; in mezzo, il Coro.
 // Ti respinge e basta. Al terzo tentativo se ne va nel buio e si passa.
 import * as THREE from 'three';
-import { createMostro } from './mostro.js';
+import { createMostro } from '../../js/world/coro-mostro.js';
 import { createCoro } from './coro.js';
 import { createWallHands, scatterHands } from '../../js/world/wall-hands.js';
 
@@ -117,7 +117,7 @@ let tick = 0;
 const render = () => { renderer.shadowMap.needsUpdate = manual || tick++ % 2 === 0; renderer.render(scene, camera); };
 
 (async () => {
-  mostro = await createMostro({ low, halfWidth: W }); scene.add(mostro.group); mostro.plant(mz); mostro.update(0, 0, { z: mz });
+  mostro = await createMostro({ base: A, low, halfWidth: W }); scene.add(mostro.group); mostro.plant(mz); mostro.update(0, 0, { z: mz });
   // ogni mano che tocca terra fa rumore, piu' forte se e' vicina
   mostro.onStep = (l) => { if (!mostro.group.visible || T - lastStep < .09) return; lastStep = T; play('passo' + Math.floor(Math.random() * 8), .5 / (1 + Math.max(0, player.z - mz - 1) * .35), .5 + Math.random() * .22, THREE.MathUtils.clamp(l.home.x * .7, -1, 1)); };
   // il nido in fondo: la massa di mani di prima, contro la luce rossa

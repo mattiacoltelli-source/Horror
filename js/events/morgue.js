@@ -7,8 +7,8 @@ import { buildRoom } from '../world/rooms.js';
 import { entryDoor } from '../world/decor.js';
 import { burnDecals, patchDecals } from '../world/blood.js';
 import { unseenMover } from './ambient.js';
-import { doorGlow } from '../world/redlight.js';
-import { kitObject } from '../world/props.js';
+import { redLight } from '../world/redlight.js';
+import { createMorgueCoro } from './morgue-coro.js';
 import { addExtras, pedestal } from '../world/extra.js';
 import { createWornTableTop } from '../world/worn-steel.js';
 import { addContactShadow } from '../world/contact-shadows.js';
@@ -17,18 +17,23 @@ import { sealLampDiffuser } from '../world/lamp-diffuser.js';
 import { createMorgueSeep } from '../world/morgue-seep.js';
 
 export const MORGUE = { z0: -500, w: 9, l: 15, h: 3.0 };
+// il tunnel: la parete sinistra della sala continua oltre il fondo, stessa piastrella e stesso pavimento, senza porta
+export const TUNNEL = { w: 2.3, l: 15 };
 
 export function createMorgue({ scene, mats, player, camera, audio, lights, instab, say, hall, story, flags = {}, actBtn, gaze }) {
   const M = { group: new THREE.Group(), state: 'idle', t: 0, near: null };
   M.group.visible = false; scene.add(M.group);
   const { z0, w, l, h } = MORGUE, zFar = z0 - l;
+  const tx = -w / 2 + TUNNEL.w / 2, twall = -w / 2 + TUNNEL.w, zEnd = zFar - TUNNEL.l;   // centro, parete destra e fondo del tunnel
   const seepLook=gaze?.probe({target:new THREE.Vector3(-4.205,1.95,z0-6.6),maxDistance:7.2,radius:.2,occluders:[M.group]});
   M.seep = new URLSearchParams(location.search).get('colature') === '0' ? null : createMorgueSeep({group:M.group,z:z0-6.6,wallNear:z0-.16,wallFar:zFar+.16,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
-  M.prepare = () => Promise.all([M.seep?.ready, M.lampReady, M.baked?.ready]).then(ready=>{seepLook?.prepare();return ready;});
-  const room = buildRoom(mats, { z0, w, l, h, wall: 'stone', floor: 'mfloor', ceil: 'mceil', ceilingShade:.15, dark: 0.5, seed: 57, door: { w: 2, h: 2.6 } });   // vano d'ingresso aperto (si arriva dal reparto senza dissolvenza)
-  M.group.add(room.group); patchDecals(M.group, [{ img: 'assets/tex/pt_plaster.webp', p: [-4.21, 2.0, z0 - 12.3], wall: '+x', w: 2.0, h: 1.4 }, { img: 'assets/tex/pt_stain.webp', p: [4.21, 2.0, z0 - 11.8], wall: '-x', w: 1.9, h: 1.4, rot: 0.03 }]);   // pareti verdi sopra le piastrelle: intonaco caduto e macchie
+  M.prepare = () => Promise.all([M.seep?.ready, M.lampReady, M.baked?.ready, M.coro?.ready]).then(ready=>{seepLook?.prepare();return ready;});
+  const room = buildRoom(mats, { z0, w, l, h, wall: 'stone', floor: 'mfloor', ceil: 'mceil', ceilingShade:.15, dark: 0.5, seed: 57, door: { w: 2, h: 2.6 }, exit: { x: tx, w: TUNNEL.w, h } });   // vano d'ingresso aperto (si arriva dal reparto senza dissolvenza) e, in fondo a sinistra, la bocca del tunnel)
+  M.group.add(room.group);
+  const tunnel = buildRoom(mats, { cx: tx, z0: zFar, w: TUNNEL.w, l: TUNNEL.l, h, wall: 'stone', floor: 'mfloor', ceil: 'mceil', ceilingShade: .15, dark: 0.45, seed: 71, door: { w: TUNNEL.w, h } });
+  M.group.add(tunnel.group); patchDecals(M.group, [{ img: 'assets/tex/pt_plaster.webp', p: [-4.21, 2.0, z0 - 12.3], wall: '+x', w: 2.0, h: 1.4 }, { img: 'assets/tex/pt_stain.webp', p: [4.21, 2.0, z0 - 11.8], wall: '-x', w: 1.9, h: 1.4, rot: 0.03 }]);   // pareti verdi sopra le piastrelle: intonaco caduto e macchie
  burnDecals(M.group, [{ k: 'wall', p: [-4.21, 1.1, z0 - 2.2], wall: '+x', w: 2.4, h: 2.0, a: 0.32 }, { k: 'wall', p: [4.21, 1.0, z0 - 0.9], wall: '-x', w: 1.6, h: 1.8, a: 0.28, flip: true }]);   // poche bruciature vicino all'ingresso (il fuoco e' partito piu' lontano)
-  M.bounds = [room.bounds[0], room.bounds[1], zFar + 1.4, z0 - 0.6];
+  M.bounds = [room.bounds[0], room.bounds[1], zEnd + 1.4, z0 - 0.6];   // fin dentro il tunnel: i muri li tiene update()
   const loader = new GLTFLoader();
   const load = (u) => new Promise((res) => loader.load(u, (g) => res(g.scene), undefined, () => res(null)));
 
@@ -37,10 +42,12 @@ export function createMorgue({ scene, mats, player, camera, audio, lights, insta
     const src = await load('assets/models/mg_wall.glb'); if (!src) return;
     const b0 = new THREE.Box3().setFromObject(src), sz = b0.getSize(new THREE.Vector3()), c0 = b0.getCenter(new THREE.Vector3());
     src.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.color.setScalar(0.5); } });   // piu' cupo
-    const put = (x, z, ry) => { const o = src.clone(true), g = new THREE.Group(); o.position.set(-c0.x, -b0.min.y, -c0.z); g.add(o); g.position.set(x, 0, z); g.rotation.y = ry; M.group.add(g); if(x<0&&ry===Math.PI/2)M.seep?.attachWall(g); M.baked.install(g); };
+    const put = (x, z, ry, plain = false) => { const o = src.clone(true), g = new THREE.Group(); o.position.set(-c0.x, -b0.min.y, -c0.z); g.add(o); g.position.set(x, 0, z); g.rotation.y = ry; M.group.add(g); if(!plain&&x<0&&ry===Math.PI/2)M.seep?.attachWall(g); M.baked.install(g); };
     const t = sz.z / 2 - 0.02;
     for (let i = 0; i < 5; i++) { const z = z0 - 1.5 - i * 3; put(-w / 2 + t, z, Math.PI / 2); put(w / 2 - t, z, -Math.PI / 2); }
-    for (let i = -1; i <= 1; i++) put(i * 3, zFar + t, 0);   // parete di testa piena: le due porte sono montate sopra
+    for (let i = 0; i < 3; i++) put(twall + 1.5 + i * 3, zFar + t, 0);   // parete di testa: dalla bocca del tunnel in poi (l'ultimo modulo sconfina dietro il muro destro)
+    for (let i = 0; i < TUNNEL.l / 3; i++) { const z = zFar - 1.5 - i * 3; put(-w / 2 + t, z, Math.PI / 2, true); put(twall - t, z + (i ? 0 : sz.z - .02), -Math.PI / 2, true); }   // il primo di destra avanza di uno spessore: chiude l'angolo
+    put(tx, zEnd + t, 0);
     for (const sx of [-1, 1]) { put(sx * 2.45, z0 - t, Math.PI); put(sx * 4.35, z0 - t + 0.02, Math.PI); }   // parete d'ingresso con il varco della porta da cui sei arrivato
   })();
 
@@ -62,7 +69,7 @@ export function createMorgue({ scene, mats, player, camera, audio, lights, insta
   ['mg_tool1', 'mg_tool3', 'mg_tool4'].forEach((n, i) => load(`assets/models/${n}.glb`).then((o) => { if (!o) return; const b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()); o.position.sub(new THREE.Vector3(c.x, b.min.y, c.z)); const g = new THREE.Group(); g.name = 'utensile-tavolo-' + n; g.add(o); const [tx, tz, ry] = toolSpots[i]; g.position.set(tx, 0.92, tz); g.rotation.y = ry; tbl.add(g); if (i === 1) M.tool = g; else { const size=b.getSize(new THREE.Vector3()); addContactShadow(tbl,{x:tx,y:.92,z:tz,w:Math.max(.025,size.x*.8),d:Math.max(.025,size.z*.8),angle:ry,strength:.22}); } }));
   // lampada sospesa sopra la sedia
   const lampPos = [[0, 2.8, chairZ]];
-  M.baked=createBakedLighting({root:M.group,bounds:[-w/2,w/2,zFar,z0],height:h,lamps:lampPos,color:0xb8e8c8,strength:.36,occluders:[[.2-.45,0,chairZ-.5,.2+.45,1.25,chairZ+.5],[w/2-1.25,0,z0-5.8,w/2-.55,.9,z0-4.2]]});M.baked.install(room.group);lights.registerBaked?.(M.baked);   // una sola lampada, sopra la sedia: gli angoli restano bui
+  M.baked=createBakedLighting({root:M.group,bounds:[-w/2,w/2,zFar,z0],height:h,lamps:lampPos,color:0xb8e8c8,strength:.36,occluders:[[.2-.45,0,chairZ-.5,.2+.45,1.25,chairZ+.5],[w/2-1.25,0,z0-5.8,w/2-.55,.9,z0-4.2]]});M.baked.install(room.group);M.baked.install(tunnel.group);lights.registerBaked?.(M.baked);   // una sola lampada, sopra la sedia: gli angoli restano bui
   M.lampReady = load('assets/models/hlamp.glb').then((o) => {
     if (!o) return;
     sealLampDiffuser(o);
@@ -71,23 +78,16 @@ export function createMorgue({ scene, mats, player, camera, audio, lights, insta
   addAtmosphere(M.group, { xl: -w / 2, xr: w / 2, z0, z1: zFar, h, seed: 11, lamps: lampPos, shaft: 0xcfe8dc, shaftOpacity: 0.09, stains: 6, puddles: 4, wallInset: 0.3, stainColor: 0x070a06 });
   M.puddles = M.group.children.filter((c) => c.userData.wetPatch);   // la regia della lampada controlla anche le zone umide
   M.cones = M.group.children.filter((c) => c.isMesh && c.geometry.type === 'CylinderGeometry' && c.material.isShaderMaterial);   // i fasci di luce sotto la lampada: spenti finche' non entri dal reparto
-  // DUE PORTE in fondo: a sinistra filtra una luce rossa, a destra si sente un respiro. Quella che scegli cambia il magazzino (flags.door).
+  // DUE VIE in fondo: a sinistra il tunnel nella luce rossa (e chi lo occupa), a destra una porta chiusa da cui si sente un respiro.
   const doors = []; M.doors = doors;
-  for (const sx of [-1, 1]) { const cap = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 2.95), new THREE.MeshBasicMaterial({ color: 0x000000, fog: false })); cap.position.set(sx * 2.2, 1.5, zFar + 0.36); M.group.add(cap); }
+  { const cap = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 2.95), new THREE.MeshBasicMaterial({ color: 0x000000, fog: false })); cap.position.set(2.2, 1.5, zFar + 0.36); M.group.add(cap); }
   // destra: porta di legno chiusa (non vedi niente, senti il respiro)
   load('assets/models/door.glb').then((m) => { if (!m) return; const g = new THREE.Group(); g.position.set(2.2, 0, zFar + 0.42); const c = m.clone(true); c.rotation.y = Math.PI;
     const L = c.getObjectByName('large_castle_door_left'), R = c.getObjectByName('large_castle_door_right'); L?.rotation.set(0, 0, 0); R?.rotation.set(0, 0, 0); g.add(c); M.group.add(g);
     doors.push({ sx: 1, set: (o) => { if (L) L.rotation.y = o; if (R) R.rotation.y = -o; }, open: 0, target: 0 }); });
-  // sinistra: cancello a rete con chiavistello (si vede attraverso: dietro c'è la luce rossa)
-  (async () => {
-    const gate = new THREE.Group(); gate.position.set(-2.2, 0, zFar + 0.45); M.group.add(gate);
-    const frame = await kitObject('fence', 'Cylinder184'); if (frame) { frame.position.set(0, 1.26, 0); gate.add(frame); }
-    const lf = await kitObject('fence', 'Cylinder140'); let leaf = null;
-    if (lf) { leaf = new THREE.Group(); leaf.position.set(-0.45, 0, 0); lf.position.set(0.47, 0.93, 0); leaf.add(lf); gate.add(leaf); }
-    new GLTFLoader().load('assets/models/gate.glb', (g) => { const o = g.scene; o.scale.setScalar(1.7); o.position.set(0.9, 0.95, 0.05); (leaf || gate).add(o); });
-    doors.push({ sx: -1, set: (o) => { if (leaf) leaf.rotation.y = -Math.min(1.7, o * 1.13); }, open: 0, target: 0 });
-  })();
-  const glowRed = doorGlow(M.group, { x: -2.2, z: zFar + 0.40, w: 2.6, h: 2.9 });   // dietro il cancello: si vede attraverso la rete
+  // sinistra: nessuna porta. In fondo al tunnel una lampada rossa lo mette in controluce
+  const glowRed = redLight(M.group, { x: -w / 2 + .12, y: 2.3, z: zFar - 11, dir: -1, size: 2.6 });
+  M.coro = createMorgueCoro({ group: M.group, player, audio, lights, x: tx, zMouth: zFar, width: TUNNEL.w - .5, wall: twall });   // tra le piastrelle restano 1,8 m
   // impronte di piedi nudi, rosso scuro e bagnate: dalla sedia alla porta in fondo; compaiono solo dopo lo sfarfallio
   const tl = new THREE.TextureLoader(), fL = tl.load('assets/tex/foot_l.png'), fR = tl.load('assets/tex/foot_r.png'); fL.colorSpace = fR.colorSpace = THREE.SRGBColorSpace; const prints = new THREE.Group(); prints.visible = false; M.group.add(prints);
   for (let i = 0, zz = chairZ - 1.2; zz > zFar + 1.6; i++, zz -= 0.62) {
@@ -108,9 +108,9 @@ export function createMorgue({ scene, mats, player, camera, audio, lights, insta
     M.cones.forEach((c) => (c.visible = true)); M.puddles.forEach((c) => (c.visible = true));
     if (M.back) M.back.visible = !seamless; if (M.entry) M.entry.visible = !seamless;   // dal reparto la soglia e' aperta: niente tappo nero
     if (!seamless) { player.box = M.bounds; player.pos.set(0, 1.62, z0 - 1.4); player.yaw = 0; player.pitch = 0; player.frozen = false; }   // arrivando dal reparto non si sposta il giocatore
-    lights.setLamps(lampPos, 1.9, 0xb8e8c8); lights.grade({ fog: 0x030a06, hemi: [0x2a5a40, 0x08100a, 0.42], density: 0.042, over: seamless ? 1.3 : 0 }); audio.duck(1, 1.5); instab.set(0.1, 6);
+    lights.setLamps(lampPos, 1.9, 0xb8e8c8); { const red = lights.addLamp(tx, 2.4, zFar - 9.5, 0xff2414); red.base = 1.2; } M.coro.enter(); lights.grade({ fog: 0x030a06, hemi: [0x2a5a40, 0x08100a, 0.42], density: 0.042, over: seamless ? 1.3 : 0 }); audio.duck(1, 1.5); instab.set(0.1, 6);
   };
-  M.leave = () => { M.seep?.reset(); M.group.visible = false; if (actBtn) actBtn.classList.add('hidden'); };
+  M.leave = () => { M.coro.leave(); M.seep?.reset(); M.group.visible = false; if (actBtn) actBtn.classList.add('hidden'); };
   M.open = () => { if (!M.near) return; const d = M.near; d.target = 1.5; M.near = null; audio.squeak?.(0.9, new THREE.Vector3(d.sx * 2.2, 1, zFar + 1)); if (actBtn) actBtn.classList.add('hidden'); };
   M.update = (dt) => {
     if (!M.group.visible) return; const P = player.pos; M.t += dt;
@@ -133,15 +133,20 @@ export function createMorgue({ scene, mats, player, camera, audio, lights, insta
     const seepAllowed=(M.state==='walk'||M.state==='after')&&!M.leaving&&story?.current()==='morgue'&&!story?.busy();
     M.seep?.update(dt, P, player.forward, seepAllowed&&(!seepLook||M.seep?.state!=='idle'||seepLook.test(dt,true)));
     chairMove(dt, M.state === 'after'&&!M.seep?.active);
-    glowRed.update(dt);
+    glowRed.update(dt); M.coro.update(dt);
     // le due porte si aprono con APRI (anche tutte e due): puoi guardare dentro; scegli attraversandone una
     { const fw = M.fw ??= new THREE.Vector3(); fw.set(player.forward.x, 0, player.forward.z).normalize(); let best = null, bd = 9;
       for (const d of doors) { if (d.target > 0) continue; const dx = d.sx * 2.2 - P.x, dz = zFar + 0.45 - P.z, dd = Math.hypot(dx, dz); if (dd < 2.7 && (fw.x * dx + fw.z * dz) / dd > 0.6 && dd < bd) { best = d; bd = dd; } }
       if (best !== M.near) { M.near = best; if (actBtn) { actBtn.textContent = 'APRI'; actBtn.classList.toggle('hidden', !best); } } }
     for (const d of doors) if (d.open < d.target) { d.open = Math.min(d.target, d.open + dt * 1.1); d.set(d.open); }
-    // non si passa da una porta chiusa: oltre la linea delle porte solo davanti a un'apertura
-    if (!M.leaving && P.z < zFar + 2.3 && !doors.some((d) => d.open > 1.3 && Math.abs(P.x - d.sx * 2.2) < 0.85)) P.z = zFar + 2.3;
-    if (!M.leaving) for (const d of doors) if (d.open > 1.3 && P.z < zFar + 1.9 && Math.abs(P.x - d.sx * 2.2) < 0.85) { M.leaving = true; flags.door = d.sx < 0 ? 'red' : 'breath'; setTimeout(() => story.goto('warehouse'), 500); }
+    // muri del fondo: la bocca del tunnel e' aperta, dentro si resta fra le sue pareti, a destra si passa solo da una porta aperta
+    if (!M.leaving && P.x > twall - .55) {
+      if (P.z < zFar + .3 && P.x < twall + .2) P.x = twall - .55;
+      else { const gap = doors.some((d) => d.open > 1.3 && Math.abs(P.x - d.sx * 2.2) < 0.85);
+        if (!gap) P.z = Math.max(P.z, zFar + .5 + 1.8 * THREE.MathUtils.smoothstep(P.x, -.5, 1.0)); }
+    }
+    if (!M.coro.mostro) P.z = Math.max(P.z, zFar + .5);   // finche' non c'e' lui, il tunnel non si percorre
+    if (!M.leaving) for (const d of doors) if (d.open > 1.3 && P.z < zFar + 1.9 && Math.abs(P.x - d.sx * 2.2) < 0.85) { M.leaving = true; flags.door = M.coro.pushed ? 'red' : 'breath' /* chi ci ha provato porta con se' la luce rossa */; setTimeout(() => story.goto('warehouse'), 500); }
     // il respiro dietro la porta di destra, quando ti avvicini
     if (!M.leaving && M.state === 'after' && Math.hypot(P.x - 2.2, P.z - (zFar + 0.4)) < 5.5) { M.br = (M.br ?? 0) - dt; if (M.br <= 0) { M.br = (doors[0]?.sx === 1 ? doors[0] : doors[1])?.open > 0.5 ? 3 + Math.random() * 1.5 : 5 + Math.random() * 2; audio.breath?.(); } }
   };

@@ -66,7 +66,7 @@ export function buildRoom(mats, o) {
     const xe = Math.min(x + 1, xr), U = (xx) => xx / wu + 0.3;
     rnd();
     const seg = (a, b, y) => { if (b <= a) return; B.quad(wall, [[a, y, z], [b, y, z], [b, h, z], [a, h, z]], [[U(a), y / wv], [U(b), y / wv], [U(b), h / wv], [U(a), h / wv]], [wallColor(a,y,z,.65), wallColor(b,y,z,.65), wallColor(b,h,z,.65), wallColor(a,h,z,.65)], [0, 0, nz]); };
-    const left = cx - (opening?.w || 0) / 2, right = cx + (opening?.w || 0) / 2;
+    const at = opening?.x ?? cx, left = at - (opening?.w || 0) / 2, right = at + (opening?.w || 0) / 2;
     if (opening && xe > left && x < right) { seg(x, Math.max(x, left), 0); seg(Math.max(x, left), Math.min(xe, right), opening.h); seg(Math.min(xe, right), xe, 0); }
     else seg(x, xe, 0);
   } };

@@ -12,7 +12,7 @@ export const ROOM_LINES = {
     : ['all’appello mancavano tutti.', 'ho letto ugualmente i nomi.', 'dietro la porta nessuno ha risposto.', 'a ogni nome si accendevano degli occhi.', SIG],
   cellar: ['ho sostituito il vetro.', 'l’impronta è tornata nello stesso punto.', 'ha riconosciuto la stanza prima del proprio volto.', SIG],
   ward: ['incendio in casa, prima del ricovero.', 'sua sorella non è uscita.', 'continua a chiedere di prepararle un letto.', SIG],
-  morgue: ['due porte. sulla pianta, una sola uscita.', 'dietro quella rossa non ho trovato il cortile.', 'dietro l’altra ho sentito il suo respiro.', SIG],
+  morgue: ['due vie. sulla pianta, una sola uscita.', 'in fondo a quella rossa non mi hanno fatto passare.', 'dietro l’altra ho sentito il suo respiro.', SIG],
   warehouse: ['il secondo incendio è stato appiccato qui.', 'il cancello era chiuso da dentro.', 'nel verbale ho lasciato vuoto il nome.', SIG],
   tower: ['«Ti ho tirat' + o + ' fuori dal fuoco.', 'Ho scritto “guasto elettrico”. Non lo era.', 'Da allora tengo chiuse le porte.', 'Non so più chi sto proteggendo.»', SIG],
 };

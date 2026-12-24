@@ -3,13 +3,14 @@
 // Dita: due pose per mano (morph), a gruppi alternati. Le 13 membra a terra e sui muri camminano (spalla-gomito-polso); le braccia alte ruotano dalla spalla.
 import * as THREE from 'three';
 import { mergeGeometries } from '../../vendor/three/utils/BufferGeometryUtils.js';
-import { createHandKit } from './kit.js';
+import { createHandKit } from './coro-hands.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), lerp = THREE.MathUtils.lerp, sm = THREE.MathUtils.smoothstep;
 
-export async function createMostro({ base = '../../assets/', low = false, halfWidth = 1.1 } = {}) {
+// lite: mani di media definizione anche dove si guarda (nel gioco); pause: lascia respirare il telefono mentre la costruisce
+export async function createMostro({ base = 'assets/', low = false, lite = false, halfWidth = 1.1, pause = async () => {} } = {}) {
   const kit = await createHandKit(base), { rnd, pick } = kit;
-  const tile = await new THREE.TextureLoader().loadAsync(new URL('./pelle.webp', import.meta.url).href);
+  const tile = await new THREE.TextureLoader().loadAsync(base + 'tex/coro_pelle.webp');
   tile.colorSpace = THREE.SRGBColorSpace; tile.wrapS = tile.wrapT = THREE.RepeatWrapping; tile.anisotropy = 4;
 
   // pelle: stessa grana e stesso colore su mani e arti (proiettata sui tre assi), lucida appena, rilievo dai pori
@@ -102,17 +103,18 @@ vec3 tri(float k){vec3 w=pow(abs(normalize(vN_)),vec3(4.));w/=w.x+w.y+w.z;return
   const rigid = (g, bone) => weigh(g, () => [bone, bone, 0]);
   const skinned = (geos, mat, skeleton) => {
     const g = mergeGeometries(geos); geos.forEach((x) => x.dispose()); g.morphTargetsRelative = true;
-    const m = new THREE.SkinnedMesh(g, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; group.add(m); m.updateMatrixWorld(true); m.bind(skeleton, m.matrixWorld); return m;
+    const m = new THREE.SkinnedMesh(g, mat); m.castShadow = m.receiveShadow = true; group.add(m); m.boundingSphere = new THREE.Sphere(V(0, 1.1, 0), 2.6); m.updateMatrixWorld(true); m.bind(skeleton, m.matrixWorld); return m;
   };
 
   const limbs = [], gait = [];
   const M4 = new THREE.Matrix4(), fx = V(0, 0, 0), fy = V(0, 0, 0), fz = V(0, 0, 0);
   const frame = (d, pole) => { fx.copy(d).normalize(); fy.copy(pole).addScaledVector(fx, -pole.dot(fx)).normalize(); fz.crossVectors(fx, fy); return new THREE.Quaternion().setFromRotationMatrix(M4.makeBasis(fx, fy, fz)); };
-  const limb = (kind, S, E, W, { r = .10, size = 1.6, dir, back, pose, mirror = rnd() < .5, grips = 4 } = {}) => {
+  const limb = async (kind, S, E, W, { r = .10, size = 1.6, dir, back, pose, mirror = rnd() < .5, grips = 4 } = {}) => {
     const walks = kind !== 'arm', wristR = .030 * size;
     const tube = limbGeo(S, E, W, r, wristR, rnd() * 6.28);
     const hands = [], gr = limbs.length % 2;
-    hands.push(handGeo(!low && W.z > .3 ? 'mano-vicina' : 'mano-lontana', W, dir, back, size * 1.12, mirror, pose, ao, .25, gr));
+    await pause();
+    hands.push(handGeo(!low && !lite && W.z > .3 ? 'mano-vicina' : 'mano-lontana', W, dir, back, size * 1.12, mirror, pose, ao, .25, gr));
     if (walks) rigid(hands[0], 2);
     for (let i = 0; i < grips; i++) {   // mani piccole aggrappate all'arto
       const first = rnd() < .65, k = .15 + rnd() * .7, a = first ? S : E, b = first ? E : W, axis = b.clone().sub(a).normalize();
@@ -143,19 +145,18 @@ vec3 tri(float k){vec3 w=pow(abs(normalize(vN_)),vec3(4.));w/=w.x+w.y+w.z;return
 
   const w = halfWidth - .035;
   // gambe: [spalla, gomito, polso]; le mani appoggiate a terra, dita in fuori
-  [[[-.30, .85, .15], [-.66, .80, .55], [-.55, .10, .88]], [[.26, .80, .18], [.50, .72, .72], [.22, .10, 1.02]], [[-.40, .80, -.05], [-.96, .86, .22], [-.90, .11, .50]],
+  for (const [i, [S, E, Wp]] of [[[-.30, .85, .15], [-.66, .80, .55], [-.55, .10, .88]], [[.26, .80, .18], [.50, .72, .72], [.22, .10, 1.02]], [[-.40, .80, -.05], [-.96, .86, .22], [-.90, .11, .50]],
     [[.42, .86, -.02], [.98, .92, .20], [.86, .11, .58]], [[-.38, .80, -.30], [-.90, .76, -.34], [-.82, .10, -.08]], [[.38, .78, -.30], [.92, .72, -.40], [.88, .10, -.12]],
     [[-.25, .80, -.40], [-.55, .84, -.90], [-.50, .10, -1.10]], [[.22, .78, -.42], [.52, .76, -.95], [.62, .10, -1.00]], [[-.08, .70, .25], [-.20, .48, .62], [-.14, .09, .70]],
-  ].forEach(([S, E, Wp], i) => { const s = V(...S), e = V(...E), t = V(...Wp), dir = V(t.x - s.x, 0, t.z - s.z).normalize(); dir.y = -.30;
-    limb('leg', s, e, t, { r: i < 4 ? .118 : .10, size: i < 2 || i === 3 ? 1.75 : 1.45, dir, back: V(0, 1, 0), pose: pick(['artiglio', 'artiglio', 'aperta']) }); });
+  ].entries()) { const s = V(...S), e = V(...E), t = V(...Wp), dir = V(t.x - s.x, 0, t.z - s.z).normalize(); dir.y = -.30;
+    await limb('leg', s, e, t, { r: i < 4 ? .118 : .10, size: i < 2 || i === 3 ? 1.75 : 1.45, dir, back: V(0, 1, 0), pose: pick(['artiglio', 'artiglio', 'aperta']) }); }
   // braccia contro i muri: il palmo si appoggia, le dita si allargano verso di te
-  [[[-.40, 1.30, .05], [-.80, 1.78, .25], [-w, 1.45, .62], 1], [[.40, 1.36, 0], [.78, 1.92, .12], [w, 1.74, .42], -1], [[.42, 1.05, -.2], [.82, 1.50, -.55], [w, 1.02, -.34], -1], [[-.40, 1.08, -.22], [-.84, 1.56, -.50], [-w, 1.10, -.36], 1]]
-    .forEach(([S, E, Wp, n]) => limb('wall', V(...S), V(...E), V(...Wp), { r: .092, size: 1.5, dir: V(0, .25, .97), back: V(n, 0, 0), pose: 'aperta', mirror: n > 0, grips: 3 }));
+  for (const [S, E, Wp, n] of [[[-.40, 1.30, .05], [-.80, 1.78, .25], [-w, 1.45, .62], 1], [[.40, 1.36, 0], [.78, 1.92, .12], [w, 1.74, .42], -1], [[.42, 1.05, -.2], [.82, 1.50, -.55], [w, 1.02, -.34], -1], [[-.40, 1.08, -.22], [-.84, 1.56, -.50], [-w, 1.10, -.36], 1]])
+    await limb('wall', V(...S), V(...E), V(...Wp), { r: .092, size: 1.5, dir: V(0, .25, .97), back: V(n, 0, 0), pose: 'aperta', mirror: n > 0, grips: 3 });
   // braccia alte e tese, che cercano
-  [[[-.25, 1.52, -.05], [-.62, 2.02, -.05], [-.78, 2.02, .48]], [[.10, 1.60, 0], [.02, 2.10, .12], [.30, 2.18, .55]], [[.34, 1.42, .2], [.74, 1.55, .50], [.55, 1.38, .98]],
-    [[-.36, 1.22, .24], [-.72, 1.20, .62], [-.42, 1.02, 1.02]], [[-.05, 1.55, -.25], [-.18, 2.12, -.55], [-.05, 2.28, -.18]]]
-    .forEach(([S, E, Wp], i) => { const t = V(...Wp), e = V(...E), dir = t.clone().sub(e).normalize().add(V(0, -.55, .15)).normalize();
-      limb('arm', V(...S), e, t, { r: i < 4 ? .095 : .075, size: 1.45, dir, back: V(0, .9, .35), pose: i % 2 ? 'cerca' : 'artiglio', grips: 3 }); });
+  for (const [i, [S, E, Wp]] of [[[-.25, 1.52, -.05], [-.62, 2.02, -.05], [-.78, 2.02, .48]], [[.10, 1.60, 0], [.02, 2.10, .12], [.30, 2.18, .55]], [[.34, 1.42, .2], [.74, 1.55, .50], [.55, 1.38, .98]],
+    [[-.36, 1.22, .24], [-.72, 1.20, .62], [-.42, 1.02, 1.02]], [[-.05, 1.55, -.25], [-.18, 2.12, -.55], [-.05, 2.28, -.18]]].entries()) { const t = V(...Wp), e = V(...E), dir = t.clone().sub(e).normalize().add(V(0, -.55, .15)).normalize();
+      await limb('arm', V(...S), e, t, { r: i < 4 ? .095 : .075, size: 1.45, dir, back: V(0, .9, .35), pose: i % 2 ? 'cerca' : 'artiglio', grips: 3 }); }
   // due gruppi che si alternano: sinistra/destra e davanti/dietro sfasati (prima le 9 a terra, poi le 4 sui muri)
   [0, 1, 1, 0, 0, 1, 1, 0, 1, 1, 0, 1, 0].forEach((grp, i) => { gait[i].grp = grp; });
 
@@ -168,6 +169,7 @@ vec3 tri(float k){vec3 w=pow(abs(normalize(vN_)),vec3(4.));w/=w.x+w.y+w.z;return
   const surf = (u, t, k) => { const s = Math.sqrt(1 - u * u); return V(C.x + Math.cos(t) * s * R.x * k, C.y + u * R.y * k, C.z + Math.sin(t) * s * R.z * k); };
   const coreHands = [], count = low ? 70 : 100;
   for (let i = 0; i < count; i++) {
+    if (i % 6 === 0) await pause();
     const u = 1 - 2 * (i + .5) / count, t = i * 2.39996, p = surf(u, t, .94 + rnd() * .16), out = p.clone().sub(C).divide(R).divide(R).normalize();
     const dir = V(rnd() - .5, rnd() - .5, rnd() - .5).addScaledVector(out, 0); dir.addScaledVector(out, -dir.dot(out)).normalize().addScaledVector(out, -.18).normalize();
     p.addScaledVector(dir, -.09);
@@ -179,7 +181,8 @@ vec3 tri(float k){vec3 w=pow(abs(normalize(vN_)),vec3(4.));w/=w.x+w.y+w.z;return
     const S = surf(u0, t0, .92), E = surf((u0 + u1) / 2, (t0 + t1) / 2, 1.20), W = surf(u1, t1, 1.19);
     arms.push(limbGeo(S, E, W, .062, .034, rnd() * 6.28));
     const dir = W.clone().sub(E).normalize(), out = W.clone().sub(C).normalize(); dir.addScaledVector(out, -.35).normalize();
-    coreHands.push(handGeo(low ? 'mano-lontana' : 'mano-vicina', W, dir, out, 1.35 + rnd() * .3, i % 2 === 0, pick(['stretta', 'artiglio', 'molle']), ao, .6, i % 2));
+    await pause();
+    coreHands.push(handGeo(low || lite ? 'mano-lontana' : 'mano-vicina', W, dir, out, 1.35 + rnd() * .3, i % 2 === 0, pick(['stretta', 'artiglio', 'molle']), ao, .6, i % 2));
   }
   addMesh(body, arms, limbMat, C);
   flex.push(addMesh(body, coreHands, handMat, C));

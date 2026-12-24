@@ -1,6 +1,6 @@
 // Le mani del gioco, pronte da mettere in posa e fissare in un'unica geometria (con una seconda posa per muovere le dita)
 import * as THREE from 'three';
-import { loadWallHand, handWave } from '../../js/world/wall-hands.js';
+import { loadWallHand, handWave } from './wall-hands.js';
 
 const FINGERS = ['index', 'middle', 'ring', 'pinky'];
 export const POSES = {
@@ -13,7 +13,7 @@ export const POSES = {
 };
 const CUT = -.055;
 
-export async function createHandKit(base = '../../assets/') {
+export async function createHandKit(base = 'assets/') {
   const src = await loadWallHand(base);
   const model = src.scene.clone(true), bones = new Map(), meshes = {}; let first = null;
   src.scene.traverse((o) => { if (o.isSkinnedMesh) first ??= o; });
