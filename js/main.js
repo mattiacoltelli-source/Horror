@@ -218,7 +218,7 @@ const loadRooms = () => { try {
   return rooms;
 } catch (_) { return {}; } };
 const loadCkpt = (room) => { try { if (room) { const c = loadRooms()[room]; return c && CK_ST[c.room] ? c : null; } const c = JSON.parse(localStorage.getItem(CK) || 'null'); return c && CK_ST[c.room] ? c : null; } catch (_) { return null; } };
-function saveCkpt(room) { if (!CK_ST[room] || q.get('onda') === 'eclisse') return;   /* prova dell'onda: non tocca i salvataggi */ try { const snap = { room, turned: !!flags.turned, door: flags.door || null, weapon: flags.weapon || null, noGun: !!flags.noGun, notes: [...(notes?.found || [])] }; localStorage.setItem(CK, JSON.stringify(snap)); const r = loadRooms(); r[room] = snap; localStorage.setItem(RK, JSON.stringify(r)); } catch (_) {} }
+function saveCkpt(room) { if (!CK_ST[room] || q.get('onda') === 'eclisse' || q.get('mani') === '1') return;   /* prove: non toccano i salvataggi */ try { const snap = { room, turned: !!flags.turned, door: flags.door || null, weapon: flags.weapon || null, noGun: !!flags.noGun, notes: [...(notes?.found || [])] }; localStorage.setItem(CK, JSON.stringify(snap)); const r = loadRooms(); r[room] = snap; localStorage.setItem(RK, JSON.stringify(r)); } catch (_) {} }
 let restoreCk = false, restoreRoom = null, startOverride;
 { const last = loadCkpt(), b = document.getElementById('ckpt'), menu = document.getElementById('cmenu');
   if (b && menu) {

@@ -8,11 +8,14 @@ import { loadAgnese, createAgnesePresence } from '../world/agnese-presence.js';
 import { createAgneseSmoke } from '../world/agnese-smoke.js';
 import { P, whisperTurn } from '../personal.js';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
+import { createHands } from '../world/hands.js';
 
 const keepSingle = (root) => root.traverse((o) => { if (o.isMesh && /(_b$|magazine_empty|bullet)/.test(o.name)) o.visible = false; });   // il modello ha due versioni sovrapposte: ne tengo una
 export function createCombat({ scene, camera, player, audio, lights, instab, say, flash, scare, ui, lowQuality = false }) {
   const K = { armed: false, active: false, ammo: 4, aim: 0, aiming: false, state: 'off', t: 0, hits: 0, D: 13, recoil: 0, kick: 0, held: false };
   const gunMats = [];
+  const hands = new URLSearchParams(globalThis.location?.search ?? '').get('mani') === '1' ? createHands(camera, ['pistola', 'accetta']) : null;   // mani vere, per ora solo in prova
+  const at = new THREE.Vector3(); let handY = -.4;
   const gun = new THREE.Group(); camera.add(gun); gun.visible = false;
   const holder = new THREE.Group(); gun.add(holder);
   const gunReady = new Promise(resolve => new GLTFLoader().load('assets/models/pistol.glb', (g) => {
@@ -21,17 +24,18 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
     // l'acciaio brunito; si accende solo per un istante col lampo dello sparo (vedi K.fire / K.update)
     m.updateMatrixWorld(true); const b = new THREE.Box3(); m.traverse((o) => { if (o.isMesh && o.visible) b.expandByObject(o); }); const c = b.getCenter(new THREE.Vector3());
     m.position.sub(c); m.rotation.y = Math.PI / 2; holder.scale.setScalar(0.72);           // canna verso -z
-    holder.add(m); K.ready = true; resolve();
+    holder.add(m); if (hands) holder.visible = false; K.ready = true; resolve();
   }, undefined, (e) => { console.warn('pistol', e); resolve(); }));
   const mc = document.createElement('canvas'); mc.width = mc.height = 128; const mg = mc.getContext('2d'); const rg = mg.createRadialGradient(64, 64, 2, 64, 64, 62); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(.25, 'rgba(255,220,150,.9)'); rg.addColorStop(1, 'rgba(255,140,40,0)'); mg.fillStyle = rg; mg.fillRect(0, 0, 128, 128);
   const muzzle = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.16), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(mc), color: 0xffd9a0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   muzzle.position.set(0, 0.025, -0.2); muzzle.renderOrder = 11; holder.add(muzzle);
+  if (hands) { camera.add(muzzle); muzzle.scale.setScalar(.75); }
 
   // ASCIA (scelta alternativa alla pistola): in mano, bassa a destra; COLPISCI fa un fendente a vuoto (lei non c'è più: si sposta nel lampo). 2 colpi, poi il jump scare.
   const axeG = new THREE.Group(); camera.add(axeG); axeG.visible = false; let swing = -1; const axeBase = { p: [0.1, -0.72, -0.55], r: [-0.3, 0.3, -0.12] };
   const axeReady = new Promise(resolve => new GLTFLoader().load('assets/models/axe.glb', (g) => {
     const m = g.scene; m.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.renderOrder = 10; const om = o.material; o.material = new THREE.MeshBasicMaterial({ map: om.map, color: new THREE.Color(0.3, 0.28, 0.26) }); } });
-    const b = new THREE.Box3().setFromObject(m); m.position.y -= b.min.y; const holder2 = new THREE.Group(); holder2.rotation.y = Math.PI; holder2.add(m); axeG.add(holder2); resolve();   // origine = fondo del manico; la lama guarda verso il centro dello schermo
+    const b = new THREE.Box3().setFromObject(m); m.position.y -= b.min.y; const holder2 = new THREE.Group(); holder2.rotation.y = Math.PI; holder2.add(m); axeG.add(holder2); if (hands) holder2.visible = false; resolve();   // origine = fondo del manico; la lama guarda verso il centro dello schermo
   }, undefined, (e) => { console.warn('axe', e); resolve(); }));
   K.giveAxe = () => { K.armed = true; K.weapon = 'axe'; axeG.visible = true; gun.visible = false; };
   // il mostro
@@ -81,9 +85,9 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
 
   K.mon = mon;
   K.prepare = async () => {
-    await Promise.all([gunReady, axeReady, scare?.loading, smoke.loading]);
+    await Promise.all([gunReady, axeReady, hands?.ready, scare?.loading, smoke.loading]);
     try { await K.setMonster('nurse'); } catch (e) { console.warn('combat preparation', e); }
-    return [gun, axeG, mon, muzzle, scare?.ent, smoke.mesh].filter(Boolean);
+    return [gun, axeG, mon, muzzle, scare?.ent, smoke.mesh, ...(hands?.roots || [])].filter(Boolean);
   };
   K.begin = async (kind, text, from, limit = 20, calm = null, unarmed = false) => {
     if (K.active || K.starting) return;
@@ -170,7 +174,7 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
     if (K.actBtn) K.actBtn.classList.add('hidden'); audio.duck(0.25, 1.2); K.cd0 = Math.max(1.5, K.D); K.stp = 0;
   };
   K.setAim = (on) => { K.aiming = on; };
-  K.hideAll = () => { ++beginGeneration; K.starting = false; gun.visible = false; axeG.visible = false; K.active = false; K.armed = false; mon.visible = false; actor?.stop(); player.speedMul = player.lookMul = 1; lights.override = null; muzzle.material.opacity = 0; flash.intensity = 0; ui.show(false); ui.aimAll?.(false); if(K.canLower)K.actBtn?.classList.add('hidden'); K.canLower = false; };
+  K.hideAll = () => { ++beginGeneration; K.starting = false; gun.visible = false; axeG.visible = false; hands?.hide(); if (hands) muzzle.material.opacity = 0; K.active = false; K.armed = false; mon.visible = false; actor?.stop(); player.speedMul = player.lookMul = 1; lights.override = null; muzzle.material.opacity = 0; flash.intensity = 0; ui.show(false); ui.aimAll?.(false); if(K.canLower)K.actBtn?.classList.add('hidden'); K.canLower = false; };
 
   K.update = (dt, time) => {
     // viewmodel (anche fuori dal combattimento: arma bassa)
@@ -194,6 +198,19 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
       if (swing >= 0) swing += dt / 0.55; if (swing > 1) swing = -1; const sw = swing < 0 ? 0 : Math.sin(Math.PI * Math.min(1, swing) ** 0.7);
       const mv = K.active && player.speedNow > 0.18 ? 1 : 0, sway = Math.sin(time * 1.5) * 0.004 + Math.sin(time * 7) * 0.002 * mv;
       axeG.position.set(axeBase.p[0] - 0.16 * sw, axeBase.p[1] + 0.14 * sw + sway, axeBase.p[2] - 0.12 * sw); axeG.rotation.set(axeBase.r[0] - 0.7 * sw, axeBase.r[1] + 0.1 * sw, axeBase.r[2] + 1.0 * sw);   // fendente diagonale, da destra verso il centro
+    }
+    if (hands) {   // la foto della mano segue l'arma: abbassata, alzata, rinculo, fendente
+      const moving = player.speedNow > 0.18 ? 1 : 0, bx = Math.sin(time * 1.7) * .006 + Math.cos(time * 3.5) * .012 * moving, by = Math.cos(time * 1.3) * .006 + Math.sin(time * 7) * .014 * moving;
+      if (gun.visible) {
+        handY += (((gun.position.y + .115) / .3) - handY) * (knocked > 0 ? 1 : Math.min(1, dt * 10));
+        const shot = Math.max(0, K.flashT || 0) / .07;
+        hands.show('pistola', { x: 1.13 + (gun.position.x - .09) / .2 + bx + K.kick * .05, y: -1.06 + handY + by - K.kick * .02, w: .66, rot: -K.kick * .13 + (knocked > 0 ? gun.rotation.z : 0), light: .17 + .55 * shot, warm: shot });
+        muzzle.position.copy(hands.point('pistola', at));
+      } else { hands.hide('pistola'); muzzle.material.opacity = 0; }
+      if (axeG.visible) {
+        const k = swing < 0 ? 0 : swing, ss = THREE.MathUtils.smoothstep, back = ss(k, 0, .22) * (1 - ss(k, .22, .4)), hit = ss(k, .22, .46) * (1 - ss(k, .62, 1));
+        hands.show('accetta', { x: 1.14 + bx + back * .05 - hit * .3, y: -1.11 + by + back * .05 + hit * .02, w: .65, rot: -back * .3 + hit * .72, light: .19 });
+      } else hands.hide('accetta');
     }
     // recupero del rinculo
     if (K.recoil > 0) { const r = Math.min(K.recoil, dt * 0.25); K.recoil -= r; player.pitch -= r * 0.8; }

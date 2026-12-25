@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { loadAgnese, createAgnesePresence } from '../world/agnese-presence.js';
 import { createSmokeBurst } from '../world/smoke-burst.js';
 import { getNoiseTexture } from './drain-presence-flow.js';
-import { createEclipseFx } from './eclipse-fx.js';
+import { createEclipseFx, CHARGE, HUSH } from './eclipse-fx.js';
+import { createHands } from '../world/hands.js';
 
 const MELT = 4.6;   // secondi perche' la figura si consumi del tutto
 
@@ -87,6 +88,22 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
   // ---- dissolvenza: si consuma a chiazze morbide, a partire dal punto colpito; il bordo si scurisce e diventa fumo ----
   const fx = ECLIPSE ? createEclipseFx({ group, camera, audio, player, warm, reduced }) : null;
   if (fx) { hand.add(fx.handOrb); core.visible = halo.visible = sparks.visible = false; }
+  // la mano: a coppa sotto la sfera, la porta al centro mentre carica, poi spinge in avanti e si ritira
+  const hands = fx ? createHands(camera, ['coppa', 'spinta']) : null, palm = new THREE.Vector3();
+  let launchAt = -1, impactAt = -1;
+  const posePalm = (time) => {
+    const st = B.state, ss = THREE.MathUtils.smoothstep, lerp = THREE.MathUtils.lerp, breathe = reduced ? 0 : Math.sin(time * 1.9);
+    if (st === 'loading' || st === 'come' || st === 'wait') {
+      hands.hide('spinta'); hands.show('coppa', { x: 1.06 + breathe * .004, y: -1.1 + breathe * .008, w: .61, light: .26, warm: .7 });
+      hands.point('coppa', palm).multiplyScalar(.9); rest.set(palm.x + .004, palm.y + .03, palm.z);   // la sfera galleggia sopra il palmo
+    } else if (st === 'eclipse' && launchAt < 0) {
+      const e = ss(B.t, 0, CHARGE), back = ss(B.t, CHARGE, CHARGE + HUSH), tremble = reduced ? 0 : Math.sin(time * 47) * .006 * e;
+      hands.show('coppa', { x: lerp(1.06, .86, e) + tremble, y: lerp(-1.1, -1.02, e) - back * .06 + tremble, w: lerp(.61, .66, e), light: .26 + .3 * e, warm: .7 + .5 * e });
+    } else if (st === 'eclipse') {
+      const since = B.t - launchAt, p = ss(since, 0, .14), out = impactAt < 0 ? 0 : ss(B.t - impactAt, .2, .85), jolt = reduced ? 0 : Math.sin(time * 61) * .008 * (1 - ss(since, .1, .5));
+      hands.hide('coppa'); hands.show('spinta', { x: .96 + .35 * (1 - p) + jolt + out * .35, y: -1.04 - .42 * (1 - p) + jolt - out * 1.25, w: .65 * (1.2 - .2 * p - .06 * ss(since, .14, .9)), rot: -.06 * p, light: lerp(.62, .24, ss(since, 0, .8)), warm: 1.1 });
+    } else hands.hide();
+  };
   const DIS = { uShow: { value: 1 }, uImp: { value: new THREE.Vector3(0, 1.3, 0) }, uMelt: { value: getNoiseTexture() }, uCrack: { value: 0 }, uCrackMap: { value: fx?.maps.crack || null } };
   const patchDissolve = (mt) => {
     mt.onBeforeCompile = (sh) => {
@@ -118,7 +135,7 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
     m.traverse((o) => { if (o.isMesh) { o.material = [].concat(o.material).map((mt) => { const k = mt.clone(); k.transparent = true; patchDissolve(k); mats.push(k); matColors.push(k.color.clone()); return k; }); if (o.material.length === 1) o.material = o.material[0]; } });
     nun.add(m); model = m; actor = B.actor = createAgnesePresence({root:m,animations:g.animations,container:nun,view:camera,audio}); actor.stop(); B.ready = true;
   }).catch((e) => { console.warn('onda di plasma: modello della suora non disponibile', e); B.failed = true; });
-  B.prepare = async () => { await B.load(); await smoke.ready; await fx?.ready; return [nun,hand,bolt,wave,ring,burst,bursts,flash,smoke.mesh,...(fx?.roots||[])]; };
+  B.prepare = async () => { await B.load(); await smoke.ready; await fx?.ready; await hands?.ready; return [nun,hand,bolt,wave,ring,burst,bursts,flash,smoke.mesh,...(fx?.roots||[]),...(hands?.roots||[])]; };
   const smoke = createSmokeBurst({ parent: group, camera, reduced });
 
   const dir = new THREE.Vector3(), btn = () => document.getElementById('fire');
@@ -127,7 +144,7 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
     if (document.getElementById('pause')?.classList?.contains?.('hidden') === false) return;
     if (B.state !== 'wait') return;
     showBtn(false); B.t = 0;
-    if (fx) { B.state = 'eclipse'; fx.start(); return; }
+    if (fx) { B.state = 'eclipse'; launchAt = impactAt = -1; fx.start(); return; }
     B.state = 'charge'; audio.swell?.(1.4, 0.5);
   };
   const showBtn = (on) => { const b = btn(); if (!b) return; b.textContent = 'ONDA'; b.classList.toggle('hidden', !on); };
@@ -136,7 +153,7 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
     saved = { c: warm.color.getHex(), i: warm.intensity }; warm.color.setHex(0x9ca9b0);
     onKey = (e) => { if (e.code === 'Space') release(); }; addEventListener('keydown', onKey);
     const b = btn(); if (b) { B.onBtn = (e) => { e.preventDefault(); release(); }; b.addEventListener('pointerdown', B.onBtn); }
-    await B.load(); await smoke.ready; await fx?.ready;
+    await B.load(); await smoke.ready; await fx?.ready; await hands?.ready;
     if (!B.active || generation !== startGeneration) return;
     if (B.failed) { B.state = 'end'; B.t = 2.5; return; }
     nun.position.set(0, 0, player.pos.z - 9.5); nun.rotation.set(0, Math.atan2(player.pos.x-nun.position.x,player.pos.z-nun.position.z), 0); nun.visible = true; for (let i=0;i<mats.length;i++) { mats[i].opacity = 1; mats[i].color.copy(matColors[i]); } DIS.uShow.value = 1;
@@ -155,6 +172,7 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
   B.update = (dt) => {
     if (!B.active) return; tAll += dt; B.t += dt;
     B.nunX = nun.position.x; B.nunZ = nun.position.z; const st = B.state;
+    if (hands) posePalm(tAll);
     setPose(tAll);
     fx?.hold(tAll, hand.visible && (st === 'loading' || st === 'come' || st === 'wait'));
     if (fx && (st === 'after' || st === 'end')) fx.update(dt, nun.position);   // crepe e cenere finiscono di spegnersi
@@ -169,8 +187,8 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
     if (nun.visible) actor?.update(dt,dis>=0?'dissolve':'watch');
     if (st === 'eclipse') {
       aim(dt, 4); const ev = fx.update(dt, nun.position);
-      if (ev === 'launch') hand.visible = false;
-      if (ev === 'impact') { B.hit = true; waveO.set(nun.position.x, 1.3, nun.position.z); startDissolve(); player.addShake?.(reduced ? .3 : 1.4); }
+      if (ev === 'launch') { hand.visible = false; launchAt = B.t; }
+      if (ev === 'impact') { impactAt = B.t; B.hit = true; waveO.set(nun.position.x, 1.3, nun.position.z); startDissolve(); player.addShake?.(reduced ? .3 : 1.4); }
       if (ev === 'done') { B.state = 'after'; B.t = 0; }
     }
     if (st === 'charge') {
@@ -225,7 +243,7 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
       if (B.t >= 3.2) B.finish();
     }
   };
-  const cleanup = () => { fx?.stop(); DIS.uCrack.value = 0; actor?.stop(); nun.visible = false; smoke.stop(); hand.visible = false; showBtn(false); wave.visible = ring.visible = bolt.visible = burst.visible = bursts.visible = false; flash.material.opacity = 0; if (onKey) removeEventListener('keydown', onKey); const b = btn(); if (b && B.onBtn) b.removeEventListener('pointerdown', B.onBtn); if (saved) { warm.color.setHex(saved.c); warm.intensity = saved.i; } };
+  const cleanup = () => { fx?.stop(); hands?.hide(); DIS.uCrack.value = 0; actor?.stop(); nun.visible = false; smoke.stop(); hand.visible = false; showBtn(false); wave.visible = ring.visible = bolt.visible = burst.visible = bursts.visible = false; flash.material.opacity = 0; if (onKey) removeEventListener('keydown', onKey); const b = btn(); if (b && B.onBtn) b.removeEventListener('pointerdown', B.onBtn); if (saved) { warm.color.setHex(saved.c); warm.intensity = saved.i; } };
   B.finish = () => { if (!B.active) return; ++startGeneration; B.active = false; B.state = 'done'; cleanup(); finish?.(text); };
   B.abort = () => { ++startGeneration; if (!B.active) return; B.active = false; B.state = 'idle'; dis = -1; cleanup(); };
   return B;
