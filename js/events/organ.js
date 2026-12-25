@@ -42,7 +42,10 @@ const breatheCpu = (p, t, player) => {
 };
 const END = `
       #include <tonemapping_fragment>
-      #include <colorspace_fragment>`;
+      #include <colorspace_fragment>
+      #ifdef INSIDE
+        gl_FragColor.rgb *= .75;
+      #endif`;
 const beatAt = (t) => { const c = ((t % 1.15) + 1.15) % 1.15; return Math.exp(-(((c - .12) / .07) ** 2)) + .65 * Math.exp(-(((c - .37) / .08) ** 2)); };
 
 export function createOrgan({ scene, tunnel, player, camera, audio, lights, instab, low = false }) {
@@ -458,11 +461,12 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
     const geo = new THREE.IcosahedronGeometry(1, 2);
     { const p = geo.attributes.position, n = []; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + .13 * Math.sin(x * 3.1 + y * 2.3) * Math.sin(z * 3.7 + x) + (y < 0 ? .08 * -y : 0); p.setXYZ(i, x * k, y * k, z * k); n.push(...V(x, y, z).normalize().toArray()); } geo.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); }
     const D = new THREE.Object3D(), mat = new THREE.ShaderMaterial({
-      fog: false, uniforms: { uPulse: { value: 1 }, uSat: { value: 1 }, uBr: U.uBr, uTime: U.uTime, uPlayer: U.uPlayer, uCam: U.uCam, uTorch: U.uTorch, uLevel: U.uLevel, uCand: U.uCand, uG: U.uG, uGi: U.uGi, uSac: { value: sacMap } },
+      fog: false, uniforms: { uPulse: { value: 1 }, uSat: { value: 1 }, uSwell: { value: 0 }, uBr: U.uBr, uTime: U.uTime, uPlayer: U.uPlayer, uCam: U.uCam, uTorch: U.uTorch, uLevel: U.uLevel, uCand: U.uCand, uG: U.uG, uGi: U.uGi, uSac: { value: sacMap } },
       vertexShader: HEAD + `
-        attribute float aPh; uniform float uPulse; varying vec3 vW, vN; varying float vPh;
+        attribute float aPh; uniform float uPulse, uSwell; varying vec3 vW, vN; varying float vPh;
         void main() {
-          vPh = aPh; float s = 1.0 + (.08 * sin(uTime * 1.9 + aPh) + .05 * sin(uTime * 4.3 + aPh * 2.0)) * (.2 + .8 * uPulse);   // fuori quasi ferme
+          vPh = aPh; float s = 1.0 + (.08 * sin(uTime * 1.9 + aPh) + .05 * sin(uTime * 4.3 + aPh * 2.0)) * (.2 + .8 * uPulse);
+          s += uSwell * (.5 - .5 * cos(uTime * 1.55 + sin(aPh) * .6) - .3);   // le sacche fuori respirano insieme al varco
           mat4 M = uGi * modelMatrix * instanceMatrix; vec3 l = (M * vec4(position * s, 1.0)).xyz; vN = normalize(mat3(M) * normal);
           vW = breathe(l); gl_Position = projectionMatrix * viewMatrix * uG * vec4(vW, 1.0);
         }`,
@@ -497,7 +501,7 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
     for (const [z, th, n, size] of [...POCKETS.map(([z, th]) => [z, th, 12, .13]), [-4.8, 1.9, 6, .08], [-9.6, 2.2, 7, .09], [-12.4, .8, 7, .09]]) for (let i = 0; i < (low ? Math.ceil(n * .6) : n); i++) {
       const r = size * (.45 + rnd() * rnd() * 1.35); const at = surf(z + (rnd() - .5) * .8, th + (rnd() - .5) * .7, r * .55); if (!nearEye(at, 1.2)) egg(within, at, r);
     }
-    const still = mat.clone(); still.uniforms = { ...mat.uniforms, uPulse: { value: 0 }, uSat: { value: .55 } };
+    const still = mat.clone(); still.uniforms = { ...mat.uniforms, uPulse: { value: 0 }, uSat: { value: .55 }, uSwell: { value: .24 } };
     clusters(outer, outside, still); clusters(inner, within, mat);
   }
 
@@ -613,7 +617,7 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
         }`,
     })).frustumCulled = false;
     add(inner, merge(quads), new THREE.ShaderMaterial({
-      fog: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uBr: U.uBr, uTime: U.uTime, uPlayer: U.uPlayer, uG: U.uG, uGi: U.uGi },
+      fog: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, userData: { flame: true }, uniforms: { uBr: U.uBr, uTime: U.uTime, uPlayer: U.uPlayer, uG: U.uG, uGi: U.uGi },
       vertexShader: HEAD + `
         attribute vec3 aAt; attribute float aPh; varying vec2 vQ; varying float vPh;
         void main() {
@@ -634,7 +638,11 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
     })).frustumCulled = false;
   }
   // dentro e' molto piu' buio che fuori: torcia fioca e quasi niente luce di riempimento
-  inner.traverse((o) => { const u = o.material?.uniforms; if (u?.uLevel) u.uLevel = U.uLevelIn; if (u?.uAmb) u.uAmb = U.uAmbIn; });
+  inner.traverse((o) => {
+    const m = o.material, u = m?.uniforms; if (!u) return;
+    if (u.uLevel) u.uLevel = U.uLevelIn; if (u.uAmb) u.uAmb = U.uAmbIn;
+    if (!m.userData.flame) m.defines = { ...m.defines, INSIDE: '' };   // tutto il dentro al 75%, fiamme escluse
+  });
 
   // ================= SUONO =================
   let au = null;
