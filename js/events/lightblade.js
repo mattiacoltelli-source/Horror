@@ -94,11 +94,11 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
   const posePalm = (time) => {
     const st = B.state, ss = THREE.MathUtils.smoothstep, lerp = THREE.MathUtils.lerp, breathe = reduced ? 0 : Math.sin(time * 1.9);
     if (st === 'loading' || st === 'come' || st === 'wait') {
-      hands.hide('spinta'); hands.show('coppa', { x: 1.06 + breathe * .004, y: -1.1 + breathe * .008, w: .61, light: .26, warm: .7 });
-      hands.point('coppa', palm).multiplyScalar(.9); rest.set(palm.x + .004, palm.y + .03, palm.z);   // la sfera galleggia sopra il palmo
+      hands.hide('spinta'); hands.show('coppa', { x: .96 + breathe * .004, y: -1.07 + breathe * .008, w: .61, light: .26, warm: .7 });
+      hands.point('coppa', palm).multiplyScalar(.9); rest.set(palm.x, palm.y + .004, palm.z);   // la sfera sta al centro del palmo
     } else if (st === 'eclipse' && launchAt < 0) {
       const e = ss(B.t, 0, CHARGE), back = ss(B.t, CHARGE, CHARGE + HUSH), tremble = reduced ? 0 : Math.sin(time * 47) * .006 * e;
-      hands.show('coppa', { x: lerp(1.06, .86, e) + tremble, y: lerp(-1.1, -1.02, e) - back * .06 + tremble, w: lerp(.61, .66, e), light: .26 + .3 * e, warm: .7 + .5 * e });
+      hands.show('coppa', { x: lerp(.96, .74, e) + tremble, y: lerp(-1.07, -1.02, e) - back * .06 + tremble, w: lerp(.61, .66, e), light: .26 + .3 * e, warm: .7 + .5 * e });
     } else if (st === 'eclipse') {
       const since = B.t - launchAt, p = ss(since, 0, .14), out = impactAt < 0 ? 0 : ss(B.t - impactAt, .2, .85), jolt = reduced ? 0 : Math.sin(time * 61) * .008 * (1 - ss(since, .1, .5));
       hands.hide('coppa'); hands.show('spinta', { x: .96 + .35 * (1 - p) + jolt + out * .35, y: -1.04 - .42 * (1 - p) + jolt - out * 1.25, w: .65 * (1.2 - .2 * p - .06 * ss(since, .14, .9)), rot: -.06 * p, light: lerp(.62, .24, ss(since, 0, .8)), warm: 1.1 });

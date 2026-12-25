@@ -6,7 +6,7 @@ import * as THREE from 'three';
 const DEF = {
   pistola: { full: [820, 1180], base: [560, 800], key: [18, 16] },
   accetta: { full: [918, 1414], base: [658, 1034] },
-  coppa: { full: [926, 1171], base: [666, 791], key: [302, 289] },
+  coppa: { full: [926, 1171], base: [666, 791], key: [292, 339] },   // centro del palmo
   spinta: { full: [953, 1222], base: [693, 842], key: [299, 330] },
 };
 const D = .4, Z = new THREE.Vector3(0, 0, 1);
