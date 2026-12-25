@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>La Cattedrale Vivente</title>
+<style>html,body{margin:0;background:#000;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none;font:14px system-ui,sans-serif;user-select:none;-webkit-user-select:none}canvas{display:block;width:100vw;height:100vh;height:100dvh}
+#ui{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:8px 8px calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center}
+#ui button{min-height:48px;padding:0 18px;border:1px solid #fff2;border-radius:12px;background:#0d0b0bcc;color:#cfc6bc;font:inherit}
+#ui button[aria-pressed=true]{background:#4a1612cc}
+#st{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);left:12px;right:12px;z-index:4;color:#8d857c;font-size:12px;text-align:center;pointer-events:none;text-shadow:0 0 4px #000;transition:opacity 1.2s}</style>
+<canvas id="c"></canvas><div id="st">Carico…</div>
+<div id="ui"><button id="go" aria-pressed="false">Cammina</button><button id="re">Da capo</button></div>
+<script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script>
+<script type="module" src="./cattedrale.js"></script>
