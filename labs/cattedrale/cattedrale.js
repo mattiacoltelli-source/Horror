@@ -1,10 +1,10 @@
-// LA CATTEDRALE VIVENTE — banco di prova: un tunnel di costole che respira, membrane, occhi che si aprono solo dove non guardi
-// e in fondo la bocca verticale. All'inizio e' una chiesa di pietra, ferma; poi la carne la sfonda e comincia a respirare.
+// LA CATTEDRALE VIVENTE — banco di prova. All'inizio e' una chiesa di pietra, ferma; poi la carne la sfonda e diventa un budello storto
+// (pieghe, strozzature, sacche, tendini, ossa rotte, sfinteri, occhi) che respira; in fondo la bocca verticale.
 // Non fa parte del gioco. Parametri: ?q=low · ?dpr=1 · ?z=-20 (parte da li')
 import * as THREE from 'three';
 
 // le immagini sono tutte fatte con Gemini
-const TEX = { ossa: './tex/ossa.webp', membrana: './tex/membrana.webp', pelle: './tex/pelle.webp', suolo: './tex/suolo.webp', pietra: './tex/pietra.webp', figura: './tex/figura.webp' };
+const TEX = { ossa: './tex/ossa.webp', membrana: './tex/membrana.webp', pelle: './tex/pelle.webp', suolo: './tex/suolo.webp', pietra: './tex/pietra.webp', figura: './tex/figura.webp', carne: './tex/carne.webp', uova: './tex/uova.webp', sacche: './tex/sacche.webp', filamenti: './tex/filamenti.webp' };
 
 const q = new URLSearchParams(location.search), low = q.get('q') === 'low';
 const canvas = document.getElementById('c'), st = document.getElementById('st'), goBtn = document.getElementById('go');
@@ -21,23 +21,38 @@ const clamp = THREE.MathUtils.clamp, ss = (a, b, v) => THREE.MathUtils.smoothste
 // quanto e' «viva» la cattedrale a una certa profondita': 0 pietra, 1 carne
 const alive = (z) => ss(4, 11, -z);
 
-// ---- il respiro: la stessa deformazione per tutto, cosi' ossa, membrane e occhi restano attaccati. Dietro di te stringe di piu'.
+// il budello non va dritto: il centro serpeggia dopo la chiesa e torna diritto davanti alla bocca
+const cx = (z) => ss(4, 11, -z) * (1 - ss(20, 26, -z)) * (1.6 * Math.sin((z + 4) * .42) + .3 * Math.sin(z * 1.1));
+
+// ---- il respiro: la stessa deformazione per tutto (pareti, tendini, sacche, occhi), cosi' resta tutto attaccato. Un'onda corre
+// lungo le pareti; dietro di te si stringe di piu'.
 const U = { uTime: { value: 0 }, uPlayer: { value: 0 }, uOpen: { value: 0 }, uTorch: { value: V(0, EYE_Y, 0) } };
 const BREATHE = `
   uniform float uTime, uPlayer;
+  float centre(float z) { return smoothstep(4.0, 11.0, -z) * (1.0 - smoothstep(20.0, 26.0, -z)) * (1.6 * sin((z + 4.0) * .42) + .3 * sin(z * 1.1)); }
   vec3 breathe(vec3 p) {
-    float b = sin(uTime * 1.25 + p.z * .42) * smoothstep(4.0, 11.0, -p.z), behind = smoothstep(.6, 5.0, p.z - uPlayer) * smoothstep(4.0, 11.0, -uPlayer);
-    p.x *= 1.0 - (.04 * b + behind * (.2 + .06 * b)) * smoothstep(0.0, 1.0, p.y);
-    p.y *= 1.0 - (.02 * b + behind * .09);
-    return p;
+    float c = centre(p.z), al = smoothstep(4.0, 11.0, -p.z);
+    vec2 d = vec2(p.x - c, p.y - 1.5); float th = atan(d.y, d.x + .0001);
+    float wave = al * (1.0 - smoothstep(26.0, 28.5, -p.z)) * smoothstep(.1, .8, p.y) * (.09 * sin(uTime * 1.25 + p.z * 1.1 + th * 2.0) + .035 * sin(uTime * 2.9 + p.z * 3.3 + th * 4.0));
+    d += d / (length(d) + .001) * wave;
+    float b = sin(uTime * 1.25 + p.z * .42) * al, behind = smoothstep(.6, 5.0, p.z - uPlayer) * smoothstep(4.0, 11.0, -uPlayer);
+    float y = 1.5 + d.y;
+    return vec3(c + d.x * (1.0 - (.035 * b + behind * (.22 + .06 * b)) * smoothstep(0.0, 1.0, y)), y * (1.0 - (.015 * b + behind * .09)), p.z);
   }`;
-const breatheCpu = (p, t, player) => { const b = Math.sin(t * 1.25 + p.z * .42) * alive(p.z), behind = ss(.6, 5, p.z - player) * alive(player); p.x *= 1 - (.04 * b + behind * (.2 + .06 * b)) * ss(0, 1, p.y); p.y *= 1 - (.02 * b + behind * .09); return p; };
+const breatheCpu = (p, t, player) => {
+  const c = cx(p.z), al = alive(p.z), dx = p.x - c, dy = p.y - 1.5, th = Math.atan2(dy, dx + .0001), len = Math.hypot(dx, dy) + .001;
+  const wave = al * (1 - ss(26, 28.5, -p.z)) * ss(.1, .8, p.y) * (.09 * Math.sin(t * 1.25 + p.z * 1.1 + th * 2) + .035 * Math.sin(t * 2.9 + p.z * 3.3 + th * 4));
+  const b = Math.sin(t * 1.25 + p.z * .42) * al, behind = ss(.6, 5, p.z - player) * alive(player), y = 1.5 + dy * (1 + wave / len);
+  p.x = c + dx * (1 + wave / len) * (1 - (.035 * b + behind * (.22 + .06 * b)) * ss(0, 1, y)); p.y = y * (1 - (.015 * b + behind * .09)); return p;
+};
 
 // ---- texture
 const loader = new THREE.TextureLoader(), waits = [];
 const tile = (t, srgb = true) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 const file = (url) => { let done; waits.push(new Promise((r) => { done = r; })); return tile(loader.load(url, done, undefined, done)); };
 const boneMap = file(TEX.ossa), skinMap = file(TEX.pelle), veinMap = file(TEX.membrana), floorMap = file(TEX.suolo), stoneMap = file(TEX.pietra), figMap = file(TEX.figura);
+const meatMap = file(TEX.carne), eggsMap = file(TEX.uova), sacMap = file(TEX.sacche), veilMap = file(TEX.filamenti);
+veilMap.wrapS = veilMap.wrapT = sacMap.wrapS = sacMap.wrapT = THREE.ClampToEdgeWrapping;
 figMap.colorSpace = THREE.NoColorSpace; figMap.wrapS = figMap.wrapT = THREE.ClampToEdgeWrapping;
 
 // ---- materiali. Con `church` la trama passa dalla pietra (vicino all'ingresso) a quella viva, a chiazze
@@ -78,84 +93,228 @@ const blob = (at, sx, sy, sz, detail = 1) => {
   g.computeVertexNormals(); return g;
 };
 
-// ---- le costole: due archi per campata, con la spina in chiave di volta
-const RIBS = 19, ribs = [], bones = [];
-for (let i = 0; i < RIBS; i++) {
-  const z = .8 - i * 1.62 + (rnd() - .5) * .25, w = 2.25 + Math.sin(i * 1.7) * .16 + (rnd() - .5) * .18, h = 3.55 + Math.sin(i * .9) * .25;
-  const a = alive(z), mix = THREE.MathUtils.lerp;
-  const both = [-1, 1].map((s) => {
-    const j = () => (rnd() - .5) * .2 * a, pts = [V(s * w, -.15, z + j()), V(s * (w + .18 + j()), 1.05, z - .12 * a + j()), V(s * (w - .2), 2.3 + j(), z + .05 + j()), V(s * w * .55, h - .28, z + .2 * a + j()), V(-s * .04, h, z + .3 * a)];
-    bones.push(tube(pts, (t) => mix(.17, .19 - .09 * t + .07 * Math.exp(-t * 9), a), { seg: low ? 28 : 40, side: a < .3 ? 8 : low ? 7 : 9, knob: .015 + .17 * a, rep: 4 }));
-    if (a > .4) bones.push(tube([V(s * (w + .1), .1, z - .45), V(s * (w + .28), 1.3, z - .75 + j()), V(s * (w - .1), 2.45, z - .5 + j()), V(s * w * .5, h - .15, z - .2)], (t) => .055 - .03 * t, { seg: 24, side: 6, knob: .3 }));   // costa secondaria
-    bones.push(blob(V(s * (w + .05), .06, z), .34 - .08 * (1 - a), .2, .3 - .06 * (1 - a), a > .3 ? 1 : 0));   // base
-    if (a > .55 && rnd() < .7) { const q0 = pts[2].clone(); bones.push(tube([q0, q0.clone().add(V(-s * .28, -.08, j())), q0.clone().add(V(-s * .42, -.42 - rnd() * .3, j()))], (t) => .06 * (1 - t) + .004, { seg: 12, side: 5, knob: .1 })); }   // uncino
-    return new THREE.CatmullRomCurve3(pts);
-  });
-  if (a > .3) for (let k = 0; k < 3; k++) bones.push(blob(V((rnd() - .5) * .1, h + .02, z + .3 - k * .52), .17, .11, .24));
-  else bones.push(blob(V(0, h - .02, z), .24, .22, .2, 0));   // chiave di volta
-  ribs.push(both);
+// ---- la forma del budello: un raggio diverso in ogni punto
+const hash = (x, y, z) => { const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return h - Math.floor(h); };
+const noise = (x, y, z) => {
+  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), f = (v) => v * v * (3 - 2 * v), u = f(x - i), v = f(y - j), w = f(z - k), L = THREE.MathUtils.lerp;
+  const at = (dz) => L(L(hash(i, j, k + dz), hash(i + 1, j, k + dz), u), L(hash(i, j + 1, k + dz), hash(i + 1, j + 1, k + dz), u), v);
+  return L(at(0), at(1), w);
+};
+const angle = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+const CHOKE = [[-9.6, .26], [-15.2, .34], [-20.6, .3]];   // strozzature
+const POCKETS = [[-10.8, 2.4], [-13.9, .5], [-16.3, 2.9], [-19.2, 1.2], [-21.4, .2], [-24.4, 2.3]];   // sacche nella parete
+const FIGURES = [[-12.4, -1, .12, 1], [-17.8, 1, -.2, -1], [-23, -1, .34, 1]];
+function swell(z, th) {
+  const al = alive(z), c = Math.cos(th), sn = Math.sin(th);
+  let m = 1 + al * ((noise(c * 1.5 + 3, sn * 1.5 + 5, z * .55) - .5) * .5 + (noise(c * 3.6 + 9, sn * 3.6 + 7, z * 1.6) - .5) * .24);
+  const fold = Math.abs(Math.sin(z * 3.4 + noise(c * 2 + 1, sn * 2 + 2, z * .8) * 7 + th * 1.7));
+  m += al * ((1 - fold) ** 3 * .11 - .035);   // pieghe di traverso
+  for (const [zk, k] of CHOKE) m -= al * k * Math.exp(-(((z - zk - .45 * Math.sin(th * 2 + zk)) / .34) ** 2)) * (.65 + .35 * Math.sin(th * 3 + zk * 2));
+  for (const [zp, tp] of POCKETS) m += al * .34 * Math.exp(-(((z - zp) / .75) ** 2) - (angle(th, tp) / .55) ** 2);
+  for (const [zf, sx] of FIGURES) m = THREE.MathUtils.lerp(m, 1.08, Math.exp(-(((z - zf - .2) / 1.0) ** 2) - (angle(th, sx > 0 ? 0 : Math.PI) / .8) ** 2));
+  return Math.max(.66, THREE.MathUtils.lerp(m, 1, ss(27, 29, -z))) * (1 - .6 * ss(29.6, 31.3, -z));
 }
-scene.add(new THREE.Mesh(merge(bones), bone));
+const surf = (z, th, inset = 0) => { const m = swell(z, th), rx = 2.3 * m - inset, ry = 2.15 * m - inset; return V(cx(z) + Math.cos(th) * rx, Math.max(-.14, 1.5 + Math.sin(th) * ry), z); };
 
-// ---- membrane tese tra una costola e l'altra, con la luce che passa da dietro
-const skins = [];
-for (let i = 0; i + 1 < RIBS; i++) for (let s = 0; s < 2; s++) {
-  const A = ribs[i][s], B = ribs[i + 1][s], sx = s ? 1 : -1, nu = low ? 14 : 22, nv = 8, sag = .2 + rnd() * .32, ou = rnd(), ov = rnd(), torn = rnd() < .24 ? [.2 + rnd() * .55, .25 + rnd() * .5, .2 + rnd() * .18] : [0, 0, -1];
-  const pos = [], uv = [], out = [], idx = [];
-  for (let a = 0; a <= nu; a++) for (let b = 0; b <= nv; b++) {
-    const t = a / nu, v = b / nv, pa = A.getPointAt(t), pb = B.getPointAt(t), p = pa.lerp(pb, v), dir = V(sx, (p.y - 1.5) * .7, 0).normalize(), belly = Math.sin(Math.PI * v) * Math.sin(Math.PI * Math.min(1, t * 1.05));
-    p.addScaledVector(dir, belly * sag + Math.sin(t * 23 + v * 7 + i) * .025);
-    pos.push(p.x, p.y, p.z); uv.push(t * 1.6 + ou, v * .8 + ov); out.push(dir.x * belly, dir.y * belly, 0, v, t);
+// ---- pareti: pietra vicino all'ingresso, poi pelle, membrana e carne a chiazze
+const wallGeo = (() => {
+  const NZ = low ? 200 : 280, NT = low ? 66 : 96, pos = [], uv = [], mixA = [], egg = [], idx = [];
+  for (let i = 0; i <= NZ; i++) {
+    const z = 2.1 - i / NZ * 33.4;
+    for (let j = 0; j <= NT; j++) {
+      const th = -Math.PI / 2 + j / NT * Math.PI * 2, p = surf(z, th), x = p.x - cx(z), y = p.y, c = Math.cos(th), sn = Math.sin(th);
+      pos.push(p.x, p.y, p.z);
+      // la trama gira 6 volte attorno e viene storta da un rumore, cosi' non si vede la ripetizione
+      uv.push(j / NT * 6 + .5 * (noise(c * 2.2, sn * 2.2, z * .7) - .5), z * .46 + .5 * (noise(c * 2.6 + 4, sn * 2.6, z * .9) - .5));
+      egg.push(Math.min(1, POCKETS.reduce((a_, [zp, tp]) => a_ + Math.exp(-(((z - zp) / .62) ** 2) - (angle(th, tp) / .5) ** 2), 0)));
+      mixA.push(alive(z), ss(.46, .62, noise(x * .75 + 11, y * .75, z * .6)), ss(.48, .64, noise(x * .7, y * .7 + 23, z * .55)), clamp(1 - (swell(z, th) - 1) * 1.9, .28, 1.2));
+    }
   }
-  for (let a = 0; a < nu; a++) for (let b = 0; b < nv; b++) {
-    const k = a * (nv + 1) + b; idx.push(k, k + 1, k + nv + 1, k + 1, k + nv + 2, k + nv + 1);
-  }
-  const g = new THREE.BufferGeometry(), o = new Float32Array(out), n = o.length / 5, aHole = new Float32Array(n * 3), aOut = new Float32Array(n * 3), aEdge = new Float32Array(n * 2);
-  for (let k = 0; k < n; k++) { aOut.set([o[k * 5], o[k * 5 + 1], o[k * 5 + 2]], k * 3); aEdge.set([o[k * 5 + 3], o[k * 5 + 4]], k * 2); aHole.set(torn, k * 3); }
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aOut', new THREE.BufferAttribute(aOut, 3)); g.setAttribute('aEdge', new THREE.BufferAttribute(aEdge, 2)); g.setAttribute('aHole', new THREE.BufferAttribute(aHole, 3)); g.setIndex(idx); g.computeVertexNormals(); skins.push(g);
-}
-const membraneMat = new THREE.ShaderMaterial({
-  side: THREE.DoubleSide, fog: false, uniforms: { uTime: U.uTime, uPlayer: U.uPlayer, uTorch: U.uTorch, uMap: { value: veinMap }, uStone: { value: stoneMap } },
+  for (let i = 0; i < NZ; i++) for (let j = 0; j < NT; j++) { const k = i * (NT + 1) + j; idx.push(k, k + NT + 1, k + 1, k + 1, k + NT + 1, k + NT + 2); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aMix', new THREE.Float32BufferAttribute(mixA, 4)); g.setAttribute('aEgg', new THREE.Float32BufferAttribute(egg, 1)); g.setIndex(idx); g.computeVertexNormals(); return g;
+})();
+const wallMat = new THREE.ShaderMaterial({
+  side: THREE.DoubleSide, fog: false, uniforms: { uTime: U.uTime, uPlayer: U.uPlayer, uTorch: U.uTorch, uVein: { value: veinMap }, uSkin: { value: skinMap }, uStone: { value: stoneMap }, uMeat: { value: meatMap }, uEggs: { value: eggsMap }, uMouth: { value: MOUTH } },
   vertexShader: BREATHE + `
-    attribute vec3 aOut, aHole; attribute vec2 aEdge; varying vec3 vHole; varying vec2 vUv, vEdge; varying vec3 vW, vN; varying float vAlive;
+    uniform sampler2D uMeat; attribute vec4 aMix; attribute float aEgg; varying vec4 vMix; varying float vEgg; varying vec2 vUv; varying vec3 vW, vN, vP;
     void main() {
-      vUv = uv; vEdge = aEdge; vHole = aHole; vec3 p = position; vAlive = smoothstep(4.0, 11.0, -p.z);
-      p += aOut * vAlive * (.13 * sin(uTime * 1.25 + p.z * .42 + 1.3) + .035 * sin(uTime * 3.7 + p.z * 2.0 + p.y * 3.0));   // si gonfiano col respiro
-      vW = breathe(p); vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
+      vUv = uv; vMix = aMix; vEgg = aEgg; vN = normal; vP = position;
+      // gli intrecci di carne escono davvero dalla parete
+      vec2 d = vec2(position.x - centre(position.z), position.y - 1.5);
+      float relief = (textureLod(uMeat, uv, 2.5).r - .22) * .3 * aMix.x * smoothstep(.1, .6, position.y);
+      vec3 p = position; p.xy -= d / (length(d) + .001) * relief;
+      vW = breathe(p); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
     }`,
   fragmentShader: `
-    uniform sampler2D uMap, uStone; uniform float uTime; uniform vec3 uTorch; varying vec3 vHole; varying vec2 vUv, vEdge; varying vec3 vW, vN; varying float vAlive;
+    uniform sampler2D uVein, uSkin, uStone, uMeat, uEggs; uniform float uTime, uMouth; uniform vec3 uTorch; varying vec4 vMix; varying float vEgg; varying vec2 vUv; varying vec3 vW, vN, vP;
+    float luma(vec3 c) { return dot(c, vec3(.3, .55, .15)); }
     void main() {
-      vec3 raw = texture2D(uMap, vUv).rgb, tex = mix(vec3(dot(raw, vec3(.3, .55, .15))), raw, .72), L = uTorch - vW; float d = length(L);
-      // lo strappo: bordo sfrangiato dalla trama stessa
-      float torn = length(vec2((vEdge.y - vHole.x) * 2.4, vEdge.x - vHole.y)) - vHole.z + (texture2D(uMap, vUv * 3.1).r - .35) * .34 + .05 * sin(vEdge.x * 41.0 + vEdge.y * 67.0);
-      float al = smoothstep(.38, .62, vAlive * 1.8 - .4 + (texture2D(uMap, vUv * .7).r - .3) * 1.4);
-      if (vHole.z > 0.0 && torn < 0.0 && al > .5) discard;
-      float torch = abs(dot(normalize(vN), L / d)) / (1.0 + .28 * d * d);
-      // un battito di luce che viaggia dietro la pelle, dal fondo verso di te
-      float beat = pow(.5 + .5 * sin(vW.z * .55 - uTime * 2.1), 8.0), thin = sin(3.14159 * vEdge.x) * sin(3.14159 * min(1.0, vEdge.y * 1.05));
-      vec3 c = tex * torch * 1.7 + tex * tex * vec3(1.5, .62, .42) * thin * (.05 + .7 * beat);
-      c *= .35 + .65 * smoothstep(0.0, .22, min(vEdge.x, 1.0 - vEdge.x)); if (vHole.z > 0.0) c *= .25 + .75 * smoothstep(0.0, .09, torn);
-      // verso l'ingresso e' ancora muro: la carne lo sfonda a chiazze, con un bordo scuro
-      vec3 wall = texture2D(uStone, vec2(vW.z * .42, vEdge.y * 1.9)).rgb * torch * 1.9;
-      c = mix(wall, c, al) * (1.0 - .75 * al * (1.0 - al) * 4.0);
+      vec3 membrane = texture2D(uVein, vUv).rgb, skinT = texture2D(uSkin, vUv * vec2(1.0, 1.3) + .37).rgb;
+      vec3 meat = texture2D(uMeat, vUv).rgb * vec3(.9, .82, .86), eggs = texture2D(uEggs, vUv * 1.25).rgb;
+      float grain = luma(skinT);
+      float wSkin = smoothstep(.45, .75, (vMix.y - .34) + (grain - .25) * 1.4), wVein = smoothstep(.35, .65, vMix.z - .12 + (.12 - luma(meat)) * 1.2), wEgg = smoothstep(.3, .6, vEgg + (luma(eggs) - .2) * .8);
+      vec3 flesh = mix(mix(mix(meat, membrane * .9, wVein), skinT * vec3(.36, .2, .2), wSkin), eggs * .78, wEgg);
+      flesh = mix(flesh, texture2D(uMeat, vP.xy * .46).rgb * vec3(.8, .72, .76), smoothstep(.4, .72, abs(normalize(vN).z)));
+      float al = smoothstep(.38, .62, vMix.x * 1.8 - .4 + (luma(texture2D(uVein, vUv * .7).rgb) - .18) * 2.0);
+      vec3 stone = texture2D(uStone, vec2(vW.z * .42, vUv.x * .95)).rgb;
+      vec3 base = mix(stone * .9, flesh, al); float h = luma(mix(stone, flesh, al)) * (1.0 + .8 * (1.0 - wSkin));
+      // rilievo dalla trama
+      vec3 V = normalize(cameraPosition - vW), N = normalize(vN); if (dot(N, V) < 0.0) N = -N;
+      vec3 px = normalize(dFdx(vW)), py = normalize(dFdy(vW)), r1 = cross(py, N), r2 = cross(N, px); float det = dot(px, r1);
+      N = normalize(abs(det) * N - sign(det) * clamp(dFdx(h) * r1 + dFdy(h) * r2, -.25, .25) * mix(.9, 2.2, vMix.x));
+      vec3 L = uTorch - vW; float d = length(L); L /= d; float att = 1.0 / (1.6 + .22 * d * d);
+      float diff = max(0.0, dot(N, L)), spec = pow(max(0.0, dot(N, normalize(L + V))), 34.0) * al * (.55 + .45 * wSkin);
+      base = mix(vec3(luma(base)), base, .76);
+      vec3 c = base * (diff * diff * att * 3.1 + diff * att * .5 + .018) * vec3(1.0, .92, .86) + vec3(1.0, .82, .72) * spec * att * 1.7;
+      // un battito di luce dietro le zone sottili, dal fondo verso di te
+      float beat = pow(.5 + .5 * sin(vW.z * .55 - uTime * 2.1), 8.0), thin = wVein * (1.0 - wSkin) * (1.0 - wEgg) * al;
+      c += membrane * membrane * vec3(1.5, .5, .34) * thin * (.04 + .55 * beat);
+      c += vec3(.5, .04, .02) * flesh * smoothstep(7.0, 0.0, vW.z - uMouth) * .7;
+      c *= mix(1.0, vMix.w, al) * (1.0 - .6 * al * (1.0 - al) * 4.0);
       c = mix(vec3(.0016, .0004, .0004), c, exp(-d * d * .006));
       gl_FragColor = vec4(c, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
 });
-scene.add(new THREE.Mesh(merge(skins), membraneMat));
+scene.add(new THREE.Mesh(wallGeo, wallMat));
 
-// ---- suolo, e il buio oltre le membrane
+// ---- quello che ci cresce sopra
+const sinew = bend(new THREE.MeshStandardMaterial({ map: meatMap, bumpMap: meatMap, bumpScale: 2.5, color: 0xd0a8a4, roughness: .26 }));
+const bones = [], cords = [];
+// la chiesa: poche arcate di pietra, le ultime due spezzate
+for (const [z, from, to] of [[.7, 0, 1], [-1.2, 0, 1], [-3.1, 0, 1], [-5, 0, 1], [-6.9, 0, .72], [-8.8, .45, 1]]) {
+  const pts = []; for (let k = 0; k <= 10; k++) { const th = -.55 + (from + (to - from) * k / 10) * (Math.PI + 1.1); pts.push(surf(z + (z < -6 ? (k / 10) * .8 : 0), th, .12)); }
+  bones.push(tube(pts, (t) => .15 + .03 * Math.sin(t * 9), { seg: 40, side: 8, knob: z < -6 ? .14 : .02, rep: 4 }));
+}
+// tendini e ossa che strisciano sulle pareti in ogni direzione
+for (let i = 0; i < (low ? 55 : 90); i++) {
+  let z = -5.5 - rnd() * 22.5, th = rnd() * 6.283, dz = (rnd() - .5) * .8, dt = (rnd() - .5) * .9;
+  const thick = rnd() ** 2, pts = [], n = 7 + Math.floor(rnd() * 5);
+  for (let k = 0; k < n; k++) { pts.push(surf(z, th, .02 + thick * .06 + Math.max(0, Math.sin(k / n * 3.14)) * rnd() * .14)); z += dz * .7 + (rnd() - .5) * .55; th += dt * .4 + (rnd() - .5) * .55; z = Math.min(-4.5, Math.max(-28.4, z)); }
+  (i % 4 === 0 ? bones : cords).push(tube(pts, (t) => (.014 + thick * .12) * (.6 + .4 * Math.sin(3.14 * t)) * (1 + .5 * Math.max(0, Math.sin(t * 17 + thick * 40)) ** 6), { seg: 30, side: 6, knob: .42, rep: 3 }));
+}
+// ossa rotte che sporgono storte, ognuna diversa
+for (let i = 0; i < (low ? 22 : 34); i++) {
+  const z = -7.5 - rnd() * 20, th = -.3 + rnd() * (Math.PI + .6), from = surf(z, th, -.05), reach = .3 + rnd() * .75;
+  const mid = surf(z + (rnd() - .5) * .7, th + (rnd() - .5) * .5, reach * .55), tip = surf(z + (rnd() - .2) * 1.1, th + (rnd() - .5) * .8, reach);
+  if (tip.y < .1 || Math.abs(tip.x - cx(tip.z)) < 1.15 && tip.y < 2.4) continue;   // il passaggio resta libero
+  bones.push(tube([from, mid, tip], (t) => .11 * (1 - t * .65), { seg: 14, side: 7, knob: .3, rep: 2 }));
+  bones.push(blob(from, .2, .2, .2)); bones.push(blob(tip, .06 + rnd() * .05, .05, .06, 0));
+}
+// legamenti tesi da una parete all'altra, sopra la testa
+for (let i = 0; i < (low ? 5 : 8); i++) {
+  const z = -8 - rnd() * 19, a = surf(z, .25 + rnd() * 1.2, 0), b = surf(z + (rnd() - .5) * 2.6, Math.PI - .25 - rnd() * 1.2, 0), mid = a.clone().lerp(b, .5); mid.y = Math.max(2.45, mid.y - .2 - rnd() * .7);
+  cords.push(tube([a, a.clone().lerp(mid, .5).add(V(0, -.12, (rnd() - .5) * .4)), mid, mid.clone().lerp(b, .5).add(V(0, -.1, (rnd() - .5) * .4)), b], (t) => .03 + .11 * Math.abs(t - .5) ** 1.6 * 2.2, { seg: 34, side: 7, knob: .65, rep: 5 }));
+}
+scene.add(new THREE.Mesh(merge(bones), bone), new THREE.Mesh(merge(cords), sinew));
+// fili che pendono dal soffitto e oscillano
+{
+  const strands = [];
+  for (let i = 0; i < (low ? 26 : 44); i++) {
+    const z = -7 - rnd() * 21, top = surf(z, .55 + rnd() * 2.05, .02), len = .25 + rnd() * rnd() * 1.35, end = Math.max(2.15, top.y - len);
+    if (top.y - end < .18) continue;
+    const g = tube([top, V(top.x + (rnd() - .5) * .18, (top.y + end) / 2, z + (rnd() - .5) * .18), V(top.x + (rnd() - .5) * .25, end, z + (rnd() - .5) * .25)], (t) => .03 * (1 - t) + .004 + .022 * Math.max(0, t - .86) * 7 * (1 - t) * 7, { seg: 14, side: 5, knob: .5, rep: 4 });
+    const n = g.attributes.position.count, ph = new Float32Array(n).fill(rnd() * 6.283), al = new Float32Array(n); for (let k = 0; k < n; k++) al[k] = Math.floor(k / 6) / 14;
+    g.setAttribute('aPh', new THREE.BufferAttribute(ph, 1)); g.setAttribute('aLen', new THREE.BufferAttribute(al, 1)); strands.push(g);
+  }
+  scene.add(new THREE.Mesh(merge(strands), bend(new THREE.MeshStandardMaterial({ map: skinMap, color: 0xa87f76, roughness: .22 }),
+    `float w = aLen * aLen; transformed.x += w * (.14 * sin(uTime * 1.1 + aPh) + .03 * sin(uTime * 3.3 + aPh * 2.0)); transformed.z += w * .1 * sin(uTime * .8 + aPh * 1.6);`, 'attribute float aPh, aLen;\n')));
+}
+
+// ---- grappoli di sacche che pulsano, con qualcosa di scuro che si muove dentro
+{
+  const list = [], D = new THREE.Object3D(), clusters = [...POCKETS.map(([z, th]) => [z, th, 14, .19]), [-9.2, 1.9, 7, .1], [-14.8, 2.2, 8, .12], [-18.6, 2.5, 6, .1], [-22.2, 1.9, 9, .13], [-25.6, .8, 8, .12], [-11.9, .9, 6, .09]];
+  for (const [z, th, n, size] of clusters) for (let i = 0; i < (low ? Math.ceil(n * .6) : n); i++) {
+    const r = size * (.45 + rnd() * rnd() * 1.35), at_ = surf(z + (rnd() - .5) * 1.1, th + (rnd() - .5) * .7, r * .55);
+    D.position.copy(at_); D.scale.set(r * (.75 + rnd() * .4), r * (.9 + rnd() * .9), r * (.75 + rnd() * .4)); D.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); D.updateMatrix(); list.push([D.matrix.clone(), rnd() * 20]);
+  }
+  const geo = new THREE.IcosahedronGeometry(1, low ? 2 : 3); { const q_ = geo.attributes.position; for (let i = 0; i < q_.count; i++) { const x = q_.getX(i), y = q_.getY(i), z = q_.getZ(i), k = 1 + .13 * Math.sin(x * 3.1 + y * 2.3) * Math.sin(z * 3.7 + x) + (y < 0 ? .08 * -y : 0); q_.setXYZ(i, x * k, y * k, z * k); } geo.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: q_.count }, (_, i) => V(q_.getX(i), q_.getY(i), q_.getZ(i)).normalize().toArray()).flat(), 3)); }
+  const ph = new Float32Array(list.length);
+  const mat = new THREE.ShaderMaterial({
+    fog: false, uniforms: { uTime: U.uTime, uPlayer: U.uPlayer, uTorch: U.uTorch, uSac: { value: sacMap } },
+    vertexShader: BREATHE + `
+      attribute float aPh; varying vec3 vW, vN, vL; varying float vPh;
+      void main() {
+        vPh = aPh; vL = position; float s = 1.0 + .08 * sin(uTime * 1.9 + aPh) + .05 * sin(uTime * 4.3 + aPh * 2.0);
+        vec4 w = modelMatrix * instanceMatrix * vec4(position * s, 1.0); vW = breathe(w.xyz); vN = normalize(mat3(instanceMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
+      }`,
+    fragmentShader: `
+      uniform sampler2D uSac; uniform float uTime; uniform vec3 uTorch; varying vec3 vW, vN, vL; varying float vPh;
+      void main() {
+        vec3 V = normalize(cameraPosition - vW), N = normalize(vN), L = uTorch - vW; float d = length(L); L /= d; float att = 1.0 / (1.0 + .22 * d * d), nv = max(0.0, dot(N, V));
+        // la foto dell'uovo guarda sempre te; ogni tanto l'embrione ha un sussulto
+        vec2 q = normalize((viewMatrix * vec4(N, 0.0)).xyz).xy;
+        float a = sin(vPh * 7.0) * .9 + .05 * sin(uTime * 1.3 + vPh) + .25 * pow(max(0.0, sin(uTime * .8 + vPh * 2.0)), 24.0);
+        q = mat2(cos(a), sin(a), -sin(a), cos(a)) * q;
+        float cell = floor(mod(vPh, 4.0));
+        vec3 tex = texture2D(uSac, (clamp(q * .47 + .5, .02, .98) + vec2(mod(cell, 2.0), floor(cell / 2.0))) * .5).rgb;
+        float pulse = .5 + .5 * sin(uTime * 1.9 + vPh);
+        vec3 c = tex * (max(0.0, dot(N, L)) * att * 2.3 + .05) + tex * tex * vec3(1.0, .6, .25) * pulse * .16 * nv;
+        c += vec3(1.0, .88, .78) * pow(max(0.0, dot(N, normalize(L + V))), 50.0) * att * .6;
+        c = mix(vec3(.0016, .0004, .0004), c, exp(-d * d * .006));
+        gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  const inst = new THREE.InstancedMesh(geo, mat, list.length);
+  list.forEach(([m, p_], i) => { inst.setMatrixAt(i, m); ph[i] = p_; });
+  geo.setAttribute('aPh', new THREE.InstancedBufferAttribute(ph, 1)); inst.frustumCulled = false; scene.add(inst);
+}
+
+// ---- veli di filamenti che pendono: ci passi attraverso
+for (let i = 0; i < (low ? 11 : 17); i++) {
+  const side = i % 3, z = -6.6 - i * (21 / (low ? 11 : 17)) - rnd() * .6, w = .6 + rnd() * .9, h = w * 1.25 * (.75 + rnd() * .6);
+  const x = cx(z) + (side === 0 ? (rnd() < .5 ? -1 : 1) * (.25 + rnd() * .5) : (side === 1 ? -1 : 1) * (.9 + rnd() * .7)), top = surf(z, Math.PI / 2 - (x - cx(z)) * .42, .12).y + .08;
+  const g = new THREE.PlaneGeometry(w, h, 6, 10); g.translate(0, -h / 2, 0);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+    uniforms: { uTime: U.uTime, uPlayer: U.uPlayer, uTorch: U.uTorch, uMap: { value: veilMap }, uPh: { value: rnd() * 6.283 }, uFlip: { value: rnd() < .5 ? 1 : 0 } },
+    vertexShader: BREATHE + `
+      uniform float uPh, uFlip; varying vec2 vUv; varying vec3 vW;
+      void main() {
+        vUv = vec2(mix(uv.x, 1.0 - uv.x, uFlip), uv.y); float w = (1.0 - uv.y) * (1.0 - uv.y);
+        vec3 world = (modelMatrix * vec4(position, 1.0)).xyz;
+        world.x += w * (.1 * sin(uTime * 1.2 + uPh) + .03 * sin(uTime * 3.1 + uv.x * 6.0)); world.z += w * .12 * sin(uTime * .9 + uPh * 2.0 + uv.x * 3.0);
+        vW = breathe(world); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
+      }`,
+    fragmentShader: `
+      uniform sampler2D uMap; uniform vec3 uTorch; varying vec2 vUv; varying vec3 vW;
+      void main() {
+        vec3 tex = texture2D(uMap, vUv).rgb; float d = length(uTorch - vW), att = 1.0 / (1.0 + .2 * d * d);
+        float a = smoothstep(.004, .09, tex.g) * smoothstep(.2, .9, distance(cameraPosition, vW)) * exp(-d * d * .008);
+        if (a < .02) discard;
+        gl_FragColor = vec4(tex * vec3(.95, .72, .68) * (.2 + 2.2 * att), a * .8);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  }));
+  m.position.set(x, top, z); m.rotation.y = Math.atan2(-(cx(z - 1) - cx(z)), 1) + (rnd() - .5) * 1.3; scene.add(m);
+}
+
+// ---- sfinteri nelle pareti: si aprono e si chiudono per conto loro
+const vents = [[-10.2, .35], [-13.2, 2.75], [-16.9, 1.95], [-19.9, -.05], [-21.9, 3.0], [-24.9, 1.5]].map(([z, th], n) => {
+  const g = new THREE.Group(), R = .17 + rnd() * .16, ring = new THREE.TorusGeometry(R, R * .55, 14, 48), p = ring.attributes.position, tall = 1.15 + rnd() * .6, roll = rnd() * 3;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z_ = p.getZ(i), a = Math.atan2(y, x), k = 1 + .5 * (noise(Math.cos(a) * 2.2 + n * 7, Math.sin(a) * 2.2, z_ * 9) - .5) + .1 * (noise(x * 22, y * 22, n) - .5); const xx = x * k, yy = y * k * tall; p.setXYZ(i, xx * Math.cos(roll) - yy * Math.sin(roll), xx * Math.sin(roll) + yy * Math.cos(roll), z_ * (.7 + .9 * noise(a * 3, n, 1))); }
+  ring.computeVertexNormals();
+  const lip = new THREE.Mesh(ring, new THREE.MeshStandardMaterial({ map: skinMap, bumpMap: skinMap, bumpScale: 3, color: 0x8a6260, roughness: .26 }));
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(R * .9, 24), new THREE.MeshBasicMaterial({ color: 0x050000 }));
+  g.add(lip, hole); scene.add(g);
+  return { g, lip, hole, home: surf(z, th, .12), n };
+});
+
+// ---- suolo
 const floor = new THREE.PlaneGeometry(9, 36, 30, 120); floor.rotateX(-Math.PI / 2); floor.translate(0, 0, -15);
-{ const p = floor.attributes.position, uv = floor.attributes.uv; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, .05 * Math.sin(x * 2.3 + z * 1.7) * Math.sin(z * .8) - .02); uv.setXY(i, x / 3.1, z / 3.1); } floor.computeVertexNormals(); }
+{ const p = floor.attributes.position, uv = floor.attributes.uv; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setXYZ(i, x + cx(z), .07 * Math.sin(x * 2.3 + z * 1.7) * Math.sin(z * .8) * alive(z) - .02, z); uv.setXY(i, x / 3.1, z / 3.1); } floor.computeVertexNormals(); }
 scene.add(new THREE.Mesh(floor, ground));
 // dietro di te all'ingresso: muro, nessuna porta
 { const g = new THREE.PlaneGeometry(7, 6, 1, 1), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 3, uv.getY(i) * 2.6); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: stoneMap, bumpMap: stoneMap, bumpScale: 2, color: 0x8c8c94, roughness: .85 })); m.rotation.y = Math.PI; m.position.set(0, 2.9, 2.1); scene.add(m); }
 const roots = [];
-for (let i = 0; i < 34; i++) { const z = -6 - rnd() * 22, s = rnd() < .5 ? -1 : 1, x = s * (.6 + rnd() * 1.6); roots.push(tube([V(s * 2.5, .05, z), V(x + s * .5, .04 + rnd() * .06, z + (rnd() - .5)), V(x * .5, .015, z + (rnd() - .5) * 2.4)], (t) => .09 * (1 - t) + .008, { seg: 16, side: 5, knob: .35 })); }
-scene.add(new THREE.Mesh(merge(roots), bone));
+for (let i = 0; i < 44; i++) { const z = -6 - rnd() * 22, s_ = rnd() < .5 ? -1 : 1, x = s_ * (.6 + rnd() * 1.4), c = cx(z); roots.push(tube([V(c + s_ * 2.3, .1, z), V(c + x + s_ * .4, .04 + rnd() * .08, z + (rnd() - .5)), V(cx(z + .6) + x * .3, .012, z + (rnd() - .5) * 2.6)], (t) => .11 * (1 - t) + .008, { seg: 18, side: 5, knob: .45 })); }
+scene.add(new THREE.Mesh(merge(roots), sinew));
 
 // ---- la cavita' in fondo: un groviglio d'ossa intorno a un'apertura ovale
 const nest = [], at = (a, rx, ry, dz) => V(Math.cos(a) * rx, 1.75 + Math.sin(a) * ry, MOUTH + dz);
@@ -242,14 +401,13 @@ const eyeFrag = `
   }`;
 const eyes = [];
 for (let i = 0; i < (low ? 22 : 34); i++) {
-  const r = 7 + Math.floor(rnd() * (RIBS - 8)), s = i % 2, t = .18 + rnd() * .5, pa = ribs[r][s].getPointAt(t), pb = ribs[r + 1][s].getPointAt(t), home = pa.lerp(pb, .25 + rnd() * .5);
-  home.x += (s ? 1 : -1) * -.02; const size = .12 + rnd() * rnd() * .2;
+  const z = -8.5 - rnd() * 18.5, th = i % 2 ? -.1 + rnd() * 1.15 : Math.PI + .1 - rnd() * 1.15, home = surf(z, th, .13), size = .1 + rnd() * rnd() * .2;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(size * 2, size * 1.5), new THREE.ShaderMaterial({ uniforms: { uOpen: { value: 0 }, uSeed: { value: rnd() * 30 }, uDim: { value: 1 }, uLook: { value: new THREE.Vector2() } }, vertexShader: eyeVert, fragmentShader: eyeFrag, transparent: true, depthWrite: false }));
   m.userData = { home, wait: rnd() * 1.5, tilt: (rnd() - .5) * .7, blink: 2 + rnd() * 5 }; m.visible = false; scene.add(m); eyes.push(m);
 }
 
 // ---- chi sta dietro: un volto e due mani spingono la membrana in fuori mentre passi
-const figures = [[-12.6, -1, .12, 1], [-17.6, 1, -.2, -1], [-22.4, -1, .34, 1]].map(([z, sx, tilt, flip]) => {
+const figures = FIGURES.map(([z, sx, tilt, flip]) => {
   const g = new THREE.PlaneGeometry(1.65 * flip, 1.65, low ? 56 : 88, low ? 56 : 88);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
     transparent: true, side: THREE.DoubleSide, fog: false, uniforms: { uTime: U.uTime, uPlayer: U.uPlayer, uTorch: U.uTorch, uMap: { value: veinMap }, uFig: { value: figMap }, uPush: { value: 0 } },
@@ -275,13 +433,13 @@ const figures = [[-12.6, -1, .12, 1], [-17.6, 1, -.2, -1], [-22.4, -1, .34, 1]].
         #include <colorspace_fragment>
       }`,
   }));
-  m.position.set(sx * 1.6, 1.62, z); m.lookAt(0, 1.62, z + 2.7); m.rotateZ(tilt); m.visible = false; m.frustumCulled = false; scene.add(m);
-  return { m, at: V(sx * 1.6, 1.62, z), side: sx, t: -1, done: false };
+  const at_ = V(cx(z) + sx * 1.55, 1.62, z); m.position.copy(at_); m.lookAt(cx(z + 2.7), 1.62, z + 2.7); m.rotateZ(tilt); m.visible = false; m.frustumCulled = false; scene.add(m);
+  return { m, at: at_, side: sx, t: -1, done: false };
 });
 
 // ---- luci: la torcia che hai in mano, un filo dall'alto, il rosso in fondo
-scene.add(new THREE.HemisphereLight(0x565a66, 0x1c1512, .75));
-const torch = new THREE.PointLight(0xffe6cc, 17, 13, 1.65); scene.add(torch);
+scene.add(new THREE.HemisphereLight(0x565a66, 0x1c1512, .55));
+const torch = new THREE.PointLight(0xffe6cc, 12, 13, 1.65); scene.add(torch);
 const glow = new THREE.PointLight(0x8a2a20, 2.5, 9, 1.6); glow.position.set(0, 3.0, MOUTH + 1.6); scene.add(glow);
 const inner = new THREE.PointLight(0xc22008, 0, 3.2, 1.4); inner.position.set(0, 1.7, MOUTH - .55); scene.add(inner);
 
@@ -321,36 +479,39 @@ function update(dt) {
   P.time += dt; const t = P.time;
   // le figure: emergono quando ti avvicini, tremano, riaffondano. Intanto rallenti e la testa si gira da sola (se non la muovi tu)
   let look = 0, lookYaw = 0;
+  const path = Math.atan2(-(cx(P.z - 2.2) - cx(P.z)), 2.2);
   for (const f of figures) {
     const ahead = P.z - f.at.z;
     if (!f.done && ahead > 2.2 && ahead < 3.2) { f.done = true; f.t = 0; moan(f.side * .8); }
     if (f.t < 0) continue;
     f.t += dt; const push = ss(0, 1.4, f.t) * (1 - ss(3.8, 4.7, f.t));
     f.m.material.uniforms.uPush.value = push * (1 + .07 * Math.sin(f.t * 17) * Math.sin(f.t * 5.3)); f.m.visible = push > .01;
-    if (f.t < 4.7 && P.walking && t - P.touched > 2.5) { const w = ss(.15, 1.3, f.t) * (1 - ss(3.3, 4.5, f.t)); if (w > look) { look = w; const y = Math.atan2(-(f.at.x - camera.position.x), -(f.at.z - P.z)) - P.yaw; lookYaw = Math.atan2(Math.sin(y), Math.cos(y)); } }
+    if (f.t < 4.7 && P.walking && t - P.touched > 2.5) { const w = ss(.15, 1.3, f.t) * (1 - ss(3.3, 4.5, f.t)); if (w > look) { look = w; const y = Math.atan2(-(f.at.x - camera.position.x), -(f.at.z - P.z)) - P.yaw - path; lookYaw = Math.atan2(Math.sin(y), Math.cos(y)); } }
     if (f.t >= 4.7) f.t = -1;
   }
   P.auto += (look * lookYaw * .92 - P.auto) * Math.min(1, dt * 4);
   if (P.walking) { const v = .95 * (1 - .75 * look); P.z = Math.max(STOP, P.z - dt * v); P.step += dt * 5.2 * (1 - .7 * look); if (P.z <= STOP) walk(false); }
   U.uTime.value = t; U.uPlayer.value = P.z;
-  camera.position.set(Math.sin(P.step * .5) * .035, EYE_Y + Math.abs(Math.sin(P.step)) * .035, P.z); camera.rotation.set(P.pitch, P.yaw + P.auto, 0); camera.updateMatrixWorld();
-  torch.position.set(camera.position.x + .15, EYE_Y - .15, P.z - .3); torch.intensity = 17 * (1 + .04 * Math.sin(t * 13) + (Math.sin(t * .7) > .985 ? -.6 : 0)); U.uTorch.value.copy(torch.position);
+  camera.position.set(cx(P.z) + Math.sin(P.step * .5) * .035, EYE_Y + Math.abs(Math.sin(P.step)) * .035, P.z); camera.rotation.set(P.pitch, path + P.yaw + P.auto, 0); camera.updateMatrixWorld();
+  torch.position.set(cx(P.z - .3) + .15, EYE_Y - .15, P.z - .3); torch.intensity = 12 * (1 + .04 * Math.sin(t * 13) + (Math.sin(t * .7) > .985 ? -.6 : 0)); U.uTorch.value.copy(torch.position);
   // la bocca si apre quando ti avvicini
   const d = P.z - MOUTH, want = .12 * (.5 + .5 * Math.sin(t * 1.25 + MOUTH * .42)) + .55 * (1 - ss(7, 11, d)) + .45 * (1 - ss(4.2, 6.2, d));
   P.open += (want - P.open) * Math.min(1, dt * 1.3); U.uOpen.value = P.open;
   inner.intensity = 1.5 * P.open; glow.intensity = 2 + 2 * P.open + Math.sin(t * 2.5) * P.open;
   camera.getWorldDirection(fwd);
+  for (const v of vents) {
+    const open = Math.max(0, Math.sin(t * .9 + v.n * 2.1)) ** 1.5; v.g.position.copy(v.home); breatheCpu(v.g.position, t, P.z);
+    v.g.lookAt(cx(v.g.position.z + .8), 1.5, v.g.position.z + .8); v.hole.scale.set(.12 + .6 * open, .2 + .95 * open, 1); v.lip.scale.set(.82 + .22 * open, .82 + .22 * open, 1);
+  }
   for (const m of eyes) {
     const u = m.userData, U_ = m.material.uniforms; m.position.copy(u.home); breatheCpu(m.position, t, P.z);
     to.copy(m.position).sub(camera.position); const dist = to.length(), front = to.dot(fwd) > 0; to.copy(m.position).project(camera);
-    // due centimetri verso il centro, cosi' non affondano nella membrana che si gonfia
-    m.position.x -= Math.sign(m.position.x) * (.13 * Math.max(0, Math.sin(t * 1.25 + m.position.z * .42 + 1.3)) * .5 + .02);
-    m.lookAt(camera.position.x * .5, m.position.y, m.position.z + 1.2); m.rotateZ(u.tilt);
+    m.lookAt(cx(m.position.z + 1.2), m.position.y, m.position.z + 1.2); m.rotateZ(u.tilt);
     const side = front && dist < 11 && Math.abs(to.x) < 1.35 && Math.abs(to.y) < 1.1 && !(Math.abs(to.x) < .48 && Math.abs(to.y) < .3);
     u.wait = side ? u.wait - dt : .4 + Math.abs(Math.sin(u.tilt * 9)) * 1.4; u.blink -= dt; if (u.blink < -.14) u.blink = 2 + Math.random() * 5;
     const goal = side && u.wait <= 0 && u.blink > 0 ? 1 : 0;
     U_.uOpen.value += (goal - U_.uOpen.value) * Math.min(1, dt * (goal ? 2.2 : u.blink <= 0 ? 30 : 11));
-    U_.uLook.value.set(clamp((camera.position.z - m.position.z) * (m.position.x < 0 ? -.4 : .4), -1, 1), clamp((EYE_Y - m.position.y) * .5, -1, 1));
+    U_.uLook.value.set(clamp((camera.position.z - m.position.z) * (m.position.x < cx(m.position.z) ? -.4 : .4), -1, 1), clamp((EYE_Y - m.position.y) * .5, -1, 1));
     U_.uDim.value = Math.exp(-dist * dist * .006); m.visible = U_.uOpen.value > .02;
   }
   if (au) { const now = au.ctx.currentTime, b = Math.sin(t * 1.25 + P.z * .42); au.breath.gain.setTargetAtTime((.012 + .05 * b * b) * alive(P.z - 3), now, .08); au.f.frequency.setTargetAtTime(b > 0 ? 520 : 290, now, .25); au.low.gain.setTargetAtTime(.025 + .09 * (1 - ss(4, 14, d)), now, .2); }
