@@ -15,9 +15,12 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // il cunicolo serpeggia: la stessa formula in CPU e in GPU
 const cx = (z) => ss(.8, 4.5, -z) * (1 - ss(11, 14.5, -z)) * (1.25 * Math.sin((z + 1) * .55) + .25 * Math.sin(z * 1.4));
 const HEAD = `
-  uniform float uTime, uPlayer; uniform mat4 uG, uGi;
+  uniform float uTime, uPlayer, uBr; uniform mat4 uG, uGi;
   float centre(float z) { return smoothstep(.8, 4.5, -z) * (1.0 - smoothstep(11.0, 14.5, -z)) * (1.25 * sin((z + 1.0) * .55) + .25 * sin(z * 1.4)); }
   vec3 breathe(vec3 p) {
+    // il varco respira: si allarga e si gonfia verso il corridoio (il pavimento resta fermo)
+    float k = (1.0 - smoothstep(.1, .9, -p.z)) * smoothstep(.02, .35, p.y) * uBr;
+    p.xy += (p.xy - vec2(0.0, 1.0)) * .072 * k; p.z += .1 * k;
     float c = centre(p.z), al = smoothstep(.2, 1.8, -p.z);
     vec2 d = vec2(p.x - c, p.y - 1.2); float th = atan(d.y, d.x + .0001);
     float wave = al * (1.0 - smoothstep(14.5, 16.5, -p.z)) * smoothstep(.1, .8, p.y) * (.07 * sin(uTime * 1.25 + p.z * 1.3 + th * 2.0) + .03 * sin(uTime * 2.9 + p.z * 3.6 + th * 4.0));
@@ -44,7 +47,7 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
 
   const root = new THREE.Group(); root.name = 'budello'; root.rotation.y = Math.PI / 2; root.position.set(-W, 0, z0); root.visible = false; scene.add(root); root.updateMatrixWorld(true);
   const outer = new THREE.Group(), inner = new THREE.Group(), maw = new THREE.Group(); root.add(outer, inner); inner.add(maw); inner.visible = false; maw.position.z = MOUTH;
-  const U = { uTime: { value: 0 }, uPlayer: { value: 0 }, uOpen: { value: 0 }, uBeat: { value: 0 }, uLevel: { value: 1 }, uTear: { value: 0 },
+  const U = { uBr: { value: 0 }, uInside: { value: 0 }, uTime: { value: 0 }, uPlayer: { value: 0 }, uOpen: { value: 0 }, uBeat: { value: 0 }, uLevel: { value: 1 }, uTear: { value: 0 },
     uCam: { value: V(0, EYE, 1) }, uTorch: { value: V(0, EYE, 1) }, uG: { value: root.matrixWorld }, uGi: { value: root.matrixWorld.clone().invert() } };
 
   // ---- immagini (fatte con Gemini)
@@ -55,13 +58,13 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
     t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; textures.push(t); return t;
   };
   const boneMap = file('ossa'), skinMap = file('pelle'), veinMap = file('membrana'), floorMap = file('suolo'), meatMap = file('carne'), eggsMap = file('uova');
-  const figMap = file('figura', { srgb: false, repeat: false }), sacMap = file('sacche', { repeat: false }), veilMap = file('filamenti', { repeat: false }), nidoMap = file('nido', { repeat: false });
+  const sacMap = file('sacche', { repeat: false }), veilMap = file('filamenti', { repeat: false }), nidoMap = file('nido', { repeat: false });
 
   // ---- il materiale di tutto cio' che cresce: la propria torcia, rilievo dalla trama, riflesso bagnato
-  const flesh = ({ map, tint = 0xffffff, bump = 1.2, gloss = 34, spec = 1, rep = [1, 1], emis = 0, side = THREE.FrontSide, defines = {} }) => new THREE.ShaderMaterial({
+  const flesh = ({ map, tint = 0xffffff, bump = 1.2, gloss = 34, spec = 1, rep = [1, 1], emis = 0, sat = 1, side = THREE.FrontSide, defines = {} }) => new THREE.ShaderMaterial({
     side, fog: false, defines: { ...defines },
-    uniforms: { uTime: U.uTime, uPlayer: U.uPlayer, uOpen: U.uOpen, uBeat: U.uBeat, uLevel: U.uLevel, uCam: U.uCam, uTorch: U.uTorch, uG: U.uG, uGi: U.uGi,
-      uMap: { value: map }, uTint: { value: new THREE.Color(tint) }, uBumpK: { value: bump }, uGloss: { value: gloss }, uSpec: { value: spec }, uRep: { value: new THREE.Vector2(...rep) }, uEmis: { value: emis } },
+    uniforms: { uBr: U.uBr, uTime: U.uTime, uPlayer: U.uPlayer, uOpen: U.uOpen, uBeat: U.uBeat, uLevel: U.uLevel, uCam: U.uCam, uTorch: U.uTorch, uG: U.uG, uGi: U.uGi,
+      uMap: { value: map }, uTint: { value: new THREE.Color(tint) }, uBumpK: { value: bump }, uGloss: { value: gloss }, uSpec: { value: spec }, uRep: { value: new THREE.Vector2(...rep) }, uEmis: { value: emis }, uSat: { value: sat } },
     vertexShader: HEAD + `
       uniform float uBeat, uOpen;
       #ifdef SWAY
@@ -94,10 +97,10 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
           float gap = sin(3.14159 * clamp((p.y - .17) / 2.16, 0.0, 1.0)); p.x += aSide * uOpen * pow(gap, .8) * (.45 + .035 * sin(uTime * 2.2 + p.y * 4.0)); p.z += sin(uTime * 1.7 + p.y * 5.0) * .015;
         #endif
         #ifdef NEST
-          vec4 root_ = textureLod(uMap, uv, 3.0); p += aLift * root_.a * (.25 + 1.6 * root_.r) * (1.0 + .12 * uBeat);
+          vec4 root_ = textureLod(uMap, uv, 3.0); p += aLift * root_.a * (.25 + 1.6 * root_.r) * (1.0 + .22 * uBr);
         #endif
         #ifdef PULSE
-          vec2 d_ = p.xy - vec2(0.0, 1.0); p.xy += normalize(d_) * uBeat * .035;
+          vec2 d_ = p.xy - vec2(0.0, 1.0); p.xy += normalize(d_) * uBr * .03;
         #endif
         mat4 M = uGi * modelMatrix;
         #ifdef USE_INSTANCING
@@ -107,7 +110,7 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
         vW = breathe(l); gl_Position = projectionMatrix * viewMatrix * uG * vec4(vW, 1.0);
       }`,
     fragmentShader: `
-      uniform sampler2D uMap; uniform vec3 uTint, uTorch, uCam; uniform vec2 uRep; uniform float uBumpK, uGloss, uSpec, uEmis, uBeat, uLevel;
+      uniform sampler2D uMap; uniform vec3 uTint, uTorch, uCam; uniform vec2 uRep; uniform float uBumpK, uGloss, uSpec, uEmis, uBeat, uLevel, uSat;
       varying vec2 vUv; varying vec3 vW, vN, vC;
       void main() {
         vec4 t_ = texture2D(uMap, vUv * uRep);
@@ -120,7 +123,7 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
         N = normalize(abs(det) * N - sign(det) * clamp(dFdx(h) * r1 + dFdy(h) * r2, -.25, .25) * uBumpK);
         vec3 L = uTorch - vW; float d = length(L); L /= d; float att = uLevel / (1.3 + .2 * d * d);
         float diff = max(0.0, dot(N, L)), spec = pow(max(0.0, dot(N, normalize(L + V))), uGloss) * uSpec;
-        vec3 base = tex * uTint * vC;
+        vec3 base = tex * uTint * vC; base = mix(vec3(dot(base, vec3(.3, .55, .15))), base, uSat);
         vec3 c = base * (diff * diff * att * 3.1 + diff * att * .5 + .018) * vec3(1.0, .92, .86) + vec3(1.0, .82, .72) * spec * att * 1.5;
         c += base * vec3(.03, .036, .05) * (.6 + .4 * N.y);                 // le lampade del tunnel, da lontano
         c += tex * vec3(1.0, .12, .06) * uEmis * (.12 + 1.1 * uBeat);       // il battito sotto la pelle
@@ -184,7 +187,7 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
     }
     for (let i = 0; i < NR; i++) for (let j = 0; j < NA; j++) { const a = i * (NA + 1) + j, b = a + NA + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aLift', new THREE.Float32BufferAttribute(lift, 3)); g.setIndex(idx); g.computeVertexNormals();
-    add(outer, g, flesh({ map: nidoMap, tint: 0xd8c4c0, bump: 1.8, gloss: 40, spec: .9, emis: .3, side: THREE.DoubleSide, defines: { NEST: '' } })).frustumCulled = false;
+    add(outer, g, flesh({ map: nidoMap, tint: 0xb4a09c, bump: 1.8, gloss: 40, spec: .45, sat: .52, side: THREE.DoubleSide, defines: { NEST: '' } })).frustumCulled = false;
   }
   {
     // labbra, radici che strisciano su muro, volta e pavimento
@@ -202,9 +205,9 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
     // tre radici grosse che attraversano il pavimento fino al muro di fronte, e tre che salgono sulla volta: si vedono arrivando
     for (const u of [-1.0, -.1, .85]) creep(u, -.02, -Math.PI / 2 + u * .35, 2.5, .55, growth, 11);
     for (const u of [-.8, .25, 1.0]) creep(u, H0 - .05, Math.PI / 2 - u * .3, 1.7, .5, u > .5 ? pale : growth, 10);
-    add(outer, merge(lips), flesh({ map: meatMap, tint: 0xe0b4b0, bump: 2, gloss: 44, spec: 1.2, emis: .12, defines: { PULSE: '' } }));
-    add(outer, merge(growth), flesh({ map: skinMap, tint: 0x8c5652, bump: 1.8, gloss: 40, spec: 1.1, emis: .1 }));
-    add(outer, merge(pale), flesh({ map: boneMap, tint: 0xb8a292, bump: 1.4, gloss: 22, spec: .6 }));
+    add(outer, merge(lips), flesh({ map: meatMap, tint: 0xc0a6a4, bump: 2, gloss: 44, spec: .55, sat: .56, defines: { PULSE: '' } }));
+    add(outer, merge(growth), flesh({ map: skinMap, tint: 0x80605a, bump: 1.8, gloss: 40, spec: .5, sat: .6 }));
+    add(outer, merge(pale), flesh({ map: boneMap, tint: 0x8f8278, bump: 1.4, gloss: 22, spec: .35, sat: .7 }));
   }
 
   // ---- veli di filamenti
@@ -212,7 +215,7 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
     const g = new THREE.PlaneGeometry(w, h, 6, 10); g.translate(0, -h / 2, 0);
     const m = add(group, g, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
-      uniforms: { uTime: U.uTime, uPlayer: U.uPlayer, uCam: U.uCam, uTorch: U.uTorch, uLevel: U.uLevel, uG: U.uG, uGi: U.uGi, uMap: { value: veilMap }, uPh: { value: rnd() * 6.283 }, uFlip: { value: rnd() < .5 ? 1 : 0 }, uBright: { value: bright } },
+      uniforms: { uBr: U.uBr, uTime: U.uTime, uPlayer: U.uPlayer, uCam: U.uCam, uTorch: U.uTorch, uLevel: U.uLevel, uG: U.uG, uGi: U.uGi, uMap: { value: veilMap }, uPh: { value: rnd() * 6.283 }, uFlip: { value: rnd() < .5 ? 1 : 0 }, uBright: { value: bright } },
       vertexShader: HEAD + `
         uniform float uPh, uFlip; varying vec2 vUv; varying vec3 vW;
         void main() {
@@ -234,53 +237,18 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
   };
   veil(outer, -.42, 2.18, .2, .65, .8, .15, .62); veil(outer, .45, 2.12, .15, .55, .72, -.25, .62); veil(outer, -.92, 1.75, .26, .4, .7, .4, .62); veil(outer, .95, 1.6, .24, .36, .62, -.45, .62); veil(outer, .08, 2.3, .28, .45, .45, .05, .62);
 
-  // ---- occhi: si aprono quando non li fissi
-  const eyes = [];
-  const eyeMat = () => new THREE.ShaderMaterial({ uniforms: { uOpen: { value: 0 }, uSeed: { value: rnd() * 30 }, uDim: { value: 1 }, uLook: { value: new THREE.Vector2() } }, transparent: true, depthWrite: false, fog: false,
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `
-      uniform float uOpen, uSeed, uDim; uniform vec2 uLook; varying vec2 vUv;
-      void main() {
-        vec2 p = vUv; float lid = max(0.0, 1.0 - p.x * p.x / .81), h = uOpen * .52 * lid, e = abs(p.y - .04 * p.x) - h;
-        float ball = smoothstep(.03, -.03, e) * step(abs(p.x), .9);
-        float r = length((p - uLook * .22) * vec2(1.0, 1.02)), a = atan(p.y - uLook.y * .22, p.x - uLook.x * .22);
-        vec3 white = mix(vec3(.34, .26, .2), vec3(.09, .03, .02), smoothstep(.2, .9, abs(p.x)));
-        white = mix(white, vec3(.2, .01, .01), smoothstep(.75, 1.0, sin(a * 11.0 + sin(r * 17.0 + uSeed) * 2.0)) * smoothstep(.35, .7, r));
-        vec3 iris = mix(vec3(.95, .55, .06), vec3(.22, .05, .0), smoothstep(.08, .33, r)) * (.8 + .2 * sin(a * 37.0 + uSeed));
-        vec3 c = mix(white, iris, smoothstep(.34, .3, r)) * smoothstep(.04, .07, length((p - uLook * .22) * vec2(3.0, 1.0)) - .06);
-        c *= .45 + .55 * smoothstep(0.0, -.22, e); c += vec3(.8, .75, .65) * smoothstep(.07, .02, length(p - uLook * .22 - vec2(-.11, .12)));
-        float rimL = smoothstep(.17, 0.0, abs(e)) * lid * smoothstep(.02, .2, uOpen);
-        gl_FragColor = vec4(mix(vec3(.055, .022, .016) * rimL, c, ball) * uDim, max(ball, rimL * .95));
-        #include <colorspace_fragment>
-      }` });
-  const eye = (group, home, size, outside) => {
-    const m = add(group, new THREE.PlaneGeometry(size * 2, size * 1.5), eyeMat());
-    m.userData = { home, outside, wait: rnd() * 1.5, tilt: (rnd() - .5) * .7, blink: 2 + rnd() * 5 }; m.position.copy(home); m.visible = false; eyes.push(m); return m;
-  };
-  for (const [u, v] of [[-1.2, 1.75], [1.3, 2.0], [-1.45, .65], [1.6, 1.25]]) { const o = onWall(u, v, .2); eye(outer, o.p, .07 + rnd() * .05, true); }
-
-  // ---- il battito dipinto: alone sul pavimento e sul muro di fronte
-  const glows = [];
-  {
-    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,60,30,.85)'); r.addColorStop(.45, 'rgba(160,20,10,.35)'); r.addColorStop(1, 'rgba(120,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const glow = (w, h, base) => { const m = add(outer, new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); m.userData.base = base; glows.push(m); return m; };
-    const a = glow(2.8, 2.6, .5); a.rotation.x = -Math.PI / 2; a.position.set(0, .02, 1.05);
-    const b = glow(3.0, 2.6, .28); b.rotation.y = Math.PI; b.position.set(0, 1.05, 2 * W - .015);
-  }
-
   // ---- la membrana: controluce rosso, una sagoma che passa dietro, poi si lacera dal centro
   add(outer, new THREE.PlaneGeometry(1.9, 2.5, 36, 46), new THREE.ShaderMaterial({
-    side: THREE.DoubleSide, fog: false, uniforms: { uTime: U.uTime, uBeat: U.uBeat, uTear: U.uTear, uCam: U.uCam, uTorch: U.uTorch, uLevel: U.uLevel, uG: U.uG, uGi: U.uGi, uMap: { value: veinMap } },
+    side: THREE.DoubleSide, fog: false, uniforms: { uBr: U.uBr, uTime: U.uTime, uTear: U.uTear, uCam: U.uCam, uTorch: U.uTorch, uLevel: U.uLevel, uG: U.uG, uGi: U.uGi, uMap: { value: veinMap } },
     vertexShader: `
-      uniform float uBeat, uTear, uTime; uniform mat4 uG, uGi; varying vec2 vP; varying vec3 vW;
+      uniform float uBr, uTear, uTime; uniform mat4 uG, uGi; varying vec2 vP; varying vec3 vW;
       void main() {
         vec3 p = position; vP = vec2(p.x / .8, p.y / 1.12); float r = min(1.0, length(vP));
-        p.z += (1.0 - r * r) * (.16 + .07 * uBeat) - uTear * (1.0 - r) * .4 + .02 * sin(uTime * 1.7 + p.x * 8.0 + p.y * 6.0) * (1.0 - r);
+        p.xy *= 1.0 + .072 * uBr; p.z += .1 * uBr + (1.0 - r * r) * (.14 + .09 * uBr) - uTear * (1.0 - r) * .4 + .02 * sin(uTime * 1.7 + p.x * 8.0 + p.y * 6.0) * (1.0 - r);
         vW = (uGi * modelMatrix * vec4(p, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * uG * vec4(vW, 1.0);
       }`,
     fragmentShader: `
-      uniform sampler2D uMap; uniform float uTime, uBeat, uTear, uLevel; uniform vec3 uTorch; varying vec2 vP; varying vec3 vW;
+      uniform sampler2D uMap; uniform float uTime, uTear, uLevel; uniform vec3 uTorch; varying vec2 vP; varying vec3 vW;
       void main() {
         vec3 vein = texture2D(uMap, vP * .55 + .5).rgb;
         float r = length(vP - vec2(.08, -.05)) + (texture2D(uMap, vP * 1.4).r - .3) * .42 + .05 * sin(atan(vP.y, vP.x) * 9.0);
@@ -288,9 +256,10 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
         float d = length(uTorch - vW), att = uLevel / (1.0 + .24 * d * d);
         vec2 who = vec2(sin(uTime * .37) * .45, sin(uTime * .53) * .35 - .1);
         float shade = smoothstep(.55, .1, length((vP - who) * vec2(1.5, 1.0)));
-        vec3 glow = vein * vein * vec3(2.6, .8, .45) * (.16 + .5 * uBeat) * (1.15 - .65 * min(1.0, length(vP))) * (1.0 - .78 * shade);
+        vec3 glow = vein * vein * vec3(2.6, .8, .45) * .2 * (1.15 - .65 * min(1.0, length(vP))) * (1.0 - .78 * shade);
         vec3 c = glow + vein * att * .9;
-        c *= .2 + .8 * smoothstep(0.0, .16, e); c += vec3(.5, .06, .03) * smoothstep(.05, .0, e);
+        c = mix(vec3(dot(c, vec3(.3, .55, .15))), c, .65) * .85;
+        c *= .2 + .8 * smoothstep(0.0, .16, e); c += vec3(.3, .04, .02) * smoothstep(.05, .0, e);
         gl_FragColor = vec4(c, 1.0);` + END + `
       }`,
   })).position.set(0, 1.02, -.07);
@@ -305,7 +274,6 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
   const angle = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
   const CHOKE = [[-5.4, .2], [-10.2, .24]];
   const POCKETS = [[-3.6, 2.4], [-6.6, .5], [-8.6, 2.9], [-11.6, 1.2], [-13.4, .2], [-14.6, 2.3]];
-  const FIGURES = [[-6.4, -1, .12, 1], [-11, 1, -.2, -1]];
   const swell = (z, th) => {
     const al = ss(.3, 2.2, -z), c = Math.cos(th), sn = Math.sin(th);
     let m = 1 + al * ((noise(c * 1.5 + 3, sn * 1.5 + 5, z * .7) - .5) * .48 + (noise(c * 3.6 + 9, sn * 3.6 + 7, z * 1.8) - .5) * .24);
@@ -313,7 +281,6 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
     m += al * ((1 - fold) ** 3 * .11 - .035);   // pieghe di traverso
     for (const [zk, k] of CHOKE) m -= al * k * Math.exp(-(((z - zk - .35 * Math.sin(th * 2 + zk)) / .3) ** 2)) * (.65 + .35 * Math.sin(th * 3 + zk * 2));
     for (const [zp, tp] of POCKETS) m += al * .32 * Math.exp(-(((z - zp) / .6) ** 2) - (angle(th, tp) / .55) ** 2);
-    for (const [zf, sx] of FIGURES) m = lerp(m, 1.08, Math.exp(-(((z - zf - .15) / .8) ** 2) - (angle(th, sx > 0 ? 0 : Math.PI) / .8) ** 2));
     return Math.max(.7, lerp(m, 1, ss(15.2, 17, -z))) * (1 - .6 * ss(17.7, 19.2, -z));
   };
   const surf = (z, th, inset = 0) => {
@@ -321,14 +288,21 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
     return V(lerp(cx(z) + c * (1.35 * m - inset), ex - c * inset, k), Math.max(-.1, lerp(CY + sn * (1.4 * m - inset), ey - sn * inset, k)), z);
   };
 
+  // gli occhi stanno DENTRO la parete: qui il posto, perche' carne, tendini e uova devono lasciarglielo
+  const spots = [[-2.9, .35, .1], [-3.25, .68, .058], [-4.8, Math.PI - .35, .12], [-4.45, Math.PI - .02, .062], [-7.4, .3, .13], [-7.8, .66, .066], [-9.6, Math.PI - .3, .13],
+    [-9.2, Math.PI - .7, .062], [-11.1, .15, .09], [-14.2, Math.PI - .28, .11], [-14.65, Math.PI, .058], [-15.5, .35, .12], [-15.85, .72, .062]].map(([z, th, size]) => ({ z, th, size, R: size * 2.5, at: surf(z, th) }));
+  const nearEye = (p, k = 1) => spots.some((e) => e.at.distanceTo(p) < e.R * k);
+  const eyes = [];
+
   // pareti: carne, membrana, pelle a chiazze e uova affondate
   {
-    const NZ = low ? 130 : 180, NT = low ? 56 : 80, pos = [], uv = [], mix = [], egg = [], idx = [];
+    const NZ = low ? 130 : 180, NT = low ? 56 : 80, pos = [], uv = [], mix = [], egg = [], calm = [], idx = [];
     for (let i = 0; i <= NZ; i++) {
       const z = -.02 - i / NZ * 19.4;
       for (let j = 0; j <= NT; j++) {
         const th = -Math.PI / 2 + j / NT * Math.PI * 2, p = surf(z, th), x = p.x - cx(z), y = p.y, c = Math.cos(th), sn = Math.sin(th);
         pos.push(p.x, p.y, p.z);
+        calm.push(spots.reduce((s, e) => Math.max(s, 1 - ss(e.R * 1.1, e.R * 1.9, e.at.distanceTo(p))), 0));
         uv.push(j / NT * 4 + .5 * (noise(c * 2.2, sn * 2.2, z * .9) - .5), z * .62 + .5 * (noise(c * 2.6 + 4, sn * 2.6, z * 1.1) - .5));
         egg.push(Math.min(1, POCKETS.reduce((s, [zp, tp]) => s + Math.exp(-(((z - zp) / .5) ** 2) - (angle(th, tp) / .5) ** 2), 0)));
         mix.push(ss(.3, 2, -z), ss(.46, .62, noise(x * 1.1 + 11, y * 1.1, z * .8)), ss(.48, .64, noise(x, y + 23, z * .75)), clamp(1 - (swell(z, th) - 1) * 1.9, .28, 1.2));
@@ -336,20 +310,34 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
     }
     for (let i = 0; i < NZ; i++) for (let j = 0; j < NT; j++) { const k = i * (NT + 1) + j; idx.push(k, k + NT + 1, k + 1, k + 1, k + NT + 1, k + NT + 2); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aMix', new THREE.Float32BufferAttribute(mix, 4)); g.setAttribute('aEgg', new THREE.Float32BufferAttribute(egg, 1)); g.setIndex(idx); g.computeVertexNormals();
-    add(inner, g, new THREE.ShaderMaterial({
+    g.setAttribute('aCalm', new THREE.Float32BufferAttribute(calm, 1)); g.setAttribute('aBase', g.attributes.position.clone()); g.setAttribute('aWn', g.attributes.normal.clone());
+    const wallMat = new THREE.ShaderMaterial({
       side: THREE.DoubleSide, fog: false,
-      uniforms: { uTime: U.uTime, uPlayer: U.uPlayer, uCam: U.uCam, uTorch: U.uTorch, uLevel: U.uLevel, uG: U.uG, uGi: U.uGi, uVein: { value: veinMap }, uSkin: { value: skinMap }, uMeat: { value: meatMap }, uEggs: { value: eggsMap } },
+      uniforms: { uInside: U.uInside, uBr: U.uBr, uTime: U.uTime, uPlayer: U.uPlayer, uCam: U.uCam, uTorch: U.uTorch, uLevel: U.uLevel, uG: U.uG, uGi: U.uGi, uVein: { value: veinMap }, uSkin: { value: skinMap }, uMeat: { value: meatMap }, uEggs: { value: eggsMap } },
       vertexShader: HEAD + `
-        uniform sampler2D uMeat; attribute vec4 aMix; attribute float aEgg; varying vec4 vMix; varying float vEgg; varying vec2 vUv; varying vec3 vW, vN, vP;
+        uniform sampler2D uMeat; attribute vec4 aMix; attribute float aEgg; attribute vec3 aBase, aWn; varying vec4 vMix; varying float vEgg; varying vec2 vUv; varying vec3 vW, vN, vWn, vP;
+        #ifdef SOCKET
+          attribute vec3 aE; varying vec3 vE;
+        #else
+          attribute float aCalm;
+        #endif
         void main() {
-          vUv = uv; vMix = aMix; vEgg = aEgg; vN = normal; vP = position;
-          vec2 d = vec2(position.x - centre(position.z), position.y - 1.2);
-          float relief = (textureLod(uMeat, uv, 2.5).r - .22) * .24 * aMix.x * smoothstep(.1, .6, position.y);
-          vec3 p = position; p.xy -= d / (length(d) + .001) * relief;
+          vUv = uv; vMix = aMix; vEgg = aEgg; vN = normal; vWn = aWn; vP = aBase;
+          vec3 p = position;
+          #ifdef SOCKET
+            vE = aE;
+          #else
+            vec2 d = vec2(position.x - centre(position.z), position.y - 1.2);
+            float relief = (textureLod(uMeat, uv, 2.5).r - .22) * .24 * aMix.x * smoothstep(.1, .6, position.y) * (1.0 - aCalm);
+            p.xy -= d / (length(d) + .001) * relief;
+          #endif
           vW = breathe(p); gl_Position = projectionMatrix * viewMatrix * uG * vec4(vW, 1.0);
         }`,
       fragmentShader: `
-        uniform sampler2D uVein, uSkin, uMeat, uEggs; uniform float uTime, uLevel; uniform vec3 uTorch, uCam; varying vec4 vMix; varying float vEgg; varying vec2 vUv; varying vec3 vW, vN, vP;
+        uniform sampler2D uVein, uSkin, uMeat, uEggs; uniform float uTime, uLevel, uInside; uniform vec3 uTorch, uCam; varying vec4 vMix; varying float vEgg; varying vec2 vUv; varying vec3 vW, vN, vWn, vP;
+        #ifdef SOCKET
+          uniform float uLid; varying vec3 vE;
+        #endif
         float luma(vec3 c) { return dot(c, vec3(.3, .55, .15)); }
         void main() {
           vec3 membrane = texture2D(uVein, vUv).rgb, skinT = texture2D(uSkin, vUv * vec2(1.0, 1.3) + .37).rgb;
@@ -357,7 +345,7 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
           float grain = luma(skinT);
           float wSkin = smoothstep(.45, .75, (vMix.y - .34) + (grain - .25) * 1.4), wVein = smoothstep(.35, .65, vMix.z - .12 + (.12 - luma(meat)) * 1.2), wEgg = smoothstep(.3, .6, vEgg + (luma(eggs) - .2) * .8);
           vec3 base = mix(mix(mix(meat, membrane * .9, wVein), skinT * vec3(.36, .2, .2), wSkin), eggs * .78, wEgg);
-          base = mix(base, texture2D(uMeat, vP.xy * .62).rgb * vec3(.8, .72, .76), smoothstep(.4, .72, abs(normalize(vN).z)));
+          base = mix(base, texture2D(uMeat, vP.xy * .62).rgb * vec3(.8, .72, .76), smoothstep(.4, .72, abs(normalize(vWn).z)));
           float h = luma(base) * (1.0 + .8 * (1.0 - wSkin));
           vec3 V = normalize(uCam - vW), N = normalize(vN); if (dot(N, V) < 0.0) N = -N;
           vec3 px = normalize(dFdx(vW)), py = normalize(dFdy(vW)), r1 = cross(py, N), r2 = cross(N, px); float det = dot(px, r1);
@@ -367,13 +355,90 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
           base = mix(vec3(luma(base)), base, .76);
           vec3 c = base * (diff * diff * att * 3.1 + diff * att * .5 + .018) * vec3(1.0, .92, .86) + vec3(1.0, .82, .72) * spec * att * 1.7;
           float beat = pow(.5 + .5 * sin(vW.z * .7 - uTime * 2.1), 8.0), thin = wVein * (1.0 - wSkin) * (1.0 - wEgg);
-          c += membrane * membrane * vec3(1.5, .5, .34) * thin * (.04 + .55 * beat);
+          c += membrane * membrane * vec3(1.5, .5, .34) * thin * (.04 + .55 * beat * uInside);
           c += vec3(.5, .04, .02) * base * smoothstep(6.0, 0.0, vW.z + 18.0) * .7;
           c *= vMix.w;
+          #ifdef SOCKET
+            if (vE.z > .5) {
+              // le palpebre sono la stessa carne della parete: si scostano, hanno il bordo umido e le pieghe attorno
+              float lid = max(0.0, 1.0 - vE.x * vE.x / .86), e = abs(vE.y - .07 * vE.x) - uLid * .54 * lid, on = step(abs(vE.x), .94);
+              if (e < 0.0 && lid > 0.0 && uLid > .015) discard;
+              c = mix(c, vec3(.2, .035, .03) * (att * 1.8 + .06), smoothstep(.2, .03, e) * on * .8);
+              c *= 1.0 - .7 * smoothstep(.08, 0.0, e) * on;
+              float r_ = length(vE.xy * vec2(1.0, 1.35));
+              c *= 1.0 - .45 * pow(max(0.0, sin(r_ * 8.5 - 1.0 + vE.x)), 8.0) * smoothstep(1.0, 1.25, r_) * (1.0 - smoothstep(1.8, 2.3, r_));
+            }
+          #endif
           c = mix(vec3(.0016, .0004, .0004), c, exp(-d * d * .006));
           gl_FragColor = vec4(c, 1.0);` + END + `
         }`,
-    }));
+    });
+    add(inner, g, wallMat);
+
+    // ---- le orbite: un rigonfiamento cucito sulla parete (stessa trama, campionata dalla sua griglia) con il bulbo sotto le palpebre
+    const sample = (name, z, th) => {
+      const a = g.attributes[name], n = a.itemSize, fi = clamp((-.02 - z) / 19.4 * NZ, 0, NZ - .001), fj = clamp((th + Math.PI / 2) / (Math.PI * 2) * NT, 0, NT - .001), i = Math.floor(fi), j = Math.floor(fj), u = fi - i, v = fj - j;
+      const at = (r, c, k) => a.array[(r * (NT + 1) + c) * n + k];
+      return Array.from({ length: n }, (_, k) => lerp(lerp(at(i, j, k), at(i, j + 1, k), v), lerp(at(i + 1, j, k), at(i + 1, j + 1, k), v), u));
+    };
+    const inward = (nrm, z, p) => (nrm.dot(V(cx(z), CY, z).sub(p)) < 0 ? nrm.negate() : nrm);
+    for (const e of spots) {
+      const base = V(...sample('position', e.z, e.th)), nW = inward(V(...sample('normal', e.z, e.th)).normalize(), e.z, base);
+      const rad = Math.hypot(base.x - cx(e.z), base.y - CY), turnTh = (Math.cos(e.th) > 0 ? 1 : -1) / rad, Re = e.size * 1.4, high = .03 + .32 * e.size;
+      // il bulbo guarda un po' verso chi arriva
+      const ne = nW.clone().add(V(0, 0, .65)).normalize(), ex = V(0, 1, 0).cross(ne).normalize(), ey = ne.clone().cross(ex);
+      const C = base.clone().addScaledVector(nW, high).addScaledVector(ne, .02 - Re);
+      const NR = 20, NA = 40, A = { position: [], uv: [], aMix: [], aEgg: [], aBase: [], aWn: [], aE: [], wn: [], k: [] }, idx = [];
+      for (let i = 0; i <= NR; i++) for (let j = 0; j <= NA; j++) {
+        const q = (i / NR) ** 1.25, an = j / NA * 6.283185, dz = Math.cos(an) * q * e.R, z = e.z + dz, th = e.th + Math.sin(an) * q * e.R * turnTh;
+        const w = V(...sample('position', z, th)), n = inward(V(...sample('normal', z, th)).normalize(), z, w);
+        const flat = 1 - ss(.45, 1, q), h = Math.max(.004, .006 + high * flat + .2 * e.size * Math.exp(-(((q - .52) / .17) ** 2)) - .34 * dz * flat);
+        const P = w.clone().addScaledVector(n, h);
+        if (P.distanceTo(C) < Re + .009) P.sub(C).setLength(Re + .009).add(C);   // le palpebre fasciano il bulbo
+        const r = P.clone().sub(C);
+        if (r.dot(ne) > 0) {   // attorno all'apertura la carne aderisce al bulbo, senza vuoti
+          const hug = 1 - ss(1.05, 1.7, Math.hypot(r.dot(ex) / e.size, r.dot(ey) / e.size * 1.5));
+          if (hug > 0) { r.setLength(lerp(r.length(), Re + .009, hug)); P.copy(C).add(r); }
+        }
+        A.position.push(P.x, P.y, P.z); A.aBase.push(w.x, w.y, w.z); A.aWn.push(n.x, n.y, n.z); A.wn.push(n); A.k.push(ss(.6, 1, q));
+        A.uv.push(...sample('uv', z, th)); A.aMix.push(...sample('aMix', z, th)); A.aEgg.push(sample('aEgg', z, th)[0] * ss(.5, 1, q));
+        A.aE.push(r.dot(ex) / e.size, r.dot(ey) / e.size, r.dot(ne) > 0 ? 1 : 0);
+      }
+      for (let i = 0; i < NR; i++) for (let j = 0; j < NA; j++) { const a = i * (NA + 1) + j, b = a + NA + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+      const sg = new THREE.BufferGeometry(); for (const [n, size] of [['position', 3], ['uv', 2], ['aMix', 4], ['aEgg', 1], ['aBase', 3], ['aWn', 3], ['aE', 3]]) sg.setAttribute(n, new THREE.Float32BufferAttribute(A[n], size));
+      sg.setIndex(idx); sg.computeVertexNormals();
+      { const nr = sg.attributes.normal, t = V(0, 0, 0); for (let i = 0; i < nr.count; i++) { t.fromBufferAttribute(nr, i); if (t.dot(A.wn[i]) < 0) t.negate(); t.lerp(A.wn[i], A.k[i]).normalize(); nr.setXYZ(i, t.x, t.y, t.z); } }
+      const uLid = { value: 0 }, look = new THREE.Vector2();
+      add(inner, sg, new THREE.ShaderMaterial({ side: THREE.DoubleSide, fog: false, defines: { SOCKET: '' }, uniforms: { ...wallMat.uniforms, uLid }, vertexShader: wallMat.vertexShader, fragmentShader: wallMat.fragmentShader }));
+      const bg = new THREE.SphereGeometry(Re, 28, 20), aq = Float32Array.from(bg.attributes.position.array, (v) => v / Re);
+      bg.setAttribute('aQ', new THREE.BufferAttribute(aq, 3)); bg.applyMatrix4(new THREE.Matrix4().makeBasis(ex, ey, ne)); bg.translate(C.x, C.y, C.z);
+      const ball = add(inner, bg, new THREE.ShaderMaterial({
+        fog: false, uniforms: { uBr: U.uBr, uTime: U.uTime, uPlayer: U.uPlayer, uCam: U.uCam, uTorch: U.uTorch, uLevel: U.uLevel, uG: U.uG, uGi: U.uGi, uLid, uLook: { value: look }, uSeed: { value: rnd() * 30 } },
+        vertexShader: HEAD + `
+          attribute vec3 aQ; varying vec3 vQ, vW, vN;
+          void main() { vQ = aQ; vN = normal; vW = breathe(position); gl_Position = projectionMatrix * viewMatrix * uG * vec4(vW, 1.0); }`,
+        fragmentShader: `
+          uniform vec3 uTorch, uCam; uniform float uLevel, uLid, uSeed; uniform vec2 uLook; varying vec3 vQ, vW, vN;
+          void main() {
+            vec3 q = normalize(vQ), gz = normalize(vec3(uLook * .5, 1.0)), gx = normalize(cross(vec3(0.0, 1.0, 0.0), gz)), gy = cross(gz, gx);
+            float a = acos(clamp(dot(q, gz), -1.0, 1.0)) * 1.16; vec2 p = vec2(dot(q, gx), dot(q, gy)); float an = atan(p.y, p.x + .0001);
+            vec3 white = mix(vec3(.24, .15, .1), vec3(.11, .025, .018), smoothstep(.45, 1.15, a));
+            white = mix(white, vec3(.2, .008, .008), smoothstep(.7, 1.0, sin(an * 11.0 + sin(a * 14.0 + uSeed) * 2.0)) * smoothstep(.5, .9, a));
+            vec3 iris = mix(vec3(.6, .29, .025), vec3(.11, .022, 0.0), smoothstep(.12, .47, a)) * (.78 + .22 * sin(an * 37.0 + uSeed));
+            float onIris = smoothstep(.54, .46, a), pupil = smoothstep(.2, .28, length(p * vec2(3.2, 1.0)));
+            vec3 c = mix(white, iris, onIris); c *= mix(1.0, pupil, onIris);
+            vec2 v = q.xy * 1.4; float lid = max(0.0, 1.0 - v.x * v.x / .86), under = smoothstep(0.0, .3, uLid * .54 * lid - abs(v.y - .07 * v.x));
+            vec3 V = normalize(uCam - vW), N = normalize(vN), L = uTorch - vW; float d = length(L); L /= d; float att = uLevel / (1.0 + .2 * d * d);
+            vec3 col = c * (max(0.0, dot(N, L)) * att * 1.35 + .07) + iris * onIris * pupil * .1;
+            col += vec3(1.0, .93, .82) * (pow(max(0.0, dot(N, normalize(L + V))), 160.0) * att * .22 * mix(1.0, pupil, onIris) + pow(max(0.0, dot(q, normalize(vec3(-.34, .36, 1.0)))), 420.0) * .28);
+            col *= .25 + .75 * under;
+            col = mix(vec3(.0016, .0004, .0004), col, exp(-d * d * .006));
+            gl_FragColor = vec4(col, 1.0);` + END + `
+          }`,
+      }));
+      ball.visible = false;
+      eyes.push({ ball, uLid, look, C, ex, ey, delay: .15 + rnd() * 1.1, wait: .5, blink: 2 + rnd() * 5 });
+    }
   }
 
   {
@@ -382,12 +447,14 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
     for (let i = 0; i < (low ? 34 : 56); i++) {
       let z = -1.8 - rnd() * 15, th = rnd() * 6.283; const dz = (rnd() - .5) * .7, dt = (rnd() - .5) * .9, thick = rnd() ** 2, pts = [], n = 6 + Math.floor(rnd() * 5);
       for (let k = 0; k < n; k++) { pts.push(surf(z, th, .02 + thick * .05 + Math.max(0, Math.sin(k / n * 3.14)) * rnd() * .1)); z += dz * .6 + (rnd() - .5) * .45; th += dt * .4 + (rnd() - .5) * .55; z = Math.min(-1.3, Math.max(-17.4, z)); }
+      if (pts.some((p) => nearEye(p, 1.2))) continue;
       (i % 4 === 0 ? bones : cords).push(tube(pts, (t) => (.011 + thick * .085) * (.6 + .4 * Math.sin(3.14 * t)) * (1 + .5 * Math.max(0, Math.sin(t * 17 + thick * 40)) ** 6), { seg: 26, side: 6, knob: .42, rep: 3 }));
     }
     for (let i = 0; i < (low ? 12 : 20); i++) {
       const z = -2.6 - rnd() * 12.5, th = -.3 + rnd() * (Math.PI + .6), from = surf(z, th, -.04), reach = .2 + rnd() * .5;
       const mid = surf(z + (rnd() - .5) * .5, th + (rnd() - .5) * .5, reach * .55), tip = surf(z + (rnd() - .2) * .7, th + (rnd() - .5) * .8, reach);
       if (tip.y < .1 || (Math.abs(tip.x - cx(tip.z)) < .8 && tip.y < 2.0)) continue;   // il passaggio resta libero
+      if (nearEye(from, 1.5) || nearEye(mid, 1.3) || nearEye(tip, 1.3)) continue;
       bones.push(tube([from, mid, tip], (t) => .075 * (1 - t * .65), { seg: 14, side: 6, knob: .3, rep: 2 }), blob(from, .13), blob(tip, .04 + rnd() * .03, 0));
     }
     for (let i = 0; i < (low ? 3 : 5); i++) {
@@ -410,7 +477,7 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
     const geo = new THREE.IcosahedronGeometry(1, 2);
     { const p = geo.attributes.position, n = []; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + .13 * Math.sin(x * 3.1 + y * 2.3) * Math.sin(z * 3.7 + x) + (y < 0 ? .08 * -y : 0); p.setXYZ(i, x * k, y * k, z * k); n.push(...V(x, y, z).normalize().toArray()); } geo.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); }
     const D = new THREE.Object3D(), mat = new THREE.ShaderMaterial({
-      fog: false, uniforms: { uTime: U.uTime, uPlayer: U.uPlayer, uCam: U.uCam, uTorch: U.uTorch, uLevel: U.uLevel, uG: U.uG, uGi: U.uGi, uSac: { value: sacMap } },
+      fog: false, uniforms: { uPulse: { value: 1 }, uSat: { value: 1 }, uBr: U.uBr, uTime: U.uTime, uPlayer: U.uPlayer, uCam: U.uCam, uTorch: U.uTorch, uLevel: U.uLevel, uG: U.uG, uGi: U.uGi, uSac: { value: sacMap } },
       vertexShader: HEAD + `
         attribute float aPh; varying vec3 vW, vN; varying float vPh;
         void main() {
@@ -419,7 +486,7 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
           vW = breathe(l); gl_Position = projectionMatrix * viewMatrix * uG * vec4(vW, 1.0);
         }`,
       fragmentShader: `
-        uniform sampler2D uSac; uniform float uTime, uLevel; uniform vec3 uTorch, uCam; uniform mat4 uG; varying vec3 vW, vN; varying float vPh;
+        uniform sampler2D uSac; uniform float uTime, uLevel, uPulse, uSat; uniform vec3 uTorch, uCam; uniform mat4 uG; varying vec3 vW, vN; varying float vPh;
         void main() {
           vec3 V = normalize(uCam - vW), N = normalize(vN), L = uTorch - vW; float d = length(L); L /= d; float att = uLevel / (1.0 + .22 * d * d), nv = max(0.0, dot(N, V));
           vec2 q = normalize((viewMatrix * uG * vec4(N, 0.0)).xyz).xy;
@@ -427,15 +494,16 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
           q = mat2(cos(a), sin(a), -sin(a), cos(a)) * q;
           float cell = floor(mod(vPh, 4.0));
           vec3 tex = texture2D(uSac, (clamp(q * .47 + .5, .02, .98) + vec2(mod(cell, 2.0), floor(cell / 2.0))) * .5).rgb;
-          float pulse = .5 + .5 * sin(uTime * 1.9 + vPh);
+          float pulse = (.5 + .5 * sin(uTime * 1.9 + vPh)) * uPulse;
+          tex = mix(vec3(dot(tex, vec3(.3, .55, .15))), tex, uSat);
           vec3 c = tex * (max(0.0, dot(N, L)) * att * 2.3 + .08) + tex * tex * vec3(1.0, .6, .25) * pulse * .2 * nv;
           c += vec3(1.0, .88, .78) * pow(max(0.0, dot(N, normalize(L + V))), 50.0) * att * .6;
           c = mix(vec3(.0016, .0004, .0004), c, exp(-d * d * .006));
           gl_FragColor = vec4(c, 1.0);` + END + `
         }`,
     });
-    const clusters = (group, list) => {
-      const g = geo.clone(), inst = new THREE.InstancedMesh(g, mat, list.length), ph = new Float32Array(list.length);
+    const clusters = (group, list, material) => {
+      const g = geo.clone(), inst = new THREE.InstancedMesh(g, material, list.length), ph = new Float32Array(list.length);
       list.forEach(([m, p], i) => { inst.setMatrixAt(i, m); ph[i] = p; });
       g.setAttribute('aPh', new THREE.InstancedBufferAttribute(ph, 1)); inst.frustumCulled = false; group.add(inst);
     };
@@ -445,9 +513,10 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
       const r = size * (.4 + rnd() * rnd() * 1.3), o = onWall(u + (rnd() - .5) * .45, v + (rnd() - .5) * .35, r * .8 + .04); o.p.y = Math.max(r * .7, o.p.y); egg(outside, o.p, r);
     }
     for (const [z, th, n, size] of [...POCKETS.map(([z, th]) => [z, th, 12, .13]), [-4.8, 1.9, 6, .08], [-9.6, 2.2, 7, .09], [-12.4, .8, 7, .09]]) for (let i = 0; i < (low ? Math.ceil(n * .6) : n); i++) {
-      const r = size * (.45 + rnd() * rnd() * 1.35); egg(within, surf(z + (rnd() - .5) * .8, th + (rnd() - .5) * .7, r * .55), r);
+      const r = size * (.45 + rnd() * rnd() * 1.35); const at = surf(z + (rnd() - .5) * .8, th + (rnd() - .5) * .7, r * .55); if (!nearEye(at, 1.2)) egg(within, at, r);
     }
-    clusters(outer, outside); clusters(inner, within);
+    const still = mat.clone(); still.uniforms = { ...mat.uniforms, uPulse: { value: 0 }, uSat: { value: .55 } };
+    clusters(outer, outside, still); clusters(inner, within, mat);
   }
 
   for (let i = 0; i < (low ? 7 : 11); i++) {
@@ -527,41 +596,6 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
     add(maw, merge(arms), flesh({ map: skinMap, tint: 0xc0aaa4, gloss: 40, spec: .9, defines: { SWAY: 2 } }));
     const back = add(maw, new THREE.PlaneGeometry(6, 5), new THREE.MeshBasicMaterial({ color: 0x000000, fog: false })); back.position.set(0, 1.6, -1.15);
   }
-  for (let i = 0; i < (low ? 14 : 24); i++) {
-    const z = -3 - rnd() * 12, th = i % 2 ? -.1 + rnd() * 1.15 : Math.PI + .1 - rnd() * 1.15;
-    eye(inner, surf(z, th, .11), .07 + rnd() * rnd() * .14, false);
-  }
-
-  // ---- chi sta dietro: un volto e due mani spingono la membrana in fuori mentre passi
-  const figures = FIGURES.map(([z, sx, tilt, flip]) => {
-    const push = { value: 0 }, at = V(cx(z) + sx * 1.02, 1.45, z);
-    const m = add(inner, new THREE.PlaneGeometry(1.3 * flip, 1.3, low ? 48 : 72, low ? 48 : 72), new THREE.ShaderMaterial({
-      transparent: true, side: THREE.DoubleSide, fog: false, uniforms: { uTime: U.uTime, uPlayer: U.uPlayer, uCam: U.uCam, uTorch: U.uTorch, uLevel: U.uLevel, uG: U.uG, uGi: U.uGi, uMap: { value: veinMap }, uFig: { value: figMap }, uPush: push },
-      vertexShader: HEAD + `
-        uniform sampler2D uFig; uniform float uPush; varying vec2 vUv; varying vec3 vW;
-        void main() {
-          vUv = uv; float h = textureLod(uFig, uv, 3.2).r;
-          vec3 p = position; p.z += uPush * .27 * h + .01 * sin(uTime * 3.0 + p.y * 11.0) * h;
-          vW = breathe((uGi * modelMatrix * vec4(p, 1.0)).xyz); gl_Position = projectionMatrix * viewMatrix * uG * vec4(vW, 1.0);
-        }`,
-      fragmentShader: `
-        uniform sampler2D uMap, uFig; uniform float uPush, uLevel; uniform vec3 uTorch; varying vec2 vUv; varying vec3 vW;
-        void main() {
-          float m = texture2D(uFig, vUv).r, round_ = 1.0 - smoothstep(.34, .5, length((vUv - vec2(.5, .52)) * vec2(1.0, 1.08)));
-          float a = max(smoothstep(.012, .16, m), round_ * .82) * min(1.0, uPush * 1.6);
-          if (a < .02) discard;
-          vec3 vein = texture2D(uMap, vUv * 1.15 + .3).rgb, skin = mix(vec3(dot(vein, vec3(.3, .55, .15))), vein, .5);
-          float d = length(uTorch - vW), torch = uLevel / (1.0 + .2 * d * d);
-          vec3 c = skin * (.05 + .35 * torch) + (skin * .9 + .3) * pow(m, 1.7) * vec3(1.15, .8, .66) * (.22 + 1.5 * torch) * mix(vec3(1.0), skin * 3.0, .5);
-          gl_FragColor = vec4(c, a);` + END + `
-        }`,
-    }));
-    m.position.copy(at); m.userData.tilt = tilt; m.visible = false; m.frustumCulled = false;
-    return { m, at, push, t: -1, done: false };
-  });
-  root.updateMatrixWorld(true);
-  { const w = V(0, 0, 0); for (const f of figures) { f.m.lookAt(root.localToWorld(w.set(cx(f.at.z + 2.4), 1.55, f.at.z + 2.4))); f.m.rotateZ(f.m.userData.tilt); } }
-
   // ================= SUONO =================
   let au = null;
   const sound = () => {
@@ -597,7 +631,7 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
   };
 
   // ================= STATO E MOVIMENTO =================
-  const E = { state: 'idle', t: 0, door: 0, open: 0, time: 0, beat: -1, group: root, inner, figures, eyes };
+  const E = { state: 'idle', t: 0, door: 0, open: 0, time: 0, beat: -1, group: root, inner, eyes };
   const depth = () => -W - player.pos.x;
   const lim = W - RADIUS;
   // oltre il varco il cunicolo: stretto sulla soglia, poi segue il serpeggiare
@@ -633,6 +667,7 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
     // la torcia in coordinate locali: appena davanti e sotto gli occhi
     root.worldToLocal(U.uTorch.value.copy(camera.position).addScaledVector(fwd, .3)); U.uTorch.value.y -= .15; U.uLevel.value = level;
     U.uTime.value = t; U.uPlayer.value = -Math.max(0, d);
+    U.uBr.value = (.5 - .5 * Math.cos(t * 1.55)) ** 1.2; U.uInside.value = ss(0, 1.6, d);
     const beat = E.state === 'spent' ? 0 : beatAt(t), cycle = Math.floor(t / 1.15); U.uBeat.value = beat;
     const toDoor = Math.hypot(P.x + W, P.z - z0), pan = (() => { to.set(-W - P.x, 0, z0 - P.z).normalize(); return to.x * -fwd.z + to.z * fwd.x; })();
     sound();
@@ -643,25 +678,10 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
     if (E.state === 'open') E.door = Math.min(1, E.door + dt * .6);
     U.uTear.value = ss(0, 1, E.door);
     inner.visible = E.door > 0 && E.state !== 'spent';
-    for (const m of glows) m.material.opacity = E.state === 'spent' ? .04 : m.userData.base * (.35 + .65 * beat) * (.6 + .4 * ss(2, 7, toDoor));
     slow(inGut && E.state === 'open');
 
-    // le figure dietro la pelle
-    let look = null, lookW = 0;
-    for (const f of figures) {
-      const ahead = -f.at.z - Math.max(0, d);
-      if (!f.done && inGut && E.state === 'open' && ahead > 2.2 && ahead < 3.3) { f.done = true; f.t = 0; voice(f.at.x > 0 ? .7 : -.7, { from: 190, to: 70, len: 2.8, vol: .12 }); }
-      if (f.t < 0) continue;
-      f.t += dt; const push = ss(0, 1.4, f.t) * (1 - ss(3.8, 4.7, f.t));
-      f.push.value = push * (1 + .07 * Math.sin(f.t * 17) * Math.sin(f.t * 5.3)); f.m.visible = push > .01;
-      if (push > lookW && ahead > 1) { lookW = push; look = root.localToWorld(world.copy(f.at)).clone(); }
-      if (f.t >= 4.7) { f.t = -1; f.m.visible = false; }
-    }
-    // un accenno: lo sguardo scivola verso chi preme (solo se gia' quasi ci stai guardando)
-    if (look && player.speedNow > .2) { const yaw = Math.atan2(-(look.x - P.x), -(look.z - P.z)); if (Math.abs(Math.atan2(Math.sin(yaw - player.yaw), Math.cos(yaw - player.yaw))) < .8) turn(yaw, Math.min(1, dt * .9 * lookW)); }
-
     // camminando lo sguardo accompagna le curve (poco: se guardi altrove di proposito non ti corregge)
-    if (E.state === 'open' && d > .2 && player.speedNow > .2 && !look) {
+    if (E.state === 'open' && d > .2 && player.speedNow > .2) {
       const dd = d + 1.5, yaw = Math.atan2(-(-W - dd - P.x), -(z0 - cx(-dd) - P.z));
       if (Math.abs(Math.atan2(Math.sin(yaw - player.yaw), Math.cos(yaw - player.yaw))) < .9) turn(yaw, Math.min(1, dt * 1.4));
     }
@@ -687,18 +707,14 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
       const o = Math.max(0, Math.sin(t * .9 + v.n * 2.1)) ** 1.5; v.g.position.copy(v.home); breatheCpu(v.g.position, t, -Math.max(0, d));
       v.g.lookAt(root.localToWorld(world.set(cx(v.g.position.z + .8), CY, v.g.position.z + .8))); v.hole.scale.set(.12 + .6 * o, .2 + .95 * o, 1); v.lip.scale.set(.82 + .22 * o, .82 + .22 * o, 1);
     }
-    for (const m of eyes) {
-      const u = m.userData, W_ = m.material.uniforms;
-      if (!u.outside && !inner.visible) continue;
-      m.position.copy(u.home); if (!u.outside) breatheCpu(m.position, t, -Math.max(0, d));
-      root.localToWorld(world.copy(m.position)); to.copy(world).sub(camera.position); const dist = to.length(), front = to.dot(fwd) > 0; to.copy(world).project(camera);
-      m.lookAt(root.localToWorld(world.set(u.outside ? camL.x * .4 + u.home.x * .6 : cx(m.position.z + 1.2), m.position.y, u.outside ? Math.max(.6, camL.z) : m.position.z + 1.2))); m.rotateZ(u.tilt);
-      const side = front && dist < (u.outside ? 14 : 9) && Math.abs(to.x) < 1.35 && Math.abs(to.y) < 1.1 && !(Math.abs(to.x) < .38 && Math.abs(to.y) < .25);
-      u.wait = side ? u.wait - dt : .4 + Math.abs(Math.sin(u.tilt * 9)) * 1.4; u.blink -= dt; if (u.blink < -.14) u.blink = 2 + Math.random() * 5;
-      const goal = E.state !== 'spent' && side && u.wait <= 0 && u.blink > 0 ? 1 : 0;
-      W_.uOpen.value += (goal - W_.uOpen.value) * Math.min(1, dt * (goal ? 2.2 : u.blink <= 0 ? 30 : 11));
-      W_.uLook.value.set(clamp((camL.x - m.position.x) * .6, -1, 1), clamp((camL.y - m.position.y) * .5, -1, 1));
-      W_.uDim.value = Math.exp(-dist * dist * .004); m.visible = W_.uOpen.value > .02;
+    if (inner.visible) for (const e of eyes) {
+      const dist = camL.distanceTo(e.C), want = E.state !== 'spent' && dist < 7 && dist > .5;
+      e.wait = want ? e.wait - dt : e.delay; e.blink -= dt; if (e.blink < -.16) e.blink = 2.5 + Math.random() * 4.5;
+      const goal = want && e.wait <= 0 && e.blink > 0 ? 1 : 0;
+      e.uLid.value += (goal - e.uLid.value) * Math.min(1, dt * (goal ? 2.6 : e.blink <= 0 ? 26 : 8)); e.ball.visible = e.uLid.value > .015;
+      // il bulbo ti segue
+      to.copy(camL).sub(e.C).normalize(); const k = Math.min(1, dt * 7);
+      e.look.x += (clamp(to.dot(e.ex) * 1.4, -1, 1) - e.look.x) * k; e.look.y += (clamp(to.dot(e.ey) * 1.4, -1, 1) - e.look.y) * k;
     }
     if (au) {
       const now = au.ctx.currentTime, b = Math.sin(t * 1.25 - Math.max(0, d) * .55), k = E.state === 'open' || E.state === 'swallow' ? ss(-.2, 2.5, d) : 0;
@@ -711,9 +727,9 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
   // immagini e programmi pronti prima di partire: nessuno scatto quando la membrana si apre
   E.prepare = async (renderer) => {
     await E.ready; for (const t of textures) renderer.initTexture?.(t);
-    const was = [root.visible, inner.visible]; root.visible = inner.visible = true; for (const f of figures) f.m.visible = true; for (const m of eyes) m.visible = true;
+    const was = [root.visible, inner.visible]; root.visible = inner.visible = true; for (const e of eyes) e.ball.visible = true;
     try { renderer.compile(root, camera, scene); } catch (e) { console.warn('budello compile', e); }
-    [root.visible, inner.visible] = was; for (const f of figures) f.m.visible = false; for (const m of eyes) m.visible = false;
+    [root.visible, inner.visible] = was; for (const e of eyes) e.ball.visible = false;
   };
   return E;
 }

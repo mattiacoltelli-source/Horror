@@ -472,7 +472,7 @@ function tick(dt, hallDt = dt) {
   if (ward?.bend?.active) ward.bend.applyCamera(dt);   // ?piega=1: la camera segue il reparto piegato
   audio.setListener(camera);
   presenza?.update(dt, state === 'play' && !organ?.busy && tunnelG.visible && player.pos.z > Z_END + 1 && player.pos.z < -2);
-  drainPresence.update(dt);
+  if (!organ?.busy) drainPresence.update(dt);   // dentro il budello il fumo del tombino aspetta
   drainPresence.tuner?.update(dt, drainPresence.tuneParams);
   lights.update(hall?.active ? hallDt : dt, time, player.pos.z, player.pos.x);
   glassEvent.update(dt, time);
