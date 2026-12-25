@@ -192,7 +192,7 @@ const hallPortalReady = hallPortalOn ? Promise.all([hallCombatOn ? import('./eve
 const sideFold = createSideFold({ scene, tunnel: tunnelG, mats, player, camera, audio, lights, instab, gaze, getSpace: () => space, say: (...a) => say(...a) });
 if (new URLSearchParams(location.search).get('porta') === '0') { sideFold.enabled = false; sideFold.group.visible = false; player.constrainMove = null; tunnelG.userData.plugs[0].visible = true; }
 // il budello organico nella parete sinistra (per ora solo Alice, ?budello=1 per provarlo): si aggancia al movimento dopo la porta della piega
-const organ = ORGAN.on ? createOrgan({ scene, tunnel: tunnelG, player, camera, audio, lights, instab, low: QUAL === 'low' }) : null;
+const organ = ORGAN.on ? createOrgan({ scene, tunnel: tunnelG, player, camera, audio, lights, instab, low: QUAL === 'low', onExit: () => drainPresence.reset?.() }) : null;
 
 // grana della pellicola (leggerissima, generata una volta)
 try {

@@ -49,7 +49,7 @@ const END = `
       #endif`;
 const beatAt = (t) => { const c = ((t % 1.15) + 1.15) % 1.15; return Math.exp(-(((c - .12) / .07) ** 2)) + .65 * Math.exp(-(((c - .37) / .08) ** 2)); };
 
-export function createOrgan({ scene, tunnel, player, camera, audio, lights, instab, low = false }) {
+export function createOrgan({ scene, tunnel, player, camera, audio, lights, instab, onExit, low = false }) {
   const door = ORGAN.door, z0 = door.z, hw = door.w / 2, spring = door.spring;
   const plug = tunnel.userData.plugs?.[SIDE_DOORS.indexOf(door)]; if (plug) plug.visible = false;
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -756,7 +756,7 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
         open += 1.15 * ss(.4, 3.2, k); wave = lerp(-1, 18.5, ss(.2, 2.4, k)); glow = ss(.6, 3.5, k) ** 1.5;
         root.localToWorld(world.set(0, 1.25, MOUTH)); turn(Math.atan2(-(world.x - P.x), -(world.z - P.z)), Math.min(1, dt * 2.5)); player.pitch += (-.08 - player.pitch) * Math.min(1, dt * 2);
         if (k >= 4.1) { E.moved = true; player.frozen = false; player.speedNow = 0; P.set(0, EYE, z0); player.yaw = 0;   // proprio davanti al varco: il tunnel (e il fumo) riparte da dove lo avevi lasciato
-          player.pitch = 0; open = .2; wave = -5; glow = 0; }
+          player.pitch = 0; open = .2; wave = -5; glow = 0; onExit?.(); }
       }
       if (k > 6) E.end = null;
     }

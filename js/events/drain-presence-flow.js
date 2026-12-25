@@ -13,9 +13,9 @@ import * as THREE from 'three';
 import { getMistTexture } from '../world/mist-texture.js';
 import { createDrainGrate, DRAIN_SLOTS, DRAIN_ROTATION } from '../world/drain-grate.js';
 
-const BODY = 128, RESIDUES = 32, STREAKS = 24, COUNT = BODY + RESIDUES + STREAKS, X0 = .3, Z0 = -45;
+const BODY = 128, RESIDUES = 32, STREAKS = 24, COUNT = BODY + RESIDUES + STREAKS, X0 = .3, Z0 = -48.2;   // quasi contro il portone: si vede nascere da lontano
 // Distanze: la presenza si e' avvicinata da sola, quindi la dissoluzione parte un po' piu' vicino che nella versione ferma (12 / 6 m).
-const FORM_TIME = 3.1, FADE_TIME = 3.2, FADE_START = 11, CLEAR_DISTANCE = 5.5, APPROACH_LEAD = 20;
+const FORM_TIME = 3.1, FADE_TIME = 3.2, FADE_START = 11, CLEAR_DISTANCE = 5.5, APPROACH_LEAD = 23;
 // Quanto puo' avanzare e quanto deve restare lontana dal giocatore: la dissoluzione finale parte a 12 m, mai prima.
 const TRAVEL_MAX = 9.5, MIN_GAP = 12.6, FIRST_MOVE_DISTANCE = 29, LUNGE_MIN_DISTANCE = 9, RESIDUE_LIFE = 3.8;
 const HN = 20, HSTEP = .12;                      // storia dell'avanzamento: 20 campioni ogni 0,12 s (2,3 s)
@@ -345,6 +345,14 @@ export function createFlowDrain({ scene, tunnel = null, player, lights, audio, g
       preparation = renderer.compileAsync?.(subset, camera, scene);
     } finally { group.visible = visible; grate.visible = grateVisible; }
     await preparation; D.ready = true;
+  };
+  // di nuovo in fondo, come se non si fosse ancora mossa: la richiama chi torna dal budello, cosi' la rivede nascere e avvicinarsi
+  D.reset = () => {
+    if (D.state === 'wait' || D.state === 'gone') return;   // gia' dissolta resta dissolta
+    stop(); if (lights.lamps[3]) lights.lamp(3, 'on');
+    D.state = 'wait'; D.t = D.formed = D.dissolved = D.advance = D.loose = 0; D.phase = 'hold'; D.pos.x = X; D.pos.z = Z; group.visible = false; eyeMaterial.opacity = 0;
+    eyeAge = advance = frac = lastSample = lat = speed = loose = looseTarget = moves = closing = eyeLast = 0; lastKind = 'start'; lastMove = ''; prevPz = null;
+    Object.assign(act, { kind: 'hold', t: 0, dur: 1.7, wait: 0, dist: 0, from: 0, move: 0 }); hist.fill(0); for (const r of residues) r.w = -1000; emit.acc = 0;
   };
   D.update = (dt) => {
     const active = isActive(); grate.visible = !!tunnel || !!active;
