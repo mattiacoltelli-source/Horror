@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { loadAgnese, createAgnesePresence } from '../world/agnese-presence.js';
 import { createSmokeBurst } from '../world/smoke-burst.js';
 import { getNoiseTexture } from './drain-presence-flow.js';
+import { createEclipseFx } from './eclipse-fx.js';
 
 const MELT = 4.6;   // secondi perche' la figura si consumi del tutto
 
@@ -16,6 +17,7 @@ const glowTex = (() => { const c = document.createElement('canvas'); c.width = c
 export function createLightBlade({ group, camera, player, audio, say, warm, finish, z0, text }) {
   const B = { active: false, state: 'idle', t: 0, ready: false };
   const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false;
+  const ECLIPSE = new URLSearchParams(globalThis.location?.search ?? '').get('onda') === 'eclisse';   // la nuova onda, per ora solo in prova
   const top = (m) => { m.renderOrder = 12; m.frustumCulled = false; return m; };
   // ---- il nucleo di plasma in mano (figlio della camera) ----
   const hand = new THREE.Group(); hand.visible = false; camera.add(hand);
@@ -83,7 +85,9 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
   const bursts = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(bPos, 3)), new THREE.PointsMaterial({ map: glowTex, color: 0xb3b7b2, size: 0.12, sizeAttenuation: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0 })); bursts.visible = false; bursts.frustumCulled = false; bursts.renderOrder = 12; group.add(bursts);
   const bStart = new THREE.Vector3(), bTarget = new THREE.Vector3(), bDir = new THREE.Vector3(); let bDur = 0.7, hot = -1;
   // ---- dissolvenza: si consuma a chiazze morbide, a partire dal punto colpito; il bordo si scurisce e diventa fumo ----
-  const DIS = { uShow: { value: 1 }, uImp: { value: new THREE.Vector3(0, 1.3, 0) }, uMelt: { value: getNoiseTexture() } };
+  const fx = ECLIPSE ? createEclipseFx({ group, camera, audio, player, warm, reduced }) : null;
+  if (fx) { hand.add(fx.handOrb); core.visible = halo.visible = sparks.visible = false; }
+  const DIS = { uShow: { value: 1 }, uImp: { value: new THREE.Vector3(0, 1.3, 0) }, uMelt: { value: getNoiseTexture() }, uCrack: { value: 0 }, uCrackMap: { value: fx?.maps.crack || null } };
   const patchDissolve = (mt) => {
     mt.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, DIS);
@@ -96,7 +100,13 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
             eat = smoothstep(-.3, .3, uShow * 2.0 - .3 - n - .4 * (1.0 - min(1.0, length(q) / 1.3)));
             diffuseColor.a *= eat; diffuseColor.rgb *= .12 + .88 * eat * eat; if (diffuseColor.a < .03) discard; }`);
     };
-    mt.customProgramCacheKey = () => 'nun-dissolve';
+    if (ECLIPSE) {   // prima di consumarsi si riempie di crepe di luce, a partire dal petto
+      const before = mt.onBeforeCompile;
+      mt.onBeforeCompile = (sh, r) => { before(sh, r); sh.fragmentShader = 'uniform sampler2D uCrackMap; uniform float uCrack;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+        if (uCrack > 0.0) { vec3 q = vW - uImp; float cr = texture2D(uCrackMap, vec2((q.x + q.z * .6) * .62 + .5, q.y * .62 + .5)).r;
+          gl_FragColor.rgb += vec3(1.0, .82, .52) * cr * 2.2 * (1.0 - smoothstep(uCrack * 1.7 - .25, uCrack * 1.7, length(q))); }`); };
+    }
+    mt.customProgramCacheKey = () => ECLIPSE ? 'nun-dissolve-eclisse' : 'nun-dissolve';
   };
   // ---- la suora ----
   const nun = new THREE.Group(); nun.visible = false; group.add(nun); B.nun = nun; let actor = null, model = null, mats = [], startGeneration = 0;
@@ -108,7 +118,7 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
     m.traverse((o) => { if (o.isMesh) { o.material = [].concat(o.material).map((mt) => { const k = mt.clone(); k.transparent = true; patchDissolve(k); mats.push(k); matColors.push(k.color.clone()); return k; }); if (o.material.length === 1) o.material = o.material[0]; } });
     nun.add(m); model = m; actor = B.actor = createAgnesePresence({root:m,animations:g.animations,container:nun,view:camera,audio}); actor.stop(); B.ready = true;
   }).catch((e) => { console.warn('onda di plasma: modello della suora non disponibile', e); B.failed = true; });
-  B.prepare = async () => { await B.load(); await smoke.ready; return [nun,hand,bolt,wave,ring,burst,bursts,flash,smoke.mesh]; };
+  B.prepare = async () => { await B.load(); await smoke.ready; await fx?.ready; return [nun,hand,bolt,wave,ring,burst,bursts,flash,smoke.mesh,...(fx?.roots||[])]; };
   const smoke = createSmokeBurst({ parent: group, camera, reduced });
 
   const dir = new THREE.Vector3(), btn = () => document.getElementById('fire');
@@ -116,7 +126,9 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
   const release = () => {
     if (document.getElementById('pause')?.classList?.contains?.('hidden') === false) return;
     if (B.state !== 'wait') return;
-    B.state = 'charge'; B.t = 0; audio.swell?.(1.4, 0.5); showBtn(false);
+    showBtn(false); B.t = 0;
+    if (fx) { B.state = 'eclipse'; fx.start(); return; }
+    B.state = 'charge'; audio.swell?.(1.4, 0.5);
   };
   const showBtn = (on) => { const b = btn(); if (!b) return; b.textContent = 'ONDA'; b.classList.toggle('hidden', !on); };
   B.start = async () => {
@@ -124,7 +136,7 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
     saved = { c: warm.color.getHex(), i: warm.intensity }; warm.color.setHex(0x9ca9b0);
     onKey = (e) => { if (e.code === 'Space') release(); }; addEventListener('keydown', onKey);
     const b = btn(); if (b) { B.onBtn = (e) => { e.preventDefault(); release(); }; b.addEventListener('pointerdown', B.onBtn); }
-    await B.load(); await smoke.ready;
+    await B.load(); await smoke.ready; await fx?.ready;
     if (!B.active || generation !== startGeneration) return;
     if (B.failed) { B.state = 'end'; B.t = 2.5; return; }
     nun.position.set(0, 0, player.pos.z - 9.5); nun.rotation.set(0, Math.atan2(player.pos.x-nun.position.x,player.pos.z-nun.position.z), 0); nun.visible = true; for (let i=0;i<mats.length;i++) { mats[i].opacity = 1; mats[i].color.copy(matColors[i]); } DIS.uShow.value = 1;
@@ -144,6 +156,8 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
     if (!B.active) return; tAll += dt; B.t += dt;
     B.nunX = nun.position.x; B.nunZ = nun.position.z; const st = B.state;
     setPose(tAll);
+    fx?.hold(tAll, hand.visible && (st === 'loading' || st === 'come' || st === 'wait'));
+    if (fx && (st === 'after' || st === 'end')) fx.update(dt, nun.position);   // crepe e cenere finiscono di spegnersi
     if (st === 'loading') { B.lightUp(0.7); return; }
     if (st === 'come' || st === 'wait') {
       dir.set(player.pos.x - nun.position.x, 0, player.pos.z - nun.position.z); const d = dir.length(); dir.normalize(); nunDist = d;
@@ -153,6 +167,12 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
       showBtn(B.state === 'wait'); B.lightUp(0.8); return;
     }
     if (nun.visible) actor?.update(dt,dis>=0?'dissolve':'watch');
+    if (st === 'eclipse') {
+      aim(dt, 4); const ev = fx.update(dt, nun.position);
+      if (ev === 'launch') hand.visible = false;
+      if (ev === 'impact') { B.hit = true; waveO.set(nun.position.x, 1.3, nun.position.z); startDissolve(); player.addShake?.(reduced ? .3 : 1.4); }
+      if (ev === 'done') { B.state = 'after'; B.t = 0; }
+    }
     if (st === 'charge') {
       charge = Math.min(1, B.t / 0.55); B.lightUp(0.8 + charge * 2.4);
       flash.material.opacity = Math.max(0, (charge - 0.7) / 0.3) * 0.25;
@@ -190,12 +210,13 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
     }
     smoke.update(dt);
     if (dis >= 0) {   // la suora si consuma nel fumo, ferma: solo un passo indietro per il colpo
-      dis += dt; DIS.uShow.value = 1 - THREE.MathUtils.smoothstep(dis, 0, MELT);
+      dis += dt; DIS.uShow.value = 1 - THREE.MathUtils.smoothstep(dis, fx ? .7 : 0, MELT); DIS.uCrack.value = fx ? Math.min(1, dis / 1.1) : 0;
       const h = Math.max(0, 1 - dis / 0.35); for (let i=0;i<mats.length;i++) mats[i].color.copy(matColors[i]).multiplyScalar(1 + 0.2 * h);
       nun.position.addScaledVector(away, dt * 0.15 * Math.max(0, 1 - dis / 1.5));
-      if (dis >= MELT) { nun.visible = false; actor?.stop(); dis = -2; DIS.uShow.value = 1; }
+      if (dis >= MELT) { nun.visible = false; actor?.stop(); dis = -2; DIS.uShow.value = 1; DIS.uCrack.value = 0; }
     }
     if (st === 'wave' || st === 'after' || st === 'end') hand.visible = false;
+    if (fx && (st === 'after' || st === 'end')) flash.material.opacity = 0;
     if (st === 'after') { flash.material.opacity = Math.max(0, flash.material.opacity - dt * 2); charge = Math.max(0, charge - dt * 1.5); B.lightUp(0.6);
       if (dis === -2) { B.state = 'end'; B.t = 0; } }
     if (st === 'end') {
@@ -204,7 +225,7 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
       if (B.t >= 3.2) B.finish();
     }
   };
-  const cleanup = () => { actor?.stop(); nun.visible = false; smoke.stop(); hand.visible = false; showBtn(false); wave.visible = ring.visible = bolt.visible = burst.visible = bursts.visible = false; flash.material.opacity = 0; if (onKey) removeEventListener('keydown', onKey); const b = btn(); if (b && B.onBtn) b.removeEventListener('pointerdown', B.onBtn); if (saved) { warm.color.setHex(saved.c); warm.intensity = saved.i; } };
+  const cleanup = () => { fx?.stop(); DIS.uCrack.value = 0; actor?.stop(); nun.visible = false; smoke.stop(); hand.visible = false; showBtn(false); wave.visible = ring.visible = bolt.visible = burst.visible = bursts.visible = false; flash.material.opacity = 0; if (onKey) removeEventListener('keydown', onKey); const b = btn(); if (b && B.onBtn) b.removeEventListener('pointerdown', B.onBtn); if (saved) { warm.color.setHex(saved.c); warm.intensity = saved.i; } };
   B.finish = () => { if (!B.active) return; ++startGeneration; B.active = false; B.state = 'done'; cleanup(); finish?.(text); };
   B.abort = () => { ++startGeneration; if (!B.active) return; B.active = false; B.state = 'idle'; dis = -1; cleanup(); };
   return B;
