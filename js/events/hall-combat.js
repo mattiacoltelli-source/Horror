@@ -6,6 +6,7 @@ import { handAt, eyeHeight, ARMS } from './hall-figures.js';
 import { PORTAL } from './hall-portal.js';
 import { LIVES, CHECKPOINT, PATTERN, MARKS, needed, createDodge, createSwipe } from './hall-combat-rules.js';
 import { createHallAttacks } from './hall-attacks.js';
+import { createHallRift } from './hall-rift.js';
 
 const clamp = (v) => Math.max(0, Math.min(1, v)), ss = (v) => { v = clamp(v); return v * v * (3 - 2 * v); }, lerp = (a, b, k) => a + (b - a) * k;
 const FOV = 74, ARROW = { left: 180, right: 0, up: -90, down: 90 };
@@ -22,7 +23,8 @@ function createSfx(bus) {
     charge(dur) { tone('sawtooth', 48, 150, .07, dur * .5, dur * .15); hiss(180, 900, .08, dur * .5, dur * .15, 3); },
     pass() { hiss(2400, 260, .35, .06, .4, 1.4); },
     hit() { tone('sine', 110, 28, .7, .005, .5); hiss(900, 90, .5, .005, .45, .6); },
-    mark() { tone('triangle', 92, 88, .2, .01, 1.1); tone('sine', 139, 137, .1, .01, 1.1); },
+    crack(i = 0) { hiss(2600, 140, .34 + .08 * i, .004, .3, .8); tone('sine', 76 - 12 * i, 30, .4 + .1 * i, .006, .45); },
+    mark() { hiss(1900, 260, .2, .004, .22, .9); tone('triangle', 92, 88, .2, .01, 1.1); tone('sine', 139, 137, .1, .01, 1.1); },
     win() { tone('sawtooth', 30, 62, .28, 1.6, 1.6); hiss(90, 500, .25, 2, 1.2, .8); },
   };
 }
@@ -36,13 +38,10 @@ export function createHallCombat({ group, camera, player = null, controls = null
 
   // ---- bruciature: sei punti di un cerchio con lo spicchio della bocca a destra
   const marks = []; let heart = null;
-  const decal = (x, z, size) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: attacks.textures.cracks, color: 0x9c2416, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-    m.rotation.x = -Math.PI / 2; m.position.set(x, .025, z); m.scale.setScalar(size); m.renderOrder = 6; root.add(m); return m;
-  };
-  const markAt = (i) => { const a = (40 + i * 280 / (MARKS - 1)) * Math.PI / 180; return decal(Math.cos(a) * 1.7, -7.4 - Math.sin(a) * 1.7, 1.35); };
+  const rift = createHallRift({ parent: root, lowQuality, reduced, onJolt: (i) => { shake = Math.max(shake, reduced ? 0 : .55 + .2 * i); sfx.crack(i); } });
+  const markAt = (i) => { const a = (40 + i * 280 / (MARKS - 1)) * Math.PI / 180; return rift.mark(i, Math.cos(a) * 1.7, -7.4 - Math.sin(a) * 1.7); };
   const PER = MARKS / PATTERN.length;   // bruciature per colpo
-  const clearMarks = (from = 0) => { for (const m of marks.splice(from)) { root.remove(m); m.geometry.dispose(); m.material.dispose(); } if (!from && heart) { root.remove(heart); heart.geometry.dispose(); heart.material.dispose(); heart = null; } };
+  const clearMarks = (from = 0) => { for (const m of marks.splice(from)) rift.remove(m); if (!from && heart) { rift.remove(heart); heart = null; } };
 
   // ---- quasi niente interfaccia: tre braci per le vite, un bordo rosso quando colpito, una freccia tenue la prima volta
   const makeUi = () => {
@@ -133,7 +132,7 @@ export function createHallCombat({ group, camera, player = null, controls = null
     sfx.mark();
     if (G.single) { wait = 1.6; return; }   // prova di un colpo solo: si ripete
     G.step++; wait = 1.25;
-    if (G.step >= PATTERN.length) { items = []; setState('win'); heart = decal(0, -7.4, .4); sfx.win(); shake = reduced ? 0 : .5; }
+    if (G.step >= PATTERN.length) { items = []; setState('win'); heart = rift.big(0, -7.4, 7.6); sfx.win(); }
   }
 
   function pose(dt) {
@@ -177,14 +176,14 @@ export function createHallCombat({ group, camera, player = null, controls = null
   G.update = (real, cameraRef) => {
     if (G.state === 'idle') return;
     camera = cameraRef || camera;
-    if (kept) { for (const m of marks) if (m) m.material.opacity = Math.max(0, m.material.opacity - real * .12); if (heart) heart.material.opacity = Math.max(0, heart.material.opacity - real * .12); return; }   // passata la mano: le bruciature si spengono piano
+    if (kept) { rift.update(real); rift.fade(real * .12); for (const m of marks) if (m) m.material.opacity = Math.max(0, m.material.opacity - real * .12); if (heart) heart.material.opacity = Math.max(0, heart.material.opacity - real * .12); return; }   // passata la mano: le bruciature si spengono piano
     controls?.consumeLook?.();
     attacks.tick(real);
     slow = Math.max(0, slow - real); const dt = real * (slow > 0 ? .35 : 1);
     G.t += dt; intro += real; flash = Math.max(0, flash - real * 1.6);
-    dodge.step(dt); attacks.update(dt);
+    dodge.step(dt); attacks.update(dt); rift.update(dt);
     if (ui) { ui.box.style.display = G.state === 'ready' ? 'none' : ''; ui.red.style.opacity = Math.max(flash, G.state === 'fight' ? (LIVES - G.lives) * .14 : 0).toFixed(3); }
-    marks.forEach((m, i) => { if (m) m.material.opacity += ((G.state === 'win' ? 1 : .55 + .1 * Math.sin(G.t * 3 + i)) - m.material.opacity) * Math.min(1, real * 2.5); });
+    for (const m of marks) if (m) m.material.opacity += (1 - m.material.opacity) * Math.min(1, real * 8);
     if (G.state === 'fight') {
       if (!items.length) { wait -= dt; if (wait <= 0) launch(); }
       let arrow = null;
@@ -199,9 +198,8 @@ export function createHallCombat({ group, camera, player = null, controls = null
       if (ui) { ui.arrow.style.opacity = arrow ? .55 : 0; if (arrow) ui.arrow.style.transform = `rotate(${ARROW[arrow]}deg)`; }
       if (items.length && items.every((i) => i.done && i.t > i.warn + .6)) { items = []; endStep(); }
     } else if (G.state === 'win') {
-      // le bruciature si accendono e dal centro si apre la frattura: qui, nel gioco, si aprira' il soffitto
+      // dal centro la pietra si spacca a strappi (hall-rift.js): qui, nel gioco, si aprira' il soffitto
       if (ui) { ui.arrow.style.opacity = 0; ui.lives.style.opacity = Math.max(0, 1 - G.t); }
-      if (heart) { const u = ss((G.t - .6) / 2.6); heart.scale.setScalar(.4 + 6.5 * u); heart.material.opacity = u; heart.rotation.z = u * .25; }
       shake = Math.max(shake, reduced ? 0 : .35 * ss((G.t - 1) / 2) * (1 - ss((G.t - 3.6) / .8)));
       if (G.t > 4.6) { setState('done'); onWin?.(G); G.onWin?.(G); }
     }
@@ -210,9 +208,9 @@ export function createHallCombat({ group, camera, player = null, controls = null
   };
 
   G.prepare = async (renderer, cam, scene) => {
-    await attacks.ready;
+    await attacks.ready; await rift.ready;
     const was = root.visible; root.visible = true; root.position.set(0, -60, 0);
-    try { await attacks.warm(renderer, cam, scene, [...new Set(PATTERN.flatMap((P) => P.items.map((it) => it.type)))]); } finally { root.visible = was; }
+    try { await attacks.warm(renderer, cam, scene, [...new Set(PATTERN.flatMap((P) => P.items.map((it) => it.type)))]); await rift.warm(renderer, cam, scene); } finally { root.visible = was; }
   };
   const free = () => { if (saved && player) { player.frozen = saved.frozen; player.motionOwner = saved.owner; if (controls) controls.lookOnly = saved.lookOnly; saved = null; } };
   // vinto: si restituisce la vista a chi viene dopo (l'eclissi), dallo sguardo attuale; le bruciature restano e si spengono
@@ -228,7 +226,7 @@ export function createHallCombat({ group, camera, player = null, controls = null
     G.state = 'idle'; kept = false; intro = 0;
   };
   G.reset = G.release;
-  G.dispose = () => { G.release(); swipe?.dispose(); ui?.box.remove(); attacks.dispose(); group.remove(root); };
+  G.dispose = () => { G.release(); swipe?.dispose(); ui?.box.remove(); attacks.dispose(); rift.dispose(); group.remove(root); };
   return G;
 }
 

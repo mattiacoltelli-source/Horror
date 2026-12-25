@@ -68,7 +68,7 @@ export function createHallAttacks({ parent, lowQuality = false }) {
   const loader = new THREE.TextureLoader(), broken = new Set(), waits = [];
   // le immagini esistono subito (vuote) e si riempiono appena arrivano: nessun errore se la lotta parte prima
   const load = (n) => { let done; waits.push(new Promise((r) => { done = r; })); const t = loader.load(tex(n), () => done(), undefined, () => { broken.add(t); done(); }); t.colorSpace = THREE.SRGBColorSpace; return t; };
-  const T = { core: load('hall_core.webp'), cracks: load('hall_cracks.webp'), fissure: load('hall_fissure.webp'), glow: load('hall_fissure_glow.webp') };
+  const T = { core: load('hall_core.webp'), fissure: load('hall_fissure.webp'), glow: load('hall_fissure_glow.webp') };
   T.glow.colorSpace = THREE.NoColorSpace; for (const t of [T.fissure, T.glow]) { t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; }
   let handScene = null;
   waits.push(new GLTFLoader().loadAsync(new URL('../../assets/models/wall_hand.glb', import.meta.url).href).then((g) => { handScene = g.scene; }).catch((e) => console.warn('mano non disponibile', e)));
