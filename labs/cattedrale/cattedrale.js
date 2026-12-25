@@ -1,9 +1,10 @@
 // LA CATTEDRALE VIVENTE — banco di prova: un tunnel di costole che respira, membrane, occhi che si aprono solo dove non guardi
-// e in fondo la bocca verticale. Non fa parte del gioco. Parametri: ?q=low · ?dpr=1 · ?z=-20 (parte da li')
+// e in fondo la bocca verticale. All'inizio e' una chiesa di pietra, ferma; poi la carne la sfonda e comincia a respirare.
+// Non fa parte del gioco. Parametri: ?q=low · ?dpr=1 · ?z=-20 (parte da li')
 import * as THREE from 'three';
 
-// le texture: ossa, membrana e pelle sono quelle fatte con Gemini
-const TEX = { ossa: './tex/ossa.webp', membrana: './tex/membrana.webp', pelle: './tex/pelle.webp', suolo: '../../assets/tex/floorA_c.jpg' };
+// le immagini sono tutte fatte con Gemini
+const TEX = { ossa: './tex/ossa.webp', membrana: './tex/membrana.webp', pelle: './tex/pelle.webp', suolo: './tex/suolo.webp', pietra: './tex/pietra.webp', figura: './tex/figura.webp' };
 
 const q = new URLSearchParams(location.search), low = q.get('q') === 'low';
 const canvas = document.getElementById('c'), st = document.getElementById('st'), goBtn = document.getElementById('go');
@@ -17,34 +18,41 @@ const MOUTH = -30, EYE_Y = 1.62, STOP = MOUTH + 3.6;
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const clamp = THREE.MathUtils.clamp, ss = (a, b, v) => THREE.MathUtils.smoothstep(v, a, b), V = (x, y, z) => new THREE.Vector3(x, y, z);
 
+// quanto e' «viva» la cattedrale a una certa profondita': 0 pietra, 1 carne
+const alive = (z) => ss(4, 11, -z);
+
 // ---- il respiro: la stessa deformazione per tutto, cosi' ossa, membrane e occhi restano attaccati. Dietro di te stringe di piu'.
 const U = { uTime: { value: 0 }, uPlayer: { value: 0 }, uOpen: { value: 0 }, uTorch: { value: V(0, EYE_Y, 0) } };
 const BREATHE = `
   uniform float uTime, uPlayer;
   vec3 breathe(vec3 p) {
-    float b = sin(uTime * 1.25 + p.z * .42), behind = smoothstep(.6, 5.0, p.z - uPlayer);
+    float b = sin(uTime * 1.25 + p.z * .42) * smoothstep(4.0, 11.0, -p.z), behind = smoothstep(.6, 5.0, p.z - uPlayer) * smoothstep(4.0, 11.0, -uPlayer);
     p.x *= 1.0 - (.04 * b + behind * (.2 + .06 * b)) * smoothstep(0.0, 1.0, p.y);
     p.y *= 1.0 - (.02 * b + behind * .09);
     return p;
   }`;
-const breatheCpu = (p, t, player) => { const b = Math.sin(t * 1.25 + p.z * .42), behind = ss(.6, 5, p.z - player); p.x *= 1 - (.04 * b + behind * (.2 + .06 * b)) * ss(0, 1, p.y); p.y *= 1 - (.02 * b + behind * .09); return p; };
+const breatheCpu = (p, t, player) => { const b = Math.sin(t * 1.25 + p.z * .42) * alive(p.z), behind = ss(.6, 5, p.z - player) * alive(player); p.x *= 1 - (.04 * b + behind * (.2 + .06 * b)) * ss(0, 1, p.y); p.y *= 1 - (.02 * b + behind * .09); return p; };
 
 // ---- texture
 const loader = new THREE.TextureLoader(), waits = [];
 const tile = (t, srgb = true) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 const file = (url) => { let done; waits.push(new Promise((r) => { done = r; })); return tile(loader.load(url, done, undefined, done)); };
-const boneMap = file(TEX.ossa), skinMap = file(TEX.pelle), veinMap = file(TEX.membrana), floorMap = file(TEX.suolo);
+const boneMap = file(TEX.ossa), skinMap = file(TEX.pelle), veinMap = file(TEX.membrana), floorMap = file(TEX.suolo), stoneMap = file(TEX.pietra), figMap = file(TEX.figura);
+figMap.colorSpace = THREE.NoColorSpace; figMap.wrapS = figMap.wrapT = THREE.ClampToEdgeWrapping;
 
-// ---- materiali
-const bend = (mat, extra = '', head = '') => {
+// ---- materiali. Con `church` la trama passa dalla pietra (vicino all'ingresso) a quella viva, a chiazze
+const bend = (mat, extra = '', head = '', church = false) => {
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uTime: U.uTime, uPlayer: U.uPlayer, uOpen: U.uOpen });
-    sh.vertexShader = BREATHE + '\n' + head + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + extra + '\ntransformed = breathe(transformed);');
+    Object.assign(sh.uniforms, { uTime: U.uTime, uPlayer: U.uPlayer, uOpen: U.uOpen, uStone: { value: stoneMap } });
+    sh.vertexShader = BREATHE + '\n' + head + (church ? 'varying float vAlive;\n' : '') + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + extra + (church ? '\nvAlive = smoothstep(4.0, 11.0, -transformed.z);' : '') + '\ntransformed = breathe(transformed);');
+    if (church) sh.fragmentShader = 'uniform sampler2D uStone; varying float vAlive;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+      float al = smoothstep(.38, .62, vAlive * 1.8 - .4 + (texture2D(map, vMapUv * .37).r - .4) * 1.1);
+      diffuseColor *= mix(texture2D(uStone, vMapUv) * vec4(.8, .8, .84, 1.0), texture2D(map, vMapUv), al);`);
   };
-  mat.customProgramCacheKey = () => 'cat' + head + extra; return mat;
+  mat.customProgramCacheKey = () => 'cat' + head + extra + church; return mat;
 };
-const bone = bend(new THREE.MeshStandardMaterial({ map: boneMap, bumpMap: boneMap, bumpScale: 2.2, color: 0xf2ece0, roughness: .58 }));
-const stone = bend(new THREE.MeshStandardMaterial({ map: floorMap, bumpMap: floorMap, bumpScale: 1.4, color: 0x8a817a, roughness: .9 }));
+const bone = bend(new THREE.MeshStandardMaterial({ map: boneMap, bumpMap: boneMap, bumpScale: 2.2, color: 0xf2ece0, roughness: .58 }), '', '', true);
+const ground = bend(new THREE.MeshStandardMaterial({ map: floorMap, bumpMap: floorMap, bumpScale: 2.4, color: 0xd8d0c8, roughness: .46 }), '', '', true);
 
 // ---- geometrie: tubi irregolari uniti in poche maglie
 function merge(list) {
@@ -74,16 +82,17 @@ const blob = (at, sx, sy, sz, detail = 1) => {
 const RIBS = 19, ribs = [], bones = [];
 for (let i = 0; i < RIBS; i++) {
   const z = .8 - i * 1.62 + (rnd() - .5) * .25, w = 2.25 + Math.sin(i * 1.7) * .16 + (rnd() - .5) * .18, h = 3.55 + Math.sin(i * .9) * .25;
+  const a = alive(z), mix = THREE.MathUtils.lerp;
   const both = [-1, 1].map((s) => {
-    const j = () => (rnd() - .5) * .2, pts = [V(s * w, -.15, z + j()), V(s * (w + .18 + j()), 1.05, z - .12 + j()), V(s * (w - .2), 2.3 + j(), z + .05 + j()), V(s * w * .55, h - .28, z + .2 + j()), V(-s * .04, h, z + .3)];
-    bones.push(tube(pts, (t) => .19 - .09 * t + .07 * Math.exp(-t * 9), { seg: low ? 28 : 40, side: low ? 7 : 9, rep: 4 }));
-    // costa secondaria sottile e un nodo d'osso alla base
-    bones.push(tube([V(s * (w + .1), .1, z - .45), V(s * (w + .28), 1.3, z - .75 + j()), V(s * (w - .1), 2.45, z - .5 + j()), V(s * w * .5, h - .15, z - .2)], (t) => .055 - .03 * t, { seg: 24, side: 6, knob: .3 }));
-    bones.push(blob(V(s * (w + .05), .06, z), .34, .2, .3));
-    if (rnd() < .65) { const a = pts[2].clone(); bones.push(tube([a, a.clone().add(V(-s * .28, -.08, j())), a.clone().add(V(-s * .42, -.42 - rnd() * .3, j()))], (t) => .06 * (1 - t) + .004, { seg: 12, side: 5, knob: .1 })); }   // uncino
+    const j = () => (rnd() - .5) * .2 * a, pts = [V(s * w, -.15, z + j()), V(s * (w + .18 + j()), 1.05, z - .12 * a + j()), V(s * (w - .2), 2.3 + j(), z + .05 + j()), V(s * w * .55, h - .28, z + .2 * a + j()), V(-s * .04, h, z + .3 * a)];
+    bones.push(tube(pts, (t) => mix(.17, .19 - .09 * t + .07 * Math.exp(-t * 9), a), { seg: low ? 28 : 40, side: a < .3 ? 8 : low ? 7 : 9, knob: .015 + .17 * a, rep: 4 }));
+    if (a > .4) bones.push(tube([V(s * (w + .1), .1, z - .45), V(s * (w + .28), 1.3, z - .75 + j()), V(s * (w - .1), 2.45, z - .5 + j()), V(s * w * .5, h - .15, z - .2)], (t) => .055 - .03 * t, { seg: 24, side: 6, knob: .3 }));   // costa secondaria
+    bones.push(blob(V(s * (w + .05), .06, z), .34 - .08 * (1 - a), .2, .3 - .06 * (1 - a), a > .3 ? 1 : 0));   // base
+    if (a > .55 && rnd() < .7) { const q0 = pts[2].clone(); bones.push(tube([q0, q0.clone().add(V(-s * .28, -.08, j())), q0.clone().add(V(-s * .42, -.42 - rnd() * .3, j()))], (t) => .06 * (1 - t) + .004, { seg: 12, side: 5, knob: .1 })); }   // uncino
     return new THREE.CatmullRomCurve3(pts);
   });
-  for (let k = 0; k < 3; k++) bones.push(blob(V((rnd() - .5) * .1, h + .02, z + .3 - k * .52), .17, .11, .24));
+  if (a > .3) for (let k = 0; k < 3; k++) bones.push(blob(V((rnd() - .5) * .1, h + .02, z + .3 - k * .52), .17, .11, .24));
+  else bones.push(blob(V(0, h - .02, z), .24, .22, .2, 0));   // chiave di volta
   ribs.push(both);
 }
 scene.add(new THREE.Mesh(merge(bones), bone));
@@ -106,26 +115,30 @@ for (let i = 0; i + 1 < RIBS; i++) for (let s = 0; s < 2; s++) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aOut', new THREE.BufferAttribute(aOut, 3)); g.setAttribute('aEdge', new THREE.BufferAttribute(aEdge, 2)); g.setAttribute('aHole', new THREE.BufferAttribute(aHole, 3)); g.setIndex(idx); g.computeVertexNormals(); skins.push(g);
 }
 const membraneMat = new THREE.ShaderMaterial({
-  side: THREE.DoubleSide, fog: false, uniforms: { uTime: U.uTime, uPlayer: U.uPlayer, uTorch: U.uTorch, uMap: { value: veinMap } },
+  side: THREE.DoubleSide, fog: false, uniforms: { uTime: U.uTime, uPlayer: U.uPlayer, uTorch: U.uTorch, uMap: { value: veinMap }, uStone: { value: stoneMap } },
   vertexShader: BREATHE + `
-    attribute vec3 aOut, aHole; attribute vec2 aEdge; varying vec3 vHole; varying vec2 vUv, vEdge; varying vec3 vW, vN;
+    attribute vec3 aOut, aHole; attribute vec2 aEdge; varying vec3 vHole; varying vec2 vUv, vEdge; varying vec3 vW, vN; varying float vAlive;
     void main() {
-      vUv = uv; vEdge = aEdge; vHole = aHole; vec3 p = position;
-      p += aOut * (.13 * sin(uTime * 1.25 + p.z * .42 + 1.3) + .035 * sin(uTime * 3.7 + p.z * 2.0 + p.y * 3.0));   // si gonfiano col respiro
+      vUv = uv; vEdge = aEdge; vHole = aHole; vec3 p = position; vAlive = smoothstep(4.0, 11.0, -p.z);
+      p += aOut * vAlive * (.13 * sin(uTime * 1.25 + p.z * .42 + 1.3) + .035 * sin(uTime * 3.7 + p.z * 2.0 + p.y * 3.0));   // si gonfiano col respiro
       vW = breathe(p); vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
     }`,
   fragmentShader: `
-    uniform sampler2D uMap; uniform float uTime; uniform vec3 uTorch; varying vec3 vHole; varying vec2 vUv, vEdge; varying vec3 vW, vN;
+    uniform sampler2D uMap, uStone; uniform float uTime; uniform vec3 uTorch; varying vec3 vHole; varying vec2 vUv, vEdge; varying vec3 vW, vN; varying float vAlive;
     void main() {
       vec3 raw = texture2D(uMap, vUv).rgb, tex = mix(vec3(dot(raw, vec3(.3, .55, .15))), raw, .72), L = uTorch - vW; float d = length(L);
       // lo strappo: bordo sfrangiato dalla trama stessa
       float torn = length(vec2((vEdge.y - vHole.x) * 2.4, vEdge.x - vHole.y)) - vHole.z + (texture2D(uMap, vUv * 3.1).r - .35) * .34 + .05 * sin(vEdge.x * 41.0 + vEdge.y * 67.0);
-      if (vHole.z > 0.0 && torn < 0.0) discard;
+      float al = smoothstep(.38, .62, vAlive * 1.8 - .4 + (texture2D(uMap, vUv * .7).r - .3) * 1.4);
+      if (vHole.z > 0.0 && torn < 0.0 && al > .5) discard;
       float torch = abs(dot(normalize(vN), L / d)) / (1.0 + .28 * d * d);
       // un battito di luce che viaggia dietro la pelle, dal fondo verso di te
       float beat = pow(.5 + .5 * sin(vW.z * .55 - uTime * 2.1), 8.0), thin = sin(3.14159 * vEdge.x) * sin(3.14159 * min(1.0, vEdge.y * 1.05));
       vec3 c = tex * torch * 1.7 + tex * tex * vec3(1.5, .62, .42) * thin * (.05 + .7 * beat);
       c *= .35 + .65 * smoothstep(0.0, .22, min(vEdge.x, 1.0 - vEdge.x)); if (vHole.z > 0.0) c *= .25 + .75 * smoothstep(0.0, .09, torn);
+      // verso l'ingresso e' ancora muro: la carne lo sfonda a chiazze, con un bordo scuro
+      vec3 wall = texture2D(uStone, vec2(vW.z * .42, vEdge.y * 1.9)).rgb * torch * 1.9;
+      c = mix(wall, c, al) * (1.0 - .75 * al * (1.0 - al) * 4.0);
       c = mix(vec3(.0016, .0004, .0004), c, exp(-d * d * .006));
       gl_FragColor = vec4(c, 1.0);
       #include <tonemapping_fragment>
@@ -136,10 +149,12 @@ scene.add(new THREE.Mesh(merge(skins), membraneMat));
 
 // ---- suolo, e il buio oltre le membrane
 const floor = new THREE.PlaneGeometry(9, 36, 30, 120); floor.rotateX(-Math.PI / 2); floor.translate(0, 0, -15);
-{ const p = floor.attributes.position, uv = floor.attributes.uv; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, .05 * Math.sin(x * 2.3 + z * 1.7) * Math.sin(z * .8) - .02); uv.setXY(i, x / 2.2, z / 2.2); } floor.computeVertexNormals(); }
-scene.add(new THREE.Mesh(floor, stone));
+{ const p = floor.attributes.position, uv = floor.attributes.uv; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, .05 * Math.sin(x * 2.3 + z * 1.7) * Math.sin(z * .8) - .02); uv.setXY(i, x / 3.1, z / 3.1); } floor.computeVertexNormals(); }
+scene.add(new THREE.Mesh(floor, ground));
+// dietro di te all'ingresso: muro, nessuna porta
+{ const g = new THREE.PlaneGeometry(7, 6, 1, 1), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 3, uv.getY(i) * 2.6); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: stoneMap, bumpMap: stoneMap, bumpScale: 2, color: 0x8c8c94, roughness: .85 })); m.rotation.y = Math.PI; m.position.set(0, 2.9, 2.1); scene.add(m); }
 const roots = [];
-for (let i = 0; i < 34; i++) { const z = -rnd() * 28, s = rnd() < .5 ? -1 : 1, x = s * (.6 + rnd() * 1.6); roots.push(tube([V(s * 2.5, .05, z), V(x + s * .5, .04 + rnd() * .06, z + (rnd() - .5)), V(x * .5, .015, z + (rnd() - .5) * 2.4)], (t) => .09 * (1 - t) + .008, { seg: 16, side: 5, knob: .35 })); }
+for (let i = 0; i < 34; i++) { const z = -6 - rnd() * 22, s = rnd() < .5 ? -1 : 1, x = s * (.6 + rnd() * 1.6); roots.push(tube([V(s * 2.5, .05, z), V(x + s * .5, .04 + rnd() * .06, z + (rnd() - .5)), V(x * .5, .015, z + (rnd() - .5) * 2.4)], (t) => .09 * (1 - t) + .008, { seg: 16, side: 5, knob: .35 })); }
 scene.add(new THREE.Mesh(merge(roots), bone));
 
 // ---- la cavita' in fondo: un groviglio d'ossa intorno a un'apertura ovale
@@ -227,11 +242,42 @@ const eyeFrag = `
   }`;
 const eyes = [];
 for (let i = 0; i < (low ? 22 : 34); i++) {
-  const r = 1 + Math.floor(rnd() * (RIBS - 2)), s = i % 2, t = .18 + rnd() * .5, pa = ribs[r][s].getPointAt(t), pb = ribs[r + 1][s].getPointAt(t), home = pa.lerp(pb, .25 + rnd() * .5);
+  const r = 7 + Math.floor(rnd() * (RIBS - 8)), s = i % 2, t = .18 + rnd() * .5, pa = ribs[r][s].getPointAt(t), pb = ribs[r + 1][s].getPointAt(t), home = pa.lerp(pb, .25 + rnd() * .5);
   home.x += (s ? 1 : -1) * -.02; const size = .12 + rnd() * rnd() * .2;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(size * 2, size * 1.5), new THREE.ShaderMaterial({ uniforms: { uOpen: { value: 0 }, uSeed: { value: rnd() * 30 }, uDim: { value: 1 }, uLook: { value: new THREE.Vector2() } }, vertexShader: eyeVert, fragmentShader: eyeFrag, transparent: true, depthWrite: false }));
   m.userData = { home, wait: rnd() * 1.5, tilt: (rnd() - .5) * .7, blink: 2 + rnd() * 5 }; m.visible = false; scene.add(m); eyes.push(m);
 }
+
+// ---- chi sta dietro: un volto e due mani spingono la membrana in fuori mentre passi
+const figures = [[-12.6, -1, .12, 1], [-17.6, 1, -.2, -1], [-22.4, -1, .34, 1]].map(([z, sx, tilt, flip]) => {
+  const g = new THREE.PlaneGeometry(1.65 * flip, 1.65, low ? 56 : 88, low ? 56 : 88);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    transparent: true, side: THREE.DoubleSide, fog: false, uniforms: { uTime: U.uTime, uPlayer: U.uPlayer, uTorch: U.uTorch, uMap: { value: veinMap }, uFig: { value: figMap }, uPush: { value: 0 } },
+    vertexShader: BREATHE + `
+      uniform sampler2D uFig; uniform float uPush; varying vec2 vUv; varying vec3 vW;
+      void main() {
+        vUv = uv; float h = textureLod(uFig, uv, 3.2).r;   // rilievo morbido: i dettagli li da' la foto
+        vec3 p = position; p.z += uPush * .34 * h + .012 * sin(uTime * 3.0 + p.y * 9.0) * h;
+        vW = breathe((modelMatrix * vec4(p, 1.0)).xyz); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
+      }`,
+    fragmentShader: `
+      uniform sampler2D uMap, uFig; uniform float uPush; uniform vec3 uTorch; varying vec2 vUv; varying vec3 vW;
+      void main() {
+        float m = texture2D(uFig, vUv).r, round_ = 1.0 - smoothstep(.34, .5, length((vUv - vec2(.5, .52)) * vec2(1.0, 1.08)));
+        float a = max(smoothstep(.012, .16, m), round_ * .82) * min(1.0, uPush * 1.6);
+        if (a < .02) discard;
+        vec3 vein = texture2D(uMap, vUv * 1.15 + .3).rgb, skin = mix(vec3(dot(vein, vec3(.3, .55, .15))), vein, .5);
+        float d = length(uTorch - vW), torch = 1.0 / (1.0 + .2 * d * d);
+        // la pelle tesa attorno (scura, con le vene) e, dove preme, volto e mani
+        vec3 c = skin * (.05 + .35 * torch) + (skin * .9 + .3) * pow(m, 1.7) * vec3(1.15, .8, .66) * (.22 + 1.5 * torch) * mix(vec3(1.0), skin * 3.0, .5);
+        gl_FragColor = vec4(c, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  }));
+  m.position.set(sx * 1.6, 1.62, z); m.lookAt(0, 1.62, z + 2.7); m.rotateZ(tilt); m.visible = false; m.frustumCulled = false; scene.add(m);
+  return { m, at: V(sx * 1.6, 1.62, z), side: sx, t: -1, done: false };
+});
 
 // ---- luci: la torcia che hai in mano, un filo dall'alto, il rosso in fondo
 scene.add(new THREE.HemisphereLight(0x565a66, 0x1c1512, .75));
@@ -249,24 +295,45 @@ function sound() {
   const osc = ctx.createOscillator(); osc.frequency.value = 43; const low_ = ctx.createGain(); low_.gain.value = 0; osc.connect(low_).connect(ctx.destination); osc.start();
   au = { ctx, f, breath, low: low_ };
 }
+function moan(pan) {
+  if (!au) return;
+  const c = au.ctx, t = c.currentTime, o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(), v = c.createOscillator(), vg = c.createGain();
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(64, t + 2.6); v.frequency.value = 7; vg.gain.value = 9; v.connect(vg).connect(o.frequency);
+  f.type = 'lowpass'; f.Q.value = 6; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(220, t + 2.6);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.16, t + .35); g.gain.exponentialRampToValueAtTime(.0001, t + 3);
+  let out = o.connect(f).connect(g); if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; out = g.connect(p); }
+  out.connect(c.destination); o.start(t); v.start(t); o.stop(t + 3.1); v.stop(t + 3.1);
+}
 
 // ---- tu: trascina per guardarti intorno, «Cammina» per andare avanti
-const P = { z: +(q.get('z') || .2), yaw: 0, pitch: .02, walking: false, step: 0, time: 0, open: 0 };
+const P = { z: +(q.get('z') || .2), yaw: 0, pitch: .02, walking: false, step: 0, time: 0, open: 0, auto: 0, touched: -9 };
 let drag = null;
 canvas.addEventListener('pointerdown', (e) => { sound(); drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
-canvas.addEventListener('pointermove', (e) => { if (!drag || e.pointerId !== drag.id) return; P.yaw += (e.clientX - drag.x) * .0052; P.pitch = clamp(P.pitch + (e.clientY - drag.y) * .0042, -1.1, 1.1); drag.x = e.clientX; drag.y = e.clientY; st.style.opacity = 0; });
+canvas.addEventListener('pointermove', (e) => { if (!drag || e.pointerId !== drag.id) return; P.touched = P.time; P.yaw += P.auto + (e.clientX - drag.x) * .0052; P.auto = 0; P.pitch = clamp(P.pitch + (e.clientY - drag.y) * .0042, -1.1, 1.1); drag.x = e.clientX; drag.y = e.clientY; st.style.opacity = 0; });
 for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => { drag = null; });
 const walk = (v) => { P.walking = v; goBtn.setAttribute('aria-pressed', v); goBtn.textContent = v ? 'Fermati' : 'Cammina'; };
 goBtn.onclick = () => { sound(); walk(!P.walking); st.style.opacity = 0; };
-document.getElementById('re').onclick = () => { P.z = .2; P.yaw = 0; P.pitch = .02; P.open = 0; walk(false); };
+document.getElementById('re').onclick = () => { P.z = .2; P.yaw = 0; P.pitch = .02; P.open = 0; P.auto = 0; for (const f of figures) { f.t = -1; f.done = false; f.m.visible = false; } walk(false); };
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
 const fwd = V(0, 0, 0), to = V(0, 0, 0);
 function update(dt) {
   P.time += dt; const t = P.time;
-  if (P.walking) { P.z = Math.max(STOP, P.z - dt * .95); P.step += dt * 5.2; if (P.z <= STOP) walk(false); }
+  // le figure: emergono quando ti avvicini, tremano, riaffondano. Intanto rallenti e la testa si gira da sola (se non la muovi tu)
+  let look = 0, lookYaw = 0;
+  for (const f of figures) {
+    const ahead = P.z - f.at.z;
+    if (!f.done && ahead > 2.2 && ahead < 3.2) { f.done = true; f.t = 0; moan(f.side * .8); }
+    if (f.t < 0) continue;
+    f.t += dt; const push = ss(0, 1.4, f.t) * (1 - ss(3.8, 4.7, f.t));
+    f.m.material.uniforms.uPush.value = push * (1 + .07 * Math.sin(f.t * 17) * Math.sin(f.t * 5.3)); f.m.visible = push > .01;
+    if (f.t < 4.7 && P.walking && t - P.touched > 2.5) { const w = ss(.15, 1.3, f.t) * (1 - ss(3.3, 4.5, f.t)); if (w > look) { look = w; const y = Math.atan2(-(f.at.x - camera.position.x), -(f.at.z - P.z)) - P.yaw; lookYaw = Math.atan2(Math.sin(y), Math.cos(y)); } }
+    if (f.t >= 4.7) f.t = -1;
+  }
+  P.auto += (look * lookYaw * .92 - P.auto) * Math.min(1, dt * 4);
+  if (P.walking) { const v = .95 * (1 - .75 * look); P.z = Math.max(STOP, P.z - dt * v); P.step += dt * 5.2 * (1 - .7 * look); if (P.z <= STOP) walk(false); }
   U.uTime.value = t; U.uPlayer.value = P.z;
-  camera.position.set(Math.sin(P.step * .5) * .035, EYE_Y + Math.abs(Math.sin(P.step)) * .035, P.z); camera.rotation.set(P.pitch, P.yaw, 0); camera.updateMatrixWorld();
+  camera.position.set(Math.sin(P.step * .5) * .035, EYE_Y + Math.abs(Math.sin(P.step)) * .035, P.z); camera.rotation.set(P.pitch, P.yaw + P.auto, 0); camera.updateMatrixWorld();
   torch.position.set(camera.position.x + .15, EYE_Y - .15, P.z - .3); torch.intensity = 17 * (1 + .04 * Math.sin(t * 13) + (Math.sin(t * .7) > .985 ? -.6 : 0)); U.uTorch.value.copy(torch.position);
   // la bocca si apre quando ti avvicini
   const d = P.z - MOUTH, want = .12 * (.5 + .5 * Math.sin(t * 1.25 + MOUTH * .42)) + .55 * (1 - ss(7, 11, d)) + .45 * (1 - ss(4.2, 6.2, d));
@@ -286,12 +353,12 @@ function update(dt) {
     U_.uLook.value.set(clamp((camera.position.z - m.position.z) * (m.position.x < 0 ? -.4 : .4), -1, 1), clamp((EYE_Y - m.position.y) * .5, -1, 1));
     U_.uDim.value = Math.exp(-dist * dist * .006); m.visible = U_.uOpen.value > .02;
   }
-  if (au) { const now = au.ctx.currentTime, b = Math.sin(t * 1.25 + P.z * .42); au.breath.gain.setTargetAtTime(.012 + .05 * b * b, now, .08); au.f.frequency.setTargetAtTime(b > 0 ? 520 : 290, now, .25); au.low.gain.setTargetAtTime(.025 + .09 * (1 - ss(4, 14, d)), now, .2); }
+  if (au) { const now = au.ctx.currentTime, b = Math.sin(t * 1.25 + P.z * .42); au.breath.gain.setTargetAtTime((.012 + .05 * b * b) * alive(P.z - 3), now, .08); au.f.frequency.setTargetAtTime(b > 0 ? 520 : 290, now, .25); au.low.gain.setTargetAtTime(.025 + .09 * (1 - ss(4, 14, d)), now, .2); }
 }
 
 await Promise.all(waits);
 renderer.compile(scene, camera);
 st.textContent = 'Trascina per guardarti intorno · «Cammina» per avanzare';
 let last = 0;
-const api = window.__c = { P, eyes, paused: false, step: (dt) => update(dt), draw: () => renderer.render(scene, camera), info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, programs: renderer.info.programs.length, open: +P.open.toFixed(2), eyes: eyes.filter((m) => m.visible).length, z: +P.z.toFixed(2) }) };
+const api = window.__c = { P, eyes, paused: false, step: (dt) => update(dt), draw: () => renderer.render(scene, camera), figures, info: () => ({ auto: +P.auto.toFixed(2), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, programs: renderer.info.programs.length, open: +P.open.toFixed(2), eyes: eyes.filter((m) => m.visible).length, z: +P.z.toFixed(2) }) };
 renderer.setAnimationLoop((now) => { const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; if (api.paused || document.hidden) return; update(dt); renderer.render(scene, camera); });
