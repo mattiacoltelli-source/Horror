@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 
 // le immagini sono tutte fatte con Gemini
-const TEX = { ossa: './tex/ossa.webp', membrana: './tex/membrana.webp', pelle: './tex/pelle.webp', suolo: './tex/suolo.webp', pietra: './tex/pietra.webp', figura: './tex/figura.webp', carne: './tex/carne.webp', uova: './tex/uova.webp', sacche: './tex/sacche.webp', filamenti: './tex/filamenti.webp', nido: './tex/nido.webp' };
+const TEX = { ossa: '../../assets/tex/organ/ossa.webp', membrana: '../../assets/tex/organ/membrana.webp', pelle: '../../assets/tex/organ/pelle.webp', suolo: '../../assets/tex/organ/suolo.webp', pietra: './tex/pietra.webp', figura: '../../assets/tex/organ/figura.webp', carne: '../../assets/tex/organ/carne.webp', uova: '../../assets/tex/organ/uova.webp', sacche: '../../assets/tex/organ/sacche.webp', filamenti: '../../assets/tex/organ/filamenti.webp', nido: '../../assets/tex/organ/nido.webp' };
 
 const q = new URLSearchParams(location.search), low = q.get('q') === 'low';
 const canvas = document.getElementById('c'), st = document.getElementById('st'), goBtn = document.getElementById('go');

@@ -9,6 +9,8 @@ import { GLTFLoader } from '../vendor/three/loaders/GLTFLoader.js';
 import { makeMaterials, setAnisotropy, materialsReady } from './world/materials.js';
 import { createVotiveNiche } from './world/architectural-reliquaries.js';
 import { buildTunnel, LAMPS, W, Z_END, H0 } from './world/tunnel.js';
+import { ORGAN } from './world/organ-door.js';
+import { createOrgan } from './events/organ.js';
 import { createSideFold } from './events/side-fold.js';
 import { createLights } from './world/lights.js';
 import { createControls } from './player/controls.js';
@@ -189,6 +191,8 @@ const hallPortalReady = hallPortalOn ? Promise.all([hallCombatOn ? import('./eve
 // porta laterale del tunnel + passaggio che si piega (?porta=0 la spegne; i varchi restano chiusi dai tamponi)
 const sideFold = createSideFold({ scene, tunnel: tunnelG, mats, player, camera, audio, lights, instab, gaze, getSpace: () => space, say: (...a) => say(...a) });
 if (new URLSearchParams(location.search).get('porta') === '0') { sideFold.enabled = false; sideFold.group.visible = false; player.constrainMove = null; tunnelG.userData.plugs[0].visible = true; }
+// il budello organico nella parete sinistra (per ora solo Alice, ?budello=1 per provarlo): si aggancia al movimento dopo la porta della piega
+const organ = ORGAN.on ? createOrgan({ scene, tunnel: tunnelG, player, camera, audio, lights, instab, low: QUAL === 'low' }) : null;
 
 // grana della pellicola (leggerissima, generata una volta)
 try {
@@ -265,9 +269,9 @@ const hint = $('subtitle');
 let narrativeDirector;
 const say = createNarration({ element: hint, blocked: () => narrativeDirector?.quiet() || false });
 narrativeDirector = createNarrativeDirector({
-  read: () => ({ story, sideFold, ward, cellar, tower, wh, morgue, space, combat, scare, dawn, doorEvent, glassEvent, drainPresence, player, flags, ended, paused }), audio, say, speak: whisperLine,
+  read: () => ({ organ, story, sideFold, ward, cellar, tower, wh, morgue, space, combat, scare, dawn, doorEvent, glassEvent, drainPresence, player, flags, ended, paused }), audio, say, speak: whisperLine,
 });
-function narrativeStep(dt) { if(chapel?.occupied)return; narrativeDirector.update(dt); say.update(dt); if (!dawn?.active && !ended) story?.update(dt); }
+function narrativeStep(dt) { if(chapel?.occupied)return; narrativeDirector.update(dt); say.update(dt); if (!dawn?.active && !ended && !organ?.busy) story?.update(dt); }
 
 // COME SI GIOCA: due anelli con un puntino che si trascina, uno per metà schermo; ognuno sparisce quando tocchi quella metà (o dopo 14 s)
 function showHowto() {
@@ -362,6 +366,7 @@ async function enter() {
   // Include late GLTF attachments and the tunnel rat after their callbacks.
   tunnelRoots.push(...scene.children.filter(o=>!o.isLight&&o!==camera&&o!==hall.group&&!tunnelRoots.includes(o)));
   await hall.prepare(renderer, camera, [dust.pts]);
+  if (organ) await organ.prepare(renderer);
   if (!restoreCk && (!requestedStart || requestedStart === 'porta')) await prepareScene();
   if(!restoreCk&&(!requestedStart||requestedStart==='porta'||requestedStart==='piega')&&!cellar){assets.keep([...ROOM_WINDOW.tunnel,...ROOM_WINDOW.cellar]);assets.get('cellar');}
   if(requestedStart==='epilogo'||requestedStart==='cappella')await prepareEnding();
@@ -462,10 +467,11 @@ function tick(dt, hallDt = dt) {
   player.update(dt, time, hallDt);
   cellar?.drawWindow?.();
   sideFold.update(dt); sideFold.applyCamera();
+  organ?.update(dt);
   breath?.update(dt, player.pos.z);
   if (ward?.bend?.active) ward.bend.applyCamera(dt);   // ?piega=1: la camera segue il reparto piegato
   audio.setListener(camera);
-  presenza?.update(dt, state === 'play' && tunnelG.visible && player.pos.z > Z_END + 1 && player.pos.z < -2);
+  presenza?.update(dt, state === 'play' && !organ?.busy && tunnelG.visible && player.pos.z > Z_END + 1 && player.pos.z < -2);
   drainPresence.update(dt);
   drainPresence.tuner?.update(dt, drainPresence.tuneParams);
   lights.update(hall?.active ? hallDt : dt, time, player.pos.z, player.pos.x);
@@ -501,7 +507,7 @@ requestAnimationFrame((n) => { last = n; frame(n); });
 
 // debug/test: ?debug=1 espone il gioco e permette di saltare avanti
 if (q.has('debug')) {
-  window.__g = { get presenza() { return presenza; }, get tunnelHands() { return tunnelHands; }, sideFold, drainPresence, get space() { return space; }, get breath() { return breath; }, rats, say, get notes() { return notes; }, get dawn() { return dawn; }, flags, get combat() { return combat; }, get wh() { return wh; }, get morgue() { return morgue; }, get ward() { return ward; }, get story() { return story; }, get cellar() { return cellar; }, get tower() { return tower; }, get hall() { return hall; }, get scare() { return scare; }, get door() { return doorEvent; }, THREE, scene, camera, player, glassEvent, lights, instab, audio, renderer, enter,
+  window.__g = { organ, get presenza() { return presenza; }, get tunnelHands() { return tunnelHands; }, sideFold, drainPresence, get space() { return space; }, get breath() { return breath; }, rats, say, get notes() { return notes; }, get dawn() { return dawn; }, flags, get combat() { return combat; }, get wh() { return wh; }, get morgue() { return morgue; }, get ward() { return ward; }, get story() { return story; }, get cellar() { return cellar; }, get tower() { return tower; }, get hall() { return hall; }, get scare() { return scare; }, get door() { return doorEvent; }, THREE, scene, camera, player, glassEvent, lights, instab, audio, renderer, enter,
     sim(sec, dt = 0.05) { for (let t = 0; t < sec; t += dt) tick(dt); },
     tp(z, yaw = 0) { player.pos.set(0.1, 1.62, z); player.yaw = yaw; player.pitch = 0; } };
   window.__g.gaze=gaze;

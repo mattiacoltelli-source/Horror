@@ -12,14 +12,17 @@ const P2 = Math.PI / 2;
 // exposed, disconnected ends. Measured endpoints of the centred kit elbows;
 // their other mouth is buried inside the wall. No geometry in the doorway.
 export function tunnelPipeReturns(len,x,y,thin=false){
-  const removed=runZ('',len,x,y,2.4,-48.4).filter(q=>!clearDoors([q],len).length);
-  if(!removed.length)return[];
-  const scale=thin?1:2,ax=(thin?.0828867:.0716867)*scale,ay=(thin?.1159137:.1263133)*scale;
-  const first=Math.max(...removed.map(q=>q.p[2]))+len/2,last=Math.min(...removed.map(q=>q.p[2]))-len/2;
-  return[
-    {n:thin?'pipe_thin_turn_long_metal':'pipe_turn_long_metal',p:[x-ax,y,first-ay+.002],r:[P2,0,Math.PI],s:scale},
-    {n:thin?'pipe_thin_turn_long_metal':'pipe_turn_long_metal',p:[x-ax,y,last+ay-.002],r:[P2,Math.PI,0],s:scale},
-  ];
+  const all=runZ('',len,x,y,2.4,-48.4),scale=thin?1:2,ax=(thin?.0828867:.0716867)*scale,ay=(thin?.1159137:.1263133)*scale;
+  // one opening at a time: every break in the run gets its own two elbows
+  return SIDE_DOORS.filter(d=>d.side===-1).flatMap(d=>{
+    const removed=all.filter(q=>Math.abs(q.p[2]-d.z)<d.w/2+len/2+0.02);
+    if(!removed.length)return[];
+    const first=Math.max(...removed.map(q=>q.p[2]))+len/2,last=Math.min(...removed.map(q=>q.p[2]))-len/2;
+    return[
+      {n:thin?'pipe_thin_turn_long_metal':'pipe_turn_long_metal',p:[x-ax,y,first-ay+.002],r:[P2,0,Math.PI],s:scale},
+      {n:thin?'pipe_thin_turn_long_metal':'pipe_turn_long_metal',p:[x-ax,y,last+ay-.002],r:[P2,Math.PI,0],s:scale},
+    ];
+  });
 }
 const pendingDecor = new WeakMap();
 export const decorReady = group => Promise.all(pendingDecor.get(group) || []);

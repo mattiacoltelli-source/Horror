@@ -1,6 +1,7 @@
 // Tunnel a volta in mattoni: geometria procedurale, 1 mesh per materiale (poche draw call).
 import * as THREE from 'three';
 import { TILES } from './materials.js';
+import { ORGAN } from './organ-door.js';
 
 export const W = 1.4;          // semi-larghezza
 export const H0 = 2.1;         // altezza dei piedritti
@@ -12,6 +13,8 @@ export const RIBS = [-2, -8, -14, -19.5, -25.5, -31.5, -38, -44];
 export const LAMPS = [-6, -17.5, -33, -41];
 // porte laterali del tunnel (evento della piega): a destra l'ingresso, a sinistra l'uscita (chiusa da un tampone di muro finche' non serve)
 export const SIDE_DOORS = [{ side: 1, z: -4.5, w: 1.4, h: 2.08, spring: 1.38 }, { side: -1, z: -40.2, w: 1.4, h: 2.08, spring: 1.38 }, { side: 1, z: -12.9, w: 1.4, h: 2.08, spring: 1.38 }];
+
+if (ORGAN.on) SIDE_DOORS.push(ORGAN.door);   // il varco del budello (quarto varco: i primi tre restano quelli dell'evento della piega)
 
 // rng deterministico: stessa geometria a ogni avvio
 let seed = 1337;

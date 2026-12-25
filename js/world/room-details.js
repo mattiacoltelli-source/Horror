@@ -10,6 +10,7 @@ import { bloodText } from './bloodfont.js';
 import { addInfernalMural, addPacmanMural, weatherMuralEdges } from './painted-mural.js';
 import { createMorgueWall } from './morgue-wall.js';
 import { RIBS, Z_END } from './tunnel.js';
+import { ORGAN } from './organ-door.js';
 
 export function decorateRoom(id, group, { mats, rats, room } = {}) {
   const WZ=-400,CZ=-200,MZ=-500,TZ=-300;
@@ -27,7 +28,8 @@ export function decorateRoom(id, group, { mats, rats, room } = {}) {
   if(id==='tunnel'){
     rat({x:1,z:-9.5,ry:.4,hide:[[1.12,-10.4],[1.2,-18.3]]});
     addInfernalMural(group);
-    for(const[k,a,b]of [['t1',RIBS[1],RIBS[2]],['t3',RIBS[4],RIBS[5]]]){const s=fit(a,b,k,.5);paint([{...spec(k),p:[-1.38,1.5-(s.w/spec(k).aspect)/2,s.z],wall:'+x',w:s.w}]);}
+    for(const[k,a,b]of [['t1',RIBS[ORGAN.on?2:1],RIBS[ORGAN.on?3:2]],   // col budello nella parete la prima scritta va una campata piu' avanti
+      ['t3',RIBS[4],RIBS[5]]]){const s=fit(a,b,k,.5);paint([{...spec(k),p:[-1.38,1.5-(s.w/spec(k).aspect)/2,s.z],wall:'+x',w:s.w}]);}
     paint([{img:sg,aspect:.844,p:[1.38,1.45,-36.6],wall:'-x',w:1.1},{img:'assets/tex/sym_house.png',aspect:.9042,dry:true,p:[-1.38,1.1,-7],wall:'+x',w:.62,rot:-.04}]);
     addPacmanMural(group);   // il Pac-Man che inghiotte le anime (la sala della folla chiedera' di ridisegnarlo)
     if(PKEY==='elisa'||PKEY==='yana'){const T=PKEY==='elisa'?'PAGLIACCINA\nSEXY':'Я ТЕБЕ\nБАЧУ',ta=bloodText(T).aspect;paint([{text:T,aspect:ta,p:[1.38,PKEY==='elisa'?1.6:1.4,-42.4],wall:'-x',w:Math.min((PKEY==='elisa'?.75:.7)*ta,PKEY==='elisa'?2.2:1.7)}]);}

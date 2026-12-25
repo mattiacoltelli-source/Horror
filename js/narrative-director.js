@@ -15,6 +15,7 @@ export function narrativeQuiet(s) {
   if (s.space?.active || s.combat?.active || (s.scare?.active && !s.scare.done)) return true;
   const room = s.story?.current();
   if (room === 'tunnel') {
+    if (s.organ?.busy) return true;
     if (s.sideFold?.enabled && s.sideFold.group?.visible && ['explore', 'flicker', 'dark', 'exit'].includes(s.sideFold.state)) return true;
     if (['hush', 'burst', 'void', 'dark', 'turned', 'ignored'].includes(s.doorEvent?.state)) return true;
     if (s.glassEvent?.state && !['idle', 'done'].includes(s.glassEvent.state)) return true;
