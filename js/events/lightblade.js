@@ -18,7 +18,7 @@ const glowTex = (() => { const c = document.createElement('canvas'); c.width = c
 export function createLightBlade({ group, camera, player, audio, say, warm, finish, z0, text }) {
   const B = { active: false, state: 'idle', t: 0, ready: false };
   const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false;
-  const ECLIPSE = new URLSearchParams(globalThis.location?.search ?? '').get('onda') === 'eclisse';   // la nuova onda, per ora solo in prova
+  const ECLIPSE = new URLSearchParams(globalThis.location?.search ?? '').get('onda') !== 'vecchia';   // l'Eclisse (?onda=vecchia: l'onda di prima)
   const top = (m) => { m.renderOrder = 12; m.frustumCulled = false; return m; };
   // ---- il nucleo di plasma in mano (figlio della camera) ----
   const hand = new THREE.Group(); hand.visible = false; camera.add(hand);

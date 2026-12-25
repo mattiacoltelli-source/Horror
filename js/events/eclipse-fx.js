@@ -1,4 +1,4 @@
-// L'ECLISSE — l'onda del finale alternativo (per ora solo in prova con ?onda=eclisse).
+// L'ECLISSE — l'onda del finale alternativo (?onda=vecchia torna all'onda di prima).
 // Carica: la stanza si spegne, la polvere entra a spirale e nasce una sfera nera con la corona che brucia. Silenzio. Lancio con una scia a vortice. Nel petto risucchia tutto, poi esplode in un anello; si apre una crepa di luce sotto di lei, che si riempie di crepe e vola via in cenere.
 // Le immagini hanno il fondo nero: in somma di luce il nero sparisce. Nessuna luce in piu': usa la "warm" della torre.
 import * as THREE from 'three';
