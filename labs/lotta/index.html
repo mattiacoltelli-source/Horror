@@ -42,7 +42,7 @@ addEventListener('pointerdown', unlock);
 
 const RESULT = { '': '', schivato: 'schivato', colpito: 'colpito', ricomincia: 'vite finite: si riparte' };
 const describe = (G) => G.state === 'ready' ? 'Scorri il dito per schivare: sinistra, destra, su (salto), giù (ti abbassi).'
-  : G.state === 'fight' ? `colpo ${G.step + 1}/${PATTERN_N} ${RESULT[G.last] || ''}` : G.state === 'win' ? 'le bruciature si uniscono…' : 'Fine della prova. Nel gioco qui si apre il soffitto.';
+  : G.state === 'fight' ? `colpo ${G.step + 1}/${PATTERN_N} ${RESULT[G.last] || ''}` : G.state === 'win' ? 'la pietra si spacca…' : 'Fine della prova. Nel gioco qui si apre il soffitto.';
 const combat = createHallCombat({ group, camera, bus: () => audio && { ctx: audio, out: audio.destination }, lowQuality: low, onState: (G) => { st.textContent = describe(G); } });
 A.arm(combat);
 

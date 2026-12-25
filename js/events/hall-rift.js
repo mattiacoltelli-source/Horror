@@ -1,4 +1,4 @@
-// LA PIETRA CHE SI SPACCA — le bruciature del combattimento e la frattura finale. Il colore viene da una foto di pietra rotta; in una seconda
+// LA PIETRA CHE SI SPACCA — la frattura che chiude il combattimento: nasce al centro e si allarga. Il colore viene da una foto di pietra rotta; in una seconda
 // immagine ci sono le fenditure (R), la distanza dal centro misurata camminando lungo le crepe (G) e il fondo delle spaccature larghe (B):
 // cosi' la crepa corre lungo i rami invece di comparire ingrandendosi, e la brace sta in fondo, non sopra.
 import * as THREE from 'three';
@@ -7,9 +7,11 @@ import { getSmokeAtlas } from './hall-smoke-atlas.js';
 const tex = (n) => new URL(`../../assets/tex/${n}`, import.meta.url).href;
 // punti sulle fenditure (x, y nell'immagine da -.5 a .5, distanza lungo la crepa): li' saltano le schegge e sbuffa la polvere
 const PTS = [[-.013,.046,.05],[-.016,-.064,.08],[.056,.031,.1],[.057,-.064,.11],[-.079,-.092,.16],[.016,.108,.17],[.083,-.137,.21],[-.078,.146,.21],[-.185,.004,.23],[.103,.15,.24],[.003,-.19,.25],[.191,.095,.27],[-.152,.094,.29],[.188,-.074,.3],[.152,-.184,.31],[-.212,.064,.32],[.173,-.005,.33],[-.158,-.135,.33],[.098,-.26,.33],[-.059,-.24,.35],[.04,.208,.35],[-.18,-.202,.36],[-.18,.224,.38],[-.013,.255,.4],[.241,-.022,.4],[-.238,.182,.4],[-.233,-.253,.45],[-.212,.286,.47],[-.26,-.188,.47],[.16,.246,.48],[.227,.277,.48],[.053,.303,.49],[-.094,.32,.51],[.263,-.184,.72]];
-// la spaccatura grande avanza a tre strappi: [secondi, quanto e' arrivata]
-const RUN = [[0, 0], [.16, .28], [.66, .31], [.84, .56], [1.36, .6], [1.6, .88], [2.6, 1]];
-const JOLTS = [0, 2, 4];   // segmenti di RUN che sono uno strappo
+// la spaccatura avanza a quattro strappi, sempre piu' larga: [secondi, quanto e' arrivata]
+const RUN = [[0, 0], [.45, .17], [.95, .2], [1.5, .42], [2.0, .45], [2.7, .72], [3.0, .75], [3.9, 1]];
+const JOLTS = [0, 2, 4, 6];   // segmenti di RUN che sono uno strappo
+
+const SPOTS = PTS.map(([x, y, d]) => [x, y, .4 * d + .6 * Math.min(1, Math.hypot(x, y) * 2.2)]).sort((a, b) => a[2] - b[2]);
 
 const clamp = (v) => Math.max(0, Math.min(1, v));
 const runAt = (t) => {
@@ -25,19 +27,19 @@ export function createHallRift({ parent, lowQuality = false, reduced = false, on
   const live = new Set(); let time = 0, big = null, keep = null;
 
   const material = () => {
-    const u = { uData: { value: data }, uReveal: { value: 0 }, uHeat: { value: 0 }, uTime: { value: 0 }, uSeam: { value: .035 } };
+    const u = { uData: { value: data }, uReveal: { value: 0 }, uHeat: { value: 0 }, uTime: { value: 0 } };
     const m = new THREE.MeshStandardMaterial({ map: color, roughness: 1, metalness: 0, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     m.userData.u = u;
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, u);
       s.fragmentShader = s.fragmentShader
-        .replace('void main() {', `uniform sampler2D uData; uniform float uReveal, uHeat, uTime, uSeam;
+        .replace('void main() {', `uniform sampler2D uData; uniform float uReveal, uHeat, uTime;
           float riftHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
           float riftNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(riftHash(i), riftHash(i + vec2(1.0, 0.0)), f.x), mix(riftHash(i + vec2(0.0, 1.0)), riftHash(i + 1.0), f.x), f.y); }
           void main() {`)
         .replace('#include <map_fragment>', `#include <map_fragment>
           vec3 rift = texture2D(uData, vMapUv).rgb;
-          float front = uReveal * 1.1 - rift.g, gap = rift.r, on = smoothstep(0.0, .02, front);
+          float front = uReveal * 1.1 - mix(rift.g, min(1.0, length(vMapUv - .5) * 2.2), .6), gap = rift.r, on = smoothstep(0.0, .02, front);
           float lum = dot(diffuseColor.rgb, vec3(.299, .587, .114));                        // la foto: serve anche a lasciare i sassi davanti alla brace
           diffuseColor.rgb = max(vec3(0.0), (diffuseColor.rgb - .02) * 1.35) * vec3(.82, .74, .68) * (1.0 - .9 * gap);   // pietra del pavimento, fenditure nere
           diffuseColor.a *= on * mix(gap, 1.0, smoothstep(.02, .2, front));                 // prima corre la crepa, poi la pietra attorno si rompe`)
@@ -48,7 +50,7 @@ export function createHallRift({ parent, lowQuality = false, reduced = false, on
           float coals = smoothstep(.42, .86, n1 * .65 + n2 * .35);                          // braci a grumi, con il nero in mezzo: si legge il fondo
           float core = smoothstep(.62, 1.0, rift.b) * hollow;                               // mai fino al bordo: le pareti restano buie
           totalEmissiveRadiance += (vec3(.05, .002, .0) + mix(vec3(.3, .012, .001), vec3(.85, .17, .012), coals * coals) * coals) * core * breathe * uHeat;
-          totalEmissiveRadiance += vec3(1.0, .055, .004) * uSeam * gap * hollow * breathe * uHeat;   // un filo di rosso nelle crepe (piu' acceso nelle piccole, che senno' si perdono)
+          totalEmissiveRadiance += vec3(.035, .002, .0) * gap * hollow * breathe * uHeat;   // un filo di rosso scurissimo nelle crepe
           totalEmissiveRadiance += vec3(1.1, .24, .035) * smoothstep(.06, 0.0, front) * on * gap * step(uReveal, .995);   // la punta che avanza`);
     };
     m.customProgramCacheKey = () => 'hall-rift';
@@ -104,9 +106,7 @@ export function createHallRift({ parent, lowQuality = false, reduced = false, on
 
   return {
     ready: Promise.all(waits),
-    // bruciatura di un colpo schivato: una piccola spaccatura, ognuna girata in modo diverso
-    mark(i, x, z) { dustU.uFade.value = 1; const big_ = 1.5 + .35 * ((i * .618) % 1), m = decal(x, .028 + i * .0006, z, i % 2 ? big_ : big_ * .82, i % 2 ? big_ * .7 : big_, i * 2.31 + .4); m.userData.rift = { t: 0 }; m.material.userData.u.uSeam.value = .34; if (!reduced) for (let k = 0; k < 3; k++) puff(local(m, PTS[k * 3], P), .45, 1.4 + rnd(), .25, 0); return m; },
-    // la frattura finale: parte dal centro dopo `wait` secondi
+    // parte dal centro dopo `wait` secondi
     big(x, z, size, wait = .5) {
       stopBits(); rockMat.opacity = dustU.uFade.value = 1;
       big = decal(x, .022, z, size, size * .86, .56);
@@ -118,21 +118,20 @@ export function createHallRift({ parent, lowQuality = false, reduced = false, on
       time += dt;
       for (const m of live) {
         const s = m.userData.rift, u = m.material.userData.u; s.t += dt; u.uTime.value = time;
-        if (m !== big) { u.uReveal.value = 1 - (1 - clamp(s.t / .75)) ** 3; u.uHeat.value = clamp(s.t / .4) * (.55 + .45 * Math.exp(-s.t * .9)); continue; }
-        const r = runAt(s.t); u.uReveal.value = r; u.uHeat.value = clamp(s.t / 1.8) * (1 + .5 * Math.exp(-((s.t - 2.3) ** 2) * 3));
+        const r = runAt(s.t); u.uReveal.value = r; u.uHeat.value = clamp(s.t / 2.2) * (1 + .5 * Math.exp(-((s.t - 3.8) ** 2) * 3));
         m.material.opacity = 1;
         while (s.jolt < JOLTS.length && s.t >= RUN[JOLTS[s.jolt]][0]) { onJolt?.(s.jolt); s.jolt++; }
-        while (s.next < PTS.length && s.t > 0 && r * 1.1 >= PTS[s.next][2]) {
-          const k = s.next++, p = local(m, PTS[k], P);
+        while (s.next < SPOTS.length && s.t > 0 && r * 1.1 >= SPOTS[s.next][2]) {
+          const k = s.next++, p = local(m, SPOTS[k], P);
           if (!reduced) puff(p, .55 + .6 * rnd(), 1.6 + 1.4 * rnd(), .35, .35);
           if (k < nRock) {
             const away = Math.atan2(p.z - m.position.z, p.x - m.position.x) + (rnd() - .5), v = .2 + .8 * rnd(), size = .018 + .075 * rnd() * rnd();
-            R.push({ x: p.x, y: .03, z: p.z, vx: Math.cos(away) * v, vy: 1.1 + 2.3 * rnd() * (1 - PTS[k][2]), vz: Math.sin(away) * v, size, rx: rnd() * 6, ry: rnd() * 6, spin: (rnd() - .5) * 14, bounced: false });
+            R.push({ x: p.x, y: .03, z: p.z, vx: Math.cos(away) * v, vy: 1.1 + 2.3 * rnd() * (1 - SPOTS[k][2]), vz: Math.sin(away) * v, size, rx: rnd() * 6, ry: rnd() * 6, spin: (rnd() - .5) * 14, bounced: false });
             rocks.visible = true;
           }
         }
         s.smoke -= dt;
-        if (!reduced && s.t > 2.4 && s.smoke <= 0 && dustU.uFade.value > .5) { s.smoke = .3; puff(local(m, PTS[Math.floor(rnd() * 12)], P), .5 + .4 * rnd(), 2.6 + rnd(), .28, 1); }   // fili di fumo dal fondo
+        if (!reduced && s.t > 4 && s.smoke <= 0 && dustU.uFade.value > .5) { s.smoke = .3; puff(local(m, SPOTS[Math.floor(rnd() * 12)], P), .5 + .4 * rnd(), 2.6 + rnd(), .28, 1); }   // fili di fumo dal fondo
       }
       R.forEach((b, i) => {
         if (b.vy !== 0 || b.y > b.size * .6) {

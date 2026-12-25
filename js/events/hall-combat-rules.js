@@ -8,7 +8,6 @@ export const PATTERN = [
   { warn: 1.45, window: .72, items: [{ type: 'fracture', safe: 1 }] },
   { warn: 1.35, window: .66, items: [{ type: 'hand', safe: -1 }] },
 ];
-export const MARKS = 6;   // bruciature a terra che disegnano il Pac-Man: se ne accendono due per ogni colpo schivato
 export const needed = (it) => (it.type === 'blade' ? 'up' : it.type === 'wave' ? 'down' : it.safe > 0 ? 'right' : 'left');
 
 export const DODGE = { rise: .15, fall: .28, side: 1.3, up: .85, down: .75 };

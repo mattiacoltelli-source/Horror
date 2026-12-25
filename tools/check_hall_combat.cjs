@@ -3,7 +3,6 @@ const assert = require('node:assert/strict'), path = require('node:path'), { pat
 (async () => {
   const R = await import(pathToFileURL(path.join(__dirname, '../js/events/hall-combat-rules.js')));
   assert.equal(R.PATTERN.length, 3);
-  assert.equal(R.MARKS % R.PATTERN.length, 0, 'le bruciature si dividono tra i colpi');
   assert.deepEqual([...new Set(R.PATTERN.flatMap((P) => P.items.map(R.needed)))].sort(), ['left', 'right'], 'sfera, frattura e mano: si schiva di lato');
   assert.equal(R.swipeDir(4, 3, 30), null, 'un tocco non e\' uno swipe');
   assert.equal(R.swipeDir(40, 38, 30), null, 'diagonale: nessun comando');
