@@ -1,10 +1,11 @@
-// LA CATTEDRALE VIVENTE — banco di prova. All'inizio e' una chiesa di pietra, ferma; poi la carne la sfonda e diventa un budello storto
+// LA CATTEDRALE VIVENTE — banco di prova. Una stanza di pietra; in fondo qualcosa e' cresciuto dentro il muro (vene, sacche, un battito)
+// e chiude un orifizio con una membrana che si lacera quando ti avvicini. Dentro, un budello storto
 // (pieghe, strozzature, sacche, tendini, ossa rotte, sfinteri, occhi) che respira; in fondo la bocca verticale.
 // Non fa parte del gioco. Parametri: ?q=low · ?dpr=1 · ?z=-20 (parte da li')
 import * as THREE from 'three';
 
 // le immagini sono tutte fatte con Gemini
-const TEX = { ossa: './tex/ossa.webp', membrana: './tex/membrana.webp', pelle: './tex/pelle.webp', suolo: './tex/suolo.webp', pietra: './tex/pietra.webp', figura: './tex/figura.webp', carne: './tex/carne.webp', uova: './tex/uova.webp', sacche: './tex/sacche.webp', filamenti: './tex/filamenti.webp' };
+const TEX = { ossa: './tex/ossa.webp', membrana: './tex/membrana.webp', pelle: './tex/pelle.webp', suolo: './tex/suolo.webp', pietra: './tex/pietra.webp', figura: './tex/figura.webp', carne: './tex/carne.webp', uova: './tex/uova.webp', sacche: './tex/sacche.webp', filamenti: './tex/filamenti.webp', nido: './tex/nido.webp' };
 
 const q = new URLSearchParams(location.search), low = q.get('q') === 'low';
 const canvas = document.getElementById('c'), st = document.getElementById('st'), goBtn = document.getElementById('go');
@@ -14,28 +15,28 @@ renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.A
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x020101); scene.fog = new THREE.FogExp2(0x050202, .075);
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, .05, 60); camera.rotation.order = 'YXZ';
 
-const MOUTH = -30, EYE_Y = 1.62, STOP = MOUTH + 3.6;
+const MOUTH = -30, EYE_Y = 1.62, STOP = MOUTH + 3.6, ENTRY = -3.5, START = 3.2;
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const clamp = THREE.MathUtils.clamp, ss = (a, b, v) => THREE.MathUtils.smoothstep(v, a, b), V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // quanto e' «viva» la cattedrale a una certa profondita': 0 pietra, 1 carne
-const alive = (z) => ss(4, 11, -z);
+const alive = (z) => ss(3.4, 4.8, -z);
 
 // il budello non va dritto: il centro serpeggia dopo la chiesa e torna diritto davanti alla bocca
 const cx = (z) => ss(4, 11, -z) * (1 - ss(20, 26, -z)) * (1.6 * Math.sin((z + 4) * .42) + .3 * Math.sin(z * 1.1));
 
 // ---- il respiro: la stessa deformazione per tutto (pareti, tendini, sacche, occhi), cosi' resta tutto attaccato. Un'onda corre
 // lungo le pareti; dietro di te si stringe di piu'.
-const U = { uTime: { value: 0 }, uPlayer: { value: 0 }, uOpen: { value: 0 }, uTorch: { value: V(0, EYE_Y, 0) } };
+const U = { uTime: { value: 0 }, uPlayer: { value: 0 }, uOpen: { value: 0 }, uBeat: { value: 0 }, uTorch: { value: V(0, EYE_Y, 0) } };
 const BREATHE = `
   uniform float uTime, uPlayer;
   float centre(float z) { return smoothstep(4.0, 11.0, -z) * (1.0 - smoothstep(20.0, 26.0, -z)) * (1.6 * sin((z + 4.0) * .42) + .3 * sin(z * 1.1)); }
   vec3 breathe(vec3 p) {
-    float c = centre(p.z), al = smoothstep(4.0, 11.0, -p.z);
+    float c = centre(p.z), al = smoothstep(3.4, 4.8, -p.z);
     vec2 d = vec2(p.x - c, p.y - 1.5); float th = atan(d.y, d.x + .0001);
     float wave = al * (1.0 - smoothstep(26.0, 28.5, -p.z)) * smoothstep(.1, .8, p.y) * (.09 * sin(uTime * 1.25 + p.z * 1.1 + th * 2.0) + .035 * sin(uTime * 2.9 + p.z * 3.3 + th * 4.0));
     d += d / (length(d) + .001) * wave;
-    float b = sin(uTime * 1.25 + p.z * .42) * al, behind = smoothstep(.6, 5.0, p.z - uPlayer) * smoothstep(4.0, 11.0, -uPlayer);
+    float b = sin(uTime * 1.25 + p.z * .42) * al, behind = smoothstep(.6, 5.0, p.z - uPlayer) * smoothstep(3.4, 4.8, -uPlayer);
     float y = 1.5 + d.y;
     return vec3(c + d.x * (1.0 - (.035 * b + behind * (.22 + .06 * b)) * smoothstep(0.0, 1.0, y)), y * (1.0 - (.015 * b + behind * .09)), p.z);
   }`;
@@ -51,15 +52,15 @@ const loader = new THREE.TextureLoader(), waits = [];
 const tile = (t, srgb = true) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 const file = (url) => { let done; waits.push(new Promise((r) => { done = r; })); return tile(loader.load(url, done, undefined, done)); };
 const boneMap = file(TEX.ossa), skinMap = file(TEX.pelle), veinMap = file(TEX.membrana), floorMap = file(TEX.suolo), stoneMap = file(TEX.pietra), figMap = file(TEX.figura);
-const meatMap = file(TEX.carne), eggsMap = file(TEX.uova), sacMap = file(TEX.sacche), veilMap = file(TEX.filamenti);
+const meatMap = file(TEX.carne), eggsMap = file(TEX.uova), sacMap = file(TEX.sacche), veilMap = file(TEX.filamenti), nidoMap = file(TEX.nido);
 veilMap.wrapS = veilMap.wrapT = sacMap.wrapS = sacMap.wrapT = THREE.ClampToEdgeWrapping;
 figMap.colorSpace = THREE.NoColorSpace; figMap.wrapS = figMap.wrapT = THREE.ClampToEdgeWrapping;
 
 // ---- materiali. Con `church` la trama passa dalla pietra (vicino all'ingresso) a quella viva, a chiazze
 const bend = (mat, extra = '', head = '', church = false) => {
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uTime: U.uTime, uPlayer: U.uPlayer, uOpen: U.uOpen, uStone: { value: stoneMap } });
-    sh.vertexShader = BREATHE + '\n' + head + (church ? 'varying float vAlive;\n' : '') + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + extra + (church ? '\nvAlive = smoothstep(4.0, 11.0, -transformed.z);' : '') + '\ntransformed = breathe(transformed);');
+    Object.assign(sh.uniforms, { uTime: U.uTime, uPlayer: U.uPlayer, uOpen: U.uOpen, uBeat: U.uBeat, uStone: { value: stoneMap } });
+    sh.vertexShader = BREATHE + '\n' + head + (church ? 'varying float vAlive;\n' : '') + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + extra + (church ? '\nvAlive = smoothstep(3.4, 4.8, -transformed.z);' : '') + '\ntransformed = breathe(transformed);');
     if (church) sh.fragmentShader = 'uniform sampler2D uStone; varying float vAlive;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
       float al = smoothstep(.38, .62, vAlive * 1.8 - .4 + (texture2D(map, vMapUv * .37).r - .4) * 1.1);
       diffuseColor *= mix(texture2D(uStone, vMapUv) * vec4(.8, .8, .84, 1.0), texture2D(map, vMapUv), al);`);
@@ -114,20 +115,26 @@ function swell(z, th) {
   for (const [zf, sx] of FIGURES) m = THREE.MathUtils.lerp(m, 1.08, Math.exp(-(((z - zf - .2) / 1.0) ** 2) - (angle(th, sx > 0 ? 0 : Math.PI) / .8) ** 2));
   return Math.max(.66, THREE.MathUtils.lerp(m, 1, ss(27, 29, -z))) * (1 - .6 * ss(29.6, 31.3, -z));
 }
-const surf = (z, th, inset = 0) => { const m = swell(z, th), rx = 2.3 * m - inset, ry = 2.15 * m - inset; return V(cx(z) + Math.cos(th) * rx, Math.max(-.14, 1.5 + Math.sin(th) * ry), z); };
+// il contorno storto del buco d'ingresso
+const rimK = (a) => 1 + .11 * Math.sin(a * 3 + 1.7) + .06 * Math.sin(a * 7 + .4) + .035 * Math.sin(a * 13);
+const rim = (a, grow = 0) => { const k = rimK(a); return [.04 + Math.cos(a) * (1.2 * k + grow), Math.max(-.12, 1.38 + Math.sin(a) * (1.56 * k + grow))]; };
+const surf = (z, th, inset = 0) => {
+  const m = swell(z, th), k = 1 - ss(3.5, 6.4, -z), L = THREE.MathUtils.lerp, c = Math.cos(th), sn = Math.sin(th), [ex, ey] = rim(th, .07);
+  return V(L(cx(z) + c * (2.3 * m - inset), ex - c * inset, k), Math.max(-.14, L(1.5 + sn * (2.15 * m - inset), ey - sn * inset, k)), z);
+};
 
 // ---- pareti: pietra vicino all'ingresso, poi pelle, membrana e carne a chiazze
 const wallGeo = (() => {
   const NZ = low ? 200 : 280, NT = low ? 66 : 96, pos = [], uv = [], mixA = [], egg = [], idx = [];
   for (let i = 0; i <= NZ; i++) {
-    const z = 2.1 - i / NZ * 33.4;
+    const z = ENTRY + .02 - i / NZ * 27.8;
     for (let j = 0; j <= NT; j++) {
       const th = -Math.PI / 2 + j / NT * Math.PI * 2, p = surf(z, th), x = p.x - cx(z), y = p.y, c = Math.cos(th), sn = Math.sin(th);
       pos.push(p.x, p.y, p.z);
       // la trama gira 6 volte attorno e viene storta da un rumore, cosi' non si vede la ripetizione
       uv.push(j / NT * 6 + .5 * (noise(c * 2.2, sn * 2.2, z * .7) - .5), z * .46 + .5 * (noise(c * 2.6 + 4, sn * 2.6, z * .9) - .5));
       egg.push(Math.min(1, POCKETS.reduce((a_, [zp, tp]) => a_ + Math.exp(-(((z - zp) / .62) ** 2) - (angle(th, tp) / .5) ** 2), 0)));
-      mixA.push(alive(z), ss(.46, .62, noise(x * .75 + 11, y * .75, z * .6)), ss(.48, .64, noise(x * .7, y * .7 + 23, z * .55)), clamp(1 - (swell(z, th) - 1) * 1.9, .28, 1.2));
+      mixA.push(1, ss(.46, .62, noise(x * .75 + 11, y * .75, z * .6)), ss(.48, .64, noise(x * .7, y * .7 + 23, z * .55)), clamp(1 - (swell(z, th) - 1) * 1.9, .28, 1.2));
     }
   }
   for (let i = 0; i < NZ; i++) for (let j = 0; j < NT; j++) { const k = i * (NT + 1) + j; idx.push(k, k + NT + 1, k + 1, k + 1, k + NT + 1, k + NT + 2); }
@@ -163,7 +170,7 @@ const wallMat = new THREE.ShaderMaterial({
       vec3 V = normalize(cameraPosition - vW), N = normalize(vN); if (dot(N, V) < 0.0) N = -N;
       vec3 px = normalize(dFdx(vW)), py = normalize(dFdy(vW)), r1 = cross(py, N), r2 = cross(N, px); float det = dot(px, r1);
       N = normalize(abs(det) * N - sign(det) * clamp(dFdx(h) * r1 + dFdy(h) * r2, -.25, .25) * mix(.9, 2.2, vMix.x));
-      vec3 L = uTorch - vW; float d = length(L); L /= d; float att = 1.0 / (1.6 + .22 * d * d);
+      vec3 L = uTorch - vW; float d = length(L); L /= d; float att = 1.0 / (1.3 + .2 * d * d);
       float diff = max(0.0, dot(N, L)), spec = pow(max(0.0, dot(N, normalize(L + V))), 34.0) * al * (.55 + .45 * wSkin);
       base = mix(vec3(luma(base)), base, .76);
       vec3 c = base * (diff * diff * att * 3.1 + diff * att * .5 + .018) * vec3(1.0, .92, .86) + vec3(1.0, .82, .72) * spec * att * 1.7;
@@ -183,11 +190,6 @@ scene.add(new THREE.Mesh(wallGeo, wallMat));
 // ---- quello che ci cresce sopra
 const sinew = bend(new THREE.MeshStandardMaterial({ map: meatMap, bumpMap: meatMap, bumpScale: 2.5, color: 0xd0a8a4, roughness: .26 }));
 const bones = [], cords = [];
-// la chiesa: poche arcate di pietra, le ultime due spezzate
-for (const [z, from, to] of [[.7, 0, 1], [-1.2, 0, 1], [-3.1, 0, 1], [-5, 0, 1], [-6.9, 0, .72], [-8.8, .45, 1]]) {
-  const pts = []; for (let k = 0; k <= 10; k++) { const th = -.55 + (from + (to - from) * k / 10) * (Math.PI + 1.1); pts.push(surf(z + (z < -6 ? (k / 10) * .8 : 0), th, .12)); }
-  bones.push(tube(pts, (t) => .15 + .03 * Math.sin(t * 9), { seg: 40, side: 8, knob: z < -6 ? .14 : .02, rep: 4 }));
-}
 // tendini e ossa che strisciano sulle pareti in ogni direzione
 for (let i = 0; i < (low ? 55 : 90); i++) {
   let z = -5.5 - rnd() * 22.5, th = rnd() * 6.283, dz = (rnd() - .5) * .8, dt = (rnd() - .5) * .9;
@@ -230,6 +232,10 @@ scene.add(new THREE.Mesh(merge(bones), bone), new THREE.Mesh(merge(cords), sinew
     const r = size * (.45 + rnd() * rnd() * 1.35), at_ = surf(z + (rnd() - .5) * 1.1, th + (rnd() - .5) * .7, r * .55);
     D.position.copy(at_); D.scale.set(r * (.75 + rnd() * .4), r * (.9 + rnd() * .9), r * (.75 + rnd() * .4)); D.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); D.updateMatrix(); list.push([D.matrix.clone(), rnd() * 20]);
   }
+  for (const [x, y, z, n, size] of [[-1.75, 2.75, .1, 8, .12], [1.85, 1.05, .12, 9, .13], [-2.05, .12, .5, 10, .14], [1.25, 3.35, .1, 6, .09], [2.7, .1, .9, 7, .1], [-1.6, 1.2, .1, 5, .08]]) for (let i = 0; i < (low ? Math.ceil(n * .6) : n); i++) {
+    const r = size * (.4 + rnd() * rnd() * 1.3);
+    D.position.set(x + (rnd() - .5) * .6, Math.max(r * .7, y + (rnd() - .5) * .5), ENTRY + z + (rnd() - .5) * .12); D.scale.set(r * (.75 + rnd() * .4), r * (.9 + rnd() * .7), r * (.75 + rnd() * .3)); D.rotation.set(rnd(), rnd() * 3, rnd()); D.updateMatrix(); list.push([D.matrix.clone(), rnd() * 20]);
+  }
   const geo = new THREE.IcosahedronGeometry(1, low ? 2 : 3); { const q_ = geo.attributes.position; for (let i = 0; i < q_.count; i++) { const x = q_.getX(i), y = q_.getY(i), z = q_.getZ(i), k = 1 + .13 * Math.sin(x * 3.1 + y * 2.3) * Math.sin(z * 3.7 + x) + (y < 0 ? .08 * -y : 0); q_.setXYZ(i, x * k, y * k, z * k); } geo.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: q_.count }, (_, i) => V(q_.getX(i), q_.getY(i), q_.getZ(i)).normalize().toArray()).flat(), 3)); }
   const ph = new Float32Array(list.length);
   const mat = new THREE.ShaderMaterial({
@@ -266,9 +272,7 @@ scene.add(new THREE.Mesh(merge(bones), bone), new THREE.Mesh(merge(cords), sinew
 }
 
 // ---- veli di filamenti che pendono: ci passi attraverso
-for (let i = 0; i < (low ? 11 : 17); i++) {
-  const side = i % 3, z = -6.6 - i * (21 / (low ? 11 : 17)) - rnd() * .6, w = .6 + rnd() * .9, h = w * 1.25 * (.75 + rnd() * .6);
-  const x = cx(z) + (side === 0 ? (rnd() < .5 ? -1 : 1) * (.25 + rnd() * .5) : (side === 1 ? -1 : 1) * (.9 + rnd() * .7)), top = surf(z, Math.PI / 2 - (x - cx(z)) * .42, .12).y + .08;
+function veil(x, top, z, w, h, turn) {
   const g = new THREE.PlaneGeometry(w, h, 6, 10); g.translate(0, -h / 2, 0);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
@@ -292,8 +296,111 @@ for (let i = 0; i < (low ? 11 : 17); i++) {
         #include <colorspace_fragment>
       }`,
   }));
-  m.position.set(x, top, z); m.rotation.y = Math.atan2(-(cx(z - 1) - cx(z)), 1) + (rnd() - .5) * 1.3; scene.add(m);
+  m.position.set(x, top, z); m.rotation.y = turn; scene.add(m); return m;
 }
+for (let i = 0; i < (low ? 11 : 17); i++) {
+  const side = i % 3, z = -6.6 - i * (21 / (low ? 11 : 17)) - rnd() * .6, w = .6 + rnd() * .9, h = w * 1.25 * (.75 + rnd() * .6);
+  const x = cx(z) + (side === 0 ? (rnd() < .5 ? -1 : 1) * (.25 + rnd() * .5) : (side === 1 ? -1 : 1) * (.9 + rnd() * .7)), top = surf(z, Math.PI / 2 - (x - cx(z)) * .42, .12).y + .08;
+  veil(x, top, z, w, h, Math.atan2(-(cx(z - 1) - cx(z)), 1) + (rnd() - .5) * 1.3);
+}
+
+// ---- l'ingresso: la stanza di pietra e quello che e' cresciuto nel muro
+const tunnel = new THREE.Group();
+const beatAt = (t) => { const c = ((t % 1.15) + 1.15) % 1.15; return Math.exp(-(((c - .12) / .07) ** 2)) + .65 * Math.exp(-(((c - .37) / .08) ** 2)); };
+const room = new THREE.MeshStandardMaterial({ map: stoneMap, bumpMap: stoneMap, bumpScale: 2.6, color: 0x9a9aa2, roughness: .84 });
+const slab = (w, h, x, y, z, rx, ry) => { const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w * .42, uv.getY(i) * h * .42); const m = new THREE.Mesh(g, room); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); scene.add(m); };
+slab(7.6, 4.5, 0, 2.15, 4.4, 0, Math.PI); slab(8, 4.5, -3.75, 2.15, .4, 0, Math.PI / 2); slab(8, 4.5, 3.75, 2.15, .4, 0, -Math.PI / 2); slab(7.6, 8, 0, 4.35, .4, Math.PI / 2, 0);
+{
+  const wall = new THREE.Shape([[-3.8, -.15], [3.8, -.15], [3.8, 4.45], [-3.8, 4.45]].map(([x, y]) => new THREE.Vector2(x, y)));
+  wall.holes.push(new THREE.Path(Array.from({ length: 90 }, (_, i) => new THREE.Vector2(...rim(-i / 90 * 6.283)))));
+  const g = new THREE.ShapeGeometry(wall), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * .42, uv.getY(i) * .42);
+  const m = new THREE.Mesh(g, room); m.position.z = ENTRY; scene.add(m);
+}
+// una coordinata «srotolata»: cio' che scende oltre il muro continua sul pavimento, sul soffitto e sulle pareti di lato
+const onRoom = (u, v, lift) => {
+  let x = u, y = v, z = ENTRY + lift;
+  if (v < 0) { y = lift * .5; z = ENTRY - v; } else if (v > 4.3) { y = 4.3 - lift * .5; z = ENTRY + (v - 4.3); }
+  if (Math.abs(u) > 3.7) { x = Math.sign(u) * (3.7 - lift * .5); z += Math.abs(u) - 3.7; }
+  return V(x, y, z);
+};
+// il nido di radici: la foto avvolta attorno al buco (il bordo interno coincide), gonfiata dove le radici sono grosse
+nidoMap.wrapS = nidoMap.wrapT = THREE.ClampToEdgeWrapping;
+const nestMat = new THREE.MeshStandardMaterial({ map: nidoMap, bumpMap: nidoMap, bumpScale: 5, alphaTest: .35, side: THREE.DoubleSide, color: 0xd8c4c0, roughness: .3, emissive: 0x6a0c06, emissiveMap: nidoMap });
+{
+  // raggio (in pixel) del buco nella foto, ogni 3,75 gradi
+  const HOLE = [92, 91, 91, 92, 95, 98, 99, 101, 102, 103, 105, 107, 108, 112, 117, 120, 121, 122, 122, 123, 126, 130, 132, 132, 132, 131, 129, 128, 127, 126, 125, 122, 119, 117, 115, 112, 107, 103, 101, 101, 100, 100, 100, 99, 98, 96, 96, 96, 95, 94, 93, 93, 93, 94, 97, 100, 102, 104, 106, 108, 109, 111, 114, 117, 120, 121, 122, 124, 128, 130, 131, 132, 132, 132, 131, 129, 126, 124, 124, 123, 122, 119, 116, 112, 109, 104, 102, 101, 101, 100, 99, 98, 97, 96, 95, 94];
+  const NA = low ? 170 : 260, NR = low ? 44 : 64, pos = [], uv = [], lift = [], idx = [];
+  for (let i = 0; i <= NR; i++) for (let j = 0; j <= NA; j++) {
+    const t = i / NR, a = j / NA * 6.283185, h = a / 6.283185 * 96, h0 = Math.floor(h), rh = THREE.MathUtils.lerp(HOLE[h0 % 96], HOLE[(h0 + 1) % 96], h - h0) * .93, rp = rh + t * (505 - rh);
+    const k = rimK(a), g = -.09 + 2.5 * t ** 1.12, u = .04 + Math.cos(a) * (1.2 * k + g), v = 1.38 + Math.sin(a) * (1.56 * k + g), at = onRoom(u, v, .03), amp = .3 * (1 - t) ** 1.6 + .045;
+    pos.push(at.x, v < 0 ? .008 : at.y, at.z); uv.push((512 + Math.cos(a) * rp) / 1024, 1 - (514 - Math.sin(a) * rp) / 1024);
+    if (v < 0) lift.push(0, amp * .7, 0); else if (v > 4.3) lift.push(0, -amp * .7, 0); else if (Math.abs(u) > 3.7) lift.push(-Math.sign(u) * amp * .7, 0, 0); else lift.push(0, 0, amp);
+  }
+  for (let i = 0; i < NR; i++) for (let j = 0; j < NA; j++) { const a = i * (NA + 1) + j, b = a + NA + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aLift', new THREE.Float32BufferAttribute(lift, 3)); g.setIndex(idx); g.computeVertexNormals();
+  nestMat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { uBeat: U.uBeat, uNido: { value: nidoMap } });
+    sh.vertexShader = 'uniform sampler2D uNido; uniform float uBeat; attribute vec3 aLift;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec4 root_ = textureLod(uNido, uv, 3.0); transformed += aLift * root_.a * (.25 + 1.6 * root_.r) * (1.0 + .12 * uBeat);`);
+  };
+  const m = new THREE.Mesh(g, nestMat); m.frustumCulled = false; scene.add(m);
+}
+// labbra di carne, grosse e asimmetriche, che pulsano col battito
+const PULSE = `{ vec2 d_ = transformed.xy - vec2(.04, 1.38); transformed.xy += normalize(d_) * uBeat * .045; transformed.z += uBeat * .02 * sin(d_.x * 7.0 + d_.y * 5.0); }`;
+const lipMat = bend(new THREE.MeshStandardMaterial({ map: meatMap, bumpMap: meatMap, bumpScale: 3.2, color: 0xe0b4b0, roughness: .24 }), PULSE, 'uniform float uBeat;\n');
+const growMat = bend(new THREE.MeshStandardMaterial({ map: skinMap, bumpMap: skinMap, bumpScale: 3, color: 0x8c5652, roughness: .28 }), PULSE, 'uniform float uBeat;\n');
+{
+  const thickLips = [], growth = [], pale = [];
+  for (const [grow, depth, r, a0, a1] of [[.02, .08, .1, 0, 6.6], [.2, .2, .065, 1.2, 5.4], [-.05, -.05, .085, 3.3, 8.2]]) {
+    const pts = []; for (let k = 0; k <= 22; k++) { const a = a0 + (a1 - a0) * k / 22, [x, y] = rim(a, grow + (rnd() - .5) * .14); pts.push(V(x, y, ENTRY + depth + (rnd() - .5) * .14)); }
+    thickLips.push(tube(pts, (t) => r * (.45 + .55 * Math.sin(3.14 * (.06 + t * .88))) * (1 + .45 * Math.max(0, Math.sin(t * 23 + grow * 9)) ** 3), { seg: low ? 60 : 90, side: 10, knob: .22, rep: 9 }));
+  }
+  for (let i = 0; i < (low ? 16 : 24); i++) {
+    const a = rnd() * 6.283, thick = rnd() ** 2.2, [x0, y0] = rim(a, .12); let u = x0, v = y0, dir = a + (rnd() - .5) * .7;
+    const reach = .8 + rnd() * 2.2 + thick * 1.6, n = 9, pts = [];
+    for (let k = 0; k <= n; k++) {
+      pts.push(onRoom(u, v, .02 + (.05 + thick * .1) * (1 - k / n)));
+      dir += (rnd() - .5) * .9; u += Math.cos(dir) * reach / n; v += Math.sin(dir) * reach / n;
+      if (k === 4 && i % 2 === 0) { let bu = u, bv = v, bd = dir + (rnd() < .5 ? -1 : 1) * (.6 + rnd() * .7); const br = []; for (let j = 0; j < 7; j++) { br.push(onRoom(bu, bv, .015)); bd += (rnd() - .5) * 1.1; bu += Math.cos(bd) * .17; bv += Math.sin(bd) * .17; } growth.push(tube(br, (t) => .022 * (1 - t) + .003, { seg: 18, side: 4, knob: .4, rep: 3 })); }
+    }
+    (i % 5 === 0 ? pale : growth).push(tube(pts, (t) => (.022 + thick * .15) * (1 - t) ** .9 + .004, { seg: 34, side: 7, knob: .34, rep: 6 }));
+  }
+  scene.add(new THREE.Mesh(merge(thickLips), lipMat), new THREE.Mesh(merge(growth), growMat), new THREE.Mesh(merge(pale), bend(new THREE.MeshStandardMaterial({ map: boneMap, bumpMap: boneMap, bumpScale: 2, color: 0xb8a292, roughness: .45 }))));
+}
+// filamenti che colano dall'arco
+veil(-.55, 3.05, ENTRY + .3, .85, 1.15, .15); veil(.7, 2.85, ENTRY + .22, .7, .95, -.25); veil(-1.3, 2.3, ENTRY + .34, .5, .9, .4); veil(1.55, 1.9, ENTRY + .3, .45, .8, -.45); veil(.15, 3.25, ENTRY + .4, .55, .6, .05);
+// la membrana che chiude il buco: controluce rosso, qualcosa che passa dietro, poi si lacera dal centro
+const doorU = { uTime: U.uTime, uBeat: U.uBeat, uTorch: U.uTorch, uMap: { value: veinMap }, uTear: { value: 0 } };
+{
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.9, 40, 48), new THREE.ShaderMaterial({
+    side: THREE.DoubleSide, fog: false, uniforms: doorU,
+    vertexShader: `
+      uniform float uBeat, uTear, uTime; varying vec2 vP; varying vec3 vW;
+      void main() {
+        vec3 p = position; vP = vec2(p.x / 1.3, p.y / 1.66); float r = min(1.0, length(vP));
+        p.z += (1.0 - r * r) * (.2 + .09 * uBeat) - uTear * (1.0 - r) * .55 + .025 * sin(uTime * 1.7 + p.x * 5.0 + p.y * 4.0) * (1.0 - r);
+        vW = (modelMatrix * vec4(p, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
+      }`,
+    fragmentShader: `
+      uniform sampler2D uMap; uniform float uTime, uBeat, uTear; uniform vec3 uTorch; varying vec2 vP; varying vec3 vW;
+      void main() {
+        vec3 vein = texture2D(uMap, vP * .55 + .5).rgb; float g = dot(vein, vec3(.3, .55, .15));
+        float r = length(vP - vec2(.08, -.05)) + (texture2D(uMap, vP * 1.4).r - .3) * .42 + .05 * sin(atan(vP.y, vP.x) * 9.0);
+        float edge = r - (uTear * 1.85 - .35); if (edge < 0.0) discard;
+        float d = length(uTorch - vW), att = 1.0 / (1.0 + .24 * d * d);
+        vec2 who = vec2(sin(uTime * .37) * .45, sin(uTime * .53) * .35 - .1);   // una sagoma che si muove dall'altra parte
+        float shade = smoothstep(.55, .1, length((vP - who) * vec2(1.5, 1.0)));
+        vec3 glow = vein * vein * vec3(2.6, .8, .45) * (.16 + .5 * uBeat) * (1.15 - .65 * min(1.0, length(vP))) * (1.0 - .78 * shade);
+        vec3 c = glow + vein * att * .9;
+        c *= .2 + .8 * smoothstep(0.0, .16, edge); c += vec3(.5, .06, .03) * smoothstep(.05, .0, edge);
+        gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  }));
+  m.position.set(.04, 1.38, ENTRY - .12); m.userData.door = true; scene.add(m);
+}
+const leak = new THREE.PointLight(0xc0180a, 2, 6.5, 1.5); leak.position.set(.1, 1.5, ENTRY + .55); scene.add(leak);
 
 // ---- sfinteri nelle pareti: si aprono e si chiudono per conto loro
 const vents = [[-10.2, .35], [-13.2, 2.75], [-16.9, 1.95], [-19.9, -.05], [-21.9, 3.0], [-24.9, 1.5]].map(([z, th], n) => {
@@ -307,13 +414,11 @@ const vents = [[-10.2, .35], [-13.2, 2.75], [-16.9, 1.95], [-19.9, -.05], [-21.9
 });
 
 // ---- suolo
-const floor = new THREE.PlaneGeometry(9, 36, 30, 120); floor.rotateX(-Math.PI / 2); floor.translate(0, 0, -15);
+const floor = new THREE.PlaneGeometry(9, 38, 30, 130); floor.rotateX(-Math.PI / 2); floor.translate(0, 0, -14);
 { const p = floor.attributes.position, uv = floor.attributes.uv; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setXYZ(i, x + cx(z), .07 * Math.sin(x * 2.3 + z * 1.7) * Math.sin(z * .8) * alive(z) - .02, z); uv.setXY(i, x / 3.1, z / 3.1); } floor.computeVertexNormals(); }
 scene.add(new THREE.Mesh(floor, ground));
-// dietro di te all'ingresso: muro, nessuna porta
-{ const g = new THREE.PlaneGeometry(7, 6, 1, 1), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 3, uv.getY(i) * 2.6); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: stoneMap, bumpMap: stoneMap, bumpScale: 2, color: 0x8c8c94, roughness: .85 })); m.rotation.y = Math.PI; m.position.set(0, 2.9, 2.1); scene.add(m); }
 const roots = [];
-for (let i = 0; i < 44; i++) { const z = -6 - rnd() * 22, s_ = rnd() < .5 ? -1 : 1, x = s_ * (.6 + rnd() * 1.4), c = cx(z); roots.push(tube([V(c + s_ * 2.3, .1, z), V(c + x + s_ * .4, .04 + rnd() * .08, z + (rnd() - .5)), V(cx(z + .6) + x * .3, .012, z + (rnd() - .5) * 2.6)], (t) => .11 * (1 - t) + .008, { seg: 18, side: 5, knob: .45 })); }
+for (let i = 0; i < 44; i++) { const z = -4.2 - rnd() * 24, s_ = rnd() < .5 ? -1 : 1, x = s_ * (.6 + rnd() * 1.4), c = cx(z); roots.push(tube([V(c + s_ * 2.3, .1, z), V(c + x + s_ * .4, .04 + rnd() * .08, z + (rnd() - .5)), V(cx(z + .6) + x * .3, .012, z + (rnd() - .5) * 2.6)], (t) => .11 * (1 - t) + .008, { seg: 18, side: 5, knob: .45 })); }
 scene.add(new THREE.Mesh(merge(roots), sinew));
 
 // ---- la cavita' in fondo: un groviglio d'ossa intorno a un'apertura ovale
@@ -400,8 +505,10 @@ const eyeFrag = `
     #include <colorspace_fragment>
   }`;
 const eyes = [];
-for (let i = 0; i < (low ? 22 : 34); i++) {
-  const z = -8.5 - rnd() * 18.5, th = i % 2 ? -.1 + rnd() * 1.15 : Math.PI + .1 - rnd() * 1.15, home = surf(z, th, .13), size = .1 + rnd() * rnd() * .2;
+const DOOR_EYES = [[-1.62, 2.2], [1.7, 2.55], [-1.9, .75], [2.2, 1.7]];
+for (let i = 0; i < (low ? 22 : 34) + DOOR_EYES.length; i++) {
+  const door_ = DOOR_EYES[i - (low ? 22 : 34)];
+  const z = -8.5 - rnd() * 18.5, th = i % 2 ? -.1 + rnd() * 1.15 : Math.PI + .1 - rnd() * 1.15, home = door_ ? V(door_[0], door_[1], ENTRY + .27) : surf(z, th, .13), size = .1 + rnd() * rnd() * (door_ ? .07 : .2);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(size * 2, size * 1.5), new THREE.ShaderMaterial({ uniforms: { uOpen: { value: 0 }, uSeed: { value: rnd() * 30 }, uDim: { value: 1 }, uLook: { value: new THREE.Vector2() } }, vertexShader: eyeVert, fragmentShader: eyeFrag, transparent: true, depthWrite: false }));
   m.userData = { home, wait: rnd() * 1.5, tilt: (rnd() - .5) * .7, blink: 2 + rnd() * 5 }; m.visible = false; scene.add(m); eyes.push(m);
 }
@@ -453,6 +560,11 @@ function sound() {
   const osc = ctx.createOscillator(); osc.frequency.value = 43; const low_ = ctx.createGain(); low_.gain.value = 0; osc.connect(low_).connect(ctx.destination); osc.start();
   au = { ctx, f, breath, low: low_ };
 }
+function thump(vol) {
+  if (!au || vol < .004) return;
+  const c = au.ctx;
+  for (const [at, k] of [[0, 1], [.25, .65]]) { const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(72, t); o.frequency.exponentialRampToValueAtTime(34, t + .16); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol * k, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .24); o.connect(g).connect(c.destination); o.start(t); o.stop(t + .26); }
+}
 function moan(pan) {
   if (!au) return;
   const c = au.ctx, t = c.currentTime, o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(), v = c.createOscillator(), vg = c.createGain();
@@ -464,14 +576,14 @@ function moan(pan) {
 }
 
 // ---- tu: trascina per guardarti intorno, «Cammina» per andare avanti
-const P = { z: +(q.get('z') || .2), yaw: 0, pitch: .02, walking: false, step: 0, time: 0, open: 0, auto: 0, touched: -9 };
+const P = { z: +(q.get('z') || START), door: 0, beat: -1, yaw: 0, pitch: .02, walking: false, step: 0, time: 0, open: 0, auto: 0, touched: -9 };
 let drag = null;
 canvas.addEventListener('pointerdown', (e) => { sound(); drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener('pointermove', (e) => { if (!drag || e.pointerId !== drag.id) return; P.touched = P.time; P.yaw += P.auto + (e.clientX - drag.x) * .0052; P.auto = 0; P.pitch = clamp(P.pitch + (e.clientY - drag.y) * .0042, -1.1, 1.1); drag.x = e.clientX; drag.y = e.clientY; st.style.opacity = 0; });
 for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => { drag = null; });
 const walk = (v) => { P.walking = v; goBtn.setAttribute('aria-pressed', v); goBtn.textContent = v ? 'Fermati' : 'Cammina'; };
 goBtn.onclick = () => { sound(); walk(!P.walking); st.style.opacity = 0; };
-document.getElementById('re').onclick = () => { P.z = .2; P.yaw = 0; P.pitch = .02; P.open = 0; P.auto = 0; for (const f of figures) { f.t = -1; f.done = false; f.m.visible = false; } walk(false); };
+document.getElementById('re').onclick = () => { P.z = START; P.door = 0; P.yaw = 0; P.pitch = .02; P.open = 0; P.auto = 0; for (const f of figures) { f.t = -1; f.done = false; f.m.visible = false; } walk(false); };
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
 const fwd = V(0, 0, 0), to = V(0, 0, 0);
@@ -490,7 +602,14 @@ function update(dt) {
     if (f.t >= 4.7) f.t = -1;
   }
   P.auto += (look * lookYaw * .92 - P.auto) * Math.min(1, dt * 4);
-  if (P.walking) { const v = .95 * (1 - .75 * look); P.z = Math.max(STOP, P.z - dt * v); P.step += dt * 5.2 * (1 - .7 * look); if (P.z <= STOP) walk(false); }
+  // il battito: forte davanti alla membrana, lontano dentro. La membrana si lacera quando arrivi a due passi
+  const near = P.z - ENTRY, beat = beatAt(t), cycle = Math.floor(t / 1.15);
+  U.uBeat.value = beat; leak.intensity = 1.2 + 3 * beat + 1.5 * P.door;
+  if (cycle !== P.beat) { P.beat = cycle; thump(.34 * (near > 0 ? 1 - ss(1, 7.5, near) * .7 : 1 - ss(0, 8, -near) * .85)); }
+  if (near < 2.5) P.door = Math.min(1, P.door + dt * .55);
+  doorU.uTear.value = ss(0, 1, P.door);
+  nestMat.emissiveIntensity = .12 + 1.1 * beat; tunnel.visible = P.door > 0 || P.z < ENTRY;
+  if (P.walking) { const v = .95 * (1 - .75 * look) * (near > .4 && near < 2.5 && P.door < .75 ? .25 : 1); P.z = Math.max(STOP, P.z - dt * v); P.step += dt * 5.2 * (1 - .7 * look); if (P.z <= STOP) walk(false); }
   U.uTime.value = t; U.uPlayer.value = P.z;
   camera.position.set(cx(P.z) + Math.sin(P.step * .5) * .035, EYE_Y + Math.abs(Math.sin(P.step)) * .035, P.z); camera.rotation.set(P.pitch, path + P.yaw + P.auto, 0); camera.updateMatrixWorld();
   torch.position.set(cx(P.z - .3) + .15, EYE_Y - .15, P.z - .3); torch.intensity = 12 * (1 + .04 * Math.sin(t * 13) + (Math.sin(t * .7) > .985 ? -.6 : 0)); U.uTorch.value.copy(torch.position);
@@ -518,6 +637,10 @@ function update(dt) {
 }
 
 await Promise.all(waits);
+// finche' la membrana e' chiusa il budello non si disegna (lo si compila prima, per non scattare quando si apre)
+update(0); scene.updateMatrixWorld(true);
+{ const box = new THREE.Box3(); for (const o of [...scene.children]) if ((o.isMesh || o.isGroup) && !o.userData.door && box.setFromObject(o).max.z < ENTRY + .1) tunnel.add(o); }
+scene.add(tunnel); tunnel.visible = true;
 renderer.compile(scene, camera);
 st.textContent = 'Trascina per guardarti intorno · «Cammina» per avanzare';
 let last = 0;
