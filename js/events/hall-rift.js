@@ -22,16 +22,16 @@ export function createHallRift({ parent, lowQuality = false, reduced = false, on
   const loader = new THREE.TextureLoader(), waits = [];
   const load = (n, srgb) => { let done; waits.push(new Promise((r) => { done = r; })); const t = loader.load(tex(n), () => done(), undefined, () => done()); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
   const color = load('hall_rift.webp', true), data = load('hall_rift_data.webp', false);
-  const live = new Set(); let time = 0, big = null;
+  const live = new Set(); let time = 0, big = null, keep = null;
 
   const material = () => {
-    const u = { uData: { value: data }, uReveal: { value: 0 }, uHeat: { value: 0 }, uTime: { value: 0 } };
+    const u = { uData: { value: data }, uReveal: { value: 0 }, uHeat: { value: 0 }, uTime: { value: 0 }, uSeam: { value: .035 } };
     const m = new THREE.MeshStandardMaterial({ map: color, roughness: 1, metalness: 0, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     m.userData.u = u;
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, u);
       s.fragmentShader = s.fragmentShader
-        .replace('void main() {', `uniform sampler2D uData; uniform float uReveal, uHeat, uTime;
+        .replace('void main() {', `uniform sampler2D uData; uniform float uReveal, uHeat, uTime, uSeam;
           float riftHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
           float riftNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(riftHash(i), riftHash(i + vec2(1.0, 0.0)), f.x), mix(riftHash(i + vec2(0.0, 1.0)), riftHash(i + 1.0), f.x), f.y); }
           void main() {`)
@@ -48,7 +48,7 @@ export function createHallRift({ parent, lowQuality = false, reduced = false, on
           float coals = smoothstep(.42, .86, n1 * .65 + n2 * .35);                          // braci a grumi, con il nero in mezzo: si legge il fondo
           float core = smoothstep(.62, 1.0, rift.b) * hollow;                               // mai fino al bordo: le pareti restano buie
           totalEmissiveRadiance += (vec3(.05, .002, .0) + mix(vec3(.3, .012, .001), vec3(.85, .17, .012), coals * coals) * coals) * core * breathe * uHeat;
-          totalEmissiveRadiance += vec3(.035, .002, .0) * gap * hollow * breathe * uHeat;   // un filo di rosso scurissimo nelle crepe
+          totalEmissiveRadiance += vec3(1.0, .055, .004) * uSeam * gap * hollow * breathe * uHeat;   // un filo di rosso nelle crepe (piu' acceso nelle piccole, che senno' si perdono)
           totalEmissiveRadiance += vec3(1.1, .24, .035) * smoothstep(.06, 0.0, front) * on * gap * step(uReveal, .995);   // la punta che avanza`);
     };
     m.customProgramCacheKey = () => 'hall-rift';
@@ -62,7 +62,7 @@ export function createHallRift({ parent, lowQuality = false, reduced = false, on
 
   // ---- schegge: saltano dal punto in cui passa la crepa, ricadono, restano a terra
   const nRock = reduced ? 0 : lowQuality ? 20 : PTS.length;
-  const rockGeo = new THREE.DodecahedronGeometry(1, 0), rockMat = new THREE.MeshStandardMaterial({ color: 0x8a7d70, roughness: 1, flatShading: true, transparent: true });
+  const rockGeo = new THREE.DodecahedronGeometry(1, 0), rockMat = new THREE.MeshStandardMaterial({ color: 0x6f645a, roughness: 1, flatShading: true, transparent: true });
   const rocks = new THREE.InstancedMesh(rockGeo, rockMat, Math.max(1, nRock)); rocks.visible = false; rocks.frustumCulled = false; rocks.renderOrder = 6; parent.add(rocks);
   const R = [], M = new THREE.Matrix4(), Qr = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3();
   let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -105,7 +105,7 @@ export function createHallRift({ parent, lowQuality = false, reduced = false, on
   return {
     ready: Promise.all(waits),
     // bruciatura di un colpo schivato: una piccola spaccatura, ognuna girata in modo diverso
-    mark(i, x, z) { dustU.uFade.value = 1; const m = decal(x, .028 + i * .0006, z, 1.5, 1.32, i * 2.31 + .4); m.userData.rift = { t: 0 }; if (!reduced) for (let k = 0; k < 3; k++) puff(local(m, PTS[k * 3], P), .45, 1.4 + rnd(), .25, 0); return m; },
+    mark(i, x, z) { dustU.uFade.value = 1; const big_ = 1.5 + .35 * ((i * .618) % 1), m = decal(x, .028 + i * .0006, z, i % 2 ? big_ : big_ * .82, i % 2 ? big_ * .7 : big_, i * 2.31 + .4); m.userData.rift = { t: 0 }; m.material.userData.u.uSeam.value = .34; if (!reduced) for (let k = 0; k < 3; k++) puff(local(m, PTS[k * 3], P), .45, 1.4 + rnd(), .25, 0); return m; },
     // la frattura finale: parte dal centro dopo `wait` secondi
     big(x, z, size, wait = .5) {
       stopBits(); rockMat.opacity = dustU.uFade.value = 1;
@@ -155,9 +155,11 @@ export function createHallRift({ parent, lowQuality = false, reduced = false, on
     async warm(renderer, camera, scene) {
       await Promise.all(waits); atlas.bake(renderer);
       for (const t of [color, data]) renderer.initTexture?.(t);
-      const m = decal(0, 0, -3, 1, 1, 0), was = [rocks.visible, dust.visible, rocks.count]; rocks.visible = dust.visible = true; rocks.count = 1; rocks.setMatrixAt(0, M.identity());
-      try { renderer.compile(scene, camera); } finally { live.delete(m); parent.remove(m); m.geometry.dispose(); m.material.dispose(); [rocks.visible, dust.visible, rocks.count] = was; }
+      // il campione resta (nascosto): se si buttasse via il materiale, lo shader appena preparato sparirebbe con lui
+      if (!keep) { keep = decal(0, 0, -3, 1, 1, 0); live.delete(keep); }
+      const was = [rocks.visible, dust.visible, rocks.count]; keep.visible = rocks.visible = dust.visible = true; rocks.count = 1; rocks.setMatrixAt(0, M.identity());
+      try { renderer.compile(scene, camera); } finally { keep.visible = false; [rocks.visible, dust.visible, rocks.count] = was; }
     },
-    dispose() { for (const m of [...live]) this.remove(m); parent.remove(rocks, dust); rockGeo.dispose(); rockMat.dispose(); rocks.dispose(); dustGeo.dispose(); quad.dispose(); dustMat.dispose(); color.dispose(); data.dispose(); },
+    dispose() { for (const m of [...live]) this.remove(m); if (keep) this.remove(keep); keep = null; parent.remove(rocks, dust); rockGeo.dispose(); rockMat.dispose(); rocks.dispose(); dustGeo.dispose(); quad.dispose(); dustMat.dispose(); color.dispose(); data.dispose(); },
   };
 }
