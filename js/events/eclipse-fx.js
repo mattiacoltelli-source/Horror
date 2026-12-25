@@ -1,6 +1,5 @@
 // L'ECLISSE — l'onda del finale alternativo (per ora solo in prova con ?onda=eclisse).
-// Carica: la stanza si spegne, la polvere entra a spirale e nasce una sfera nera con la corona che brucia. Silenzio. Lancio con una scia a vortice e crepe di luce
-// sul pavimento. Nel petto risucchia tutto, poi esplode in un anello; lei si riempie di crepe e vola via in cenere.
+// Carica: la stanza si spegne, la polvere entra a spirale e nasce una sfera nera con la corona che brucia. Silenzio. Lancio con una scia a vortice. Nel petto risucchia tutto, poi esplode in un anello; si apre una crepa di luce sotto di lei, che si riempie di crepe e vola via in cenere.
 // Le immagini hanno il fondo nero: in somma di luce il nero sparisce. Nessuna luce in piu': usa la "warm" della torre.
 import * as THREE from 'three';
 
@@ -66,14 +65,14 @@ export function createEclipseFx({ group, camera, audio, player, warm, reduced = 
   // anelli d'urto (di fronte) e a terra
   const rings = [0, 1].map(() => quad(shader({ uMap: { value: maps.ring }, uA: { value: 0 } }, TEX, { depthTest: false }), group, 12));
   const floorRing = quad(shader({ uMap: { value: maps.ring }, uA: { value: 0 } }, TEX), group, 9); floorRing.rotation.x = -Math.PI / 2;
-  // crepe di luce: tre lungo il volo, una grande sotto di lei
-  const cracks = [0, 1, 2, 3].map((i) => { const m = quad(shader({ uMap: { value: maps.crack }, uA: { value: 0 }, uOpen: { value: 0 }, uT: { value: 0 } }, CRACK, { polygonOffset: true, polygonOffsetFactor: -2 }), group, 8); m.rotation.x = -Math.PI / 2; m.rotation.z = i * 1.9; return m; });
-  const born = [-1, -1, -1, -1];
+  // crepa di luce: una sola, grande, sotto di lei
+  const crackMesh = quad(shader({ uMap: { value: maps.crack }, uA: { value: 0 }, uOpen: { value: 0 }, uT: { value: 0 } }, CRACK, { polygonOffset: true, polygonOffsetFactor: -2 }), group, 8); crackMesh.rotation.x = -Math.PI / 2;
+  let born = -1;
   // polvere che entra nella sfera, cenere che sale da lei
   const NM = reduced ? 50 : 130, NA = reduced ? 80 : 260, motes = points(NM, .007, spot), ash = points(NA, .075, spot); group.add(motes, ash);
   const mseed = Array.from({ length: NM }, () => [Math.random(), Math.random() * 6.283, Math.random() * 2 - 1, .6 + Math.random()]);
   const aseed = Array.from({ length: NA }, () => ({ a: Math.random() * 6.283, r: Math.sqrt(Math.random()) * .36, y: Math.random() * 1.9, v: .45 + Math.random() * .8, p: Math.random() * 6.283, d: Math.random() }));
-  F.roots = [orb, dark, flash, ...strands, ...rings, floorRing, ...cracks, motes, ash];
+  F.roots = [orb, dark, flash, ...strands, ...rings, floorRing, crackMesh, motes, ash];
 
   const S = new THREE.Vector3(), T = new THREE.Vector3(), H = new THREE.Vector3(), C = new THREE.Vector3(), tmp = new THREE.Vector3(), dir = new THREE.Vector3(), n1 = new THREE.Vector3(), n2 = new THREE.Vector3(), eye = new THREE.Vector3(), side = new THREE.Vector3(), tan = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), ashAt = new THREE.Vector3();
   let t = 0, clock = 0, dur = .8, phase = 'idle', ashT = -1;
@@ -101,12 +100,12 @@ export function createEclipseFx({ group, camera, audio, player, warm, reduced = 
       pos.needsUpdate = true; m.material.uniforms.uA.value = alpha; m.visible = alpha > .01;
     });
   };
-  const crack = (i, at, size) => { born[i] = clock; const m = cracks[i]; m.position.set(at.x, .018 + i * .002, at.z); m.scale.setScalar(size / 2); m.visible = true; };
-  const updateCracks = () => cracks.forEach((m, i) => {
-    if (born[i] < 0) return; const k = clock - born[i], big = i === 3, u = m.material.uniforms;
-    u.uOpen.value = 1 - Math.pow(1 - clamp(k / (big ? .9 : .45), 0, 1), 2.2); u.uA.value = (big ? 1 : .75) * (1 - ss(k, big ? 2.4 : .9, big ? 6 : 3)); u.uT.value = clock;
-    if (k > 6.2) { m.visible = false; born[i] = -1; }
-  });
+  const openCrack = (at, size) => { born = clock; crackMesh.position.set(at.x, .018, at.z); crackMesh.scale.setScalar(size / 2); crackMesh.visible = true; };
+  const updateCracks = () => {
+    if (born < 0) return; const k = clock - born, u = crackMesh.material.uniforms;
+    u.uOpen.value = 1 - Math.pow(1 - clamp(k / .9, 0, 1), 2.2); u.uA.value = 1 - ss(k, 2.4, 6); u.uT.value = clock;
+    if (k > 6.2) { crackMesh.visible = false; born = -1; }
+  };
   const updateAsh = (dt) => {
     if (ashT < 0) return; ashT += dt;
     for (let i = 0; i < NA; i++) { const p = aseed[i], k = ashT - .35 - p.d * 1.1 - Math.abs(p.y - 1.3) * 1.3, life = 2.4;
@@ -117,7 +116,7 @@ export function createEclipseFx({ group, camera, audio, player, warm, reduced = 
   };
 
   F.hold = (time, on) => { handOrb.visible = on; if (!on) return; const u = handOrb.material.uniforms; u.uT.value = time; u.uPow.value = .95 + .1 * Math.sin(time * 5); sized(handOrb, .0145 * (1 + .04 * Math.sin(time * 3.4))); };
-  F.start = () => { F.active = true; phase = 'charge'; t = 0; ashT = -1; born.fill(-1); audio.swell?.(CHARGE, .9); };
+  F.start = () => { F.active = true; phase = 'charge'; t = 0; ashT = -1; born = -1; audio.swell?.(CHARGE, .9); };
 
   // restituisce 'launch', 'impact' (lei e' colpita) o 'done'; per il resto del tempo solo disegna
   F.update = (dt, target) => {
@@ -140,7 +139,7 @@ export function createEclipseFx({ group, camera, audio, player, warm, reduced = 
         if (k >= 1) {
           phase = 'flight'; t = 0; S.copy(C); T.set(target.x, 1.32, target.z); dur = clamp(S.distanceTo(T) / 9.5, .65, 1.05); ev = 'launch';
           dir.subVectors(T, S).normalize(); n1.set(-dir.z, 0, dir.x).normalize(); n2.crossVectors(dir, n1).normalize();
-          born.fill(-1); audio.duck?.(1, .25); audio.swell?.(dur, 1); player.addShake?.(reduced ? 0 : .5);
+          audio.duck?.(1, .25); audio.swell?.(dur, 1); player.addShake?.(reduced ? 0 : .5);
         }
       }
       return ev;
@@ -149,7 +148,6 @@ export function createEclipseFx({ group, camera, audio, player, warm, reduced = 
       T.set(target.x, 1.32, target.z); const k = clamp(t / dur, 0, 1), e = Math.pow(k, 1.45);
       path(e, H); orb.position.copy(H); face(orb); sized(orb, lerp(.044, .27, Math.pow(k, .7))); u.uPow.value = 1.25; trail(e, .95 * ss(k, 0, .15));
       dark.material.opacity = .72 - .14 * k; warm.position.copy(H); warm.intensity = 14 + 2 * Math.sin(clock * 47);
-      [.3, .55, .78].forEach((f, i) => { if (born[i] < 0 && e >= f) { path(f, tmp); crack(i, tmp, 1.5 + i * .35); } });
       if (k >= 1) { phase = 'implode'; t = 0; C.copy(T); audio.doorBang?.(T, .8); audio.duck?.(.15, .12); }
       return ev;
     }
@@ -159,7 +157,7 @@ export function createEclipseFx({ group, camera, audio, player, warm, reduced = 
       dark.material.opacity = .58 + .22 * k; mote(C, 2.6, 2.6, 1 - ss(k, .8, 1), 1.1); warm.position.set(C.x, 1.4, C.z + .5); warm.intensity = 9 + 8 * k;
       if (k >= 1) {
         phase = 'blast'; t = 0; ev = 'impact'; motes.visible = false; strands.forEach((m) => { m.visible = false; });
-        ashAt.set(target.x, 0, target.z); ashT = 0; crack(3, ashAt, 6.5); floorRing.position.set(C.x, .03, C.z);
+        ashAt.set(target.x, 0, target.z); ashT = 0; openCrack(ashAt, 6.5); floorRing.position.set(C.x, .03, C.z);
         audio.duck?.(1, .1); audio.doorBang?.(C, 1.5); audio.glassHit?.(C, .9); audio.swell?.(1.6, 1);
       }
       return ev;
@@ -178,7 +176,7 @@ export function createEclipseFx({ group, camera, audio, player, warm, reduced = 
   };
 
   F.stop = () => {
-    F.active = false; phase = 'idle'; ashT = -1; born.fill(-1);
+    F.active = false; phase = 'idle'; ashT = -1; born = -1;
     for (const o of F.roots) o.visible = false;
     handOrb.visible = false; dark.material.opacity = flash.material.opacity = 0;
   };
