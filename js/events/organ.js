@@ -755,7 +755,8 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
       if (!E.moved) {
         open += 1.15 * ss(.4, 3.2, k); wave = lerp(-1, 18.5, ss(.2, 2.4, k)); glow = ss(.6, 3.5, k) ** 1.5;
         root.localToWorld(world.set(0, 1.25, MOUTH)); turn(Math.atan2(-(world.x - P.x), -(world.z - P.z)), Math.min(1, dt * 2.5)); player.pitch += (-.08 - player.pitch) * Math.min(1, dt * 2);
-        if (k >= 4.1) { E.moved = true; player.frozen = false; player.speedNow = 0; P.set(0, EYE, z0 - 2.6); player.yaw = 0; player.pitch = 0; open = .2; wave = -5; glow = 0; }
+        if (k >= 4.1) { E.moved = true; player.frozen = false; player.speedNow = 0; P.set(0, EYE, z0); player.yaw = 0;   // proprio davanti al varco: il tunnel (e il fumo) riparte da dove lo avevi lasciato
+          player.pitch = 0; open = .2; wave = -5; glow = 0; }
       }
       if (k > 6) E.end = null;
     }
