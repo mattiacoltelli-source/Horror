@@ -141,7 +141,10 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
         c = mix(vec3(.0016, .0004, .0004), c, exp(-d * d * .006));
         c += (base * 1.7 + spec * .12) * candles(vW, N);
         #ifdef GLOW
-          c = mix(c, vec3(1.0, .9, .76) * (1.5 + 1.6 * h), clamp(uGlow * (1.6 - vC.r), 0.0, 1.0));   // piu' in fondo, piu' bianca
+          c = mix(c, vec3(1.0, .93, .84) * 2.8, clamp(uGlow * (1.8 - vC.r), 0.0, 1.0));   // piu' in fondo, piu' bianca: a bocca accesa e' solo luce
+        #endif
+        #ifdef MELT
+          c = mix(c, vec3(1.0, .93, .84) * 2.8, clamp(uGlow * 3.5, 0.0, 1.0));   // i denti di dentro si sciolgono nella luce
         #endif
         gl_FragColor = vec4(c, 1.0);` + END + `
       }`,
@@ -537,7 +540,7 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
     const fit = (g) => { g.translate(0, -1.75, 0); g.scale(.72, .72, .72); g.translate(0, 1.25, 0); return g; };
     const at = (a, rx, ry, dz) => V(Math.cos(a) * rx, 1.75 + Math.sin(a) * ry, dz);
     const sided = (g, s) => { g.setAttribute('aSide', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(s), 1)); return g; };
-    const cage = [], lips = [], teeth = [];
+    const cage = [], lips = [], teeth = [], deepTeeth = [];   // teeth: la fila sul bordo; deepTeeth: tutto quello che sta dentro
     for (let i = 0; i < (low ? 30 : 48); i++) {
       const a = rnd() * 6.283, sweep = (rnd() < .5 ? -1 : 1) * (.7 + rnd() * 1.6), r = 1.18 + rnd() * rnd() * 1.3;
       const pts = []; for (let k = 0; k <= 4; k++) { const t = k / 4, o = r + Math.sin(t * 3.14) * (rnd() - .3) * .5; pts.push(at(a + sweep * t, o, o * 1.3, .25 + (rnd() - .5) * .7 - (o - 1) * .25)); }
@@ -552,7 +555,7 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
           const hook = (rnd() - .5) * .12; for (let k = 0; k < p.count; k++) { const h = p.getY(k) / L + .5; p.setZ(k, p.getZ(k) + h * h * hook); }
           g.translate(0, L / 2, 0); g.rotateZ(s * (Math.PI / 2 + (rnd() - .5) * .5)); g.rotateY(s * (rnd() * .5 - .1)); g.translate(s * (off + .05 + Math.sin(t * 3.14) * (.05 + row * .04)), y, dz + Math.sin(t * 3.14) * .2);
           const col = new Float32Array(p.count * 3), uvT = g.attributes.uv; for (let k = 0; k < p.count; k++) { const h = uvT.getY(k), c = .16 + .84 * ss(0, .75, h); col.set([c, c * (.55 + .4 * h), c * (.34 + .5 * h)], k * 3); }
-          g.setAttribute('aCol', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals(); teeth.push(sided(fit(g), s));
+          g.setAttribute('aCol', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals(); (row ? deepTeeth : teeth).push(sided(fit(g), s));
         }
       });
     }
@@ -569,11 +572,11 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
       const a = i / 34 * 6.283 + rnd() * .1, deep = i % 2, L = .1 + rnd() * rnd() * .26, g = new THREE.ConeGeometry(.012 + L * .12, L, 5, 3), p = g.attributes.position, uvT = g.attributes.uv, col = new Float32Array(p.count * 3);
       for (let k = 0; k < p.count; k++) { const c = .08 + .5 * ss(0, .8, uvT.getY(k)); col.set([c, c * .75, c * .55], k * 3); }
       g.translate(0, L / 2, 0); g.rotateZ(a + Math.PI / 2); g.translate(Math.cos(a) * (deep ? .46 : .62), 1.75 + Math.sin(a) * (deep ? .95 : 1.25), -(deep ? .95 : .66));
-      g.setAttribute('aCol', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals(); teeth.push(sided(fit(g), 0));
+      g.setAttribute('aCol', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals(); deepTeeth.push(sided(fit(g), 0));
     }
     add(maw, merge(cage), boneM);
     add(maw, merge(lips), flesh({ map: skinMap, tint: 0xc29a92, bump: 1.8, gloss: 40, spec: 1, defines: { MOUTH: '' } }));
-    add(maw, merge(teeth), flesh({ map: boneMap, tint: 0xe6d8ae, bump: .4, gloss: 60, spec: 1.3, rep: [.2, .2], defines: { MOUTH: '', VCOL: '' } })).frustumCulled = false;
+    for (const [list, extra] of [[teeth, {}], [deepTeeth, { MELT: '' }]]) add(maw, merge(list), flesh({ map: boneMap, tint: 0xe6d8ae, bump: .4, gloss: 60, spec: 1.3, rep: [.2, .2], defines: { MOUTH: '', VCOL: '', ...extra } })).frustumCulled = false;
     const throat = new THREE.CylinderGeometry(.95, .15, 1.6, 24, 6, true); throat.rotateX(Math.PI / 2); throat.scale(.8, 1.6, 1); throat.translate(0, 1.75, -.85);
     { const p = throat.attributes.position, col = []; for (let i = 0; i < p.count; i++) { const k = ss(-1.5, -.1, p.getZ(i)); col.push(k * k, k * k * .5, k * k * .5); } throat.setAttribute('aCol', new THREE.Float32BufferAttribute(col, 3)); }
     add(maw, fit(throat), flesh({ map: skinMap, tint: 0x3a0f0d, spec: .2, side: THREE.BackSide, defines: { VCOL: '', GLOW: '' } }));
