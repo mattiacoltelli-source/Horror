@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { W, H0, SIDE_DOORS } from '../world/tunnel.js';
 import { ORGAN } from '../world/organ-door.js';
 
-const EYE = 1.62, RADIUS = .32, CY = 1.2, MOUTH = -18, DEEPEST = 15.1;   // DEEPEST: dove ci si ferma, davanti alla bocca
+const EYE = 1.62, RADIUS = .32, CY = 1.2, MOUTH = -18, DEEPEST = 15.1, BACK = 2.2;   // DEEPEST: dove ci si ferma, davanti alla bocca; BACK: a che distanza dall'uscita ci si ritrova
 const TEX = (n) => `assets/tex/organ/${n}.webp`;
 const ss = (a, b, v) => THREE.MathUtils.smoothstep(v, a, b), clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -55,7 +55,7 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
 
   const root = new THREE.Group(); root.name = 'budello'; root.rotation.y = Math.PI / 2; root.position.set(-W, 0, z0); root.visible = false; scene.add(root); root.updateMatrixWorld(true);
   const outer = new THREE.Group(), inner = new THREE.Group(), maw = new THREE.Group(); root.add(outer, inner); inner.add(maw); inner.visible = false; maw.position.z = MOUTH;
-  const U = { uBr: { value: 0 }, uTime: { value: 0 }, uPlayer: { value: 0 }, uOpen: { value: 0 }, uBeat: { value: 0 }, uLevel: { value: 1 }, uAmb: { value: .6 }, uLevelIn: { value: .3 }, uAmbIn: { value: .1 },
+  const U = { uBr: { value: 0 }, uTime: { value: 0 }, uPlayer: { value: 0 }, uOpen: { value: 0 }, uBeat: { value: 0 }, uLevel: { value: 1 }, uAmb: { value: .6 }, uLevelIn: { value: .3 }, uAmbIn: { value: .1 }, uFlame: { value: 1 },
     uCand: { value: Array.from({ length: CANDLES }, () => new THREE.Vector4()) },
     uCam: { value: V(0, EYE, 1) }, uTorch: { value: V(0, EYE, 1) }, uG: { value: root.matrixWorld }, uGi: { value: root.matrixWorld.clone().invert() } };
 
@@ -617,22 +617,22 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
         }`,
     })).frustumCulled = false;
     add(inner, merge(quads), new THREE.ShaderMaterial({
-      fog: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, userData: { flame: true }, uniforms: { uBr: U.uBr, uTime: U.uTime, uPlayer: U.uPlayer, uG: U.uG, uGi: U.uGi },
+      fog: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, userData: { flame: true }, uniforms: { uBr: U.uBr, uTime: U.uTime, uPlayer: U.uPlayer, uG: U.uG, uGi: U.uGi, uOn: U.uFlame },
       vertexShader: HEAD + `
-        attribute vec3 aAt; attribute float aPh; varying vec2 vQ; varying float vPh;
+        attribute vec3 aAt; attribute float aPh; uniform float uOn; varying vec2 vQ; varying float vPh;
         void main() {
           vQ = position.xy; vPh = aPh; vec4 mv = viewMatrix * uG * vec4(breathe(aAt), 1.0);
           float tall = 1.0 + .13 * sin(uTime * 11.0 + aPh) + .09 * sin(uTime * 23.0 + aPh * 2.3);
-          mv.xy += position.xy * vec2(.2, .24 * tall); mv.z += .03; gl_Position = projectionMatrix * mv;
+          mv.xy += position.xy * vec2(.2, .24 * tall) * uOn; mv.z += .03; gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: `
-        uniform float uTime; varying vec2 vQ; varying float vPh;
+        uniform float uTime, uOn; varying vec2 vQ; varying float vPh;
         void main() {
           float up = max(0.0, vQ.y), x = vQ.x - sin(uTime * 6.0 + vPh) * up * up * .35;
           float wide = .075 * (1.0 - smoothstep(-.01, .2, vQ.y)) + .006;
           float core = 1.0 - smoothstep(.45, 1.0, length(vec2(x / wide, (vQ.y - .03) / (vQ.y < .03 ? .06 : .17))));
           vec3 c = mix(vec3(.9, .28, .03), vec3(1.0, .82, .46), core * core) * core + vec3(1.0, .38, .07) * exp(-dot(vQ, vQ) * 34.0) * .16;
-          c *= 1.0 - smoothstep(.36, .5, length(vQ));
+          c *= (1.0 - smoothstep(.36, .5, length(vQ))) * uOn;
           gl_FragColor = vec4(c, 1.0);` + END + `
         }`,
     })).frustumCulled = false;
@@ -670,6 +670,14 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
     g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + len * .12); g.gain.exponentialRampToValueAtTime(.0001, t + len);
     o.connect(f); f.connect(g); panned(g, pan, .6); o.start(t); v.start(t); o.stop(t + len + .1); v.stop(t + len + .1);
   };
+  const whoosh = () => {
+    if (!au) return;
+    const c = au.ctx, t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = au.noise; f.type = 'bandpass'; f.Q.value = .8; f.frequency.setValueAtTime(1400, t); f.frequency.exponentialRampToValueAtTime(180, t + .7);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.35, t + .08); g.gain.exponentialRampToValueAtTime(.0001, t + .8);
+    s.connect(f); f.connect(g); panned(g, 0, .5); s.start(t); s.stop(t + .85);
+  };
+
   // ================= STATO E MOVIMENTO =================
   const E = { state: 'idle', t: 0, open: 0, time: 0, beat: -1, group: root, inner, eyes };
   const depth = () => -W - player.pos.x;
@@ -693,11 +701,17 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
   const slow = (on) => { if (on && speed == null) { speed = player.speedMul; player.speedMul = speed * .85; } else if (!on && speed != null) { player.speedMul = speed; speed = null; } };
   const turn = (to, k) => { player.yaw += Math.atan2(Math.sin(to - player.yaw), Math.cos(to - player.yaw)) * k; };
 
+  let black = null;
+  const blackout = (o) => {
+    if (!black) { if (!o) return; black = document.createElement('div'); black.id = 'organfade'; black.style.cssText = 'position:fixed;inset:0;z-index:8;background:#000;pointer-events:none'; document.body.appendChild(black); }
+    black.style.opacity = o;
+  };
+
   const camL = V(0, 0, 0), fwd = V(0, 0, 0), to = V(0, 0, 0), world = V(0, 0, 0);
   E.update = (dt) => {
     const near = tunnel.visible && Math.abs(player.pos.z - z0) < 24;
     root.visible = near;
-    if (!near) { if (au) { au.breath.gain.value = 0; au.drone.gain.value = 0; } slow(false); return; }
+    if (!near) { if (au) { au.breath.gain.value = 0; au.drone.gain.value = 0; } slow(false); blackout(0); return; }
     E.time += dt; const t = E.time, P = player.pos, d = depth(), inGut = d > 0;
     if (Math.abs(P.z - z0) < 3 && Math.abs(P.x) <= W) hook();
     const level = lights.torch ? clamp(lights.torch.intensity / 32, 0, 1.25) : 1;
@@ -711,6 +725,20 @@ export function createOrgan({ scene, tunnel, player, camera, audio, lights, inst
     const beat = beatAt(t), cycle = Math.floor(t / 1.15); U.uBeat.value = beat;
     const toDoor = Math.hypot(P.x + W, P.z - z0), pan = (() => { to.set(-W - P.x, 0, z0 - P.z).normalize(); return to.x * -fwd.z + to.z * fwd.x; })();
     sound();
+    // l'uscita ti viene incontro: arrivato in fondo, appena ti giri un soffio spegne tutto e il cunicolo si e' accorciato
+    if (E.blow == null) { if (d >= DEEPEST - .8) E.reached = true; else if (d < 1) E.reached = false; }
+    if (E.reached && E.blow == null && d > BACK + 1.5 && fwd.x > .35) { E.blow = 0; E.moved = false; whoosh(); }
+    let flame = 1;
+    if (E.blow != null) {
+      const b = E.blow += dt; flame = 1 - ss(0, .14, b) + ss(.6, 1.05, b);
+      blackout(ss(.06, .22, b) * (1 - ss(.55, .95, b)));
+      if (b >= .3 && !E.moved) {   // nel buio: a tre passi dal varco, rivolto all'uscita
+        const zc = cx(-BACK); E.moved = true; E.reached = false; P.set(-W - BACK, EYE, z0 - zc); player.yaw = Math.atan2(-(BACK + .5), -zc); player.pitch = -.05;
+      }
+      if (b > 1.05) E.blow = null;
+    }
+    U.uFlame.value = flame;
+    for (let i = 0; i < CANDLES; i++) U.uCand.value[i].w *= flame;
     if (cycle !== E.beat) { E.beat = cycle; thump(inGut ? .28 * (1 - ss(2, 12, d) * .7) : .42 * (1 - ss(1.5, 11, toDoor)), inGut ? 0 : pan); }
 
     // passandogli accanto si fa sentire (una volta)
