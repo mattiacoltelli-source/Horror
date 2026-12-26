@@ -1,282 +1,203 @@
-// L'ABISSO (in pausa, da rivedere: si vede solo con ?abisso=1). In fondo al budello la bocca si apre, tutto diventa bianco e per pochi secondi si e'
-// nello spazio davanti a un buco nero: ne escono tentacoli enormi, uno avvolge un pianeta, lo spacca e lo trascina dentro, poi sotto i
-// tentacoli si aprono gli occhi, tutti insieme, e si richiudono su di te. Di nuovo bianco: si torna nel corridoio come sempre.
-// Scena a parte (nessuna luce, solo shader), disegnata al posto del gioco finche' dura. Non ci si muove ma ci si guarda intorno.
+// L'ABISSO (tutte le versioni; ?abisso=0 lo spegne). In fondo al budello la bocca si apre, tutto diventa bianco e per pochi secondi si e'
+// nello spazio davanti a un essere cosmico: una cattedrale di carne con un buco nero al posto del cuore. Lo vedi lontano, a occhi chiusi;
+// i tentacoli si srotolano, gli occhi si aprono uno alla volta (quello in cima per ultimo), si avvicina e il buco nero ti riporta indietro.
+// Scena a parte (nessuna luce, solo immagini e shader), disegnata al posto del gioco finche' dura. Non ci si muove ma ci si guarda intorno.
+// Immagini in assets/tex/abisso: corpo (con il buco), tentacolo raddrizzato (un nastro che si piega), occhio (palpebre finte nello shader).
 import * as THREE from 'three';
 import { sharedSpaceSky, spaceSkyMaterial } from '../world/shared-space-sky.js';
 
 const TEX = (n) => `assets/tex/abisso/${n}.webp`;
-const DUR = 12.5, N = 20, HOLE = new THREE.Vector3(0, 16, -120), RS = 14, PLANET = new THREE.Vector3(5, -6, -52), PR = 4.2;
+const DUR = 13.5, W = 40, PXU = W / 1024, HOLE_PX = [510, 525], HOLE_R = 82;
 const ss = (a, b, v) => THREE.MathUtils.smoothstep(v, a, b), lerp = THREE.MathUtils.lerp;
-const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const NOISE = `
-  float h3(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-  float n3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
-               mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
+const at = (x, y) => [(x - 512) * PXU, (512 - y) * PXU];                                    // pixel del corpo -> unita' della scena
+const HX = at(...HOLE_PX)[0], HY = at(...HOLE_PX)[1];
+const bulge = (x, y) => 4.5 * Math.sqrt(Math.max(0, 1 - ((x - HX) ** 2 + (y + 1) ** 2) / 330));   // il corpo non e' un cartone: il centro viene avanti
 
-// --- i tentacoli: punti di passaggio (dal buco nero verso di te), raggio alla base, quando escono ---
-const WRAP = Array.from({ length: 9 }, (_, i) => { const a = -.5 + i * .95, r = PR + 1.05 - i * .02; return V(PLANET.x + Math.cos(a) * r, PLANET.y - 2.6 + i * .66, PLANET.z + Math.sin(a) * r); });
+// occhi dipinti sul corpo: centro (pixel), mezzo asse lungo, angolo, quando si aprono
+const EYES = [[405, 663, 13, 100, 3.3], [626, 349, 18, 110, 3.9], [737, 493, 19, -25, 4.5], [387, 371, 19, 65, 5.1], [284, 504, 30, -45, 5.8], [512, 296, 33, 90, 7.0]];
+// tentacoli: attacco (pixel, sopra i monconi), direzione (gradi), lunghezza, ricciolo, dietro il corpo, si allunga verso di te
 const ARMS = [
-  { r: 4.6, at: -1.6, eyes: true, pts: [V(-6, 14, -132), V(-24, 18, -106), V(-25, 5, -78), V(-15, -7, -56), V(-9.5, -4, -40), V(-8, 4, -31), V(-10, 10, -28)] },
-  { r: 4.8, at: -1.1, eyes: true, pts: [V(8, 15, -132), V(26, 11, -104), V(23, -9, -80), V(13, -4, -60), V(9, 9, -46), V(10, 1, -35), V(6.5, -8, -31)] },
-  { r: 5.0, at: -.5, eyes: true, pts: [V(2, 8, -134), V(-12, -15, -112), V(-16, -29, -72), V(-8, -23, -46), V(-1, -18, -35), V(5, -13, -31), V(3.5, -8, -32)] },
-  { r: 3.8, at: .3, eyes: true, pts: [V(0, 22, -132), V(12, 38, -102), V(10, 33, -68), V(-2, 24, -50), V(-7, 15, -43), V(-2, 11.5, -41), V(1, 14, -44)] },
-  { r: 2.7, at: .2, wrap: true, pts: [V(4, 12, -132), V(21, 6, -98), V(19, -8, -70), ...WRAP] },
-  { r: 3.4, at: -2.5, pts: [V(-4, 18, -134), V(-30, 30, -118), V(-40, 10, -112), V(-26, -8, -118), V(-12, -4, -122)] },
-  { r: 3.0, at: -2.2, pts: [V(5, 17, -134), V(28, 34, -120), V(40, 18, -110), V(32, -4, -116), V(20, 2, -120)] },
+  [255, 405, 150, 24, 1.5, 0, 0], [205, 560, 182, 27, -1.7, 0, 1], [265, 625, 212, 24, 1.8, 0, 0], [315, 760, 236, 22, -1.4, 0, 1],
+  [410, 840, 258, 25, 1.6, 0, 0], [480, 875, 268, 20, -2.0, 0, 0], [560, 860, 283, 26, 1.4, 0, 1], [660, 820, 305, 22, -1.8, 0, 0],
+  [755, 760, 325, 25, 1.7, 0, 1], [790, 635, 350, 23, -1.5, 0, 0], [815, 525, 8, 27, 1.6, 0, 1], [790, 400, 33, 24, -1.7, 0, 0],
+  [330, 330, 128, 30, -1.6, 1, 0], [700, 330, 52, 30, 1.5, 1, 0], [220, 500, 165, 34, 1.1, 1, 0], [810, 470, 18, 34, -1.2, 1, 0],
+  [360, 700, 228, 32, -1.3, 1, 0], [680, 700, 312, 32, 1.3, 1, 0],
 ];
 
-// la stessa curva (Catmull-Rom su N punti) sta nello shader e qui, per posare gli occhi sul tentacolo
-function curve(P, t, out) {
-  const f = THREE.MathUtils.clamp(t, 0, 1) * (N - 1), i = Math.min(Math.floor(f), N - 2), w = f - i, p1 = P[i], p2 = P[i + 1];
-  for (const k of ['x', 'y', 'z']) {
-    const a = p1[k], b = p2[k], z = i > 0 ? P[i - 1][k] : 2 * a - b, d = i < N - 2 ? P[i + 2][k] : 2 * b - a;
-    out[k] = .5 * (2 * a + (b - z) * w + (2 * z - 5 * a + 4 * b - d) * w * w + (-z + 3 * a - 3 * b + d) * w * w * w);
-  }
-  return out;
-}
-const radius = (r, u) => r * (.05 + .95 * Math.pow(1 - u, .7));
-
-const TUBE_VS = `
-  uniform vec3 uP[${N}], uB[${N}]; uniform float uR, uGrow, uTime, uPh;
-  varying vec3 vN, vW, vAlong, vRound; varying vec2 vUv; varying float vBelly;
-  vec3 cr(vec3 a0, vec3 p1, vec3 p2, vec3 a3, float w) { return .5 * (2.0 * p1 + (p2 - a0) * w + (2.0 * a0 - 5.0 * p1 + 4.0 * p2 - a3) * w * w + (-a0 + 3.0 * p1 - 3.0 * p2 + a3) * w * w * w); }
-  vec3 curveP(float t) { float f = clamp(t, 0.0, 1.0) * ${N - 1}.0; int i = int(min(floor(f), ${N - 2}.0)); float w = f - float(i); vec3 p1 = uP[i], p2 = uP[i + 1];
-    return cr(i > 0 ? uP[max(i - 1, 0)] : 2.0 * p1 - p2, p1, p2, i < ${N - 2} ? uP[min(i + 2, ${N - 1})] : 2.0 * p2 - p1, w); }
-  vec3 curveB(float t) { float f = clamp(t, 0.0, 1.0) * ${N - 1}.0; int i = int(min(floor(f), ${N - 2}.0)); return mix(uB[i], uB[i + 1], f - float(i)); }
+const BODY_FS = `
+  uniform sampler2D uMap; uniform float uTime; varying vec2 vUv;
   void main() {
-    float u = uv.x, s = u * uGrow, th = uv.y * 6.2831853;
-    vec3 C = curveP(s), T = normalize(curveP(s + .006) - curveP(s - .006)), B = curveB(s), n = normalize(B - T * dot(B, T)), m = cross(T, n);
-    float r = uR * (.05 + .95 * pow(1.0 - u, .7)) * (1.0 + .06 * sin(u * 55.0 - uTime * 2.4 + uPh)) * (1.0 - .1 * max(cos(th), 0.0)) * smoothstep(1.0, .975, u);
-    vec3 dir = n * cos(th) + m * sin(th);
-    vec4 w = modelMatrix * vec4(C + dir * r, 1.0); vW = w.xyz; vN = dir; vAlong = T; vRound = m * cos(th) - n * sin(th); vUv = uv; vBelly = cos(th);
-    gl_Position = projectionMatrix * viewMatrix * w;
-  }`;
-const TUBE_FS = `
-  uniform sampler2D uSkin, uUnder; uniform float uTime, uRep, uPh; uniform vec3 uHole;
-  varying vec3 vN, vW, vAlong, vRound; varying vec2 vUv; varying float vBelly;
-  void main() {
-    float u = vUv.x, v = uRep * (u + .55 * u * u), belly = smoothstep(.1, .55, vBelly);
-    vec2 a = vec2(vUv.y * 2.0, v), b = vec2(vUv.y + .5, v * .5); const vec2 ex = vec2(.005, 0.0), ey = vec2(0.0, .005); const vec3 third = vec3(.333);
-    vec3 col = mix(texture2D(uSkin, a).rgb, texture2D(uUnder, b).rgb, belly);
-    float h = dot(col, third), hx = dot(mix(texture2D(uSkin, a + ex).rgb, texture2D(uUnder, b + ex).rgb, belly), third), hy = dot(mix(texture2D(uSkin, a + ey).rgb, texture2D(uUnder, b + ey).rgb, belly), third);
-    vec3 V = normalize(cameraPosition - vW), N = normalize(normalize(vN) - 3.2 * ((hx - h) * normalize(vRound) + (hy - h) * normalize(vAlong)));   // rilievo dalle pieghe della foto
-    vec3 Lh = normalize(uHole - vW), Lf = normalize(vec3(-.45, .5, .75));
-    float warm = max(dot(N, Lh), 0.0), fill = max(dot(N, Lf), 0.0), rim = pow(1.0 - max(dot(normalize(vN), V), 0.0), 2.8);
-    vec3 c = col * (.2 + warm * vec3(1.0, .7, .5) + fill * vec3(.55, .65, 1.0));
-    c += rim * mix(vec3(.16, .1, .42), vec3(.7, .38, .18), smoothstep(0.0, .6, warm)) * .65;
-    c += pow(max(dot(reflect(-Lf, N), V), 0.0), 28.0) * vec3(.22, .27, .45);
-    float vein = smoothstep(.45, .8, max(col.r, col.b));
-    c += vein * mix(vec3(.7, .4, 1.0), vec3(1.0, .7, .3), step(col.b, col.r)) * (.2 + .65 * pow(.5 + .5 * sin(uTime * 3.0 + u * 34.0 + uPh), 4.0));
-    gl_FragColor = vec4(c, 1.0);
-  }`;
-
-const EYE_FS = `
-  uniform sampler2D uEye, uUnder; uniform float uOpen, uTime;
-  varying vec2 vP;
-  void main() {
-    float r = length(vP); if (r > 1.0) discard;
-    // chiuso: una ventosa a palpebra presa dalla foto
-    float c = cos(-.45), s = sin(-.45); vec2 q = mat2(c, s, -s, c) * vP;
-    vec3 col = texture2D(uUnder, vec2(.1924, .8223) + q * .089).rgb * 1.15;
-    float ap = uOpen * .5 * max(0.0, 1.0 - vP.x * vP.x / .52), d = abs(vP.y - .015) - ap;
-    if (ap > .004) {
-      vec3 eye = texture2D(uEye, vec2(.5, .4902) + vP * .252).rgb * (1.05 + .12 * sin(uTime * 2.6));
-      eye *= .45 + .55 * smoothstep(0.0, .13, -d);   // l'ombra delle palpebre
-      col = mix(col, eye, smoothstep(.02, -.02, d));
-      col += vec3(.95, .7, .35) * exp(-abs(d) * 45.0) * .22 * uOpen;
+    vec4 t = texture2D(uMap, vUv); if (t.a < .35) discard;
+    vec2 px = vec2(vUv.x, 1.0 - vUv.y) * 1024.0, d = px - vec2(${HOLE_PX[0]}.0, ${HOLE_PX[1]}.0); float r = length(d) / ${HOLE_R}.0;
+    vec3 col = t.rgb;
+    // il vortice gira: due copie ruotate che si danno il cambio, solo sul gas chiaro intorno al buco
+    float lum = dot(col, vec3(.3, .5, .2)), m = smoothstep(2.9, 1.5, r) * smoothstep(.22, .5, lum) * step(1.0, r);
+    if (m > .001) {
+      float k = 1.7 / pow(max(r, 1.0), 1.5), p0 = fract(uTime * .22), p1 = fract(p0 + .5), w = abs(p0 * 2.0 - 1.0);
+      float a0 = (p0 - .5) * k, a1 = (p1 - .5) * k;
+      vec2 q0 = mat2(cos(a0), sin(a0), -sin(a0), cos(a0)) * d, q1 = mat2(cos(a1), sin(a1), -sin(a1), cos(a1)) * d;
+      vec3 c0 = texture2D(uMap, vec2(.0, 1.0) + vec2(1.0, -1.0) * (q0 + vec2(${HOLE_PX[0]}.0, ${HOLE_PX[1]}.0)) / 1024.0).rgb;
+      vec3 c1 = texture2D(uMap, vec2(.0, 1.0) + vec2(1.0, -1.0) * (q1 + vec2(${HOLE_PX[0]}.0, ${HOLE_PX[1]}.0)) / 1024.0).rgb;
+      col = mix(col, mix(c0, c1, w) * 1.08, m);
     }
-    col += vec3(.1, .07, .22) * smoothstep(.6, 1.0, r);
+    float vein = smoothstep(.06, .2, col.r - col.g) * (1.0 - smoothstep(.55, .8, lum));
+    col += vein * vec3(.22, .04, .2) * pow(.5 + .5 * sin(uTime * 2.2 - length(d) * .03), 3.0);
+    col *= .9 + .1 * smoothstep(1.0, 3.0, r);
+    col += vec3(.75, .62, 1.0) * exp(-pow((r - 1.1) / .07, 2.0)) * (.35 + .2 * sin(uTime * 3.0 + atan(d.y, d.x) * 3.0));
+    col = mix(col, vec3(0.0), smoothstep(1.04, .97, r));
     gl_FragColor = vec4(col, 1.0);
   }`;
 
-const HOLE_FS = `
-  uniform sampler2D uSky; uniform float uT, uRs, uSkyOn; uniform vec3 uC;
-  varying vec2 vP; varying vec3 vW;
-  ${NOISE}
-  float flow(float dr, float a) { a += uT * 3.2 / (dr * sqrt(dr)); vec2 c = vec2(cos(a), sin(a));
-    return .6 * n3(vec3(c * dr * 1.7, dr * 3.1)) + .4 * n3(vec3(c * dr * 4.5, dr * 11.0)); }
-  vec3 heat(float dr) { return mix(mix(vec3(1.0, .93, .8), vec3(1.0, .46, .1), smoothstep(1.4, 2.4, dr)), vec3(.36, .13, .75), smoothstep(2.3, 3.7, dr)); }
+// occhio: la palpebra e' la pelle della foto tirata giu' (o su) sopra la mandorla
+const EYE_FS = `
+  uniform sampler2D uMap; uniform float uOpen, uTime; uniform vec2 uLook; varying vec2 vUv;
   void main() {
-    float r = length(vP), cs = cos(.24), sn = sin(.24); vec2 q = mat2(cs, -sn, sn, cs) * vP;
-    float shadow = smoothstep(1.03, .97, r);
-    // le stelle dietro si piegano intorno
-    vec3 bg = vec3(0.0); float lens = smoothstep(3.6, 1.9, r);
-    if (uSkyOn > .5 && lens > .001) {
-      vec3 d = normalize(vW - cameraPosition), ax = normalize(uC - cameraPosition), side = normalize(d - ax * dot(d, ax) + 1e-5);
-      float th = uRs / length(uC - cameraPosition); vec3 dd = normalize(ax + side * (r - 2.2 / max(r, .6)) * th);
-      vec3 k = texture2D(uSky, vec2(fract(atan(dd.z, -dd.x) / 6.2831853), 1.0 - acos(clamp(dd.y, -1.0, 1.0)) / 3.1415927)).rgb;
-      bg = mix(vec3(dot(k, vec3(.3, .5, .2))), k, .82) * .86 * lens * (1.0 - shadow);
+    vec2 p = vec2(vUv.x, 1.0 - vUv.y) * 1024.0;
+    float u = (p.x - 485.0) / 390.0, k = max(0.0, 1.0 - u * u), yc = 575.0;
+    float edge = length((p - vec2(490.0, 540.0)) / vec2(500.0, 350.0)); if (edge > 1.0) discard;
+    float up = p.y < yc ? 1.0 : 0.0, h = (up > .5 ? 250.0 : 145.0) * k, y = p.y - yc, o = uOpen;
+    vec3 col = texture2D(uMap, vUv).rgb;
+    if (abs(y) < h) {
+      float lim = h * o;
+      if (abs(y) > lim) {   // coperto: pelle presa da sopra (o sotto) l'occhio
+        float ys = y + sign(y) * (h - lim);
+        ys += sign(y) * 14.0;
+        col = texture2D(uMap, vec2(p.x, 1024.0 - (yc + ys)) / vec2(1024.0) ).rgb * (.72 + .28 * smoothstep(0.0, 60.0, abs(y) - lim));
+      } else {
+        vec2 q = p - uLook * smoothstep(230.0, 60.0, length(p - vec2(512.0, 520.0)));
+        col = texture2D(uMap, vec2(q.x, 1024.0 - q.y) / 1024.0).rgb * (1.08 + .12 * sin(uTime * 2.4));
+        col *= .5 + .5 * smoothstep(0.0, 55.0, lim - abs(y));
+      }
+      col += vec3(.55, .35, .75) * exp(-abs(abs(y) - lim) / 9.0) * .3 * o;
     }
-    vec3 e = vec3(0.0);
-    // il disco: la meta' davanti passa sopra l'ombra, quella dietro e' coperta
-    float dr = length(vec2(q.x, q.y / .17));
-    if (q.y < 0.0 || r > 1.0) { float m = smoothstep(1.3, 1.6, dr) * smoothstep(3.9, 2.1, dr); if (m > 0.0) { float f = flow(dr, atan(q.y / .17, q.x));
-      e += heat(dr) * m * pow(.35 + f * 1.25, 2.4) * (1.0 - .5 * q.x / dr); } }
-    // la luce del disco dietro, piegata sopra (e poco sotto) l'ombra
-    float m2 = smoothstep(1.01, 1.1, r) * smoothstep(1.95, 1.3, r);
-    if (m2 > 0.0) { float up = q.y / r, w = smoothstep(-.25, .75, up) + .34 * smoothstep(-.3, -.9, up), a = atan(q.y, q.x), d2 = 1.45 + (r - 1.04) * 2.6;
-      e += heat(d2) * m2 * w * pow(.35 + flow(d2, a) * 1.2, 2.2) * .85; }
-    e += vec3(1.0, .82, .6) * exp(-pow((r - 1.04) / .022, 2.0)) * .95;
-    e += vec3(.3, .12, .5) * exp(-max(r - 1.0, 0.0) * 1.9) * .2 * (1.0 - shadow);
-    e *= smoothstep(4.0, 3.2, max(abs(vP.x), abs(vP.y)));
-    gl_FragColor = vec4(bg + 1.0 - exp(-e * 1.25), max(shadow, lens * uSkyOn));
+    gl_FragColor = vec4(col * .92, smoothstep(1.0, .72, edge));
   }`;
 
-const PLANET_FS = `
-  uniform float uCrack, uTime; uniform vec3 uHole; varying vec3 vP, vN, vW;
-  ${NOISE}
-  float fbm(vec3 p) { return .55 * n3(p) + .3 * n3(p * 2.3) + .15 * n3(p * 5.1); }
+const ARM_VS = `attribute float shade; varying vec2 vUv; varying float vShade; varying vec3 vW;
+  void main() { vUv = uv; vShade = shade; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+const ARM_FS = `
+  uniform sampler2D uMap; uniform float uTime, uTint, uPh; uniform vec3 uHole; varying vec2 vUv; varying float vShade; varying vec3 vW;
   void main() {
-    vec3 N = normalize(vN), V = normalize(cameraPosition - vW), L = normalize(vec3(-.6, .45, .55)), Lh = normalize(uHole - vW);
-    float land = smoothstep(.46, .56, fbm(vP * 2.1));
-    vec3 col = mix(vec3(.05, .14, .28), mix(vec3(.2, .16, .1), vec3(.36, .3, .24), fbm(vP * 7.0)), land);
-    col = mix(col, vec3(.75, .78, .85), smoothstep(.56, .7, fbm(vP * 3.4 + vec3(uTime * .05))) * .7);
-    vec3 c = col * (.07 + max(dot(N, L), 0.0) * 1.15 + max(dot(N, Lh), 0.0) * vec3(.9, .5, .25));
-    c += vec3(.25, .45, .9) * pow(1.0 - max(dot(N, V), 0.0), 2.5) * .7;
-    if (uCrack > .001) { float f = fbm(vP * 2.6 + 11.0), g = fbm(vP * 5.3 + 3.0);
-      float lines = max(smoothstep(.055 * uCrack, 0.0, abs(f - .5)), smoothstep(.035 * uCrack, 0.0, abs(g - .52)) * smoothstep(.3, .9, uCrack));
-      c = mix(c, c * (1.0 - .5 * uCrack), 1.0 - lines) + mix(vec3(1.0, .3, .04), vec3(1.0, .85, .5), lines) * lines * (1.0 + 1.4 * uCrack);
-      c += vec3(1.0, .4, .08) * uCrack * uCrack * .22; }
-    gl_FragColor = vec4(c, 1.0);
+    vec4 t = texture2D(uMap, vUv); float a = t.a * smoothstep(.01, .24, vUv.x); if (a < .04) discard;
+    vec3 c = t.rgb * uTint * mix(.55, .92, smoothstep(.08, .45, vUv.x));
+    float near = 1.0 - smoothstep(6.0, 34.0, distance(vW.xy, uHole.xy));
+    c += vec3(.20, .12, .34) * near * (.35 + t.r);
+    c += smoothstep(.07, .2, t.r - t.g) * vec3(.3, .05, .26) * pow(.5 + .5 * sin(uTime * 2.6 - vUv.x * 16.0 + uPh), 4.0);
+    gl_FragColor = vec4(c * vShade, a);
   }`;
 
 export function createAbisso({ renderer, camera, player, audio, say, low = false }) {
   const A = { active: false, t: 0, ready: false };
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x000004);
   const sc = new THREE.PerspectiveCamera(68, 1, .2, 2500); A.scene = scene; A.camera = sc;
-  const loader = new THREE.TextureLoader();
-  const load = (n, repeat) => new Promise((res, rej) => { const t = loader.load(TEX(n), () => res(t), undefined, rej); if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = low ? 2 : 4; });
-  const clock = { value: 0 }, hole = { value: HOLE };
+  const being = new THREE.Group(); being.name = 'essere-cosmico'; scene.add(being);
+  const clock = { value: 0 }, hole = { value: new THREE.Vector3() };
   let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const arms = [], eyes = [];
-  let sky = null, disc = null, planet = null, debris = null, motes = null, debrisDir = [], uSkyOn = { value: 0 }, snd = null, veil = null, keep = null, pr = 0, said = 0;
+  let sky = null, glow = null, motes = null, snd = null, veil = null, keep = null, pr = 0, said = 0, opened = 0;
 
-  const build = (skin, under, eyeTex, panorama, skyOk) => {
+  const radial = (stops) => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); for (const [k, v] of stops) gr.addColorStop(k, v); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); };
+
+  const build = (body, arm, eye, panorama, skyOk) => {
     sky = new THREE.Mesh(new THREE.SphereGeometry(900, 40, 24), spaceSkyMaterial(panorama)); sky.renderOrder = -10; sky.frustumCulled = false; sky.visible = skyOk; scene.add(sky);
-    uSkyOn.value = skyOk ? 1 : 0;
-    const HS = RS * 4;
-    disc = new THREE.Mesh(new THREE.PlaneGeometry(HS * 2, HS * 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, premultipliedAlpha: true,
-      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-      uniforms: { uSky: { value: panorama }, uT: clock, uRs: { value: RS }, uSkyOn, uC: hole },
-      vertexShader: `varying vec2 vP; varying vec3 vW; void main() { vP = position.xy / ${RS.toFixed(1)}; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: HOLE_FS }));
-    disc.position.copy(HOLE); disc.frustumCulled = false; disc.renderOrder = 2; scene.add(disc);
 
-    const tube = new THREE.PlaneGeometry(1, 1, low ? 90 : 140, low ? 14 : 22);
-    for (const [i, a] of ARMS.entries()) {
-      const c = new THREE.CatmullRomCurve3(a.pts, false, 'centripetal'), base = c.getSpacedPoints(N - 1), len = c.getLength();
-      // nel tratto avvolto il ventre guarda il pianeta
-      const wrapFrom = a.wrap ? base.findIndex((p) => p.distanceTo(PLANET) < PR + 3) : N;
-      const U = { uP: { value: base.map((p) => p.clone()) }, uB: { value: base.map(() => V(0, 0, 1)) }, uR: { value: a.r }, uGrow: { value: .4 }, uTime: clock, uPh: { value: i * 2.1 },
-        uRep: { value: Math.max(2, Math.round(len / (a.r * 5))) }, uSkin: { value: skin }, uUnder: { value: under }, uHole: hole };
-      const m = new THREE.Mesh(tube, new THREE.ShaderMaterial({ uniforms: U, vertexShader: TUBE_VS, fragmentShader: TUBE_FS, fog: false, side: THREE.DoubleSide }));
-      m.frustumCulled = false; scene.add(m);
-      arms.push({ ...a, i, base, wrapFrom, U });
-    }
-    const dome = new THREE.PlaneGeometry(2, 2, 14, 14), pos = dome.attributes.position;
-    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i); pos.setZ(i, .42 * Math.sqrt(Math.max(0, 1 - x * x - y * y))); }
-    for (const a of arms) if (a.eyes) for (const [k, u] of [.36, .48, .59, .69, .775, .85].entries()) {
-      const U = { uEye: { value: eyeTex }, uUnder: { value: under }, uOpen: { value: 0 }, uTime: clock };
-      const m = new THREE.Mesh(dome, new THREE.ShaderMaterial({ uniforms: U, vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: EYE_FS, fog: false }));
-      m.frustumCulled = false; m.matrixAutoUpdate = false; scene.add(m);
-      eyes.push({ m, U, a, u: u + (rnd() - .5) * .03, at: 6.5 + rnd() * .9 + k * .06, blink: 1.5 + rnd() * 3, side: (rnd() - .5) * .5 });
+    // un alone viola dietro: la sagoma scura si legge contro lo spazio
+    glow = new THREE.Mesh(new THREE.PlaneGeometry(92, 92), new THREE.MeshBasicMaterial({ map: radial([[0, 'rgba(150,110,255,.55)'], [.35, 'rgba(110,60,170,.3)'], [1, 'rgba(40,10,70,0)']]), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    glow.position.set(HX, HY, -7); glow.renderOrder = -5; being.add(glow);
+
+    const plane = new THREE.PlaneGeometry(W, W, 48, 48), p = plane.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setZ(i, bulge(p.getX(i), p.getY(i)));
+    const skin = new THREE.Mesh(plane, new THREE.ShaderMaterial({ uniforms: { uMap: { value: body }, uTime: clock }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: BODY_FS, fog: false }));
+    skin.name = 'essere-corpo'; skin.frustumCulled = false; being.add(skin);
+
+    for (const [x, y, half, deg, when] of EYES) {
+      const [ex, ey] = at(x, y), size = half * PXU * 1024 / 390 * 1.22, a = deg * Math.PI / 180;
+      // l'angolo e' quello dell'asse lungo; la foto ha l'asse orizzontale e la palpebra di sopra in alto
+      const roll = a > Math.PI / 2 ? a - Math.PI : a < -Math.PI / 2 ? a + Math.PI : a;
+      const U = { uMap: { value: eye }, uOpen: { value: 0 }, uTime: clock, uLook: { value: new THREE.Vector2() } };
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.ShaderMaterial({ uniforms: U, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: EYE_FS, transparent: true, depthWrite: false, fog: false }));
+      m.position.set(ex, ey, bulge(ex, ey) + .5); m.rotation.z = roll; m.renderOrder = 4; m.frustumCulled = false; being.add(m);
+      eyes.push({ m, U, when, blink: 2.2 + rnd() * 3, big: half > 31 });
     }
 
-    planet = new THREE.Mesh(new THREE.SphereGeometry(PR, 48, 32), new THREE.ShaderMaterial({ uniforms: { uCrack: { value: 0 }, uTime: clock, uHole: hole }, fog: false,
-      vertexShader: `varying vec3 vP, vN, vW; void main() { vP = position / ${PR.toFixed(1)}; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: PLANET_FS }));
-    planet.position.copy(PLANET); planet.frustumCulled = false; scene.add(planet);
-    const rock = new THREE.IcosahedronGeometry(1, 0).toNonIndexed(), rp = rock.attributes.position, shade = [];
-    for (let i = 0; i < rp.count; i += 3) { const n = V(0, 0, 0); for (let j = 0; j < 3; j++) n.add(tmp.fromBufferAttribute(rp, i + j)); const l = .12 + 1.1 * Math.max(0, n.normalize().dot(V(-.5, .5, .7).normalize())); for (let j = 0; j < 3; j++) shade.push(l, l, l); }
-    for (let i = 0; i < rp.count; i++) { const k = .6 + .8 * Math.abs(Math.sin(rp.getX(i) * 7 + rp.getY(i) * 3)); rp.setXYZ(i, rp.getX(i) * k, rp.getY(i) * k * .7, rp.getZ(i) * k); }   // schegge, non dadi
-    rock.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3));
-    debris = new THREE.InstancedMesh(rock, new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, fog: false }), 70); debris.frustumCulled = false; debris.visible = false; scene.add(debris);
-    const col = new THREE.Color();
-    for (let i = 0; i < 70; i++) { debrisDir.push({ d: V(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1).normalize(), v: .4 + rnd(), s: .07 + rnd() ** 3 * .55, lag: rnd() * .5 });
-      debris.setColorAt(i, col.setRGB(.5 + rnd() * .5, .2 + rnd() * .2, .06).multiplyScalar(rnd() < .4 ? 1 : .35)); }
+    const SEG = low ? 26 : 44;
+    for (const [i, [x, y, deg, len, curl, back, reach]] of ARMS.entries()) {
+      const g = new THREE.BufferGeometry(), pos = new Float32Array((SEG + 1) * 6), uv = new Float32Array((SEG + 1) * 4), shade = new Float32Array((SEG + 1) * 2), idx = [];
+      const flip = Math.cos(deg * Math.PI / 180) < 0;                                          // le ventose guardano sempre in basso
+      for (let s = 0; s <= SEG; s++) { uv.set([s / SEG, flip ? 0 : 1, s / SEG, flip ? 1 : 0], s * 4); if (s < SEG) { const q = s * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('shade', new THREE.BufferAttribute(shade, 1).setUsage(THREE.DynamicDrawUsage)); g.setIndex(idx);
+      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uMap: { value: arm }, uTime: clock, uTint: { value: back ? .5 : 1 }, uPh: { value: i * 2.3 }, uHole: hole }, vertexShader: ARM_VS, fragmentShader: ARM_FS, side: THREE.DoubleSide, transparent: true, forceSinglePass: true, fog: false }));
+      m.renderOrder = back ? -1 : 2; m.name = 'essere-tentacolo'; m.frustumCulled = false; being.add(m);
+      const root = at(x, y), z0 = back ? -2.5 - rnd() * 2 : bulge(...root) + .2 + (i % 3) * .12;
+      arms.push({ m, pos, shade, SEG, root, z0, a: deg * Math.PI / 180, len, curl, back, reach, ph: i * 1.73, speed: .55 + rnd() * .35, width: len * (210 / 1254) * (back ? 1.05 : .98) });
+    }
 
-    // polvere che viene risucchiata
-    const NM = low ? 160 : 300, p = new Float32Array(NM * 3), from = Array.from({ length: NM }, () => V((rnd() - .5) * 90, (rnd() - .5) * 110, -rnd() * 110));
-    const dot = document.createElement('canvas'); dot.width = dot.height = 32; const g = dot.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-    gr.addColorStop(0, '#fff'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
-    motes = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(p, 3)), new THREE.PointsMaterial({ map: new THREE.CanvasTexture(dot), color: 0xffd9b0, size: .35, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    // polvere che viene risucchiata nel buco
+    const NM = low ? 180 : 340, pts = new Float32Array(NM * 3), from = Array.from({ length: NM }, () => new THREE.Vector3((rnd() - .5) * 110, (rnd() - .5) * 140, -rnd() * 90 - 10));
+    motes = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pts, 3)), new THREE.PointsMaterial({ map: radial([[0, '#fff'], [1, 'rgba(255,255,255,0)']]), color: 0xcbb8ff, size: .45, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
     motes.frustumCulled = false; motes.userData.from = from; motes.userData.ph = from.map(() => rnd()); scene.add(motes);
   };
 
-  const tmp = V(0, 0, 0), C = V(0, 0, 0), T = V(0, 0, 0), Nv = V(0, 0, 0), X = V(0, 0, 0), Y = V(0, 0, 0), Z = V(0, 0, 0), up = V(0, 1, 0), pc = V(0, 0, 0), pull = V(0, 0, 0), mx = new THREE.Matrix4(), one = V(1, 1, 1), qz = new THREE.Quaternion();
+  // il nastro segue una curva fatta di piccoli angoli: si piega senza allungarsi
+  const bend = (arm, t) => {
+    const { pos, shade, SEG, root, a, len, curl, ph, speed, width } = arm;
+    const unfurl = ss(.6, 7.5, t + (ph % 1.4)), grab = arm.reach * ss(7.8, 11.6, t), step = len * (.8 + .2 * unfurl) / SEG;
+    let x = root[0], y = root[1], z = arm.z0;
+    for (let i = 0; i <= SEG; i++) {
+      const s = i / SEG, wave = Math.sin(t * speed * 1.7 - s * 5.2 + ph) * .55 * s + Math.sin(t * speed * .9 + s * 2.6 + ph * 2) * .25 * s;
+      const th = a + wave + curl * (s * s * (1.25 + .5 * Math.sin(t * speed + ph)) + (1 - unfurl) * s * 2.2) * (1 - .6 * grab);
+      const nx = -Math.sin(th), ny = Math.cos(th), w = width * .5, q = i * 6;
+      pos[q] = x + nx * w; pos[q + 1] = y + ny * w; pos[q + 2] = z; pos[q + 3] = x - nx * w; pos[q + 4] = y - ny * w; pos[q + 5] = z;
+      const lit = arm.back ? .75 - .35 * s : 1 - .3 * s * (1 - grab); shade[i * 2] = shade[i * 2 + 1] = lit;
+      x += Math.cos(th) * step; y += Math.sin(th) * step; z += step * (grab * s * 1.35 + Math.sin(t * .6 + ph + s * 3) * .12 * s);
+    }
+    arm.m.geometry.attributes.position.needsUpdate = arm.m.geometry.attributes.shade.needsUpdate = true;
+  };
+
+  const ring = new THREE.Vector3(), tmp = new THREE.Vector3(), home = new THREE.Vector3(), dive = new THREE.Vector3();
   const pose = (t) => {
     clock.value = t;
-    // la visuale: ferma, trascinata piano verso il buco, poi sempre piu' forte
-    const late = Math.max(0, t - 8.5), shake = .12 * ss(5.2, 5.8, t) * (1 - ss(7.4, 8.4, t));
-    sc.position.set(Math.sin(t * .5) * .6 + Math.sin(t * 41) * shake, Math.sin(t * .37) * .4 + Math.sin(t * 33) * shake, -t * .9 - late * late * .9);
-    sc.quaternion.copy(camera.quaternion); sc.aspect = camera.aspect; sc.fov = (camera.userData.baseFov || camera.fov) * (1 + .12 * ss(9.5, DUR, t)); sc.updateProjectionMatrix();
-    sky.position.copy(sc.position); disc.lookAt(sc.position);
-    // il pianeta: stretto, spaccato, trascinato dentro
-    const squeeze = ss(4.8, 6.4, t), drag = ss(7, 10.8, t) ** 1.6;
-    pc.copy(PLANET).lerp(HOLE, drag * .93); pull.subVectors(pc, PLANET);
-    planet.position.copy(pc); planet.scale.set(1 - .13 * squeeze, 1 + .14 * squeeze, 1 - .13 * squeeze).multiplyScalar(1 - .55 * drag); planet.rotation.y = t * .25;
-    planet.material.uniforms.uCrack.value = ss(5.2, 7.2, t);
-    const burst = ss(6.6, 9.5, t); debris.visible = burst > 0 && t < 11;
-    if (debris.visible) {
-      for (const [i, d] of debrisDir.entries()) { const k = Math.max(0, burst - d.lag * .4), suck = ss(.45 + d.lag, 1.3 + d.lag * .4, k + drag * .6);
-        tmp.copy(PLANET).addScaledVector(d.d, PR + k * d.v * 9).lerp(HOLE, suck * .9);
-        mx.compose(tmp, qz.setFromAxisAngle(d.d, t * d.v * 3), X.copy(one).multiplyScalar(d.s * Math.min(1, k * 5) * (1 - suck * .7))); debris.setMatrixAt(i, mx); }
-      debris.instanceMatrix.needsUpdate = true;
-    }
-    // i tentacoli: escono, ondeggiano, si voltano per mostrare il ventre e alla fine si stringono su di te
-    const close = ss(8.8, 12, t), turn = 1 - ss(5.6, 7, t);
-    for (const a of arms) {
-      const U = a.U, out = ss(a.at, a.at + 6, t);
-      U.uGrow.value = lerp(a.eyes || a.wrap ? .34 : .6, 1, a.wrap ? ss(.2, 4.9, t) : out);
-      for (let j = 0; j < N; j++) {
-        const s = j / (N - 1), p = U.uP.value[j].copy(a.base[j]), inWrap = j >= a.wrapFrom;
-        const amp = (inWrap ? .12 : 2.3 * s) * (a.wrap && !inWrap ? .6 : 1), w = t * 1.15 - s * 7 + a.i * 1.9;
-        p.x += Math.sin(w) * amp; p.y += Math.cos(w * .83 + a.i) * amp; p.z += Math.sin(w * .6 + 2) * amp * .5;
-        if (inWrap) {   // le spire si serrano, poi portano via il pianeta
-          p.sub(PLANET); p.x *= 1 - .14 * squeeze; p.z *= 1 - .14 * squeeze; p.multiplyScalar(1 - .5 * drag); p.add(pc);
-        } else if (a.wrap) p.addScaledVector(pull, ss(.1, a.wrapFrom / (N - 1), s));
-        else if (a.eyes) { const k = close * ss(.4, .85, s);   // verso il centro dello sguardo e un po' piu' vicino
-          p.x = lerp(p.x, sc.position.x + (p.x - sc.position.x) * .34, k); p.y = lerp(p.y, sc.position.y + (p.y - sc.position.y) * .34, k); p.z = lerp(p.z, sc.position.z - 17 - (j % 3), k); }
-        const b = U.uB.value[j];
-        if (inWrap) b.subVectors(pc, p).normalize();
-        else { b.subVectors(sc.position, p).normalize(); T.subVectors(a.base[Math.min(N - 1, j + 1)], a.base[Math.max(0, j - 1)]).normalize();
-          b.applyAxisAngle(T, turn * 2.2 * Math.sin(s * 8 + t * .7 + a.i) * (a.eyes ? 1 : .6)); }
-      }
-    }
-    // gli occhi sul ventre
+    const shake = .16 * ss(6.9, 7.1, t) * (1 - ss(7.5, 8.4, t)), k = ss(10.6, DUR, t) ** 1.7;
+    sc.position.set(Math.sin(t * 47) * shake, Math.sin(t * 39) * shake, 0);
+    sc.quaternion.copy(camera.quaternion); sc.aspect = camera.aspect; sc.fov = (camera.userData.baseFov || camera.fov) * (1 + .14 * k); sc.updateProjectionMatrix();
+    sky.position.copy(sc.position);
+    // lontano, poi sempre piu' vicino; alla fine il buco nero ti viene addosso
+    home.set(Math.sin(t * .23) * 1.6, 3 + Math.sin(t * .41) * .9 - ss(8, 11, t) * 1.5, -(lerp(168, 112, ss(0, 7.6, t)) - 44 * ss(7.6, 11.4, t)));
+    dive.set(-HX, -HY, -4.6 - bulge(HX, HY));
+    being.position.copy(home).lerp(dive, k);
+    being.rotation.set(Math.sin(t * .31) * .05 * (1 - k), Math.sin(t * .27 + 1) * .14 * (1 - k), Math.sin(t * .19) * .05);
+    being.scale.setScalar(1 + .012 * Math.sin(t * 1.4));
+    being.updateMatrixWorld();
+    hole.value.set(HX, HY, bulge(HX, HY)).applyMatrix4(being.matrixWorld);
+    for (const arm of arms) bend(arm, t);
     for (const e of eyes) {
-      const a = e.a, s = e.u * a.U.uGrow.value, P = a.U.uP.value, f = s * (N - 1), i = Math.min(Math.floor(f), N - 2), r = radius(a.r, e.u);
-      curve(P, s, C); T.subVectors(curve(P, s + .006, tmp), curve(P, s - .006, X)).normalize();
-      Nv.copy(a.U.uB.value[i]).lerp(a.U.uB.value[i + 1], f - i); Nv.addScaledVector(T, -Nv.dot(T)).normalize();
-      Nv.applyAxisAngle(T, e.side);
-      C.addScaledVector(Nv, r * .84);
-      Z.subVectors(sc.position, C).normalize().multiplyScalar(.75).add(Nv).normalize(); X.crossVectors(up, Z).normalize(); Y.crossVectors(Z, X);
-      const size = r * 1.02; mx.makeBasis(X.multiplyScalar(size), Y.multiplyScalar(size), Z.multiplyScalar(size)).setPosition(C); e.m.matrix.copy(mx); e.m.matrixWorldNeedsUpdate = true;
-      const phase = (t - e.at) % e.blink, shut = t > e.at + .8 && phase < .16 ? Math.sin(phase / .16 * Math.PI) : 0;
-      e.U.uOpen.value = ss(e.at, e.at + .55, t) * (1 - shut);
+      const since = t - e.when, phase = since % e.blink, shut = since > 1.2 && phase < .18 ? Math.sin(phase / .18 * Math.PI) : 0;
+      e.U.uOpen.value = ss(0, e.big ? 1.3 : .55, since) * (1 - shut);
+      // le pupille ti cercano
+      tmp.copy(sc.position); e.m.worldToLocal(tmp); e.U.uLook.value.set(THREE.MathUtils.clamp(tmp.x * 2.2, -60, 60), THREE.MathUtils.clamp(-tmp.y * 2.2, -30, 30));
     }
-    const P = motes.geometry.attributes.position, speed = .09 + .3 * ss(8, DUR, t);
-    for (const [i, from] of motes.userData.from.entries()) { const k = (motes.userData.ph[i] + t * speed) % 1; tmp.copy(from).lerp(HOLE, k * k); P.setXYZ(i, tmp.x, tmp.y, tmp.z); }
+    const P = motes.geometry.attributes.position, speed = .07 + .28 * ss(8, DUR, t);
+    for (const [i, from] of motes.userData.from.entries()) { const q = (motes.userData.ph[i] + t * speed) % 1; ring.copy(from).sub(hole.value).setZ(0).setLength(3.7).add(hole.value); tmp.copy(from).lerp(ring, q * q); P.setXYZ(i, tmp.x, tmp.y, tmp.z); }
     P.needsUpdate = true;
   };
 
   let failed = false;
   A.prepare = async () => {
     try {
-      const shared = sharedSpaceSky(), [skyOk, skin, under, eyeTex] = await Promise.all([shared.ready, load('pelle', true), load('ventose', true), load('occhio')]);
-      build(skin, under, eyeTex, shared.target.texture, skyOk !== false);
-      for (const t of [skin, under, eyeTex]) renderer.initTexture?.(t);
-      sc.aspect = camera.aspect; pose(8); debris.visible = true; renderer.compile(scene, sc); A.ready = true;
+      const loader = new THREE.TextureLoader();
+      const load = (n) => loader.loadAsync(TEX(n)).then((t) => { t.anisotropy = low ? 2 : 4; return t; });
+      const shared = sharedSpaceSky(), [skyOk, body, arm, eye] = await Promise.all([shared.ready, load('corpo'), load('tentacolo'), load('occhio')]);
+      build(body, arm, eye, shared.target.texture, skyOk !== false);
+      for (const t of [body, arm, eye]) renderer.initTexture?.(t);
+      sc.aspect = camera.aspect; pose(8); renderer.compile(scene, sc); A.ready = true;
     } catch (e) { failed = true; console.warn('abisso', e); }
   };
   // flash: il velo bianco del budello (0..1)
   A.start = (flash) => {
     if (!A.ready || A.active || failed) return false;
-    A.active = true; A.t = 0; veil = flash; said = 0; veil(1);
+    A.active = true; A.t = 0; veil = flash; said = 0; opened = 0; veil(1);
     keep = { speed: player.speedMul }; player.speedMul = 0; player.yaw = 0; player.pitch = 0;
-    pr = renderer.getPixelRatio(); renderer.setPixelRatio(Math.min(pr, low ? .85 : 1.1));
+    pr = renderer.getPixelRatio(); renderer.setPixelRatio(Math.min(pr, low ? 1 : 1.5));
     snd = audio.space?.(DUR, 1);
     return true;
   };
@@ -284,10 +205,13 @@ export function createAbisso({ renderer, camera, player, audio, say, low = false
     if (!A.active) return;
     const t = A.t += dt;
     pose(Math.min(t, DUR));
-    veil(Math.max(1 - ss(.15, 1.5, t), ss(DUR - .9, DUR - .1, t)));
-    if (said === 0 && t > 1.7) { said = 1; say('Non è un buco.', 2400, 'urgent'); }
-    if (said === 1 && t > 5.6) { said = 2; navigator.vibrate?.([60, 40, 90]); audio.heartbeat?.(.8); }
-    if (said === 2 && t > 7.6) { said = 3; say('Ti guardano.', 2400, 'urgent'); navigator.vibrate?.(40); audio.heartbeat?.(1); }
+    veil(Math.max(1 - ss(.15, 1.5, t), ss(DUR - .75, DUR - .08, t)));
+    if (opened < EYES.length && t > EYES[opened][4]) {   // un colpo per ogni occhio; quello in cima e' il peggiore
+      const last = opened === EYES.length - 1; opened++;
+      if (last) { audio.swell?.(3, .8); audio.heartbeat?.(1); navigator.vibrate?.([80, 50, 140]); } else audio.heartbeat?.(.35 + opened * .08);
+    }
+    if (said === 0 && t > 2) { said = 1; say('Non è un buco.', 2600); }
+    if (said === 1 && t > 8) { said = 2; say('Ti guardano.', 2400); }
     if (t >= DUR) { A.active = false; player.speedMul = keep.speed; player.yaw = 0; player.pitch = 0; renderer.setPixelRatio(pr); snd?.stop?.(.4); snd = null; veil(1); }
   };
   A.render = () => renderer.render(scene, sc);

@@ -220,7 +220,7 @@ const loadRooms = () => { try {
   return rooms;
 } catch (_) { return {}; } };
 const loadCkpt = (room) => { try { if (room) { const c = loadRooms()[room]; return c && CK_ST[c.room] ? c : null; } const c = JSON.parse(localStorage.getItem(CK) || 'null'); return c && CK_ST[c.room] ? c : null; } catch (_) { return null; } };
-function saveCkpt(room) { if (!CK_ST[room] || q.get('onda') === 'eclisse' || q.get('mani') === '1' || q.get('abisso') === '1') return;   /* prove: non toccano i salvataggi */ try { const snap = { room, turned: !!flags.turned, door: flags.door || null, weapon: flags.weapon || null, noGun: !!flags.noGun, notes: [...(notes?.found || [])] }; localStorage.setItem(CK, JSON.stringify(snap)); const r = loadRooms(); r[room] = snap; localStorage.setItem(RK, JSON.stringify(r)); } catch (_) {} }
+function saveCkpt(room) { if (!CK_ST[room] || q.get('onda') === 'eclisse' || q.get('mani') === '1') return;   /* prove: non toccano i salvataggi */ try { const snap = { room, turned: !!flags.turned, door: flags.door || null, weapon: flags.weapon || null, noGun: !!flags.noGun, notes: [...(notes?.found || [])] }; localStorage.setItem(CK, JSON.stringify(snap)); const r = loadRooms(); r[room] = snap; localStorage.setItem(RK, JSON.stringify(r)); } catch (_) {} }
 let restoreCk = false, restoreRoom = null, startOverride;
 { const last = loadCkpt(), b = document.getElementById('ckpt'), menu = document.getElementById('cmenu');
   if (b && menu) {
@@ -273,7 +273,7 @@ const say = createNarration({ element: hint, blocked: () => narrativeDirector?.q
 narrativeDirector = createNarrativeDirector({
   read: () => ({ organ, story, sideFold, ward, cellar, tower, wh, morgue, space, combat, scare, dawn, doorEvent, glassEvent, drainPresence, player, flags, ended, paused }), audio, say, speak: whisperLine,
 });
-if (organ && q.get('abisso') === '1') abisso = createAbisso({ renderer, camera, player, audio, say, low: QUAL === 'low' });   // in pausa: solo con ?abisso=1
+if (organ && q.get('abisso') !== '0') abisso = createAbisso({ renderer, camera, player, audio, say, low: QUAL === 'low' });   // in fondo al budello (?abisso=0 lo spegne)
 function narrativeStep(dt) { if(chapel?.occupied)return; narrativeDirector.update(dt); say.update(dt); if (!dawn?.active && !ended && !organ?.busy) story?.update(dt); }
 
 // COME SI GIOCA: due anelli con un puntino che si trascina, uno per metà schermo; ognuno sparisce quando tocchi quella metà (o dopo 14 s)
