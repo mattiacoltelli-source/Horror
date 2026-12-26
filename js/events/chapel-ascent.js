@@ -3,6 +3,7 @@ import * as THREE from 'three';
 // The visit owns a reversible architectural disintegration, then the existing
 // passage. The panorama, sculpture and final narrative remain shared.
 export function createChapelAscent({view,scene,camera,player,controls,audio,fade,soleLight,reduced=false,onCross=()=>{}}){
+ const angelAt=new THREE.Vector3(0,6,-1250);
  const realm=new THREE.Group();realm.name='cappella-oltre-il-sole';realm.visible=false;scene.add(realm);
  const locked=new Float64Array(2),holdPosition=()=>{locked[0]=player.pos.x;locked[1]=player.pos.z;return locked;};
  const fracture=view.monument?.fracture,sun=view.monument?.sun,plan=fracture?.timeline||{statueAt:1,soloAt:23.4,slabAt:25.4,playerAt:25.55,nearAt:30.2,end:30.4};
@@ -10,7 +11,7 @@ export function createChapelAscent({view,scene,camera,player,controls,audio,fade
  const start=new THREE.Vector3(),target=new THREE.Vector3(),delta=new THREE.Vector3(),q0=new THREE.Quaternion(),q1=new THREE.Quaternion(),altarLook=new THREE.Quaternion(),floorLook=new THREE.Quaternion(),columnsLook=new THREE.Quaternion(),statueLook=new THREE.Quaternion(),lastLook=new THREE.Quaternion(),q=new THREE.Quaternion(),euler=new THREE.Euler(0,0,0,'YXZ');
  const fired=new Set();
  const sigil=view.group.getObjectByName('cappella-arte-sigil'),sigilColor=sigil?.material.color.clone(),glowColor=new THREE.Color(0xc25436);
- let sky=null,vision=null,rise=null,bed=null,strain=null,done=null,original=null,lookOwned=false;
+ let sky=null,vision=null,angel=null,rise=null,bed=null,strain=null,done=null,original=null,lookOwned=false;
  const applyLook=()=>{player.yaw=look.manual?look.yaw:look.baseYaw;player.pitch=look.manual?look.pitch:look.basePitch;camera.position.copy(player.pos);camera.quaternion.setFromEuler(euler.set(player.pitch,player.yaw,0));player.forward?.set(0,0,-1).applyQuaternion(camera.quaternion);};
  const lookOwner={updatePlayer(dt){
    if(state.phase!=='lift')return;
@@ -33,6 +34,8 @@ export function createChapelAscent({view,scene,camera,player,controls,audio,fade
  const restore=()=>{releaseLook();sun?.setAbsorption?.(0);sigil?.userData.setRitualActivity?.(0);if(sigilColor)sigil.material.color.copy(sigilColor);if(original){player.speedMul=original.speed;player.lookMul=original.look;player.constrainMove=original.move;camera.fov=original.fov;if(state.phase==='lift'&&soleLight&&original.sunIntensity!=null)soleLight.intensity=original.sunIntensity;camera.updateProjectionMatrix();original=null;}};
  const cross=()=>{
   releaseLook();state.phase='realm';state.age=0;view.group.visible=false;realm.visible=true;onCross();
+  // l'angelo prende il posto della statua (che resta di riserva se l'angelo non c'e')
+  angel=view.monument?.angel?.vision?.(realm,angelAt,camera)?view.monument.angel:null;if(vision)vision.visible=!angel;
   scene.fog.density=0;scene.background?.setHex?.(0x000004);
   player.pos.set(0,2,-1200);player.yaw=0;player.pitch=.13;player.speedMul=0;player.constrainMove=holdPosition;player.lookMul=.65;player.frozen=false;player.speedNow=0;
   camera.fov=68;camera.updateProjectionMatrix();rise?.stop?.(.3);rise=null;bed=audio.blackSun?.([0,7,-1240]);
@@ -50,7 +53,7 @@ export function createChapelAscent({view,scene,camera,player,controls,audio,fade
    look.manual=false;look.yaw=look.baseYaw=player.yaw;look.pitch=look.basePitch=player.pitch;controls?.reset?.();if(controls)controls.lookOnly=true;player.motionOwner=lookOwner;lookOwned=true;
    fracture?.reset();fired.clear();rise=audio.space?.(liftDuration,.20);if(!reduced)strain=audio.collapseScene?.([0,9,-849]);return true;
   },
-  cancel(){stop();restore();fracture?.reset();fired.clear();realm.visible=false;state.phase='idle';state.age=0;done=null;},
+  cancel(){stop();restore();angel?.reset();angel=null;fracture?.reset();fired.clear();realm.visible=false;state.phase='idle';state.age=0;done=null;},
   update(dt){
    if(!(dt>0)||!Number.isFinite(dt)||state.phase==='idle'||state.phase==='done')return;
    state.age+=dt;const t=state.age;
@@ -78,6 +81,7 @@ export function createChapelAscent({view,scene,camera,player,controls,audio,fade
     fade.style.opacity=1-THREE.MathUtils.smoothstep(t,0,1.5)+THREE.MathUtils.smoothstep(t,realmDuration-1.6,realmDuration);
     if(!reduced){const u=Math.min(1,t/realmDuration);player.pos.z=-1200-10*(1-Math.pow(1-u,2));player.pos.y=2+2*u;}
     if(sky)sky.position.copy(player.pos);
+    angel?.update(dt,camera);
     if(t>=realmDuration){fade.style.opacity=1;state.phase='done';stop();restore();player.frozen=true;const callback=done;done=null;callback?.();}
    }
   }
