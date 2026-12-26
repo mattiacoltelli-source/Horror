@@ -8,6 +8,7 @@ import { sharedSpaceSky, spaceSkyMaterial } from '../world/shared-space-sky.js';
 
 const TEX = (n) => `assets/tex/abisso/${n}.webp`;
 const DUR = 13.5, W = 40, PXU = W / 1024, HOLE_PX = [510, 525], HOLE_R = 82;
+const IN = 80 * PXU;   // ogni tentacolo nasce dentro il corpo, dietro il suo moncone, e ne e' il proseguimento
 const ss = (a, b, v) => THREE.MathUtils.smoothstep(v, a, b), lerp = THREE.MathUtils.lerp;
 const at = (x, y) => [(x - 512) * PXU, (512 - y) * PXU];                                    // pixel del corpo -> unita' della scena
 const HX = at(...HOLE_PX)[0], HY = at(...HOLE_PX)[1];
@@ -78,10 +79,10 @@ const ARM_VS = `attribute float shade; varying vec2 vUv; varying float vShade; v
 const ARM_FS = `
   uniform sampler2D uMap; uniform float uTime, uTint, uPh; uniform vec3 uHole; varying vec2 vUv; varying float vShade; varying vec3 vW;
   void main() {
-    vec4 t = texture2D(uMap, vUv); float a = t.a * smoothstep(.01, .24, vUv.x); if (a < .04) discard;
-    vec3 c = t.rgb * uTint * mix(.55, .92, smoothstep(.08, .45, vUv.x));
+    vec4 t = texture2D(uMap, vUv); float a = t.a * smoothstep(.0, .11, vUv.x); if (a < .04) discard;
+    vec3 c = t.rgb * uTint * mix(.38, .92, smoothstep(.08, .45, vUv.x));   // alla base scuro come i monconi
     float near = 1.0 - smoothstep(6.0, 34.0, distance(vW.xy, uHole.xy));
-    c += vec3(.20, .12, .34) * near * (.35 + t.r);
+    c += vec3(.20, .12, .34) * near * (.35 + t.r) * (.35 + .65 * smoothstep(.1, .35, vUv.x));
     c += smoothstep(.07, .2, t.r - t.g) * vec3(.3, .05, .26) * pow(.5 + .5 * sin(uTime * 2.6 - vUv.x * 16.0 + uPh), 4.0);
     gl_FragColor = vec4(c * vShade, a);
   }`;
@@ -128,8 +129,8 @@ export function createAbisso({ renderer, camera, player, audio, say, low = false
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('shade', new THREE.BufferAttribute(shade, 1).setUsage(THREE.DynamicDrawUsage)); g.setIndex(idx);
       const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uMap: { value: arm }, uTime: clock, uTint: { value: back ? .5 : 1 }, uPh: { value: i * 2.3 }, uHole: hole }, vertexShader: ARM_VS, fragmentShader: ARM_FS, side: THREE.DoubleSide, transparent: true, forceSinglePass: true, fog: false }));
       m.renderOrder = back ? -1 : 2; m.name = 'essere-tentacolo'; m.frustumCulled = false; being.add(m);
-      const root = at(x, y), z0 = back ? -2.5 - rnd() * 2 : bulge(...root) + .2 + (i % 3) * .12;
-      arms.push({ m, pos, shade, SEG, root, z0, a: deg * Math.PI / 180, len, curl, back, reach, ph: i * 1.73, speed: .55 + rnd() * .35, width: len * (210 / 1254) * (back ? 1.05 : .98) });
+      const [ax, ay] = at(x, y), root = [ax - Math.cos(deg * Math.PI / 180) * IN, ay - Math.sin(deg * Math.PI / 180) * IN], z0 = back ? -2.5 - rnd() * 2 : bulge(ax, ay) + .2 + (i % 3) * .12;
+      arms.push({ m, pos, shade, SEG, root, z0, a: deg * Math.PI / 180, len: len + IN, curl, back, reach, ph: i * 1.73, speed: .55 + rnd() * .35, width: len * (210 / 1254) * (back ? 1.05 : .98) });
     }
 
     // polvere che viene risucchiata nel buco
@@ -146,7 +147,8 @@ export function createAbisso({ renderer, camera, player, audio, say, low = false
     for (let i = 0; i <= SEG; i++) {
       const s = i / SEG, wave = Math.sin(t * speed * 1.7 - s * 5.2 + ph) * .55 * s + Math.sin(t * speed * .9 + s * 2.6 + ph * 2) * .25 * s;
       const th = a + wave + curl * (s * s * (1.25 + .5 * Math.sin(t * speed + ph)) + (1 - unfurl) * s * 2.2) * (1 - .6 * grab);
-      const nx = -Math.sin(th), ny = Math.cos(th), w = width * .5, q = i * 6;
+      const nx = -Math.sin(th), ny = Math.cos(th), w = width * .5 * (.55 + .45 * ss(.04, .4, s)),   // all'attacco e' stretto come il moncone
+        q = i * 6;
       pos[q] = x + nx * w; pos[q + 1] = y + ny * w; pos[q + 2] = z; pos[q + 3] = x - nx * w; pos[q + 4] = y - ny * w; pos[q + 5] = z;
       const lit = arm.back ? .75 - .35 * s : 1 - .3 * s * (1 - grab); shade[i * 2] = shade[i * 2 + 1] = lit;
       x += Math.cos(th) * step; y += Math.sin(th) * step; z += step * (grab * s * 1.35 + Math.sin(t * .6 + ph + s * 3) * .12 * s);
