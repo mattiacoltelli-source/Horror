@@ -3,7 +3,7 @@
 <canvas id="c"></canvas><button id="b">Ricomincia</button>
 <script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script>
 <script type="module">
-// ?t=secondi fermo a quell'istante · ?d=distanza ?az= ?el= camera attorno alla figura (senza: camera della cappella)
+// ?t=secondi fermo a quell'istante · ?luce=6 per vedere i dettagli · ?d=distanza ?az= ?el= camera attorno alla figura (senza: camera della cappella)
 import * as THREE from 'three';
 import { createAngelFlight } from '../../js/world/angel-flight.js';
 const q = new URLSearchParams(location.search), canvas = document.getElementById('c'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
@@ -13,5 +13,6 @@ const ring = new THREE.Mesh(new THREE.RingGeometry(12, 19, 64), new THREE.MeshBa
 const a = createAngelFlight({ parent: scene, base: '../../assets/', low: q.get('q') === 'low' }); await a.ready; const p = new THREE.Vector3();
 const eye = camera.clone(), cam = () => { if (q.has('d')) { const d = +q.get('d'), az = +(q.get('az') || 0), el = +(q.get('el') || 0); camera.fov = 50; camera.position.copy(a.position).add(p.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(d)); camera.lookAt(a.position); } else { p.copy(a.position); camera.lookAt(p); } camera.updateProjectionMatrix(); camera.updateMatrixWorld(); };
 eye.updateMatrixWorld(); a.start(eye); document.getElementById('b').onclick = () => a.start(eye); window.__a = a;
+if (q.has('luce')) a.group.traverse((o) => { if (o.material?.uniforms?.uFill) o.material.uniforms.uFill.value = +q.get('luce'); });
 if (q.has('t')) { a.seek(+q.get('t'), eye); cam(); renderer.render(scene, camera); window.ok = 1; } else { let last = performance.now(); renderer.setAnimationLoop((n) => { a.update(Math.min(.05, (n - last) / 1000), eye); last = n; cam(); renderer.render(scene, camera); }); }
 </script></html>

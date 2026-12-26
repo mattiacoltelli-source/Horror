@@ -12,7 +12,7 @@ export function createCosmicVisitor({ parent, x, z, player, camera, audio, insta
   const reduced = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const E = createCosmicEntity({ parent, quality: globalThis.__lowQ ? 'low' : 'high', reduced }), V = { entity: E, on: false, t: 0, step: 0, eat: -1, light: .85 };
   E.group.scale.setScalar(3.5); E.group.rotation.y = -Math.PI / 2;
-  const place = () => { const near = THREE.MathUtils.smoothstep(V.t, ARRIVE, 13), k = V.eat < 0 ? 0 : THREE.MathUtils.smoothstep(V.eat, 0, DEVOUR); E.group.position.set(x + 29 - near * 6 - k * 4, .9 + near * .5 + k * 1.1, z + .9 * Math.sin(V.t * .21) * (1 - k)); };
+  const place = () => { const near = THREE.MathUtils.smoothstep(V.t, ARRIVE, 13), k = V.eat < 0 ? 0 : THREE.MathUtils.smoothstep(V.eat, 0, DEVOUR); E.group.position.set(x + 54 - near * 6 - k * 4, .9 + near * .5 + k * 1.1, z + .9 * Math.sin(V.t * .21) * (1 - k)); };
   return Object.defineProperties(V, Object.getOwnPropertyDescriptors({
     ready: E.ready, prepare: (...a) => E.prepare(...a),
     get present() { return V.on && V.step > 0 && V.eat < 0; }, get devouring() { return V.eat >= 0; }, get sated() { return V.eat >= DEVOUR; },
@@ -25,7 +25,7 @@ export function createCosmicVisitor({ parent, x, z, player, camera, audio, insta
       if (V.step === 1 && V.t > UNFOLD) { V.step = 2; E.set('quiete', .9); }
       if (V.step === 2 && V.t > SEEK && V.eat < 0) { V.step = 3; E.set('afferra', 1.5); E.power(.3); audio.whisper?.(1.8, .2); }
       if (V.eat >= 0) { V.eat += dt; const k = Math.min(1, V.eat / DEVOUR); V.light = .85 * (1 - .82 * THREE.MathUtils.smoothstep(k, .12, 1)) + .05 * Math.sin(V.eat * 21) * k * (1 - k) * 2; }
-      if (!E.group.visible) return; place(); E.torch(.10 + .25 * THREE.MathUtils.clamp(1 - (E.group.position.x - player.pos.x - 8) / 14, 0, 1));
+      if (!E.group.visible) return; place(); E.torch(.10 + .25 * THREE.MathUtils.clamp(1 - (E.group.position.x - player.pos.x - 33) / 14, 0, 1));
       E.update(dt, camera, V.viewH ??= (globalThis.innerHeight || 800) * 1.2);
     },
   }));
