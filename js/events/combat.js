@@ -90,7 +90,7 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
   K.prepare = async () => {
     await Promise.all([gunReady, axeReady, handsReady, scare?.loading, smoke.loading]);
     try { await K.setMonster('nurse'); } catch (e) { console.warn('combat preparation', e); }
-    return [gun, axeG, mon, muzzle, scare?.ent, smoke.mesh, ...(photos?.roots || [])].filter(Boolean);
+    return [gun, axeG, mon, muzzle, scare?.ent, smoke.mesh, ...(photos?.roots || []), ...(scare?.eclisse?.roots || [])].filter(Boolean);
   };
   K.begin = async (kind, text, from, limit = 20, calm = null, unarmed = false) => {
     if (K.active || K.starting) return;

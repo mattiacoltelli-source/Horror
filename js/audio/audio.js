@@ -275,6 +275,25 @@ export function createAudio() {
       else { silenced = false; motifScore?.block(3.5); master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(.95, t); noise('bandpass', 900, 5200, 1.1, .05, .85, .2); noise('highpass', 3800, 6500, .8, .004, .5, .14, .06); noise('lowpass', 900, 160, .6, .006, 1, .42, .07); ring([1873, 3127, 4690], .05, 1.1, .06);
         const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(78, t + .06); o.frequency.exponentialRampToValueAtTime(25, t + .8); g.gain.setValueAtTime(0, t + .06); g.gain.linearRampToValueAtTime(.9, t + .066); g.gain.exponentialRampToValueAtTime(.001, t + .95); o.connect(g); g.connect(master); o.start(t + .06); o.stop(t + 1); }
     },
+    // ECLISSE (duello a tempo fermo): vanno dritti al compressore, cosi' si sentono anche con tutto il resto muto
+    eclisse(kind) {
+      if (!ok) return null; const t = ctx.currentTime, out = A.comp;
+      const env = (g, peak, a, d, at) => { g.gain.setValueAtTime(0, t + at); g.gain.linearRampToValueAtTime(peak, t + at + a); g.gain.exponentialRampToValueAtTime(.0006, t + at + d); };
+      const tone = (type, f0, f1, peak, a, d, at = 0) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t + at); o.frequency.exponentialRampToValueAtTime(f1, t + at + d); env(g, peak, a, d, at); o.connect(g); g.connect(out); o.start(t + at); o.stop(t + at + d + .05); };
+      const hiss = (type, f0, f1, q, peak, a, d, at = 0) => { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuf; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t + at); f.frequency.exponentialRampToValueAtTime(f1, t + at + d); env(g, peak, a, d, at); s.connect(f); f.connect(g); g.connect(out); s.start(t + at); s.stop(t + at + d + .05); };
+      if (kind === 'rallenta') { tone('sawtooth', 210, 36, .1, .1, 2.6); hiss('lowpass', 2600, 90, .7, .32, .05, 2.6); for (const at of [.35, .62, 1.55, 1.82]) tone('sine', 66, 34, .75, .012, .28, at); }
+      if (kind === 'fermo') { tone('sine', 64, 26, .95, .008, 1.9); hiss('highpass', 6000, 9500, .7, .1, .004, .5); tone('sine', 2960, 2948, .022, .25, 3.6, .1); }
+      if (kind === 'presa') { hiss('bandpass', 1800, 5600, 4, .34, .02, .36); tone('sine', 1740, 1728, .06, .004, 1.2); }
+      if (kind === 'taglio') { hiss('bandpass', 1100, 7000, 1.2, .85, .02, .27); tone('triangle', 3120, 3060, .08, .004, .9, .06); tone('sine', 92, 30, .85, .005, .55, .07); }
+      if (kind === 'maschera') { [0, .05, .13, .25].forEach((at, i) => hiss('highpass', 2800 + i * 800, 5200, .8, .55 - i * .09, .002, .1, at)); tone('sine', 120, 28, .9, .004, 1.2); tone('sine', 4100, 4070, .034, .01, 1.7, .1); }
+      if (kind === 'ritorno') { hiss('bandpass', 220, 6200, .9, .75, .42, .5); tone('sine', 30, 96, .55, .42, .5); }
+      if (kind === 'bordone') {   // resta finche' il tempo e' fermo
+        const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.2, t + 1.4); g.connect(out);
+        const oscs = [43.6, 44.3, 87.9].map((f, i) => { const o = ctx.createOscillator(), v = ctx.createGain(); o.type = i < 2 ? 'sine' : 'triangle'; o.frequency.value = f; v.gain.value = i < 2 ? 1 : .18; o.connect(v); v.connect(g); o.start(t); return o; });
+        return { stop() { const n = ctx.currentTime; g.gain.cancelScheduledValues(n); g.gain.setTargetAtTime(0, n, .08); for (const o of oscs) o.stop(n + .5); } };
+      }
+      return null;
+    },
     // luce della sala: clack + ronzio breve
     lightOn() {
       if (!ok) return; const t = ctx.currentTime;

@@ -8,9 +8,9 @@ const DISC = .336, RING = .547;   // dove sta il bordo del disco (e dell'anello)
 const { clamp, lerp, smoothstep: ss } = THREE.MathUtils;
 
 const V = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
-const shader = (uniforms, fragmentShader, extra = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader: V, fragmentShader, transparent: true, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, ...extra });
+export const shader = (uniforms, fragmentShader, extra = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader: V, fragmentShader, transparent: true, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, ...extra });
 
-const ORB = `uniform sampler2D uMap; uniform float uT, uPow, uA; varying vec2 vUv;
+export const ORB = `uniform sampler2D uMap; uniform float uT, uPow, uA; varying vec2 vUv;
   vec2 rot(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
   void main(){ vec2 p = vUv * 2.0 - 1.0; float r = length(p), a = atan(p.y, p.x + .0001);
     float w = smoothstep(.34, .5, r) * (.035 * sin(a * 7.0 + uT * 3.1) + .022 * sin(a * 13.0 - uT * 4.7));   // la corona ribolle

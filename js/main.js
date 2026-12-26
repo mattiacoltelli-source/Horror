@@ -24,6 +24,8 @@ import { createScreenRipples } from './ui/screen-ripples.js';
 import { createGlassEvent } from './events/glass.js';
 import { createDoorEvent } from './events/door.js';
 import { createScare } from './events/scare.js';
+import { createEclisseDuello } from './events/eclisse-duello.js';
+import { createEclissePass } from './ui/eclisse-pass.js';
 import { createBladeCut } from './ui/blade-cut.js';
 import { createHall } from './events/hall.js';
 import { createChapelEpilogue } from './events/chapel-epilogue.js';
@@ -119,6 +121,7 @@ const rats = createRats({ camera, player, audio });
 const instab = createInstability(audio);
 const rgbShift = createRgbShift(renderer);
 const bladeCutPass = createBladeCut(renderer);   // il fendente finale: solo in quei decimi di secondo
+const eclissePass = createEclissePass(renderer);   // il filtro del duello a tempo fermo: solo mentre dura
 const screenRipples = createScreenRipples(renderer);   // onde d'acqua sullo schermo (disegno del Pac-Man): costa solo mentre ci sono onde vive
 
 // ---------- oggetti di scena ----------
@@ -291,7 +294,8 @@ function roomChanged(name){saveCkpt(name);assets.keep(ROOM_WINDOW[name]||[name])
 function ensureCombat(){
   if(combat)return combat;
   const sceneBefore=new Set(scene.children),cameraBefore=new Set(camera.children);
-  scare = createScare({ scene, camera, player, audio, lights, instab, say, finish: (m, f) => (dawn ? dawn.start(m) : finish(m, f)) });
+  const eclisse = PKEY === 'alice' && q.get('eclisse') !== '0' ? createEclisseDuello({ scene, camera, player, audio, lights, say }) : null;   // duello a tempo fermo, per ora solo per Alice (?eclisse=0 lo spegne)
+  scare = createScare({ scene, camera, player, audio, lights, instab, say, eclisse, finish: (m, f) => (dawn ? dawn.start(m) : finish(m, f)) });
   combat = createCombat({ scene, camera, player, audio, lights, instab, say, flash, scare, lowQuality: QUAL === 'low', ui: { aimAll: (b) => { controls.aimAll = b; if (b) { controls.move.x = controls.move.y = 0; $('stick').style.opacity = 0; } }, label: (t) => ($('fire').textContent = t), cool: (b) => $('fire').classList.toggle('cool', b), show: (b) => { $('fire').classList.toggle('hidden', !b); $('dot').classList.toggle('hidden', !b); } } });
   combat.assetRoots=[...scene.children.filter(o=>!sceneBefore.has(o)),...camera.children.filter(o=>!cameraBefore.has(o))];
   combat.actBtn=$('act');return combat;
@@ -504,7 +508,7 @@ function frame(now) {
   if (!(window.__g && window.__g.hold)) tick(dt, elapsed);
   updateVisibleWorldMatrices(scene);
   if(!chapel?.occupied)glassEvent.preRender();
-  rgbShift.update(dt); if (!bladeCutPass.render(scene, camera) && !screenRipples.render(scene, camera)) rgbShift.render(scene, camera);
+  rgbShift.update(dt); if (!bladeCutPass.render(scene, camera) && !eclissePass.render(scene, camera) && !screenRipples.render(scene, camera)) rgbShift.render(scene, camera);
 
   // Le attese di caricamento/dissolvenza non misurano la fluidita' della partita.
   if (story?.busy() || assets.isPreparing() || ended || (chapel?.occupied&&chapel.state!=='inside'&&chapel.state!=='ascending')) { adaptiveResolution.reset(); return; }

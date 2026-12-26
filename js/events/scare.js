@@ -5,8 +5,9 @@ import { loadBoss, createBossPresence } from '../world/abbess-presence.js';
 import { bladeCut } from '../ui/blade-cut.js';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
 
-export function createScare({ scene, camera, player, audio, lights, instab, finish, say }) {
+export function createScare({ scene, camera, player, audio, lights, instab, finish, say, eclisse = null }) {
   const S = { active: false, kind: null, t: 0, ready: false };
+  S.eclisse = eclisse;   // il duello a tempo fermo (js/events/eclisse-duello.js): solo nella versione di Alice
   const ent = new THREE.Group(); ent.visible = false; scene.add(ent); S.ent = ent;
   let actor = null;
   const loader = new GLTFLoader();
@@ -33,6 +34,7 @@ export function createScare({ scene, camera, player, audio, lights, instab, fini
     ent.add(model);
     actor = S.actor = createBossPresence({root:model,animations,container:ent,view:camera,audio}); actor.stop();
     S.model = model;
+    eclisse?.prepare(model);
     S.mixer = actor.mixer;
     S.ready = true;
   });
@@ -51,7 +53,8 @@ export function createScare({ scene, camera, player, audio, lights, instab, fini
   S.trigger = (kind, text) => {
     if (S.active) return;
     S.text = text;
-    S.active = true; S.kind = kind; S.t = 0; S.fired = S.cut = S.done = S.drawn = S.swung = S.black = false; ent.visible = false; kick = 0; actor?.stop();
+    S.active = true; S.kind = kind; S.t = 0; S.fired = S.cut = S.done = S.drawn = S.swung = S.black = S.eclTried = false; ent.visible = false; kick = 0; actor?.stop();
+    eclisse?.end(); eclisse?.warm();   // nel buio iniziale si preparano i programmi grafici del duello
     player.frozen = true; audio.duck(0, 0.05); lights.torchKill(0.95, 0); lights.lamp(2, 'off'); lights.lamp(3, 'off'); lights.lamp(1, 'off'); instab.set(1, 20);
     fwd.set(player.forward.x, 0, player.forward.z).normalize();
     // la figura compare SEMPRE nella direzione in cui stai guardando (prima, per 'ahead', era fissa verso -z: se guardavi altrove non la vedevi)
@@ -60,7 +63,9 @@ export function createScare({ scene, camera, player, audio, lights, instab, fini
   };
 
   S.update = (dt) => {
-    if (!S.active) return; S.t += dt;
+    if (!S.active) return;
+    if (eclisse?.active) { eclisseStep(dt); return; }
+    S.t += dt;
     const t = S.t;
     if (S.blade) { bladeUpdate(dt, t); return; }
     // 0 – 0.95 s: buio totale e silenzio (nessuna informazione visiva, il cuore accelera)
@@ -108,19 +113,30 @@ export function createScare({ scene, camera, player, audio, lights, instab, fini
       if (actor) actor.state.strike = .5 * Math.min(1, Math.max(0, (e - SWING) / (CUT - SWING))) ** 1.6; actor?.update(dt, 'scare');
       kick = Math.max(0, kick - dt * 5.5); camera.fov = baseFov() + (calm ? 0 : kick * 18); camera.updateProjectionMatrix();
       lights.override = e < 0.16 ? 15 : (Math.sin(e * 74) > -0.55 ? 11 : 3);
+      // versione di Alice: invece di colpire, il fendente rallenta e comincia il duello
+      if (eclisse?.ready && !S.eclTried && e >= SWING && e < CUT) { S.eclTried = true; eclisse.begin({ ent, actor, dir }); return; }
       if (e >= SWING && !S.swung) { S.swung = true; audio.sword?.('cut'); }
       if (e >= CUT) { S.cut = true; lights.override = 9; player.addShake(calm ? 0 : .5); try { navigator.vibrate?.(200); } catch (_) {} if (bladeCut.available) bladeCut.start(calm); else S.dead(); }
     } else if (!S.black) {   // lo schermo e' gia' diviso ma la scena va avanti: il fendente finisce la sua corsa, lei si raddrizza e ti guarda cadere
       const c = e - CUT; bladeCut.t = c; const d = 1.52 - .1 * sm(c, .2, 1); ent.position.x = camera.position.x + dir.x * d; ent.position.z = camera.position.z + dir.z * d;
       if (actor) { actor.state.strike = .5 + .5 * (1 - (1 - Math.min(1, c / .3)) ** 2.4); actor.state.settle = sm(c, .22, 1.05); actor.update(dt, 'scare'); }
-      kick = Math.max(0, kick - dt * 5.5); camera.fov = baseFov() + (calm ? 0 : kick * 18); camera.updateProjectionMatrix(); lights.override = 9 + (calm ? 0 : 1.6 * Math.sin(e * 43)); if (e >= BLACK) S.dead();
+      kick = Math.max(0, kick - dt * 5.5); camera.fov = baseFov() + (calm ? 0 : kick * 18); camera.updateProjectionMatrix(); lights.override = 9 + (calm ? 0 : 1.6 * Math.sin(e * 43)); eclisse?.follow(dt); if (e >= BLACK) S.dead();
     }
     if (S.black && e > BLACK + 1.1 && !S.done) { S.done = true; S.active = false; camera.fov = baseFov(); camera.updateProjectionMatrix(); finish(S.text || (S.kind === 'behind' ? 'ti sei girato.' : 'non ti sei girato.'), true); }
   };
-  S.dead = () => { S.black = true; bladeCut.stop(); ent.visible = false; actor?.stop(); lights.override = 0; audio.cut(0.03); say?.('ti porto via.', 1100, 'urgent'); };
+  const eclisseStep = (dt) => {
+    const result = eclisse.update(dt); if (!result) return;
+    if (result === 'fallito') {   // il tempo riparte: il fendente riprende da dove era arrivato e finisce come sempre
+      eclisse.end(); S.t = DARK + SWING + (CUT - SWING) * THREE.MathUtils.clamp(actor.state.strike / .5, 0, 1) ** (1 / 1.6); return;
+    }
+    // riuscito: i tagli esplodono, ma il colpo arriva lo stesso
+    eclisse.snap(); actor.state.strike = .5; S.cut = S.swung = true; S.t = DARK + CUT; lights.override = 9; audio.sword?.('cut'); player.addShake(calm ? 0 : .8);
+    try { navigator.vibrate?.(200); } catch (_) {} if (bladeCut.available) bladeCut.start(calm); else S.dead();
+  };
+  S.dead = () => { S.black = true; eclisse?.end(); bladeCut.stop(); ent.visible = false; actor?.stop(); lights.override = 0; audio.cut(0.03); say?.('ti porto via.', 1100, 'urgent'); };
   S.abort = () => {
     if (!S.active) return;
-    bladeCut.stop(); S.active = false; S.fired = S.cut = S.done = false; S.t = 0; kick = 0; ent.visible = false; actor?.stop();
+    eclisse?.end(); bladeCut.stop(); S.active = false; S.fired = S.cut = S.done = false; S.t = 0; kick = 0; ent.visible = false; actor?.stop();
     camera.fov = baseFov(); camera.updateProjectionMatrix(); lights.override = null; player.frozen = false;
   };
   return S;
