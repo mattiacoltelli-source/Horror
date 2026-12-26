@@ -8,7 +8,7 @@ import { burnDecals } from '../world/blood.js';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
 import { buildRoom } from '../world/rooms.js';
 import { decorTower } from '../world/decor.js';
-import { addExtras, pedestal, turnToward } from '../world/extra.js';
+import { addExtras, turnToward } from '../world/extra.js';
 import { unseenMover } from './ambient.js';
 import { addAtmosphere } from '../world/atmos.js';
 import { createBedroom } from '../world/bedroom.js';
@@ -38,7 +38,6 @@ export function createTower({ scene, mats, player, camera, audio, lights, instab
   const prop = (url, h, x, z, ry, cb) => pending.push(new Promise(resolve => loader.load(url, (g) => { const o = g.scene; const b = new THREE.Box3().setFromObject(o); o.scale.multiplyScalar(h / (b.max.y - b.min.y)); b.setFromObject(o); const c = b.getCenter(new THREE.Vector3()); o.position.sub(new THREE.Vector3(c.x - x, b.min.y, c.z - z)); o.rotation.y = ry; if (/cabinet|shelf|stool|chair|cart/.test(url)) aged(o, 0.75); T.group.add(o); addObjectContactShadow(cb?o:T.group,o,{floorParent:T.group,strength:h<.2?.16:.23}); cb?.(o); resolve(); }, undefined, () => resolve())));
   prop('assets/models/stool.glb', 0.46, -1.0, TOWER.z0 - 6.9, 2.4);
   prop('assets/models/chair.glb', 1.0, 2.2, TOWER.z0 - 10.5, Math.PI, (o) => { T.chair = o; });
-  pedestal(T.group, -6.1, TOWER.z0 - 15.5);
   // Reposition two existing stains below the valve and wall wiring: wear has a
   // physical source and reaches eye level without filling the combat floor.
   addAtmosphere(T.group, { xl: -TOWER.w / 2, xr: TOWER.w / 2, z0: TOWER.z0, z1: TOWER.z0 - TOWER.l, h: TOWER.h, seed: 31, lamps: lampPos, shaft: 0xbfd0ff, shaftOpacity: 0.085, stains: 6, puddles: 4, stainColor: 0x0c0603 });

@@ -1,27 +1,30 @@
 // IL CAMPANILE: la torre come vano di campana. Legno, ballatoi e scala rotta lungo i muri, campana appesa, finestre gotiche, altare e candele.
 // Tutto statico e unito per materiale (una draw call ciascuno); il pavimento resta libero per il combattimento. Nessuna luce in piu'.
 import * as THREE from 'three';
+import { propMaterials, bell, plinth, statue, niche, altar, rock } from './belfry-props.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 
 export function createBelfry({ group, mats, z0, w, l, h, lamps }) {
   const root = new THREE.Group(); root.name = 'campanile'; group.add(root);
   const hw = w / 2, Z = (d) => z0 - d, bins = new Map(), dummy = new THREE.Object3D();
-  const loader = new THREE.TextureLoader(), pending = [];
-  const load = (url) => { let done; pending.push(new Promise((r) => { done = r; })); const t = loader.load(url, done, undefined, done); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
   const std = (color, roughness = 1, metalness = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
   const wood = std(0xb7aa9a, .9, 0, { map: mats.bplank.map, normalMap: mats.bplank.normalMap });
   const stone = std(0x77736e, .95, 0, { map: mats.stone.map, normalMap: mats.stone.normalMap });
-  const iron = std(0x1c1a19, .55, .6), bronze = std(0x4d6a55, .48, .65, { side: THREE.DoubleSide }), rope = std(0x4a3f2e), wax = std(0xcbb98f, .7, 0, { emissive: 0x2a1c0c });
+  const iron = std(0x1c1a19, .55, .6), rope = std(0x3b3226), wax = std(0xcbb98f, .7, 0, { emissive: 0x2a1c0c });
   const flameM = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.9, .75), toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
 
   // UV in metri, cosi' venature e conci hanno la stessa scala su travi e tavole
   const meterUv = (g, k = 2.2) => { const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) { const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i)); const a = ax >= ay && ax >= az ? p.getZ(i) : p.getX(i), b = ay > ax && ay >= az ? p.getZ(i) : p.getY(i); uv.setXY(i, a / k + .13, b / k + .29); } return g; };
-  const put = (mat, g, x, y, z, rx = 0, ry = 0, rz = 0) => { dummy.position.set(x, y, z); dummy.rotation.set(rx, ry, rz); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); const q = g.index ? g.toNonIndexed() : g; q.applyMatrix4(dummy.matrix); (bins.get(mat) || bins.set(mat, []).get(mat)).push(q); };
+  let frame = null; const push = (mat, q) => { if (frame) q.applyMatrix4(frame); (bins.get(mat) || bins.set(mat, []).get(mat)).push(q); };
+  const place = (x, y, z, ry, build) => { dummy.position.set(x, y, z); dummy.rotation.set(0, ry, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); frame = dummy.matrix.clone(); build(); frame = null; };
+  const put = (mat, g, x, y, z, rx = 0, ry = 0, rz = 0) => { dummy.position.set(x, y, z); dummy.rotation.set(rx, ry, rz); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); const q = g.index ? g.toNonIndexed() : g; q.applyMatrix4(dummy.matrix); push(mat, q); };
   const box = (mat, sx, sy, sz, x, y, z, rx, ry, rz) => put(mat, meterUv(new THREE.BoxGeometry(sx, sy, sz)), x, y, z, rx, ry, rz);
   const cyl = (mat, r0, r1, len, x, y, z, seg = 8, rx, ry, rz) => put(mat, new THREE.CylinderGeometry(r0, r1, len, seg), x, y, z, rx, ry, rz);
-  const beam = (a, b, t = .2, mat = wood) => { const d = b.clone().sub(a), len = d.length(); dummy.position.copy(a).addScaledVector(d, .5); dummy.quaternion.setFromUnitVectors(V(1, 0, 0), d.normalize()); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); const g = meterUv(new THREE.BoxGeometry(len, t, t)).toNonIndexed(); g.applyMatrix4(dummy.matrix); (bins.get(mat) || bins.set(mat, []).get(mat)).push(g); };
-  const candle = (x, y, z, ht = .22, mat = flameM) => { cyl(wax, .028, .034, ht, x, y + ht / 2, z, 7); put(mat, new THREE.OctahedronGeometry(1, 1).scale(.033, .085, .033), x, y + ht + .085, z); };
+  const beam = (a, b, t = .2, mat = wood) => { const d = b.clone().sub(a), len = d.length(); dummy.position.copy(a).addScaledVector(d, .5); dummy.quaternion.setFromUnitVectors(V(1, 0, 0), d.normalize()); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); const g = meterUv(new THREE.BoxGeometry(len, t, t)).toNonIndexed(); g.applyMatrix4(dummy.matrix); push(mat, g); };
+  const candle = (x, y, z, ht = .22, mat = flameM) => { cyl(wax, .028, .034, ht, x, y + ht / 2, z, 9); put(mat, new THREE.OctahedronGeometry(1, 1).scale(.033, .085, .033), x, y + ht + .085, z); };
+
+  const m = propMaterials(mats), K = { put, box, cyl, beam, candle, meterUv, m, wood };
 
   // ── tetto: travi a raggiera dal colmo ai muri e tre catene di legno ──
   const zc = Z(10), crown = V(0, h - .12, zc);
@@ -29,17 +32,14 @@ export function createBelfry({ group, mats, z0, w, l, h, lamps }) {
   for (const d of [4, 10, 16]) beam(V(-hw, h - 1.35, Z(d)), V(hw, h - 1.35, Z(d)), d === 10 ? .42 : .26);
   cyl(wood, .34, .34, .5, 0, h - .25, zc, 8);
 
-  // ── campana di bronzo col suo giogo, catene e corda ──
+  // ── campana di bronzo rovinata, col suo giogo e le catene (niente corda) ──
   const by = h - 4.2;   // bocca della campana
-  const prof = [[1.1, 0], [1.13, .08], [.98, .22], [.8, .55], [.66, 1.0], [.6, 1.38], [.5, 1.62], [.26, 1.74], [0, 1.78]].map(([r, y]) => new THREE.Vector2(r, y));
-  put(bronze, new THREE.LatheGeometry(prof, 32), 0, by, zc);
-  for (const [r, y] of [[1.12, .06], [.86, .42], [.61, 1.3]]) put(bronze, new THREE.TorusGeometry(r, .026, 5, 32), 0, by + y, zc, Math.PI / 2);
-  cyl(iron, .035, .035, 1.3, 0, by + .5, zc); put(iron, new THREE.SphereGeometry(.13, 10, 8), 0, by - .14, zc);
+  bell(K, by, zc);
+  cyl(iron, .035, .035, 1.3, 0, by + .5, zc, 8, 0, 0, .06); put(iron, new THREE.SphereGeometry(.13, 10, 8), .04, by - .14, zc);
   box(wood, 1.9, .34, .42, 0, by + 2.0, zc); for (const x of [-.34, .34]) box(iron, .09, .62, .46, x, by + 1.86, zc);
   const chain = (x, y0, y1, z) => { for (let y = y0, i = 0; y < y1; y += .13, i++) put(iron, new THREE.TorusGeometry(.065, .017, 4, 8), x, y, z, 0, i % 2 ? Math.PI / 2 : 0, 0); };
   for (const x of [-.82, .82]) chain(x, by + 2.2, h - 1.4, zc);
   chain(-3.3, 6.2, h - 1.4, Z(4)); chain(3.6, 5.6, h - 1.4, Z(16));
-  cyl(rope, .028, .028, by + 1.9 - 2.7, 1.02, (by + 1.9 + 2.7) / 2, zc, 6); cyl(rope, .045, .02, .26, 1.02, 2.58, zc, 6);
   const swag = (a, b, sag) => put(rope, new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, a.clone().lerp(b, .5).add(V(0, -sag, 0)), b), 14, .022, 5), 0, 0, 0);
 
   // ── ballatoi: tavole, ringhiera e saette al muro ──
@@ -93,9 +93,12 @@ export function createBelfry({ group, mats, z0, w, l, h, lamps }) {
   put(stone, new THREE.LatheGeometry([[0, 0], [.38, 0], [.38, .1], [.24, .18], [.14, .3], [.13, .66], [.24, .74], [.46, .98], [.46, 1.1], [.36, 1.1], [.28, .94], [0, .9]].map(([r, y]) => new THREE.Vector2(r, y)), 8), fx, 0, fz);
 
   // ── panca rotta, assi e macerie nell'angolo in fondo a sinistra ──
-  box(wood, .5, .07, 1.7, -5.9, .34, Z(16.6), 0, .5, .2); box(wood, .08, .7, 1.7, -6.15, .6, Z(16.5), 0, .5, -.12); box(wood, .5, .4, .08, -5.65, .2, Z(16), 0, .5, 0);
-  box(wood, .16, .05, 1.9, -5.1, .06, Z(16.9), 0, -.9, .03); box(wood, .14, .05, 1.3, -6.0, .5, Z(15.6), .3, 1.3, 0);
-  for (let i = 0; i < 16; i++) { const r = .07 + (i * 37 % 11) / 80; put(stone, meterUv(new THREE.DodecahedronGeometry(r, 0)), -6.4 + (i * 53 % 17) / 12, r * .6, Z(15.4 + (i * 29 % 23) / 10), i, i * 2.1, 0); }
+  box(wood, .5, .07, 1.7, -4.9, .34, Z(17.0), 0, .5, .2); box(wood, .08, .7, 1.7, -5.15, .6, Z(16.9), 0, .5, -.12); box(wood, .5, .4, .08, -4.65, .2, Z(16.4), 0, .5, 0);
+  box(wood, .16, .05, 1.9, -4.1, .06, Z(17.3), 0, -.9, .03); box(wood, .14, .05, 1.3, -5.3, .05, Z(16.1), 0, 1.3, 0);
+  for (let i = 0; i < 18; i++) { const r = .07 + (i * 37 % 11) / 80; rock(K, -4.9 + (i * 53 % 17) / 14, r * .55, Z(15.9 + (i * 29 % 23) / 14), r, i + 1); }
+  // il busto poggia su un basamento di pietra; la statua senza testa e' nell'angolo di destra
+  place(-6.1, 0, Z(15.5), Math.PI / 2, () => plinth(K, .95, .38));
+  place(hw - 2.0, 0, Z(17.25), -.45, () => statue(K));
 
   // ── candelabro a terra (la sua luce calda e' quella della vecchia stufa) e bracci a muro ──
   const cx = -2.4, cz = Z(6.5);
@@ -105,14 +108,10 @@ export function createBelfry({ group, mats, z0, w, l, h, lamps }) {
   candle(cx, 1.54, cz, .2);
   for (const [side, d] of [[-1, 2.6], [1, 2.4], [-1, 13.5], [1, 14.6]]) { const x = side * (hw - .2); box(iron, .04, .46, .12, side * (hw - .03), 2.25, Z(d)); beam(V(side * hw, 2.14, Z(d)), V(x, 2.2, Z(d)), .03, iron); cyl(iron, .09, .05, .035, x, 2.22, Z(d)); candle(x, 2.23, Z(d)); }
 
-  // ── nicchia con la santa senza testa (ritaglio dal disegno), coi ceri sotto ──
-  const card = (url, wd, ht, lum) => new THREE.Mesh(new THREE.PlaneGeometry(wd, ht), new THREE.MeshBasicMaterial({ map: load(url), color: new THREE.Color(lum, lum, lum), alphaTest: .5 }));
-  const niche = card('assets/tex/belfry_niche.webp', 1.1, 1.1 * 229 / 127, .55); niche.position.set(-hw + .04, 5.45, Z(11.5)); niche.rotation.y = Math.PI / 2; root.add(niche);
-  for (const dz of [-.42, -.2, .34]) candle(-hw + .2, 4.24, Z(11.5 + dz), .16 + Math.abs(dz) * .3);
-  const statue = card('assets/tex/belfry_statue.webp', 2.5 * 119 / 298, 2.5, .34); statue.position.set(hw - .8, 1.25, Z(17.1)); root.add(statue);
-
-  // ── altare contro il muro sinistro (ritaglio dal disegno, con un basamento vero) ──
-  const altar = card('assets/tex/belfry_altar.webp', 3.0, 3.0 * 240 / 375, .5); altar.position.set(-hw + .62, .96, Z(8.4)); altar.rotation.y = Math.PI / 2; root.add(altar);
+  // ── nicchia con la santa senza testa, coi ceri sul ripiano ──
+  place(-hw + .02, 4.95, Z(11.5), Math.PI / 2, () => { niche(K); for (const [dx, ht] of [[-.34, .2], [-.22, .12], [.32, .26]]) candle(dx, .04, .3, ht); });
+  // ── altare contro il muro sinistro ──
+  place(-hw + .6, 0, Z(8.4), Math.PI / 2, () => altar(K));
 
   // ── le due lampade della stanza: corone di ferro con i ceri, appese dove stavano i paralumi ──
   const fixtures = lamps.map(([x, y, z]) => {
@@ -135,6 +134,5 @@ export function createBelfry({ group, mats, z0, w, l, h, lamps }) {
     bins.clear();
   }
   flush(root);
-  root.userData.ready = Promise.all(pending);
-  return { group: root, fixtures, ready: root.userData.ready, update: (t) => { flameM.opacity = .88 + Math.sin(t * 11) * .07 + Math.sin(t * 27) * .05; } };
+  return { group: root, fixtures, ready: Promise.resolve(), update: (t) => { flameM.opacity = .88 + Math.sin(t * 11) * .07 + Math.sin(t * 27) * .05; } };
 }
