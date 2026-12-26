@@ -35,14 +35,11 @@ export const TILES = {
   mceil: [3.1, 3.1],
   tstone: [3.0, 3.0],
   hfloor: [1.6, 1.6],
-<<<<<<< Updated upstream
   bwall: [3.8, 3.8],
   bplank: [2.4, 2.4],
-=======
   cwall: [4.4, 4.4],
   cfloor: [5, 5],
   cceil: [4.4, 4.4],
->>>>>>> Stashed changes
 };
 
 export function makeMaterials(base = 'assets/tex/') {
