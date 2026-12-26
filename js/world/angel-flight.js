@@ -138,13 +138,16 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
   const flap = [0, 0, 0, 0], fv = [0, 0, 0, 0]; let phase0 = 0, beat = 0, bend = 0;
   const qB = new Q4(), q0 = new Q4(), q1 = new Q4(), q2 = new Q4(), qa = new Q4(), qb = new Q4(), a = new V3(), b = new V3(), c = new V3(), d = new V3(), nrm = new V3(), mt = new THREE.Matrix4(), sc = new V3(), rel = new V3();
   const joint = [new V3(), new V3(), new V3(), new V3()], dirs = [new V3(), new V3(), new V3()], quats = [q0, q1, q2], turn = new Float32Array(6);
+  const FWD = .02, softFwd = (v) => v > FWD ? v : FWD - .05 * (1 - Math.exp((v - FWD) / .05));   // negativo = in avanti
   const wing = (side, S, off) => {   // side +1 = la sua sinistra (x>0)
     const flip = (v) => { v.x *= side; return v; }, fold = S.fold, hand = clamp(fold * 1.05 + S.flex, 0, 1), ang = [lerp(OPEN[0], SHUT[0], fold), lerp(OPEN[1], SHUT[1], clamp(fold + S.flex * .5, 0, 1)), lerp(OPEN[2], SHUT[2], hand)];
     // orientamento del piano dell'ala: battito attorno all'asse del corpo (davanti/dietro), alzata nel piano, torsione; ogni osso segue il precedente in ritardo
     const wrap = S.wrap * 1.02, rise = S.rise * (1 - fold * .75);
-    q0.setFromAxisAngle(Y, flap[0] - wrap).multiply(qa.setFromAxisAngle(Z, rise)).multiply(qa.setFromAxisAngle(X, S.twist));
-    q1.copy(q0).multiply(qa.setFromAxisAngle(Y, (flap[1] - flap[0]) * 1.1 - S.wrap * .55)).multiply(qa.setFromAxisAngle(X, S.twist * .5));
-    q2.copy(q1).multiply(qa.setFromAxisAngle(Y, (flap[2] - flap[1]) * 1.3 - S.wrap * .55)).multiply(qa.setFromAxisAngle(X, S.twist * .5));
+    // vicino al corpo l'ala si ferma dietro le braccia; il resto del colpo in avanti lo danno gomito e polso, piu' in fuori
+    const near = softFwd(flap[0]), rest = flap[0] - near;
+    q0.setFromAxisAngle(Y, near - wrap).multiply(qa.setFromAxisAngle(Z, rise)).multiply(qa.setFromAxisAngle(X, S.twist));
+    q1.copy(q0).multiply(qa.setFromAxisAngle(Y, (flap[1] - flap[0]) * 1.1 + rest * .45 - S.wrap * .55)).multiply(qa.setFromAxisAngle(X, S.twist * .5));
+    q2.copy(q1).multiply(qa.setFromAxisAngle(Y, (flap[2] - flap[1]) * 1.3 + rest * .75 - S.wrap * .55)).multiply(qa.setFromAxisAngle(X, S.twist * .5));
     joint[0].set(.034, .205 + .012 * S.lift, -.040).multiplyScalar(H);   // attacco alla scapola, dal baricentro
     for (let i = 0; i < 3; i++) { const r = ang[i] * RAD; dirs[i].set(Math.cos(r), Math.sin(r), 0).applyQuaternion(quats[i]); joint[i + 1].copy(joint[i]).addScaledVector(dirs[i], BONES[i] * H); }
     const world = (v) => flip(v).applyQuaternion(qB).add(body.position);
@@ -197,9 +200,9 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
     S.fold = clamp(at(TRACK.fold, t) + (down ? 0 : .20 * Math.sin((ph - .56) / .44 * Math.PI)) * Math.min(1, amp), 0, 1); S.flex = (down ? 0 : .26 * Math.sin((ph - .56) / .44 * Math.PI)) * Math.min(1, amp); S.wrap = at(TRACK.wrap, t); S.rise = at(TRACK.rise, t) + (w - .5) * -.18 * amp; S.twist = clamp(-fv[0] * .045, -.38, .38) * Math.min(1, amp); S.lift = lift; S.fan = amp * (down ? 1 : -1); S.air = clamp(speed / 16, 0, 1);
     wing(1, S, 0); wing(-1, S, F.length); arms.instanceMatrix.needsUpdate = true;
     // corpo: braccia, testa che cerca chi guarda, gambe e gonna spinte da peso e velocita'
-    const open = 1 - at([[0, 1], [3.6, 1], [5, 0], [25, 0], [27, 1]], t), dive = smoothstep(pitch, .45, 1), s1 = Math.sin(time * .8), rot = (n, x, y, z) => B[n].rotation.set(x, y, z);
+    const open = 1 - at([[0, 1], [3.6, 1], [5, 0], [25, 0], [27, 1]], t), dive = smoothstep(pitch, .45, 1), s1 = Math.sin(time * .8), fwd = clamp(-flap[1], 0, .7) * open, rot = (n, x, y, z) => B[n].rotation.set(x, y, z);
     rot('bacino', .02 * s1, 0, 0); rot('ventre', lerp(.26, -.04, open) - lift * .03, 0, 0); rot('petto', lerp(.32, -.02, open) - lift * .05 + dive * -.10, 0, 0);
-    for (const [k, s] of [['D', 1], ['S', -1]]) { rot('spalla' + k, lerp(-.75, -.05, open) + dive * .55 + .05 * Math.sin(time * .9 + s) - lift * .05, 0, s * -(lerp(-.55, .02, open) - dive * .12 + .03 * s1)); rot('gomito' + k, lerp(-1.35, .10, open) + dive * .16 + .05 * Math.sin(time * .9 - .8 + s), 0, s * lerp(.65, .10, open)); rot('polso' + k, lerp(-.2, .18, open) + dive * .2, 0, 0); }
+    for (const [k, s] of [['D', 1], ['S', -1]]) { rot('spalla' + k, lerp(-.75, -.15, open) + dive * .16 + .05 * Math.sin(time * .9 + s) - lift * .05 - fwd * .42, 0, s * -(lerp(-.55, .02, open) - dive * .12 + .03 * s1)); rot('gomito' + k, lerp(-1.35, .06, open) + dive * .02 + .05 * Math.sin(time * .9 - .8 + s) - fwd * .25, 0, s * lerp(.65, .10, open)); rot('polso' + k, lerp(-.2, .18, open) + dive * .2, 0, 0); }
     a.copy(cam); a.sub(pos); a.applyQuaternion(inv.copy(qB).invert()); a.y -= H * .4; const hy = clamp(Math.atan2(a.x, Math.max(.1, a.z)), -.7, .7) * face, hx = lerp(-.45, clamp(-Math.atan2(a.y, Math.max(.1, Math.hypot(a.x, a.z))), -1.15, .75), face); const hk = 1 - Math.exp(-dt * 3); A.head += (hy - A.head) * hk; A.tilt += (lerp(.62, hx, open) - A.tilt) * hk; rot('collo', A.tilt * .45, A.head * .45, 0); rot('testa', A.tilt * .55, A.head * .55, .10 * Math.sin(time * .31) * open);
     rel.set(0, -1, 0).addScaledVector(vNow, -.085).applyQuaternion(inv); const wantX = clamp(Math.atan2(-rel.z, -rel.y), -1.1, 1.1), wantZ = clamp(Math.atan2(rel.x, -rel.y), -.6, .6), sp = (k, v, want) => { A[v] += ((want - A[k]) * 26 - A[v] * 6.5) * dt; A[k] += A[v] * dt; }; sp('sx', 'vx', wantX); sp('sz', 'vz', wantZ);
     rot('gonna1', A.sx * .34, 0, A.sz * .34); rot('gonna2', A.sx * .33 - A.vx * .05, 0, A.sz * .33 - A.vz * .05); rot('gonna3', A.sx * .33 - A.vx * .10 + .07 * Math.sin(time * 1.3), 0, A.sz * .33 - A.vz * .10);
