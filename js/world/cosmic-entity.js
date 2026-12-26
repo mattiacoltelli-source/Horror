@@ -43,8 +43,9 @@ function ringTexture() {
 // appena uscita dalla lava la pelle e' incandescente, poi si raffredda salendo
 const HEAT = `uniform vec2 uLava;
   vec3 heat(vec3 P,vec3 N,float cav,float n){float h=max(0.,P.y-uLava.x),k=uLava.y;if(k<.002)return vec3(0.);
-    float hot=exp(-h*(3.6-1.3*n))*k,seam=exp(-h*1.15)*k*pow(1.-cav,1.6)*smoothstep(.30,.75,n);
-    return mix(vec3(1.,.10,.008),vec3(1.,.36,.06),hot*hot)*(hot*.85+seam*.95)+vec3(1.,.30,.06)*(.10+.35*max(0.,.25-N.y))*exp(-h*.75)*k*(.3+.7*cav)*.42;}`;
+    float hot=exp(-h*(6.4-2.2*n))*k,run=texture2D(uNoise,vec2(P.z*1.9+P.x*.9,P.y*.17+uTime*.05)).r*.7+texture2D(uNoise,vec2(P.z*4.3-P.x*1.7,P.y*.33+uTime*.09)).g*.3;
+    float riv=smoothstep(.055,.008,abs(run-.5))*smoothstep(.30,.60,texture2D(uNoise,vec2(P.z*1.1+.3,P.y*.21+uTime*.07)).g)*exp(-h*.38)*k*(.55+.45*n),seam=exp(-h*1.9)*k*pow(clamp(1.-cav,0.,1.),1.6)*smoothstep(.30,.75,n);
+    return mix(vec3(1.,.10,.008),vec3(1.,.36,.06),hot*hot)*(hot*.95+seam*.9)+mix(vec3(1.,.13,.01),vec3(1.,.46,.10),riv)*riv*1.5+vec3(1.,.30,.06)*(.10+.35*max(0.,.25-N.y))*exp(-h*1.1)*k*(.3+.7*cav)*.07;}`;
 const STARS = `
   float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   vec3 cosmos(vec3 d,vec3 n,float t){          // universo dentro la pelle: fisso nel mondo, piegato dal rilievo
@@ -68,6 +69,9 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
   // ---------------------------------------------------------------- corpo
   const buildBody = (J, buf, color, relief) => {
     const n = J.n, P = new Float32Array(n * 3), q = new Int16Array(buf, 0, n * 3); for (let i = 0; i < n * 3; i++) P[i] = q[i] / 32767 * J.scala;
+    // i piedi del modello sono corti e tondi: qui si allungano, si assottigliano e finiscono in tre artigli
+    for (let i = 0; i < n; i++) { const y = P[i * 3 + 1]; if (y > .2) continue; const sg = P[i * 3] < 0 ? -1 : 1, x = P[i * 3] * sg, z = P[i * 3 + 2], d = 1 - smoothstep(y, .11, .2), f = clamp((z + .06) / .13, 0, 1) * d, u = clamp((x - .305) / .092, -1, 1), claw = .5 + .5 * Math.cos(u * Math.PI * 3);
+      P[i * 3] = sg * lerp(x, lerp(.272, .258, f) + (x - .30) * lerp(.80, .62, f), d); P[i * 3 + 1] = lerp(y, .05 + (y - .05) * (1 - .62 * f), d); P[i * 3 + 2] = z + f * f * (.085 + .135 * claw * (1 - .25 * Math.abs(u))); }
     const g = new THREE.BufferGeometry(); let o = n * 6; const cut = (T, k, len = n * k) => { const a = new T(buf.slice(o, o + len * T.BYTES_PER_ELEMENT)); o += len * T.BYTES_PER_ELEMENT; return a; };
     g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(cut(Int8Array, 3), 3, true));
     g.setAttribute('skinIndex', new THREE.BufferAttribute(cut(Uint8Array, 4), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(cut(Uint8Array, 4), 4, true)); g.setIndex(new THREE.BufferAttribute(cut(Uint16Array, 1, J.tri * 3), 1)); box(g);
@@ -118,7 +122,7 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
            col+=mix(vec3(.9,.035,.03),vec3(1.,.62,.55),b*b)*b*(.75+uPower*1.2);}
           {float g=exp(-max(0.,rc-0.062)*26.);col+=(vec3(.95,.16,.11)*g*.42+vec3(.8,.06,.05)*exp(-rc*9.)*.16)*(1.+uPower*2.2)*(.2+.8*cav);}
           col+=vec3(.75,.88,1.)*glow*(2.4+uPower*2.);
-          col*=uDark*(.10+.90*smoothstep(.0,.55,foot));col+=heat(vW,N,cav,texture2D(uNoise,vB.xy*3.1+vB.z*2.).r)*uDark;float ed=smoothstep(.16,.0,form);col+=mix(vec3(.30,.20,.75),vec3(1.,.25,.15),nz)*ed*ed*.9;
+          col*=uDark*(.10+.90*smoothstep(.0,.55,foot));col+=heat(vW,N,cav,texture2D(uNoise,vB.xy*3.1+vB.z*2.).r);float ed=smoothstep(.16,.0,form);col+=mix(vec3(.30,.20,.75),vec3(1.,.25,.15),nz)*ed*ed*.9;
           gl_FragColor=vec4(col,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -131,13 +135,13 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
     const ring = E.ring = add(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...U, uR: { value: R } },
       vertexShader: `uniform float uR,uPower;varying vec2 q;varying float vF;void main(){q=position.xy*(14.+uPower*10.);vec4 c=modelMatrix*vec4(0.,0.,0.,1.);float s=length(modelMatrix[0].xyz);vec3 v=normalize(cameraPosition-c.xyz);vF=abs(dot(v,normalize(modelMatrix[2].xyz)));
         vec3 ax=normalize(modelMatrix[2].xyz);vec3 at=c.xyz+ax*sign(dot(v,ax))*s*.135*smoothstep(0.,.5,vF);vec4 p=viewMatrix*vec4(at+v*s*.075,1.);p.xy+=q*uR*s;gl_Position=projectionMatrix*p;}`,
-      fragmentShader: `uniform float uTime,uPower,uShow;uniform sampler2D uNoise;varying vec2 q;varying float vF;
+      fragmentShader: `uniform float uTime,uPower,uShow,uDark;uniform sampler2D uNoise;varying vec2 q;varying float vF;
         void main(){float r=length(q),a=atan(q.y,q.x);float n=textureLod(uNoise,vec2(a/6.28318*3.+r*.06,r*.10-uTime*.05),0.).r,m=textureLod(uNoise,vec2(a/6.28318*4.-uTime*.03-log(r+.2)*.35,uTime*.02),0.).g;
           float open=smoothstep(.25,.6,vF)*smoothstep(0.,.25,uShow),edge=1.+.03*sin(a*3.+uTime);
           float core=1.-smoothstep(edge*.93,edge*.99,r),hot=exp(-pow((r-edge*1.04)/.055,2.)),warm=exp(-max(0.,r-1.)*2.1)*step(edge*.98,r),far=exp(-max(0.,r-1.)*(.75-.3*uPower))*step(edge*.98,r);
           vec3 c=vec3(1.,.95,.91)*hot*1.7+vec3(1.,.30,.21)*warm*warm*(.30+.8*n)*(.7+uPower)+vec3(.75,.06,.05)*far*(.05+.40*n*m)*(.5+1.0*uPower);
           float ray=pow(max(0.,m*1.35-.38),2.)*exp(-max(0.,r-1.)*.42)*step(1.,r);c+=vec3(1.,.36,.31)*ray*(.12+uPower*.95);
-          float lim=smoothstep(7.+uPower*5.,3.,r);gl_FragColor=vec4(c*open*lim,core*open);
+          float lim=smoothstep(7.+uPower*5.,3.,r);gl_FragColor=vec4(c*open*lim*min(1.,uDark*1.5),core*open);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }` }), 6, heart); ring.name = 'entita-buco-nero';
@@ -188,7 +192,7 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
       void main(){float f=fract(aR.x+uTime*(.035+.05*aR.y)+uPull*(.35+.3*aR.y)),k=1.-f;float R=(.25+1.9*aR.z)*(1.+uPower*1.6)*pow(k,.62),a=aR.y*6.283+pow(f,2.)*(5.+uPower*5.)+uTime*.15,e=(aR.x*2.399*17.);
         vec3 o=vec3(cos(a),sin(a)*.92,sin(e)*.5)*R;o.z+=.12*f;vec4 w=vec4(uHeart+mat3(modelMatrix)*o,1.);vec4 p=viewMatrix*w;gl_Position=projectionMatrix*p;
         float s=length(modelMatrix[0].xyz);gl_PointSize=clamp((.012+.012*aR.y)*s*uPix/-p.z*(1.+uPower*.6),1.2,9.);vA=smoothstep(0.,.15,f)*smoothstep(1.,.93,f)*(.25+.5*uPower+.35*f)*smoothstep(.3,.9,uShow);vH=f;}`,
-    fragmentShader: `varying float vA,vH;void main(){float r=length(gl_PointCoord-.5)*2.,g=max(0.,1.-r);gl_FragColor=vec4(mix(vec3(.65,.62,1.),vec3(1.,.42,.25),smoothstep(.55,1.,vH))*g*g*vA*1.6,1.);
+    fragmentShader: `uniform float uDark;varying float vA,vH;void main(){float r=length(gl_PointCoord-.5)*2.,g=max(0.,1.-r);gl_FragColor=vec4(mix(vec3(.65,.62,1.),vec3(1.,.42,.25),smoothstep(.55,1.,vH))*g*g*vA*1.6*uDark,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` })); dust.frustumCulled = false; dust.renderOrder = 7; dust.name = 'entita-polvere'; body.add(dust);
@@ -215,7 +219,7 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
         void main(){vec3 I=normalize(vW-cameraPosition),N=normalize(vN);if(dot(N,I)>0.)N=-N;float f=pow(1.-abs(dot(N,I)),2.2),e=smoothstep(.72,1.,abs(vK));
           float gr=texture2D(uNoise,vec2(vS*5.,vK*.35+.5)).r;vec3 c=vec3(.006,.006,.009)+vec3(.075,.078,.105)*max(0.,N.y)*gr*gr*1.6+cosmos(I,N,uTime)*.7*(1.-e)*smoothstep(1.,.5,vS)
            +mix(vec3(.10,.095,.16),vec3(.55,.035,.03),smoothstep(.35,.0,vS)*.8)*e*gr*gr*(.7+uPower*1.5)+vec3(.10,.095,.15)*f*.35;
-          c+=heat(vW,N,.5,gr)*.55;gl_FragColor=vec4(c*uDark,1.);
+          gl_FragColor=vec4(c*uDark+heat(vW,N,.5,gr)*.6,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }` }), 0, parent); tent.name = 'entita-tentacoli'; status.triangles += RINGS * SIDES * 2 * TN; }
@@ -231,9 +235,9 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
   // ---------------------------------------------------------------- pose: rotazioni (rad) sugli assi del corpo; D = x<0
   const POSES = {
     quiete: { ventre: [.05, 0, 0], petto: [-.05, 0, 0], collo: [.10, 0, 0], clavD: [0, 0, .05], clavS: [0, 0, -.05], spallaD: [.22, .10, .10], spallaS: [.22, -.10, -.10], gomitoD: [-.38, 0, -.05], gomitoS: [-.38, 0, .05], polsoD: [.15, .3, .1], polsoS: [.15, -.3, -.1], ancaD: [-.16, 0, .05], ancaS: [.10, 0, -.05], ginocchioD: [.42, 0, 0], ginocchioS: [.20, 0, 0], cavigliaD: [.80, 0, 0], cavigliaS: [.95, 0, 0], dita: .35 },
-    sale: { bacino: [0, 0, 0], ventre: [.04, 0, 0], petto: [-.10, 0, 0], collo: [.30, 0, 0], clavD: [0, 0, .06], clavS: [0, 0, -.06], spallaD: [.10, .05, .22], spallaS: [.10, -.05, -.22], gomitoD: [-.22, 0, .02], gomitoS: [-.22, 0, -.02], polsoD: [.10, .5, 0], polsoS: [.10, -.5, 0], ancaD: [.04, 0, .06], ancaS: [.10, 0, -.06], ginocchioD: [.10, 0, 0], ginocchioS: [.22, 0, 0], cavigliaD: [1.0, 0, 0], cavigliaS: [1.05, 0, 0], dita: .15 },
-    vola: { bacino: [.08, 0, 0], ventre: [.02, 0, 0], petto: [-.04, 0, 0], collo: [.02, 0, 0], clavD: [0, -.1, -.10], clavS: [0, .1, .10], spallaD: [.42, .15, -.36], spallaS: [.42, -.15, .36], gomitoD: [-.34, 0, -.10], gomitoS: [-.34, 0, .10], polsoD: [-.12, .3, -.10], polsoS: [-.12, -.3, .10], ancaD: [.34, 0, .02], ancaS: [.10, 0, -.03], ginocchioD: [.42, 0, 0], ginocchioS: [.85, 0, 0], cavigliaD: [1.0, 0, 0], cavigliaS: [.95, 0, 0], dita: .05 },
-    apre: { bacino: [-.10, 0, 0], ventre: [-.12, 0, 0], petto: [-.24, 0, 0], collo: [.26, 0, 0], clavD: [0, 0, -.22], clavS: [0, 0, .22], spallaD: [.16, .30, -.74], spallaS: [.16, -.30, .74], gomitoD: [-.42, 0, -.10], gomitoS: [-.42, 0, .10], polsoD: [-.30, .15, -.22], polsoS: [-.30, -.15, .22], ancaD: [.12, 0, -.05], ancaS: [.24, 0, .05], ginocchioD: [.30, 0, 0], ginocchioS: [.55, 0, 0], cavigliaD: [1.0, 0, 0], cavigliaS: [1.05, 0, 0], dita: -.12 },
+    sale: { bacino: [0, 0, 0], ventre: [.04, 0, 0], petto: [-.10, 0, 0], collo: [.30, 0, 0], clavD: [0, 0, .06], clavS: [0, 0, -.06], spallaD: [.10, .05, .22], spallaS: [.10, -.05, -.22], gomitoD: [-.22, 0, .02], gomitoS: [-.22, 0, -.02], polsoD: [.10, .5, 0], polsoS: [.10, -.5, 0], ancaD: [.04, 0, .06], ancaS: [.10, 0, -.06], ginocchioD: [.10, 0, 0], ginocchioS: [.22, 0, 0], cavigliaD: [1.12, 0, 0], cavigliaS: [1.02, 0, 0], dita: .15 },
+    vola: { bacino: [.08, 0, 0], ventre: [.02, 0, 0], petto: [-.04, 0, 0], collo: [.02, 0, 0], clavD: [0, -.1, -.10], clavS: [0, .1, .10], spallaD: [.42, .15, -.36], spallaS: [.42, -.15, .36], gomitoD: [-.34, 0, -.10], gomitoS: [-.34, 0, .10], polsoD: [-.12, .3, -.10], polsoS: [-.12, -.3, .10], ancaD: [.20, 0, .03], ancaS: [.02, 0, -.03], ginocchioD: [.24, 0, 0], ginocchioS: [.62, 0, 0], cavigliaD: [1.02, 0, 0], cavigliaS: [.86, 0, 0], dita: .05 },
+    apre: { bacino: [-.10, 0, 0], ventre: [-.12, 0, 0], petto: [-.24, 0, 0], collo: [.26, 0, 0], clavD: [0, 0, -.22], clavS: [0, 0, .22], spallaD: [.16, .30, -.74], spallaS: [.16, -.30, .74], gomitoD: [-.42, 0, -.10], gomitoS: [-.42, 0, .10], polsoD: [-.30, .15, -.22], polsoS: [-.30, -.15, .22], ancaD: [.12, 0, -.05], ancaS: [.24, 0, .05], ginocchioD: [.30, 0, 0], ginocchioS: [.55, 0, 0], cavigliaD: [1.0, 0, 0], cavigliaS: [.88, 0, 0], dita: -.12 },
     afferra: { bacino: [.10, -.12, 0], ventre: [.10, -.12, 0], petto: [.10, -.22, 0], collo: [-.06, .2, 0], clavD: [0, .25, -.05], clavS: [0, .1, -.1], spallaD: [-1.12, .25, .42], spallaS: [.45, -.1, -.12], gomitoD: [-.25, 0, 0], gomitoS: [-.75, 0, .1], polsoD: [-.45, .2, 0], polsoS: [.2, -.3, 0], ancaD: [.18, 0, .04], ancaS: [-.28, 0, -.05], ginocchioD: [.35, 0, 0], ginocchioS: [.70, 0, 0], cavigliaD: [.95, 0, 0], cavigliaS: [.85, 0, 0], dita: .05 },
     raccolto: { bacino: [.16, 0, 0], ventre: [.30, 0, 0], petto: [.34, 0, 0], collo: [.38, 0, 0], clavD: [0, .3, .1], clavS: [0, -.3, -.1], spallaD: [-.55, .3, .46], spallaS: [-.55, -.3, -.46], gomitoD: [-1.35, 0, .25], gomitoS: [-1.35, 0, -.25], polsoD: [.3, 0, 0], polsoS: [.3, 0, 0], ancaD: [-.62, 0, 0], ancaS: [-.40, 0, 0], ginocchioD: [1.1, 0, 0], ginocchioS: [.8, 0, 0], cavigliaD: [.8, 0, 0], cavigliaS: [.9, 0, 0], dita: .9 },
   };
