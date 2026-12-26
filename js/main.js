@@ -11,6 +11,7 @@ import { createVotiveNiche } from './world/architectural-reliquaries.js';
 import { buildTunnel, LAMPS, W, Z_END, H0 } from './world/tunnel.js';
 import { ORGAN } from './world/organ-door.js';
 import { createOrgan } from './events/organ.js';
+import { createAbisso } from './events/abisso.js';
 import { createSideFold } from './events/side-fold.js';
 import { createLights } from './world/lights.js';
 import { createControls } from './player/controls.js';
@@ -192,7 +193,8 @@ const hallPortalReady = hallPortalOn ? Promise.all([hallCombatOn ? import('./eve
 const sideFold = createSideFold({ scene, tunnel: tunnelG, mats, player, camera, audio, lights, instab, gaze, getSpace: () => space, say: (...a) => say(...a) });
 if (new URLSearchParams(location.search).get('porta') === '0') { sideFold.enabled = false; sideFold.group.visible = false; player.constrainMove = null; tunnelG.userData.plugs[0].visible = true; }
 // il budello organico nella parete sinistra (per ora solo Alice, ?budello=1 per provarlo): si aggancia al movimento dopo la porta della piega
-const organ = ORGAN.on ? createOrgan({ scene, tunnel: tunnelG, player, camera, audio, lights, instab, low: QUAL === 'low', onExit: () => drainPresence.reset?.() }) : null;
+const organ = ORGAN.on ? createOrgan({ scene, tunnel: tunnelG, player, camera, audio, lights, instab, low: QUAL === 'low', onExit: () => drainPresence.reset?.(), vision: () => abisso }) : null;
+let abisso = null;
 
 // grana della pellicola (leggerissima, generata una volta)
 try {
@@ -218,7 +220,7 @@ const loadRooms = () => { try {
   return rooms;
 } catch (_) { return {}; } };
 const loadCkpt = (room) => { try { if (room) { const c = loadRooms()[room]; return c && CK_ST[c.room] ? c : null; } const c = JSON.parse(localStorage.getItem(CK) || 'null'); return c && CK_ST[c.room] ? c : null; } catch (_) { return null; } };
-function saveCkpt(room) { if (!CK_ST[room] || q.get('onda') === 'eclisse' || q.get('mani') === '1') return;   /* prove: non toccano i salvataggi */ try { const snap = { room, turned: !!flags.turned, door: flags.door || null, weapon: flags.weapon || null, noGun: !!flags.noGun, notes: [...(notes?.found || [])] }; localStorage.setItem(CK, JSON.stringify(snap)); const r = loadRooms(); r[room] = snap; localStorage.setItem(RK, JSON.stringify(r)); } catch (_) {} }
+function saveCkpt(room) { if (!CK_ST[room] || q.get('onda') === 'eclisse' || q.get('mani') === '1' || q.get('abisso') === '1') return;   /* prove: non toccano i salvataggi */ try { const snap = { room, turned: !!flags.turned, door: flags.door || null, weapon: flags.weapon || null, noGun: !!flags.noGun, notes: [...(notes?.found || [])] }; localStorage.setItem(CK, JSON.stringify(snap)); const r = loadRooms(); r[room] = snap; localStorage.setItem(RK, JSON.stringify(r)); } catch (_) {} }
 let restoreCk = false, restoreRoom = null, startOverride;
 { const last = loadCkpt(), b = document.getElementById('ckpt'), menu = document.getElementById('cmenu');
   if (b && menu) {
@@ -271,6 +273,7 @@ const say = createNarration({ element: hint, blocked: () => narrativeDirector?.q
 narrativeDirector = createNarrativeDirector({
   read: () => ({ organ, story, sideFold, ward, cellar, tower, wh, morgue, space, combat, scare, dawn, doorEvent, glassEvent, drainPresence, player, flags, ended, paused }), audio, say, speak: whisperLine,
 });
+if (organ && q.get('abisso') === '1') abisso = createAbisso({ renderer, camera, player, audio, say, low: QUAL === 'low' });   // per ora solo in prova
 function narrativeStep(dt) { if(chapel?.occupied)return; narrativeDirector.update(dt); say.update(dt); if (!dawn?.active && !ended && !organ?.busy) story?.update(dt); }
 
 // COME SI GIOCA: due anelli con un puntino che si trascina, uno per metà schermo; ognuno sparisce quando tocchi quella metà (o dopo 14 s)
@@ -367,6 +370,7 @@ async function enter() {
   tunnelRoots.push(...scene.children.filter(o=>!o.isLight&&o!==camera&&o!==hall.group&&!tunnelRoots.includes(o)));
   await hall.prepare(renderer, camera, [dust.pts]);
   if (organ) await organ.prepare(renderer);
+  if (abisso) await abisso.prepare();
   if (!restoreCk && (!requestedStart || requestedStart === 'porta')) await prepareScene();
   if(!restoreCk&&(!requestedStart||requestedStart==='porta'||requestedStart==='piega')&&!cellar){assets.keep([...ROOM_WINDOW.tunnel,...ROOM_WINDOW.cellar]);assets.get('cellar');}
   if(requestedStart==='epilogo'||requestedStart==='cappella')await prepareEnding();
@@ -487,6 +491,8 @@ function frame(now) {
   const elapsed = Math.max(0, (now - last) / 1000), dt = Math.min(0.05, elapsed); last = now;
   if (paused || state === 'loading') { if (state === 'loading') { updateVisibleWorldMatrices(scene); renderer.render(scene, camera); } return; }
   if (story?.preparing?.()) { adaptiveResolution.reset(); return; }   // exclude shader preparation from FPS decisions
+  // l'Abisso (dal budello): scena a parte come la caduta nello spazio
+  if (abisso?.active) { time += dt; player.update(dt, time); abisso.update(dt); say.update(dt); abisso.render(); adaptiveResolution.reset(); return; }
   // caduta nello spazio (dopo il portale): scena a parte, si guarda intorno ma non ci si muove
   if (space?.active) {
     if(!tower){assets.keep(['space','cellar','tower','combat','chapel']);void assets.prefetch('tower');}
@@ -508,7 +514,7 @@ requestAnimationFrame((n) => { last = n; frame(n); });
 
 // debug/test: ?debug=1 espone il gioco e permette di saltare avanti
 if (q.has('debug')) {
-  window.__g = { organ, get presenza() { return presenza; }, get tunnelHands() { return tunnelHands; }, sideFold, drainPresence, get space() { return space; }, get breath() { return breath; }, rats, say, get notes() { return notes; }, get dawn() { return dawn; }, flags, get combat() { return combat; }, get wh() { return wh; }, get morgue() { return morgue; }, get ward() { return ward; }, get story() { return story; }, get cellar() { return cellar; }, get tower() { return tower; }, get hall() { return hall; }, get scare() { return scare; }, get door() { return doorEvent; }, THREE, scene, camera, player, glassEvent, lights, instab, audio, renderer, enter,
+  window.__g = { get abisso() { return abisso; }, organ, get presenza() { return presenza; }, get tunnelHands() { return tunnelHands; }, sideFold, drainPresence, get space() { return space; }, get breath() { return breath; }, rats, say, get notes() { return notes; }, get dawn() { return dawn; }, flags, get combat() { return combat; }, get wh() { return wh; }, get morgue() { return morgue; }, get ward() { return ward; }, get story() { return story; }, get cellar() { return cellar; }, get tower() { return tower; }, get hall() { return hall; }, get scare() { return scare; }, get door() { return doorEvent; }, THREE, scene, camera, player, glassEvent, lights, instab, audio, renderer, enter,
     sim(sec, dt = 0.05) { for (let t = 0; t < sec; t += dt) tick(dt); },
     tp(z, yaw = 0) { player.pos.set(0.1, 1.62, z); player.yaw = yaw; player.pitch = 0; } };
   window.__g.gaze=gaze;
