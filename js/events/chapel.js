@@ -1,5 +1,6 @@
 // Every version's final destination. The reversible visit is retained for
 // inspection tools; normal gameplay enters once, after Agnese's final attack.
+import { wingBeat } from '../audio/wing-audio.js';
 import * as THREE from 'three';
 import { createChapelAscent } from './chapel-ascent.js';
 import { createChapelCinema } from './chapel-cinema.js';
@@ -185,6 +186,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
   C.update=(dt,time)=>{
     if(!C.occupied||!(dt>0)||!Number.isFinite(dt))return;
     if(story?.busy()){C.cancel();return;}
+    if(C.monument?.angel)C.monument.angel.onBeat??=(power,at)=>wingBeat(audio,power,at,camera);
     C.monument?.angel?.setHidden(C.state==='cinema'||C.state==='ascending');   // dall'alto e durante l'ascesa il muro si sfalda: la figura svanisce
     if(C.state==='cinema'){cinema.update(dt);if(C.group.visible)C.updateView?.(dt,time,camera);return;}
     if(C.state==='ascending'){if(!V?.line)hideCaption();vortexStep(dt);if(!V)perfStep();ascent.update(dt);if(C.group.visible)C.updateView?.(dt,time,camera);return;}

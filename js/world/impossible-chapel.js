@@ -19,6 +19,8 @@ import { artifactTexture } from './artifact-textures.js';
 import { sculpturalBacking, reliefGeometry, installRitualIncisions } from './architectural-art.js';
 import { createBlackSun } from './black-sun.js';
 import { createFallenAngel } from './fallen-angel.js';
+import { createAngelFlight } from './angel-flight.js';
+import { PKEY } from '../personal.js';
 import { createForbiddenSeal } from './forbidden-seal.js';
 import { installLocalLensing } from './local-lensing.js';
 import { createChapelNoise, installChapelAging, chapelAgingMode } from './chapel-aging.js';
@@ -293,7 +295,9 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
     // the sculpture. The two votives remain on the existing plinth below it.
     createSculptedRelief({parent:group,name:'sculpted-wailing',x:12.5,y:2.75,z:-834.54,height:2.4,frameMaterial:materials.stone,integrated:true,low:lowQuality}),
   ];
-  const angel=createFallenAngel({parent:group,reduced});
+  // Alice: l'angelo vola (3D, angel-flight.js); nelle altre versioni resta la figura di prima. ?angelo=1 lo prova altrove, ?angelo=orig lo toglie.
+  const angelFlag=new URLSearchParams(globalThis.location?.search??'').get('angelo'),flying=angelFlag==='1'||(PKEY==='alice'&&angelFlag!=='orig');
+  const angel=flying?createAngelFlight({parent:group,reduced,sun:sun.group.position.toArray(),low:lowQuality}):createFallenAngel({parent:group,reduced});
   const lectern=createRitualLectern({parent:group,stoneMap:agedStone});
   const confessional=createSealedConfessional({parent:group,low:lowQuality});
   const souls=createColumnSouls({parent:group,stoneMap:agedStone,low:lowQuality});

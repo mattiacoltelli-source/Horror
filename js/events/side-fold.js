@@ -9,6 +9,7 @@ import { createCosmicLandscape } from '../world/cosmic-landscape.js';
 import { createWornArch } from '../world/worn-arch.js';
 import { mergeGeometries } from '../../vendor/three/utils/BufferGeometryUtils.js';
 import { createCosmicCliff, createRuinedWalls } from '../world/cosmic-mouth.js';
+import { createCosmicVisitor, VISITOR_ON } from './cosmic-visitor.js';
 
 const R_DOOR = SIDE_DOORS[0], L_DOOR = SIDE_DOORS[1], ZR = R_DOOR.z, ZLL = L_DOOR.z, ZL = SIDE_DOORS[2].z, XD = W, PW = 0.7, PH = R_DOOR.h, LEN = 14, S0 = XD + 2.6, SB = XD + 0.6, SDIR = Math.sign(SIDE_DOORS[2].z - ZR), KEND = 2 / Math.abs(ZR - SIDE_DOORS[2].z), LS = 0, U3 = Math.PI / KEND + LS;   // SB = inizio della curva; SDIR = verso della curva (+1 verso +z); U unica di raggio 1,8 m   // percorso a "stadio": curva verso -z (raggio 2,9 m), rettilineo di LS metri, curva di ritorno: il ritorno arriva esattamente davanti alla seconda porta
 const RADIUS = 0.32;
@@ -216,7 +217,9 @@ export function createSideFold({ scene, tunnel, mats, player, camera, audio, lig
   F.landscape = landscape;
   const collapseLook=gaze?.probe({target:new THREE.Vector3(XD+12,4,ZR),maxDistance:30,radius:1,occluders:[nearWalls,farWalls,tunnel]});
   const collapseGate=F.gazeGate=collapseLook?gaze.gate({probe:collapseLook,maxWait:1.8}):null;
-  F.prepare = async renderer => {await Promise.all(archPreparations);return landscape.prepare(renderer,scene,camera);};
+  // L'entita' cosmica: esce dalla lava dietro i massi e vola (per ora solo Alice; ?entita=1 altrove, ?entita=0 la toglie): e' lei a inghiottire la luce prima del buio.
+  const visitor = F.visitor = VISITOR_ON ? createCosmicVisitor({ parent: PL, terrain: landscape.group.getObjectByName('cosmo-terreno'), x: XD, z: ZR, player, camera, audio, instab }) : null;
+  F.prepare = async renderer => {await Promise.all(archPreparations);const ok=await landscape.prepare(renderer,scene,camera);await visitor?.prepare(renderer,scene,camera);return ok;};
   // The same end limit before/after the blackout prevents a position snap at
   // the boulders. Keep the existing narrow, unobstructed walking strip.
   const cmP = (x, z) => { const st = F.state; const back = st === 'dark' || st === 'exit' || st === 'done', xm = back ? PEND - 0.7 : PXMAX; const lim = W - RADIUS;
@@ -237,31 +240,32 @@ export function createSideFold({ scene, tunnel, mats, player, camera, audio, lig
     const st = F.state;
     if ((st === 'idle' || st === 'done') && lights.lamps) for (const L of lights.lamps) if (L.mode === 'off' || L.mode === 'dim') L.mode = 'on';   // salvaguardia: fuori dall'evento le lampade del tunnel non restano mai spente
     if (st === 'idle') { sky(0.85 + 0.12 * Math.sin(tt * 0.7));
-      if (P.x > FRONT && Math.abs(P.z - ZR) < 0.8 && !player.frozen) { F.state = 'explore'; F.t = 0; F.departurePending=false; collapseGate?.reset(); audio.swell?.(2.0, 0.35); audio.whisper?.(1.6, 0.18); } return; }
+      if (P.x > FRONT && Math.abs(P.z - ZR) < 0.8 && !player.frozen) { F.state = 'explore'; F.t = 0; F.departurePending=false; collapseGate?.reset(); visitor?.begin(); audio.swell?.(2.0, 0.35); audio.whisper?.(1.6, 0.18); } return; }
     if (st === 'explore') { sky(0.85 + 0.12 * Math.sin(tt * 0.7));
-      if (P.x < XD - 0.05) { F.state = 'idle'; F.departurePending=false; collapseGate?.reset(); return; }
+      if (P.x < XD - 0.05) { F.state = 'idle'; F.departurePending=false; collapseGate?.reset(); visitor?.end(); return; }
+      if (visitor?.devouring) { sky(visitor.light); if (visitor.sated) { F.state = 'flicker'; F.t = 0; flickerT = 0; instab?.push?.(0.6, 6); } return; }   // il cielo si spegne dentro di lui, poi lo sfarfallio di sempre
       if (P.x > XD + 3.2 || F.t > 9) F.departurePending=true;
       if(F.departurePending)collapseGate?.update(dt,true);
       // Allow the longer walk and a short pause at the rocks before the same
       // collapse. The short voice still fits; the player remains free to leave.
-      if(F.departurePending&&F.t>10.5&&(!collapseGate||collapseGate.state==='fired')) { F.state = 'flicker'; F.t = 0; audio.swell?.(1.4, 0.4); instab?.push?.(0.6, 6); } return; }
+      if(F.departurePending&&F.t>10.5&&!visitor?.busy&&(!collapseGate||collapseGate.state==='fired')) { if (visitor?.present) { visitor.devour(); audio.swell?.(3.2, 0.55); return; } F.state = 'flicker'; F.t = 0; audio.swell?.(1.4, 0.4); instab?.push?.(0.6, 6); } return; }
     if (st === 'flicker') {   // il cielo sfarfalla come una lampadina difettosa, sempre piu' spezzato
       flickerT -= dt; if (flickerT <= 0) { flickerT = 0.04 + Math.random() * 0.11; const env = Math.min(1, F.t / 1.4); lv = Math.random() < 0.3 + 0.5 * env ? 0.02 + Math.random() * 0.2 : 0.55 + 0.45 * (1 - env); }
       sky(lv); if (F.t > 1.4) { F.state = 'dark'; F.t = 0; F.tp = false; sky(0); surface(0); ov().style.transition = 'opacity .1s'; ov().style.opacity = '1'; audio.lightOff?.(); audio.scare?.(); } return; }
     if (st === 'dark') {   // buio assoluto: si ripristina tutto e si torna nel corridoio originale (stesso gameplay, nessun caricamento)
-      if (F.t > 0.45 && !F.tp) { F.tp = true; PL.visible = false; nearWalls.visible = false; farWalls.visible = false; mainFloor.visible = false; FW.visible = true; ceilFar.visible = true;   // il pianeta non c'e' piu': il passaggio e' un normale corridoio chiuso e ci si ritrova alla stessa profondita', girati verso il tunnel
+      if (F.t > 0.45 && !F.tp) { F.tp = true; PL.visible = false; visitor?.end(); nearWalls.visible = false; farWalls.visible = false; mainFloor.visible = false; FW.visible = true; ceilFar.visible = true;   // il pianeta non c'e' piu': il passaggio e' un normale corridoio chiuso e ci si ritrova alla stessa profondita', girati verso il tunnel
         signIn.visible = false; signOut.position.set(-W + 0.03, 1.2, ZR); signOut.visible = true; player.yaw += Math.PI; player.pitch = 0; lampAll('on', 1); }
       if (F.t > .9) { F.state = 'exit'; F.t = 0; ov().style.transition = 'opacity .9s'; ov().style.opacity = '0'; audio.lightOn?.(); } return; }
     if (st === 'exit') { if (F.t > 1.2) { F.state = 'done'; F.done = true; } return; }
   };
   F.applyCamera = () => landscape.followCamera(camera);
-  F.reset = () => { ov().style.transition = 'opacity .1s'; ov().style.opacity = '0'; F.tp = false; F.state = 'idle'; F.t = 0; F.done = false; PL.visible = true; nearWalls.visible = true; farWalls.visible = true; mainFloor.visible = true; FW.visible = false; ceilFar.visible = false; sky(0.85); surface(.85); signOut.visible = false; signIn.visible = true; frameR.visible = true; RP.visible = true; if (tunnel.userData.plugs) { tunnel.userData.plugs[0].visible = false; tunnel.userData.plugs[1].visible = true; tunnel.userData.plugs[2].visible = true; } player.constrainMove = cmP; };
+  F.reset = () => { visitor?.end(); ov().style.transition = 'opacity .1s'; ov().style.opacity = '0'; F.tp = false; F.state = 'idle'; F.t = 0; F.done = false; PL.visible = true; nearWalls.visible = true; farWalls.visible = true; mainFloor.visible = true; FW.visible = false; ceilFar.visible = false; sky(0.85); surface(.85); signOut.visible = false; signIn.visible = true; frameR.visible = true; RP.visible = true; if (tunnel.userData.plugs) { tunnel.userData.plugs[0].visible = false; tunnel.userData.plugs[1].visible = true; tunnel.userData.plugs[2].visible = true; } player.constrainMove = cmP; };
   const resetFold=F.reset;F.reset=()=>{F.departurePending=false;collapseGate?.reset();resetFold();};
   // animazioni leggere della stanza (raggi che respirano, polvere che sale, frammenti che ruotano)
   F.animate = (dt) => { for (let i = 0; i < runeMats.length; i++) runeMats[i].opacity = 0.32 + 0.3 * (0.5 + 0.5 * Math.sin(tt * 0.9 + i * 1.7)) * (0.7 + 0.3 * Math.sin(tt * 4.1 + i * 3.1)); for (const d of dustSets) { const a = d.pts.geometry.attributes.position; for (let i = 0; i < d.pd.length; i++) { const k = (tt * d.pd[i][1] + d.pd[i][0] * 3) % 1; a.array[i * 3] = d.side * (W - 0.1 - k * 0.5); a.array[i * 3 + 1] = 0.15 + k * 1.9 * (0.5 + d.pd[i][0]); a.array[i * 3 + 2] = d.zc + d.pd[i][2] * 1.8 + Math.sin(tt * 0.5 + i) * 0.1; } a.needsUpdate = true; }
     if (!GL.visible) return; cross.rotation.y += dt * 0.14; for (const o of GL.children) if (o.userData.ph !== undefined) o.rotation.x += Math.sin(tt * 0.6 + o.userData.ph) * dt * 0.02; for (const d of debris) { d.rotation.x += d.userData.sp[0] * dt; d.rotation.y += d.userData.sp[1] * dt; d.position.y += Math.sin(tt * 0.5 + d.position.x) * dt * 0.05; }
     const a = motes.geometry.attributes.position; for (let i = 0; i < NM; i++) { a.array[i * 3 + 1] += mv[i][1] * dt; if (a.array[i * 3 + 1] > 10) a.array[i * 3 + 1] = 0; a.array[i * 3] += Math.sin(tt * 0.4 + mv[i][0]) * dt * 0.2; } a.needsUpdate = true; };
-  const upd = F.update; F.update = (dt) => { upd(dt); if (G.visible) F.animate(dt); };
+  const upd = F.update; F.update = (dt) => { upd(dt); if (G.visible) { visitor?.update(dt); F.animate(dt); } };
   // ---- CARTELLI DI LAMIERA ARRUGGINITA: uno davanti all'ingresso («ENTRA QUI, FIDATI») e uno dopo l'uscita con una freccia verso la direzione giusta (la sala in fondo al tunnel) ----
   const hsh = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
   const vnoise = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf); return hsh(xi, yi) * (1 - u) * (1 - v) + hsh(xi + 1, yi) * u * (1 - v) + hsh(xi, yi + 1) * (1 - u) * v + hsh(xi + 1, yi + 1) * u * v; };

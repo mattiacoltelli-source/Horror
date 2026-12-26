@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Laboratorio · L'entità cosmica</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100dvh; touch-action: none; }
+  #ui { position: fixed; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom) + 10px); display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+  button { min-height: 46px; border: 1px solid #fff2; border-radius: 10px; background: #0d0c14cc; color: #d6d2e0; font: 14px system-ui; }
+  button:active { background: #2a2440; }
+  #info { position: fixed; left: 12px; top: calc(env(safe-area-inset-top) + 10px); color: #9a94ad; font: 12px system-ui; }
+</style>
+<script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas><div id="info">carico…</div>
+<div id="ui"><button data-a="appare">Appare</button><button data-a="quiete">Ti osserva</button><button data-a="apre">Divora la luce</button><button data-a="afferra">Ti cerca</button><button data-a="svanisce">Svanisce</button><button data-a="gira">Gira da solo</button></div>
+<script type="module">
+import * as THREE from 'three';
+import { createCosmicEntity } from '../../js/world/cosmic-entity.js';
+const q = new URLSearchParams(location.search), canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); const dpr = () => Math.min(devicePixelRatio || 1, +(q.get('dpr') || 1.6));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x030308); const camera = new THREE.PerspectiveCamera(42, 1, .05, 120);
+const size = () => { renderer.setPixelRatio(dpr()); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }; addEventListener('resize', size); size();
+{ const n = 900, p = new Float32Array(n * 3), c = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const v = new THREE.Vector3().randomDirection().multiplyScalar(60), b = .15 + Math.random() ** 3; p.set([v.x, v.y, v.z], i * 3); c.set([b, b, b * 1.15], i * 3); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); scene.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 1.7, sizeAttenuation: false, vertexColors: true }))); }
+const e = createCosmicEntity({ parent: scene, base: '../../assets/', quality: q.get('q') || 'high' });
+let az = +(q.get('az') || 0), el = +(q.get('el') || -.06), dist = +(q.get('d') || 5.2), ty = +(q.get('y') || 1.42), spin = false;
+const act = { appare() { e.show(0, true); e.set('raccolto'); e.snap(); e.show(1); e.power(0); setTimeout(() => e.set('quiete', 1.1), 900); }, quiete() { e.show(1); e.set('quiete'); e.power(0); }, apre() { e.show(1); e.set('apre', 1.3); e.power(1); }, afferra() { e.show(1); e.set('afferra', 2.4); e.power(.35); }, svanisce() { e.set('raccolto', 1.5); e.power(.8); setTimeout(() => e.show(0), 700); }, gira() { spin = !spin; } };
+document.querySelectorAll('[data-a]').forEach((b) => { b.onclick = () => act[b.dataset.a](); });
+const pt = new Map(); let pinch = 0; canvas.onpointerdown = (v) => { canvas.setPointerCapture(v.pointerId); pt.set(v.pointerId, [v.clientX, v.clientY]); pinch = 0; }; canvas.onpointerup = canvas.onpointercancel = (v) => pt.delete(v.pointerId);
+canvas.onpointermove = (v) => { const o = pt.get(v.pointerId); if (!o) return; if (pt.size === 1) { az -= (v.clientX - o[0]) * .008; el = Math.max(-.6, Math.min(1, el + (v.clientY - o[1]) * .005)); } pt.set(v.pointerId, [v.clientX, v.clientY]); if (pt.size === 2) { const [a, b] = [...pt.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) dist = Math.max(1, Math.min(12, dist * pinch / d)); pinch = d; } };
+canvas.onwheel = (v) => { dist = Math.max(1, Math.min(12, dist * (1 + v.deltaY * .001))); };
+const step = (dt) => { if (spin) az += dt * .5; camera.position.set(Math.sin(az) * Math.cos(el) * dist, ty + Math.sin(el) * dist, Math.cos(az) * Math.cos(el) * dist); camera.lookAt(0, ty, 0); e.update(dt, camera, innerHeight * dpr()); };
+await e.ready; e.setVisible(true); if (!q.has('fermo')) act.appare(); document.getElementById('info').textContent = `${Math.round(e.status.triangles / 1000)} mila triangoli`;
+window.__e = { e, act, step, renderer, scene, camera, view(a, b, d, y) { az = a; el = b; dist = d; ty = y; } };
+if (q.has('fermo')) { act[q.get('fermo') || 'quiete'](); e.show(+(q.get('show') || 1), true); e.snap(); const T = +(q.get('t') || 4); for (let i = 0; i < T * 20; i++) step(.05); renderer.render(scene, camera); window.ok = 1; }
+else { let last = performance.now(); renderer.setAnimationLoop((n) => { const dt = Math.min(.05, (n - last) / 1000); last = n; step(dt); renderer.render(scene, camera); }); }
+</script>
+</body>
+</html>
