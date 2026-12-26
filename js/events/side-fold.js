@@ -217,8 +217,8 @@ export function createSideFold({ scene, tunnel, mats, player, camera, audio, lig
   F.landscape = landscape;
   const collapseLook=gaze?.probe({target:new THREE.Vector3(XD+12,4,ZR),maxDistance:30,radius:1,occluders:[nearWalls,farWalls,tunnel]});
   const collapseGate=F.gazeGate=collapseLook?gaze.gate({probe:collapseLook,maxWait:1.8}):null;
-  // L'entita' cosmica oltre i massi (per ora solo Alice; ?entita=1 altrove, ?entita=0 la toglie): e' lei a inghiottire la luce prima del buio.
-  const visitor = F.visitor = VISITOR_ON ? createCosmicVisitor({ parent: PL, x: XD, z: ZR, player, camera, audio, instab }) : null;
+  // L'entita' cosmica: esce dalla lava dietro i massi e vola (per ora solo Alice; ?entita=1 altrove, ?entita=0 la toglie): e' lei a inghiottire la luce prima del buio.
+  const visitor = F.visitor = VISITOR_ON ? createCosmicVisitor({ parent: PL, terrain: landscape.group.getObjectByName('cosmo-terreno'), x: XD, z: ZR, player, camera, audio, instab }) : null;
   F.prepare = async renderer => {await Promise.all(archPreparations);const ok=await landscape.prepare(renderer,scene,camera);await visitor?.prepare(renderer,scene,camera);return ok;};
   // The same end limit before/after the blackout prevents a position snap at
   // the boulders. Keep the existing narrow, unobstructed walking strip.
@@ -235,7 +235,7 @@ export function createSideFold({ scene, tunnel, mats, player, camera, audio, lig
     // anche quando il risveglio riporta il giocatore alle coordinate iniziali.
     if (!F.enabled || !tunnel.visible) { G.visible = false; return; }
     const P = player.pos; tt += dt; F.t += dt;
-    { const near = P.z > Z_END + 1.2 && P.z < 6 && Math.abs(P.z - ZR) < 16; const far = near ? (F.visitor?.on ? 100 : 62) : 30; if (P.z > Z_END + 1.2 && P.z < 6 && camera.far !== far && (camera.far === 30 || camera.far === 62 || camera.far === 100 || camera.far > 30.5 && !F.farSaved)) { F.farSaved ||= camera.far; camera.far = far; camera.updateProjectionMatrix(); } else if (!(P.z > Z_END + 1.2 && P.z < 6) && F.farSaved && (camera.far === 30 || camera.far === 62 || camera.far === 100)) { camera.far = F.farSaved; F.farSaved = 0; camera.updateProjectionMatrix(); } }   // nel tunnel la nebbia nasconde tutto oltre ~28 m; vicino alla porta serve vedere il fondale (56 m)
+    { const near = P.z > Z_END + 1.2 && P.z < 6 && Math.abs(P.z - ZR) < 16; const far = near ? 62 : 30; if (P.z > Z_END + 1.2 && P.z < 6 && camera.far !== far && (camera.far === 30 || camera.far === 62 || camera.far > 30.5 && !F.farSaved)) { F.farSaved ||= camera.far; camera.far = far; camera.updateProjectionMatrix(); } else if (!(P.z > Z_END + 1.2 && P.z < 6) && F.farSaved && (camera.far === 30 || camera.far === 62)) { camera.far = F.farSaved; F.farSaved = 0; camera.updateProjectionMatrix(); } }   // nel tunnel la nebbia nasconde tutto oltre ~28 m; vicino alla porta serve vedere il fondale (56 m)
     G.visible = P.z > Z_END + 1.2; if (!G.visible) return;
     const st = F.state;
     if ((st === 'idle' || st === 'done') && lights.lamps) for (const L of lights.lamps) if (L.mode === 'off' || L.mode === 'dim') L.mode = 'on';   // salvaguardia: fuori dall'evento le lampade del tunnel non restano mai spente
@@ -248,7 +248,7 @@ export function createSideFold({ scene, tunnel, mats, player, camera, audio, lig
       if(F.departurePending)collapseGate?.update(dt,true);
       // Allow the longer walk and a short pause at the rocks before the same
       // collapse. The short voice still fits; the player remains free to leave.
-      if(F.departurePending&&F.t>10.5&&(!collapseGate||collapseGate.state==='fired')) { if (visitor?.present) { visitor.devour(); audio.swell?.(3.2, 0.55); return; } F.state = 'flicker'; F.t = 0; audio.swell?.(1.4, 0.4); instab?.push?.(0.6, 6); } return; }
+      if(F.departurePending&&F.t>10.5&&!visitor?.busy&&(!collapseGate||collapseGate.state==='fired')) { if (visitor?.present) { visitor.devour(); audio.swell?.(3.2, 0.55); return; } F.state = 'flicker'; F.t = 0; audio.swell?.(1.4, 0.4); instab?.push?.(0.6, 6); } return; }
     if (st === 'flicker') {   // il cielo sfarfalla come una lampadina difettosa, sempre piu' spezzato
       flickerT -= dt; if (flickerT <= 0) { flickerT = 0.04 + Math.random() * 0.11; const env = Math.min(1, F.t / 1.4); lv = Math.random() < 0.3 + 0.5 * env ? 0.02 + Math.random() * 0.2 : 0.55 + 0.45 * (1 - env); }
       sky(lv); if (F.t > 1.4) { F.state = 'dark'; F.t = 0; F.tp = false; sky(0); surface(0); ov().style.transition = 'opacity .1s'; ov().style.opacity = '1'; audio.lightOff?.(); audio.scare?.(); } return; }
