@@ -1,6 +1,6 @@
 // L'angelo della cappella: una presenza (?angelo=orig rimette la figura piatta di fallen-angel.js).
 // Non viene mai da chi gioca. Sta in cima ai muri, contro il cielo, quasi nero e mezzo coperto dalle colonne, e segue con la testa. Se lo fissi la piega
-// di lato e si confonde piano con il cielo; dopo un po' e' altrove, anche alle spalle. Mai fumo, mai in posa.
+// di lato e si consuma in brace e cenere; dopo un po' e' altrove, anche alle spalle. Mai in posa.
 // La prima volta e' davanti, sotto il buco nero; poi di lato. Quando arriva il vortice si stacca, vola e si ferma davanti al buco nero (ascend).
 // Corpo 3D con ossa e piume vere, una per una (tools/angel/corpo3d.py): ogni piuma porta con se' il suo pezzo dell'ala fotografata.
 // Stessa interfaccia di createFallenAngel. Banco di prova: labs/angelo/volo.html
@@ -22,22 +22,25 @@ const OPEN = [BIND[0] + 14, BIND[1] - 5, BIND[2] - 1], SHUT = [-64, 78, -84];   
 const QUILLS = [[2, 1330, 150, 1812, 337], [2, 1223, 150, 1940, 480], [2, 1142, 140, 1914, 592], [2, 1092, 135, 1838, 692], [2, 1058, 130, 1732, 767], [2, 1011, 125, 1574, 790], [2, 977, 120, 1420, 764], [2, 933, 118, 1292, 760], [2, 909, 115, 1177, 754], [2, 890, 115, 1072, 724],
   [1, 868, 128, 1002, 762], [1, 850, 142, 920, 787], [1, 800, 190, 857, 804], [1, 765, 225, 786, 825], [1, 725, 262, 712, 852], [1, 683, 300, 648, 875], [1, 625, 355, 565, 902], [1, 569, 408, 480, 917], [1, 513, 460, 400, 910], [0, 435, 440, 335, 882], [0, 370, 410, 275, 832], [0, 300, 385, 232, 775], [0, 262, 370, 205, 724]];
 
-const LIGHT = `uniform vec3 uSun,uWarm;uniform float uTime,uFill,uDim,uGhost;uniform sampler2D uNoise;
+const LIGHT = `uniform vec3 uSun,uWarm;uniform float uTime,uFill,uDim;uniform sampler2D uNoise;
   vec3 shade(vec3 A,vec3 N,vec3 V,vec3 P,float ao,float thin){vec3 L=normalize(uSun-P);float nv=max(0.,dot(N,V)),back=pow(max(0.,dot(-V,L)),2.);
     vec3 sun=vec3(1.,.60,.30),c=A*(vec3(.150,.150,.215)*(.6+.4*N.y)+vec3(.030,.026,.030))*ao*uFill;               // cielo viola, freddo
     float cd=length(uWarm-P);vec3 W=(uWarm-P)/cd;c+=A*vec3(1.,.46,.17)*max(0.,dot(N,W)*.8+.2)*ao*uFill*1.15/(1.+cd*cd*.0011);   // candele, dal basso
     c+=A*sun*max(0.,dot(N,L)*.75+.15)*ao*(thin>0.?.24:.55);                                                                      // sole nero: l'anello
     c+=sun*pow(1.-nv,3.)*(.05+.40*back)*(.35+.65*max(0.,dot(N,L)+.45))*ao;                                          // filo di luce sul bordo
     c+=A*sun*back*thin*.55;return c*uDim;}`;
-const FORM = `uniform float uForm,uMode;uniform vec3 uCore;uniform float uH;
-  float form(vec3 P,out float edge){float d=length((P-uCore)/uH),n=texture2D(uNoise,P.xy*.13+P.z*.05).r*.6+texture2D(uNoise,P.xy*.42-vec2(0.,uTime*.05)).r*.4;
-    float f=uMode<1.5?uForm*2.3-d*1.15-n*.9:uForm*2.3-(1.05-d)*1.0-n*.9;edge=smoothstep(.22,.0,f);return f;}`;
+// Comparsa e scomparsa: brucia come carta dal basso e dalle punte verso il cuore, con un filo di brace sul bordo (uBurn; a 0 non si vede nulla).
+const FORM = `uniform float uForm,uBurn;uniform vec3 uCore;uniform float uH;
+  float form(vec3 P){vec3 q=(P-uCore)/uH;float n=texture2D(uNoise,P.xy*.13+P.z*.05).r*.6+texture2D(uNoise,P.xy*.42-vec2(0.,uTime*.05)).r*.4;
+    return uForm*2.3-length(q)*1.15-n*.9+q.y*.3*uBurn;}
+  vec3 ember(vec3 c,float f,vec3 P){if(uBurn<=0.)return c;c=mix(c,vec3(.003,.001,.001),smoothstep(.34,.10,f)*uBurn);           // carbone
+    float fl=texture2D(uNoise,P.xy*.55+vec2(.0,-uTime*.45)).r;return c+vec3(.85,.17,.018)*smoothstep(.065,.0,f)*uBurn*(.2+1.3*fl);}`;   // brace che guizza
 
 export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height = 12.8, reduced = false, base = 'assets/', sun = [0, 93.8, -881], warm = [0, 3, -850], low = false, still = false } = {}) {
   const H = height, home = new V3(position[0], position[1] + H * .55, position[2]);
   const group = new THREE.Group(); group.name = 'angelo-in-volo'; group.visible = false; parent.add(group);
   const status = { loaded: 0, errors: [], triangles: 0 }, noise = getNoiseTexture(), loader = new THREE.TextureLoader();
-  const U = { uTime: { value: 0 }, uNoise: { value: noise }, uSun: { value: new V3(...sun) }, uWarm: { value: new V3(...warm) }, uFill: { value: 1 }, uDim: { value: .1 }, uGhost: { value: 0 }, uScale: { value: 1 }, uPivot: { value: new V3() }, uForm: { value: 0 }, uMode: { value: 1 }, uCore: { value: home.clone() }, uH: { value: H } };
+  const U = { uTime: { value: 0 }, uNoise: { value: noise }, uSun: { value: new V3(...sun) }, uWarm: { value: new V3(...warm) }, uFill: { value: 1 }, uDim: { value: .1 }, uBurn: { value: 0 }, uScale: { value: 1 }, uPivot: { value: new V3() }, uForm: { value: 0 }, uCore: { value: home.clone() }, uH: { value: H } };
   const load = (f, srgb) => loader.loadAsync(base + 'models/angelo/' + f).then((t) => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = low ? 1 : 4; status.loaded++; return t; });
   const body = new THREE.Group(); group.add(body);   // origine = baricentro
   let B = null, bones = null, bodyMat = null;
@@ -60,7 +63,7 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
           w.xyz=uPivot+(w.xyz-uPivot)*uScale;vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
       fragmentShader: `uniform sampler2D uMap,uRel;varying vec3 vB,vN0,vW,vX,vY,vZ;${LIGHT}${FORM}
         vec3 bmp(vec2 uv){vec3 r=texture2D(uRel,uv).rgb;r.rg=(r.rg*255.-128.)/60.;return r;}
-        void main(){float e;if(form(vW,e)<0.)discard;vec3 n0=normalize(vN0);
+        void main(){float f0=form(vW);if(f0<0.)discard;vec3 n0=normalize(vN0);
           float X=${J.cx.toFixed(1)}+vB.x*${J.px.toFixed(1)},Y=${J.base.toFixed(1)}-vB.y*${J.px.toFixed(1)},Zs=${J.lato.toFixed(1)}+vB.z*${J.px.toFixed(1)};
           vec2 uf=vec2((X-40.)*.75,(Y-40.)*.75)/vec2(1536.,1100.),ub=uf+vec2(690./1536.,0.),us=vec2(1390.+(Zs-80.)*.75,(Y-40.)*.75)/vec2(1536.,1100.);
           float f=smoothstep(-.25,.25,n0.z),sd=smoothstep(.45,.80,abs(n0.x))*(1.-smoothstep(225.,262.,Y));
@@ -68,12 +71,11 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
          
           vec3 rf=bmp(uf),rb=bmp(ub),rs=bmp(us);vec3 bump=mix(mix(vec3(-rb.r,rb.g,0.),vec3(-rf.r,rf.g,0.),f),vec3(0.,rs.g,-rs.r),sd);float cav=mix(mix(rb.b,rf.b,f),rs.b,sd);
           vec3 nb=normalize(n0+bump*1.3),N=normalize(vX*nb.x+vY*nb.y+vZ*nb.z),V=normalize(cameraPosition-vW);if(dot(N,V)<0.)N=normalize(N-dot(N,V)*1.02*V);
-          vec3 c=shade(A,N,V,vW,(.10+1.1*cav*cav)*und,0.);gl_FragColor=vec4(mix(c,vec3(.002,.002,.003),e),(1.-e*.55)*(1.-uGhost));
+          vec3 c=shade(A,N,V,vW,(.10+1.1*cav*cav)*und,0.);gl_FragColor=vec4(ember(c,f0,vW),1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }` });
     const mesh = new THREE.SkinnedMesh(g, bodyMat); mesh.name = 'angelo-corpo'; mesh.frustumCulled = false; mesh.renderOrder = 22; mesh.add(bones[0]); mesh.position.y = -H * .55; body.add(mesh); mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bones)); status.triangles += J.tri;
-    const shadow = depthMesh(new THREE.SkinnedMesh(g, depthOf(bodyMat)), body); shadow.position.copy(mesh.position); shadow.bind(mesh.skeleton, mesh.bindMatrix);
   };
 
   // ------------------------------------------------------------ piume: { seg, k, p: radice sulla foto, w: pesi sulle tre ossa, ang: direzione nella foto, len, wid, layer, shape }
@@ -101,31 +103,43 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
         float tw=iB.y*s;vec3 R2=R*cos(tw)+N*sin(tw);vec3 w=c+R2*position.x*iS.y-N*abs(position.x)*iS.y*.24;
         w=uPivot+(w-uPivot)*uScale;vN=normalize(N*ca-D*a*.9+R*position.x*.9);vW=w;vS=iS.w;vE=s;vUv=vec2((position.x+.5+iS.z)*.25,1.-s);vFace=iV.y;vPh=iU.xy+(iU.zw*s*iS.x+vec2(-iU.w,iU.z)*position.x*iS.y*iV.x)*uPhoto;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
     fragmentShader: `uniform sampler2D uMap,uWing;varying vec2 vUv,vPh;varying vec3 vN,vW;varying float vS,vE,vFace;${LIGHT}${FORM}
-      void main(){float e;vec4 t=texture2D(uMap,vUv);vec3 V=normalize(cameraPosition-vW),N=normalize(vN);float back=step(0.,dot(N,V)*vFace);
-        vec2 ph=vec2(vPh.x/2010.,(vPh.y/960.)*489./1024.+back*.5);vec4 p=texture2D(uWing,ph);float al=t.a*smoothstep(.15,.6,p.a);if(al<.30||form(vW,e)<0.)discard;
-        #ifdef SOLID
-          if(al<.5)discard;
-        #endif
-        if(dot(N,V)<0.)N=-N;
+      void main(){vec4 t=texture2D(uMap,vUv);vec3 V=normalize(cameraPosition-vW),N=normalize(vN);float back=step(0.,dot(N,V)*vFace);
+        vec2 ph=vec2(vPh.x/2010.,(vPh.y/960.)*489./1024.+back*.5);vec4 p=texture2D(uWing,ph);float al=t.a*smoothstep(.15,.6,p.a),f0=form(vW);if(al<.30||f0<0.)discard;if(dot(N,V)<0.)N=-N;
         vec3 A=pow(p.rgb,vec3(2.2))*(.35+1.05*t.r)*1.9;vec3 c=shade(A,N,V,vW,.45+.55*vE,.40);
-        vec3 H2=normalize(normalize(uSun-vW)+V);c+=vec3(.30,.26,.34)*pow(max(0.,dot(N,H2)),18.)*p.g*.35;gl_FragColor=vec4(mix(c,vec3(.002,.002,.003),e),smoothstep(.30,.62,al)*(1.-e*.55)*(1.-uGhost));
+        vec3 H2=normalize(normalize(uSun-vW)+V);c+=vec3(.30,.26,.34)*pow(max(0.,dot(N,H2)),18.)*p.g*.35;gl_FragColor=vec4(ember(c,f0,vW),smoothstep(.30,.62,al));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` });
   const feathers = new THREE.Mesh(fG, fMat); feathers.name = 'angelo-piume'; feathers.frustumCulled = false; feathers.renderOrder = 22; group.add(feathers);
   // carne dell'ala: tre fusi scuri per lato, sotto le piccole copritrici
   const armG = new THREE.CapsuleGeometry(1, 1, 3, 8); armG.translate(0, 0, 0); const arms = new THREE.InstancedMesh(armG, new THREE.ShaderMaterial({ transparent: true, uniforms: U, vertexShader: 'uniform float uScale;uniform vec3 uPivot;varying vec3 vN,vW,vL;void main(){vL=position;vec4 w=instanceMatrix*vec4(position,1.);w.xyz=uPivot+(w.xyz-uPivot)*uScale;vW=w.xyz;vN=mat3(instanceMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*w;}',
-    fragmentShader: `varying vec3 vN,vW,vL;${LIGHT}${FORM} void main(){float e;if(form(vW,e)<0.)discard;vec3 N=normalize(vN),V=normalize(cameraPosition-vW);float n=texture2D(uNoise,vL.xy*vec2(1.3,.35)).r;gl_FragColor=vec4(mix(shade(vec3(.10,.082,.07)*(.4+n*1.2),N,V,vW,.7,0.),vec3(.002),e),(1.-e*.55)*(1.-uGhost));
+    fragmentShader: `varying vec3 vN,vW,vL;${LIGHT}${FORM} void main(){float f0=form(vW);if(f0<0.)discard;vec3 N=normalize(vN),V=normalize(cameraPosition-vW);float n=texture2D(uNoise,vL.xy*vec2(1.3,.35)).r;gl_FragColor=vec4(ember(shade(vec3(.10,.082,.07)*(.4+n*1.2),N,V,vW,.7,0.),f0,vW),1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` }), 6); arms.frustumCulled = false; arms.renderOrder = 21; group.add(arms); armG.boundingSphere = new THREE.Sphere(new V3(), 1e4);
 
-  // Mentre sfuma, le tante piume sovrapposte si sommerebbero e sparirebbero dopo il corpo: prima si scrive solo la profondita', poi si vede il solo strato davanti.
-  const depths = [];
-  const depthOf = (m) => { const d = new THREE.ShaderMaterial({ uniforms: m.uniforms, vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, side: m.side, defines: { SOLID: '' }, transparent: true, colorWrite: false }); d.forceSinglePass = true; return d; };
-  const depthMesh = (o, into) => { o.frustumCulled = false; o.renderOrder = 20.5; o.visible = false; depths.push(o); into.add(o); return o; };
-  depthMesh(new THREE.Mesh(fG, depthOf(fMat)), group);
-  { const d = depthMesh(new THREE.InstancedMesh(armG, depthOf(arms.material), 6), group); d.instanceMatrix = arms.instanceMatrix; }
+  // Scintille e un filo di fumo scuro, stretti sulla sagoma: si vedono solo mentre compare o scompare.
+  const FX = { ...U, uFx: { value: 0 }, uHalf: { value: 800 } };
+  const puffs = (count, vertex, fragment, blending, order) => {
+    const g = new THREE.BufferGeometry(), seed = new Float32Array(count * 4); let q = 977 + order; for (let i = 0; i < seed.length; i++) seed[i] = (q = (q * 16807) % 2147483647) / 2147483647;
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3)); g.setAttribute('seed', new THREE.BufferAttribute(seed, 4)); g.boundingSphere = new THREE.Sphere(new V3(), 1e4);
+    const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending, uniforms: FX,
+      vertexShader: `attribute vec4 seed;uniform float uTime,uFx,uScale,uHalf,uH;uniform vec3 uPivot;varying float vA,vL,vS;
+        void main(){${vertex}vec4 mv=viewMatrix*vec4(uPivot+p*uH*uScale,1.);gl_Position=projectionMatrix*mv;vL=life;vS=seed.w;gl_PointSize=uH*uScale*size*projectionMatrix[1][1]*uHalf/-mv.z;}`,
+      fragmentShader: `uniform float uTime;uniform sampler2D uNoise;varying float vA,vL,vS;void main(){${fragment}
+        #include <colorspace_fragment>
+      }` }));
+    m.frustumCulled = false; m.renderOrder = order; m.visible = false; const size = new THREE.Vector2(); m.onBeforeRender = (r) => { r.getDrawingBufferSize(size); FX.uHalf.value = size.y * .5; }; group.add(m); return m;
+  };
+  const fx = [
+    puffs(low ? 10 : 18, `float life=fract(uTime*(.16+seed.w*.12)+seed.z);vec3 p=vec3((seed.x-.5)*.5,(seed.y-.6)*.7,(fract(seed.x*7.3)-.5)*.18);p.y+=life*.3;p.x+=sin(life*4.+seed.w*20.)*.04*life;
+      vA=uFx*smoothstep(0.,.25,life)*(1.-smoothstep(.45,1.,life));float size=.13+.17*life;`,
+      `vec2 q=gl_PointCoord-.5;float n=texture2D(uNoise,q*.55+vec2(vS*3.,uTime*.05-vL*.3)).r;float a=smoothstep(.5,.08,length(q))*smoothstep(.25,.8,n)*vA*.55;
+      gl_FragColor=vec4(mix(vec3(.050,.012,.006),vec3(.004,.003,.005),smoothstep(0.,.45,vL)),a);`, THREE.NormalBlending, 23),
+    puffs(low ? 22 : 44, `float life=fract(uTime*(.28+seed.w*.32)+seed.z);vec3 p=vec3((seed.x-.5)*.66,(seed.y-.62)*.82,(fract(seed.x*7.3)-.5)*.2);p.y+=life*(.22+seed.w*.3);p.x+=sin(life*7.+seed.z*40.)*.035;
+      vA=uFx*smoothstep(0.,.12,life)*(1.-smoothstep(.45,1.,life));float size=.012+.020*fract(seed.w*5.);`,
+      `float a=smoothstep(.5,.08,length(gl_PointCoord-.5))*vA*(.7+.3*sin(uTime*11.+vS*50.));gl_FragColor=vec4(mix(vec3(1.,.55,.14),vec3(.75,.10,.015),vL),a);`, THREE.AdditiveBlending, 24),
+  ];
 
   let tP, tD, tN;   // copie comode dei buffer
   const jobs = Promise.all([fetch(base + 'models/angelo/angelo.json').then((r) => { if (!r.ok) throw new Error('angelo.json'); return r.json(); }), fetch(base + 'models/angelo/angelo.bin').then((r) => { if (!r.ok) throw new Error('angelo.bin'); return r.arrayBuffer(); }), load('corpo.webp'), load('rilievo.webp'), load('piume.webp'), load('ali.webp')])
@@ -229,13 +243,16 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
   const rest = (sec) => { mode = 'lurk'; t = 0; wait = sec; sink = 1; soar = -1; leave = 0; U.uScale.value = 1; group.visible = false; };
   const settle = (i, camera) => { perch = i; seat(i, local, spot); turns++; stare = 0; nerve = 1.7 + rnd() * 1.5; t = 0; mode = 'watch'; tilt = 0; };
   const rewind = () => { flap.fill(0); fv.fill(0); phase0 = 0; beat = 0; bend = 0; shedAt = 0; vNow.setScalar(0); vOld.setScalar(0); acc.setScalar(0); for (const k in A) A[k] = 0; Object.assign(P, PERCHED); loose.forEach((l) => { l.on = false; iP.setXYZ(l.i, 0, -900, 0); }); };
-  // Di norma (?angelo=volo: il comportamento di prima): resta mezzo nascosto e non si muove mai. Compare e scompare confondendosi piano con il cielo (nessuno scatto, nessuna discesa);
-  // se lo fissi si perde nello sfondo, se ti giri non c'e' piu'.
-  let seenT = 0, away = 0, limit = 3.5, fading = -1;
-  const IN = 3.5, OUT = 4.5, ghost = (v) => { U.uGhost.value = v; group.visible = v < .995; for (const o of depths) o.visible = v > .002; };
+  // Di norma (?angelo=volo: il comportamento di prima): resta mezzo nascosto e non si muove mai. Compare e scompare bruciando: un filo di brace, qualche scintilla, poco fumo (nessuno scatto, nessuna discesa);
+  // se lo fissi si consuma, se ti giri non c'e' piu'.
+  let seenT = 0, away = 0, limit = 3.5, fading = -1, burnt = 0;
+  const IN = 3.2, OUT = 3.4, ghost = (v) => {   // quanto se n'e' andato: 0 intero, 1 cenere
+    burnt = v;
+    U.uForm.value = v <= 0 ? 1 : lerp(.74, 0, v); U.uBurn.value = smoothstep(v, 0, .1); group.visible = v < .995;
+    const k = v > .002 && v < .995 ? Math.sin(Math.PI * v) ** .6 : 0; FX.uFx.value = k; for (const o of fx) o.visible = k > 0; };
   const statue = (dt, camera, g) => {
     sink = 0; if (g < .62) { seenT += dt; away = 0; } else away += dt;
-    stare = g < .22 ? stare + dt : Math.max(0, stare - dt * .4);
+    stare = g < .22 && t > IN ? stare + dt : Math.max(0, stare - dt * .4);
     tilt += ((stare > 1.2 ? .4 * (perch % 2 ? 1 : -1) : 0) - tilt) * (1 - Math.exp(-dt * .6));
     const close = Math.hypot(pos.x - local.x, pos.z - local.z) < NEAR;
     if ((seenT > .6 && away > .9) || (!seenT && t > 22 && g > .9 && perch !== FRONT)) return rest(2.5 + rnd() * 3);   // ti sei girato: non c'e' piu'
@@ -243,17 +260,17 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
     if (fading >= 0) { fading += dt; ghost(smoothstep(fading / OUT, 0, 1)); if (fading >= OUT) return rest(5 + rnd() * 5); }
     else ghost(1 - smoothstep(t / IN, 0, 1));
   };
-  const appear = (camera, i = choose(camera)) => { if (i < 0) return rest(still ? .5 : 2); settle(i, camera); rewind(); seenT = away = 0; fading = -1; ghost(still ? 1 : 0); sink = still || look(camera, spot) > .85 ? 0 : 1; pos.copy(spot); prev.copy(spot); A.yaw = Math.atan2(local.x - spot.x, local.z - spot.z); U.uForm.value = 1; group.visible = true; pose(0, 1e-3, local); };   // fuori campo c'e' gia'; altrimenti affiora piano
+  const appear = (camera, i = choose(camera)) => { if (i < 0) return rest(still ? .5 : 2); settle(i, camera); rewind(); seenT = away = 0; fading = -1; sink = still || look(camera, spot) > .85 ? 0 : 1; pos.copy(spot); prev.copy(spot); A.yaw = Math.atan2(local.x - spot.x, local.z - spot.z); group.visible = true; pose(0, 1e-3, local); ghost(still ? 1 : 0); };   // fuori campo c'e' gia'; altrimenti affiora piano
   const fly = (camera, j) => { const span = route(perch, j, local); perch = j; mode = 'fly'; t = 0; wait = span; tilt = 0; };
   const api = {
     group, smoke: new THREE.Group(), status, ready: jobs, onBeat: null, get phase() { return hidden ? 'gone' : on ? mode : 'waiting'; }, get time() { return t; }, get show() { return group.visible ? 1 - sink : 0; }, get position() { return pos; }, get perch() { return perch; }, get stare() { return stare; },
     reset() { on = false; hidden = false; perch = -1; turns = 0; rest(WAIT); ghost(0); group.visible = false; rewind(); }, setHidden(v) { v = !!v; if (v === hidden) return; hidden = v; if (v && soar < 0) rest(8); },   // in volo non sparisce di colpo: sfuma (update)
     ascend(camera) {   // arriva il vortice: si stacca, sale e si ferma davanti al buco nero
       if (soar >= 0 || hidden || !B || status.errors.length) return; camera.updateMatrixWorld(); camAt(camera);
-      const here = mode === 'watch' && group.visible && look(camera, pos) < .75; veil = here ? U.uGhost.value : 1;
+      const here = mode === 'watch' && group.visible && look(camera, pos) < .75; veil = here ? burnt : 1;
       if (!here) { perch = FRONT; seat(FRONT, local, spot); pos.copy(spot); prev.copy(spot); rewind(); A.yaw = Math.atan2(local.x - spot.x, local.z - spot.z); }
       from.copy(pos); front(station); mid.copy(from).lerp(station, .45); mid.x += from.x > 0 ? 7 : -7; mid.y += 11;
-      soar = 0; leave = 0; mode = 'soar'; t = 0; on = true; tilt = 0; sink = 0; U.uForm.value = 1; ghost(veil); pose(0, 1e-3, local); },
+      soar = 0; leave = 0; mode = 'soar'; t = 0; on = true; tilt = 0; sink = 0; ghost(veil); pose(0, 1e-3, local); },
     start(camera, i) { on = true; camAt(camera); appear(camera, i); }, fly(camera, j) { camAt(camera); fly(camera, j); }, seek(sec, camera, step = 1 / 30) { const n = Math.ceil(sec / step); for (let i = 0; i < n; i++) api.update(step, camera); },
     update(dt, camera) {
       if (!(dt > 0) || status.errors.length || !B || (hidden && soar < 0)) return; dt = Math.min(dt, .1); U.uTime.value += dt; t += dt; camera.updateMatrixWorld(); camAt(camera);
