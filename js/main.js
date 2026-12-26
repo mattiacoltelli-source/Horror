@@ -273,7 +273,7 @@ const say = createNarration({ element: hint, blocked: () => narrativeDirector?.q
 narrativeDirector = createNarrativeDirector({
   read: () => ({ organ, story, sideFold, ward, cellar, tower, wh, morgue, space, combat, scare, dawn, doorEvent, glassEvent, drainPresence, player, flags, ended, paused }), audio, say, speak: whisperLine,
 });
-if (organ && q.get('abisso') === '1') abisso = createAbisso({ renderer, camera, player, audio, say, low: QUAL === 'low' });   // per ora solo in prova
+if (organ && (q.get('abisso') === '1' || (PKEY === 'alice' && q.get('abisso') !== '0'))) abisso = createAbisso({ renderer, camera, player, audio, say, low: QUAL === 'low' });   // versione Alice (altrove solo con ?abisso=1)
 function narrativeStep(dt) { if(chapel?.occupied)return; narrativeDirector.update(dt); say.update(dt); if (!dawn?.active && !ended && !organ?.busy) story?.update(dt); }
 
 // COME SI GIOCA: due anelli con un puntino che si trascina, uno per metà schermo; ognuno sparisce quando tocchi quella metà (o dopo 14 s)

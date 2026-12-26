@@ -1,4 +1,4 @@
-// L'ABISSO (per ora solo in prova: ?abisso=1). In fondo al budello la bocca si apre, tutto diventa bianco e per pochi secondi si e'
+// L'ABISSO (versione Alice; altrove solo con ?abisso=1, spento con ?abisso=0). In fondo al budello la bocca si apre, tutto diventa bianco e per pochi secondi si e'
 // nello spazio davanti a un buco nero: ne escono tentacoli enormi, uno avvolge un pianeta, lo spacca e lo trascina dentro, poi sotto i
 // tentacoli si aprono gli occhi, tutti insieme, e si richiudono su di te. Di nuovo bianco: si torna nel corridoio come sempre.
 // Scena a parte (nessuna luce, solo shader), disegnata al posto del gioco finche' dura. Non ci si muove ma ci si guarda intorno.
