@@ -47,6 +47,9 @@ Nella caduta cosmica è ridotto soprattutto il contributo delle quattro grandi n
 
 Le modifiche sono comuni a tutti i profili. Verifiche mirate: `node --experimental-vm-modules tools/check_selected_visual_polish.cjs` e `node --experimental-vm-modules tools/check_morgue_seep.cjs`; le acquisizioni prima/dopo usano gli stessi punti e tempi di `tools/visual-qa/`. La resa del movimento e gli FPS Android richiedono comunque uno smartphone reale.
 
+## Cantina
+Muro, pilastri, pavimento e soffitto hanno texture proprie (`assets/tex/cellar_*`, ricavate con `tools/make_cellar_textures.py` da immagini generate con Gemini): cambiarle non tocca le altre zone. Pilastri con capitello e arconi: `js/world/cellar-pillars.js`.
+
 ## Santuario di Cos (facoltativo)
 Nella cantina, prima della cripta, una chiave sul muro opposto apre un pannello mimetizzato nei mattoni. Il piccolo archivio contiene 10 locandine principali e altre 38 sui muri, selezionate dagli horror votati almeno 7 dal profilo CineFighi **Cos** (snapshot del 17 novembre 2026). La visita non modifica scelte o finali; a ogni ingresso nella cantina, anche dal checkpoint, la porta è chiusa e la chiave è di nuovo vicino allo specchio. Su desktop si può usare anche **E** quando compare il pulsante.
 

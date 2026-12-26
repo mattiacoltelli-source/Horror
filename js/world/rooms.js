@@ -2,6 +2,7 @@
 // Stessa tecnica del tunnel: 1 mesh per materiale, UV in metri, colore vertice per umidità e variazione.
 import * as THREE from 'three';
 import { createRuinedPillars } from './ruined-pillars.js';
+import { createCellarPillars } from './cellar-pillars.js';
 import { Builder, gray } from './tunnel.js';
 import { TILES } from './materials.js';
 
@@ -75,15 +76,16 @@ export function buildRoom(mats, o) {
   // pilastri in pietra lungo i muri
   const pillars = [];
   if (pillarEvery) for (let z = z0 - pillarEvery * 0.6; z > z1 + 1; z -= pillarEvery) for (const sx of [-1, 1]) {
-    const x = cx + sx * (w / 2 - 0.5), r = 0.45; pillars.push([x, z]); if (pillar === 'ruined' || pillar === 'none') continue;
+    const x = cx + sx * (w / 2 - 0.5), r = 0.45; pillars.push([x, z]); if (pillar === 'ruined' || pillar === 'arched' || pillar === 'none') continue;
     const quad = (P, UVs, N) => B.quad(pillar, P, UVs, [gray(.45 * dark), gray(.45 * dark), gray(.45 * dark), gray(.45 * dark)], N);
     for (const [ax, az, bx, bz, nx, nz] of [[x - r, z + r, x + r, z + r, 0, 1], [x + r, z + r, x + r, z - r, 1, 0], [x + r, z - r, x - r, z - r, 0, -1], [x - r, z - r, x - r, z + r, -1, 0]])
       { const metric = pillar !== 'stone', [pu, pv] = TILES[pillar], u0 = metric ? (z * .37 + sx * .21 + nx * .3 + nz * .11) : 0, du = metric ? 2 * r / pu : 1, v0 = metric ? z * .13 : 0, dv = h / (metric ? pv : 1.8);   // intonaco: misure reali e ogni faccia diversa
         quad([[ax, 0, az], [bx, 0, bz], [bx, h, bz], [ax, h, az]], [[u0, v0], [u0 + du, v0], [u0 + du, v0 + dv], [u0, v0 + dv]], [nx, 0, nz]); }
   }
   const group = B.build(mats), ruined = pillar === 'ruined' ? createRuinedPillars({ mats, pillars, h, cx, dark, tile: TILES.plaster }) : null; if (ruined) group.add(ruined);   // pilastri veri: mattoni, intonaco spesso, detriti
+  if (pillar === 'arched') group.add(createCellarPillars({ material: mats.cpillar, pillars, h, cx, dark, tile: TILES.cpillar }));
   const ceiling=o.separateCeiling?ceilingBuilder.build(mats).children[0]:null;
   if(ceiling){ceiling.name='soffitto-separato';group.add(ceiling);}
   const sidePanels = Object.fromEntries(Object.entries(panels).map(([key, b]) => [key, b.build(mats)]));
-  return { ready: ruined?.userData.ready, group, bounds: [xl + 0.5, xr - 0.5, z1 + 0.6, z0 - 0.4], pillars, sidePanels, ceiling };
+  return { ready: ruined?.userData.ready ?? (pillar === 'arched' ? Promise.resolve() : undefined), group, bounds: [xl + 0.5, xr - 0.5, z1 + 0.6, z0 - 0.4], pillars, sidePanels, ceiling };
 }
