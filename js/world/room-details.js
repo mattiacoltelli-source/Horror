@@ -66,6 +66,7 @@ export function decorateRoom(id, group, { mats, rats, room } = {}) {
     // Lettere al centro dell'intonaco: sotto di loro l'immagine tiene lo spazio delle colature.
     const bloodLayout={hangComma:true},t=spec('w4').text&&bloodText(WALL_TEXT.w4,bloodLayout),s=t?{text:WALL_TEXT.w4,bloodLayout,aspect:t.aspect}:spec('w4');
     const w=Math.min(4.2,s.aspect*2.4),middle=t?t.middle+.01:.26;
-    paint([{...s,p:[0,4.26-(.5-middle)*w/s.aspect,TZ-.05],wall:'-z',w,glow:.05}])[0].name='scritta-torre-non-sei-solo';
+    const writing=paint([{...s,p:[0,4.26-(.5-middle)*w/s.aspect,TZ-.05],wall:'-z',w,glow:.05}])[0];writing.name='scritta-torre-non-sei-solo';
+    writing.material.color.setRGB(1.5,.42,.36);   // sulla calce chiara il sangue deve restare rosso, non marrone
   }
 }

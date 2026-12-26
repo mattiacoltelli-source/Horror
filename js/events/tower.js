@@ -33,7 +33,7 @@ export function createTower({ scene, mats, player, camera, audio, lights, instab
     room.group.add(T.stones = createStoneWalls({ mats, h: TOWER.h, dark: 0.95, coarse: globalThis.__quality === 'low', pillars: room.pillars, walls: [
       { name: 'sinistra', o: [-hw, 0, z], r: [0, 0, -1], n: [1, 0, 0], len: L, plaster: [[12.6, 4.9, 2.6, 2.9], [6.85, 4.6, 4.0, 1.5]] },
       { name: 'destra', o: [hw, 0, z], r: [0, 0, -1], n: [-1, 0, 0], len: L, holes: [[5.6, 7.6, 3.1]], plaster: [[6.35, 5.2, 3.5, 2.7], [12.6, 3.2, 2.7, 2.9]] },
-      { name: 'ingresso', o: [-hw, 0, z], r: [1, 0, 0], n: [0, 0, -1], len: TOWER.w, holes: [[hw - 1, hw + 1, 2.6]], plaster: [[hw, 4.3, 3.8, 1.9]] },
+      { name: 'ingresso', o: [-hw, 0, z], r: [1, 0, 0], n: [0, 0, -1], len: TOWER.w, holes: [[hw - 1, hw + 1, 2.6]], lime: .8, text: [hw, 4.3, 3.7, 1.25], plaster: [[hw, 4.25, 3.9, 1.9], [hw - 1.5, 6.3, 2.2, 2.4], [hw + 2.5, 5.0, 1.2, 1.5], [hw - 2.7, 3.7, .8, 1.3], [hw - 5.3, 6.9, 1.9, 2.4], [hw + 5.0, 7.2, 2.4, 1.7], [hw + 4.4, 2.5, .7, 1.1], [hw - 4.6, 2.0, .5, .8], [hw + 1.9, 8.2, 1.4, .6]] },
       { name: 'fondo', o: [-hw, 0, z - L], r: [1, 0, 0], n: [0, 0, 1], len: TOWER.w, plaster: [[hw - 3, 3.6, 3.1, 1.6], [hw + 2.5, 3.6, 2.2, 2.2]] }] }));
   }
   T.group.add(room.group); const bedroom = createBedroom({ group: T.group, mats, slot: flash, zc: TOWER.z0 - 6.6 }); T.entry = decorTower(T.group, TOWER.z0); T.bounds = [room.bounds[0], room.bounds[1], TOWER.z0 - TOWER.l + 1.6, TOWER.z0 - 0.6];

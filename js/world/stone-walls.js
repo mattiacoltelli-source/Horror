@@ -1,6 +1,7 @@
 // Muratura vera della torre: pietre una per una blocchi grandi e lisci a corsi regolari, fughe sottili (semplice come pavimento e soffitto), resti d'intonaco spesso solo sotto i dipinti,
 // pilastri a blocchi con gli spigoli mangiati e arco a conci. Geometria statica calcolata una volta, a fette; una mesh per parete, cosi' quelle fuori vista non si disegnano.
 import * as THREE from 'three';
+import { limePlaster } from './lime-plaster.js';
 import { Soup, runSliced, noise, sm, H, nrm, faceN, contours, thin, area, inside } from './ruined-pillars.js';
 
 // facce di blocchi interi dentro assets/tex/stone_c.jpg (px su 1024): ogni pietra 3D ne usa una, girata a caso
@@ -28,7 +29,7 @@ const ring = (a0, a1, y0, y1, z, key) => {   // contorno di una pietra da muro: 
   return [[a0 + k(1), y0 + k(2) * .6, z], [am + j(9, w * .4), y0 + j(10, .016), z], [a1 - k(3), y0 + k(4) * .6, z], [a1 + j(11, .016), ym + j(12, v * .3), z], [a1 - k(5), y1 - k(6) * .6, z], [am + j(13, w * .4), y1 + j(14, .016), z], [a0 + k(7), y1 - k(8) * .6, z], [a0 + j(15, .016), ym + j(16, v * .3), z]];
 };
 
-// walls: [{ name, o:[x,0,z] (angolo a=0), r:[..] (verso di a), n:[..] (verso la stanza), len, holes:[[a0,a1,yTop]], plaster:[[a,y,w,h]] }]
+// walls: [{ name, o:[x,0,z] (angolo a=0), r:[..] (verso di a), n:[..] (verso la stanza), len, holes:[[a0,a1,yTop]], plaster:[[a,y,w,h]], lime: chiarezza della calce al posto dell'intonaco annerito (muro lungo x), text:[a,y,w,h]: qui sotto la finitura chiara resiste }]
 export function createStoneWalls({ mats, walls, pillars = [], h, dark = 1, tile = [2.3, 2.3], coarse = false, seed = 3, farY = 3.3 }) {
   const group = new THREE.Group(), K = coarse ? 1.35 : 1; group.name = 'muratura-torre'; group.userData.triangles = 0;
   const course = [0]; for (let i = 0; course[i] < h - .01; i++) { let y = course[i] + (.42 + .18 * H(i, seed, 1)) * K; if (h - y < .2) y = h; course.push(y); }
@@ -47,7 +48,7 @@ export function createStoneWalls({ mats, walls, pillars = [], h, dark = 1, tile 
           const cells = (y1 - b0 > .5 && v - u < .85 * K && H(key, 5, 5) > .8) ? [[b0, b0 + (y1 - b0) * (.4 + .2 * H(key, 6, 6))], null] : [[b0, y1]]; if (cells[1] === null) cells[1] = [cells[0][1], y1];
           cells.forEach(([c0, c1], ci) => {
             if ([[u, c0], [v, c0], [u, c1], [v, c1], [(u + v) / 2, (c0 + c1) / 2], [(u + v) / 2, c1], [(u + v) / 2, c0]].every(([x, y]) => keep(x, y) > .06 && !hole(x, y))) return;   // tutta sotto l'intonaco
-            const k2 = key + ci * 5001, ym = (c0 + c1) / 2, g = .003 + .004 * H(k2, 7, 7), d = .008 + .020 * H(k2, 9, 9), am = (u + v) / 2, sh = .55 + .45 * sm(.10, -.16, keep(am, ym));
+            const k2 = key + ci * 5001, ym = (c0 + c1) / 2, g = .003 + .004 * H(k2, 7, 7), d = .008 + .020 * H(k2, 9, 9), am = (u + v) / 2, sh = F.lime ? 1 + .75 * sm(-.42, .02, keep(am, ym)) * (.55 + .9 * H(k2, 12, 12)) : .55 + .45 * sm(.10, -.16, keep(am, ym));   // attorno alla calce le pietre restano imbiancate, non annerite
             stone(S, F, ring(u + g, v - g, c0 + g, c1 - g, .072, k2), d, k2, tone(ym) * (.83 + .32 * H(k2, 10, 10)) * sh, .017, c0 > farY);
           });
         }
@@ -58,14 +59,14 @@ export function createStoneWalls({ mats, walls, pillars = [], h, dark = 1, tile 
     for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const a = i / nx * F.len, y = j / ny * h; V[(j + 1) * W + i + 1] = hole(a, y) ? -.4 : keep(a, y) || 1e-6; }
     const hs = (k, s) => H(k, wi + 3, s), at = (a, y, z) => [F.o[0] + F.r[0] * a - F.n[0] * z, y, F.o[2] + F.r[2] * a - F.n[2] * z], uv = (a, y) => [a / tile[0] + wi * .37, y / tile[1]];
     yield; const L = contours(V, nx + 2, ny + 2, (gi, gj, key) => { const i = Math.min(nx, Math.max(0, gi - 1)), j = Math.min(ny, Math.max(0, gj - 1)), flat = gj < 1 || gj > ny + 1 || gi < 1 || gi > nx + 1; const p = new THREE.Vector2(i / nx * F.len + (flat ? 0 : (hs(key, 1) - .5) * .06), j / ny * h + (flat ? 0 : (hs(key, 2) - .5) * .06)); p.flat = flat; return p; });
-    const outs = L.filter((l) => area(l) > .02).map((l) => thin(l, .018)), inn = L.filter((l) => area(l) < -.02).map((l) => thin(l, .018)), col = (p, k) => { const g = tone(p.y) * .62 * k; return [g, g * .95, g * .88]; };
+    const outs = L.filter((l) => area(l) > .02).map((l) => thin(l, .018)), inn = L.filter((l) => area(l) < -.02).map((l) => thin(l, .018)), col = (p, k) => { const g = F.lime ? F.lime * k : tone(p.y) * .62 * k; return [g, g * .95, g * .88]; };
     for (const O of outs) {
       const hh = inn.filter((q) => inside(q[0], O)), all = [O, ...hh].flat();
       for (const t of THREE.ShapeUtils.triangulateShape(O, hh)) { const [A, B, C] = t.map((q) => all[q]); Q.tri(at(A.x, A.y, .001), at(B.x, B.y, .001), at(C.x, C.y, .001), F.n, uv(A.x, A.y), uv(B.x, B.y), uv(C.x, C.y), col(A, 1), col(B, 1), col(C, 1)); }
       for (const loop of [O, ...hh]) for (let i = 0; i < loop.length; i++) { const A = loop[i], B = loop[(i + 1) % loop.length]; if (A.flat && B.flat) continue; const dx = B.x - A.x, dy = B.y - A.y, l = Math.hypot(dx, dy) || 1, sx = dy / l * .012, sy = -dx / l * .012, M = nrm(F.r[0] * dy, -dx, F.r[2] * dy), P = [at(A.x, A.y, .001), at(B.x, B.y, .001), at(B.x + sx, B.y + sy, .045), at(A.x + sx, A.y + sy, .045)];
         Q.quad(P, faceN(P[0], P[1], P[2], M), [uv(A.x, A.y), uv(B.x, B.y), uv(B.x + .05, B.y + .05), uv(A.x + .05, A.y + .05)], [col(A, 1.35), col(B, 1.35), col(B, .4), col(A, .4)]); }
     }
-    yield; group.add(S.mesh(mats.tstone, 'pietre-' + F.name)); yield; if (Q.p.length) group.add(Q.mesh(mats.tplaster, 'intonaco-' + F.name)); group.userData.triangles += (S.p.length + Q.p.length) / 9;
+    yield; group.add(S.mesh(mats.tstone, 'pietre-' + F.name)); yield; if (Q.p.length) group.add(Q.mesh(F.lime ? limePlaster(mats.plaster, [F.o[0], 0, F.len, h], (x, y) => { const a = x - F.o[0], v = keep(a, y), [ta, ty, tw, th] = F.text; return v + .26 * sm(.0, .1, v) * (1 - sm(0, .45, Math.max(Math.abs(a - ta) - tw / 2, Math.abs(y - ty) - th / 2))); }) : mats.tplaster, 'intonaco-' + F.name)); group.userData.triangles += (S.p.length + Q.p.length) / 9;
   }
   function* columns() {   // blocchi squadrati: i corsi girano attorno al pilastro e gli spigoli combaciano, scheggiati
     const r = .45;
