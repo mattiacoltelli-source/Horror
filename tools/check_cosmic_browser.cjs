@@ -20,17 +20,17 @@ const evidence=process.env.COSMIC_EVIDENCE||'/tmp/horror-cosmic-evidence';fs.mkd
     await page.evaluate(()=>{
       const g=window.__g;g.hold=true;g.player.pos.set(.1,1.62,-4.5);g.player.yaw=-Math.PI/2;g.player.pitch=0;g.sim(.05);
     });
-    const cosmicRequests=()=>requests.filter(u=>/cosmic_(ground|galaxy|lava)\.webp/.test(u));
-    assert.equal(cosmicRequests().length,2);const preparedRequests=cosmicRequests().length;
+    const cosmicRequests=()=>requests.filter(u=>/cosmic_lava\.webp|models\/anime\//.test(u));
+    assert.equal(new Set(cosmicRequests()).size,6);const preparedRequests=cosmicRequests().length;
     await page.waitForFunction(()=>getComputedStyle(document.getElementById('fade')).opacity==='0',null,{timeout:15000});
     // Both planets were visible through the real tunnel masonry. Check the
     // centre of each obstructed view, with a negative control that restores
     // the old broken depth flag only inside this synchronous test operation.
     const skyOcclusion=[];
-    for(const [name,az,el]of [['blue',-24,34],['gas',39,26],['panorama',-24,34]]){
+    for(const [name,az,el]of [['monumenti',44,15],['colossi',49,9],['panorama',-24,34]]){
       await page.evaluate(({az,el})=>{const g=__g;g.player.pos.set(-.65,1.62,-4.5);g.player.yaw=-Math.PI/2-az*Math.PI/180;g.player.pitch=el*Math.PI/180;g.sim(.05);},{az,el});
       const sample=await page.evaluate(name=>{
-        const g=__g,mesh=g.sideFold.landscape.group.getObjectByName(name==='panorama'?'cosmo-cielo-portale':'cosmo-pianeti-nebulose'),renderer=g.renderer,gl=renderer.getContext(),w=renderer.domElement.width,h=renderer.domElement.height,depth=mesh.material.depthTest,order=mesh.renderOrder;
+        const g=__g,mesh=g.sideFold.landscape.group.getObjectByName(name==='panorama'?'cosmo-cielo-portale':name==='colossi'?'mare-colossi':'mare-monumenti'),renderer=g.renderer,gl=renderer.getContext(),w=renderer.domElement.width,h=renderer.domElement.height,depth=mesh.material.depthTest,order=mesh.renderOrder;
         const target=renderer.getRenderTarget();renderer.setRenderTarget(null);g.scene.updateMatrixWorld(true);
         const draw=()=>{renderer.render(g.scene,g.camera);const pixels=new Uint8Array(w*h*4);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);return pixels;};
         let hidden,normal,broken;
@@ -62,7 +62,7 @@ const evidence=process.env.COSMIC_EVIDENCE||'/tmp/horror-cosmic-evidence';fs.mkd
         corridorFloor:{map:floor.material.map.image.src,end:floor.geometry.boundingBox.max.x,triangles:floor.geometry.index.count/3},
         calls:g.renderer.info.render.calls,triangles:g.renderer.info.render.triangles};
     });
-    assert.equal(view.state,'idle');assert.ok(view.visible&&view.x<1.4);assert.deepEqual(view.skyImage,[2048,1024]);
+    assert.equal(view.state,'idle');assert.ok(view.visible&&view.x<1.4);assert.deepEqual(view.skyImage,[1536,640]);
     assert.deepEqual(view.groundImage,[1024,1024]);assert.equal(view.groundMaterial,'MeshLambertMaterial');
     assert.deepEqual(view.lavaImage,[768,768]);
     assert.ok(view.corridorFloor.map.endsWith('/assets/tex/floorA_c.jpg'),'original corridor ground retained');
@@ -116,20 +116,18 @@ const evidence=process.env.COSMIC_EVIDENCE||'/tmp/horror-cosmic-evidence';fs.mkd
     assert.ok(tongues.changed>0,'distant tongues are visible from the player camera');
     // The enriched celestial layer remains fixed in world orientation when
     // the player looks to either side. Capture through the real player camera.
-    const skyDetail=await page.evaluate(async()=>{
-      const {sharedSpaceSky}=await import('/js/world/shared-space-sky.js');
-      const land=__g.sideFold.landscape,stars=land.group.getObjectByName('cosmo-stelle'),dome=land.group.getObjectByName('cosmo-cielo-portale');
-      const plates=land.group.getObjectByName('cosmo-pianeti-nebulose');return {...stars.userData.celestial,starVersion:stars.geometry.attributes.position.version,starOrientation:stars.quaternion.toArray(),skyOrientation:dome.quaternion.toArray(),skyTriangles:dome.geometry.index.count/3,shared:dome.material.uniforms.uTex.value===sharedSpaceSky().target.texture,panoramaReady:land.status.sharedSky,fallbackVisible:stars.visible,plates:{...plates.userData.celestial,triangles:plates.geometry.index.count/3,orientation:plates.quaternion.toArray(),version:plates.geometry.attributes.position.version}};
+    const skyDetail=await page.evaluate(()=>{
+      const land=__g.sideFold.landscape,get=n=>land.group.getObjectByName(n),stars=get('cosmo-stelle'),dome=get('cosmo-cielo-portale');
+      return {starOrientation:stars.quaternion.toArray(),skyOrientation:dome.quaternion.toArray(),world:['mare-monumenti','mare-colossi','mare-pianura','mare-anime-figure','mare-cenere','mare-foschia'].map(n=>{const o=get(n);return [n,!!o&&o.visible,o?.geometry.attributes.position.version];}),error:land.status.error,calls:__g.renderer.info.render.calls,triangles:__g.renderer.info.render.triangles};
     });
-    assert.ok(skyDetail.points<=3500&&skyDetail.distantGalaxies>0);assert.ok(skyDetail.skyTriangles<=528);assert.equal(skyDetail.shared,true);assert.equal(skyDetail.panoramaReady,true);assert.equal(skyDetail.fallbackVisible,true);
-    assert.equal(skyDetail.plates.planets,4);assert.ok(skyDetail.plates.triangles<=20);assert.equal(skyDetail.plates.version,0);
-    for(const [name,az,el]of [['02d-pianeta-blu',-24,34],['02e-pianeta-gassoso',39,26],['02f-nebulose',14,54]]){
+    for(const [n,visible,version]of skyDetail.world){assert.ok(visible,n+' present');assert.equal(version,0,n+' never re-uploaded');}
+    assert.equal(skyDetail.error,null);assert.ok(skyDetail.calls<48&&skyDetail.triangles<140000,'bounded frame '+JSON.stringify(skyDetail));
+    for(const [name,az,el]of [['02d-sinistra',-24,14],['02e-destra',39,14],['02f-alto',14,54]]){
       await page.evaluate(({az,el})=>{__g.player.yaw=-Math.PI/2-az*Math.PI/180;__g.player.pitch=el*Math.PI/180;__g.sim(.05);},{az,el});await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));await page.screenshot({path:path.join(evidence,name+'.png')});
     }
-    assert.deepEqual(await page.evaluate(()=>__g.sideFold.landscape.group.getObjectByName('cosmo-pianeti-nebulose').quaternion.toArray()),skyDetail.plates.orientation);assert.equal(await page.evaluate(()=>__g.sideFold.landscape.group.getObjectByName('cosmo-pianeti-nebulose').geometry.attributes.position.version),0);
     await page.evaluate(()=>{__g.player.yaw=-Math.PI/2-65*Math.PI/180;__g.player.pitch=25*Math.PI/180;__g.sim(.05);});
     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
-    await page.screenshot({path:path.join(evidence,'02b-pianeta-senza-anelli.png')});
+    await page.screenshot({path:path.join(evidence,'02b-lato-destro.png')});
     await page.evaluate(()=>{__g.player.yaw=-Math.PI/2+55*Math.PI/180;__g.player.pitch=35*Math.PI/180;__g.sim(.05);});
     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
     await page.screenshot({path:path.join(evidence,'02c-campo-stellare-laterale.png')});
@@ -152,15 +150,15 @@ const evidence=process.env.COSMIC_EVIDENCE||'/tmp/horror-cosmic-evidence';fs.mkd
     assert.ok(back.x<1.35);assert.equal(back.state,'idle');
     await page.keyboard.down('KeyW');await page.evaluate(()=>__g.sim(2.8));await page.keyboard.up('KeyW');
     // The new short voice window and bounded gaze wait precede the same collapse.
-    await page.evaluate(()=>{for(let i=0;i<720&&__g.sideFold.state==='explore';i++)__g.sim(1/60,1/60);});
+    await page.evaluate(()=>{for(let i=0;i<1500&&__g.sideFold.state==='explore';i++)__g.sim(1/60,1/60);});
     const eventStart=await page.evaluate(()=>({x:__g.player.pos.x,state:__g.sideFold.state,yaw:__g.player.yaw}));
     assert.equal(eventStart.state,'flicker');
-    await page.evaluate(()=>__g.sim(2.3));
+    await page.evaluate(()=>{for(let i=0;i<240&&__g.sideFold.state!=='dark';i++)__g.sim(1/60,1/60);__g.sim(.1);});
     const dark=await page.evaluate(()=>({state:__g.sideFold.state,black:document.getElementById('foldfade').style.opacity,lava:__g.sideFold.landscape.lava.mesh.material.color.r,flames:__g.sideFold.landscape.lava.fire.flames.material.uniforms.uLevel.value,campfire:__g.sideFold.landscape.group.getObjectByName('cosmo-falo-lontano').material.opacity}));
     assert.equal(dark.state,'dark');assert.equal(dark.black,'1');assert.equal(dark.lava,0);assert.equal(dark.flames,0);assert.equal(dark.campfire,0);
     await page.evaluate(()=>__g.sim(.6));
-    const hidden=await page.evaluate(()=>({visible:__g.sideFold.landscape.group.visible,yaw:__g.player.yaw,state:__g.sideFold.state}));
-    assert.equal(hidden.visible,false);assert.ok(Math.abs(hidden.yaw-eventStart.yaw-Math.PI)<1e-8);
+    const hidden=await page.evaluate(()=>({visible:__g.sideFold.landscape.group.visible,yaw:__g.player.yaw,state:__g.sideFold.state,souls:['mare-monumenti','mare-anime-figure'].map(n=>__g.sideFold.landscape.group.getObjectByName(n).material.uniforms.uSky.value)}));
+    assert.deepEqual(hidden.souls,[0,0],'the sea of souls goes dark too');assert.equal(hidden.visible,false);assert.ok(Math.abs(hidden.yaw-eventStart.yaw-Math.PI)<1e-8);
     await page.evaluate(()=>__g.sim(2));assert.equal(await page.evaluate(()=>__g.sideFold.state),'done');
     await page.keyboard.down('KeyW');await page.evaluate(()=>__g.sim(3.5,1/60));await page.keyboard.up('KeyW');
     const returned=await page.evaluate(()=>({x:__g.player.pos.x,z:__g.player.pos.z,state:__g.sideFold.state,visible:__g.sideFold.landscape.group.visible}));
