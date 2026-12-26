@@ -34,7 +34,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
     glow=new THREE.Mesh(new THREE.PlaneGeometry(4.2,4.2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),color:0xd89a52,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
     glow.rotation.x=-Math.PI/2;glow.position.set(CHAPEL_FINAL_SIGIL[0],.04,CHAPEL_FINAL_SIGIL[2]);glow.visible=false;glow.name='alone-sigillo';C.group.add(glow);return V;
   }).catch(()=>null):null;
-  // Conto alla rovescia (solo Alice, con il vortice): 30 secondi, le candele della cappella si consumano; quando l'ultima si spegne arrivano. Fino ad allora ASCENDI non c'e'.
+  // Conto alla rovescia (con il vortice): 30 secondi, le candele della cappella si consumano; quando l'ultima si spegne arrivano. Fino ad allora ASCENDI non c'e'.
   const COUNT=30,COUNT_AT=2.5,NARRATION=[[1.2,'le candele sono contate.'],[5.6,'quando l’ultima si spegne,\narrivano.'],[11.5,'non andare via.\naspetta.']];
   let countEl=null,lastBeat=-1,swelled=false;
   const countText=left=>{const n=Math.min(COUNT,Math.ceil(left));return '0:'+String(Math.max(0,n)).padStart(2,'0');};
@@ -197,7 +197,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
       if(age>=1.25){const returning=C.state==='leaving';player.frozen=returning?snapshot.frozen:false;fade.style.opacity=0;C.state=returning?'idle':'inside';if(returning){subtitle.style.opacity=snapshot.caption;C.occupied=false;snapshot=null;cooldown=.8;}else audio.duck?.(.68,1.2);}
     }else if(C.state==='inside'){
       if(cinemaWait>0){cinemaWait-=dt;if(cinemaWait<=0)startCinema();if(C.state==='cinema')return;}
-      seal?.setViewer(player.pos,player.forward);C.held=timerHeld();if(!C.held)C.time+=dt;countdownStep();vortexStep(dt);prompt(!player.frozen&&(C.finale?(onSigil()&&canAscend()):facing(position.set(...CHAPEL.entry),2.1,.5)));
+      seal?.setViewer(player.pos,player.forward);C.held=timerHeld();if(!C.held)C.time+=dt;countdownStep();vortexStep(dt);if(vortexStarted)C.monument?.angel?.ascend?.(camera);prompt(!player.frozen&&(C.finale?(onSigil()&&canAscend()):facing(position.set(...CHAPEL.entry),2.1,.5)));
       // One quiet positional cue; never a loop or a delayed room callback.
       if(!rumbleDone&&C.time>12&&player.pos.z<-838){rumbleDone=true;rumble=audio.ambientCue?.('vent',cuePosition);}
     }
