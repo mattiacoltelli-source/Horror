@@ -2,7 +2,7 @@
 // vero e un gruppo di punti (gocce che ricadono da lei, scintille). Nessuna luce di scena, nessun fumo.
 import * as THREE from 'three';
 
-export function createLavaRift({ parent, terrain, x, z, noise, radius = 1.65, low = false }) {
+export function createLavaRift({ parent, terrain, x, z, noise, radius = 1.65, low = false, showPool = true }) {
   const U = { uTime: { value: 0 }, uOpen: { value: 0 }, uHot: { value: 0 }, uNoise: { value: noise } }, n = low ? 11 : 15, ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), at = new THREE.Vector3();
   terrain?.updateMatrixWorld(true); const inv = new THREE.Matrix4(); if (parent) { parent.updateWorldMatrix(true, false); inv.copy(parent.matrixWorld).invert(); }
   const ground = (a, b) => { at.set(a, 60, b); if (parent) at.applyMatrix4(parent.matrixWorld); ray.set(at, down); const h = terrain && ray.intersectObject(terrain, false)[0]; return h ? h.point.applyMatrix4(inv).y : 0; };
@@ -40,7 +40,7 @@ export function createLavaRift({ parent, terrain, x, z, noise, radius = 1.65, lo
       #include <colorspace_fragment>
     }` })); drops.name = 'spaccatura-gocce'; drops.frustumCulled = false; drops.renderOrder = 8; drops.visible = false; parent.add(pool, drops);
   return { pool, drops, y, x, z,
-    set(open, hot, drip, spark, body) { U.uOpen.value = open; U.uHot.value = hot; D.uDrip.value = drip; D.uSpark.value = spark; if (body) D.uBody.value.copy(body); pool.visible = open > .002; drops.visible = drip > .01 || spark > .01; },
+    set(open, hot, drip, spark, body) { U.uOpen.value = open; U.uHot.value = hot; D.uDrip.value = drip; D.uSpark.value = spark; if (body) D.uBody.value.copy(body); pool.visible = showPool && open > .002; drops.visible = drip > .01 || spark > .01; },
     update(dt, pix) { U.uTime.value += dt; D.uPix.value = pix; },
     async prepare(renderer, scene, camera) { const a = pool.visible, b = drops.visible; pool.visible = drops.visible = true; try { if (renderer.compileAsync) { const p = [renderer.compileAsync(pool, camera, scene), renderer.compileAsync(drops, camera, scene)]; pool.visible = a; drops.visible = b; await Promise.all(p); } else { renderer.compile(pool, camera, scene); renderer.compile(drops, camera, scene); } } finally { pool.visible = a; drops.visible = b; } } };
 }

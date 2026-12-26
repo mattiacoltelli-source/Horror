@@ -1,5 +1,5 @@
 // L'entita' cosmica sul pianeta oltre la porta laterale del tunnel: alta 2,45 m veri, lontana e quasi sempre in ombra (deve restare il dubbio).
-// Sul pendio la ghiaia si spacca, lei esce dalla lava: una sagoma nera a testa bassa con i rivoli incandescenti addosso. Sale dritta, lenta, immobile
+// Dalla colata piu' grande salgono scintille, poi lei esce dalla lava: una sagoma nera a testa bassa con i rivoli incandescenti addosso. Sale dritta, lenta, immobile
 // come una statua; si ferma in cielo, poi alza la testa di scatto e ti fissa: occhi accesi, tentacoli spalancati alle spalle. Infine apre le braccia
 // e il buco nero nel petto inghiotte la luce: e' il motivo dello sfarfallio e del buio che seguono. Niente fumo, niente dissolvenze.
 import * as THREE from 'three';
@@ -8,19 +8,19 @@ import { createLavaRift } from '../world/lava-rift.js';
 
 const q = new URLSearchParams(globalThis.location?.search ?? '');
 export const VISITOR_ON = q.get('entita') !== '0';
-const SIZE = 1.02, AHEAD = 24.1, TOP = 3.9;                                       // 2,40 m il modello; metri dalla soglia alla spaccatura; altezza dei piedi sulla lava quando si ferma
+const SIZE = 1.35, AHEAD = 31.5, SIDE = .6, TOP = 3.9;                            // scala (piu' lontana, stessa grandezza a schermo); dove sta il cuore della colata grande (cosmic-lava.js); altezza dei piedi sulla lava quando si ferma
 const CRACK = .6, RISE = 2.2, OUT = 10.8, LOOK = 12, STAY = 17, DEVOUR = 3.4;   // secondi dall'ingresso: crepa, uscita, ferma in cielo, sguardo, fine; durata del pasto
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 
 export function createCosmicVisitor({ parent, terrain, x, z, player, camera, audio, instab }) {
   const reduced = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches, low = !!globalThis.__lowQ;
   const E = createCosmicEntity({ parent, quality: low ? 'low' : 'high', reduced }), V = { entity: E, on: false, t: 0, step: 0, eat: -1, light: .85 };
-  const R = V.rift = createLavaRift({ parent, terrain, x: x + AHEAD, z, noise: E.noise, low });
+  const R = V.rift = createLavaRift({ parent, terrain, x: x + AHEAD, z: z + SIDE, noise: E.noise, low, showPool: false });   // esce dalla colata che c'e' gia': niente pozza nuova, solo scintille e gocce
   E.aura.visible = E.rings.visible = false; E.whole(true); E.group.scale.setScalar(SIZE); E.group.rotation.order = 'YXZ';
   // una linea retta verso l'alto: nessun ondeggiamento, si volta solo quel tanto che serve per averti sempre davanti
   const place = () => {
     const t = V.t, u = clamp((t - RISE) / (OUT - RISE), 0, 1), up = u < .8 ? u * 1.111 : 1 - (1 - u) * (1 - u) * 2.777, stare = smoothstep(t, LOOK, LOOK + .5);   // velocita' costante, frena solo in cima
-    E.group.position.set(R.x, R.y + lerp(-3.05, TOP, up), R.z); E.group.rotation.set(.03 + .09 * stare, Math.atan2(player.pos.x - R.x, player.pos.z - R.z), 0);
+    E.group.position.set(R.x, R.y + lerp(-3.05 * SIZE / 1.02, TOP, up), R.z); E.group.rotation.set(.03 + .09 * stare, Math.atan2(player.pos.x - R.x, player.pos.z - R.z), 0);
   };
   const rift = (dt) => {
     const t = V.t, open = smoothstep(t, CRACK, RISE + .9) * .92 + .08 * smoothstep(t, RISE, RISE + 2.5), shut = smoothstep(t, OUT - .4, OUT + 6), feet = E.group.position.y - R.y;

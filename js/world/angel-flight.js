@@ -1,6 +1,6 @@
 // L'angelo della cappella: una presenza (?angelo=orig rimette la figura piatta di fallen-angel.js).
 // Non viene mai da chi gioca. Sta in cima ai muri, contro il cielo, quasi nero e mezzo coperto dalle colonne, e segue con la testa. Se lo fissi la piega
-// di lato, poi cala dietro il muro; dopo un po' e' altrove, anche alle spalle. Ogni tanto passa da un muro all'altro, lontano. Mai fumo, mai in posa.
+// di lato e si confonde piano con il cielo; dopo un po' e' altrove, anche alle spalle. Mai fumo, mai in posa.
 // Corpo 3D con ossa e piume vere, una per una (tools/angel/corpo3d.py): ogni piuma porta con se' il suo pezzo dell'ala fotografata.
 // Stessa interfaccia di createFallenAngel. Banco di prova: labs/angelo/volo.html
 import * as THREE from 'three';
@@ -19,7 +19,7 @@ const OPEN = [BIND[0] + 14, BIND[1] - 5, BIND[2] - 1], SHUT = [-64, 78, -84];   
 const QUILLS = [[2, 1330, 150, 1812, 337], [2, 1223, 150, 1940, 480], [2, 1142, 140, 1914, 592], [2, 1092, 135, 1838, 692], [2, 1058, 130, 1732, 767], [2, 1011, 125, 1574, 790], [2, 977, 120, 1420, 764], [2, 933, 118, 1292, 760], [2, 909, 115, 1177, 754], [2, 890, 115, 1072, 724],
   [1, 868, 128, 1002, 762], [1, 850, 142, 920, 787], [1, 800, 190, 857, 804], [1, 765, 225, 786, 825], [1, 725, 262, 712, 852], [1, 683, 300, 648, 875], [1, 625, 355, 565, 902], [1, 569, 408, 480, 917], [1, 513, 460, 400, 910], [0, 435, 440, 335, 882], [0, 370, 410, 275, 832], [0, 300, 385, 232, 775], [0, 262, 370, 205, 724]];
 
-const LIGHT = `uniform vec3 uSun,uWarm;uniform float uTime,uFill,uDim;uniform sampler2D uNoise;
+const LIGHT = `uniform vec3 uSun,uWarm;uniform float uTime,uFill,uDim,uGhost;uniform sampler2D uNoise;
   vec3 shade(vec3 A,vec3 N,vec3 V,vec3 P,float ao,float thin){vec3 L=normalize(uSun-P);float nv=max(0.,dot(N,V)),back=pow(max(0.,dot(-V,L)),2.);
     vec3 sun=vec3(1.,.60,.30),c=A*(vec3(.150,.150,.215)*(.6+.4*N.y)+vec3(.030,.026,.030))*ao*uFill;               // cielo viola, freddo
     float cd=length(uWarm-P);vec3 W=(uWarm-P)/cd;c+=A*vec3(1.,.46,.17)*max(0.,dot(N,W)*.8+.2)*ao*uFill*1.15/(1.+cd*cd*.0011);   // candele, dal basso
@@ -30,11 +30,11 @@ const FORM = `uniform float uForm,uMode;uniform vec3 uCore;uniform float uH;
   float form(vec3 P,out float edge){float d=length((P-uCore)/uH),n=texture2D(uNoise,P.xy*.13+P.z*.05).r*.6+texture2D(uNoise,P.xy*.42-vec2(0.,uTime*.05)).r*.4;
     float f=uMode<1.5?uForm*2.3-d*1.15-n*.9:uForm*2.3-(1.05-d)*1.0-n*.9;edge=smoothstep(.22,.0,f);return f;}`;
 
-export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height = 12.8, reduced = false, base = 'assets/', sun = [0, 93.8, -881], warm = [0, 3, -850], low = false } = {}) {
+export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height = 12.8, reduced = false, base = 'assets/', sun = [0, 93.8, -881], warm = [0, 3, -850], low = false, still = false } = {}) {
   const H = height, home = new V3(position[0], position[1] + H * .55, position[2]);
   const group = new THREE.Group(); group.name = 'angelo-in-volo'; group.visible = false; parent.add(group);
   const status = { loaded: 0, errors: [], triangles: 0 }, noise = getNoiseTexture(), loader = new THREE.TextureLoader();
-  const U = { uTime: { value: 0 }, uNoise: { value: noise }, uSun: { value: new V3(...sun) }, uWarm: { value: new V3(...warm) }, uFill: { value: 1 }, uDim: { value: .1 }, uForm: { value: 0 }, uMode: { value: 1 }, uCore: { value: home.clone() }, uH: { value: H } };
+  const U = { uTime: { value: 0 }, uNoise: { value: noise }, uSun: { value: new V3(...sun) }, uWarm: { value: new V3(...warm) }, uFill: { value: 1 }, uDim: { value: .1 }, uGhost: { value: 0 }, uForm: { value: 0 }, uMode: { value: 1 }, uCore: { value: home.clone() }, uH: { value: H } };
   const load = (f, srgb) => loader.loadAsync(base + 'models/angelo/' + f).then((t) => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = low ? 1 : 4; status.loaded++; return t; });
   const body = new THREE.Group(); group.add(body);   // origine = baricentro
   let B = null, bones = null, bodyMat = null;
@@ -65,7 +65,7 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
          
           vec3 rf=bmp(uf),rb=bmp(ub),rs=bmp(us);vec3 bump=mix(mix(vec3(-rb.r,rb.g,0.),vec3(-rf.r,rf.g,0.),f),vec3(0.,rs.g,-rs.r),sd);float cav=mix(mix(rb.b,rf.b,f),rs.b,sd);
           vec3 nb=normalize(n0+bump*1.3),N=normalize(vX*nb.x+vY*nb.y+vZ*nb.z),V=normalize(cameraPosition-vW);if(dot(N,V)<0.)N=normalize(N-dot(N,V)*1.02*V);
-          vec3 c=shade(A,N,V,vW,(.10+1.1*cav*cav)*und,0.);gl_FragColor=vec4(mix(c,vec3(.002,.002,.003),e),1.-e*.55);
+          vec3 c=shade(A,N,V,vW,(.10+1.1*cav*cav)*und,0.);gl_FragColor=vec4(mix(c,vec3(.002,.002,.003),e),(1.-e*.55)*(1.-uGhost));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }` });
@@ -100,14 +100,14 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
       void main(){float e;vec4 t=texture2D(uMap,vUv);vec3 V=normalize(cameraPosition-vW),N=normalize(vN);float back=step(0.,dot(N,V)*vFace);
         vec2 ph=vec2(vPh.x/2010.,(vPh.y/960.)*489./1024.+back*.5);vec4 p=texture2D(uWing,ph);float al=t.a*smoothstep(.15,.6,p.a);if(al<.30||form(vW,e)<0.)discard;if(dot(N,V)<0.)N=-N;
         vec3 A=pow(p.rgb,vec3(2.2))*(.35+1.05*t.r)*1.9;vec3 c=shade(A,N,V,vW,.45+.55*vE,.40);
-        vec3 H2=normalize(normalize(uSun-vW)+V);c+=vec3(.30,.26,.34)*pow(max(0.,dot(N,H2)),18.)*p.g*.35;gl_FragColor=vec4(mix(c,vec3(.002,.002,.003),e),smoothstep(.30,.62,al)*(1.-e*.55));
+        vec3 H2=normalize(normalize(uSun-vW)+V);c+=vec3(.30,.26,.34)*pow(max(0.,dot(N,H2)),18.)*p.g*.35;gl_FragColor=vec4(mix(c,vec3(.002,.002,.003),e),smoothstep(.30,.62,al)*(1.-e*.55)*(1.-uGhost));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` });
   const feathers = new THREE.Mesh(fG, fMat); feathers.name = 'angelo-piume'; feathers.frustumCulled = false; feathers.renderOrder = 22; group.add(feathers);
   // carne dell'ala: tre fusi scuri per lato, sotto le piccole copritrici
   const armG = new THREE.CapsuleGeometry(1, 1, 3, 8); armG.translate(0, 0, 0); const arms = new THREE.InstancedMesh(armG, new THREE.ShaderMaterial({ transparent: true, uniforms: U, vertexShader: 'varying vec3 vN,vW,vL;void main(){vL=position;vec4 w=instanceMatrix*vec4(position,1.);vW=w.xyz;vN=mat3(instanceMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*w;}',
-    fragmentShader: `varying vec3 vN,vW,vL;${LIGHT}${FORM} void main(){float e;if(form(vW,e)<0.)discard;vec3 N=normalize(vN),V=normalize(cameraPosition-vW);float n=texture2D(uNoise,vL.xy*vec2(1.3,.35)).r;gl_FragColor=vec4(mix(shade(vec3(.10,.082,.07)*(.4+n*1.2),N,V,vW,.7,0.),vec3(.002),e),1.-e*.55);
+    fragmentShader: `varying vec3 vN,vW,vL;${LIGHT}${FORM} void main(){float e;if(form(vW,e)<0.)discard;vec3 N=normalize(vN),V=normalize(cameraPosition-vW);float n=texture2D(uNoise,vL.xy*vec2(1.3,.35)).r;gl_FragColor=vec4(mix(shade(vec3(.10,.082,.07)*(.4+n*1.2),N,V,vW,.7,0.),vec3(.002),e),(1.-e*.55)*(1.-uGhost));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` }), 6); arms.frustumCulled = false; arms.renderOrder = 21; group.add(arms); armG.boundingSphere = new THREE.Sphere(new V3(), 1e4);
@@ -204,11 +204,25 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
   const far = (i) => Math.hypot(PERCHES[i][0] - local.x, PERCHES[i][2] - local.z);
   const look = (camera, v) => { fwd3.copy(v).sub(local).normalize(); camera.getWorldDirection(ndc); return Math.acos(clamp(fwd3.dot(ndc), -1, 1)); };   // angolo tra il centro dello sguardo e lui
   const choose = (camera) => {   // la coda dell'occhio, oppure dove non stai guardando: mai al centro
-    let best = -1, top = -1e9; for (let i = 0; i < PERCHES.length; i++) { if (i === perch || far(i) < FAR) continue; const g = look(camera, seat(i, local, a)), v = (g < .22 ? -2 : g < .75 ? 1.6 : g < 1.7 ? .5 : .9) + rnd() * 1.5 + (turns === 0 && i < 2 ? 2 : 0); if (v > top) { top = v; best = i; } } return best; };
+    let best = -1, top = -1e9; for (let i = 0; i < PERCHES.length; i++) { if (i === perch || far(i) < FAR) continue; const g = look(camera, seat(i, local, a)); if (still && g < .75) continue; const v = (g < .22 ? -2 : g < .75 ? 1.6 : g < 1.7 ? .5 : .9) + rnd() * 1.5 + (turns === 0 && i < 2 ? 2 : 0); if (v > top) { top = v; best = i; } } return best; };
   const rest = (sec) => { mode = 'lurk'; t = 0; wait = sec; sink = 1; group.visible = false; };
   const settle = (i, camera) => { perch = i; seat(i, local, spot); turns++; stare = 0; nerve = 1.7 + rnd() * 1.5; t = 0; mode = 'watch'; tilt = 0; };
   const rewind = () => { flap.fill(0); fv.fill(0); phase0 = 0; beat = 0; bend = 0; shedAt = 0; vNow.setScalar(0); vOld.setScalar(0); acc.setScalar(0); for (const k in A) A[k] = 0; Object.assign(P, PERCHED); loose.forEach((l) => { l.on = false; iP.setXYZ(l.i, 0, -900, 0); }); };
-  const appear = (camera, i = choose(camera)) => { if (i < 0) return rest(2); settle(i, camera); rewind(); sink = look(camera, spot) > .85 ? 0 : 1; pos.copy(spot); prev.copy(spot); A.yaw = Math.atan2(local.x - spot.x, local.z - spot.z); U.uForm.value = 1; group.visible = true; pose(0, 1e-3, local); };   // fuori campo c'e' gia'; altrimenti affiora piano
+  // Di norma (?angelo=volo: il comportamento di prima): resta mezzo nascosto e non si muove mai. Compare e scompare confondendosi piano con il cielo (nessuno scatto, nessuna discesa);
+  // se lo fissi si perde nello sfondo, se ti giri non c'e' piu'.
+  let seenT = 0, away = 0, limit = 3.5, fading = -1;
+  const IN = 3.5, OUT = 4.5, ghost = (v) => { U.uGhost.value = v; group.visible = v < .995; };
+  const statue = (dt, camera, g) => {
+    sink = 0; if (g < .62) { seenT += dt; away = 0; } else away += dt;
+    stare = g < .22 ? stare + dt : Math.max(0, stare - dt * .4);
+    tilt += ((stare > 1.2 ? .4 * (perch % 2 ? 1 : -1) : 0) - tilt) * (1 - Math.exp(-dt * .6));
+    const close = Math.hypot(pos.x - local.x, pos.z - local.z) < NEAR;
+    if ((seenT > .6 && away > .9) || (!seenT && t > 22 && g > .9)) return rest(2.5 + rnd() * 3);   // ti sei girato: non c'e' piu'
+    if (fading < 0 && (stare > limit || close)) { fading = 0; limit = 2.8 + rnd() * 1.8; }
+    if (fading >= 0) { fading += dt; ghost(smoothstep(fading / OUT, 0, 1)); if (fading >= OUT) return rest(5 + rnd() * 5); }
+    else ghost(1 - smoothstep(t / IN, 0, 1));
+  };
+  const appear = (camera, i = choose(camera)) => { if (i < 0) return rest(still ? .5 : 2); settle(i, camera); rewind(); seenT = away = 0; fading = -1; U.uGhost.value = still ? 1 : 0; sink = still || look(camera, spot) > .85 ? 0 : 1; pos.copy(spot); prev.copy(spot); A.yaw = Math.atan2(local.x - spot.x, local.z - spot.z); U.uForm.value = 1; group.visible = true; pose(0, 1e-3, local); };   // fuori campo c'e' gia'; altrimenti affiora piano
   const fly = (camera, j) => { const span = route(perch, j, local); perch = j; mode = 'fly'; t = 0; wait = span; tilt = 0; };
   const api = {
     group, smoke: new THREE.Group(), status, ready: jobs, onBeat: null, get phase() { return hidden ? 'gone' : on ? mode : 'waiting'; }, get time() { return t; }, get show() { return group.visible ? 1 - sink : 0; }, get position() { return pos; }, get perch() { return perch; }, get stare() { return stare; },
@@ -218,7 +232,8 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
       if (!(dt > 0) || status.errors.length || !B || hidden) return; dt = Math.min(dt, .1); U.uTime.value += dt; t += dt; camera.updateMatrixWorld(); camAt(camera);
       if (mode === 'lurk') { if (t >= wait) { on = true; appear(camera); } return; }
       const g = look(camera, pos), seen = g < .19;
-      if (mode === 'watch') {
+      if (mode === 'watch' && still) { statue(dt, camera, g); if (mode !== 'watch') return; }
+      else if (mode === 'watch') {
         if (sink > 0) sink = Math.max(0, sink - dt / 3.4); if (seen && sink < .3) stare += dt; else stare = Math.max(0, stare - dt * .25);
         tilt += ((stare > .55 ? .52 * (perch % 2 ? 1 : -1) : 0) - tilt) * (1 - Math.exp(-dt * 1.3));   // se lo fissi, piega la testa
         const close = Math.hypot(pos.x - local.x, pos.z - local.z) < NEAR; if (stare > nerve || close || (t > 17 && (g > .8 || t > 26))) { const j = !close && !reduced && turns % 3 === 2 ? choose(camera) : -1; if (j >= 0) fly(camera, j); else { mode = 'sink'; t = 0; if (seen) api.onBeat?.(.3, pos); } }
