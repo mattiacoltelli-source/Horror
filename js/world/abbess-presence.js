@@ -25,7 +25,7 @@ export const createBossPresence = (o) => (o.root.getObjectByName('katana') ? cre
 const { clamp, smoothstep: smooth, lerp } = THREE.MathUtils, V = (x, y, z) => new THREE.Vector3(x, y, z), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // pose della mano destra nello spazio del petto: polso, direzione della lama, verso del filo
 const pose = (w, b, e) => { const B = V(...b).normalize(), E = V(...e); E.addScaledVector(B, -E.dot(B)).normalize(); return { w: V(...w), q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(E, B, V(0, 0, 0).crossVectors(E, B))) }; };
-const LOW = pose([-.315, -.245, .03], [-.16, -.8, .58], [0, -.55, -.8]), CHARGE = pose([-.27, .36, .06], [-.42, .86, -.3], [.2, .3, .93]), HIGH = pose([-.27, .45, .04], [-.4, .88, -.2], [.4, .2, .9]);
+const LOW = pose([-.37, -.285, .06], [-.3, -.62, .72], [0, -.75, -.66]), CHARGE = pose([-.27, .36, .06], [-.42, .86, -.3], [.2, .3, .93]), HIGH = pose([-.27, .45, .04], [-.4, .88, -.2], [.4, .2, .9]);
 const HIT = pose([-.13, .2, .4], [-.5, .84, .22], [.1, -.2, .97]), MID = pose([-.01, .08, .38], [.42, .5, .75], [.6, -.8, 0]), END = pose([.035, .0, .315], [.8, -.55, .12], [.5, -.86, 0]), SHEATH = pose([.27, -.105, .06], [-.16, .46, .87], [-.2, -.85, .45]);
 
 export function createAbbessPresence({ root, container, view, reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false }) {
