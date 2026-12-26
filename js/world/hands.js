@@ -6,6 +6,7 @@ import * as THREE from 'three';
 const DEF = {
   pistola: { full: [711, 1237], base: [451, 857], key: [135, 25], rear: [278, 207] },   // polso piegato; key: bocca della canna, rear: coda del carrello
   accetta: { full: [918, 1414], base: [658, 1034] },
+  katana: { full: [905, 1358], base: [666, 998] },   // la katana di suor Agnese, strappata a tempo fermo
   coppa: { full: [926, 1171], base: [666, 791], key: [292, 339] },   // centro del palmo
   spinta: { full: [953, 1222], base: [693, 842], key: [299, 330] },
 };

@@ -8,7 +8,6 @@ import { ORB, shader } from './eclipse-fx.js';
 import { createHands } from '../world/hands.js';
 
 const WINDOW = 2.8, HOLD = .45, FERMO = 2.1, CUT_TIME = [6, 4.5, 4.5], GAP = .55, MASK = 1.9, SNAP = .5;
-const ROLL = 1.7;   // quanto la lama mostra il piatto
 const DISC = .336;   // raggio del disco nero dentro l'immagine della sfera
 const { clamp, lerp, smoothstep: ss } = THREE.MathUtils;
 const NS = 'http://www.w3.org/2000/svg';
@@ -16,8 +15,9 @@ const NS = 'http://www.w3.org/2000/svg';
 export function createEclisseDuello({ scene, camera, player, audio, lights, say, reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false }) {
   const E = { active: false, ready: false, phase: 'idle', step: 0, roots: [] };
   const world = new THREE.Group(); world.visible = false; scene.add(world);
-  const fpv = new THREE.Group(); fpv.visible = false; camera.add(fpv);
-  const hands = createHands(camera, ['spinta']);
+  // le mani in prima persona: quella che strappa la lama e, dopo, quella che impugna la sua katana (foto)
+  const hands = createHands(camera, ['spinta', 'katana']); for (const m of hands.roots) m.renderOrder = 16;
+  let taken = false;
   const orbMap = new THREE.TextureLoader().load('./assets/tex/eclisse/sfera.jpg'); orbMap.anisotropy = 4;
   const orb = (radius, order) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), shader({ uMap: { value: orbMap }, uT: { value: 0 }, uPow: { value: 1.15 }, uA: { value: 1 } }, ORB,
@@ -38,9 +38,6 @@ export function createEclisseDuello({ scene, camera, player, audio, lights, say,
     const k = root.getObjectByName('katana'), m = root.getObjectByName('maschera'), head = root.getObjectByName('testa'), chest = root.getObjectByName('petto');
     if (!k?.isMesh || !m?.isMesh || !head || !chest) return;   // con la suora di prima (?agnese=vecchia) il duello non c'e'
     model = root; katana = k; mask = m; eyes = root.getObjectByName('occhi'); bones = { head, chest };
-    const mine = new THREE.Mesh(k.geometry, new THREE.MeshBasicMaterial({ map: k.material.map, color: 0x8d8780, fog: false }));
-    const glow = new THREE.Mesh(k.geometry, new THREE.MeshBasicMaterial({ color: 0xffd9b0, transparent: true, opacity: .2, side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-    glow.scale.set(1.22, 1.22, 1.006); mine.frustumCulled = glow.frustumCulled = false; mine.renderOrder = 9; fpv.add(mine, glow);
     halves = [-1, 1].map((side) => {
       const mat = m.material.clone(); mat.side = THREE.DoubleSide;
       const uni = { uSide: { value: side }, uEdge: { value: 0 } };
@@ -55,7 +52,7 @@ export function createEclisseDuello({ scene, camera, player, audio, lights, say,
       const half = new THREE.Mesh(m.geometry, mat); half.position.copy(m.position); half.quaternion.copy(m.quaternion); half.scale.copy(m.scale);
       half.visible = false; half.frustumCulled = false; m.parent.add(half); half.userData = { side, uni, at: m.position.clone() }; return half;
     });
-    E.roots = [world, fpv, ...halves, ...hands.roots];
+    E.roots = [world, ...halves, ...hands.roots];
     E.ready = true;
   };
 
@@ -114,21 +111,20 @@ export function createEclisseDuello({ scene, camera, player, audio, lights, say,
     if (stroke.max - stroke.min >= .66) line.done = true;
   };
 
-  let ent = null, actor = null, ctx = null, drone = null, t = 0, clock = 0, hold = 0, strike0 = 0, dist = 1.62, fov0 = 68, swing = 9, swingDir = 1;
-  const dir = new THREE.Vector3(), seen = new THREE.Vector3(), from = new THREE.Vector3(), restQ = new THREE.Quaternion(), swingQ = new THREE.Quaternion();
+  let ent = null, actor = null, drone = null, t = 0, clock = 0, hold = 0, strike0 = 0, dist = 1.62, fov0 = 68, swing = 9, swingDir = 1;
+  const dir = new THREE.Vector3(), seen = new THREE.Vector3();
   const buzz = (p) => { try { navigator.vibrate?.(p); } catch (_) {} };
-  restQ.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-.13, .8, -.58).normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), ROLL));
+  // la katana in pugno: entra dal basso, respira piano, e a ogni taglio passa di traverso nel verso del dito
   const placeKatana = (rise) => {
-    const sw = swing < .32 ? Math.sin(Math.PI * swing / .32) : 0;
-    fpv.position.set(.158 - .24 * sw + Math.sin(clock * 1.3) * .002, -.4 - .3 * (1 - rise) + .09 * sw + Math.cos(clock * 1.1) * .002, -.64 - .05 * sw);
-    swingQ.setFromAxisAngle(T.set(0, 0, 1), swingDir * 1.7 * sw); fpv.quaternion.copy(swingQ).multiply(restQ);
+    const sw = swing < .34 ? Math.sin(Math.PI * swing / .34) : 0, breathe = reduced ? 0 : Math.sin(clock * 1.3);
+    hands.show('katana', { x: 1.1 - .34 * sw + breathe * .004, y: -1.03 - .8 * (1 - rise) + .12 * sw + breathe * .007, w: .84, rot: -.19 + swingDir * .95 * sw, light: .5, warm: .25 });
   };
 
   E.warm = () => { if (E.ready) FILTRO.warm(scene, camera); };
 
   E.begin = (from_) => {
     ent = from_.ent; actor = from_.actor; dir.copy(from_.dir);
-    E.active = true; E.phase = 'presa'; E.step = 0; t = 0; clock = 0; hold = 0; swing = 9; strike0 = actor.state.strike;
+    E.active = true; E.phase = 'presa'; E.step = 0; t = 0; clock = 0; hold = 0; swing = 9; taken = false; strike0 = actor.state.strike;
     dist = Math.hypot(ent.position.x - camera.position.x, ent.position.z - camera.position.z); fov0 = camera.userData.baseFov ?? 68;
     FILTRO.reset(); FILTRO.active = true;
     say?.reset?.(); audio.cut?.(.35); audio.eclisse?.('rallenta'); buzz(30);
@@ -203,8 +199,8 @@ export function createEclisseDuello({ scene, camera, player, audio, lights, say,
         model.updateMatrixWorld(true); katana.localToWorld(seen.set(0, 0, .08)).project(camera);
         const k = ss(t, .55, 1.2); hands.show('spinta', { x: lerp(1.25, clamp(seen.x, -.6, .7) + .5, k), y: lerp(-1.7, clamp(seen.y, -.8, .2) - .42, k), w: .6, rot: -.05, light: .3 });
       }
-      if (t >= 1.3 && katana.visible) { hands.hide(); katana.visible = false; fpv.visible = true; FILTRO.flash = reduced ? .1 : .5; audio.eclisse?.('presa'); buzz(70); }
-      if (fpv.visible) placeKatana(ss(t, 1.3, 1.85));
+      if (t >= 1.3 && !taken) { taken = true; hands.hide(); katana.visible = false; FILTRO.flash = reduced ? .1 : .5; audio.eclisse?.('presa'); buzz(70); }
+      if (taken) placeKatana(ss(t, 1.3, 1.85));
       if (t >= FERMO) startCut(0);
       return null;
     }
@@ -232,7 +228,7 @@ export function createEclisseDuello({ scene, camera, player, audio, lights, say,
   };
 
   const leave = () => {
-    close(); E.active = false; E.phase = 'idle'; FILTRO.reset(); drone?.stop(); drone = null; hands.hide(); fpv.visible = false; sun.visible = false; dust.material.opacity = 0;
+    close(); E.active = false; E.phase = 'idle'; FILTRO.reset(); drone?.stop(); drone = null; hands.hide(); taken = false; sun.visible = false; dust.material.opacity = 0;
     if (katana) katana.visible = true;   // il tempo riparte: la katana e' di nuovo sua
     camera.fov = fov0; camera.updateProjectionMatrix();
   };
