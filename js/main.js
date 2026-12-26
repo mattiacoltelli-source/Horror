@@ -41,6 +41,7 @@ import { createDust } from './world/dust.js';
 import { createTunnelMist } from './world/tunnel-mist.js';
 import { decorTunnel, decorReady } from './world/decor.js';
 import { createWarehouse } from './events/warehouse.js';
+import { sharedCelestial } from './world/shared-celestial.js';
 import { createMorgue } from './events/morgue.js';
 import { createImpossibleChapel } from './events/chapel.js';
 import { createAssetManager, cloneAssetModel } from './asset-manager.js';
@@ -315,12 +316,12 @@ assets.register('cellar',()=>{
   const found=[...notes.found];notes=createNotes({camera,player,audio,story,say,instab,flags,def:{room:'cellar',parent:cellar.group,p:[3.97,1.5,-207],ry:-Math.PI/2}});notes.restore(found);
   return detail('cellar',cellar);
 });
-assets.register('ward',()=>{ward = createWard({ scene, mats, player, camera, audio, lights, instab, say, renderer, gaze, planetSky:sideFold.landscape,soleLight:warm, prepare: prepareScene, getCellar: () => cellar, getMorgue: () => assets.get('morgue'), get story() { return story; },getChapel:()=>chapel,actBtn:$('act'),fade:$('fade'),subtitle:hint,stopVoices:stopWhispers }); return ward;});
+assets.register('ward',()=>{ward = createWard({ scene, mats, player, camera, audio, lights, instab, say, renderer, gaze, planetSky:sharedCelestial(),soleLight:warm, prepare: prepareScene, getCellar: () => cellar, getMorgue: () => assets.get('morgue'), get story() { return story; },getChapel:()=>chapel,actBtn:$('act'),fade:$('fade'),subtitle:hint,stopVoices:stopWhispers }); return ward;});
 assets.register('morgue',()=>{morgue = createMorgue({ scene, mats, player, camera, audio, lights, instab, say, hall, story, flags, gaze, actBtn: $('act') }); return detail('morgue',morgue);});
 assets.register('warehouse',()=>{assets.get('combat');wh = createWarehouse({ scene, mats, player, camera, controls, audio, lights, renderer, instab, say, hall, combat, story, flags, gaze, actBtn: $('act'),onEscapeDeath:()=>story.goto('warehouse',true) /* si ricomincia subito dall'ingresso del magazzino, senza schermata di fine */ }); return detail('warehouse',wh);});
 assets.register('tower',()=>{assets.get('combat');tower = createTower({ scene, mats, player, camera, audio, lights, instab, say, flags, scare, finish: (m, f, l) => (dawn ? dawn.start(m) : finish(m, f, l)), warm, flash, actBtn: $('act'), combat }); return detail('tower',tower);});
 assets.register('chapel',()=>{
-  chapel=createImpossibleChapel({scene,mats,player,camera,controls,audio,lights,story,prepare:prepareScene,renderer,actBtn:$('act'),fade:$('fade'),subtitle:hint,stopVoices:stopWhispers,getCellar:()=>cellar,planetSky:sideFold.landscape,soleLight:warm,vortex:true,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
+  chapel=createImpossibleChapel({scene,mats,player,camera,controls,audio,lights,story,prepare:prepareScene,renderer,actBtn:$('act'),fade:$('fade'),subtitle:hint,stopVoices:stopWhispers,getCellar:()=>cellar,planetSky:sharedCelestial(),soleLight:warm,vortex:true,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
   chapel.assetRoots=[chapel.ascent.realm];return chapel;
 });
 // Costruire una stanza blocca il telefono per 200-300 ms: si fa al buio, alla fine del caricamento precedente, non mentre si cammina (le soglie in streamStep restano come riserva).

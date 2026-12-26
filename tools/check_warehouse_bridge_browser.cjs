@@ -39,9 +39,9 @@ const base=process.env.BRIDGE_BASE_URL||'http://127.0.0.1:8205/',out=process.env
   assert.equal(open.state,'open');assert.equal(open.left,8);assert.equal(open.right,8);assert.equal(open.sister,'idle','apparitions wait for the spatial event');
   const stars=await page.evaluate(()=>{const s=__g.wh.bridge.group.getObjectByName('abisso-stelle');return{count:s.geometry.attributes.position.count,opacity:s.material.opacity,map:!!s.material.map};});
   assert.ok(stars.count<=700&&stars.opacity>.8&&!stars.map,'the void uses one static starfield and no new image');
-  const sharedSky=await page.evaluate(()=>{
-    const b=__g.wh.bridge.group.getObjectByName('abisso-cielo-condiviso'),outside=__g.sideFold.landscape.group.getObjectByName('cosmo-cielo-portale'),texture=b.material.uniforms.uTex.value;
-    return{samePanorama:texture===outside.material.uniforms.uTex.value,visible:b.visible,brightness:b.material.uniforms.uBrightness.value,depthTest:b.material.depthTest,depthWrite:b.material.depthWrite,dimensions:[texture.image.width,texture.image.height]};
+  const sharedSky=await page.evaluate(async()=>{const {sharedSpaceSky}=await import('/js/world/shared-space-sky.js');
+    const b=__g.wh.bridge.group.getObjectByName('abisso-cielo-condiviso'),texture=b.material.uniforms.uTex.value;
+    return{samePanorama:texture===sharedSpaceSky().target.texture,visible:b.visible,brightness:b.material.uniforms.uBrightness.value,depthTest:b.material.depthTest,depthWrite:b.material.depthWrite,dimensions:[texture.image.width,texture.image.height]};
   });
   assert.ok(sharedSky.samePanorama&&sharedSky.visible&&sharedSky.depthTest&&!sharedSky.depthWrite);assert.equal(sharedSky.brightness,.85);assert.deepEqual(sharedSky.dimensions,[2048,1024]);
   const polish=await page.evaluate(()=>{const b=__g.wh.bridge,f=b.group.getObjectByName('abisso-frammenti-sospesi'),s=b.group.getObjectByName('abisso-stelle');return {...b.group.userData.detailStats,stellar:s.userData.celestial,instanceVersion:f.instanceMatrix.version,sharedMap:f.material.map===b.group.children[0].material.map,visible:f.visible};});
