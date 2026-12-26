@@ -63,7 +63,7 @@ Verifica delle interazioni e delle collisioni: `node --experimental-vm-modules t
 
 ## Aspetto e giocabilità
 - **Tinta per stanza** (`lights.grade`): blu freddo in cantina, verde in obitorio e reparto, ambra in magazzino, seppia in torre.
-- **Murales** (`assets/tex/pic_mural_*.webp`, posizioni in `js/main.js`): affreschi scrostati con bordo irregolare, una campata libera ciascuno; in torre gli angeli (sinistra) e il trono (destra) ai lati della porta. Quadri e foto piccole sono `pic_*.webp`.
+- **Murales** (`assets/tex/pic_mural_*.webp`, posizioni in `js/main.js`): affreschi scrostati con bordo irregolare, una campata libera ciascuno; in torre gli angeli (sinistra) e il trono (destra) ai lati della porta. La torre è un campanile (`js/world/belfry.js`): campana appesa, travi, ballatoi, scala rotta, finestre gotiche, altare, fonte, nicchia e corone di ceri, con pareti e assi proprie (`assets/tex/belfry_*`); le decorazioni stanno ai muri o in alto, il pavimento del combattimento resta libero. Quadri e foto piccole sono `pic_*.webp`.
 - **Texture rovinate** (`patchDecals` in `js/world/blood.js`): chiazze di intonaco, cemento, pietra e muffa; ruggine e bruciature sugli oggetti (`js/world/aged.js`); tracce d'incendio (`burnDecals`), più forti nel magazzino e nel reparto.
 - **Scritte di sangue** con lettere vere (`js/world/bloodfont.js`, `tools/blood_real_glyphs.py`).
 - **La presenza della grata** (`js/events/drain-presence.js`): dopo il vetro sale una figura incompleta di fumo dalle fessure di una piccola grata rettangolare, con due occhi rosso scuro. Avvicinandosi si sfilaccia, si allarga e perde densità fino a sparire in circa quattro secondi. Nessun cambio della camera, blocco o apparizione improvvisa; movimento ridotto supportato.
