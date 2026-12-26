@@ -79,9 +79,13 @@ const arc = async (page, cx, cy, r, a0, a1, n = 70) => {
       await page.evaluate(() => { const G = __g.hall.alice.gate; G.sigil.stop(); G.begin(); });
       const marks = [['e1-tetto', 2], ['e2-cielo', 4], ['e3-arriva', 3], ['e4-apre', 3], ['e5-risucchia', 3], ['e6-risucchia', 4]]; let up = 0, roof = true;
       for (const [n, sec] of marks) { await page.evaluate((x) => __g.sim(x, 1 / 30), sec); await shot(page, n); const s = await page.evaluate(() => ({ p: __g.camera.rotation.x, lid: __g.scene.getObjectByName('soffitto-separato').visible })); up = Math.max(up, s.p); roof = roof && s.lid; }
+      // il mostro 3D: si volta verso chi guarda, spalanca la mandibola, si avvicina; piu' avanti morde
+      const act = await page.evaluate(() => { const a = __g.hall.alice.gate.act; if (!a) return null; const f = a.front.clone().sub(a.group.position).normalize(), c = __g.camera.position.clone().sub(a.group.position).normalize(); return { jaw: a.jaw, near: a.dist, toMe: f.dot(c), seen: a.group.visible, tri: a.beast.triangles, old: __g.scene.getObjectByName('universo').material.uniforms.uShow.value }; });
+      assert.ok(act && act.seen && act.jaw > .5 && act.near < 21 && act.toMe > .75 && act.old === 0 && act.tri < 60000, 'Pac-Man 3D ' + JSON.stringify(act));
       assert.ok(up > .3, 'lo sguardo sale (' + up + ')'); assert.equal(roof, false, 'il soffitto si apre');
       for (let i = 0; i < 100; i++) { if (await page.evaluate(() => __g.hall.alice.gate.state === 'done')) break; await page.evaluate(() => __g.sim(.5, 1 / 30)); if (i === 8) await shot(page, 'e7-via'); }
       await page.evaluate(() => __g.sim(1, 1 / 30)); await shot(page, 'e8-fine');
+      assert.ok(await page.evaluate(() => { const a = __g.hall.alice.gate.act; return a.bit && !a.group.visible; }), 'ha morso e se n\'e\' andato');
       const end = await page.evaluate(() => { const A = __g.hall.alice; return { state: A.gate.state, fed: A.gate.stats?.fed, alive: A.debug.C.filter((x) => !x.dead && x.vis > .02).length, lid: __g.scene.getObjectByName('soffitto-separato').visible, sky: __g.scene.getObjectByName('universo').visible, frozen: __g.player.frozen, owner: !!__g.player.motionOwner, dim: A.dim }; });
       assert.equal(end.state, 'done'); assert.ok(end.fed >= 6); assert.equal(end.alive, 0, 'tutte le figure salite'); assert.ok(!end.lid && end.sky && !end.frozen && !end.owner && end.dim === 0, 'tetto aperto, giocatore e luci a posto ' + JSON.stringify(end));
       for (let i = 0; i < 60; i++) { if (await page.evaluate(() => __g.hall.alice.done && __g.door.state !== 'portal')) break; await page.evaluate(() => __g.sim(.5, 1 / 30)); }

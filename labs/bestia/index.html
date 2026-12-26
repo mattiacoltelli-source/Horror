@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Laboratorio · Il Pac-Man</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block;width:100vw;height:100dvh}</style>
+<script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script></head><body><canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { createPacmanBeast } from '../../js/world/pacman-beast.js';
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setSize(innerWidth, innerHeight, false); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.15;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0e18); const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, .1, 50); cam.position.set(0, 0, 4.6);
+const B = await createPacmanBeast({ parent: scene, base: '../../assets/' }); B.group.visible = true;
+window.__B = B; window.__pose = (o) => { B.group.rotation.set(o.rx || 0, o.ry || 0, 0, 'YXZ'); for (const k of ['Jaw', 'Shift', 'Swell', 'Gulp', 'Tongue', 'Brow', 'Pupil', 'Glow', 'Lit', 'Show', 'Time']) if (k in o) B.U['u' + k].value = o[k]; if (o.Open) B.U.uOpen.value.set(...o.Open); if (o.Gaze) B.U.uGaze.value.set(...o.Gaze); r.render(scene, cam); };
+let hold = false; window.__hold = () => (hold = true); window.__ready = true;
+r.setAnimationLoop((t) => { if (hold) return; t /= 1000; __pose({ ry: Math.sin(t * .4) * .9, Jaw: .4 + .4 * Math.sin(t * .8), Time: t, Tongue: .5 + .5 * Math.sin(t * .8), Glow: .5 }); });
+</script></body></html>
