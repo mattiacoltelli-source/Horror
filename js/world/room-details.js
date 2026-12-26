@@ -62,11 +62,11 @@ export function decorateRoom(id, group, { mats, rats, room } = {}) {
   }
   if(id==='tower'){
     rat({x:-2.6,z:-309,ry:2.6,hide:[[-6,-309.6],[-6.4,-312]]});
-    fresco([{...pic('mural_angel',1.808,-3,3.6,TZ-17.97,'+z',3.6,0),a:.94,glow:1},{...pic('mural_throne',1.012,2.5,3.6,TZ-17.97,'+z',2.6,0),a:.8,glow:.08},{...pic('mural_inferno',.9049,-6.94,4.9,TZ-12.6,'+x',3.07,0),a:.94,glow:.2},{...pic('mural_eyes',2.368,-6.94,4.6,TZ-6.85,'+x',4.45,0),a:.94,glow:.2},{...pic('mural_faces',1.2526,6.94,5.2,TZ-6.35,'-x',3.95,0),a:.94,glow:.2},{...pic('mural_nun',.934,6.94,3.2,TZ-12.6,'-x',3.2,0),a:.94}]);
+    fresco([{...pic('mural_angel',1.808,-3,3.6,TZ-17.97,'+z',3.6,0),a:.94,glow:1},{...pic('mural_throne',1.012,2.5,3.6,TZ-17.97,'+z',2.6,0),a:.8,glow:.08}]);
     // Lettere al centro dell'intonaco: sotto di loro l'immagine tiene lo spazio delle colature.
     const bloodLayout={hangComma:true},t=spec('w4').text&&bloodText(WALL_TEXT.w4,bloodLayout),s=t?{text:WALL_TEXT.w4,bloodLayout,aspect:t.aspect}:spec('w4');
     const w=Math.min(4.2,s.aspect*2.4),middle=t?t.middle+.01:.26;
     const writing=paint([{...s,p:[0,4.26-(.5-middle)*w/s.aspect,TZ-.05],wall:'-z',w,glow:.05}])[0];writing.name='scritta-torre-non-sei-solo';
-    writing.material.color.setRGB(1.5,.42,.36);   // sulla calce chiara il sangue deve restare rosso, non marrone
+    writing.material.color.setRGB(3,.5,.4);   // sui conci scuri il sangue deve restare leggibile
   }
 }
