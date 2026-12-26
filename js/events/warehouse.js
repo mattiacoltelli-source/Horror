@@ -24,6 +24,7 @@ import { firstDraw } from '../render/first-draw.js';
 import { finishWeaponMetal } from '../world/weapon-metal.js';
 import { placeCartDisplay } from '../world/cart-display.js';
 import { sealLampDiffuser } from '../world/lamp-diffuser.js';
+import { createStorehouse, storehouseMaterials } from '../world/storehouse.js';
 
 export const WH = { z0: -400, w: 12, l: 36, h: 6.5 };
 
@@ -33,28 +34,29 @@ export function createWarehouse({ scene, mats, player, camera, controls, audio, 
   Object.defineProperty(W, 'afterBridgeQuiet', { get: () => aftermath.active });
   W.group.visible = false; scene.add(W.group);
   const cinematic=!!controls&&new URLSearchParams(location.search).get('fuga')!=='0'&&new URLSearchParams(location.search).get('ponte')!=='0',openings=cinematic?escapeWallOpenings(WH.z0,!!globalThis.__lowQ):[];
-  const room = buildRoom(mats, { z0: WH.z0, w: WH.w, l: WH.l, h: WH.h, wall: 'brick', floor: 'floorB', ceil: 'stone', pillarEvery: 6, dark: 0.8, seed: 41, separateCeiling:cinematic, exit: { w: 2, h: 2.6 },sideDoors:openings });
+  const skin = storehouseMaterials(mats);
+  const room = buildRoom(skin, { z0: WH.z0, w: WH.w, l: WH.l, h: WH.h, wall: 'muro', floor: 'cemento', ceil: 'stone', pillarEvery: 6, pillar: 'none', dark: 0.8, seed: 41, separateCeiling:cinematic, exit: { w: 2, h: 2.6 },sideDoors:openings });
   W.group.add(room.group);
-  const bridge=W.bridge=new URLSearchParams(location.search).get('ponte')==='0'?null:createWarehouseBridge({group:W.group,room,mats,player,audio,renderer,scene,camera,gaze,z0:WH.z0,width:WH.w,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,narrationBusy:()=>performance.now()<(say?.noteUntil||0),escape:cinematic});
-  const escape=W.escape=cinematic?createHybridEscape({group:W.group,scene,structure:room.group,mats,bridge,player,controls,camera,audio,z0:WH.z0,onDeath:onEscapeDeath,wallPanels:openings.map(o=>room.sidePanels[o.panel]),ceiling:room.ceiling,renderer,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches}):null;
+  const store = W.store = createStorehouse({ group: W.group, skin, z0: WH.z0 });
+  const bridge=W.bridge=new URLSearchParams(location.search).get('ponte')==='0'?null:createWarehouseBridge({group:W.group,room,mats:skin,player,audio,renderer,scene,camera,gaze,z0:WH.z0,width:WH.w,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,narrationBusy:()=>performance.now()<(say?.noteUntil||0),escape:cinematic});
+  const escape=W.escape=cinematic?createHybridEscape({group:W.group,scene,structure:room.group,mats:skin,bridge,player,controls,camera,audio,z0:WH.z0,onDeath:onEscapeDeath,wallPanels:openings.map(o=>room.sidePanels[o.panel]),ceiling:room.ceiling,renderer,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches}):null;
   if(escape)bridge.onTrigger=()=>escape.start();
   const prepareHidden=createScenePreparation(renderer,scene,camera,{firstDraw});
   W.prepare=async()=>{
     await W.baked.ready;
-    await bridge?.prepare();W.baked.install(room.group);if(escape){W.baked.install(escape.art.wallRoot);W.baked.install(escape.art.ceiling.root);W.baked.install(escape.group);}
+    await bridge?.prepare();W.baked.install(room.group);store.meshes.forEach((m)=>W.baked.install(m));if(escape){W.baked.install(escape.art.wallRoot);W.baked.install(escape.art.ceiling.root);W.baked.install(escape.group);}
     await sorella.load();
     const combatRoots=await combat?.prepare?.()||[];
     W.preparationRoots=[sorella.model,...sorella.sp,...combatRoots];
     await prepareHidden({roots:W.preparationRoots});
     if(escape)await escape.prepare(prepareHidden);
   };
-  const entry = decorWarehouse(W.group, WH.z0); W.bounds = [room.bounds[0], room.bounds[1], WH.z0 - WH.l + 1.5, WH.z0 - 0.6];
+  const entry = decorWarehouse(W.group, WH.z0); W.bounds = [-3.75, 3.75, WH.z0 - WH.l + 1.5, WH.z0 - 0.6];   // ai lati ci si ferma davanti alla rete e alle scaffalature
   const zFar = WH.z0 - WH.l, loader = new GLTFLoader();
   const prop = (url, h, x, y, z, ry, cb) => loader.load(url, (g) => { const o = g.scene; const b = new THREE.Box3().setFromObject(o); o.scale.multiplyScalar(h / (b.max.y - b.min.y)); b.setFromObject(o); const c = b.getCenter(new THREE.Vector3()); o.position.sub(new THREE.Vector3(c.x - x, b.min.y - y, c.z - z)); o.rotation.y = ry; o.userData.supportHeight=y; if (/rack|stool|cart|shelf|chair|rim|can|tank|bin/.test(url)) aged(o, 0.9, /rack|cart|rim|can|tank|bin/.test(url) ? 0.85 : 0); W.group.add(o); cb?.(o); if(y<.02)addObjectContactShadow(cb?o:W.group,o,{floorParent:W.group,floorY:y,strength:h<.2?.16:.23}); });
 
-  // scaffali e cestini lungo i muri, un po' sparsi (non una fila perfetta)
-  [-9, -13.5, -19, -26.5, -31, -33.5].forEach((dz, i) => { prop('assets/models/rack.glb', 1.9, i % 2 ? 5.2 : -5.2, 0, WH.z0 + dz - 0.4, (i % 2 ? -1 : 1) * Math.PI / 2 + (i % 3) * 0.05); });
-  prop('assets/models/bin.glb', 0.9, -4.2, 0, WH.z0 - 5, 0.4); prop('assets/models/bin.glb', 0.9, 4.4, 0, WH.z0 - 21, 1.9); prop('assets/models/tank.glb', 0.55, -4.6, 0, WH.z0 - 28, 0.3);
+  // cestini e rottami tra le scaffalature (world/storehouse.js)
+  prop('assets/models/bin.glb', 0.9, -4.2, 0, WH.z0 - 9.0 + 0.7, 0.4); prop('assets/models/bin.glb', 0.9, 4.4, 0, WH.z0 - 22.4, 1.9); prop('assets/models/tank.glb', 0.55, -4.6, 0, WH.z0 - 28, 0.3);
   prop('assets/models/rim.glb', 0.5, 3.4, 0, WH.z0 - 12, 0.7); prop('assets/models/can.glb', 0.12, -2.1, 0, WH.z0 - 15, 1.1); prop('assets/models/stool.glb', 0.46, 1.8, 0, WH.z0 - 7.5, 0.2, (o) => { W.stool = o; });
   const tv = createTv({ camera, audio });
   const sorella = createSorella({ group: W.group, camera, player, audio, lights, instab, say, zMin: WH.z0 - 27.5, zMax: WH.z0 - 1.5 }); W.sorella = sorella;
@@ -73,12 +75,12 @@ export function createWarehouse({ scene, mats, player, camera, controls, audio, 
   loader.load('assets/models/ammo.glb', ({ scene: o }) => { placeCartDisplay(o, { height: .24, x: .13, z: cartZ - .32, yaw: .3 }); o.name = 'munizioni-carrello'; W.group.add(o); ammo = o; });
   // lampada sopra il carrello (è l'unica luce forte della sala)
   const lampPos = [[0, 5.0, WH.z0 - 6], [0, 5.0, WH.z0 - 16], [0, 5.0, cartZ], [5.5, 3.9, WH.z0 - 22]];   // l'ultima: faro con sensore di movimento
-  W.baked=createBakedLighting({root:W.group,bounds:[-WH.w/2,WH.w/2,WH.z0-WH.l,WH.z0],height:WH.h,lamps:lampPos,color:0xffc57a,occluders:room.pillars.map(([x,z])=>[x-.45,0,z-.45,x+.45,WH.h,z+.45])});lights.registerBaked?.(W.baked);
+  W.baked=createBakedLighting({root:W.group,bounds:[-WH.w/2,WH.w/2,WH.z0-WH.l,WH.z0],height:WH.h,lamps:lampPos,color:0xffd3a0,strength:.75});store.lamps(lampPos,W.baked);lights.registerBaked?.(W.baked);
   loader.load('assets/models/hlamp.glb', (g) => { sealLampDiffuser(g.scene); for (const [x, , z] of lampPos.slice(0, 3)) { const o = g.scene.clone(true); o.name = 'lampada-magazzino'; o.position.set(x, WH.h, z); W.group.add(o); escape?.art.ceiling.attachFixture(o); } });
-  addAtmosphere(W.group, { xl: -WH.w / 2, xr: WH.w / 2, z0: WH.z0, z1: WH.z0 - WH.l, h: WH.h, seed: 21, lamps: lampPos.slice(0, 3), shaft: 0xffd9a0, shaftOpacity: 0.07, stains: 10, puddles: 6, stainColor: 0x120a04 });
+  addAtmosphere(W.group, { xl: -WH.w / 2, xr: WH.w / 2, z0: WH.z0, z1: WH.z0 - WH.l, h: WH.h, seed: 21, lamps: lampPos.slice(0, 3), shaft: 0xffd9a0, shaftOpacity: 0.07, stains: 10, puddles: 0, stainColor: 0x120a04 });
   // faro di sicurezza con sensore (si accende da solo quando passi, poi si spegne)
   let sec = null; const secMats = [];
-  loader.load('assets/models/seclight.glb', (g) => { sec = g.scene; sec.position.set(5.85, 4.1, WH.z0 - 22); sec.rotation.y = Math.PI / 2; sec.traverse((m) => { if (m.isMesh && m.material.emissive) { m.material = m.material.clone(); m.material.emissive.set(0xdfe8d8); secMats.push(m.material); } }); W.group.add(sec); });
+  loader.load('assets/models/seclight.glb', (g) => { sec = g.scene; sec.position.set(5.85, 4.1, WH.z0 - 22); sec.rotation.y = Math.PI / 2; sec.traverse((m) => { if (m.isMesh && m.material.emissive) { m.material = m.material.clone(); m.material.emissive.set(0xdfe8d8); m.material.emissiveIntensity = 0; secMats.push(m.material); } }); W.group.add(sec); });
   // lampade a muro industriali lungo le pareti
   [[-5.85, -8, Math.PI / 2], [5.85, -18, -Math.PI / 2], [-5.85, -24, Math.PI / 2], [5.85, -31, -Math.PI / 2]].forEach(([x, dz, ry]) => prop('assets/models/wlamp.glb', 0.43, x, 2.7, WH.z0 + dz, ry));
   // porta d'uscita
@@ -123,7 +125,7 @@ export function createWarehouse({ scene, mats, player, camera, controls, audio, 
     aftermath.reset();
     W.gone = false; W.prev = false; if (W.bx) { W.bounds[0] = W.bx[0]; W.bounds[1] = W.bx[1]; } W.bounds[2] = WH.z0 - WH.l + 1.5; if (W.cap) W.cap.visible = true; W.group.position.z = 0; tv.reset(); sorella.reset(); sorella.load(); W.group.visible = true; W.taken = false; W.state = 'walk'; W.t = 0; W.beat = false; gateT = 0; if (leaf) leaf.rotation.y = 0;
     player.box = W.box; player.pos.set(0.3, 1.62, WH.z0 - 1.6); player.yaw = 0; player.pitch = 0; player.frozen = false;
-    const red = flags.door === 'red'; lights.setLamps(lampPos, red ? 1.7 : 2.2, red ? 0xff5a44 : 0xffc57a); lights.grade(red ? { fog: 0x0c0302, hemi: [0x9a3a28, 0x240c08, 0.8] } : { fog: 0x0a0802, hemi: [0xa07c3a, 0x241808, 0.95] }); reds.forEach((r) => (r.root.visible = red)); W.nearGate = false; W.hinted = false; flags.noGun = false; flags.weapon = null; W.red = red; entry.visible = !red; gateIn.visible = red; W.br = 6 + Math.random() * 4; W.brN = 0; lights.lamp(3, 'off'); W.sec = 0; scene.fog.density = 0.032; audio.duck(1, 1.5); instab.set(0.08, 6);
+    const red = flags.door === 'red'; lights.setLamps(lampPos, red ? 1.7 : 2.7, red ? 0xff5a44 : 0xffd3a0); lights.grade(red ? { fog: 0x0c0302, hemi: [0x9a3a28, 0x240c08, 0.8] } : { fog: 0x0d0e0d, hemi: [0x9c9a92, 0x2a2822, 1.5] }); reds.forEach((r) => (r.root.visible = red)); W.nearGate = false; W.hinted = false; flags.noGun = false; flags.weapon = null; W.red = red; entry.visible = !red; gateIn.visible = red; W.br = 6 + Math.random() * 4; W.brN = 0; lights.lamp(3, 'off'); W.sec = 0; scene.fog.density = 0.032; audio.duck(1, 1.5); instab.set(0.08, 6);
     escape?.reset();bridge?.reset();
   };
   W.leave = () => { aftermath.reset();escape?.cancel();bridge?.leave();W.group.visible=false; };
@@ -133,7 +135,7 @@ export function createWarehouse({ scene, mats, player, camera, controls, audio, 
     bridge?.update(dt,W.group.visible&&!W.gone&&W.state==='walk'&&!combat?.active);
     escape?.update(W.group.visible&&!W.gone&&W.state==='walk'&&!combat?.active);
     aftermath.update(dt, bridge, W.group.visible&&!W.gone&&W.state==='walk'&&!combat?.active);
-    if (!W.group.visible || W.gone) return; const P = player.pos; W.t += dt;
+    if (!W.group.visible || W.gone) return; store.update(dt); const P = player.pos; W.t += dt;
     const calm = aftermath.active, readyForCues = !calm&&(!bridge||bridge.done);
     tv.update(dt, !combat?.active&&readyForCues); sorella.update(dt, !combat?.active&&readyForCues);
     // faro con sensore: passi nel suo raggio e si accende con un tonfo; qualcuno è già lì, fermo, nella luce. Poi si spegne.

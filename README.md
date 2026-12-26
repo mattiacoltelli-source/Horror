@@ -136,6 +136,14 @@ Sotto il ponte resta il cielo stellato condiviso con il pianeta del tunnel e la 
 
 Prova diretta: `?start=magazzino`; disattivazione completa: `?ponte=0`. Si ripristina a ogni ingresso/checkpoint. Usa la stessa scena, i materiali del pavimento e il pool esistente di due luci; nessun asset da scaricare durante la trasformazione. Verifiche disponibili: `node --experimental-vm-modules tools/check_warehouse_bridge.cjs` e, con server locale e Chromium/Playwright, `tools/check_warehouse_bridge_browser.cjs`. I test software non misurano gli FPS su Android reale.
 
+## Il magazzino
+
+`js/world/storehouse.js` costruisce la stanza sulle due tavole di riferimento: capriate e colonne d'acciaio, scaffalature da bancale con cartoni, casse e sacchi, finestre sbarrate; nella gabbia a sinistra le reliquie della cappella (statua velata, croci, candele, libri). Una mesh per zona, un solo atlante, nessuna luce aggiunta: candele e finestra sono calcolate nei materiali (`lit`), le pozze specchiano le lampade (`mirror`).
+
+- Texture: `python3 tools/magazzino/texture.py tavola_cripta.jpg assets/models/magazzino` (muro, cemento, atlante; stampa le celle da copiare in `C`).
+- Zona della fuga (8,5-22 m dall'ingresso): arredi divisi per lato e sotto i 3 m, cosi' `warehouse-bridge.js` li fa sprofondare col pavimento; capriate solo tra una lastra che cade e l'altra (`ROOF_BAYS`).
+- Prova: `?start=magazzino`.
+
 ## Il mare delle anime (oltre la porta laterale del primo tunnel)
 Il pianeta dove emerge l'entita' e' un mondo di cenere e ossidiana: monoliti, statue colossali senza volto, rovine sospese, anime che vagano lontano, fiumi di lava, un buco nero all'orizzonte. **Restano identici** corsia, camera, soglie, tempi, colata da cui esce l'entita' (`cosmic-lava.js`, `lava-rift.js`), entita' e coreografia (`cosmic-visitor.js`): il paesaggio le gira attorno e lascia libero l'asse centrale.
 
