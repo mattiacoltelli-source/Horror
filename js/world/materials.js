@@ -35,6 +35,8 @@ export const TILES = {
   mceil: [3.1, 3.1],
   tstone: [3.0, 3.0],
   hfloor: [1.6, 1.6],
+  bwall: [3.8, 3.8],
+  bplank: [2.4, 2.4],
 };
 
 export function makeMaterials(base = 'assets/tex/') {
@@ -69,6 +71,9 @@ export function makeMaterials(base = 'assets/tex/') {
   m.mceil = m.plaster.clone(); m.mceil.normalScale.set(.45, .45);   // soffitto dell'obitorio: stesso intonaco, rilievo piu' piatto
   m.tstone = m.stone.clone(); m.tstone.color.setHex(0xa3988a).multiplyScalar(2); m.tstone.normalScale.set(1.5, 1.5); sootWall(m.tstone);   // torre: la stessa pietra liscia dei soffitti, annerita (texture condivise); x2 = circa +50% di chiarezza a schermo
   m.tplaster = sootWall(m.plaster.clone());   // torre: intonaco rimasto sulle pietre
+  const plain = (name, tint, nrm) => { const mat = new THREE.MeshStandardMaterial({ map: tex(`${base}${name}_c.jpg`, true), normalMap: tex(`${base}${name}_n.jpg`, false), roughness: .92, vertexColors: true, color: tint }); mat.normalScale.set(nrm, nrm); return mat; };
+  m.bwall = plain('belfry_wall', 0xffffff, 1.2); m.bwall.color.setRGB(1.75, 1.85, 2.05);   // campanile: conci con le vene nere
+  m.bplank = plain('belfry_planks', 0xffffff, 1); m.bplank.color.setRGB(1.35, 1.35, 1.4);   // campanile: assi chiodate (pavimento e tetto)
   m.hfloor = wetFloor(m.floorB.clone());   // sala della folla: stesso pavimento, con sporco e pozze (texture condivise)
   return m;
 }

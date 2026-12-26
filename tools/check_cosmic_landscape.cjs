@@ -5,12 +5,11 @@ const cp=require('node:child_process');
 const root=path.resolve(__dirname,'..');
 (async()=>{
   const THREE=await import(pathToFileURL(path.join(root,'vendor/three/three.module.min.js')));
-  const requested=[];let embeddedImages=0;
+  const requested=[];
   class TextureLoader {
     load(url,done) {
-      const embedded=url.startsWith('data:image/webp;base64,');
-      if(embedded){embeddedImages++;assert.ok(url.length<140000,'bounded baked sky atlas');}else{assert.ok(fs.statSync(path.join(root,url)).size>1000,'asset must be in repository');requested.push(url);}
-      const t=new THREE.Texture({width:url.includes('galaxy')?1500:1024,height:embedded?512:url.includes('galaxy')?768:1024,complete:true});
+      assert.ok(fs.statSync(path.join(root,url)).size>1000,'asset must be in repository');requested.push(url);
+      const t=new THREE.Texture({width:1024,height:1024,complete:true});
       queueMicrotask(()=>done(t));return t;
     }
   }
@@ -26,21 +25,22 @@ const root=path.resolve(__dirname,'..');
   const module=await moduleAt(path.join(root,'js/world/cosmic-landscape.js'));await module.evaluate();
   const landscape=module.namespace.createCosmicLandscape({x:1.4,z:-4.5,uvScale:[1.6,1.6]});
   assert.equal(await landscape.ready,true);assert.equal(landscape.status.loaded,true);
-  assert.deepEqual(requested,['assets/tex/cosmic_ground.webp','assets/tex/cosmic_lava.webp']);
-  assert.deepEqual(bakedRequests,['assets/tex/space-baked/00.rgba.gz']);assert.equal(landscape.status.sharedSky,true);
+  assert.deepEqual([...requested].sort(),['assets/models/anime/cielo.webp','assets/models/anime/mare.webp','assets/models/anime/suolo.webp','assets/tex/cosmic_lava.webp']);
+  assert.deepEqual([...bakedRequests].sort(),['assets/models/anime/mare.bin','assets/models/anime/mare.json']);
+  const weight=[...requested,...bakedRequests].reduce((n,f)=>n+fs.statSync(path.join(root,f)).size,0);assert.ok(weight<1200000,'bounded download '+weight);
   let triangles=0,draws=0;
   landscape.group.traverseVisible(o=>{
     if(o.isMesh){triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3*(o.geometry.isInstancedBufferGeometry?o.geometry.instanceCount:1);draws++;}
     else if(o.isPoints)draws++;
     if(o.geometry)for(const v of o.geometry.attributes.position.array)assert.ok(Number.isFinite(v));
   });
-  assert.equal(draws,8);assert.ok(triangles<9000);assert.equal(embeddedImages,1);
-  const plates=landscape.group.getObjectByName('cosmo-pianeti-nebulose');assert.equal(plates.geometry.index.count/3,20);assert.equal(plates.userData.celestial.planets,4);assert.equal(plates.userData.celestial.nebulae,6);
-  assert.equal(plates.material.isMeshBasicMaterial,true);assert.equal(plates.material.side,THREE.FrontSide);assert.equal(plates.material.depthWrite,false);assert.equal(plates.material.depthTest,true,'tunnel masonry must occlude every new sky plate');assert.equal(plates.material.fog,false);
-  const pp=plates.geometry.attributes.position,pt=plates.geometry.attributes.uv;
-  for(let i=0;i<pp.count;i+=4){const a=new THREE.Vector3().fromBufferAttribute(pp,i),b=new THREE.Vector3().fromBufferAttribute(pp,i+1),c=new THREE.Vector3().fromBufferAttribute(pp,i+2);assert.ok(b.sub(a).cross(c.sub(a)).dot(a)<0,'each 2.5D face points inward');}
-  for(const n of pt.array)assert.ok(n>=0&&n<=1,'atlas UVs remain in their static cells');
-  const platesModule=await moduleAt(path.join(root,'js/world/cosmic-sky-plates.js')),lowPlates=platesModule.namespace.createCosmicSkyPlates(plates.material.map,{lowQuality:true});assert.equal(lowPlates.geometry.index.count/3,14);assert.equal(lowPlates.userData.celestial.nebulae,3);
+  assert.ok(draws<=13,'few merged draws: '+draws);assert.ok(triangles<75000,'bounded triangles: '+triangles);
+  // Il mare delle anime: monumenti veri (non pannelli piatti), pochi disegni fusi, corsia e asse dell'entita' liberi
+  const X=1.4,Z=-4.5,near=landscape.group.getObjectByName('mare-monumenti'),far=landscape.group.getObjectByName('mare-colossi'),souls=landscape.group.getObjectByName('mare-anime-figure');
+  assert.ok(near&&far&&souls&&landscape.group.getObjectByName('mare-pianura')&&landscape.group.getObjectByName('mare-cenere')&&landscape.group.getObjectByName('mare-foschia'));
+  near.geometry.computeBoundingBox();const nb=near.geometry.boundingBox;assert.ok(nb.max.y>14&&nb.max.x-nb.min.x>30&&nb.max.z-nb.min.z>30,'monumental and spread in depth');
+  const np=near.geometry.attributes.position;
+  for(let i=0;i<np.count;i++){const f=np.getX(i)-X,s=np.getZ(i)-Z;if(f<14.2)assert.ok(Math.abs(s)>.9,'stones stay out of the walking lane');if(f>17&&f<33&&np.getY(i)>.9)assert.ok(Math.abs(s-.6)>2.2,'nothing stands between the player and the entity');}
   const stars=landscape.group.getObjectByName('cosmo-stelle');
   assert.equal(stars.geometry.attributes.position.count,3500);assert.equal(stars.material.map,null,'sky detail adds no texture');
   assert.equal(stars.material.blending,THREE.AdditiveBlending);assert.ok(stars.userData.celestial.clusters>0);
@@ -73,9 +73,9 @@ const root=path.resolve(__dirname,'..');
   assert.ok(landscape.groundMaterial.isMeshLambertMaterial&&landscape.groundMaterial.vertexColors);
   assert.equal(landscape.groundMaterial.map,landscape.groundTexture);
   assert.ok(!landscape.groundMaterial.normalMap&&!landscape.groundMaterial.roughnessMap);
-  const shader={fragmentShader:THREE.ShaderLib.lambert.fragmentShader};
+  const shader={uniforms:{},vertexShader:THREE.ShaderLib.lambert.vertexShader,fragmentShader:THREE.ShaderLib.lambert.fragmentShader};
   landscape.groundMaterial.onBeforeCompile(shader);
-  assert.ok(shader.fragmentShader.includes('outgoingLight += diffuseColor.rgb'),'starlight reuses sampled albedo');
+  assert.ok(shader.uniforms.uLava&&shader.uniforms.uLava.value.isTexture,'ground is lit by the shared lava map');
   assert.equal((shader.fragmentShader.match(/#include <opaque_fragment>/g)||[]).length,1,'valid shader insertion point');
   for(const name of ['cosmo-terreno','cosmo-massi']) {
     const g=landscape.group.getObjectByName(name).geometry,n=g.attributes.normal;
@@ -84,7 +84,7 @@ const root=path.resolve(__dirname,'..');
   }
   for(let x=1.8;x<=15.52;x+=.1)for(const offset of [-.82,-.5,0,.5,.82])assert.ok(Math.abs(landscape.height(x,-4.5+offset)+.02)<1e-8,'player footprint stays flat');
   const terrainPositions=landscape.group.getObjectByName('cosmo-terreno').geometry.attributes.position;let guardVertices=0;
-  for(let i=0;i<terrainPositions.count;i++)if(terrainPositions.getX(i)<16.4&&Math.abs(terrainPositions.getZ(i)+4.5)<=.840001){
+  for(let i=0;i<terrainPositions.count;i++)if(terrainPositions.getX(i)<16&&Math.abs(terrainPositions.getZ(i)+4.5)<=.840001){
     assert.ok(Math.abs(terrainPositions.getY(i)+.02)<1e-6,'rendered walking strip is flat too');
     if(Math.abs(Math.abs(terrainPositions.getZ(i)+4.5)-.84)<1e-6)guardVertices++;
   }
@@ -103,11 +103,7 @@ const root=path.resolve(__dirname,'..');
   assert.ok(deadwood.boundingBox.min.x>20,'all trunks and roots remain in the distance, beyond the whole playable area');
   assert.ok(deadwood.attributes.position.count/3<1000,'static deadwood triangle budget');deadwood.dispose();
   const dome=landscape.group.getObjectByName('cosmo-cielo-portale');
-  assert.equal(dome.material.side,THREE.BackSide);assert.equal(dome.material.depthTest,true);assert.equal(dome.material.depthWrite,false);assert.equal(dome.material.uniforms.uTex.value.image.width,2048);
-  const sharedModule=await moduleAt(path.join(root,'js/world/shared-space-sky.js'));
-  assert.equal(sharedModule.namespace.sharedSpaceSky().target.texture,dome.material.uniforms.uTex.value,'both worlds share one texture object');
-  const otherMaterial=sharedModule.namespace.spaceSkyMaterial(dome.material.uniforms.uTex.value);
-  otherMaterial.uniforms.uBrightness.value=.42;assert.equal(dome.material.uniforms.uBrightness.value,1,'brightness uniforms are instance-local');
+  assert.equal(dome.material.side,THREE.BackSide);assert.equal(dome.material.depthTest,true,'tunnel masonry occludes the sky');assert.equal(dome.material.depthWrite,false);assert.equal(dome.material.uniforms.uTex.value.image.width,1024);
   assert.equal(stars.visible,true,'existing fine star points remain as detail and decoding fallback');
   const ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0);
   const fireAnchors=landscape.lava.fire.anchors;
@@ -149,7 +145,7 @@ const root=path.resolve(__dirname,'..');
   const original=dome.quaternion.clone();camera.rotation.set(.3,1.8,0);landscape.followCamera(camera);
   assert.ok(dome.quaternion.angleTo(original)<1e-7,'look must not rotate the celestial plate');
   assert.equal(stars.geometry.attributes.position.version,0,'static stars never upload moving buffers');
-  assert.equal(plates.geometry.attributes.position.version,0,'new sky detail never uploads moving buffers');
+  for(const m of [near,far,souls])assert.equal(m.geometry.attributes.position.version,0,'monuments and souls never upload moving buffers');
   landscape.setSurfaceBrightness(.85);
   const groundColour=landscape.groundMaterial.color.toArray(),matVersion=dome.material.version;
   for(const light of [.73,.97,.2,0]){
@@ -161,27 +157,16 @@ const root=path.resolve(__dirname,'..');
   landscape.setSurfaceBrightness(0);assert.equal(lava.material.color.r,0,'the final blackout explicitly extinguishes lava');
   assert.equal(flames.visible,false,'flames respect the final blackout');
   assert.equal(dome.material.uniforms.uBrightness.value,0,'shared sky follows blackout without altering the portal instance');
-  assert.equal(plates.material.color.r,0,'new planets and nebulae follow the same blackout');
+  for(const m of [near,far,souls]){assert.equal(m.material.uniforms.uSky.value,0,'monuments and souls follow the same blackout');assert.equal(m.material.uniforms.uSurf.value,0);}
   const campfire=landscape.group.getObjectByName('cosmo-falo-lontano');assert.ok(campfire.position.x>20&&campfire.position.z>-4.5+8,'campfire is distant and outside the lane');assert.equal(campfire.material.opacity,0,'fire follows the existing blackout');assert.equal(campfire.material.map,null,'fire adds no texture download');
   let uploads=0,compiles=0;
   const renderer={initTexture(){uploads++;},async compileAsync(group,c,s){assert.equal(group,landscape.group);assert.equal(c,camera);assert.equal(s,scene);compiles++;}};
   await Promise.all([landscape.prepare(renderer,scene,camera),landscape.prepare(renderer,scene,camera)]);
-  assert.equal(uploads,4);assert.equal(compiles,1);assert.equal(landscape.status.prepared,true);
-  // The approved walk extension changes only the endpoint, its matching flat
-  // terrain and the minimum exploration grace. Compare every other event byte
-  // against the current production baseline rather than obsolete scope hashes.
-  const side=fs.readFileSync(path.join(root,'js/events/side-fold.js'),'utf8');
-  const normalizedSide=side
-    .replace("  // Reach the existing boulders, within the floor restored after the blackout.\n",'')
-    .replace("PXMAX = PEND - 0.7, PZH = 0.5, FRONT = XD + 0.62;", "PXMAX = XD + 7.0, PZH = 0.5, FRONT = XD + 0.62;   // collisioni e soglie dell'evento invariate")
-    .replace("  // The same end limit before/after the blackout prevents a position snap at\n  // the boulders. Keep the existing narrow, unobstructed walking strip.", "  // movimento: dal tunnel si passa dal varco (fascia stretta) e poi si cammina in una piccola area; il limite non si raggiunge mai (il collasso parte prima)")
-    .replace("      // Allow the longer walk and a short pause at the rocks before the same\n      // collapse. The short voice still fits; the player remains free to leave.","      // The short voice fits before the collapse; the player remains free to leave.")
-    .replace("F.departurePending&&F.t>10.5&&(!collapseGate||collapseGate.state==='fired')","F.departurePending&&(!collapseGate||(F.t>6.3&&collapseGate.state==='fired'))");
-  assert.equal(normalizedSide,cp.execFileSync('git',['show','ca5d95e:js/events/side-fold.js'],{cwd:root,encoding:'utf8'}),'only approved walking endpoint and exploration grace change');
+  assert.equal(uploads,5);assert.equal(compiles,1);assert.equal(landscape.status.prepared,true);
   const baseline='3286f8ab369e0919f2f3a4acad1474a218ea615e';
   const old=cp.execFileSync('git',['show',baseline+':js/world/cosmic-details.js'],{cwd:root,encoding:'utf8'});
   const current=fs.readFileSync(path.join(root,'js/world/cosmic-details.js'),'utf8');
   assert.equal(current.slice(0,current.indexOf('export function createCosmicSkyAccent')),old.slice(0,old.indexOf('export function createCosmicSkyAccent')),'deadwood and ground details are unchanged');
-  assert.equal(cp.execFileSync('git',['diff','ca5d95e','--','assets/','js/player/','js/render/','js/world/cosmic-lava.js'],{cwd:root,encoding:'utf8'}),'','assets, controls, renderer and lava remain unchanged');
-  console.log(JSON.stringify({result:'PASS',triangles,draws,boulders:models.length,assets:requested,embeddedImages,sky:'one shared portal panorama plus existing fine stars and 2.5D planets/clouds',walkingLane:'flat and clear',rocks:'closed volumes, embedded bases, face-projected texture',lava:'fitted to terrain, outside walking strip, follows blackout',panorama:'2048x1024, shared texture object, fixed world orientation',preparation:'four uploads, one compilation',stateMachine:'original blackout/return with 10.5s exploration grace'}));
+  assert.equal(cp.execFileSync('git',['diff','49ec833','--','js/world/cosmic-lava.js','js/world/cosmic-entity.js','js/world/lava-rift.js','js/events/cosmic-visitor.js'],{cwd:root,encoding:'utf8'}),'','lava, entity and its choreography are unchanged by the environment');
+  console.log(JSON.stringify({result:'PASS',triangles,draws,weight,boulders:models.length,assets:requested}));
 })().catch(e=>{console.error(e);process.exitCode=1;});
