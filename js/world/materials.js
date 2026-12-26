@@ -24,6 +24,10 @@ export const TILES = {
   brick: [2.1, 1.05],
   stone: [1.8, 1.8],
   floorA: [1.6, 1.6],
+  cwall: [2.2, 2.2],
+  cpillar: [1.8, 1.8],
+  cfloor: [2.4, 2.4],
+  cceil: [2.8, 2.8],
   floorB: [1.6, 1.6],
   rust: [1.2, 1.2],
   mfloor: [1.9, 1.9],
@@ -55,6 +59,11 @@ export function makeMaterials(base = 'assets/tex/') {
   m.brick = set('brick', { tint: 0xb9b2aa });
   m.stone = set('stone', { tint: 0x8c867f, nrm: 1.6 });
   m.floorA = set('floorA', { tint: 0xc0bcb4, nrm: 1.3, wet: 0.72 });
+  // cantina: muro, pilastri, pavimento e soffitto propri (tools/make_cellar_textures.py); il resto del gioco non cambia
+  m.cwall = set('cellar_wall', { tint: 0xe0d8d2, nrm: 1.3 });
+  m.cpillar = set('cellar_pillar', { tint: 0xc4bdb6, nrm: 1.2 });
+  m.cfloor = set('cellar_floor', { tint: 0xffffff, nrm: 1.2, wet: 0.74 });
+  m.cceil = set('cellar_ceil', { tint: 0xe8e2da, nrm: 1.3 });
   m.floorB = set('floorB', { tint: 0xb8b2a8, nrm: 1.3, wet: 0.72 });
   m.rust = set('rust', { metal: true, noAO: true, tint: 0xd0c8c0, nrm: 1.0 });
   m.mfloor = wetFloor(set('wfloor', { tint: 0xe8ece2, nrm: 1.2 }));   // reparto e obitorio: piastrelle rotte, sporco e pozze
