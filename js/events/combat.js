@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { reclaimLight } from '../world/light-guest.js';
 import { grimeNun } from '../world/nun.js';
-import { loadAgnese, createAgnesePresence } from '../world/agnese-presence.js';
+import { loadBoss, createBossPresence } from '../world/abbess-presence.js';
 import { createAgneseSmoke } from '../world/agnese-smoke.js';
 import { P, whisperTurn } from '../personal.js';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
@@ -48,7 +48,7 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
   K.setMonster = (kind) => monsterLoading ||= (async () => {
     const loader = new GLTFLoader();
     let g, legacy = false;
-    try { g = await loadAgnese(); }
+    try { g = await loadBoss(); }
     catch (error) {
       console.warn('Agnese combat asset could not load; using fallback', error);
       legacy = true;
@@ -64,11 +64,11 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
     if (legacy) grimeNun(m);
     m.updateMatrixWorld(true);
     const b = new THREE.Box3().setFromObject(m), c = b.getCenter(new THREE.Vector3());
-    const scale = 1.95 / Math.max(0.001, b.max.y - b.min.y);
+    const scale = g.abbess ? 1.08 : 1.95 / Math.max(0.001, b.max.y - b.min.y);
     m.scale.setScalar(scale);
-    m.position.set(-c.x * scale, -b.min.y * scale, -c.z * scale);
+    if (!g.abbess) m.position.set(-c.x * scale, -b.min.y * scale, -c.z * scale);
     mon.add(m); monModel = m;
-    actor = K.actor = createAgnesePresence({root:m,animations:g.animations,container:mon,view:camera,audio});
+    actor = K.actor = createBossPresence({root:m,animations:g.animations,container:mon,view:camera,audio});
     actor.stop();
   })().catch((error) => { monsterLoading = null; console.error('Agnese combat fallback failed', error); });
 

@@ -1,7 +1,8 @@
 // Suor Agnese compare davanti al giocatore in entrambi i finali.
 import * as THREE from 'three';
 import { grimeNun } from '../world/nun.js';
-import { loadAgnese, createAgnesePresence } from '../world/agnese-presence.js';
+import { loadBoss, createBossPresence } from '../world/abbess-presence.js';
+import { bladeCut } from '../ui/blade-cut.js';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
 
 export function createScare({ scene, camera, player, audio, lights, instab, finish, say }) {
@@ -13,15 +14,15 @@ export function createScare({ scene, camera, player, audio, lights, instab, fini
   let legacyMaterials = original;
   const load = (url, fallback = false) => (url ? new Promise((resolve, reject) => {
     loader.load(url, resolve, undefined, reject);
-  }) : loadAgnese()).then(({ scene: model, animations }) => {
-    legacyMaterials = fallback || original;
+  }) : loadBoss()).then(({ scene: model, animations, abbess }) => {
+    legacyMaterials = fallback || original; S.blade = !!abbess;
     if (legacyMaterials) grimeNun(model);
     model.updateMatrixWorld(true);
     const bounds = new THREE.Box3().setFromObject(model);
     const center = bounds.getCenter(new THREE.Vector3());
-    const scale = 2 / Math.max(0.001, bounds.max.y - bounds.min.y);
+    const scale = abbess ? 1.09 : 2 / Math.max(0.001, bounds.max.y - bounds.min.y);   // la Badessa nasce gia' in metri, coi piedi a terra e al centro
     model.scale.setScalar(scale);
-    model.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+    if (!abbess) model.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
     model.traverse((mesh) => {
       if (!mesh.isMesh) return;
       mesh.frustumCulled = false;
@@ -30,7 +31,7 @@ export function createScare({ scene, camera, player, audio, lights, instab, fini
       for (const material of materials) material.envMapIntensity = 0.15;
     });
     ent.add(model);
-    actor = S.actor = createAgnesePresence({root:model,animations,container:ent,view:camera,audio}); actor.stop();
+    actor = S.actor = createBossPresence({root:model,animations,container:ent,view:camera,audio}); actor.stop();
     S.model = model;
     S.mixer = actor.mixer;
     S.ready = true;
@@ -50,7 +51,7 @@ export function createScare({ scene, camera, player, audio, lights, instab, fini
   S.trigger = (kind, text) => {
     if (S.active) return;
     S.text = text;
-    S.active = true; S.kind = kind; S.t = 0; S.fired = S.cut = S.done = false; ent.visible = false; kick = 0; actor?.stop();
+    S.active = true; S.kind = kind; S.t = 0; S.fired = S.cut = S.done = S.drawn = S.swung = S.black = false; ent.visible = false; kick = 0; actor?.stop();
     player.frozen = true; audio.duck(0, 0.05); lights.torchKill(0.95, 0); lights.lamp(2, 'off'); lights.lamp(3, 'off'); lights.lamp(1, 'off'); instab.set(1, 20);
     fwd.set(player.forward.x, 0, player.forward.z).normalize();
     // la figura compare SEMPRE nella direzione in cui stai guardando (prima, per 'ahead', era fissa verso -z: se guardavi altrove non la vedevi)
@@ -61,6 +62,7 @@ export function createScare({ scene, camera, player, audio, lights, instab, fini
   S.update = (dt) => {
     if (!S.active) return; S.t += dt;
     const t = S.t;
+    if (S.blade) { bladeUpdate(dt, t); return; }
     // 0 – 0.95 s: buio totale e silenzio (nessuna informazione visiva, il cuore accelera)
     if (t >= 0.95 && !S.fired) {
       S.fired = true; ent.visible = true; kick = 1;
@@ -91,9 +93,30 @@ export function createScare({ scene, camera, player, audio, lights, instab, fini
       }
     }
   };
+  // LA BADESSA: buio, la lama che esce dal fodero; la luce la trova gia' in corsa con la katana alta; un solo fendente in diagonale, lo schermo si divide lungo il taglio, nero.
+  const DARK = 0.95, RUN = 0.24, SWING = 0.4, CUT = 0.47, BLACK = 1.45, calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  const bladeUpdate = (dt, t) => {
+    if (t >= 0.3 && !S.drawn) { S.drawn = true; audio.sword?.('draw'); }
+    if (t >= DARK && !S.fired) {
+      S.fired = true; ent.visible = true; kick = 1; ent.rotation.set(0, Math.atan2(-dir.x, -dir.z), 0); actor?.reset('scare');
+      audio.scare(); player.addShake(calm ? .3 : 1.3); try { navigator.vibrate?.([120, 40, 160]); } catch (_) {} lights.override = 15;
+    }
+    if (!S.fired) return;
+    const e = t - DARK, run = Math.min(1, e / RUN), sm = THREE.MathUtils.smoothstep;
+    if (!S.cut) {
+      const d = THREE.MathUtils.lerp(3.1, 1.42, run ** 0.7) - 0.14 * sm(e, SWING, CUT + .05); ent.position.set(camera.position.x + dir.x * d, -0.04, camera.position.z + dir.z * d); ent.rotation.x = 0.05 * run;
+      if (actor) actor.state.strike = sm(e, SWING, CUT + .06); actor?.update(dt, 'scare');
+      kick = Math.max(0, kick - dt * 5.5); camera.fov = baseFov() + (calm ? 0 : kick * 18); camera.updateProjectionMatrix();
+      lights.override = e < 0.16 ? 15 : (Math.sin(e * 74) > -0.55 ? 11 : 3);
+      if (e >= SWING && !S.swung) { S.swung = true; audio.sword?.('cut'); }
+      if (e >= CUT) { S.cut = true; if (actor) { actor.state.strike = .5; actor.update(1e-4, 'scare'); } lights.override = 9; player.addShake(calm ? 0 : .5); try { navigator.vibrate?.(200); } catch (_) {} if (bladeCut.available) bladeCut.start(calm); else S.dead(); }
+    } else if (!S.black) { bladeCut.t = e - CUT; if (e >= BLACK) S.dead(); }
+    if (S.black && e > BLACK + 1.1 && !S.done) { S.done = true; S.active = false; camera.fov = baseFov(); camera.updateProjectionMatrix(); finish(S.text || (S.kind === 'behind' ? 'ti sei girato.' : 'non ti sei girato.'), true); }
+  };
+  S.dead = () => { S.black = true; bladeCut.stop(); ent.visible = false; actor?.stop(); lights.override = 0; audio.cut(0.03); say?.('ti porto via.', 1100, 'urgent'); };
   S.abort = () => {
     if (!S.active) return;
-    S.active = false; S.fired = S.cut = S.done = false; S.t = 0; kick = 0; ent.visible = false; actor?.stop();
+    bladeCut.stop(); S.active = false; S.fired = S.cut = S.done = false; S.t = 0; kick = 0; ent.visible = false; actor?.stop();
     camera.fov = baseFov(); camera.updateProjectionMatrix(); lights.override = null; player.frozen = false;
   };
   return S;
