@@ -1,11 +1,11 @@
-// IL TAGLIO SULLO SCHERMO: l'ultimo fotogramma si ferma, una linea di luce lo attraversa in diagonale e le due meta' scivolano via l'una dall'altra, poi nero.
-// Chi lo vuole chiama bladeCut.start() e fa avanzare bladeCut.t; il passaggio grafico lavora solo in quei decimi di secondo (la scena, congelata, non si ridisegna: costa meno di un fotogramma normale).
+// IL TAGLIO SULLO SCHERMO: una linea di luce attraversa la scena in diagonale e le due meta' scivolano via l'una dall'altra, poi nero. Dentro le due meta' la scena resta VIVA (niente fermo immagine) e lo sguardo cede di lato.
+// Chi lo vuole chiama bladeCut.start() e fa avanzare bladeCut.t; il passaggio grafico lavora solo in quei decimi di secondo: un disegno della scena per fotogramma, come sempre, piu' un piano.
 import * as THREE from 'three';
-export const bladeCut = { active: false, available: false, t: 0, fresh: false, calm: false, start(calm = false) { this.active = true; this.fresh = true; this.t = 0; this.calm = calm; }, stop() { this.active = false; } };
+export const bladeCut = { active: false, available: false, t: 0, calm: false, start(calm = false) { this.active = true; this.t = 0; this.calm = calm; }, stop() { this.active = false; } };
 
 export function createBladeCut(renderer) {
   const ok = bladeCut.available = renderer.capabilities.isWebGL2 && (renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float'));
-  let rt = null, mat = null, qs = null, cam = null; const size = new THREE.Vector2(), ss = THREE.MathUtils.smoothstep;
+  let rt = null, mat = null, qs = null, cam = null; const size = new THREE.Vector2(), keepP = new THREE.Vector3(), keepQ = new THREE.Quaternion(), ss = THREE.MathUtils.smoothstep;
   const init = () => {
     rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 2, depthBuffer: true });
     mat = new THREE.ShaderMaterial({ uniforms: { tD: { value: rt.texture }, uAsp: { value: 1 }, uDraw: { value: 0 }, uOpen: { value: 0 }, uGlow: { value: 1 }, uDark: { value: 0 } }, depthTest: false, depthWrite: false,
@@ -39,8 +39,10 @@ export function createBladeCut(renderer) {
     render(scene, camera) {   // true se ha disegnato lui
       if (!ok || !bladeCut.active) return false; if (!rt) init();
       renderer.getDrawingBufferSize(size);
-      if (bladeCut.fresh || rt.width !== size.x || rt.height !== size.y) { rt.setSize(size.x, size.y); renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(null); bladeCut.fresh = false; }
-      const u = mat.uniforms, t = bladeCut.t; u.uAsp.value = size.x / Math.max(1, size.y); u.uDraw.value = ss(t, 0, .07); u.uOpen.value = bladeCut.calm ? 0 : Math.pow(ss(t, .16, 1.0), 1.5); u.uGlow.value = 1 - .8 * ss(t, .1, .55); u.uDark.value = ss(t, .5, .95);
+      if (rt.width !== size.x || rt.height !== size.y) rt.setSize(size.x, size.y);
+      const u = mat.uniforms, t = bladeCut.t, fall = bladeCut.calm ? 0 : ss(t, .12, 1.15);   // la testa cede: solo per questo disegno, la camera del gioco non cambia
+      keepP.copy(camera.position); keepQ.copy(camera.quaternion); camera.position.y -= .2 * fall; camera.rotateZ(.2 * fall); camera.rotateX(.05 * fall); camera.updateMatrixWorld(true);
+      renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(null); camera.position.copy(keepP); camera.quaternion.copy(keepQ); camera.updateMatrixWorld(true); u.uAsp.value = size.x / Math.max(1, size.y); u.uDraw.value = ss(t, 0, .07); u.uOpen.value = bladeCut.calm ? 0 : Math.pow(ss(t, .09, 1.05), 1.35); u.uGlow.value = 1 - .8 * ss(t, .1, .55); u.uDark.value = ss(t, .58, .97);
       renderer.render(qs, cam); return true;
     },
   };
