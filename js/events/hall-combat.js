@@ -233,7 +233,7 @@ export function chainCombat(combat, next) {
     combat,
     get state() { return phase === 'combat' ? 'combat' : next.state; },
     get sigil() { return next.sigil; }, get stats() { return next.stats; }, get tune() { return next.tune; },
-    openRoof: next.openRoof ? (ceiling) => next.openRoof(ceiling) : undefined,
+    openRoof: next.openRoof ? (ceiling, extra) => next.openRoof(ceiling, extra) : undefined,
     onHold(A) { portal = A; phase = 'combat'; combat.onHold(A); combat.start(); },
     begin() { next.begin?.(); },
     update(dt, camera, A) { combat.update(dt, camera); if (phase !== 'combat') next.update(dt, camera, A); },

@@ -247,18 +247,19 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
     return { x, z, delay: clamp(Math.hypot(x * 1.6, z + 68) / 30) * .55 + rnd() * .15, up: 10 + rnd() * 16, dx: x * (.2 + rnd() * .5), rx: (rnd() - .5) * 2.4, rz: (rnd() - .5) * 2.4 }; });
   const dummy = new THREE.Object3D();
   let lastRoof = -1;
-  let lid = null, snd = null, bitten = false;
+  let lid = null, roofY = Tn.ceilY, onRoof = null, snd = null, bitten = false;
   const roof = (k) => {
     if (k < .002) k = 0;   // chiuso e' chiuso: il soffitto intero deve tornare
     if (k === lastRoof) return; lastRoof = k;
+    onRoof?.(k);
     if (lid) { lid.visible = k <= 0; tiles.visible = k > 0; }   // nella sala vera il tetto intero lascia il posto ai blocchi
     for (let i = 0; i < T.length; i++) { const t = T[i], u = clamp((k - t.delay) / .3), e = u * u;
-      dummy.position.set(t.x + t.dx * e, Tn.ceilY + .14 + e * t.up, t.z); dummy.rotation.set(t.rx * e, 0, t.rz * e); dummy.scale.setScalar(1 - ss((u - .55) / .45)); dummy.updateMatrix(); tiles.setMatrixAt(i, dummy.matrix); }
+      dummy.position.set(t.x + t.dx * e, roofY + .14 + e * t.up, t.z); dummy.rotation.set(t.rx * e, 0, t.rz * e); dummy.scale.setScalar(1 - ss((u - .55) / .45)); dummy.updateMatrix(); tiles.setMatrixAt(i, dummy.matrix); }
     tiles.instanceMatrix.needsUpdate = true;
   };
   roof(0);
   // il soffitto vero della sala (hall.js): i blocchi ne prendono la pietra
-  G.openRoof = (ceiling) => { if (!ceiling) return; lid = ceiling; const map = ceiling.material?.map; if (map) { tiles.material.map = map; tiles.material.color.set(0x2a2a2e); tiles.material.needsUpdate = true; } lastRoof = -1; roof(0); };
+  G.openRoof = (ceiling, extra) => { if (!ceiling) return; lid = ceiling; roofY = extra?.y ?? Tn.ceilY; onRoof = extra?.onRoof ?? null; const map = ceiling.material?.map; if (map) { tiles.material.map = map; tiles.material.color.set(0x2a2a2e); if (extra?.stone) { tiles.material.color.set(extra.stone.color); tiles.material.emissive.set(extra.stone.emissive); tiles.material.emissiveMap = map; } tiles.material.needsUpdate = true; } lastRoof = -1; roof(0); };
 
   let puffs = createSmokePuffs({ parent: group, count: lowQuality ? 34 : 56 }), smoked = 0;
   const E0 = new THREE.Vector3(), C = new THREE.Vector3(), M = new THREE.Vector3(), F = new THREE.Vector3(), P = new THREE.Vector3(), R = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
