@@ -59,10 +59,10 @@ const STARS = `
 export function createCosmicEntity({ parent, base = 'assets/', quality = 'high', reduced = false } = {}) {
   const low = quality === 'low', group = new THREE.Group(); group.name = 'entita-cosmica'; group.visible = false; parent.add(group);
   const body = new THREE.Group(); group.add(body);   // galleggia rispetto al gruppo
-  const noise = noiseTexture(), U = { uTime: { value: 0 }, uShow: { value: 1 }, uPower: { value: 0 }, uNoise: { value: noise }, uDark: { value: 1 }, uTorch: { value: 0 }, uWhole: { value: 0 }, uLava: { value: new THREE.Vector2(-1e3, 0) } };   // uWhole 1 = piedi interi; uLava = quota della lava da cui esce, calore rimasto addosso
+  const noise = noiseTexture(), U = { uTime: { value: 0 }, uShow: { value: 1 }, uPower: { value: 0 }, uNoise: { value: noise }, uDark: { value: 1 }, uTorch: { value: 0 }, uWhole: { value: 0 }, uEyes: { value: 0 }, uPix: { value: 900 }, uLava: { value: new THREE.Vector2(-1e3, 0) } };   // uWhole 1 = piedi interi; uLava = quota della lava da cui esce, calore rimasto addosso
   const status = { ready: false, error: null, triangles: 0 }, E = { group, status };
   const loader = new THREE.TextureLoader(), tex = (n, srgb) => loader.loadAsync(base + DIR + n).then((t) => { t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = low ? 1 : 4; return t; });
-  let bones = null, B = null, mesh = null, tent = null, material = null;
+  let bones = null, B = null, mesh = null, tent = null, material = null, eyes = null;
   const box = (g) => { g.boundingSphere = new THREE.Sphere(new V3(), 1e3); return g; };
   const add = (g, m, order, to = body) => { const o = new THREE.Mesh(box(g), m); o.frustumCulled = false; o.renderOrder = order; to.add(o); return o; };
 
@@ -227,7 +227,15 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
   E.ready = (async () => {
     try {
       const [J, buf, color, relief] = await Promise.all([fetch(base + DIR + 'entita.json').then((r) => { if (!r.ok) throw new Error('entita.json'); return r.json(); }), fetch(base + DIR + 'entita.bin').then((r) => { if (!r.ok) throw new Error('entita.bin'); return r.arrayBuffer(); }), tex('colore.webp', true), tex('rilievo.webp', false)]);
-      buildBody(J, buf, color, relief); B.testa.add(rings); rings.position.set(0, 2.40, -.10).sub(B.testa.userData.at); pose(0); status.ready = true;
+      buildBody(J, buf, color, relief); {   // occhi: due braci, visibili solo se accese e solo da davanti
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.055, 2.145, .20, .055, 2.145, .20], 3)); eyes = E.eyeGlow = new THREE.Points(box(g), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: U,
+          vertexShader: 'uniform float uPix;varying float vF;void main(){vec4 w=modelMatrix*vec4(position,1.);vec3 v=normalize(cameraPosition-w.xyz);vF=smoothstep(.15,.6,dot(v,normalize(modelMatrix[2].xyz)));vec4 p=viewMatrix*vec4(w.xyz+v*.06,1.);gl_Position=projectionMatrix*p;gl_PointSize=clamp(.26*uPix/-p.z,5.,90.);}',
+          fragmentShader: `uniform float uEyes,uTime;varying float vF;void main(){vec2 q=gl_PointCoord*2.-1.;float r=length(q),c=exp(-dot(q*vec2(5.2,8.5),q*vec2(5.2,8.5))),h=exp(-r*5.)*smoothstep(1.,.4,r);
+            gl_FragColor=vec4((vec3(1.,.62,.32)*c*3.4+vec3(1.,.13,.03)*h*1.15)*uEyes*vF*(.92+.08*sin(uTime*17.)),1.);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }` })); eyes.name = 'entita-occhi'; eyes.frustumCulled = false; eyes.renderOrder = 9; eyes.position.copy(B.testa.userData.at).negate(); eyes.visible = false; B.testa.add(eyes); }
+      B.testa.add(rings); rings.position.set(0, 2.40, -.10).sub(B.testa.userData.at); pose(0); status.ready = true;
     } catch (error) { status.error = error; console.warn('Entita\' cosmica non disponibile', error); }
     return status.ready;
   })();
@@ -235,23 +243,23 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
   // ---------------------------------------------------------------- pose: rotazioni (rad) sugli assi del corpo; D = x<0
   const POSES = {
     quiete: { ventre: [.05, 0, 0], petto: [-.05, 0, 0], collo: [.10, 0, 0], clavD: [0, 0, .05], clavS: [0, 0, -.05], spallaD: [.22, .10, .10], spallaS: [.22, -.10, -.10], gomitoD: [-.38, 0, -.05], gomitoS: [-.38, 0, .05], polsoD: [.15, .3, .1], polsoS: [.15, -.3, -.1], ancaD: [-.16, 0, .05], ancaS: [.10, 0, -.05], ginocchioD: [.42, 0, 0], ginocchioS: [.20, 0, 0], cavigliaD: [.80, 0, 0], cavigliaS: [.95, 0, 0], dita: .35 },
-    sale: { bacino: [0, 0, 0], ventre: [.04, 0, 0], petto: [-.10, 0, 0], collo: [.30, 0, 0], clavD: [0, 0, .06], clavS: [0, 0, -.06], spallaD: [.10, .05, .22], spallaS: [.10, -.05, -.22], gomitoD: [-.22, 0, .02], gomitoS: [-.22, 0, -.02], polsoD: [.10, .5, 0], polsoS: [.10, -.5, 0], ancaD: [.04, 0, .06], ancaS: [.10, 0, -.06], ginocchioD: [.10, 0, 0], ginocchioS: [.22, 0, 0], cavigliaD: [1.12, 0, 0], cavigliaS: [1.02, 0, 0], dita: .15 },
-    vola: { bacino: [.08, 0, 0], ventre: [.02, 0, 0], petto: [-.04, 0, 0], collo: [.02, 0, 0], clavD: [0, -.1, -.10], clavS: [0, .1, .10], spallaD: [.42, .15, -.36], spallaS: [.42, -.15, .36], gomitoD: [-.34, 0, -.10], gomitoS: [-.34, 0, .10], polsoD: [-.12, .3, -.10], polsoS: [-.12, -.3, .10], ancaD: [.20, 0, .03], ancaS: [.02, 0, -.03], ginocchioD: [.24, 0, 0], ginocchioS: [.62, 0, 0], cavigliaD: [1.02, 0, 0], cavigliaS: [.86, 0, 0], dita: .05 },
+    sale: { bacino: [0, 0, 0], ventre: [.04, 0, 0], petto: [.04, 0, 0], collo: [.62, 0, 0], clavD: [0, 0, .06], clavS: [0, 0, -.06], spallaD: [.10, .05, .22], spallaS: [.10, -.05, -.22], gomitoD: [-.22, 0, .02], gomitoS: [-.22, 0, -.02], polsoD: [.10, .5, 0], polsoS: [.10, -.5, 0], ancaD: [.04, 0, .06], ancaS: [.10, 0, -.06], ginocchioD: [.10, 0, 0], ginocchioS: [.22, 0, 0], cavigliaD: [1.12, 0, 0], cavigliaS: [1.02, 0, 0], dita: .15 },
+    incombe: { bacino: [.02, 0, 0], ventre: [.04, 0, 0], petto: [.02, 0, 0], collo: [.10, 0, 0], clavD: [0, .05, .10], clavS: [0, -.05, -.10], spallaD: [.16, .22, -.16], spallaS: [.16, -.22, .16], gomitoD: [-.46, 0, .04], gomitoS: [-.46, 0, -.04], polsoD: [.22, .35, 0], polsoS: [.22, -.35, 0], ancaD: [.05, 0, .05], ancaS: [.09, 0, -.05], ginocchioD: [.12, 0, 0], ginocchioS: [.24, 0, 0], cavigliaD: [1.12, 0, 0], cavigliaS: [1.02, 0, 0], dita: .42 },
     apre: { bacino: [-.10, 0, 0], ventre: [-.12, 0, 0], petto: [-.24, 0, 0], collo: [.26, 0, 0], clavD: [0, 0, -.22], clavS: [0, 0, .22], spallaD: [.16, .30, -.74], spallaS: [.16, -.30, .74], gomitoD: [-.42, 0, -.10], gomitoS: [-.42, 0, .10], polsoD: [-.30, .15, -.22], polsoS: [-.30, -.15, .22], ancaD: [.12, 0, -.05], ancaS: [.24, 0, .05], ginocchioD: [.30, 0, 0], ginocchioS: [.55, 0, 0], cavigliaD: [1.0, 0, 0], cavigliaS: [.88, 0, 0], dita: -.12 },
     afferra: { bacino: [.10, -.12, 0], ventre: [.10, -.12, 0], petto: [.10, -.22, 0], collo: [-.06, .2, 0], clavD: [0, .25, -.05], clavS: [0, .1, -.1], spallaD: [-1.12, .25, .42], spallaS: [.45, -.1, -.12], gomitoD: [-.25, 0, 0], gomitoS: [-.75, 0, .1], polsoD: [-.45, .2, 0], polsoS: [.2, -.3, 0], ancaD: [.18, 0, .04], ancaS: [-.28, 0, -.05], ginocchioD: [.35, 0, 0], ginocchioS: [.70, 0, 0], cavigliaD: [.95, 0, 0], cavigliaS: [.85, 0, 0], dita: .05 },
     raccolto: { bacino: [.16, 0, 0], ventre: [.30, 0, 0], petto: [.34, 0, 0], collo: [.38, 0, 0], clavD: [0, .3, .1], clavS: [0, -.3, -.1], spallaD: [-.55, .3, .46], spallaS: [-.55, -.3, -.46], gomitoD: [-1.35, 0, .25], gomitoS: [-1.35, 0, -.25], polsoD: [.3, 0, 0], polsoS: [.3, 0, 0], ancaD: [-.62, 0, 0], ancaS: [-.40, 0, 0], ginocchioD: [1.1, 0, 0], ginocchioS: [.8, 0, 0], cavigliaD: [.8, 0, 0], cavigliaS: [.9, 0, 0], dita: .9 },
   };
-  const w = { quiete: 1, apre: 0, afferra: 0, raccolto: 0, sale: 0, vola: 0 }, goal = { ...w }, look = { x: 0, y: 0 }, eul = new THREE.Euler(), tmp = new V3(), tmp2 = new V3(), inv = new THREE.Matrix4(), FINGERS = ['pollice', 'indice', 'medio', 'anulare', 'mignolo'];
-  let twitch = 0, twT = 3, twX = 0, power = 0, powerGoal = 0, showGoal = 1, speed = 1.6, t = 0, pull = 0, tuck = 0;
+  const w = { quiete: 1, apre: 0, afferra: 0, raccolto: 0, sale: 0, incombe: 0 }, goal = { ...w }, look = { x: 0, y: 0 }, eul = new THREE.Euler(), tmp = new V3(), tmp2 = new V3(), inv = new THREE.Matrix4(), FINGERS = ['pollice', 'indice', 'medio', 'anulare', 'mignolo'];
+  let twitch = 0, twT = 3, twX = 0, power = 0, powerGoal = 0, showGoal = 1, speed = 1.6, t = 0, pull = 0, tuck = 0, sway = 1, gaze = 1, gazeRate = 1.8;
   function pose(time) {
-    const S = Math.sin; let total = 0; for (const k in w) total += w[k]; total ||= 1;
+    const S = (v) => Math.sin(v) * sway /* 0 = statua */; let total = 0; for (const k in w) total += w[k]; total ||= 1;
     for (const b of bones) {
       let x = 0, y = 0, z = 0; for (const k in w) { const p = POSES[k][b.name]; if (p) { x += p[0] * w[k]; y += p[1] * w[k]; z += p[2] * w[k]; } }
       x /= total; y /= total; z /= total; const D = b.name.endsWith('D') ? 1 : 0, s = D ? 1 : -1;
       switch (b.name.replace(/[DS]$/, '')) {   // respiro e galleggiamento: onde lente sfasate lungo il corpo
         case 'bacino': x += .03 * S(time * .55); z += .025 * S(time * .41 + 1); break;
         case 'ventre': x += .03 * S(time * .9 - .5); y += .04 * S(time * .37); break;
-        case 'petto': x += -.035 * S(time * 1.15) ; y += .03 * S(time * .37 - .6); break;
+        case 'petto': x += -.035 * Math.sin(time * 1.15); y += .03 * S(time * .37 - .6); break;
         case 'clav': z += -s * .035 * S(time * 1.15 - .2); break;
         case 'spalla': x += .05 * S(time * .6 + D * 1.3); z += -s * .06 * S(time * .5 + D * .8); break;
         case 'gomito': x += -.07 * S(time * .6 - .7 + D * 1.3); break;
@@ -266,7 +274,7 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
     }
     let curl = 0; for (const k in w) curl += POSES[k].dita * w[k]; curl /= total;
     FINGERS.forEach((f, i) => { for (const D of ['D', 'S']) { const s = D === 'D' ? 1 : -1, c = curl + .13 * S(time * .9 - i * .55 + (D === 'D' ? 0 : 1.1)), th = f === 'pollice'; B[f + '1' + D].rotation.set(-c * (th ? .35 : .85), th ? -s * c * .5 : 0, s * (i - 2.5) * .05 * (1 - curl)); B[f + '2' + D].rotation.set(-c * (th ? .5 : 1.1), 0, 0); } });
-    const br = 1 + .012 * S(time * 1.15); B.petto.scale.set(br, 1, 1 + (br - 1) * 1.8); for (const k of ['collo', 'clavD', 'clavS']) B[k].scale.set(1 / br, 1, 1 / (1 + (br - 1) * 1.8));
+    const br = 1 + .012 * Math.sin(time * 1.15); B.petto.scale.set(br, 1, 1 + (br - 1) * 1.8); for (const k of ['collo', 'clavD', 'clavS']) B[k].scale.set(1 / br, 1, 1 / (1 + (br - 1) * 1.8));
   }
 
   function solve(dt) {
@@ -289,7 +297,7 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
   const heartW = E.heartWorld = new V3(), mtx = new THREE.Matrix4(), qt = new THREE.Quaternion(), sc = new V3(), size = new THREE.Vector2();
   E.set = (name, k = 1.6) => { speed = k; for (const n in goal) goal[n] = n === name ? 1 : 0; };
   E.power = (v) => { powerGoal = v; }; E.show = (v, now) => { showGoal = v; if (now) U.uShow.value = v; };
-  E.tuck = (v) => { tuck = v; }; E.whole = (v) => { U.uWhole.value = v ? 1 : 0; }; E.lava = (y, k) => { U.uLava.value.set(y, k); }; E.noise = noise;
+  E.tuck = (v) => { tuck = v; }; E.sway = (v) => { sway = v; }; E.gaze = (v, rate = 1.8) => { gaze = v; gazeRate = rate; }; E.eyes = (v) => { U.uEyes.value = v; if (eyes) eyes.visible = v > .004; }; E.whole = (v) => { U.uWhole.value = v ? 1 : 0; }; E.lava = (y, k) => { U.uLava.value.set(y, k); }; E.noise = noise;
   E.dark = (v) => { U.uDark.value = v; }; E.torch = (v) => { U.uTorch.value = v; };
   E.snap = () => { for (const n in w) w[n] = goal[n]; chains.forEach((c) => { c.first = true; }); };
   E.setVisible = (v) => { group.visible = tent.visible = v && status.ready; }; E.setVisible(false);
@@ -300,17 +308,17 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
     power += (powerGoal - power) * (1 - Math.exp(-dt * 2.2)); U.uPower.value = power; pull += dt * power; dust.material.uniforms.uPull.value = pull;
     const sh = U.uShow.value; U.uShow.value = sh < showGoal ? Math.min(showGoal, sh + dt * E.showRate) : Math.max(showGoal, sh - dt * E.showRate);
     // sguardo: segue chi guarda, in ritardo; ogni tanto uno scatto secco del collo
-    inv.copy(group.matrixWorld).invert(); tmp.copy(camera.position).applyMatrix4(inv); tmp.y -= 2.2; const ty = clamp(Math.atan2(tmp.x, tmp.z), -1.0, 1.0), tx = clamp(-Math.atan2(tmp.y, Math.hypot(tmp.x, tmp.z)), -.5, .75), lk = 1 - Math.exp(-dt * 1.8); look.y += (ty - look.y) * lk; look.x += (tx - look.x) * lk;
-    twT -= dt; if (twT < 0) { twitch = twitch ? 0 : (rnd() < .5 ? -1 : 1); twT = twitch ? .5 + rnd() * .9 : 3 + rnd() * 4; } twX += ((reduced ? 0 : twitch) - twX) * (1 - Math.exp(-dt * 14));
-    body.position.y = .05 * Math.sin(t * .8) + .02 * Math.sin(t * 1.7 + 1); body.rotation.z = .018 * Math.sin(t * .47); pose(t);
+    inv.copy(group.matrixWorld).invert(); tmp.copy(camera.position).applyMatrix4(inv); tmp.y -= 2.2; const ty = clamp(Math.atan2(tmp.x, tmp.z), -1.0, 1.0), tx = clamp(-Math.atan2(tmp.y, Math.hypot(tmp.x, tmp.z)), -.5, .75), lk = 1 - Math.exp(-dt * gazeRate); look.y += (ty * gaze - look.y) * lk; look.x += (tx * gaze - look.x) * lk;
+    twT -= dt; if (twT < 0) { twitch = twitch ? 0 : (rnd() < .5 ? -1 : 1); twT = twitch ? .5 + rnd() * .9 : 3 + rnd() * 4; } twX += ((reduced ? 0 : twitch * gaze) - twX) * (1 - Math.exp(-dt * 14));
+    body.position.y = (.05 * Math.sin(t * .8) + .02 * Math.sin(t * 1.7 + 1)) * sway; body.rotation.z = .018 * Math.sin(t * .47) * sway; pose(t);
     ringMeshes.forEach((m) => { m.rotation.z += dt * m.userData.w * (1 + power * 5); });
-    group.updateMatrixWorld(true); E.heart.getWorldPosition(heartW); solve(dt); dust.material.uniforms.uHeart.value.copy(heartW); dust.material.uniforms.uPix.value = viewH / (2 * Math.tan(camera.fov * Math.PI / 360));
+    group.updateMatrixWorld(true); E.heart.getWorldPosition(heartW); solve(dt); dust.material.uniforms.uHeart.value.copy(heartW); U.uPix.value = dust.material.uniforms.uPix.value = viewH / (2 * Math.tan(camera.fov * Math.PI / 360));
     const head = B.testa; for (let i = 0; i < SH; i++) { const d = shD[i], a = d.a + t * d.w * (1 + power * 2), r = d.r * (1 + .06 * Math.sin(t * .7 + d.p)) * (.35 + .65 * smoothstep(U.uShow.value, .4, 1)); eul.set(d.tilt + t * d.w * 2, a, .5 * Math.sin(d.p + t * .3)); mtx.compose(tmp.set(Math.cos(a) * r, d.y + .03 * Math.sin(t * .9 + d.p), Math.sin(a) * r * .8 - .05), qt.setFromEuler(eul), sc.setScalar(d.s * smoothstep(U.uShow.value, .35, .9))); shards.setMatrixAt(i, mtx); } shards.instanceMatrix.needsUpdate = true; void head; void size;
   };
   E.roots = [group, tent]; E.dispose = () => { for (const r of E.roots) { r.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); r.removeFromParent(); } noise.dispose(); rTex.dispose(); tTex.dispose(); material?.uniforms.uCol.value.dispose(); material?.uniforms.uRel.value.dispose(); };
   E.prepare = async (renderer, scene, camera) => {
     if (!(await E.ready)) return false; const was = group.visible; for (const x of [material.uniforms.uCol.value, material.uniforms.uRel.value, noise, rTex]) renderer.initTexture(x);
-    group.visible = tent.visible = true; try { if (renderer.compileAsync) { const a = renderer.compileAsync(group, camera, scene), b = renderer.compileAsync(tent, camera, scene); group.visible = tent.visible = was; await a; await b; } else { renderer.compile(group, camera, scene); renderer.compile(tent, camera, scene); } } finally { group.visible = tent.visible = was; } return true;
+    const eyeWas = eyes.visible; group.visible = tent.visible = eyes.visible = true; try { if (renderer.compileAsync) { const a = renderer.compileAsync(group, camera, scene), b = renderer.compileAsync(tent, camera, scene); group.visible = tent.visible = was; eyes.visible = eyeWas; await a; await b; } else { renderer.compile(group, camera, scene); renderer.compile(tent, camera, scene); } } finally { group.visible = tent.visible = was; eyes.visible = eyeWas; } return true;
   };
   return E;
 }

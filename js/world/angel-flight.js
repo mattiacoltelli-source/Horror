@@ -1,27 +1,17 @@
-// L'angelo della cappella, che vola (per ora solo Alice; ?angelo=1 altrove, ?angelo=orig rimette la figura piatta di fallen-angel.js).
-// Corpo 3D con ossa e piume vere, una per una (tools/angel/corpo3d.py): omero, avambraccio e mano si piegano come in un uccello, le remiganti
-// si aprono a ventaglio e si flettono in ritardo. Ogni piuma porta con se' il suo pezzo dell'ala fotografata (sopra e sotto): aperta e' la foto, piegata resta credibile. Si forma dal fumo chiuso nelle ali davanti al sole nero, le apre, si tuffa nella navata,
-// si impenna davanti a chi guarda, risale e torna fumo. Stessa interfaccia di createFallenAngel. Banco di prova: labs/angelo/volo.html
+// L'angelo della cappella: una presenza (?angelo=orig rimette la figura piatta di fallen-angel.js).
+// Non viene mai da chi gioca. Sta in cima ai muri, contro il cielo, quasi nero e mezzo coperto dalle colonne, e segue con la testa. Se lo fissi la piega
+// di lato, poi cala dietro il muro; dopo un po' e' altrove, anche alle spalle. Ogni tanto passa da un muro all'altro, lontano. Mai fumo, mai in posa.
+// Corpo 3D con ossa e piume vere, una per una (tools/angel/corpo3d.py): ogni piuma porta con se' il suo pezzo dell'ala fotografata.
+// Stessa interfaccia di createFallenAngel. Banco di prova: labs/angelo/volo.html
 import * as THREE from 'three';
-import { SMOKE_VERT, SMOKE_FRAG_ATLAS } from './agnese-smoke.js';
-import { getMistTexture } from './mist-texture.js';
 import { getNoiseTexture } from '../events/drain-presence-flow.js';
-import { loadSmokeLookTextures } from '../events/smoke-look.js';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, { lerp, clamp, smoothstep } = THREE.MathUtils, X = new V3(1, 0, 0), Y = new V3(0, 1, 0), Z = new V3(0, 0, 1), RAD = Math.PI / 180;
-const WAIT = 4, END = 27.5, FADE = 23.6, NODES = 6;
-// canali nel tempo (secondi dalla comparsa, valore), raccordati dolcemente
-const TRACK = {
-  fold:  [[0, 1], [3.7, 1], [5.2, 0], [8.2, 0], [9.1, .10], [10.2, .55], [11.6, .42], [12.8, .12], [13.6, 0], [22.6, 0], [24.6, .35], [27, 1]],          // 1 = ali raccolte
-  wrap:  [[0, 1], [3.6, 1], [4.7, 0], [25.0, 0], [27, .8]],                                                                                            // ali chiuse davanti al corpo, come un bozzolo
-  amp:   [[0, 0], [4.6, 0], [5.6, .75], [8.0, .8], [8.9, 1.15], [9.8, .25], [10.4, .03], [12.4, .06], [13.3, 1.2], [15.5, .85], [17.6, 1.2], [19.5, 1.15], [21.2, .85], [23, .6], [25, .2]],
-  rate:  [[0, .7], [8, .72], [9, .95], [12.6, .8], [13.3, 1.02], [16, .8], [18, 1.0], [21, .85], [25, .7]],
-  dih:   [[0, 0], [4.6, .0], [5.4, .12], [9.4, .05], [10.3, .42], [12.2, .30], [13.4, .1], [27, .05]],                                                // ali tenute alte dietro (diedro)
-  rise:  [[0, -.1], [4.6, 0], [5.4, .52], [8.4, .36], [9.6, .1], [12.4, .12], [13.6, .46], [17, .40], [18.6, .18], [22.6, .3], [27, 0]],             // punte verso l'alto nel piano dell'ala
-  pitch: [[0, .16], [3.8, .14], [5.2, .08], [8.0, .08], [8.9, .10], [10.2, 1.22], [11.6, 1.05], [12.7, .46], [13.6, .27], [16.6, .22], [18.2, .22], [20.5, .30], [22.4, .22], [24, .02]],
-  face:  [[0, 1], [17.2, 1], [18.6, 0], [21.6, 0], [23.2, 1]],                                                                                        // 1 = rivolto a chi guarda, 0 = lungo il volo
-};
-const at = (k, t) => { let i = 1; while (i < k.length - 1 && t > k[i][0]) i++; const [a, x] = k[i - 1], [b, y] = k[i]; return lerp(x, y, smoothstep(t, a, b)); };
+const WAIT = 4, FAR = 34, NEAR = 25;   // secondi prima della prima apparizione; distanza minima dei posti; sotto questa se ne va
+// dove si appollaia: x, bordo del muro, z, quanto sta dietro il muro (verso il cielo). In fondo le colonne lo coprono a meta'
+const PERCHES = [[-17.4, 48, -873.2, 0, -1], [17.4, 48, -873.2, 0, -1], [-24, 40, -851, -1, 0], [24, 40, -851, 1, 0], [-24, 40, -829, -1, 0], [24, 40, -829, 1, 0], [-11.5, 40, -798.8, 0, 1], [11.5, 40, -798.8, 0, 1]];
+const PERCHED = { fold: .80, wrap: 0, amp: 0, rate: .6, dih: .34, rise: .62, pitch: .46, face: 1, open: .55, air: 0 };   // ali raccolte alte dietro le spalle, sporto sul bordo
+const FLYING = { fold: 0, wrap: 0, amp: 1.05, rate: .92, dih: .08, rise: .34, pitch: .34, face: 0, open: 1, air: 1 };
 // Ossa dell'ala nella foto (pixel del ritaglio, y in giu'): spalla, gomito, polso, punta della mano. PX = altezze del corpo per pixel
 const PX = .00047, WJ = [[190, 335], [500, 470], [880, 112], [1330, 150]], BIND = [0, 1, 2].map((i) => Math.atan2(WJ[i][1] - WJ[i + 1][1], WJ[i + 1][0] - WJ[i][0]) / RAD), BONES = [0, 1, 2].map((i) => Math.hypot(WJ[i + 1][0] - WJ[i][0], WJ[i + 1][1] - WJ[i][1]) * PX);
 const OPEN = [BIND[0] + 14, BIND[1] - 5, BIND[2] - 1], SHUT = [-64, 78, -84];   // angolo delle ossa nel piano dell'ala, aperta e chiusa
@@ -29,13 +19,13 @@ const OPEN = [BIND[0] + 14, BIND[1] - 5, BIND[2] - 1], SHUT = [-64, 78, -84];   
 const QUILLS = [[2, 1330, 150, 1812, 337], [2, 1223, 150, 1940, 480], [2, 1142, 140, 1914, 592], [2, 1092, 135, 1838, 692], [2, 1058, 130, 1732, 767], [2, 1011, 125, 1574, 790], [2, 977, 120, 1420, 764], [2, 933, 118, 1292, 760], [2, 909, 115, 1177, 754], [2, 890, 115, 1072, 724],
   [1, 868, 128, 1002, 762], [1, 850, 142, 920, 787], [1, 800, 190, 857, 804], [1, 765, 225, 786, 825], [1, 725, 262, 712, 852], [1, 683, 300, 648, 875], [1, 625, 355, 565, 902], [1, 569, 408, 480, 917], [1, 513, 460, 400, 910], [0, 435, 440, 335, 882], [0, 370, 410, 275, 832], [0, 300, 385, 232, 775], [0, 262, 370, 205, 724]];
 
-const LIGHT = `uniform vec3 uSun,uWarm;uniform float uTime,uFill;uniform sampler2D uNoise;
+const LIGHT = `uniform vec3 uSun,uWarm;uniform float uTime,uFill,uDim;uniform sampler2D uNoise;
   vec3 shade(vec3 A,vec3 N,vec3 V,vec3 P,float ao,float thin){vec3 L=normalize(uSun-P);float nv=max(0.,dot(N,V)),back=pow(max(0.,dot(-V,L)),2.);
     vec3 sun=vec3(1.,.60,.30),c=A*(vec3(.150,.150,.215)*(.6+.4*N.y)+vec3(.030,.026,.030))*ao*uFill;               // cielo viola, freddo
     float cd=length(uWarm-P);vec3 W=(uWarm-P)/cd;c+=A*vec3(1.,.46,.17)*max(0.,dot(N,W)*.8+.2)*ao*uFill*1.15/(1.+cd*cd*.0011);   // candele, dal basso
     c+=A*sun*max(0.,dot(N,L)*.75+.15)*ao*(thin>0.?.24:.55);                                                                      // sole nero: l'anello
     c+=sun*pow(1.-nv,3.)*(.05+.40*back)*(.35+.65*max(0.,dot(N,L)+.45))*ao;                                          // filo di luce sul bordo
-    c+=A*sun*back*thin*.55;return c;}`;
+    c+=A*sun*back*thin*.55;return c*uDim;}`;
 const FORM = `uniform float uForm,uMode;uniform vec3 uCore;uniform float uH;
   float form(vec3 P,out float edge){float d=length((P-uCore)/uH),n=texture2D(uNoise,P.xy*.13+P.z*.05).r*.6+texture2D(uNoise,P.xy*.42-vec2(0.,uTime*.05)).r*.4;
     float f=uMode<1.5?uForm*2.3-d*1.15-n*.9:uForm*2.3-(1.05-d)*1.0-n*.9;edge=smoothstep(.22,.0,f);return f;}`;
@@ -44,7 +34,7 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
   const H = height, home = new V3(position[0], position[1] + H * .55, position[2]);
   const group = new THREE.Group(); group.name = 'angelo-in-volo'; group.visible = false; parent.add(group);
   const status = { loaded: 0, errors: [], triangles: 0 }, noise = getNoiseTexture(), loader = new THREE.TextureLoader();
-  const U = { uTime: { value: 0 }, uNoise: { value: noise }, uSun: { value: new V3(...sun) }, uWarm: { value: new V3(...warm) }, uFill: { value: 1 }, uForm: { value: 0 }, uMode: { value: 1 }, uCore: { value: home.clone() }, uH: { value: H } };
+  const U = { uTime: { value: 0 }, uNoise: { value: noise }, uSun: { value: new V3(...sun) }, uWarm: { value: new V3(...warm) }, uFill: { value: 1 }, uDim: { value: .1 }, uForm: { value: 0 }, uMode: { value: 1 }, uCore: { value: home.clone() }, uH: { value: H } };
   const load = (f, srgb) => loader.loadAsync(base + 'models/angelo/' + f).then((t) => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = low ? 1 : 4; status.loaded++; return t; });
   const body = new THREE.Group(); group.add(body);   // origine = baricentro
   let B = null, bones = null, bodyMat = null;
@@ -63,7 +53,7 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
         void main(){vB=position/${H.toFixed(2)};vN0=normal;mat4 sk=skinWeight.x*getBoneMatrix(skinIndex.x)+skinWeight.y*getBoneMatrix(skinIndex.y)+skinWeight.z*getBoneMatrix(skinIndex.z)+skinWeight.w*getBoneMatrix(skinIndex.w);mat4 m=modelMatrix*bindMatrixInverse*sk*bindMatrix;vec4 w=m*vec4(position,1.);
           vX=normalize(m[0].xyz);vY=normalize(m[1].xyz);vZ=normalize(m[2].xyz);
           float cl=smoothstep(.46,.02,vB.y)*step(abs(vB.x),.125),sp=length(uWind);                    // la gonna lacera sventola
-          float a=uTime*(3.+sp*.32)+vB.y*21.+vB.x*24.;vec3 nn=vX*normal.x+vY*normal.y+vZ*normal.z;w.xyz+=(nn*sin(a)*.6+vX*sin(a*.63+1.)*.5+vZ*sin(a*.8+vB.x*31.)*.8)*cl*cl*(.10+sp*.022)*${(H * .13).toFixed(3)};
+          float a=uTime*(3.+sp*.32)+vB.y*21.+vB.x*24.;vec3 nn=vX*normal.x+vY*normal.y+vZ*normal.z;w.xyz+=(nn*sin(a)*.6+vX*sin(a*.63+1.)*.5+vZ*sin(a*.8+vB.x*31.)*.8)*cl*cl*smoothstep(1.5,9.,sp)*(.10+sp*.022)*${(H * .13).toFixed(3)};
           vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
       fragmentShader: `uniform sampler2D uMap,uRel;varying vec3 vB,vN0,vW,vX,vY,vZ;${LIGHT}${FORM}
         vec3 bmp(vec2 uv){vec3 r=texture2D(uRel,uv).rgb;r.rg=(r.rg*255.-128.)/60.;return r;}
@@ -122,17 +112,10 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
       #include <colorspace_fragment>
     }` }), 6); arms.frustumCulled = false; arms.renderOrder = 21; group.add(arms); armG.boundingSphere = new THREE.Sphere(new V3(), 1e4);
 
-  // ------------------------------------------------------------ fumo (lo stesso di suor Agnese)
-  const PUFFS = low ? 40 : 64, sG = new THREE.InstancedBufferGeometry(), quad = new THREE.PlaneGeometry(1, 1); sG.index = quad.index; sG.setAttribute('position', quad.attributes.position);
-  const sa = (n, k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(PUFFS * k), k); sG.setAttribute(n, a); return a; }, sP = sa('iPos', 3), sA = sa('iA', 4), sB = sa('iB', 2), vel = new Float32Array(PUFFS * 5); sG.instanceCount = PUFFS;
-  const su = { uFwd: { value: new V3(0, 0, -1) }, uLight: { value: new V3(0, 0, .75) }, uAtlas: { value: null }, uTex: { value: getMistTexture() }, uNoise: { value: noise }, uTime: U.uTime, uOpacity: { value: 1.7 } };
-  const smoke = new THREE.Mesh(sG, new THREE.ShaderMaterial({ uniforms: su, vertexShader: SMOKE_VERT, fragmentShader: SMOKE_FRAG_ATLAS, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide })); smoke.name = 'angelo-fumo'; smoke.frustumCulled = false; smoke.renderOrder = 23; smoke.visible = false; parent.add(smoke);
-
   let tP, tD, tN;   // copie comode dei buffer
   const jobs = Promise.all([fetch(base + 'models/angelo/angelo.json').then((r) => { if (!r.ok) throw new Error('angelo.json'); return r.json(); }), fetch(base + 'models/angelo/angelo.bin').then((r) => { if (!r.ok) throw new Error('angelo.bin'); return r.arrayBuffer(); }), load('corpo.webp'), load('rilievo.webp'), load('piume.webp'), load('ali.webp')])
     .then(([J, buf, map, rel, shape, photo]) => { buildBody(J, buf, map, rel); fMat.uniforms.uMap.value = shape; fMat.uniforms.uWing.value = photo; for (const x of [shape, photo]) { x.flipY = false; x.needsUpdate = true; } tP = iP.array; tD = iD.array; tN = iN.array; })
     .catch((error) => { status.errors.push(String(error?.message || error)); group.visible = false; });
-  const art = loadSmokeLookTextures().then((t) => { su.uAtlas.value = t?.atlas || null; }).catch(() => {});
 
   // ------------------------------------------------------------ ala: catena di tre ossa per lato
   const flap = [0, 0, 0, 0], fv = [0, 0, 0, 0]; let phase0 = 0, beat = 0, bend = 0;
@@ -164,7 +147,7 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
       if (layer) { a.addScaledVector(nrm, -lay * (.004 + .0028 * Math.abs(layer)) * H); d.addScaledVector(nrm, lay * .035); } else a.addScaledVector(nrm, (j - 11) * -.00045 * H);   // le remiganti si sovrappongono come tegole
       world(a); flip(d).applyQuaternion(qB); flip(nrm).applyQuaternion(qB); if (side < 0) nrm.negate(); if (layer < 0) nrm.negate();
       tP[n] = a.x; tP[n + 1] = a.y; tP[n + 2] = a.z; tD[n] = d.x; tD[n + 1] = d.y; tD[n + 2] = d.z; tN[n] = nrm.x; tN[n + 1] = nrm.y; tN[n + 2] = nrm.z;
-      const w = off + j, tip = seg === 2 ? .55 + .45 * f.k : seg === 1 ? .42 : .25, sg = (side < 0 ? -1 : 1) * (layer < 0 ? -1 : 1); iB.array[w * 2] = sg * (bend * tip * (layer ? .25 : 1) * (.3 + .7 * spread) + (layer ? .10 : .05) * Math.sin(U.uTime.value * (2.1 + (j % 5) * .3) + j) * (.3 + S.air)); iB.array[w * 2 + 1] = (seg === 2 && !layer ? .35 : .08) * bend * side;
+      const w = off + j, tip = seg === 2 ? .55 + .45 * f.k : seg === 1 ? .42 : .25, sg = (side < 0 ? -1 : 1) * (layer < 0 ? -1 : 1); iB.array[w * 2] = sg * (bend * tip * (layer ? .25 : 1) * (.3 + .7 * spread) + (layer ? .10 : .05) * Math.sin(U.uTime.value * (2.1 + (j % 5) * .3) + j) * (.06 + 1.2 * S.air)); iB.array[w * 2 + 1] = (seg === 2 && !layer ? .35 : .08) * bend * side;
     }
   };
   [0, 1].forEach((s) => F.forEach((f, j) => { const i = s * F.length + j; iS.setXYZW(i, f.len * H, f.wid * H, f.shape, (j * .618 + s * .37) % 1); iU.setXYZW(i, f.p[0], f.p[1], Math.cos(f.ang * RAD), -Math.sin(f.ang * RAD)); iV.setXY(i, f.layer < 0 ? -1 : 1, (s ? 1 : -1) * (f.layer < 0 ? -1 : 1)); }));
@@ -174,73 +157,76 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
     iP.setXYZ(l.i, l.p.x, l.p.y, l.p.z); iD.setXYZ(l.i, Math.cos(t * l.w * .6 + l.s * 9), sw * .55, Math.sin(t * l.w * .6 + l.s * 9)); iN.setXYZ(l.i, sw * .7, 1, .3); iB.setXY(l.i, .5, 0); } };
 
   // ------------------------------------------------------------ volo
-  const pos = home.clone(), prev = home.clone(), vNow = new V3(), acc = new V3(), vOld = new V3(), nearP = new V3(0, 21.5, -831.5), curve = { t: [], p: [] };
-  const plan = (cam) => {   // il punto piu' vicino dipende da dove sta chi guarda: circa 29 m davanti
-    nearP.set(clamp(cam.x * .5, -2.5, 2.5), 21, clamp(cam.z - 29, -846, -831)); const N = nearP, h = home;
-    const K = [[0, 0, h.y, 0], [8.2, 0, h.y, 0], [9.1, .2, h.y + 2.4, .6], [10.4, 1.6, 55, 15.5], [11.7, 1.4, 37, 28], [12.9, N.x, N.y + .5, null, -2.5], [14.2, N.x, N.y + .8, null, 1.2], [15.6, N.x * .7, N.y + 1.9, null, 0], [17.2, N.x * .6 - .4, N.y + 3.4, null, -1.6], [18.7, -2.4, 33, 30], [20.3, -4.2, 50, 17.5], [21.8, -3.4, 63, 5], [23.2, 0, h.y + 2.4, .8], [25, .5, h.y + .6, 0], [30, 0, h.y, 0]];
-    curve.t = K.map((k) => k[0]); curve.p = K.map((k) => new V3(k[1], k[2], k[3] === null ? N.z + k[4] : h.z + k[3]));
+  const pos = home.clone(), prev = home.clone(), vNow = new V3(), acc = new V3(), vOld = new V3(), curve = { t: [], p: [] };
+  const seat = (i, cam, o) => {   // sul muro i: sporge dalla vita in su, visto da dove sta chi guarda
+    const [x, y, z, ox, oz] = PERCHES[i], back = H * .16; o.set(x + ox * back, 0, z + oz * back); const D = Math.max(8, Math.hypot(x - cam.x, z - cam.z)); o.y = cam.y + (y - cam.y) * (D + back) / D + H * .17; return o;
+  };
+  const route = (i, j, cam) => {   // da un muro all'altro passando in alto e lontano: il punto di mezzo sta sempre dalla parte opposta a chi guarda
+    seat(i, cam, a); seat(j, cam, b); const zm = cam.z < -838 ? -792 : -873, span = clamp((a.distanceTo(b) + 30) / 14, 4.6, 7), K = [[0, a.x, a.y, a.z], [.7, a.x + PERCHES[i][3] * 1.5, a.y - 1.2, a.z + PERCHES[i][4] * 1.5], [span * .3, lerp(a.x, b.x, .18), 63, lerp(a.z, zm, .6)], [span * .52, lerp(a.x, b.x, .5), 69, zm], [span * .76, lerp(a.x, b.x, .84), 64, lerp(b.z, zm, .5)], [span * .93, b.x, b.y + 3.2, b.z], [span + .6, b.x, b.y, b.z], [span + 9, b.x, b.y, b.z]];
+    curve.t = K.map((k) => k[0]); curve.p = K.map((k) => new V3(k[1], k[2], k[3])); return span;
   };
   const along = (t, o) => { const T = curve.t, P = curve.p; let i = 0; while (i < T.length - 2 && t > T[i + 1]) i++; const h = T[i + 1] - T[i], u = clamp((t - T[i]) / h, 0, 1), tan = (j, ax) => { const l = Math.max(0, j - 1), r = Math.min(T.length - 1, j + 1); return (P[r][ax] - P[l][ax]) / (T[r] - T[l]); };
     for (const ax of ['x', 'y', 'z']) { const p0 = P[i][ax], p1 = P[i + 1][ax], m0 = tan(i, ax) * h, m1 = tan(i + 1, ax) * h, u2 = u * u, u3 = u2 * u; o[ax] = (2 * u3 - 3 * u2 + 1) * p0 + (u3 - 2 * u2 + u) * m0 + (-2 * u3 + 3 * u2) * p1 + (u3 - u2) * m1; } return o; };
   const A = { yaw: 0, roll: 0, sx: 0, sz: 0, vx: 0, vz: 0, head: 0, tilt: 0 }, inv = new Q4(), eul = new THREE.Euler(0, 0, 0, 'YXZ');
   const S = { fold: 1, wrap: 1, rise: 0, twist: 0, flex: 0, lift: 0, fan: 0, air: 0 };
+  const P = { ...PERCHED }; let mode = 'lurk', tilt = 0, sink = 1;   // sink 1 = tutto dietro il muro
   let shedAt = 0;
 
   const pose = (t, dt, cam) => {
-    const time = U.uTime.value, amp = reduced ? at(TRACK.amp, t) * .5 : at(TRACK.amp, t), rate = at(TRACK.rate, t);
+    const goal = mode === 'fly' ? FLYING : PERCHED, ease = 1 - Math.exp(-dt * (mode === 'fly' ? 3.4 : 1.7)); for (const k in P) P[k] += (goal[k] - P[k]) * ease;
+    const time = U.uTime.value, amp = P.amp * (reduced ? .5 : 1), rate = P.rate;
     phase0 += dt * rate; const ph = phase0 % 1, down = ph < .56, w = down ? .5 - .5 * Math.cos(ph / .56 * Math.PI) : .5 + .5 * Math.cos((ph - .56) / .44 * Math.PI);   // 0 = ali alte dietro, 1 = in fondo al colpo; discesa piu' lunga e piena
-    const target = lerp(.62, -.72, w) * amp + at(TRACK.dih, t); fv[0] = (target - flap[0]) / Math.max(dt, 1e-3); flap[0] = target; for (let i = 1; i < 4; i++) flap[i] += (flap[i - 1] - flap[i]) * (1 - Math.exp(-dt * [0, 13, 10, 7][i]));
+    const target = lerp(.62, -.72, w) * amp + P.dih; fv[0] = (target - flap[0]) / Math.max(dt, 1e-3); flap[0] = target; for (let i = 1; i < 4; i++) flap[i] += (flap[i - 1] - flap[i]) * (1 - Math.exp(-dt * [0, 13, 10, 7][i]));
     const load0 = clamp((flap[2] - flap[3]) * 1.5, -.95, .95); bend += (load0 - bend) * (1 - Math.exp(-dt * 14));   // le punte restano indietro rispetto all'ala
-    if (Math.floor(phase0) !== beat) { beat = Math.floor(phase0); if (amp > .35 && t > 4.8 && t < FADE) api.onBeat?.(Math.min(1, amp), pos); }
-    along(t, pos); const lift = -Math.cos((ph - .1) * Math.PI * 2) * amp; pos.y += lift * .42; if (t < 9) pos.y += .18 * Math.sin(time * .9);
+    if (Math.floor(phase0) !== beat) { beat = Math.floor(phase0); if (amp > .35) api.onBeat?.(Math.min(1, amp), pos); }
+    const lift = -Math.cos((ph - .1) * Math.PI * 2) * amp; if (mode === 'fly') { along(t, pos); pos.y += lift * .42; } else pos.copy(spot).setY(spot.y - sink * H * 1.25);
     if (dt > 0) { c.copy(pos).sub(prev).divideScalar(dt); if (c.length() > 60) c.setLength(0); vNow.lerp(c, 1 - Math.exp(-dt * 9)); acc.lerp(d.copy(vNow).sub(vOld).divideScalar(dt), 1 - Math.exp(-dt * 4)); vOld.copy(vNow); } prev.copy(pos);
-    const speed = vNow.length(), look = Math.atan2(cam.x - pos.x, cam.z - pos.z), fly = speed > 3 ? Math.atan2(vNow.x, vNow.z) : A.yaw, face = at(TRACK.face, t); let yw = look; { let dy = ((fly - look + Math.PI * 3) % (Math.PI * 2)) - Math.PI; yw = look + dy * (1 - face); } { let e = ((yw - A.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; A.yaw += e * (1 - Math.exp(-dt * 2.6)); A.yawV = e; }
-    const side = acc.x * Math.cos(A.yaw) - acc.z * Math.sin(A.yaw), rollT = clamp(-side * .035 - (A.yawV || 0) * .24, -.5, .5); A.roll += (rollT - A.roll) * (1 - Math.exp(-dt * 3)); const pitch = Math.max(.05, at(TRACK.pitch, t) + lift * .035);   // mai rovesciato all'indietro: in sospensione si sporge verso chi guarda
+    const speed = vNow.length(), look = Math.atan2(cam.x - pos.x, cam.z - pos.z), fly = speed > 3 ? Math.atan2(vNow.x, vNow.z) : A.yaw, face = P.face; let yw = look; { let dy = ((fly - look + Math.PI * 3) % (Math.PI * 2)) - Math.PI; yw = look + dy * (1 - face); } { let e = ((yw - A.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; A.yaw += e * (1 - Math.exp(-dt * 2.6)); A.yawV = e; }
+    const side = acc.x * Math.cos(A.yaw) - acc.z * Math.sin(A.yaw), rollT = clamp(-side * .035 - (A.yawV || 0) * .24, -.5, .5); A.roll += (rollT - A.roll) * (1 - Math.exp(-dt * 3)); const pitch = Math.max(.05, P.pitch + lift * .035);   // mai rovesciato all'indietro
     body.position.copy(pos); body.quaternion.setFromEuler(eul.set(pitch, A.yaw, A.roll)); qB.copy(body.quaternion);
-    S.fold = clamp(at(TRACK.fold, t) + (down ? 0 : .20 * Math.sin((ph - .56) / .44 * Math.PI)) * Math.min(1, amp), 0, 1); S.flex = (down ? 0 : .26 * Math.sin((ph - .56) / .44 * Math.PI)) * Math.min(1, amp); S.wrap = at(TRACK.wrap, t); S.rise = at(TRACK.rise, t) + (w - .5) * -.18 * amp; S.twist = clamp(-fv[0] * .045, -.38, .38) * Math.min(1, amp); S.lift = lift; S.fan = amp * (down ? 1 : -1); S.air = clamp(speed / 16, 0, 1);
+    S.fold = clamp(P.fold + (down ? 0 : .20 * Math.sin((ph - .56) / .44 * Math.PI)) * Math.min(1, amp), 0, 1); S.flex = (down ? 0 : .26 * Math.sin((ph - .56) / .44 * Math.PI)) * Math.min(1, amp); S.wrap = P.wrap; S.rise = P.rise + (w - .5) * -.18 * amp; S.twist = clamp(-fv[0] * .045, -.38, .38) * Math.min(1, amp); S.lift = lift; S.fan = amp * (down ? 1 : -1); S.air = clamp(speed / 16, 0, 1);
     wing(1, S, 0); wing(-1, S, F.length); arms.instanceMatrix.needsUpdate = true;
     // corpo: braccia, testa che cerca chi guarda, gambe e gonna spinte da peso e velocita'
-    const open = 1 - at([[0, 1], [3.6, 1], [5, 0], [25, 0], [27, 1]], t), dive = smoothstep(pitch, .45, 1), s1 = Math.sin(time * .8), fwd = clamp(-flap[1], 0, .7) * open, rot = (n, x, y, z) => B[n].rotation.set(x, y, z);
+    const open = P.open, dive = smoothstep(pitch, .45, 1), s1 = Math.sin(time * .8) * P.air, fwd = clamp(-flap[1], 0, .7) * open, rot = (n, x, y, z) => B[n].rotation.set(x, y, z);
     rot('bacino', .02 * s1, 0, 0); rot('ventre', lerp(.26, -.04, open) - lift * .03, 0, 0); rot('petto', lerp(.32, -.02, open) - lift * .05 + dive * -.10, 0, 0);
-    for (const [k, s] of [['D', 1], ['S', -1]]) { rot('spalla' + k, lerp(-.75, -.15, open) + dive * .16 + .05 * Math.sin(time * .9 + s) - lift * .05 - fwd * .42, 0, s * -(lerp(-.55, .02, open) - dive * .12 + .03 * s1)); rot('gomito' + k, lerp(-1.35, .06, open) + dive * .02 + .05 * Math.sin(time * .9 - .8 + s) - fwd * .25, 0, s * lerp(.65, .10, open)); rot('polso' + k, lerp(-.2, .18, open) + dive * .2, 0, 0); }
-    a.copy(cam); a.sub(pos); a.applyQuaternion(inv.copy(qB).invert()); a.y -= H * .4; const hy = clamp(Math.atan2(a.x, Math.max(.1, a.z)), -.7, .7) * face, hx = lerp(-.45, clamp(-Math.atan2(a.y, Math.max(.1, Math.hypot(a.x, a.z))), -1.15, .75), face); const hk = 1 - Math.exp(-dt * 3); A.head += (hy - A.head) * hk; A.tilt += (lerp(.62, hx, open) - A.tilt) * hk; rot('collo', A.tilt * .45, A.head * .45, 0); rot('testa', A.tilt * .55, A.head * .55, .10 * Math.sin(time * .31) * open);
+    for (const [k, s] of [['D', 1], ['S', -1]]) { rot('spalla' + k, lerp(-.75, -.15, open) + dive * .16 + .05 * Math.sin(time * .9 + s) * P.air - lift * .05 - fwd * .42, 0, s * -(lerp(-.55, .02, open) - dive * .12 + .03 * s1)); rot('gomito' + k, lerp(-1.35, .06, open) + dive * .02 + .05 * Math.sin(time * .9 - .8 + s) * P.air - fwd * .25, 0, s * lerp(.65, .10, open)); rot('polso' + k, lerp(-.2, .18, open) + dive * .2, 0, 0); }
+    a.copy(cam); a.sub(pos); a.applyQuaternion(inv.copy(qB).invert()); a.y -= H * .4; const hy = clamp(Math.atan2(a.x, Math.max(.1, a.z)), -.7, .7) * face, hx = lerp(-.45, clamp(-Math.atan2(a.y, Math.max(.1, Math.hypot(a.x, a.z))), -1.15, .75), face); const hk = 1 - Math.exp(-dt * 1.1); A.head += (hy - A.head) * hk; A.tilt += (hx - A.tilt) * hk; rot('collo', A.tilt * .45, A.head * .45, 0); rot('testa', A.tilt * .55, A.head * .55, tilt);
     rel.set(0, -1, 0).addScaledVector(vNow, -.085).applyQuaternion(inv); const wantX = clamp(Math.atan2(-rel.z, -rel.y), -1.1, 1.1), wantZ = clamp(Math.atan2(rel.x, -rel.y), -.6, .6), sp = (k, v, want) => { A[v] += ((want - A[k]) * 26 - A[v] * 6.5) * dt; A[k] += A[v] * dt; }; sp('sx', 'vx', wantX); sp('sz', 'vz', wantZ);
-    rot('gonna1', A.sx * .34, 0, A.sz * .34); rot('gonna2', A.sx * .33 - A.vx * .05, 0, A.sz * .33 - A.vz * .05); rot('gonna3', A.sx * .33 - A.vx * .10 + .07 * Math.sin(time * 1.3), 0, A.sz * .33 - A.vz * .10);
-    bodyMat.uniforms.uWind.value.copy(vNow); U.uCore.value.copy(pos);
-    if (t > 13.2 && t > shedAt && t < 21) { shedAt = t + .8 + rnd(); shed(1 + (rnd() * 2 | 0)); }
+    rot('gonna1', A.sx * .34, 0, A.sz * .34); rot('gonna2', A.sx * .33 - A.vx * .05, 0, A.sz * .33 - A.vz * .05); rot('gonna3', A.sx * .33 - A.vx * .10 + .07 * Math.sin(time * 1.3) * P.air, 0, A.sz * .33 - A.vz * .10);
+    bodyMat.uniforms.uWind.value.copy(vNow); U.uCore.value.copy(pos); U.uDim.value = pos.z > -815 ? .055 : .10;   // sopra la porta il sole nero lo illuminerebbe in pieno
+    if (mode === 'fly' && t > 1.5 && time > shedAt) { shedAt = time + 1.4 + rnd(); shed(1); }
     fall(dt, time); iP.needsUpdate = iD.needsUpdate = iN.needsUpdate = iB.needsUpdate = true;
   };
 
-  const seat = new Float32Array(PUFFS * 3), anchor = (i) => { const j = (i * 37) % (F.length * 2), u = seat[i * 3]; if (i % 3) a.fromBufferAttribute(iP, j).addScaledVector(b.fromBufferAttribute(iD, j), H * .16 * u); else a.set((u - .5) * .16, seat[i * 3 + 1] * .85 - .5, .02).multiplyScalar(H).applyQuaternion(qB).add(pos); };   // finche' non nasce, la voluta resta attaccata al suo punto della figura
-  const burst = (kind, span, strength) => {   // volute nate sulla figura e spinte fuori e in alto
-    su.uOpacity.value = strength; for (let i = 0; i < PUFFS; i++) { seat[i * 3] = rnd(); seat[i * 3 + 1] = rnd(); seat[i * 3 + 2] = kind;
-      anchor(i);
-      const dd = a.distanceTo(pos) / (H * .8), life = 3 + rnd() * 2, delay = (kind === 1 ? dd : 1 - dd) * span * .8 + rnd() * span * .35; sP.setXYZ(i, a.x + (rnd() - .5) * H * .08, a.y + (rnd() - .5) * H * .08, a.z + .6); sA.setXYZW(i, -Math.max(0, delay) / life, H * (.20 + rnd() * .10), (rnd() - .5) * 1.3, 1 + rnd() * .3); sB.setXY(i, rnd(), 0); vel.set([(a.x - pos.x) * .02 + (rnd() - .5) * .2, .08 + rnd() * .35, H * (.008 + rnd() * .014), life, 0], i * 5); }
-    sP.needsUpdate = sA.needsUpdate = sB.needsUpdate = true; smoke.visible = !reduced && !!su.uAtlas.value;
-  };
-  const drift = (dt) => { let live = 0; for (let i = 0; i < PUFFS; i++) { const l = Math.min(1, sA.getX(i) + dt / vel[i * 5 + 3]); if (l < 1) live++; sA.setX(i, l); if (l <= 0) { if (seat[i * 3 + 2] === 2) { anchor(i); sP.setXYZ(i, a.x, a.y, a.z + .6); } continue; } sA.setY(i, sA.getY(i) + vel[i * 5 + 2] * dt * (1 - l)); sP.setXY(i, sP.getX(i) + vel[i * 5] * dt, sP.getY(i) + vel[i * 5 + 1] * dt); } sP.needsUpdate = sA.needsUpdate = true; if (!live) smoke.visible = false; };
-
-  const ndc = new V3(), local = new V3(); let phase = 'waiting', t = 0, hidden = false, planned = false, out = false;
-  const go = (next) => { phase = next; t = 0; };
-  const rewind = () => { flap.fill(0); fv.fill(0); phase0 = 0; beat = 0; bend = 0; planned = out = false; shedAt = 0; pos.copy(home); prev.copy(home); vNow.setScalar(0); vOld.setScalar(0); acc.setScalar(0); for (const k in A) A[k] = 0; loose.forEach((l) => { l.on = false; iP.setXYZ(l.i, 0, -900, 0); }); };
+  // ------------------------------------------------------------ regia
+  const ndc = new V3(), local = new V3(), fwd3 = new V3(), spot = home.clone(); let t = 0, wait = WAIT, hidden = false, on = false, perch = -1, turns = 0, stare = 0, nerve = 2.6;
   const camAt = (camera) => parent.worldToLocal(local.setFromMatrixPosition(camera.matrixWorld));
-  const start = (camera) => { go('present'); rewind(); plan(camAt(camera)); A.yaw = Math.atan2(local.x - home.x, local.z - home.z); U.uMode.value = 1; U.uForm.value = 0; group.visible = true; pose(0, 1e-3, local); burst(1, 2.4, 1.6); };
+  const far = (i) => Math.hypot(PERCHES[i][0] - local.x, PERCHES[i][2] - local.z);
+  const look = (camera, v) => { fwd3.copy(v).sub(local).normalize(); camera.getWorldDirection(ndc); return Math.acos(clamp(fwd3.dot(ndc), -1, 1)); };   // angolo tra il centro dello sguardo e lui
+  const choose = (camera) => {   // la coda dell'occhio, oppure dove non stai guardando: mai al centro
+    let best = -1, top = -1e9; for (let i = 0; i < PERCHES.length; i++) { if (i === perch || far(i) < FAR) continue; const g = look(camera, seat(i, local, a)), v = (g < .22 ? -2 : g < .75 ? 1.6 : g < 1.7 ? .5 : .9) + rnd() * 1.5 + (turns === 0 && i < 2 ? 2 : 0); if (v > top) { top = v; best = i; } } return best; };
+  const rest = (sec) => { mode = 'lurk'; t = 0; wait = sec; sink = 1; group.visible = false; };
+  const settle = (i, camera) => { perch = i; seat(i, local, spot); turns++; stare = 0; nerve = 1.7 + rnd() * 1.5; t = 0; mode = 'watch'; tilt = 0; };
+  const rewind = () => { flap.fill(0); fv.fill(0); phase0 = 0; beat = 0; bend = 0; shedAt = 0; vNow.setScalar(0); vOld.setScalar(0); acc.setScalar(0); for (const k in A) A[k] = 0; Object.assign(P, PERCHED); loose.forEach((l) => { l.on = false; iP.setXYZ(l.i, 0, -900, 0); }); };
+  const appear = (camera, i = choose(camera)) => { if (i < 0) return rest(2); settle(i, camera); rewind(); sink = look(camera, spot) > .85 ? 0 : 1; pos.copy(spot); prev.copy(spot); A.yaw = Math.atan2(local.x - spot.x, local.z - spot.z); U.uForm.value = 1; group.visible = true; pose(0, 1e-3, local); };   // fuori campo c'e' gia'; altrimenti affiora piano
+  const fly = (camera, j) => { const span = route(perch, j, local); perch = j; mode = 'fly'; t = 0; wait = span; tilt = 0; };
   const api = {
-    group, smoke, status, ready: Promise.all([jobs, art]), onBeat: null, get phase() { return phase; }, get time() { return t; }, get show() { return phase === 'present' ? Math.min(1, U.uForm.value) : phase === 'vanishing' ? U.uForm.value : 0; }, get position() { return pos; },
-    reset() { go('waiting'); hidden = false; U.uForm.value = 0; rewind(); group.visible = smoke.visible = false; }, setHidden(v) { hidden = !!v; }, start,
-    seek(sec, camera, step = 1 / 30) { while (t < sec && (phase === 'present' || phase === 'vanishing')) api.update(step, camera); },
+    group, smoke: new THREE.Group(), status, ready: jobs, onBeat: null, get phase() { return hidden ? 'gone' : on ? mode : 'waiting'; }, get time() { return t; }, get show() { return group.visible ? 1 - sink : 0; }, get position() { return pos; }, get perch() { return perch; }, get stare() { return stare; },
+    reset() { on = false; hidden = false; perch = -1; turns = 0; rest(WAIT); rewind(); }, setHidden(v) { v = !!v; if (v === hidden) return; hidden = v; if (v) rest(8); },
+    start(camera, i) { on = true; camAt(camera); appear(camera, i); }, fly(camera, j) { camAt(camera); fly(camera, j); }, seek(sec, camera, step = 1 / 30) { const n = Math.ceil(sec / step); for (let i = 0; i < n; i++) api.update(step, camera); },
     update(dt, camera) {
-      if (!(dt > 0) || status.errors.length || !B) return; dt = Math.min(dt, .1); U.uTime.value += dt; t += dt;
-      if (hidden) { if (phase !== 'waiting') go('gone'); group.visible = smoke.visible = false; return; }
-      if (smoke.visible) { camera.getWorldDirection(su.uFwd.value); drift(dt); }
-      if (phase === 'waiting') { if (t < WAIT) return; camera.updateMatrixWorld(); ndc.copy(home).project(camera); if (ndc.z < 1 && Math.abs(ndc.x) < .8 && Math.abs(ndc.y) < 1.05) start(camera); return; }
-      if (phase === 'gone') return;
-      camAt(camera); if (!planned && t > 8) { planned = true; plan(local); }
-      const T = phase === 'vanishing' ? t + FADE : t; pose(T, dt, local);
-      if (phase === 'present') { U.uForm.value = Math.max(U.uForm.value, smoothstep(t, .3, 4)); if (t >= FADE) { const keep = t - FADE; go('vanishing'); t = keep; U.uMode.value = 2; burst(2, 2.6, 2); } }
-      else { U.uForm.value = 1 - smoothstep(t, .2, END - FADE); if (t >= END - FADE) { go('gone'); group.visible = false; } }
+      if (!(dt > 0) || status.errors.length || !B || hidden) return; dt = Math.min(dt, .1); U.uTime.value += dt; t += dt; camera.updateMatrixWorld(); camAt(camera);
+      if (mode === 'lurk') { if (t >= wait) { on = true; appear(camera); } return; }
+      const g = look(camera, pos), seen = g < .19;
+      if (mode === 'watch') {
+        if (sink > 0) sink = Math.max(0, sink - dt / 3.4); if (seen && sink < .3) stare += dt; else stare = Math.max(0, stare - dt * .25);
+        tilt += ((stare > .55 ? .52 * (perch % 2 ? 1 : -1) : 0) - tilt) * (1 - Math.exp(-dt * 1.3));   // se lo fissi, piega la testa
+        const close = Math.hypot(pos.x - local.x, pos.z - local.z) < NEAR; if (stare > nerve || close || (t > 17 && (g > .8 || t > 26))) { const j = !close && !reduced && turns % 3 === 2 ? choose(camera) : -1; if (j >= 0) fly(camera, j); else { mode = 'sink'; t = 0; if (seen) api.onBeat?.(.3, pos); } }
+      } else if (mode === 'sink') { sink = clamp(t / .9, 0, 1) ** 1.8; if (t > .95) return rest(5 + rnd() * 5); }
+      else if (mode === 'fly') { sink = 0; if (t > wait) { const keep = tilt; settle(perch, camera); spot.copy(curve.p[curve.p.length - 1]); tilt = keep; } }
+      pose(t, dt, local);
     },
-    dispose() { for (const o of [group, smoke]) { o.traverse((m) => { m.geometry?.dispose(); m.material?.dispose?.(); }); o.removeFromParent(); } bodyMat?.uniforms.uMap.value.dispose(); bodyMat?.uniforms.uRel.value.dispose(); fMat.uniforms.uMap.value?.dispose(); fMat.uniforms.uWing.value?.dispose(); },
+    dispose() { for (const o of [group]) { o.traverse((m) => { m.geometry?.dispose(); m.material?.dispose?.(); }); o.removeFromParent(); } bodyMat?.uniforms.uMap.value.dispose(); bodyMat?.uniforms.uRel.value.dispose(); fMat.uniforms.uMap.value?.dispose(); fMat.uniforms.uWing.value?.dispose(); },
   };
   return api;
 }
