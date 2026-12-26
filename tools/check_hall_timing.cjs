@@ -14,7 +14,7 @@ async function scenario(THREE, fps, turn) {
   const timers = new Map(), messages = [], distances = [], darks = [], outcomes = [];
   let whispers = 0, nearBreath = 0, pressureStops = 0, pressureStoppedAt = null, breathStartedAt = null;
   const stages = [], rushes = [], arrivals = [], reveals = [];
-  const context = vm.createContext({
+  const context = vm.createContext({ URLSearchParams,
     console,
     setTimeout(fn, ms) { const id = ++nextTimer; timers.set(id, { fn, due: now + ms / 1000 }); return id; },
     clearTimeout(id) { timers.delete(id); },
@@ -49,6 +49,8 @@ async function scenario(THREE, fps, turn) {
     '../narrative-copy.js': { ROOM_LINES },
     '../../vendor/three/loaders/GLTFLoader.js': { GLTFLoader: Loader },
     '../world/tunnel.js': { Z_END: -50, DOOR: {} },
+    // qui si misurano i tempi con la sagoma di riserva; suor Agnese alle spalle e' provata in check_abbess_browser.cjs
+    '../world/agnese-presence.js': { loadAgnese: async () => { throw Error('assente'); }, createAgnesePresence() {} }, '../world/agnese-mask.js': { mountMask() {} },
   };
   const mod = new vm.SourceTextModule(fs.readFileSync(path.join(root, 'js/events/door.js'), 'utf8'), { context });
   await mod.link(specifier => {
@@ -103,7 +105,7 @@ function checkFrameClock() {
   assert.ok(tickStart >= 0 && frameStart > tickStart && frameEnd > frameStart);
   const calls = [], noop = () => {}, update = { update: noop };
   const context = vm.createContext({
-    paused: false, state: 'play', last: 0, time: 0, ended: false, space: null, breath: null,
+    abisso: null, organ: null, bladeCutPass: { render: () => false }, paused: false, state: 'play', last: 0, time: 0, ended: false, space: null, breath: null,
     requestAnimationFrame: noop, window: {}, camera: {}, renderer: {}, scene: {},
     doorEvent: { update: dt => calls.push(['event', dt]) },
     hall: { active: true, update: dt => calls.push(['hall', dt]) },

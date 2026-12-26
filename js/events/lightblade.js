@@ -3,7 +3,7 @@
 // Dove colpisce, la suora si consuma a chiazze morbide e si disfa in volute di fumo, come l'angelo della cappella. Poi il finale.
 // Nessuna luce in piu' nella scena: il nucleo e l'onda illuminano usando la luce "warm" della torre (numero di luci invariato, nessuna ricompilazione).
 import * as THREE from 'three';
-import { loadAgnese, createAgnesePresence } from '../world/agnese-presence.js';
+import { loadBoss, createBossPresence } from '../world/abbess-presence.js';
 import { createSmokeBurst } from '../world/smoke-burst.js';
 import { getNoiseTexture } from './drain-presence-flow.js';
 import { createEclipseFx, CHARGE, HUSH } from './eclipse-fx.js';
@@ -128,12 +128,12 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
   // ---- la suora ----
   const nun = new THREE.Group(); nun.visible = false; group.add(nun); B.nun = nun; let actor = null, model = null, mats = [], startGeneration = 0;
   const matColors = [];
-  B.load = () => B.loading ||= loadAgnese().then((g) => {
+  B.load = () => B.loading ||= loadBoss().then((g) => {
     const m = g.scene; m.traverse((o) => { if (!o.isMesh) return; o.frustumCulled = false; for (const mt of [].concat(o.material)) mt.envMapIntensity = 0.15; });
-    m.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(m), c = b.getCenter(new THREE.Vector3()), sc = 1.95 / Math.max(0.001, b.max.y - b.min.y);
-    m.scale.setScalar(sc); m.position.set(-c.x * sc, -b.min.y * sc, -c.z * sc);
+    m.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(m), c = b.getCenter(new THREE.Vector3()), sc = g.abbess ? 1.08 : 1.95 / Math.max(0.001, b.max.y - b.min.y);
+    m.scale.setScalar(sc); if (!g.abbess) m.position.set(-c.x * sc, -b.min.y * sc, -c.z * sc);
     m.traverse((o) => { if (o.isMesh) { o.material = [].concat(o.material).map((mt) => { const k = mt.clone(); k.transparent = true; patchDissolve(k); mats.push(k); matColors.push(k.color.clone()); return k; }); if (o.material.length === 1) o.material = o.material[0]; } });
-    nun.add(m); model = m; actor = B.actor = createAgnesePresence({root:m,animations:g.animations,container:nun,view:camera,audio}); actor.stop(); B.ready = true;
+    nun.add(m); model = m; actor = B.actor = createBossPresence({root:m,animations:g.animations,container:nun,view:camera,audio}); actor.stop(); B.ready = true;
   }).catch((e) => { console.warn('onda di plasma: modello della suora non disponibile', e); B.failed = true; });
   B.prepare = async () => { await B.load(); await smoke.ready; await fx?.ready; await hands?.ready; return [nun,hand,bolt,wave,ring,burst,bursts,flash,smoke.mesh,...(fx?.roots||[]),...(hands?.roots||[])]; };
   const smoke = createSmokeBurst({ parent: group, camera, reduced });

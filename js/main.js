@@ -24,6 +24,7 @@ import { createScreenRipples } from './ui/screen-ripples.js';
 import { createGlassEvent } from './events/glass.js';
 import { createDoorEvent } from './events/door.js';
 import { createScare } from './events/scare.js';
+import { createBladeCut } from './ui/blade-cut.js';
 import { createHall } from './events/hall.js';
 import { createChapelEpilogue } from './events/chapel-epilogue.js';
 import { createCellar } from './events/cellar.js';
@@ -117,6 +118,7 @@ if (new URLSearchParams(location.search).get('presenza') === '1') import('./even
 const rats = createRats({ camera, player, audio });
 const instab = createInstability(audio);
 const rgbShift = createRgbShift(renderer);
+const bladeCutPass = createBladeCut(renderer);   // il fendente finale: solo in quei decimi di secondo
 const screenRipples = createScreenRipples(renderer);   // onde d'acqua sullo schermo (disegno del Pac-Man): costa solo mentre ci sono onde vive
 
 // ---------- oggetti di scena ----------
@@ -368,7 +370,8 @@ async function enter() {
   await assets.settled();
   // Include late GLTF attachments and the tunnel rat after their callbacks.
   tunnelRoots.push(...scene.children.filter(o=>!o.isLight&&o!==camera&&o!==hall.group&&!tunnelRoots.includes(o)));
-  await hall.prepare(renderer, camera, [dust.pts]);
+  const behind = !restoreCk && (!requestedStart || requestedStart === 'porta' || requestedStart === 'piega') ? await doorEvent.prepareNun() : [];   // chi trovi se ti giri nella sala
+  await hall.prepare(renderer, camera, [dust.pts, ...behind]);
   if (organ) await organ.prepare(renderer);
   if (abisso) await abisso.prepare();
   if (!restoreCk && (!requestedStart || requestedStart === 'porta')) await prepareScene();
@@ -501,7 +504,7 @@ function frame(now) {
   if (!(window.__g && window.__g.hold)) tick(dt, elapsed);
   updateVisibleWorldMatrices(scene);
   if(!chapel?.occupied)glassEvent.preRender();
-  rgbShift.update(dt); if (!screenRipples.render(scene, camera)) rgbShift.render(scene, camera);
+  rgbShift.update(dt); if (!bladeCutPass.render(scene, camera) && !screenRipples.render(scene, camera)) rgbShift.render(scene, camera);
 
   // Le attese di caricamento/dissolvenza non misurano la fluidita' della partita.
   if (story?.busy() || assets.isPreparing() || ended || (chapel?.occupied&&chapel.state!=='inside'&&chapel.state!=='ascending')) { adaptiveResolution.reset(); return; }
@@ -514,7 +517,7 @@ requestAnimationFrame((n) => { last = n; frame(n); });
 
 // debug/test: ?debug=1 espone il gioco e permette di saltare avanti
 if (q.has('debug')) {
-  window.__g = { get abisso() { return abisso; }, organ, get presenza() { return presenza; }, get tunnelHands() { return tunnelHands; }, sideFold, drainPresence, get space() { return space; }, get breath() { return breath; }, rats, say, get notes() { return notes; }, get dawn() { return dawn; }, flags, get combat() { return combat; }, get wh() { return wh; }, get morgue() { return morgue; }, get ward() { return ward; }, get story() { return story; }, get cellar() { return cellar; }, get tower() { return tower; }, get hall() { return hall; }, get scare() { return scare; }, get door() { return doorEvent; }, THREE, scene, camera, player, glassEvent, lights, instab, audio, renderer, enter,
+  window.__g = { get abisso() { return abisso; }, organ, get presenza() { return presenza; }, get tunnelHands() { return tunnelHands; }, sideFold, drainPresence, get space() { return space; }, get breath() { return breath; }, rats, say, get notes() { return notes; }, get dawn() { return dawn; }, flags, get combat() { return combat; }, get wh() { return wh; }, get morgue() { return morgue; }, get ward() { return ward; }, get story() { return story; }, get cellar() { return cellar; }, get tower() { return tower; }, get hall() { return hall; }, cutPass: bladeCutPass, get scare() { return scare; }, get door() { return doorEvent; }, THREE, scene, camera, player, glassEvent, lights, instab, audio, renderer, enter,
     sim(sec, dt = 0.05) { for (let t = 0; t < sec; t += dt) tick(dt); },
     tp(z, yaw = 0) { player.pos.set(0.1, 1.62, z); player.yaw = yaw; player.pitch = 0; } };
   window.__g.gaze=gaze;

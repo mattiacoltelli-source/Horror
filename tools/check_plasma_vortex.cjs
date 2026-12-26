@@ -16,7 +16,7 @@ const {pathToFileURL}=require('node:url'),root=path.resolve(__dirname,'..');
     // Il fumo della dissolvenza e' quello vero; atlante e texture sono finti (qui non c'e' immagine).
     const tex=()=>new THREE.Texture(),smokeStub=namespace({SMOKE_VERT:'',SMOKE_FRAG_ATLAS:'',getMistTexture:tex,getNoiseTexture:tex,loadSmokeLookTextures:async()=>({atlas:tex()})});
     const burst=new vm.SourceTextModule(fs.readFileSync(path.join(root,'js/world/smoke-burst.js'),'utf8'),{context});await burst.link(name=>name==='three'?namespace(THREE):smokeStub);
-    await module.link(name=>name==='three'?namespace(THREE):name.endsWith('smoke-burst.js')?burst:name.endsWith('drain-presence-flow.js')?smokeStub:name.endsWith('agnese-presence.js')?namespace({loadAgnese:async()=>{},createAgnesePresence(){}}):namespace({GLTFLoader:class{}}));await module.evaluate();
+    await module.link(name=>name==='three'?namespace(THREE):name.endsWith('smoke-burst.js')?burst:name.endsWith('drain-presence-flow.js')?smokeStub:name.endsWith('abbess-presence.js')?namespace({loadBoss:async()=>{},createBossPresence(){}}):namespace({GLTFLoader:class{}}));await module.evaluate();
     const group=new THREE.Group(),camera=new THREE.PerspectiveCamera(),player={pos:new THREE.Vector3(0,1.62,-302),yaw:0,pitch:0},warm=new THREE.PointLight(0xdd8844,12);
     camera.position.copy(player.pos);
     const blade=module.namespace.createLightBlade({group,camera,player,warm,audio:{},say(){},finish:()=>finished++,z0:-300,text:'ending'});

@@ -7,6 +7,8 @@ import { P } from '../personal.js';
 import { ROOM_LINES } from '../narrative-copy.js';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
 import { Z_END, DOOR } from '../world/tunnel.js';
+import { loadAgnese, createAgnesePresence } from '../world/agnese-presence.js';
+import { mountMask } from '../world/agnese-mask.js';
 
 export function createDoorEvent({ scene, player, audio, lights, instab, say, camera, hall, onHallDone, portal = null }) {   // portal: evento del portale (solo versione Alice); null = folla originale
   const E = { state: 'idle', t: 0, ended: false, loaded: false }; let drone = null, pressure = null;
@@ -20,6 +22,14 @@ export function createDoorEvent({ scene, player, audio, lights, instab, say, cam
     left?.rotation.set(0, 0, 0); right?.rotation.set(0, 0, 0);   // chiuso
     resolve();
   }, undefined, (e) => { console.warn('door.glb', e); resolve(); }));
+
+  // SE TI GIRI: davanti al portone c'e' suor Agnese, con la maschera d'acciaio (prima: una sagoma tutta nera, che resta come riserva o con ?dietro=sagoma)
+  const nun = new THREE.Group(); nun.visible = false; nun.name = 'agnese-alle-spalle'; scene.add(nun); let sister = null, sisterLoad = null; E.nun = nun;
+  E.prepareNun = () => sisterLoad ??= new URLSearchParams(globalThis.location?.search ?? '').get('dietro') === 'sagoma' ? Promise.resolve([]) : loadAgnese().then(async (g) => {
+    const m = g.scene; await mountMask(m); m.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; for (const mt of [].concat(o.material)) mt.envMapIntensity = .15; } });
+    m.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(m), c = b.getCenter(tmp), k = 1.95 / Math.max(.001, b.max.y - b.min.y); m.scale.setScalar(k); m.position.set(-c.x * k, -b.min.y * k, -c.z * k); nun.add(m);
+    sister = createAgnesePresence({ root: m, animations: g.animations, container: nun, view: camera, audio }); sister.stop(); return [nun];
+  }).catch((e) => { console.warn('Agnese nella sala non disponibile, resta la sagoma', e); return []; });
 
   let breath = null, openT = 0;
   const doorPos = new THREE.Vector3(0, 1.4, Z_END);
@@ -47,7 +57,7 @@ export function createDoorEvent({ scene, player, audio, lights, instab, say, cam
     }
     switch (E.state) {
       case 'idle':
-        if (pz < Z_END + 13) { go('hush'); audio.duck(0.25, 4); }
+        if (pz < Z_END + 13) { go('hush'); audio.duck(0.25, 4); E.prepareNun(); }
         break;
       case 'hush':
         if (pz < Z_END + 6.5) audio.duck(0.04, 1.2);
@@ -112,12 +122,13 @@ export function createDoorEvent({ scene, player, audio, lights, instab, say, cam
         break;
       }
       case 'turned':
-        // ti sei girato: davanti al portone chiuso, a due passi, qualcuno è fermo e ti guarda (sagoma nera nel cono della torcia).
+        // ti sei girato: davanti al portone chiuso, a due passi, suor Agnese è ferma e ti guarda da dietro la maschera.
         // La luce balbetta, poi si spegne un istante: quando torna non c'è più.
-        if (!E.turnBeat) { E.turnBeat = true; lights.torchStutter(1.0); audio.whisper(1.4, 0.3); player.addShake(0.35); instab.set(1, 8); }
-        if (E.t > 1.5 && !E.fl) { E.fl = true; lights.torchKill(0.9, 0); }
-        if (E.t > 1.6 && shade && shade.visible) shade.visible = false;
-        if (E.t > 3.6) { go('over'); audio.duck(0.2, 1); onHallDone?.(true); }
+        if (!E.turnBeat) { E.turnBeat = true; lights.torchStutter(sister ? 0.45 : 1.0); audio.whisper(1.4, 0.3); player.addShake(0.35); instab.set(1, 8); }
+        if (nun.visible) { player.zMax = Math.max(Z_END - 1.75, player.zMax - dt * 6); player.pos.z = Math.min(player.pos.z, player.zMax); sister.update(dt, 'watch'); if (!E.fl) lights.override = 9 * (Math.sin(E.t * 61) + Math.sin(E.t * 23) > -1.2 + .9 * (E.t < .45) ? 1 : .25); }   // zMax: se le sei addosso arretri di un passo. Luce fioca: esce dal buio, non e' in vetrina
+        if (E.t > SEEN && !E.fl) { E.fl = true; if (sister) lights.override = null; lights.torchKill(0.9, 0); }
+        if (E.t > SEEN + 0.1) { if (shade) shade.visible = false; if (nun.visible) { nun.visible = false; sister.stop(); player.zMax = Z_END - 0.55; } }
+        if (E.t > SEEN + 2.1) { go('over'); audio.duck(0.2, 1); onHallDone?.(true); }
         break;
       case 'ignored':
         // hai tirato dritto: il respiro è sul collo, la torcia muore
@@ -129,8 +140,10 @@ export function createDoorEvent({ scene, player, audio, lights, instab, say, cam
   };
 
   function lightOn() { hall?.lightOn(); audio.lightOn(); instab.set(0.3 + ph * 0.25, 8); }
-  let shade = null;
-  function showShade() { if (!shade) { shade = hall.silhouette(3); scene.add(shade); } const f = camera.position; shade.position.set(camera.position.x - 0.35, 0, Z_END - 0.45); shade.rotation.y = Math.PI - 0.15; shade.visible = true; }
+  let shade = null, SEEN = 1.5;   // SEEN: per quanto la vedi prima che la torcia muoia
+  function showShade() {
+    if (sister) { SEEN = 2.6; nun.position.set(camera.position.x - 0.12, 0, Z_END - 0.5); nun.rotation.y = Math.atan2(camera.position.x - nun.position.x, camera.position.z - nun.position.z); nun.visible = true; sister.reset('watch'); return; }
+    SEEN = 1.5; if (!shade) { shade = hall.silhouette(3); scene.add(shade); } const f = camera.position; shade.position.set(camera.position.x - 0.35, 0, Z_END - 0.45); shade.rotation.y = Math.PI - 0.15; shade.visible = true; }
   function stopPressure() { pressure?.stop(); pressure = null; }
   // Rintocco e nuova posizione scattano nello stesso aggiornamento visivo.
   function reveal() { lightOn(); if (pressure) pressure.setStage(ph, Z_END - PHASES[ph].d); else audio.bell?.(0.2); }

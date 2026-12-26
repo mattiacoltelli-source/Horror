@@ -32,7 +32,7 @@ class Session{
   this.page.on('pageerror',e=>{this.manifest.errors.push({mode,message:e.message});this.save();console.error('PAGE ERROR',e.message);});
   this.page.on('console',message=>{if(message.type()==='error'){this.manifest.errors.push({mode,console:message.text()});this.save();console.error('CONSOLE ERROR',message.text());}});
   this.page.on('response',r=>{if(r.status()>=400)this.manifest.errors.push({mode,status:r.status(),url:new URL(r.url()).pathname});});
-  const q=new URLSearchParams({debug:'1',...(this.options.profile&&this.options.profile!=='base'?{per:this.options.profile}:{base:'1'}),...(start!=='tunnel'?{start}:{})});
+  const q=new URLSearchParams({debug:'1',...(this.options.profile&&this.options.profile!=='base'?{per:this.options.profile}:{base:'1'}),...(this.options.query||{}),...(start!=='tunnel'?{start}:{})});
   console.log('OPEN',mode,start);await this.page.goto(this.base+'?'+q,{waitUntil:'networkidle',timeout:180000});
   await this.page.waitForFunction(()=>window.__g,null,{timeout:180000});
   if(staged)await this.page.evaluate(()=>{if(typeof __g.__visualStep!=='function')throw Error('Unsupported inspection clock hook');__g.hold=true;});
