@@ -62,7 +62,8 @@ export const ANIMS = {
   threat: { name: 'Minaccia', loop: true, at: (t) => { const b = Math.sin(t * 1.1); return pose({ rf: [-.31, 0, 0], lf: [.31, 0, 0], hip: [0, -.05, 0], spine: [-.06 + b * .015, 0, 0], chest: [b * .025, 0, 0], head: [.3, 0, Math.sin(t * .55) * .16], rh: [-.56, 1, .16], blade: [-.55, -.62, .56], lh: [.56, .94, .06] }); } },
 };
 
-export function createBoia({ base = './' } = {}) {
+// glow: quanta luce propria ha la texture (0x222222 per studiarlo su fondo chiaro, quasi nulla nel buio del gioco)
+export function createBoia({ base = './', glow = 0x222222 } = {}) {
   const group = new THREE.Group(); group.name = 'boia';
   const api = { group, anims: ANIMS, current: 'idle', t: 0 };
   let B = null, rest = null, sword = null, blend = 1, from = null, last = pose();
@@ -75,7 +76,7 @@ export function createBoia({ base = './' } = {}) {
     g.setIndex(d.index); g.computeVertexNormals(); return g;
   };
   // le texture hanno gia' la loro luce: un filo di emissione le tiene leggibili al buio senza appiattirle
-  const material = (map, o) => new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0x222222, roughness: .9, metalness: 0, alphaTest: .5, side: THREE.DoubleSide, ...o });
+  const material = (map, o) => new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: glow, roughness: .9, metalness: 0, alphaTest: .5, side: THREE.DoubleSide, ...o });
 
   api.ready = Promise.all([fetch(base + 'boia.json').then((r) => { if (!r.ok) throw new Error('boia.json ' + r.status); return r.json(); }), texture(base + 'boia.webp'), texture(base + 'spada.webp')]).then(([data, map, swordMap]) => {
     const bones = {}, world = {};

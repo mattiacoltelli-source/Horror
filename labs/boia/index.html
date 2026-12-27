@@ -2,57 +2,81 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Il boia</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Il boia: banco di prova</title>
 <link rel="icon" href="data:,">
 <style>
-  html,body{margin:0;height:100%;background:#101013;color:#cfc8bc;font:14px system-ui,sans-serif;overflow:hidden}
-  canvas{display:block;width:100%;height:100%;touch-action:none}
+  html,body{margin:0;height:100%;background:#000;color:#cfc8bc;font:14px system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+  canvas{display:block;width:100vw;height:100dvh;touch-action:none}
+  #vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 38%,rgba(0,0,0,.55) 78%,rgba(0,0,0,.92) 100%)}
   #ui{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
-  button{min-height:44px;background:#1c1b1ecc;color:inherit;border:1px solid #444;border-radius:8px;font:inherit}
+  @media (min-width:700px){#ui{grid-template-columns:repeat(5,1fr)}}
+  button{min-height:44px;background:#15151ae0;color:inherit;border:1px solid #3a3a40;border-radius:8px;font:inherit}
   button[aria-pressed=true]{border-color:#9a3b30;background:#3a1a17}
-  #msg{position:fixed;top:12px;left:12px;right:12px;text-align:center}
+  button.opt{border-style:dashed}
+  #msg{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;margin:0;text-align:center;font-size:12px;color:#8d877d;pointer-events:none}
 </style>
 <script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script>
 </head>
 <body>
 <canvas id="gl"></canvas>
+<div id="vignette"></div>
 <p id="msg">carico…</p>
 <div id="ui"></div>
 <script type="module">
+// Banco di prova del boia con le luci del gioco: stessa torcia e lampada (js/world/lights.js), stessa nebbia,
+// esposizione, riflessi e bordi scuri di js/main.js, in una stanza con le texture della cantina.
 import * as THREE from 'three';
+import { createLights } from '../../js/world/lights.js';
 import { createBoia, ANIMS } from './boia.js';
 const canvas = document.getElementById('gl'), msg = document.getElementById('msg'), ui = document.getElementById('ui');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-const scene = new THREE.Scene(); scene.background = new THREE.Color(0x101013);
-const camera = new THREE.PerspectiveCamera(36, 1, .1, 50);
-scene.add(new THREE.HemisphereLight(0xb8c4e0, 0x1a1410, 1.5));
-const sun = new THREE.DirectionalLight(0xfff0dc, 2); sun.position.set(2, 4, 3); scene.add(sun);
-const rim = new THREE.DirectionalLight(0x6a80c0, 1.6); rim.position.set(-3, 2, -3); scene.add(rim);
-const floor = new THREE.Mesh(new THREE.CircleGeometry(2.6, 48), new THREE.MeshStandardMaterial({ color: 0x222226, roughness: 1 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -.01; scene.add(floor);
-const boia = createBoia(); scene.add(boia.group);
-let yaw = .35, drag = null;
-canvas.addEventListener('pointerdown', (e) => { drag = e.clientX; canvas.setPointerCapture(e.pointerId); });
-canvas.addEventListener('pointermove', (e) => { if (drag !== null) { yaw -= (e.clientX - drag) * .01; drag = e.clientX; } });
-addEventListener('pointerup', () => { drag = null; });
-for (const [id, a] of Object.entries(ANIMS)) {
-  const b = document.createElement('button'); b.textContent = a.name; b.dataset.id = id; b.onclick = () => boia.play(id); ui.appendChild(b);
-}
-const resize = () => {
-  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
-  camera.setViewOffset(w, h, 0, ui.offsetHeight / 2, w, h); camera.updateProjectionMatrix();   // il personaggio sta sopra i pulsanti
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x000000); scene.fog = new THREE.FogExp2(0x030405, .085);
+const camera = new THREE.PerspectiveCamera(68, 1, .05, 60);
+const lights = createLights(scene, camera); lights.setLamps([[0, 2.95, -.6]]);
+
+const loader = new THREE.TextureLoader(), T = '../../assets/tex/';
+loader.load(T + 'bath_bg.jpg', (t) => { t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; scene.environmentIntensity = .18; pm.dispose(); });
+const surface = (name, tint, ru, rv) => {
+  const tex = (suffix, srgb) => { const t = loader.load(T + name + suffix + '.jpg'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(ru, rv); t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const orm = tex('_orm');
+  return new THREE.MeshStandardMaterial({ color: tint, map: tex('_c', true), normalMap: tex('_n'), roughnessMap: orm, aoMap: orm, roughness: 1, metalness: 0 });
 };
-addEventListener('resize', resize); resize();
-let then = performance.now(), auto = true;
+const R = 7.5, plane = (w, h, m, x, y, z, rx, ry) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.position.set(x, y, z); p.rotation.set(rx, ry, 0); scene.add(p); };
+plane(2 * R, 2 * R, surface('cellar_floor', 0xffffff, 2 * R / 2.4, 2 * R / 2.4), 0, 0, 0, -Math.PI / 2, 0);
+plane(2 * R, 2 * R, surface('cellar_ceil', 0xe8e2da, 2 * R / 2.8, 2 * R / 2.8), 0, 3.3, 0, Math.PI / 2, 0);
+const wall = surface('cellar_wall', 0xe0d8d2, 2 * R / 2.2, 3.3 / 2.2);
+for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; plane(2 * R, 3.3, wall, -Math.sin(a) * R, 1.65, -Math.cos(a) * R, 0, a); }
+
+const boia = createBoia({ glow: 0x0a0a0a }); scene.add(boia.group);
+let yaw = .3, dist = 3.8, slow = false, torch = true, lamp = true, drag = null;
+canvas.addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', (e) => { if (!drag) return; yaw -= (e.clientX - drag[0]) * .01; dist = THREE.MathUtils.clamp(dist + (e.clientY - drag[1]) * .015, 1.8, 6.5); drag = [e.clientX, e.clientY]; });
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { drag = null; });
+const button = (text, on, cls) => { const b = document.createElement('button'); b.textContent = text; b.onclick = () => on(b); if (cls) b.className = cls; ui.appendChild(b); return b; };
+for (const [id, a] of Object.entries(ANIMS)) button(a.name, () => boia.play(id)).dataset.id = id;
+button('Torcia', (b) => { torch = !torch; lights.setTorch(torch); b.setAttribute('aria-pressed', torch); }, 'opt').setAttribute('aria-pressed', true);
+button('Lampada', (b) => { lamp = !lamp; lights.lamp(0, lamp ? 'on' : 'off'); b.setAttribute('aria-pressed', lamp); }, 'opt').setAttribute('aria-pressed', true);
+button('Rallenta', (b) => { slow = !slow; b.setAttribute('aria-pressed', slow); }, 'opt').setAttribute('aria-pressed', false);
+
+const resize = () => {
+  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < .8 ? 68 : 58;
+  camera.setViewOffset(w, h, 0, ui.offsetHeight / 2, w, h); camera.updateProjectionMatrix();   // il boia sta sopra i pulsanti
+};
+addEventListener('resize', resize);
+let then = performance.now(), time = 0, auto = true;
 const frame = (dt) => {
-  boia.update(dt);
-  const far = Math.max(5.6, 3.1 / camera.aspect); camera.position.set(Math.sin(yaw) * far, 1.5, Math.cos(yaw) * far); camera.lookAt(0, 1.05, 0);
-  for (const b of ui.children) b.setAttribute('aria-pressed', b.dataset.id === boia.current);
+  time += dt; boia.update(slow ? dt * .3 : dt);
+  camera.position.set(Math.sin(yaw) * dist, 1.62, Math.cos(yaw) * dist); camera.lookAt(0, 1.1, 0);
+  lights.update(dt, time, camera.position.z, camera.position.x);
+  for (const b of ui.children) if (b.dataset.id) b.setAttribute('aria-pressed', b.dataset.id === boia.current);
   renderer.render(scene, camera);
 };
-boia.ready.then(() => { msg.textContent = 'trascina per girarlo'; }, (e) => { console.error(e); msg.textContent = 'Non riesco a caricare il modello. Ricarica la pagina.'; });
-window.__boia = { boia, frame, set yaw(v) { yaw = v; }, stop() { auto = false; } };
+resize();
+boia.ready.then(() => { msg.textContent = 'trascina: di lato per girargli intorno, su e giù per la distanza'; resize(); }, (e) => { console.error(e); msg.textContent = 'Non riesco a caricare il modello. Ricarica la pagina.'; });
+window.__boia = { boia, frame, set yaw(v) { yaw = v; }, set dist(v) { dist = v; }, stop() { auto = false; } };
 renderer.setAnimationLoop((now) => { const dt = Math.min(.05, (now - then) / 1000); then = now; if (auto) frame(dt); });
 </script>
 </body>
