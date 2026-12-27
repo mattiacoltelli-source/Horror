@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { wetFloor } from './wet-floor.js';
 
-export const CATHEDRAL = { width: 15.6, h: 13.4, wallH: 10.86, halfW: 6, bay: 4, bays: 10, spring: 10.7, apex: 13.1, xBound: 5.15, haze: 0x151b29, hazeDensity: .024 };
+export const CATHEDRAL = { width: 15.6, h: 13.4, wallH: 10.86, halfW: 6, bay: 4, bays: 10, spring: 10.7, apex: 13.1, xBound: 5.15, haze: 0x07090f, hazeDensity: .034 };
 const C = CATHEDRAL;
 const BASE = 'assets/tex/cattedrale/';
 // campata.webp = ritaglio [100..614] x [22..1303] del dipinto: assi dei piloni a x 142 e 614, pavimento a y 1303
@@ -26,7 +26,7 @@ export function createCathedral({ z0, mats, lowQuality = false }) {
   const wallC = tex('muro', true, true), wallN = tex('muro_n', false, true), floorC = tex('pavimento', true, true), floorN = tex('pavimento_n', false, true);
 
   // foschia azzurrina in profondita' (al posto della nebbia nera della scena); fall = la volta che crolla; cut = la cima del fondo
-  const uni = { uHaze: { value: new THREE.Color(C.haze).convertLinearToSRGB() }, uDens: { value: C.hazeDensity }, uCut: { value: 100 }, uOpen: { value: 0 }, uMoon: { value: new THREE.Color(0x5a6890) } };
+  const uni = { uHaze: { value: new THREE.Color(C.haze).convertLinearToSRGB() }, uDens: { value: C.hazeDensity }, uCut: { value: 100 }, uOpen: { value: 0 }, uMoon: { value: new THREE.Color(0x3a4666) } };
   const atmo = (m, { haze = .9, moon = 0, fall = false, cut = false, door = false } = {}) => {
     const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
     m.fog = false;
@@ -59,7 +59,7 @@ export function createCathedral({ z0, mats, lowQuality = false }) {
   const stone = (color, moon) => { const m = new THREE.MeshLambertMaterial({ map: wallC, normalMap: wallN, color, vertexColors: true }); m.normalScale.set(1.3, 1.3); return atmo(m, { moon }); };
   const floorMat = new THREE.MeshStandardMaterial({ map: floorC, normalMap: floorN, roughness: .55, vertexColors: true, color: 0xffffff });
   floorMat.normalScale.set(1.4, 1.4);
-  const materials = { ...mats, cwall: stone(0x8d8a86, .55), cfloor: atmo(wetFloor(floorMat), { moon: 1.9 }), cceil: stone(0x55555c, .2) };
+  const materials = { ...mats, cwall: stone(0x8d8a86, .14), cfloor: atmo(wetFloor(floorMat), { moon: .5 }), cceil: stone(0x55555c, .05) };
 
   // ---------- geometria: tutto cio' che ha lo stesso materiale finisce in un solo mesh ----------
   const merge = (list) => {
@@ -80,7 +80,7 @@ export function createCathedral({ z0, mats, lowQuality = false }) {
     const plane = (x) => uvRect(new THREE.PlaneGeometry(C.bay, C.wallH), PU(142), PU(614), 0, 1).rotateY(-sx * Math.PI / 2).translate(sx * x, C.wallH / 2, z);
     front.push(plane(5.95)); back.push(plane(6.34));
   }
-  add(front, painted(bayC, { glow: .78 })); add(back, painted(bayC, { glow: .2, lit: .18 }));
+  add(front, painted(bayC, { glow: .24, lit: .62 })); add(back, painted(bayC, { glow: .06, lit: .14 }));
   // mezze colonne sui piloni (coprono le giunture tra una campata e l'altra) con base e capitelli, presi dallo stesso dipinto
   const shafts = [];
   for (const sx of [-1, 1]) for (const z of piers) {
@@ -90,14 +90,17 @@ export function createCathedral({ z0, mats, lowQuality = false }) {
     col(.4, .3, 7.55, 7.95, 96, 190, 392, 420);
     col(.17, .2, 7.95, 10.2, 110, 172, 245, 390);
   }
-  add(shafts, painted(bayC, { glow: .82 }));
+  add(shafts, painted(bayC, { glow: .26, lit: .62 }));
   // nelle navatelle, dietro gli archi: le nicchie con le statue (ritagliate dalla parete di fondo), nella penombra
   const niches = [];
   for (const sx of [-1, 1]) bays.forEach((z, i) => {
+    if (i === 0) return;
     const left = (i + (sx > 0 ? 1 : 0)) % 2;
     niches.push(uvRect(new THREE.PlaneGeometry(3.6, 4.6), left ? 0 : 808 / 1024, left ? 216 / 1024 : 1, 1 - 800 / 1024, 1 - 525 / 1024).rotateY(-sx * Math.PI / 2).translate(sx * 7.7, 2.3, z));
   });
-  add(niches, painted(endC, { glow: .55, lit: .3 }));
+  add(niches, painted(endC, { glow: .18, lit: .3 }));
+  const infill = [-1, 1].map((sx) => uvRect(new THREE.PlaneGeometry(2.7, 4.7), 0, 2.7 / 3.2, 0, 4.7 / 3.2).rotateY(-sx * Math.PI / 2).translate(sx * 6.15, 2.35, bays[0]));
+  add(infill, atmo(new THREE.MeshLambertMaterial({ map: wallC, emissiveMap: wallC, emissive: new THREE.Color(.5, .47, .4), color: 0xd8cfbb }), { haze: .6 }));
 
   // ---------- volta a crociera: cinque campate da 8 m, curve, con il soffitto dipinto visto da sotto ----------
   const prof = (t) => (Math.sqrt(1.6 * 1.6 - (t + .45) * (t + .45)) - Math.sqrt(1.6 * 1.6 - 1.45 * 1.45)) / (Math.sqrt(1.6 * 1.6 - .45 * .45) - Math.sqrt(1.6 * 1.6 - 1.45 * 1.45));
@@ -112,16 +115,16 @@ export function createCathedral({ z0, mats, lowQuality = false }) {
     }
     g.computeVertexNormals(); vault.push(g.translate(0, 0, z0 - 4 - 8 * k));
   }
-  add(vault, painted(vaultC, { glow: .62, lit: .25, haze: .8, fall: true }));
+  add(vault, painted(vaultC, { glow: .2, lit: .22, haze: .8, fall: true }));
 
   // ---------- parete di fondo ----------
-  const end = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), painted(endC, { glow: .95, lit: .35, haze: .55, cut: true }));
+  const end = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), painted(endC, { glow: .34, lit: .35, haze: .55, cut: true }));
   end.position.set(0, 6, z0 - 39.93); group.add(end);
   // anche alle spalle: la stessa vetrata attorno al portone d'ingresso
-  const entry = new THREE.Mesh(new THREE.PlaneGeometry(12, 12).rotateY(Math.PI), painted(endC, { glow: .7, lit: .35, haze: .7, cut: true, door: true }));
+  const entry = new THREE.Mesh(new THREE.PlaneGeometry(12, 12).rotateY(Math.PI), painted(endC, { glow: .22, lit: .35, haze: .7, cut: true, door: true }));
   entry.position.set(0, 6, z0 - .04); group.add(entry);
   // il buio che chiude: sopra il fondo e in testa alle navatelle
-  const night = atmo(new THREE.MeshBasicMaterial({ color: 0x07090d, side: THREE.DoubleSide }), { haze: .5, cut: true });
+  const night = atmo(new THREE.MeshBasicMaterial({ color: 0x030406, side: THREE.DoubleSide }), { haze: .5, cut: true });
   const dark = [new THREE.PlaneGeometry(12, 1.6).translate(0, 12.75, z0 - 39.94)];
   for (const sx of [-1, 1]) dark.push(new THREE.PlaneGeometry(1.9, C.h).translate(sx * 6.92, C.h / 2, z0 - 39.9));
   add(dark, night);
@@ -134,7 +137,7 @@ export function createCathedral({ z0, mats, lowQuality = false }) {
     const g = new THREE.BoxGeometry(s * (1 + rnd()), s * (.5 + rnd() * .6), s * (1 + rnd() * .7)); uvRect(g, 0, s * .7, 0, s * .7);
     g.rotateX((rnd() - .5) * .9); g.rotateY(rnd() * 6.3); g.rotateZ((rnd() - .5) * .9); rubble.push(g.translate(x, s * .28, z));
   }
-  add(rubble, atmo(new THREE.MeshLambertMaterial({ map: wallC, color: 0x8d8a86 }), { moon: .6 }));
+  add(rubble, atmo(new THREE.MeshLambertMaterial({ map: wallC, color: 0x8d8a86 }), { moon: .14 }));
 
   // ---------- fasci di luna dai finestroni, lumi sull'altare ----------
   const paint = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
@@ -144,22 +147,10 @@ export function createCathedral({ z0, mats, lowQuality = false }) {
       g.globalCompositeOperation = 'destination-in'; const x = g.createLinearGradient(0, 0, w, 0); x.addColorStop(0, 'rgba(0,0,0,0)'); x.addColorStop(.5, '#000'); x.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = x; g.fillRect(0, 0, w, h);
     });
     const rays = [2, 5, 8].map((k) => new THREE.PlaneGeometry(1.7, 10).rotateZ(.72).translate(-2.3, 5.7, bays[k]));
-    add(rays, new THREE.MeshBasicMaterial({ map: beam, transparent: true, opacity: .075, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    add(rays, new THREE.MeshBasicMaterial({ map: beam, transparent: true, opacity: .028, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   }
   const ember = paint(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 1, 32, 32, 30); r.addColorStop(0, 'rgba(255,190,140,1)'); r.addColorStop(.2, 'rgba(255,80,40,.6)'); r.addColorStop(1, 'rgba(160,10,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
   const embers = [[450, 868], [574, 872]].map(([px, py]) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: ember, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: .7 })); s.scale.setScalar(.75); s.position.set((px / 1024 - .5) * 12, (1 - py / 1024) * 12, z0 - 39.8); group.add(s); return s; });
-
-  // candelabri di ferro al posto dei lampioni (la luce e il bagliore li mette la sala, nello stesso punto)
-  const candelabra = (anchors) => {
-    const iron = [], wax = [];
-    for (const [x, y, z] of anchors) {
-      const c = (rt, rb, y0, y1, ox = 0, list = iron) => list.push(new THREE.CylinderGeometry(rt, rb, y1 - y0, 7, 1, true).translate(x + ox, (y0 + y1) / 2, z));
-      c(.1, .34, 0, .16); c(.045, .07, .16, y - .34); for (const k of [.9, 1.9, 2.8]) c(.09, .09, k, k + .07);
-      iron.push(new THREE.BoxGeometry(.62, .05, .05).translate(x, y - .34, z));
-      for (const ox of [-.29, 0, .29]) { const h = ox ? y - .12 : y; c(.075, .04, h - .24, h - .2, ox); c(.035, .04, h - .2, h - .02, ox, wax); }
-    }
-    add(iron, atmo(new THREE.MeshLambertMaterial({ color: 0x17151a }))); add(wax, new THREE.MeshBasicMaterial({ color: 0xb99f76, fog: false }));
-  };
 
   let t = 0;
   const update = (dt) => {
@@ -172,5 +163,5 @@ export function createCathedral({ z0, mats, lowQuality = false }) {
     const s = Math.max(0, Math.min(1, k / .7)); uni.uCut.value = k < .002 ? 100 : 13.6 - s * s * (3 - 2 * s) * 5.2;
   };
 
-  return { group, materials, ready: Promise.all(loads), candelabra, update, setOpen };
+  return { group, materials, ready: Promise.all(loads), update, setOpen };
 }

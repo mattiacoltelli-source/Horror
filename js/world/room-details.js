@@ -35,8 +35,15 @@ export function decorateRoom(id, group, { mats, rats, room } = {}) {
     if(PKEY==='elisa'||PKEY==='yana'){const T=PKEY==='elisa'?'PAGLIACCINA\nSEXY':'Я ТЕБЕ\nБАЧУ',ta=bloodText(T).aspect;paint([{text:T,aspect:ta,p:[1.38,PKEY==='elisa'?1.6:1.4,-42.4],wall:'-x',w:Math.min((PKEY==='elisa'?.75:.7)*ta,PKEY==='elisa'?2.2:1.7)}]);}
   }
   if(id==='hall'){
-    fresco([{...pic('mural_ritual',1.8534,5.97,2.6,-56.95,'-x',4.7,0),a:.94,glow:.14}]);
-    const hz=Z_END-.35,hs=fit(hz,hz-3.15,'h',0,width('h')+1);paint([{...spec('h'),p:[-5.99,1.7,hs.z],wall:'+x',w:hs.w},{...spec('h'),p:[5.99,1.7,hs.z],wall:'-x',w:hs.w}]);
+    const hz=Z_END-.35;
+    if(room?.cathedral){   // la scritta sta sulla muratura chiara che chiude il primo arco, ai due lati
+      for(const m of paint([-1,1].map(s=>({...spec('h'),p:[s*6.12,1.9,hz-2],wall:s<0?'+x':'-x',w:2.3})))){   // sangue fresco e pieno: deve leggersi nel buio
+        const k=m.material;m.material=new THREE.MeshBasicMaterial({map:k.map,color:new THREE.Color(.42,.025,.02),transparent:true,depthWrite:false});k.dispose();   // senza riflessi: la torcia non la sbianca
+      }
+    }else{
+      fresco([{...pic('mural_ritual',1.8534,5.97,2.6,-56.95,'-x',4.7,0),a:.94,glow:.14}]);
+      const hs=fit(hz,hz-3.15,'h',0,width('h')+1);paint([{...spec('h'),p:[-5.99,1.7,hs.z],wall:'+x',w:hs.w},{...spec('h'),p:[5.99,1.7,hs.z],wall:'-x',w:hs.w}]);
+    }
   }
   if(id==='cellar'){
     rat({x:2.2,z:-204.5,ry:2.2,hide:[[3.6,-205.6],[3.75,-208]]});rat({x:-2.4,z:-215,ry:.9,hide:[[-3.7,-218],[-3.65,-222.8]]});

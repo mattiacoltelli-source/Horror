@@ -42,9 +42,9 @@ export function createHall({ scene, mats, lights, alice = null, cathedral = fals
   const room = buildRoom(CT ? CT.materials : mats, { z0: HZ, w: CT ? CATHEDRAL.width : 12, l: 40, separateCeiling: openable, door: { w: DOOR.w, h: DOOR.h }, seed: 11,
     ...(CT ? { h: CATHEDRAL.h, wall: 'cwall', floor: 'cfloor', ceil: 'cceil', ceilingShade: .3, dark: 1, openEnd: true }
       : { h: 6, wall: 'brick', floor: 'hfloor', ceil: 'stone', pillarEvery: 6, dark: 0.9 }) });
-  grp.add(room.group); H.bounds = room.bounds;
+  grp.add(room.group); H.bounds = room.bounds; H.cathedral = !!CT;
   if (CT) { grp.add(CT.group); resources.push(CT.ready); H.bounds = [-CATHEDRAL.xBound, CATHEDRAL.xBound, room.bounds[2], room.bounds[3]]; } else decorHall(grp, HZ);
-  AL?.gate?.openRoof?.(room.ceiling, CT ? { y: CATHEDRAL.apex + .1, onRoof: CT.setOpen, stone: { color: 0xa8a8b0, emissive: 0x8496bd } } : undefined);
+  AL?.gate?.openRoof?.(room.ceiling, CT ? { y: CATHEDRAL.apex + .1, onRoof: CT.setOpen, stone: { color: 0x6c6c74, emissive: 0x333c55 } } : undefined);
   // grande apertura luminosa in fondo (è il controluce delle sagome)
   const wc = document.createElement('canvas'); wc.width = 256; wc.height = 256; const wg = wc.getContext('2d');
   const rg = wg.createRadialGradient(128, 150, 10, 128, 150, 128); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(.55, 'rgba(255,255,255,.8)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
@@ -143,17 +143,19 @@ export function createHall({ scene, mats, lights, alice = null, cathedral = fals
   // e a ogni passo ha la luce alle spalle. Corpo in ghisa scura, luce calda di lampione; la lampadina pulsa.
   const lampAnchors = [[1.3, 3.55, HZ - 23], [-3.4, 3.55, HZ - 36], [3.6, 3.55, HZ - 36.5]], lampBulbs = [], lampGlows = [];
   if (AL) lampAnchors[0] = [-3.5, 3.55, HZ - 11.5];   // Alice: il lampione di mezzo sala si sposta verso l'ingresso, cosi' il portale non lo copre e la sala resta leggibile
+  if (CT) lampAnchors.splice(1, 2, [3.9, 3.55, HZ - 20], [-3.6, 3.55, HZ - 32]);   // cattedrale: tre lampioni sparsi nel buio
   const gcv = document.createElement('canvas'); gcv.width = gcv.height = 128; const gg2 = gcv.getContext('2d'); const gr2 = gg2.createRadialGradient(64, 64, 2, 64, 64, 62);
   gr2.addColorStop(0, 'rgba(255,240,200,1)'); gr2.addColorStop(.18, 'rgba(255,200,120,.75)'); gr2.addColorStop(.5, 'rgba(255,150,60,.18)'); gr2.addColorStop(1, 'rgba(255,120,40,0)'); gg2.fillStyle = gr2; gg2.fillRect(0, 0, 128, 128);
   const glowTex = new THREE.CanvasTexture(gcv);
   resources.push(new Promise(resolve => new GLTFLoader().load('assets/models/slamp1.glb', (g) => { lampAnchors.forEach(([x, y, z], i) => {
-    if (!CT) { const o = g.scene.clone(true); o.position.set(x, 0, z); o.rotation.y = i * 0.9 - 0.4; grp.add(o); }
+    { const o = g.scene.clone(true); o.position.set(x, 0, z); o.rotation.y = i * 0.9 - 0.4; grp.add(o); }
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd9a0, fog: false })); bulb.position.set(x, y + 0.06, z); grp.add(bulb); lampBulbs[i] = bulb;
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffb860, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true, opacity: 0 }));
     sp.scale.setScalar(2.6); sp.position.set(x, y + 0.06, z); grp.add(sp); lampGlows[i] = sp;
-  }); CT?.candelabra(lampAnchors); resolve(); }, undefined, () => resolve())));
+  }); resolve(); }, undefined, () => resolve())));
   H.setDist = (d) => { H.dist = d; crowd.position.z = Z_END - d; };
   H.enable = () => { H.active = true; grp.visible = true; H.setDist(H.dist); floorMist.reset(); lights?.setLamps(lampAnchors.map(([x, y, z]) => [x, y - 0.1, z]), 3.4, 0xffc27a); [0, 1, 2].forEach((i) => lights?.lamp(i, 'off'));
+    if (CT) [0, 1].forEach((i) => { const L = lights?.lamps?.[i]; if (L) L.broken = i ? .5 : 1; });   // guasti: il primo singhiozza spesso, il secondo ogni tanto
     if (AL) { floorMist.update(5, 1, 1); floorMist.mesh.visible = true; floorMist.mesh.material.uniforms.uCeiling.value = 1.25; AL.enable(); } };   // Alice: la nebbia c'e' gia' tutta all'ingresso
   H.lightOn = () => { H.target = 1; H.dark = false; H.flick = 1.1; [0, 1, 2].forEach((i) => lights?.lamp(i, 'flicker', 0.8 + i * 0.3)); setTimeout(() => { if (H.target === 1 && !H.dark) [0, 1, 2].forEach((i) => lights?.lamp(i, 'pulse')); }, 1500); };
   // fase del teletrasporto: i lampioni si spengono per ~1 secondo, buio totale; la folla si sposta dentro quel buio
@@ -174,7 +176,7 @@ export function createHall({ scene, mats, lights, alice = null, cathedral = fals
     glowMat.opacity = Math.min(1, v) * 0.38;
     rimU.value = Math.min(1, v) * (0.5 + 0.5 * lampPulse());
     if (AL) {   // Alice: niente folla; nebbia sempre piena, lampioni guidati dal portale
-      floorMist.update(dt, CT ? .5 : 1, 1); CT?.update(dt, cam); AL.update(dt, cam); AL.tuner?.update(dt, AL.tuneParams);
+      floorMist.update(dt, CT ? .85 : 1, 1); CT?.update(dt, cam); AL.update(dt, cam); AL.tuner?.update(dt, AL.tuneParams);
       lights?.lamps?.forEach((L, i) => { const lv = L.level ?? 0; if (lampGlows[i]) { lampGlows[i].material.opacity = Math.min(1, lv) * 0.85; lampBulbs[i].material.color.setRGB(1, 0.78 + 0.1 * lv, 0.45 + 0.3 * lv).multiplyScalar(0.25 + 0.9 * lv); } });
       scene.fog.density += (0.034 - scene.fog.density) * Math.min(1, dt * 2);
       return;

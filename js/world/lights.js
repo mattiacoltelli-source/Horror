@@ -86,6 +86,11 @@ export function createLights(scene, camera) {
           k = 0.9 + Math.sin(L.t * 3.1 + L.i) * 0.03;
           if (Math.random() < 0.0008) { L.mode = 'flicker'; L.modeT = 0.25 + Math.random() * 0.4; }
         }
+        if (L.broken && L.mode !== 'off') {   // lampione guasto: a raffiche si spegne e riparte
+          L.bt = (L.bt ?? 1) - dt;
+          if (L.bt <= 0) { L.burst = !L.burst; L.bt = L.burst ? .2 + Math.random() * .9 : (.7 + Math.random() * 2.6) / L.broken; }
+          if (L.burst) k *= Math.sin(L.t * 47) + Math.random() > .55 ? 1.05 : .05;
+        }
         L.level = k;
       }
       // assegna le 2 luci alle lampade più vicine al giocatore
