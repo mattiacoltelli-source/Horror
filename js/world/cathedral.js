@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { wetFloor } from './wet-floor.js';
 import { createVaultBreak } from './vault-break.js';
+import { loadStatue, statueGeometry, statueMaterial } from './statue-relief.js';
 
 export const CATHEDRAL = { width: 15.6, h: 13.4, wallH: 10.86, halfW: 6, bay: 4, bays: 10, spring: 10.7, apex: 13.1, xBound: 5.15, haze: 0x07090f, hazeDensity: .034 };
 const C = CATHEDRAL;
@@ -90,14 +91,23 @@ export function createCathedral({ z0, mats, lowQuality = false }) {
     col(.17, .2, 7.95, 10.2, 110, 172, 245, 390);
   }
   add(shafts, painted(bayC, { glow: .26, lit: .62 }));
-  // nelle navatelle, dietro gli archi: le nicchie con le statue (ritagliate dalla parete di fondo), nella penombra
-  const niches = [];
+  // nelle navatelle, dietro gli archi: parete in ombra e statue vere, a tutto tondo, sul loro basamento, girate verso chi entra
+  const niches = [], plinths = [], spots = { santo: [], angelo: [], suora: [] }, kinds = Object.keys(spots);
   for (const sx of [-1, 1]) bays.forEach((z, i) => {
     if (i === 0) return;
-    const left = (i + (sx > 0 ? 1 : 0)) % 2;
-    niches.push(uvRect(new THREE.PlaneGeometry(3.6, 4.6), left ? 0 : 808 / 1024, left ? 216 / 1024 : 1, 1 - 800 / 1024, 1 - 525 / 1024).rotateY(-sx * Math.PI / 2).translate(sx * 7.7, 2.3, z));
+    niches.push(uvRect(new THREE.PlaneGeometry(3.6, 4.6), 0, 3.6 / 3.2, 0, 4.6 / 3.2).rotateY(-sx * Math.PI / 2).translate(sx * 7.7, 2.3, z));
+    for (const [w, h, y] of [[1.04, .14, 0], [.82, .58, .14], [.98, .12, .72]]) plinths.push(uvRect(new THREE.BoxGeometry(w, h, w), .02, .02 + w * .07, .02, .02 + h * .07).translate(sx * 6.85, y + h / 2, z));
+    spots[kinds[(i + (sx > 0 ? 1 : 0)) % 3]].push([sx * 6.85, .84, z, -sx * (Math.PI / 2 - .42)]);
   });
-  add(niches, painted(endC, { glow: .18, lit: .3 }));
+  add(niches, atmo(new THREE.MeshLambertMaterial({ map: wallC, emissiveMap: wallC, emissive: new THREE.Color(.035, .042, .07), color: 0x302e36 }), { haze: .9 }));
+  add(plinths, atmo(new THREE.MeshLambertMaterial({ map: wallC, emissiveMap: wallC, emissive: new THREE.Color(.09, .09, .11), color: 0x77747a }), { haze: .8, moon: .14 }));
+  const at = new THREE.Object3D();
+  for (const [name, list] of Object.entries(spots)) {
+    const st = loadStatue(name), mesh = new THREE.InstancedMesh(new THREE.BufferGeometry(), atmo(statueMaterial(st.map, { glow: .27, tint: 0xd5d2da }), { haze: .75, moon: .3 }), list.length);
+    list.forEach(([x, y, z, turn], i) => { at.position.set(x, y, z); at.rotation.set(0, turn, 0); at.updateMatrix(); mesh.setMatrixAt(i, at.matrix); });
+    mesh.name = 'statue-' + name; mesh.visible = false; mesh.frustumCulled = false; group.add(mesh);
+    loads.push(st.ready.then((d) => { if (!d) return; mesh.geometry.dispose(); mesh.geometry = statueGeometry(d, 2.85, lowQuality ? 26 : 36, lowQuality ? 60 : 82); mesh.visible = true; }));
+  }
   const infill = [-1, 1].map((sx) => uvRect(new THREE.PlaneGeometry(2.7, 4.7), 0, 2.7 / 3.2, 0, 4.7 / 3.2).rotateY(-sx * Math.PI / 2).translate(sx * 6.15, 2.35, bays[0]));
   add(infill, atmo(new THREE.MeshLambertMaterial({ map: wallC, emissiveMap: wallC, emissive: new THREE.Color(.5, .47, .4), color: 0xd8cfbb }), { haze: .6 }));
 

@@ -1,7 +1,8 @@
 // IL CAMPANILE: la torre come vano di campana. Legno, ballatoi e scala rotta lungo i muri, campana appesa, finestre gotiche, altare e candele.
 // Tutto statico e unito per materiale (una draw call ciascuno); il pavimento resta libero per il combattimento. Nessuna luce in piu'.
 import * as THREE from 'three';
-import { propMaterials, bell, plinth, statue, niche, altar, rock } from './belfry-props.js';
+import { propMaterials, bell, plinth, niche, altar, rock } from './belfry-props.js';
+import { loadStatue, statueGeometry, statueMaterial } from './statue-relief.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 
@@ -98,7 +99,10 @@ export function createBelfry({ group, mats, z0, w, l, h, lamps }) {
   for (let i = 0; i < 18; i++) { const r = .07 + (i * 37 % 11) / 80; rock(K, -4.9 + (i * 53 % 17) / 14, r * .55, Z(15.9 + (i * 29 % 23) / 14), r, i + 1); }
   // il busto poggia su un basamento di pietra; la statua senza testa e' nell'angolo di destra
   place(-6.1, 0, Z(15.5), Math.PI / 2, () => plinth(K, .95, .38));
-  place(hw - 2.0, 0, Z(17.25), -.45, () => statue(K));
+  place(hw - 2.0, 0, Z(17.25), -.45, () => plinth(K, .86, .5));
+  const lady = loadStatue('senzatesta'), idol = new THREE.Mesh(new THREE.BufferGeometry(), statueMaterial(lady.map, { glow: .03, tint: 0xaca89e }));
+  idol.name = 'statua-senza-testa'; idol.position.set(hw - 2.0, .85, Z(17.25)); idol.rotation.y = -.45; idol.visible = false; root.add(idol);
+  const statueReady = lady.ready.then((d) => { if (!d) return; idol.geometry.dispose(); idol.geometry = statueGeometry(d, 1.55, 56, 128); idol.visible = true; });
 
   // ── candelabro a terra (la sua luce calda e' quella della vecchia stufa) e bracci a muro ──
   const cx = -2.4, cz = Z(6.5);
@@ -134,5 +138,5 @@ export function createBelfry({ group, mats, z0, w, l, h, lamps }) {
     bins.clear();
   }
   flush(root);
-  return { group: root, fixtures, ready: Promise.resolve(), update: (t) => { flameM.opacity = .88 + Math.sin(t * 11) * .07 + Math.sin(t * 27) * .05; } };
+  return { group: root, fixtures, ready: statueReady, update: (t) => { flameM.opacity = .88 + Math.sin(t * 11) * .07 + Math.sin(t * 27) * .05; } };
 }
