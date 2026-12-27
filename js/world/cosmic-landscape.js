@@ -50,10 +50,10 @@ export function createCosmicLandscape({x,z,xStart=x+.4,uvScale=[1.6,1.6]}) {
     return (.90-.28*outside)*(.85+.15*patches)*(1-.30*smooth(22,55,distance));
   };
   // The playable strip is exactly flat, matching the existing XZ controller.
-  // It now reaches the existing boulders, including a full footprint and mesh
-  // interpolation margin. Relief/mountains stay outside; no per-frame height work.
+  // It reaches beyond anything the player can walk before being pulled back, so
+  // nothing ever stops them. Relief stays outside; no per-frame height work.
   const height=(wx,wz)=>{
-    const forward=wx-x,cross=Math.abs(wz-z),off=Math.hypot(Math.max(0,cross-1.1),Math.max(0,forward-15));
+    const forward=wx-x,cross=Math.abs(wz-z),off=Math.hypot(Math.max(0,cross-1.1),Math.max(0,forward-34));
     const amount=smooth(0,4,off),dist=Math.hypot(forward,cross);
     const broad=noise(wx*.10,wz*.10)*.66+noise(wx*.23+7,wz*.23)*.34;
     const ridge=1-Math.abs(2*noise(wx*.17+23,wz*.17-7)-1);

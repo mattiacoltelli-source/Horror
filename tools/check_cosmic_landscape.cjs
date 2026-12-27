@@ -82,7 +82,7 @@ const root=path.resolve(__dirname,'..');
     assert.equal(n.count,g.attributes.position.count);
     for(let i=0;i<n.count;i++)assert.ok(Math.abs(Math.hypot(n.getX(i),n.getY(i),n.getZ(i))-1)<1e-5,'valid geometric normals');
   }
-  for(let x=1.8;x<=15.52;x+=.1)for(const offset of [-.82,-.5,0,.5,.82])assert.ok(Math.abs(landscape.height(x,-4.5+offset)+.02)<1e-8,'player footprint stays flat');
+  for(let x=1.8;x<=34.4;x+=.1)for(const offset of [-.82,-.5,0,.5,.82])assert.ok(Math.abs(landscape.height(x,-4.5+offset)+.02)<1e-8,'player footprint stays flat');
   const terrainPositions=landscape.group.getObjectByName('cosmo-terreno').geometry.attributes.position;let guardVertices=0;
   for(let i=0;i<terrainPositions.count;i++)if(terrainPositions.getX(i)<16&&Math.abs(terrainPositions.getZ(i)+4.5)<=.840001){
     assert.ok(Math.abs(terrainPositions.getY(i)+.02)<1e-6,'rendered walking strip is flat too');

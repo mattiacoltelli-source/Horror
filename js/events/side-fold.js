@@ -200,8 +200,9 @@ export function createSideFold({ scene, tunnel, mats, wall, ashlar, player, came
   // Paesaggio nella scena principale: terreno e massi statici, stelle a 360 gradi e galassia separata.
   // Sei draw call, nessun secondo render. Sfarfallio, blackout e ritorno restano quelli esistenti.
   RP.visible = true; for (const o of slabs) o.visible = false; GL.visible = false; winQuad.visible = false; SKY.visible = false; spill.visible = spillSp.visible = false; for (const o of fallback) o.visible = false; frame2.visible = false; frameL.visible = false;
-  // Reach the existing boulders, within the floor restored after the blackout.
-  const PX0 = XD + 0.4, PXMAX = PEND - 0.7, PZH = 0.5, FRONT = XD + 0.62;
+  // Sul pianeta non c'e' un muro da sentire: il limite (FAR) sta oltre il punto in cui si viene risucchiati nel tunnel.
+  const PXMAX = XD + 33, NEAR_HER = XD + 22, PULL = XD + 2, PZH = 0.5, FRONT = XD + 0.62;
+  const reducedMotion = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const landscape = createCosmicLandscape({ x: XD, z: ZR, xStart: SV, uvScale: [fu, fv] });
   const PL = landscape.group; G.add(PL);
   // Guardando indietro dal pianeta: costone di roccia che nasconde il retro del tunnel e arco di pietra intorno alla bocca.
@@ -248,6 +249,8 @@ export function createSideFold({ scene, tunnel, mats, wall, ashlar, player, came
     if (st === 'explore') { sky(0.85 + 0.12 * Math.sin(tt * 0.7));
       if (P.x < XD - 0.05) { F.state = 'idle'; F.departurePending=false; collapseGate?.reset(); visitor?.end(); return; }
       if (visitor?.devouring) { sky(visitor.light); if (visitor.sated) { F.state = 'flicker'; F.t = 0; flickerT = 0; instab?.push?.(0.6, 6); } return; }   // il cielo si spegne dentro di lui, poi lo sfarfallio di sempre
+      // Arrivati quasi sotto di lei non si aspetta lo sguardo: ti inghiotte subito.
+      if (P.x > NEAR_HER && visitor?.present && visitor.t > 13.5) { visitor.devour(); audio.swell?.(3.2, 0.55); return; }
       if (P.x > XD + 3.2 || F.t > 9) F.departurePending=true;
       if(F.departurePending)collapseGate?.update(dt,true);
       // Allow the longer walk and a short pause at the rocks before the same
@@ -255,15 +258,20 @@ export function createSideFold({ scene, tunnel, mats, wall, ashlar, player, came
       if(F.departurePending&&F.t>10.5&&!visitor?.busy&&(!collapseGate||collapseGate.state==='fired')) { if (visitor?.present) { visitor.devour(); audio.swell?.(3.2, 0.55); return; } F.state = 'flicker'; F.t = 0; audio.swell?.(1.4, 0.4); instab?.push?.(0.6, 6); } return; }
     if (st === 'flicker') {   // il cielo sfarfalla come una lampadina difettosa, sempre piu' spezzato
       flickerT -= dt; if (flickerT <= 0) { flickerT = 0.04 + Math.random() * 0.11; const env = Math.min(1, F.t / 1.4); lv = Math.random() < 0.3 + 0.5 * env ? 0.02 + Math.random() * 0.2 : 0.55 + 0.45 * (1 - env); }
-      sky(lv); if (F.t > 1.4) { F.state = 'dark'; F.t = 0; F.tp = false; sky(0); surface(0); ov().style.transition = 'opacity .1s'; ov().style.opacity = '1'; audio.lightOff?.(); audio.scare?.(); } return; }
+      sky(lv);
+      // il risucchio: senza comandi si vola all'indietro fino alla bocca del tunnel, sempre piu' veloci
+      if (!reducedMotion && P.x > PULL) { if (F.pullFrom === undefined) { F.pullFrom = P.x; F.pullZ = P.z; F.froze = !player.frozen; player.frozen = true; player.addShake?.(0.9); }
+        const k = Math.min(1, F.t / 1.3) ** 3; P.x = F.pullFrom + (PULL - F.pullFrom) * k; P.z = F.pullZ + (ZR - F.pullZ) * Math.min(1, k * 3); }
+      if (F.t > 1.4) { F.state = 'dark'; F.t = 0; F.tp = false; sky(0); surface(0); ov().style.transition = 'opacity .1s'; ov().style.opacity = '1'; audio.lightOff?.(); audio.scare?.(); } return; }
     if (st === 'dark') {   // buio assoluto: si ripristina tutto e si torna nel corridoio originale (stesso gameplay, nessun caricamento)
-      if (F.t > 0.45 && !F.tp) { F.tp = true; PL.visible = false; visitor?.end(); nearWalls.visible = false; farWalls.visible = false; mainFloor.visible = false; FW.visible = true; ceilFar.visible = true;   // il pianeta non c'e' piu': il passaggio e' un normale corridoio chiuso e ci si ritrova alla stessa profondita', girati verso il tunnel
-        signIn.visible = false; signOut.position.set(-W + 0.03, 1.2, ZR); signOut.visible = true; player.yaw += Math.PI; player.pitch = 0; lampAll('on', 1); }
-      if (F.t > .9) { F.state = 'exit'; F.t = 0; ov().style.transition = 'opacity .9s'; ov().style.opacity = '0'; audio.lightOn?.(); } return; }
+      if (F.t > 0.45 && !F.tp) { F.tp = true; PL.visible = false; visitor?.end(); nearWalls.visible = false; farWalls.visible = false; mainFloor.visible = false; FW.visible = true; ceilFar.visible = true;   // il pianeta non c'e' piu': il passaggio e' un normale corridoio chiuso e ci si ritrova scaraventati nel tunnel, rivolti verso l'uscita col cartello sulla sinistra
+        signIn.visible = false; signOut.position.set(-W + 0.03, 1.2, ZR); signOut.visible = true; P.x = 0.4; P.z = ZR + 1.3; player.yaw = 0.68; player.pitch = 0; player.speedNow = 0; player.addShake?.(1.1); lampAll('on', 1); }
+      if (F.t > .9) { F.state = 'exit'; F.t = 0; ov().style.transition = 'opacity .9s'; ov().style.opacity = '0'; audio.lightOn?.(); unpull(); } return; }
     if (st === 'exit') { if (F.t > 1.2) { F.state = 'done'; F.done = true; } return; }
   };
+  const unpull = () => { if (F.froze) player.frozen = false; F.froze = false; F.pullFrom = undefined; };
   F.applyCamera = () => landscape.followCamera(camera);
-  F.reset = () => { visitor?.end(); ov().style.transition = 'opacity .1s'; ov().style.opacity = '0'; F.tp = false; F.state = 'idle'; F.t = 0; F.done = false; PL.visible = true; nearWalls.visible = true; farWalls.visible = true; mainFloor.visible = true; FW.visible = false; ceilFar.visible = false; sky(0.85); surface(.85); signOut.visible = false; signIn.visible = true; frameR.visible = true; RP.visible = true; if (tunnel.userData.plugs) { tunnel.userData.plugs[0].visible = false; tunnel.userData.plugs[1].visible = true; tunnel.userData.plugs[2].visible = true; } player.constrainMove = cmP; };
+  F.reset = () => { unpull(); visitor?.end(); ov().style.transition = 'opacity .1s'; ov().style.opacity = '0'; F.tp = false; F.state = 'idle'; F.t = 0; F.done = false; PL.visible = true; nearWalls.visible = true; farWalls.visible = true; mainFloor.visible = true; FW.visible = false; ceilFar.visible = false; sky(0.85); surface(.85); signOut.visible = false; signIn.visible = true; frameR.visible = true; RP.visible = true; if (tunnel.userData.plugs) { tunnel.userData.plugs[0].visible = false; tunnel.userData.plugs[1].visible = true; tunnel.userData.plugs[2].visible = true; } player.constrainMove = cmP; };
   const resetFold=F.reset;F.reset=()=>{F.departurePending=false;collapseGate?.reset();resetFold();};
   // animazioni leggere della stanza (raggi che respirano, polvere che sale, frammenti che ruotano)
   F.animate = (dt) => { for (let i = 0; i < runeMats.length; i++) runeMats[i].opacity = 0.32 + 0.3 * (0.5 + 0.5 * Math.sin(tt * 0.9 + i * 1.7)) * (0.7 + 0.3 * Math.sin(tt * 4.1 + i * 3.1)); for (const d of dustSets) { const a = d.pts.geometry.attributes.position; for (let i = 0; i < d.pd.length; i++) { const k = (tt * d.pd[i][1] + d.pd[i][0] * 3) % 1; a.array[i * 3] = d.side * (W - 0.1 - k * 0.5); a.array[i * 3 + 1] = 0.15 + k * 1.9 * (0.5 + d.pd[i][0]); a.array[i * 3 + 2] = d.zc + d.pd[i][2] * 1.8 + Math.sin(tt * 0.5 + i) * 0.1; } a.needsUpdate = true; }
