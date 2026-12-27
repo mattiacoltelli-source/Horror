@@ -35,10 +35,83 @@ for m, a in ((mf, front), (ms, side), (mb, back)):     # l'ombra chiara sul pavi
     m[640:] &= a[640:].sum(2) < 330
     m[705:] = False
 BCX = float(np.mean(np.where(mb[40:100])[1]))
-W = front.shape[1] + side.shape[1] + back.shape[1]; H = front.shape[0]
-atlas = np.concatenate([np.dstack((bleed(a, m), m * 255)) for a, m in ((front, mf), (side, ms), (back, mb))], axis=1)
 os.makedirs(OUT, exist_ok=True)
-Image.fromarray(atlas.astype(np.uint8), 'RGBA').save(f'{OUT}/boia.webp', quality=88, method=6, exact=True)
+H = front.shape[0]
+
+def clean_side():          # la vista di lato senza il braccio, ricoperto con stoffa presa li' accanto
+    im = Image.new('L', (side.shape[1], side.shape[0])); d = ImageDraw.Draw(im)
+    d.polygon([(168, 172), (222, 172), (236, 205), (234, 262), (226, 305), (222, 345), (205, 385), (192, 410), (188, 448), (134, 450), (132, 405), (146, 370), (156, 300), (176, 262), (158, 215)], fill=255)
+    arm = np.asarray(im.filter(ImageFilter.MaxFilter(7))) > 0
+    out = side.copy(); ys, xs = np.where(arm)
+    tri = lambda v, n: np.abs((v % (2 * n)) - n)                      # ripetizione a specchio
+    for y, x in zip(ys, xs):
+        if y < 296:   out[y, x] = back[232 + int(tri(y, 50)), 190 + int(tri(x, 45))]      # busto
+        elif y < 338: out[y, x] = side[y, 108 + int(tri(x, 30))]                             # cintura, in orizzontale
+        else:         out[y, x] = side[455 + int(tri(y - 338, 110)), min(225, max(120, x))]  # veste
+    soft = np.asarray(im.filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.GaussianBlur(3)), np.float32)[..., None] / 255
+    return side * (1 - soft) + out * soft
+body_side = clean_side(); mbs = ms.copy()
+
+PH = {'front': (bleed(front, mf, 30), mf), 'back': (bleed(back, mb, 30), mb), 'side': (bleed(body_side, mbs, 30), mbs), 'arm': (bleed(side, ms, 30), ms)}
+
+def sample(img, x, y):                  # lettura bilineare
+    h, w = img.shape[:2]
+    x = np.clip(x, 0, w - 1.001); y = np.clip(y, 0, h - 1.001)
+    x0, y0 = x.astype(int), y.astype(int); fx, fy = (x - x0)[..., None], (y - y0)[..., None]
+    return (img[y0, x0] * (1 - fx) * (1 - fy) + img[y0, x0 + 1] * fx * (1 - fy) + img[y0 + 1, x0] * (1 - fx) * fy + img[y0 + 1, x0 + 1] * fx * fy)
+
+def spans(m):                           # primo e ultimo pixel pieno di ogni riga
+    lo, hi = np.zeros(m.shape[0]), np.zeros(m.shape[0]); last = (100, 200)
+    for y in range(m.shape[0]):
+        xs = np.where(m[y])[0]
+        if len(xs) > 6: last = (xs[0], xs[-1])
+        lo[y], hi[y] = last
+    k = np.ones(9) / 9
+    return np.convolve(np.pad(lo, 4, mode='edge'), k, 'valid'), np.convolve(np.pad(hi, 4, mode='edge'), k, 'valid')
+SIDE_SPAN = spans(ms)
+ARM_SIDE = [(170, 165, 228), (220, 165, 232), (260, 175, 228), (300, 170, 222), (340, 160, 212), (380, 146, 196), (420, 138, 185), (445, 138, 178)]
+
+ATLAS = 1024
+atlas = np.zeros((ATLAS, ATLAS, 4), np.float32)
+
+def bake(tile, rows, kind, power):
+    tx, ty, tw, th_ = tile
+    ry = np.array([r[0] for r in rows])
+    y = np.linspace(ry[0], ry[-1], th_)[:, None] * np.ones((1, tw))
+    l, r, zf, zb = [np.interp(y, ry, np.array([row[i] for row in rows])) for i in (1, 2, 3, 4)]
+    th = 2 * math.pi * np.linspace(0, 1, tw)[None, :] * np.ones((th_, 1)) - math.pi / 2
+    c, sn = np.cos(th), np.sin(th)
+    ex = np.sign(c) * np.abs(c) ** (2 / power); ez = np.sign(sn) * np.abs(sn) ** (2 / power)
+    cx, hw = (l + r) / 2, (r - l) / 2
+    zc, hd = (zf + zb) / 2, (zb - zf) / 2
+    sz = zc - hd * ez
+    fu = cx + hw * ex * .9
+    front_c = sample(PH['front'][0], fu, y); back_c = sample(PH['back'][0], BCX - (fu - CX), y)
+    frac = np.clip((sz - (zc - hd)) / np.maximum(1, 2 * hd), 0, 1)
+    if kind == 'arm':
+        lo = np.interp(y, [a[0] for a in ARM_SIDE], [a[1] for a in ARM_SIDE]); hi = np.interp(y, [a[0] for a in ARM_SIDE], [a[2] for a in ARM_SIDE]); src = 'arm'
+    else:
+        lo = np.interp(y, np.arange(len(SIDE_SPAN[0])), SIDE_SPAN[0]); hi = np.interp(y, np.arange(len(SIDE_SPAN[1])), SIDE_SPAN[1]); src = 'side'
+        if kind == 'leg': lo, hi = np.maximum(lo, 146), np.minimum(hi, 222)
+    side_c = sample(PH[src][0], lo + 4 + frac * np.maximum(1, hi - lo - 8), y)
+    wf = np.maximum(sn, 0) ** 4; wb = np.maximum(-sn, 0) ** 4; ws = np.abs(c) ** 4
+    if kind == 'leg': ws = ws * np.clip((y - 590) / 25, 0, 1) + 1e-4
+    tot = wf + wb + ws
+    col = (front_c * wf[..., None] + back_c * wb[..., None] + side_c * ws[..., None]) / tot[..., None]
+    au = np.clip(cx + hw * np.arctan2(c, np.abs(sn)) / (math.pi / 2) * .86, l + 2, np.maximum(l + 2, r - 2))
+    af = sample(mf[..., None].astype(np.float32), au, y)[..., 0]
+    ab = sample(mb[..., None].astype(np.float32), BCX - (au - CX), y)[..., 0]
+    alpha = np.where(sn >= 0, af, ab)
+    if kind == 'arm' and ry[0] < 200:                                 # la cima della spalla sta sotto il mantello: stoffa, non pelle
+        cloth = sample(PH['back'][0], 190 + np.abs((fu * 2 % 90) - 45), 236 + np.abs((y * 2 % 80) - 40))
+        t = np.clip((204 - y) / 12, 0, 1)[..., None]; col = col * (1 - t) + cloth * t
+    if kind in ('arm', 'head') or (kind == 'body' and ry[0] < 200):
+        top = y < ry[0] + 12; alpha = np.where(top, 1, alpha)         # niente fori in cima
+        if kind == 'head': col = np.where(top[..., None], sample(PH['back'][0], BCX - (fu - CX) * .5, y + 14), col)
+    atlas[ty:ty + th_, tx:tx + tw, :3] = col; atlas[ty:ty + th_, tx:tx + tw, 3] = alpha * 255
+    for k in range(1, 4):                                             # margine: niente righe scure fra un pezzo e l'altro
+        if ty - k >= 0: atlas[ty - k, tx:tx + tw] = atlas[ty, tx:tx + tw]
+        if ty + th_ + k - 1 < ATLAS: atlas[ty + th_ + k - 1, tx:tx + tw] = atlas[ty + th_ - 1, tx:tx + tw]
 
 def poly(p):
     im = Image.new('1', (front.shape[1], H)); ImageDraw.Draw(im).polygon(p, fill=1)
@@ -75,10 +148,13 @@ def w_arm(s): return lambda px, py: chain(py, [(0, 0, 'chest'), (185, 222, 'uarm
 def w_leg(s): return lambda px, py: chain(py, [(0, 0, 'thigh' + s), (485, 535, 'shin' + s), (648, 676, 'foot' + s)])
 
 V, UV, SI, SW, IDX = [], [], [], [], []
-WRAP = {}   # vertice -> (u avvolta attorno al corpo, bordo sinistro, bordo destro)
 NS = 26
 
-def loft(polygon, y0, y1, step, depth, weight, sides=False, hidden=None, cap=True, power=2.3):
+def uvmap(tile, fu, fv):
+    tx, ty, tw, th_ = tile
+    return [round((tx + .5 + fu * (tw - 1)) / ATLAS, 5), round(1 - (ty + .5 + fv * (th_ - 1)) / ATLAS, 5)]
+
+def loft(tile, kind, polygon, y0, y1, step, depth, weight, hidden=None, cap=True, power=2.3):
     m = mf & poly(polygon); rows = []
     ys = list(np.arange(y0, y1, step)) + [y1]
     for y in ys:
@@ -94,71 +170,52 @@ def loft(polygon, y0, y1, step, depth, weight, sides=False, hidden=None, cap=Tru
             v = np.array([r[col] for r in rows]); v = np.convolve(np.pad(v, 2, mode='edge'), np.ones(5) / 5, 'valid')
             rows = [tuple(float(v[i]) if j == col else r[j] for j in range(4)) for i, r in enumerate(rows)]
     base = len(V) // 3
-    for y, l, r, sample in rows:
+    geo = []
+    for y, l, r, _ in rows:
         cx, hw = (l + r) / 2, max(2.0, (r - l) / 2)
         if depth is None: zf, zb = lerp_table([(195, 122, 215), (300, 140, 210), (390, 135, 188), (440, 140, 180)], y); half = min((zb - zf) / 2, hw * 1.05); zc, hd = (zf + zb) / 2, half
         else: zf, zb = lerp_table(depth, y); zc, hd = (zf + zb) / 2, (zb - zf) / 2
+        geo.append((y, cx - hw, cx + hw, zc - hd, zc + hd))
         for k in range(NS + 1):
             th = 2 * math.pi * k / NS - math.pi / 2                 # parte da dietro: la cucitura resta nascosta
             c, s_ = math.cos(th), math.sin(th)
             ex = math.copysign(abs(c) ** (2 / power), c); ez = math.copysign(abs(s_) ** (2 / power), s_)
             px = cx + hw * ex; sz = zc - hd * ez                     # ez>0 = davanti
-            WRAP[len(V) // 3] = (cx + hw * math.atan2(c, abs(s_)) / (math.pi / 2), cx - hw, cx + hw)   # passo uniforme: i fianchi non si stirano
             V.extend([(px - CX) * S, (FLOOR - y) * S, (AXIS - sz) * S])
+            UV.extend(uvmap(tile, k / NS, (y - rows[0][0]) / max(1, rows[-1][0] - rows[0][0])))
             w = sorted(weight(px, y).items(), key=lambda kv: -kv[1])[:4]; tot = sum(v for _, v in w)
             w += [('hips', 0)] * (4 - len(w))
             SI.extend(B[n] for n, _ in w); SW.extend(round(v / tot, 3) for _, v in w)
+    bake(tile, geo, kind, power)
     for i in range(len(rows) - 1):
         for k in range(NS):
             a = base + i * (NS + 1) + k; b = a + 1; c_ = a + NS + 1; d = c_ + 1
-            IDX.append((a, c_, b, i, k, rows, sides, cx)); IDX.append((b, c_, d, i, k, rows, sides, cx))
+            IDX.extend([a, c_, b, b, c_, d])
     if cap and rows:                                                  # chiusura in alto
         y, l, r, _ = rows[0]; n = len(V) // 3
         V.extend([((l + r) / 2 - CX) * S, (FLOOR - y + 2) * S, float(np.mean([V[(base + k) * 3 + 2] for k in range(NS)]))])
-        SI.extend(SI[base * 4:base * 4 + 4]); SW.extend(SW[base * 4:base * 4 + 4])
-        for k in range(NS): IDX.append((n, base + k, base + k + 1, 0, k, rows, sides, (l + r) / 2))
+        UV.extend(uvmap(tile, .25, 0)); SI.extend(SI[base * 4:base * 4 + 4]); SW.extend(SW[base * 4:base * 4 + 4])
+        for k in range(NS): IDX.extend([n, base + k, base + k + 1])
 
-loft([(214, 28), (252, 46), (266, 95), (280, 132), (262, 160), (214, 168), (166, 160), (148, 132), (162, 95), (176, 46)], 31, 160, 4.5,
-     [(31, 130, 170), (50, 105, 200), (90, 85, 212), (125, 100, 222), (160, 110, 232)], w_head, sides=True)
-loft([(165, 130), (265, 130), (305, 155), (348, 198), (305, 238), (294, 305), (133, 305), (128, 240), (98, 185), (110, 158), (150, 138)], 140, 305, 6,
+loft((4, 4, 504, 180), 'head', [(214, 28), (252, 46), (266, 95), (280, 132), (262, 160), (214, 168), (166, 160), (148, 132), (162, 95), (176, 46)], 31, 160, 4.5,
+     [(31, 130, 170), (50, 105, 200), (90, 85, 212), (125, 100, 222), (160, 110, 232)], w_head)
+loft((4, 192, 504, 220), 'body', [(165, 130), (265, 130), (305, 155), (348, 198), (305, 238), (294, 305), (133, 305), (128, 240), (98, 185), (110, 158), (150, 138)], 140, 305, 6,
      [(140, 125, 215), (175, 108, 245), (230, 104, 235), (270, 108, 218), (305, 102, 228)], w_torso)
-loft([(132, 296), (296, 296), (312, 360), (336, 480), (350, 600), (345, 642), (214, 628), (82, 615), (78, 590), (105, 480), (126, 360)], 298, 640, 7,
+loft((4, 420, 504, 450), 'body', [(132, 296), (296, 296), (312, 360), (336, 480), (350, 600), (345, 642), (214, 628), (82, 615), (78, 590), (105, 480), (126, 360)], 298, 640, 7,
      [(298, 102, 230), (400, 96, 242), (500, 92, 255), (590, 98, 266), (640, 105, 262)], w_skirt, cap=False)
 for s, up, low in (('R', [(108, 172), (150, 182), (138, 255), (112, 312), (52, 302), (68, 255), (88, 195)], [(52, 292), (112, 300), (90, 370), (88, 402), (80, 446), (32, 440), (36, 390), (50, 335)]),
                    ('L', [(320, 172), (280, 185), (292, 255), (318, 314), (376, 300), (360, 250), (342, 192)], [(378, 292), (318, 304), (338, 370), (340, 402), (348, 446), (396, 438), (390, 390), (380, 335)])):
-    loft(up, 180, 306, 6, None, w_arm(s), sides=True, power=2.0)
-    loft(low, 298, 440, 5, None, w_arm(s), sides=True, power=2.0)
+    row = 0 if s == 'R' else 1
+    loft((772, 4 + row * 320, 248, 140), 'arm', up, 180, 306, 6, None, w_arm(s), power=2.0)
+    loft((772, 152 + row * 320, 248, 160), 'arm', low, 298, 440, 5, None, w_arm(s), power=2.0)
 for s, pl, inner, outer in (('R', [(122, 560), (178, 560), (174, 640), (170, 702), (98, 702), (112, 650)], 182, 132),
                             ('L', [(250, 560), (306, 560), (316, 650), (322, 702), (256, 702), (254, 640)], 246, 296)):
     lo, hi = min(inner, outer), max(inner, outer)
-    loft(pl, 345, 700, 7, [(345, 122, 205), (520, 130, 205), (600, 140, 218), (655, 134, 222), (676, 112, 224), (700, 108, 222)], w_leg(s),
+    loft((516, 4 if s == 'R' else 452, 248, 440), 'leg', pl, 345, 700, 7, [(345, 122, 205), (520, 130, 205), (600, 140, 218), (655, 134, 222), (676, 112, 224), (700, 108, 222)], w_leg(s),
          hidden=([(345, lo, hi), (520, lo - 4, hi - 4) if s == 'R' else (520, lo + 4, hi + 4), (598, 124, 176) if s == 'R' else (598, 252, 306)], 598), power=2.1)
 
-# UV: ogni triangolo prende la vista che guarda (fronte, retro; il lato solo dove non e' coperto dal braccio)
-pos = np.array(V).reshape(-1, 3); out_v, out_uv, out_si, out_sw, out_i, cache = [], [], [], [], [], {}
-for a, b, c, i, k, rows, sides, cx in IDX:
-    th = 2 * math.pi * (k + .5) / NS - math.pi / 2; facing, lateral = math.sin(th), math.cos(th)
-    view = 'front' if facing >= 0 else 'back'
-    if sides and abs(lateral) > .72: view = 'side'
-    tri = []
-    for v in (a, b, c):
-        key = (v, view)
-        if key not in cache:
-            x, y, z = pos[v]; px = x / S + CX; py = FLOOR - y / S; sz = AXIS - z / S
-            yy = min(H - 2, max(1, py))
-            m, off = {'front': (mf, 0), 'side': (ms, front.shape[1]), 'back': (mb, front.shape[1] + side.shape[1])}[view]
-            au, l, r = WRAP.get(v, (px, px - 3, px + 3))
-            if view == 'side': u = sz
-            else:
-                au = (l + r) / 2 + (au - (l + r) / 2) * .86   # i margini della foto (catene, chiavi, fondo) restano fuori
-                u = min(max(au, l + 2), max(l + 2, r - 2))
-                if view == 'back': u = BCX - (u - CX)
-            u = min(m.shape[1] - 2, max(1, u))
-            cache[key] = len(out_v) // 3
-            out_v.extend(round(float(q), 4) for q in pos[v]); out_uv.extend([round((off + u) / W, 5), round(1 - yy / H, 5)])
-            out_si.extend(SI[v * 4:v * 4 + 4]); out_sw.extend(SW[v * 4:v * 4 + 4])
-        tri.append(cache[key])
-    out_i.extend(tri)
+Image.fromarray(np.clip(atlas, 0, 255).astype(np.uint8), 'RGBA').save(f'{OUT}/boia.webp', quality=88, method=6, exact=True)
+out_v = [round(float(q), 4) for q in V]; out_uv, out_si, out_sw, out_i = UV, SI, SW, IDX
 
 # ---- spada: lama a sezione a rombo dalla foto, impugnatura nell'origine, punta verso -Y
 sw = load('spada'); # sagoma tracciata a mano: l'acciaio chiaro si confonde col fondo e la segmentazione lo mangiava
