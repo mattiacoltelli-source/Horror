@@ -1,10 +1,10 @@
-// CASI=finale-generica,finale-gabriele,finale-yana,testi node tools/check_story_browser.cjs
+// CASI=finale-generica,finale-gabriele,finale-yana,testi,fuga node tools/check_story_browser.cjs
 // La storia nelle versioni vere: la maschera di Agnese si apre in tutte (e poi si arriva alla cappella), le parole della sorella
 // nella cappella, i testi del registro interi dentro uno schermo piccolo. Nessuna misura di FPS.
 const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict');
 const {serve,launch}=require('./visual-qa/browser.cjs');
 const out=process.env.STORIA_OUT||'/tmp/horror-storia';fs.mkdirSync(out,{recursive:true});
-const CASES={'finale-generica':'','finale-gabriele':'&per=gabriele','finale-yana':'&per=yana&turned=1','testi':'&per=rebecca'};
+const CASES={'finale-generica':'','finale-gabriele':'&per=gabriele','finale-yana':'&per=yana&turned=1','testi':'&per=rebecca','fuga':'&per=alice'};
 const wanted=(process.env.CASI||Object.keys(CASES).join()).split(',');
 (async()=>{
  const server=await serve(path.resolve(__dirname,'..')),browser=await launch();
@@ -12,10 +12,14 @@ const wanted=(process.env.CASI||Object.keys(CASES).join()).split(',');
   assert.ok(id in CASES,id);const errors=[],context=await browser.newContext({viewport:{width:360,height:740},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'});
   await context.addInitScript(()=>localStorage.setItem('ng_quality','low'));
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
-  await page.goto(server.base+'?base=1&debug=1&start=torre'+CASES[id],{timeout:90000});
+  await page.goto(server.base+'?base=1&debug=1&start='+(id==='fuga'?'magazzino':'torre')+CASES[id],{timeout:90000});
   await page.waitForFunction(()=>window.__g&&!document.getElementById('enter').disabled,null,{timeout:90000});await page.evaluate(()=>{__g.hold=true;__g.renderer.setPixelRatio(.3);});
-  await page.locator('#enter').click();await page.waitForFunction(()=>__g.story.current()==='tower'&&!__g.story.busy(),null,{timeout:90000});
-  if(id==='testi'){
+  await page.locator('#enter').click();await page.waitForFunction(r=>__g.story.current()===r&&!__g.story.busy(),id==='fuga'?'warehouse':'tower',{timeout:90000});
+  if(id==='fuga'){   // appena finita la corsa sul vuoto Agnese parla, e la frase resta intera
+   const r=await page.evaluate(()=>{const g=__g,w=g.wh,e=document.getElementById('subtitle');g.story.silence();g.player.pos.set(.1,1.62,-407);const started=w.escape.start();g.sim(1,1/60);w.escape.completed=true;w.escape.cancel();w.bridge.finishManual();
+    let shown=0,text='';for(let i=0;i<60*8;i++){g.sim(1/60,1/60);if(/L’hai vista/.test(e.textContent)&&+e.style.opacity===1){text=e.textContent;shown+=1/60;}}return{started,text,shown};});
+   assert.equal(r.started,true);assert.equal(r.text,'L’hai vista. Adesso capisci perché non potevo lasciarti uscire?');assert.ok(r.shown>4,'letta per intero: '+r.shown);
+  }else if(id==='testi'){
    const fit=await page.evaluate(async()=>{
     const n=await import('/js/narrative-copy.js'),e=document.getElementById('subtitle'),bad=[],show=(k,t,note)=>{e.className=note?'note':'';e.textContent=t;const r=e.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(e);const w=range.getBoundingClientRect();if(w.left<4||w.right>innerWidth-4||r.top<innerHeight*.28||r.bottom>innerHeight)bad.push([k,Math.round(w.left),Math.round(w.right),Math.round(r.top),Math.round(r.bottom)]);};
     for(const[k,l]of Object.entries(n.ROOM_LINES))show(k,l.join('\n'),true);show('foglio',n.NOTE_TEXT[1],true);for(const[k,l]of Object.entries(n.COSMIC_DIALOGUE))l.forEach(t=>show(k,t));

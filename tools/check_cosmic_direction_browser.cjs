@@ -12,7 +12,7 @@ const base=process.env.DIRECTION_BASE_URL||'http://127.0.0.1:8250/',out=process.
    Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{get speaking(){return speaking;},pending:false,getVoices:()=>[{lang:'it-IT',localService:true},{lang:'it-IT',localService:true}],speak(u){if(speaking)throw Error('overlapping speech');speaking=true;__speech.push({text:u.text,pitch:u.pitch});},cancel(){speaking=false;}}});
   });
   const page=await context.newPage(),errors=[],bad=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});page.on('response',r=>{if(r.status()>=400)bad.push([r.status(),r.url()]);});
-  await page.goto(base+'?debug=1&per=matilde',{waitUntil:'networkidle',timeout:120000});await page.evaluate(()=>{
+  await page.goto(base+'?debug=1&per=matilde&fuga=0',{waitUntil:'networkidle',timeout:120000});await page.evaluate(()=>{
    __g.hold=true;window.__lines=[];const original=__g.say.dialogue;
    __g.say.dialogue=function(text,ms,onEnd){const token=original(text,ms,onEnd);if(token)__lines.push({text,room:__g.story.current(),fold:__g.sideFold.state,bend:__g.ward?.bend?.state,bridge:__g.wh?.bridge?.state});return token;};
   });
@@ -50,7 +50,7 @@ const base=process.env.DIRECTION_BASE_URL||'http://127.0.0.1:8250/',out=process.
    const g=__g;g.story.silence();g.player.pos.set(.3,1.62,-407);g.player.yaw=Math.PI;g.player.pitch=.8;g.player.update(0,0);g.sim(.4,1/60);const waiting={state:g.wh.bridge.state,gate:g.wh.bridge.gazeGate.state};g.sim(8,1/60);const open={state:g.wh.bridge.state,lines:__lines.filter(l=>l.room==='warehouse')};
    g.wh.bridge.reset();g.player.pos.z=-407;g.sim(.4,1/60);g.player.pos.z=-403;g.sim(.2,1/60);const backedOut=g.wh.bridge.gazeGate.state;
    g.player.pos.z=-417;g.sim(.1,1/60);return{waiting,open,backedOut,fast:{done:g.wh.bridge.done,owns:g.wh.bridge.ownsController},lines:__lines.filter(l=>l.room==='warehouse')};
-  });assert.equal(bridge.waiting.state,'idle');assert.equal(bridge.waiting.gate,'waiting');assert.equal(bridge.open.state,'open');assert.equal(bridge.open.lines.length,2);assert.equal(bridge.backedOut,'idle');assert.equal(bridge.fast.done,true);assert.equal(bridge.fast.owns,false);console.log('PASS bridge wait/fallback, Agnese voice, backtrack cancellation and fast skip without softlock');
+  });assert.equal(bridge.waiting.state,'idle');assert.equal(bridge.waiting.gate,'waiting');assert.equal(bridge.open.state,'open');assert.equal(bridge.open.lines.length,1);assert.equal(bridge.backedOut,'idle');assert.equal(bridge.fast.done,true);assert.equal(bridge.fast.owns,false);console.log('PASS bridge wait/fallback, Agnese voice, backtrack cancellation and fast skip without softlock');
   await page.evaluate(()=>__g.story.goto('tower',true));await ready('tower');await page.evaluate(()=>__g.sim(25,1/60));
   const final=await page.evaluate(async()=>{
    const g=__g,{ENDINGS,agneseEnding}=await import('/js/narrative-copy.js'),e=document.getElementById('end'),text=document.getElementById('endtext'),layouts=[];

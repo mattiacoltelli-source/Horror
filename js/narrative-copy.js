@@ -64,11 +64,11 @@ const address = P ? ', ' + P.name : '';
 export const COSMIC_DIALOGUE = {
   portal: ['Quelli laggiù si sono girati. Tu non farlo.'],
   fracture: ['Non è il corridoio che si piega.', 'È la porta che ti sente passare.'],
-  bridge: ['Quello che hai sotto i piedi ha fame.', 'Adesso capisci perché non potevo lasciarti uscire?'],
+  bridge: ['L’hai vista. Adesso capisci perché non potevo lasciarti uscire?'],
   agnese: ['Hai sempre pensato che ti tenessi prigionier' + o + '.', 'Non hai mai pensato che tenessi fuori qualcos’altro?', 'Adesso quella porta sei tu.'],
 };
 export const ENDINGS = {
-  A: 'non ti sei girat' + o + address + '.\n«Non girarti», diceva tua sorella.\nquella notte non era una minaccia.\nera un addio.',
+  A: 'non ti sei girat' + o + address + '.\n«Non girarti», diceva tua sorella.\nquella notte era un addio.',
   B: 'ti sei girat' + o + address + '.\n«La porta l’hai chiusa tu.»\naveva la voce di tua sorella.\nnon era lei.',
   BLADE: 'Agnese è scomparsa nella luce.\nla porta è rimasta senza guardia.\nora non c’è più nessuno\na dirti di non girarti.',
 };
