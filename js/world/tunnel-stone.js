@@ -24,6 +24,13 @@ function pelle(material, chiave, colore, ruvido, extra = {}) {
   material.customProgramCacheKey = () => key + '|tunnel-' + chiave; return material;
 }
 
+// umidita' dei muri; along = asse lungo cui corre la parete (il passaggio laterale corre lungo x)
+export const dampWall = (material, along = 'z') => pelle(material, 'muro-' + along, `
+    vec2 tq=vec2(${along === 'z' ? 'vTn.z+vTn.x*.35' : 'vTn.x+vTn.z*.35'}+90.,vTn.y);float tA=tnN(tq*vec2(.42,.30)+5.),tB=tnN(tq*vec2(2.1,.62)+21.),tC=tnN(tq*vec2(6.3,3.1));
+    float tV=smoothstep(.95,.0,vTn.y-.55*tB)*smoothstep(.30,.62,tA*.5+tC*.5),tK=smoothstep(.56,.78,tB*.62+tC*.2+tA*.22+.05*(vTn.y-2.1)),tU=max(tV*.7,tK);
+    diffuseColor.rgb*=.80+.42*tA;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.50,.62,.36),tV*.85);diffuseColor.rgb*=mix(1.,.40,tK*.85);`,
+    'roughnessFactor=mix(roughnessFactor,.52,tU*.8);');
+
 // lampade nelle pozze: stesse posizioni e stessi livelli della luce precalcolata (nessuna luce in piu')
 export const lampReflections = { uTnLamp: { value: [0, 0, 0, 0].map(() => new THREE.Vector3(0, -99, 0)) }, uTnLevel: { value: new THREE.Vector4() }, uTnTint: { value: new THREE.Color(0xaec8ff) } };
 
@@ -31,11 +38,7 @@ export function tunnelMaterials(mats, low = !!globalThis.__lowQ) {
   const L = new THREE.TextureLoader(), attese = [], tex = (f, srgb) => { let t; attese.push(new Promise((ok) => { t = L.load(DIR + f + '.webp', ok, undefined, ok); })); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = low ? 2 : 6; return t; };
   const make = (map, normalMap, o) => new THREE.MeshStandardMaterial({ map, normalMap, vertexColors: true, metalness: 0, roughness: .94, ...o });
   // muro: umido verde che sale da terra, nero che cola dalla volta, macchie larghe che non si ripetono con la texture
-  const brick = pelle(make(tex(low || globalThis.__quality === 'medium' ? 'muro_low' : 'muro', true), tex('muro_n')), 'muro-1', `
-    vec2 tq=vec2(vTn.z+vTn.x*.35+90.,vTn.y);float tA=tnN(tq*vec2(.42,.30)+5.),tB=tnN(tq*vec2(2.1,.62)+21.),tC=tnN(tq*vec2(6.3,3.1));
-    float tV=smoothstep(.95,.0,vTn.y-.55*tB)*smoothstep(.30,.62,tA*.5+tC*.5),tK=smoothstep(.56,.78,tB*.62+tC*.2+tA*.22+.05*(vTn.y-2.1)),tU=max(tV*.7,tK);
-    diffuseColor.rgb*=.80+.42*tA;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.50,.62,.36),tV*.85);diffuseColor.rgb*=mix(1.,.40,tK*.85);`,
-    'roughnessFactor=mix(roughnessFactor,.52,tU*.8);');
+  const brick = dampWall(make(tex(low || globalThis.__quality === 'medium' ? 'muro_low' : 'muro', true), tex('muro_n')));
   brick.name = 'tunnel-muro'; brick.color.setRGB(1.78, 1.8, 1.8); brick.normalScale.set(1.25, 1.25);
   const stone = pelle(make(mats.cwall.map, mats.cwall.normalMap), 'conci-1', `
     float tC=tnN(vec2(vTn.z*5.+vTn.x*4.+90.,vTn.y*4.)),tB=tnN(vec2(vTn.z*2.+vTn.x*2.3+40.,vTn.y*1.3));

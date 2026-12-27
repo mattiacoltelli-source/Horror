@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { W, SIDE_DOORS, Z_END } from '../world/tunnel.js';
 import { TILES } from '../world/materials.js';
+import { dampWall } from '../world/tunnel-stone.js';
 import { createCosmicLandscape } from '../world/cosmic-landscape.js';
 import { createWornArch } from '../world/worn-arch.js';
 import { mergeGeometries } from '../../vendor/three/utils/BufferGeometryUtils.js';
@@ -17,7 +18,7 @@ const RADIUS = 0.32;
 const radial = (stops, size = 128) => { const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'), r = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2); for (const [o, col] of stops) r.addColorStop(o, col); g.fillStyle = r; g.fillRect(0, 0, size, size); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 const linear = (stops, w = 8, h = 128) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), r = g.createLinearGradient(0, 0, 0, h); for (const [o, col] of stops) r.addColorStop(o, col); g.fillStyle = r; g.fillRect(0, 0, w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 
-export function createSideFold({ scene, tunnel, mats, player, camera, audio, lights, say, instab, getSpace, gaze }) {
+export function createSideFold({ scene, tunnel, mats, wall, player, camera, audio, lights, say, instab, getSpace, gaze }) {
   const F = { state: 'idle', t: 0, done: false, enabled: true };
   const G = new THREE.Group(); G.name = 'porta-laterale'; scene.add(G);
   const U = { uLs: { value: LS }, uK: { value: 0 }, uGlow: { value: 0 }, uS0: { value: SB }, uZ0: { value: ZR }, uSd: { value: SDIR } };
@@ -40,35 +41,37 @@ export function createSideFold({ scene, tunnel, mats, player, camera, audio, lig
         totalEmissiveRadiance += vec3(1.0, 0.78, 0.48) * uGlow * pow(smoothstep(5.0, 16.0, vRx), 1.8) * 0.45;`);
   }; mat.customProgramCacheKey = () => 'sidefold-' + key; return mat; };
   const lamb = (m, k = 1) => new THREE.MeshLambertMaterial({ map: m.map, vertexColors: true, color: new THREE.Color(m.color).multiplyScalar(k) });   // materiali del passaggio: Lambert con la sola mappa colore (niente normal/roughness/ao: molto meno costo per pixel con le luci della scena)
-  const wallM = lamb(mats.brick, 0.82), floorM = lamb(mats.floorA);
+  const wallM = dampWall(lamb(wall, 1.05), 'x'), floorM = lamb(mats.floorA);
   const colorAttr = (g, v) => { const n = g.attributes.position.count, a = new Float32Array(n * 3).fill(v); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
   const quadGeo = (w, h, nx, mat4, uvf) => { const g = new THREE.PlaneGeometry(w, h, nx, 1); g.applyMatrix4(mat4); const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) { const [a, b] = uvf(p.getX(i), p.getY(i), p.getZ(i)); uv.setXY(i, a, b); } return colorAttr(g, 0.8); };
   const M = (rx, ry, x, y, z) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, 0)), new THREE.Vector3(1, 1, 1));
   const [bu, bv] = TILES.brick, [fu, fv] = TILES.floorA;
+  // muri del passaggio: la stessa pelle del tunnel, che gira senza stacchi da una base all'altra (base sinistra v=0, poi volta, poi destra)
+  const [tu, tv] = TILES.tmuro, skin = (g, from = 0, dir = 1) => { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * bu / tu, (from + dir * uv.getY(i) * bv) / tv); return g; };
   const mesh = (g, m, parent) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; parent.add(o); return o; };
   // sezione ad arco (pareti verticali fino alla linea d'imposta, poi mezzo cerchio): lo stesso profilo del varco nel muro del tunnel
-  const SPR = R_DOOR.spring, ARC = 14;
+  const SPR = R_DOOR.spring, ARC = 14, GIRO = 2 * SPR + Math.PI * PW;
   const sweep = (poly, nrm, xA, xB, nx, topFn = null) => {   // poly: [[z,y],...] lungo la sezione; nrm: normali verso l'interno; si estrude lungo x
     const n = poly.length, pos = [], nor = [], uv = [], idx = [], acc = [0]; for (let k = 1; k < n; k++) acc.push(acc[k - 1] + Math.hypot(poly[k][0] - poly[k - 1][0], poly[k][1] - poly[k - 1][1]));
     for (let i = 0; i <= nx; i++) { const x = xA + (xB - xA) * i / nx; for (let k = 0; k < n; k++) { pos.push(x, poly[k][2] && topFn ? poly[k][1] * topFn(x) : poly[k][1], poly[k][0]); nor.push(0, nrm[k][1], nrm[k][0]); uv.push(x / bu, acc[k] / bv); } }
     for (let i = 0; i < nx; i++) for (let k = 0; k < n - 1; k++) { const a0 = i * n + k, b0 = a0 + 1, c0 = a0 + n, d0 = c0 + 1; for (const t of [[a0, c0, b0], [b0, c0, d0]]) { const A = new THREE.Vector3(pos[t[0] * 3], pos[t[0] * 3 + 1], pos[t[0] * 3 + 2]), B = new THREE.Vector3(pos[t[1] * 3], pos[t[1] * 3 + 1], pos[t[1] * 3 + 2]), C = new THREE.Vector3(pos[t[2] * 3], pos[t[2] * 3 + 1], pos[t[2] * 3 + 2]), fn = B.clone().sub(A).cross(C.clone().sub(A)); const wn = new THREE.Vector3(0, nor[t[0] * 3 + 1], nor[t[0] * 3 + 2]); idx.push(...(fn.dot(wn) >= 0 ? t : [t[0], t[2], t[1]])); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(pos.length).fill(0.8), 3)); g.setIndex(idx); return g; };
   const arcPoly = (zc, rad = PW) => { const poly = [], nrm = []; for (let k = 0; k <= ARC; k++) { const th = Math.PI - k / ARC * Math.PI; poly.push([zc + rad * Math.cos(th), SPR + rad * Math.sin(th)]); nrm.push([-Math.cos(th), -Math.sin(th)]); } return [poly, nrm]; };
-  const wallsLo = (zc, xA, xB, nx, parent) => { mesh(sweep([[zc - PW, 0], [zc - PW, SPR]], [[1, 0], [1, 0]], xA, xB, nx), wallM, parent); mesh(sweep([[zc + PW, SPR], [zc + PW, 0]], [[-1, 0], [-1, 0]], xA, xB, nx), wallM, parent); };
+  const wallsLo = (zc, xA, xB, nx, parent) => { mesh(skin(sweep([[zc - PW, 0], [zc - PW, SPR]], [[1, 0], [1, 0]], xA, xB, nx)), wallM, parent); mesh(skin(sweep([[zc + PW, SPR], [zc + PW, 0]], [[-1, 0], [-1, 0]], xA, xB, nx), GIRO - SPR), wallM, parent); };
   // passaggio di destra (lungo LEN, aperto in fondo): pavimento, pareti e volta; la volta oltre S0 compare quando la luce si spegne (prima il passaggio e' aperto sul vuoto e si intravede la croce)
   const RP = new THREE.Group(); G.add(RP); const cx = XD + LEN / 2, nx = LEN * 4, END = XD + LEN, SV = S0, NEARL = SV - XD, FARL = END - SV;   // la volta copre tutto il passaggio tranne gli ultimi 3,2 m (aperti sul vuoto: li' si intravede lo spazio)
   const LIN = 0.5;   // i primi 50 cm del passaggio sono rivestiti dagli stessi conci dell'arco (non mattoni nuovi)
   const FEND = END - 2.6;   // il pavimento finisce prima della fine: il resto e' una scia di lastre spezzate che si perdono nel vuoto
   const mainFloor = mesh(quadGeo(FEND - XD - LIN, PW * 2, Math.round((FEND - XD) * 3), M(-Math.PI / 2, 0, (XD + LIN + FEND) / 2, 0, ZR), (x, y, z) => [x / fu, z / fv]), floorM, RP);
-  { const [pl, nr] = arcPoly(ZR); mesh(sweep(pl, nr, XD + LIN, SV, Math.round(NEARL * 4)), wallM, RP); }   // volta di mattoni
+  { const [pl, nr] = arcPoly(ZR); mesh(skin(sweep(pl, nr, XD + LIN, SV, Math.round(NEARL * 4)), SPR), wallM, RP); }   // volta di mattoni
   const TH = 0.5;   // spessore dei muretti e dei muri del passaggio
   const wallThick = (xa, xb, fn, parent, zc = ZR) => { for (const j of [-1, 1]) { const zi = zc + j * PW, zo = zc + j * (PW + TH), ni = -j;
-      mesh(sweep([[zi, 0, 0], [zi, SPR, 1], [zi, SPR, 1], [zo, SPR, 1], [zo, SPR, 1], [zo, 0, 0]], [[ni, 0], [ni, 0], [0, 1], [0, 1], [j, 0], [j, 0]], xa, xb, Math.max(2, Math.round((xb - xa) * 4)), fn), wallM, parent); } };
+      mesh(skin(sweep([[zi, 0, 0], [zi, SPR, 1], [zi, SPR, 1], [zo, SPR, 1], [zo, SPR, 1], [zo, 0, 0]], [[ni, 0], [ni, 0], [0, 1], [0, 1], [j, 0], [j, 0]], xa, xb, Math.max(2, Math.round((xb - xa) * 4)), fn), j < 0 ? 0 : GIRO, -j), wallM, parent); } };
   const capGeo = (x, j, dir, zc) => { const g = new THREE.PlaneGeometry(TH, SPR); g.applyMatrix4(M(0, dir * Math.PI / 2, x, SPR / 2, zc + j * (PW + TH / 2))); const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getZ(i) / bu, p.getY(i) / bv); return colorAttr(g, 0.7); };
-  const wallThickSide = (xa, xb, j, parent, zc = ZR, capA = false, capB = false) => { if (capA) mesh(capGeo(xa, j, -1, zc), wallM, parent); if (capB) mesh(capGeo(xb, j, 1, zc), wallM, parent); const zi = zc + j * PW, zo = zc + j * (PW + TH), ni = -j; mesh(sweep([[zi, 0, 0], [zi, SPR, 1], [zi, SPR, 1], [zo, SPR, 1], [zo, SPR, 1], [zo, 0, 0]], [[ni, 0], [ni, 0], [0, 1], [0, 1], [j, 0], [j, 0]], xa, xb, Math.max(2, Math.round((xb - xa) * 4)), null), wallM, parent); };
+  const wallThickSide = (xa, xb, j, parent, zc = ZR, capA = false, capB = false) => { if (capA) mesh(skin(capGeo(xa, j, -1, zc)), wallM, parent); if (capB) mesh(skin(capGeo(xb, j, 1, zc)), wallM, parent); const zi = zc + j * PW, zo = zc + j * (PW + TH), ni = -j; mesh(skin(sweep([[zi, 0, 0], [zi, SPR, 1], [zi, SPR, 1], [zo, SPR, 1], [zo, SPR, 1], [zo, 0, 0]], [[ni, 0], [ni, 0], [0, 1], [0, 1], [j, 0], [j, 0]], xa, xb, Math.max(2, Math.round((xb - xa) * 4)), null), j < 0 ? 0 : GIRO, -j), wallM, parent); };
   const XF = 12.0, ENDR = SB + U3 + SB - 1.4 + 0.1, PEND = Math.max(ENDR, XD + LEN);   // da XF in poi, durante la piega, il passaggio diventa intero (tratto di ritorno): le parti sgretolate spariscono
   const nearWalls = new THREE.Group(); RP.add(nearWalls); wallThick(XD + LIN, SV, null, nearWalls);
-  const farWalls = new THREE.Group(); RP.add(farWalls); farWalls.add(createRuinedWalls({ material: wallM, x0: SV, x1: END, z: ZR, half: PW, thick: TH, height: SPR, brickUv: TILES.brick }));   // oltre la volta: muretti rotti a corsi di mattoni, sempre piu' bassi
+  const farWalls = new THREE.Group(); RP.add(farWalls); { const w = createRuinedWalls({ material: wallM, x0: SV, x1: END, z: ZR, half: PW, thick: TH, height: SPR, brickUv: TILES.brick }); skin(w.geometry); const p = w.geometry.attributes.position, uv = w.geometry.attributes.uv; for (let i = 0; i < p.count; i++) if (p.getZ(i) > ZR) uv.setY(i, GIRO / tv - uv.getY(i)); farWalls.add(w); }   // oltre la volta: muretti rotti a corsi di mattoni, sempre piu' bassi
   const RET = new THREE.Group(); RET.visible = false; RP.add(RET);
   // durante la piega il passaggio e' un tunnel chiuso (muri interi fino alla volta) con solo due spaccature strette, una a destra e una a sinistra, da cui si vede l'universo
   const FW = new THREE.Group(); FW.visible = false; RP.add(FW);
@@ -87,19 +90,19 @@ export function createSideFold({ scene, tunnel, mats, player, camera, audio, lig
     for (const [j, cxs] of CR) { const gm = patch(new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.DoubleSide, fog: false }), 'sky'); const m = new THREE.Mesh(new THREE.PlaneGeometry(10, 5, 12, 1), gm); m.rotation.y = j > 0 ? Math.PI : 0; m.position.set(cxs + CW / 2, 1.2, ZR + j * (PW + TH + 1.4)); m.frustumCulled = false; FW.add(m);
       const sp = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.8, 6, 6), patch(new THREE.MeshBasicMaterial({ map: radial([[0, 'rgba(190,170,255,.7)'], [0.45, 'rgba(150,130,230,.28)'], [1, 'rgba(120,100,220,0)']], 128), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.8 }), 'spill')); sp.rotation.x = -Math.PI / 2; sp.position.set(cxs + CW / 2, 0.015, ZR + j * 0.35); sp.frustumCulled = false; FW.add(sp); } }
   { const sh = new THREE.Shape(); sh.moveTo(-PW, 0); sh.lineTo(-PW, SPR); for (let k = 1; k <= ARC; k++) { const th = Math.PI - k / ARC * Math.PI; sh.lineTo(PW * Math.cos(th), SPR + PW * Math.sin(th)); } sh.lineTo(PW, 0); sh.lineTo(-PW, 0);
-    const ge = new THREE.ShapeGeometry(sh); const pe = ge.attributes.position, ue = ge.attributes.uv; for (let i = 0; i < pe.count; i++) ue.setXY(i, pe.getX(i) / bu, pe.getY(i) / bv); colorAttr(ge, 0.7); ge.rotateY(-Math.PI / 2); ge.translate(PEND, 0, ZR); mesh(ge, wallM, FW); }   // fondo chiuso del passaggio (dopo l'evento: un normale corridoio senza universo)
+    const ge = new THREE.ShapeGeometry(sh); const pe = ge.attributes.position, ue = ge.attributes.uv; for (let i = 0; i < pe.count; i++) ue.setXY(i, pe.getX(i) / bu, pe.getY(i) / bv); colorAttr(ge, 0.7); ge.rotateY(-Math.PI / 2); ge.translate(PEND, 0, ZR); mesh(skin(ge), wallM, FW); }   // fondo chiuso del passaggio (dopo l'evento: un normale corridoio senza universo)
   // lastre del pavimento spezzate che continuano oltre la fine, sempre piu' rade e piccole, leggermente inclinate
   const slabs = [];
   { const rr = (() => { let sd = 5; return () => ((sd = (sd * 16807) % 2147483647) / 2147483647); })();
     for (let i = 0; i < 16; i++) { const t = i / 16, w = (0.9 - t * 0.55) * (0.6 + rr() * 0.6), len = (0.8 - t * 0.4) * (0.6 + rr() * 0.8), g = new THREE.BoxGeometry(len, 0.1, w); g.rotateX((rr() - 0.5) * 0.3 * (0.4 + t)); g.rotateZ((rr() - 0.5) * 0.3 * (0.4 + t)); g.rotateY((rr() - 0.5) * 0.9); g.translate(FEND + 0.15 + t * 7.5 + rr() * 0.5, -t * 0.5 * rr() - 0.05 * i * 0.2, ZR + (rr() - 0.5) * (1.3 - t * 0.5));
       const p = g.attributes.position, uv = g.attributes.uv; for (let q = 0; q < p.count; q++) uv.setXY(q, p.getX(q) / fu, p.getZ(q) / fv); colorAttr(g, 0.8 * (1 - t * 0.6)); slabs.push(mesh(g, floorM, RP)); } }
-  const ceilFar = new THREE.Group(); ceilFar.visible = false; RP.add(ceilFar); { const [pl, nr] = arcPoly(ZR); mesh(sweep(pl, nr, SV, PEND, Math.round((PEND - SV) * 4)), wallM, ceilFar); }
+  const ceilFar = new THREE.Group(); ceilFar.visible = false; RP.add(ceilFar); { const [pl, nr] = arcPoly(ZR); mesh(skin(sweep(pl, nr, SV, PEND, Math.round((PEND - SV) * 4)), SPR), wallM, ceilFar); }
   // passaggio di sinistra (6 m, chiuso in fondo), nascosto finche' la porta non compare
   const LP = new THREE.Group(); LP.visible = false; G.add(LP); const lcx = -XD - 3, LL = 6;
   mesh(quadGeo(LL - LIN, PW * 2, 24, M(-Math.PI / 2, 0, (-XD - LL - XD - LIN) / 2, 0, ZLL), (x, y, z) => [x / fu, z / fv]), floorM, LP);
-  wallsLo(ZLL, -XD - LL, -XD - LIN, 24, LP); { const [pl, nr] = arcPoly(ZLL); mesh(sweep(pl, nr, -XD - LL, -XD - LIN, 24), wallM, LP); }
+  wallsLo(ZLL, -XD - LL, -XD - LIN, 24, LP); { const [pl, nr] = arcPoly(ZLL); mesh(skin(sweep(pl, nr, -XD - LL, -XD - LIN, 24), SPR), wallM, LP); }
   { const sh = new THREE.Shape(); sh.moveTo(-PW, 0); sh.lineTo(-PW, SPR); for (let k = 1; k <= ARC; k++) { const th = Math.PI - k / ARC * Math.PI; sh.lineTo(PW * Math.cos(th), SPR + PW * Math.sin(th)); } sh.lineTo(PW, 0); sh.lineTo(-PW, 0);
-    const gcap = new THREE.ShapeGeometry(sh); const pp = gcap.attributes.position, uvc = gcap.attributes.uv; for (let i = 0; i < pp.count; i++) uvc.setXY(i, pp.getX(i) / bu, pp.getY(i) / bv); colorAttr(gcap, 0.8); gcap.rotateY(Math.PI / 2); gcap.translate(-XD - LL, 0, ZLL); mesh(gcap, wallM, LP); }
+    const gcap = new THREE.ShapeGeometry(sh); const pp = gcap.attributes.position, uvc = gcap.attributes.uv; for (let i = 0; i < pp.count; i++) uvc.setXY(i, pp.getX(i) / bu, pp.getY(i) / bv); colorAttr(gcap, 0.8); gcap.rotateY(Math.PI / 2); gcap.translate(-XD - LL, 0, ZLL); mesh(skin(gcap), wallM, LP); }
   // Arco a conci sagomati e smussati, giunti incassati, chiave sporgente e
   // pietra piu' scura verso la base. Un solo batch statico per ogni cornice.
   const runeMats = [], dustSets = [];
@@ -116,9 +119,9 @@ export function createSideFold({ scene, tunnel, mats, player, camera, audio, lig
   // corridoio di ritorno (static): compare quando, dopo la piega, si rientra nel tunnel dalla porta destra piu' avanti; dietro e' chiuso
   const R2 = new THREE.Group(); R2.visible = false; G.add(R2); const XR2 = SB + 0.4;
   mesh(quadGeo(XR2 - XD, PW * 2, 12, M(-Math.PI / 2, 0, (XD + XR2) / 2, 0, ZL), (x, y, z) => [x / fu, z / fv]), floorM, R2);
-  { const [pl, nr] = arcPoly(ZL); mesh(sweep(pl, nr, XD + LIN, XR2, 12), wallM, R2); } wallsLo(ZL, XD + LIN, XR2, 12, R2); wallThick(XD + LIN, XR2, null, R2, ZL);
+  { const [pl, nr] = arcPoly(ZL); mesh(skin(sweep(pl, nr, XD + LIN, XR2, 12), SPR), wallM, R2); } wallsLo(ZL, XD + LIN, XR2, 12, R2); wallThick(XD + LIN, XR2, null, R2, ZL);
   { const sh = new THREE.Shape(); sh.moveTo(-PW, 0); sh.lineTo(-PW, SPR); for (let k = 1; k <= ARC; k++) { const th = Math.PI - k / ARC * Math.PI; sh.lineTo(PW * Math.cos(th), SPR + PW * Math.sin(th)); } sh.lineTo(PW, 0); sh.lineTo(-PW, 0);
-    const gc = new THREE.ShapeGeometry(sh); const pp = gc.attributes.position, uvc = gc.attributes.uv; for (let i = 0; i < pp.count; i++) uvc.setXY(i, pp.getX(i) / bu, pp.getY(i) / bv); colorAttr(gc, 0.8); gc.rotateY(-Math.PI / 2); gc.translate(XR2, 0, ZL); mesh(gc, wallM, R2); }
+    const gc = new THREE.ShapeGeometry(sh); const pp = gc.attributes.position, uvc = gc.attributes.uv; for (let i = 0; i < pp.count; i++) uvc.setXY(i, pp.getX(i) / bu, pp.getY(i) / bv); colorAttr(gc, 0.8); gc.rotateY(-Math.PI / 2); gc.translate(XR2, 0, ZL); mesh(skin(gc), wallM, R2); }
   lin(ZL, 1, R2);
   // cielo del vuoto (solo durante la piega): nero con stelle e qualche luce lontana, segue la camera
   const SKY = new THREE.Group(); SKY.visible = false; G.add(SKY); const skyLights = [];
