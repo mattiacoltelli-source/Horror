@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Il boia</title>
+<link rel="icon" href="data:,">
+<style>
+  html,body{margin:0;height:100%;background:#101013;color:#cfc8bc;font:14px system-ui,sans-serif;overflow:hidden}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+  #ui{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+  button{min-height:44px;background:#1c1b1ecc;color:inherit;border:1px solid #444;border-radius:8px;font:inherit}
+  button[aria-pressed=true]{border-color:#9a3b30;background:#3a1a17}
+  #msg{position:fixed;top:12px;left:12px;right:12px;text-align:center}
+</style>
+<script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<p id="msg">carico…</p>
+<div id="ui"></div>
+<script type="module">
+import * as THREE from 'three';
+import { createBoia, ANIMS } from './boia.js';
+const canvas = document.getElementById('gl'), msg = document.getElementById('msg'), ui = document.getElementById('ui');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x101013);
+const camera = new THREE.PerspectiveCamera(36, 1, .1, 50);
+scene.add(new THREE.HemisphereLight(0xb8c4e0, 0x1a1410, 1.5));
+const sun = new THREE.DirectionalLight(0xfff0dc, 2); sun.position.set(2, 4, 3); scene.add(sun);
+const rim = new THREE.DirectionalLight(0x6a80c0, 1.6); rim.position.set(-3, 2, -3); scene.add(rim);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(2.6, 48), new THREE.MeshStandardMaterial({ color: 0x222226, roughness: 1 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -.01; scene.add(floor);
+const boia = createBoia(); scene.add(boia.group);
+let yaw = .35, drag = null;
+canvas.addEventListener('pointerdown', (e) => { drag = e.clientX; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', (e) => { if (drag !== null) { yaw -= (e.clientX - drag) * .01; drag = e.clientX; } });
+addEventListener('pointerup', () => { drag = null; });
+for (const [id, a] of Object.entries(ANIMS)) {
+  const b = document.createElement('button'); b.textContent = a.name; b.dataset.id = id; b.onclick = () => boia.play(id); ui.appendChild(b);
+}
+const resize = () => {
+  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
+  camera.setViewOffset(w, h, 0, ui.offsetHeight / 2, w, h); camera.updateProjectionMatrix();   // il personaggio sta sopra i pulsanti
+};
+addEventListener('resize', resize); resize();
+let then = performance.now(), auto = true;
+const frame = (dt) => {
+  boia.update(dt);
+  const far = Math.max(5.6, 3.1 / camera.aspect); camera.position.set(Math.sin(yaw) * far, 1.5, Math.cos(yaw) * far); camera.lookAt(0, 1.05, 0);
+  for (const b of ui.children) b.setAttribute('aria-pressed', b.dataset.id === boia.current);
+  renderer.render(scene, camera);
+};
+boia.ready.then(() => { msg.textContent = 'trascina per girarlo'; }, (e) => { console.error(e); msg.textContent = 'Non riesco a caricare il modello. Ricarica la pagina.'; });
+window.__boia = { boia, frame, set yaw(v) { yaw = v; }, stop() { auto = false; } };
+renderer.setAnimationLoop((now) => { const dt = Math.min(.05, (now - then) / 1000); then = now; if (auto) frame(dt); });
+</script>
+</body>
+</html>
