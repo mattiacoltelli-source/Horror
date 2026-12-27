@@ -14,7 +14,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, k) => a + 
 export const HAND_POSES = {
   tesa:       { phi: -1.57, tilt: .22, out: .150, wrist: [-.72, 0, 0], f: [.02, .24, .14], s: .20, t: [-.10, .06, .10], hole: [.104, .092] },
   artiglio:   { phi: 1.57, tilt: .34, out: .140, wrist: [-.55, 0, 0], f: [.02, .98, .66], s: .20, t: [.0, .40, .60], hole: [.104, .094] },
-  protesa:    { phi: .75, tilt: .72, out: .225, wrist: [-.30, 0, 0], f: [.16, .62, .42], s: .17, t: [.0, .22, .34], hole: [.104, .092], sway: 1.5, turn: 2.2 },
+  protesa:    { phi: .75, tilt: .72, out: .200, wrist: [-.30, 0, 0], f: [.16, .62, .42], s: .17, t: [.0, .22, .34], hole: [.104, .092], sway: 1.5, turn: 2.2 },
   implorante: { phi: 1.57, tilt: .16, out: .165, wrist: [-.16, .08, 0], f: [.26, .42, .26], s: .10, t: [.02, .16, .20], hole: [.100, .092] },
   pendente:   { phi: -1.57, tilt: .42, out: .125, wrist: [.62, .06, 0], f: [.24, .38, .24], s: .06, t: [.06, .14, .18], hole: [.100, .094] },
   aggrappata: { phi: 0, tilt: .84, out: .090, wrist: [.86, 0, 0], f: [-.05, .30, .20], s: .20, t: [-.05, .10, .14], hole: [.120, .100], touch: true },
@@ -185,7 +185,7 @@ export async function createWallHands({ parent, wall, hands, material, base = 'a
   const specs = hands.map((h, i) => { const P = HAND_POSES[h.pose], seed = h.seed ?? i * 37 + 5, S = h.scale ?? 1, w = (k) => H(seed, k, 77) - .5;
     return { ...h, P, seed, S, i, phi: (h.phi ?? P.phi) + w(4) * (P.touch ? .30 : .7) * (P.sway || 1), tilt: P.tilt + w(5) * (P.touch ? .06 : .22) * (P.sway || 1) }; });
   // contorno della breccia: la pietra stringe il braccio (sezione inclinata = ellisse), appena piu' larga per chi si muove; la fessura delle dita ha la sua misura
-  const cuts = specs.map((h) => { const N = low ? 16 : 24, slit = h.P.slit, b = .037 * h.S + (h.life === 'vigile' ? .014 : .003), rx = slit ? h.P.hole[0] * h.S : b / Math.cos(Math.min(1, h.tilt)), ry = slit ? h.P.hole[1] * h.S : b, c = [h.a, h.y + (h.P.rise || 0) * h.S], ca = slit ? 1 : Math.cos(h.phi) * flip, sa = slit ? 0 : Math.sin(h.phi);
+  const cuts = specs.map((h) => { const N = low ? 16 : 24, slit = h.P.slit, b = (armHalf(h.P.out) + .0035) * h.S + (h.life === 'vigile' ? .014 : .003), rx = slit ? h.P.hole[0] * h.S : b / Math.cos(Math.min(1, h.tilt)), ry = slit ? h.P.hole[1] * h.S : b, c = [h.a, h.y + (h.P.rise || 0) * h.S], ca = slit ? 1 : Math.cos(h.phi) * flip, sa = slit ? 0 : Math.sin(h.phi);
     return { at: c, rx: Math.hypot(rx * ca, ry * sa), ry: Math.hypot(rx * sa, ry * ca), poly: Array.from({ length: N }, (_, i) => { const t = (i + (H(h.seed, i, 3) - .5) * .6) / N * 2 * PI, x = Math.cos(t), y = Math.sin(t), k = slit ? .72 + .84 * noise(x * 1.7 + h.seed, y * 1.7, 4.5) + .16 * (H(h.seed, i, 5) - .5) : .92 + .52 * noise(x * 1.9 + h.seed, y * 1.9, 4.5) ** 2 + .14 * H(h.seed, i, 5); return [c[0] + (x * rx * ca - y * ry * sa) * k, c[1] + (x * rx * sa + y * ry * ca) * k]; }) }; });
   const depths = []; for (const m of [].concat(wall.mesh)) await runSliced(carve(m, parent, toWall, cuts, depths)); const depth = (ci, a, y) => { let z = null; for (const f of depths) { const q = f(ci, a, y); if (q !== null && (z === null || q > z)) z = q; } return z; }, S = new Soup();
   specs.forEach((h, ci) => {
@@ -252,8 +252,25 @@ export async function createWallHands({ parent, wall, hands, material, base = 'a
 const M4 = new THREE.Matrix4();
 
 // scheletro senza le mesh (ogni mano ne copia uno), matrici di posa e geometrie da condividere
+// AVAMBRACCIO: il modello dopo il polso e' quasi un tubo (5,2 cm il polso, 6,5 l'avambraccio, con una mano larga 8,7). Qui prende le misure di un braccio vero: polso ovale, testa dell'ulna,
+// muscolo che cresce verso il gomito, prima dalla parte del pollice. Solo per le mani del muro: Agnese e il coro usano il modello com'e'. ARM: [metri dal polso, larghezza, spessore] rispetto al modello
+const ARM = [[-.034, 1, 1], [-.008, 1.15, 1.14], [.016, 1.17, 1.20], [.05, 1.20, 1.25], [.09, 1.27, 1.33], [.14, 1.32, 1.40], [.20, 1.35, 1.44], [.40, 1.32, 1.42]], WRIST = new V3(.0391, .0558, .0092), ALONG = new V3(.17, 1, 0).normalize();
+const armAt = (s, c) => { if (s <= ARM[0][0]) return ARM[0][c]; let i = 1; while (i < ARM.length - 1 && s > ARM[i][0]) i++; const [p, q] = [ARM[i - 1], ARM[i]]; return lerp(p[c], q[c], sm(0, 1, clamp((s - p[0]) / (q[0] - p[0]), 0, 1)) * .5 + clamp((s - p[0]) / (q[0] - p[0]), 0, 1) * .5); };
+export const armHalf = (s) => .0325 * armAt(s, 1);   // mezza larghezza a s metri dal polso
+function forearm(from) {
+  const g = from.clone(), P = g.attributes.position, N = g.attributes.normal, side = new V3(ALONG.y, -ALONG.x, 0), v = new V3(), n = new V3(), box = [9, -9, 9, -9];   // side: verso il dorso; z: verso il mignolo
+  for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).sub(WRIST); if (v.dot(ALONG) > .05) { const x = v.dot(side); box[0] = Math.min(box[0], x); box[1] = Math.max(box[1], x); box[2] = Math.min(box[2], v.z); box[3] = Math.max(box[3], v.z); } }
+  const cx = (box[0] + box[1]) / 2, cz = (box[2] + box[3]) / 2, map = (s, x, z) => { const m = sm(.03, .15, s), ulna = .0034 * Math.exp(-(((s - .014) / .013) ** 2) - ((x - .012) / .012) ** 2 - ((z - .018) / .011) ** 2); return [x * armAt(s, 2) + ulna, z * armAt(s, 1) * (1 - .07 * m * Math.tanh(z / .02)) + ulna * .6]; };
+  for (let i = 0; i < P.count; i++) {
+    v.fromBufferAttribute(P, i).sub(WRIST); const s = v.dot(ALONG); if (s <= ARM[0][0]) continue;
+    const x = v.dot(side) - cx, z = v.z - cz, [X, Z] = map(s, x, z), e = .002, a = map(s + e, x, z), b = map(s - e, x, z), kx = Math.max(.5, (map(s, x + e, z)[0] - map(s, x - e, z)[0]) / (2 * e)), kz = Math.max(.5, (map(s, x, z + e)[1] - map(s, x, z - e)[1]) / (2 * e));
+    n.fromBufferAttribute(N, i); const nx = n.dot(side) / kx, nz = n.z / kz, ns = n.dot(ALONG) - nx * (a[0] - b[0]) / (2 * e) - nz * (a[1] - b[1]) / (2 * e);
+    P.setXYZ(i, ...v.copy(WRIST).addScaledVector(ALONG, s).addScaledVector(side, X + cx).add(n.set(0, 0, Z + cz)).toArray()); N.setXYZ(i, ...v.set(0, 0, nz).addScaledVector(ALONG, ns).addScaledVector(side, nx).normalize().toArray());
+  }
+  return g;
+}
 function rigOf(src) {
-  if (src.rig) return src.rig; const geometry = {}; let sk = null; src.scene.updateMatrixWorld(true); src.scene.traverse((o) => { if (o.isSkinnedMesh) { geometry[o.name] = o.geometry; sk ??= o; } });
+  if (src.rig) return src.rig; const geometry = {}; let sk = null; src.scene.updateMatrixWorld(true); src.scene.traverse((o) => { if (o.isSkinnedMesh) { geometry[o.name] = forearm(o.geometry); sk ??= o; } });
   const bones = src.scene.clone(true), gone = []; bones.traverse((o) => { if (o.isSkinnedMesh) gone.push(o); }); for (const o of gone) o.removeFromParent();
   return src.rig = { bones, geometry, names: sk.skeleton.bones.map((b) => b.name), inverse: sk.skeleton.boneInverses.map((m) => m.clone().multiply(sk.bindMatrix)) };
 }
@@ -305,7 +322,7 @@ function createHand({ rig, h, cut, row, bones, segs, drop, basis, L, pale, cold,
   // contatto: ogni dito si chiude finche' il polpastrello tocca la pietra (o si apre se ci finirebbe dentro)
   const bedZ = -.010; for (const f of ALL) { const bad = () => { finger(f, pose.add[f]); joints(); return low1(f) < bedZ + (P.touch ? .0005 : .012); }; let a = -1.3, b = .9; pose.add[f] = 0; if (P.slit && f === 'thumb') continue; if (!P.touch || f === 'thumb') { if (!bad()) continue; b = 0; } for (let k = 0; k < 16; k++) { const m = (a + b) / 2; pose.add[f] = m; if (bad()) b = m; else a = m; } pose.add[f] = a; bad(); }
 
-  const SG = [['arm', 'wrist', .030, .026], ['wrist', '#', .030, .040], ...FINGERS.flatMap((f) => [[f + '1', f + '2', .0105, .0095], [f + '2', f + 't', .0095, .0075]]), ['thumb1', 'thumb2', .013, .011], ['thumb2', 'thumbt', .011, .008]], a3 = new V3(), b3 = new V3(), Lw = new V3(), rootInv = root.matrix.clone().invert(), palm = new V3(), ends = new V3(), eyeL = new V3(), row0 = row * (SEG * 2 + 1) * 4;
+  const SG = [['arm', 'wrist', .038, .029], ['wrist', '#', .031, .040], ...FINGERS.flatMap((f) => [[f + '1', f + '2', .0105, .0095], [f + '2', f + 't', .0095, .0075]]), ['thumb1', 'thumb2', .013, .011], ['thumb2', 'thumbt', .011, .008]], a3 = new V3(), b3 = new V3(), Lw = new V3(), rootInv = root.matrix.clone().invert(), palm = new V3(), ends = new V3(), eyeL = new V3(), row0 = row * (SEG * 2 + 1) * 4;
   J['#'] = palm; J['*'] = ends; const FEW = [SG[0], SG[1], ['#', '*', .036, .026], ['thumb1', 'thumbt', .013, .009]];
   const cast = (v, o2, L) => { const z = Math.max(.001, v.z + .015), k = z / Math.max(.25, L.z - v.z); let dx = (v.x - L.x) * k, dy = (v.y - L.y) * k; const l = Math.hypot(dx, dy); if (l > drop) { dx *= drop / l; dy *= drop / l; } o2.set(v.x + dx, v.y + dy, .003 + z * .24); };
   const shade = (few) => { palm.copy(J.middle1).add(J.ring1).multiplyScalar(.5); ends.copy(J.middlet).add(J.ringt).multiplyScalar(.5); const S0 = few ? FEW : SG; S0.forEach(([p, r2, ra, rb], i) => { cast(J[p], a3, Lw); cast(J[r2], b3, Lw); const k = row0 + i * 8; segs[k] = a3.x; segs[k + 1] = a3.y; segs[k + 2] = b3.x; segs[k + 3] = b3.y; segs[k + 4] = ra * h.S; segs[k + 5] = rb * h.S; segs[k + 6] = a3.z; segs[k + 7] = b3.z; }); segs[row0 + SEG * 8] = S0.length; };
