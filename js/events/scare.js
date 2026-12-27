@@ -98,28 +98,29 @@ export function createScare({ scene, camera, player, audio, lights, instab, fini
       }
     }
   };
-  // LA BADESSA: buio, la lama che esce dal fodero; la luce la trova gia' in corsa con la katana alta; un solo fendente in diagonale, lo schermo si divide lungo il taglio, nero.
-  const DARK = 0.95, RUN = 0.24, SWING = 0.34, CUT = 0.47, BLACK = 1.45, calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  // LA BADESSA: buio, la lama che esce dal fodero; la luce la trova gia' in corsa con la katana alta; un solo fendente a due mani in diagonale (js/world/abbess-moves.js), lo schermo si divide lungo il taglio, nero.
+  const DARK = 0.95, RUN = 0.26, SWING = 0.30, CUT = 0.51, BLACK = 1.5, calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  const space = () => { const b = player.box; if (!b) return 9; const to = (p, d, lo, hi) => (d > 1e-3 ? (hi - p) / d : d < -1e-3 ? (lo - p) / d : 9); return Math.min(to(camera.position.x, dir.x, b[0], b[1]), to(camera.position.z, dir.z, b[2], b[3])); };   // metri liberi fino alla parete: non deve nascere dentro il muro
   const bladeUpdate = (dt, t) => {
     if (t >= 0.3 && !S.drawn) { S.drawn = true; audio.sword?.('draw'); }
     if (t >= DARK && !S.fired) {
-      S.fired = true; ent.visible = true; kick = 1; ent.rotation.set(0, Math.atan2(-dir.x, -dir.z), 0); actor?.reset('scare');
+      S.from = Math.min(3.4, Math.max(1.92, space() - .4)); S.fired = true; ent.visible = true; kick = 1; ent.rotation.set(0, Math.atan2(-dir.x, -dir.z), 0); actor?.reset('scare');
       audio.scare(); player.addShake(calm ? .3 : 1.3); try { navigator.vibrate?.([120, 40, 160]); } catch (_) {} lights.override = 15;
     }
     if (!S.fired) return;
     const e = t - DARK, run = Math.min(1, e / RUN), sm = THREE.MathUtils.smoothstep;
     if (!S.cut) {
-      const d = THREE.MathUtils.lerp(3.2, 1.62, run ** 0.7) - 0.1 * sm(e, SWING, CUT + .05); ent.position.set(camera.position.x + dir.x * d, -0.04, camera.position.z + dir.z * d); ent.rotation.x = 0.05 * run;
-      if (actor) actor.state.strike = .5 * Math.min(1, Math.max(0, (e - SWING) / (CUT - SWING))) ** 1.6; actor?.update(dt, 'scare');
+      const d = THREE.MathUtils.lerp(S.from, 1.92, run ** 0.7) - 0.1 * sm(e, SWING, CUT + .05); ent.position.set(camera.position.x + dir.x * d, -0.04, camera.position.z + dir.z * d); ent.rotation.x = 0.05 * run;
+      if (actor) actor.state.strike = .5 * Math.min(1, Math.max(0, (e - SWING) / (CUT - SWING))); actor?.update(dt, 'scare');
       kick = Math.max(0, kick - dt * 5.5); camera.fov = baseFov() + (calm ? 0 : kick * 18); camera.updateProjectionMatrix();
       lights.override = e < 0.16 ? 15 : (Math.sin(e * 74) > -0.55 ? 11 : 3);
       // versione di Alice: invece di colpire, il fendente rallenta e comincia il duello
       if (eclisse?.ready && !S.eclTried && e >= SWING && e < CUT) { S.eclTried = true; eclisse.begin({ ent, actor, dir }); return; }
-      if (e >= SWING && !S.swung) { S.swung = true; audio.sword?.('cut'); }
+      if (e >= CUT - .13 && !S.swung) { S.swung = true; audio.sword?.('cut'); }
       if (e >= CUT) { S.cut = true; lights.override = 9; player.addShake(calm ? 0 : .5); try { navigator.vibrate?.(200); } catch (_) {} if (bladeCut.available) bladeCut.start(calm); else S.dead(); }
     } else if (!S.black) {   // lo schermo e' gia' diviso ma la scena va avanti: il fendente finisce la sua corsa, lei si raddrizza e ti guarda cadere
-      const c = e - CUT; bladeCut.t = c; const d = 1.52 - .1 * sm(c, .2, 1); ent.position.x = camera.position.x + dir.x * d; ent.position.z = camera.position.z + dir.z * d;
-      if (actor) { actor.state.strike = .5 + .5 * (1 - (1 - Math.min(1, c / .3)) ** 2.4); actor.state.settle = sm(c, .22, 1.05); actor.update(dt, 'scare'); }
+      const c = e - CUT; bladeCut.t = c; const d = 1.82 - .1 * sm(c, .2, 1); ent.position.x = camera.position.x + dir.x * d; ent.position.z = camera.position.z + dir.z * d;
+      if (actor) { actor.state.strike = .5 + c; actor.update(dt, 'scare'); }
       kick = Math.max(0, kick - dt * 5.5); camera.fov = baseFov() + (calm ? 0 : kick * 18); camera.updateProjectionMatrix(); lights.override = 9 + (calm ? 0 : 1.6 * Math.sin(e * 43)); eclisse?.follow(dt); if (e >= BLACK) S.dead();
     }
     if (S.black && e > BLACK + 1.1 && !S.done) { S.done = true; S.active = false; camera.fov = baseFov(); camera.updateProjectionMatrix(); finish(S.text || (S.kind === 'behind' ? 'ti sei girato.' : 'non ti sei girato.'), true); }
@@ -127,7 +128,7 @@ export function createScare({ scene, camera, player, audio, lights, instab, fini
   const eclisseStep = (dt) => {
     const result = eclisse.update(dt); if (!result) return;
     if (result === 'fallito') {   // il tempo riparte: il fendente riprende da dove era arrivato e finisce come sempre
-      eclisse.end(); S.t = DARK + SWING + (CUT - SWING) * THREE.MathUtils.clamp(actor.state.strike / .5, 0, 1) ** (1 / 1.6); return;
+      eclisse.end(); S.t = DARK + SWING + (CUT - SWING) * THREE.MathUtils.clamp(actor.state.strike / .5, 0, 1); return;
     }
     // riuscito: i tagli esplodono, ma il colpo arriva lo stesso
     eclisse.snap(); actor.state.strike = .5; S.cut = S.swung = true; S.t = DARK + CUT; lights.override = 9; audio.sword?.('cut'); player.addShake(calm ? 0 : .8);

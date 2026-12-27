@@ -7,7 +7,7 @@ import { eclisse as FILTRO } from '../ui/eclisse-pass.js';
 import { ORB, shader } from './eclipse-fx.js';
 import { createHands } from '../world/hands.js';
 
-const WINDOW = 2.8, HOLD = .45, FERMO = 2.1, CUT_TIME = [6, 4.5, 4.5], GAP = .55, MASK = 1.9, SNAP = .5;
+const WINDOW = 2.8, HOLD = .45, FERMO = 2.1, CUT_TIME = [6, 4.5, 4.5], GAP = .55, MASK = 1.9, SNAP = .5, STOP = .36;   // STOP: a che punto del fendente si ferma la lama (.5 = colpo arrivato)
 const DISC = .336;   // raggio del disco nero dentro l'immagine della sfera
 const { clamp, lerp, smoothstep: ss } = THREE.MathUtils;
 const NS = 'http://www.w3.org/2000/svg';
@@ -180,7 +180,7 @@ export function createEclisseDuello({ scene, camera, player, audio, lights, say,
 
     if (E.phase === 'presa') {
       const k = Math.min(1, t / WINDOW);
-      actor.state.strike = lerp(strike0, .2, 1 - (1 - k) ** 2); actor.update(dt * .1, 'scare');
+      actor.state.strike = lerp(strike0, STOP, 1 - (1 - k) ** 2); actor.update(dt * .1, 'scare');
       ent.position.set(camera.position.x + dir.x * dist, ent.position.y, camera.position.z + dir.z * dist);
       hold = holding ? hold + dt : Math.max(0, hold - dt * 1.5);
       FILTRO.mono = .3 * k + .4 * hold / HOLD; FILTRO.dark = .5 * k;
@@ -191,6 +191,7 @@ export function createEclisseDuello({ scene, camera, player, audio, lights, say,
       return null;
     }
     if (E.phase === 'fermo') {
+      if (actor.state.strike < STOP - .001) { actor.state.strike += (STOP - actor.state.strike) * Math.min(1, dt * 7); actor.update(dt * .1, 'scare'); }   // premuto subito: la lama arriva comunque dove il volto resta scoperto
       FILTRO.mono = lerp(FILTRO.mono, 1, Math.min(1, dt * 14)); FILTRO.dark = .72; if (t < .12) FILTRO.flash = reduced ? .1 : .55;
       sun.scale.setScalar(sun.userData.size * (.12 + .88 * ss(t, .15, 1.1))); dust.material.opacity = .8 * ss(t, .1, .7);
       if (!reduced) { camera.fov = fov0 - 4 * ss(t, 0, 1.6); camera.updateProjectionMatrix(); }
