@@ -114,7 +114,7 @@ export function buildTunnel(mats) {
   const SEG = 28, R = W;
   for (let z = Z_START; z > Z_END; z -= 3) {
     const z1 = Math.max(z - 3, Z_END);
-    const k = (zz, i) => gray(.80 * tono(zz, 2 * i / SEG - 1) * (1 - .22 * Math.sin(Math.PI * i / SEG)));
+    const k = (zz, i) => gray((1 - .20 * Math.min(1, Math.min(i, SEG - i) / 6)) * tono(zz, 2 * i / SEG - 1) * (1 - .22 * Math.sin(Math.PI * i / SEG)));
     for (let i = 0; i < SEG; i++) {
       const a0 = Math.PI - (i / SEG) * Math.PI, a1 = Math.PI - ((i + 1) / SEG) * Math.PI;
       const p = (a) => [R * Math.cos(a), H0 + R * Math.sin(a)];
@@ -131,7 +131,8 @@ export function buildTunnel(mats) {
   }
 
   // ARCHI: conci di pietra veri, nello stesso ingombro dei costoloni di prima (sporgenza 22 cm, spessore 50)
-  for (const zc of RIBS) stoneRib(B, zc, { R, D: .22, T: .5, H0 });
+  const far = new Builder();   // meta' lontana in una mesh a parte: quando e' fuori vista non si disegna
+  for (const zc of RIBS) stoneRib(zc > -23 ? B : far, zc, { R, D: .22, T: .5, H0 });
 
   // SPALLE dell'apertura (profondità del muro 0.3 m verso la stanza)
   const dep = GLASS.x - W;
@@ -180,7 +181,7 @@ export function buildTunnel(mats) {
       [[0, 0], [0.35 / bu, 0], [0.35 / bu, DOOR.h / bv], [0, DOOR.h / bv]], [gray(.2), gray(.2), gray(.2), gray(.2)], [-s2, 0, 0]);
   }
 
-  const g = B.build(mats);
+  const g = B.build(mats); g.add(...far.build(mats).children);
   g.userData.plugs = {};
   SIDE_DOORS.forEach((d, i) => { const pg = BP[i].build(mats); pg.visible = i !== 0; g.add(pg); g.userData.plugs[i] = pg; });   // tamponi dei varchi (indice come in SIDE_DOORS): il primo a destra e' aperto, gli altri sono chiusi finche' non compaiono
   return g;

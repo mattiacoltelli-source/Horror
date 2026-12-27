@@ -131,7 +131,7 @@ function* carve(mesh, parent, wallOf, cuts, done) {
   });
 }
 const ICO = [0, 1].map((k) => { const g = new THREE.IcosahedronGeometry(1, k), p = g.attributes.position, o = []; for (let i = 0; i < p.count; i += 3) o.push([0, 1, 2].map((q) => [p.getX(i + q), p.getY(i + q), p.getZ(i + q)])); return o; });
-function rock(S, at, dirs, c, r, key, tone, uvk, flat) {   // scheggia di blocco: spaccata da piani storti (facce larghe e spigoli mangiati), schiacciata verso il muro
+export function rock(S, at, dirs, c, r, key, tone, uvk, flat) {   // scheggia di blocco: spaccata da piani storti (facce larghe e spigoli mangiati), schiacciata verso il muro
   const h = (k) => H(key, k * 7 + 3, k + 21), planes = Array.from({ length: 7 }, (_, i) => { const a = i * 2.4 + h(i) * 1.6, z = h(i + 10) * 1.7 - .85, q = Math.sqrt(1 - z * z); return [Math.cos(a) * q, Math.sin(a) * q, z, .50 + .26 * h(i + 20)]; }), sx = r * (.85 + .6 * h(4)), sy = r * (.7 + .5 * h(5)), sz = r * flat, rot = h(6) * 6.28, cs = Math.cos(rot), sn = Math.sin(rot);
   const pt = ([x, y, z]) => { const k0 = 1 + (noise(x * 3 + key, y * 3, z * 3) - .5) * .22; let k = 1; for (const [a, b, d, m] of planes) { const q = x * a + y * b + z * d; if (q > m) k = Math.min(k, m / q); } k *= k0; const X = x * k * sx, Y = y * k * sy; return [c[0] + X * cs - Y * sn, c[1] + X * sn + Y * cs, c[2] + z * k * sz]; };
   for (const f of ICO[r > .02 ? 1 : 0]) {

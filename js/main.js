@@ -32,6 +32,7 @@ import { createHall } from './events/hall.js';
 import { createChapelEpilogue } from './events/chapel-epilogue.js';
 import { createCellar } from './events/cellar.js';
 import { createTower } from './events/tower.js';
+import { breakTunnel } from './world/tunnel-breaks.js';
 import { createTunnelHands } from './world/tunnel-hands.js';
 import { createDrainPresence } from './events/drain-presence.js';
 import { createFlowDrain } from './events/drain-presence-flow.js';
@@ -98,7 +99,8 @@ addEventListener('resize', resize); resize();
 
 // ---------- mondo ----------
 const mats = makeMaterials();
-const tunnelMats = tunnelMaterials(mats), tunnelG = buildTunnel(tunnelMats); scene.add(tunnelG); decorTunnel(tunnelG);
+const tunnelMats = tunnelMaterials(mats), tunnelG = buildTunnel(tunnelMats); scene.add(tunnelG);
+tunnelG.userData.breaks = breakTunnel({ group: tunnelG, material: tunnelMats.plasterBreak, wallMaterial: tunnelMats.brick, W, H0, low: QUAL === 'low' }); decorTunnel(tunnelG);
 const votiveNiche=createVotiveNiche({parent:tunnelG,low:QUAL==='low'});
 const tunnelMist = createTunnelMist({ lamps: LAMPS, reduced: matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, lowQuality: QUAL === 'low' }); tunnelG.add(tunnelMist.mesh);
 

@@ -1,5 +1,5 @@
-# Texture del primo tunnel. uso: python3 tools/tunnel/texture.py assets/models/tunnel
-# muro 4,3x4,3 m: intonaco scrostato su corsi irregolari di pietra e laterizio (parte dalle foto gia' nel gioco: cellar_wall, plaster); pavimento 2,8x5,6 m: lastre rotte, fango e pozze.
+# Texture del primo tunnel. uso: python3 tools/tunnel/texture.py assets/models/tunnel [muro rottura lastre]
+# muro 4,3x4,3 m: intonaco grigio quasi uniforme con crepe e poca muffa, rotture con la pietra dietro (foto dell'autore in tools/tunnel/src); pavimento 2,8x5,6 m: lastre rotte, fango e pozze.
 # Il pavimento e' largo quanto il tunnel: fango e ghiaia stanno sempre lungo i muri, le pozze dove il passo ha scavato.
 import sys, os, numpy as np
 from PIL import Image
@@ -25,32 +25,39 @@ def storta(a, dx, dy):   # sposta i pixel, ripetibile
     return np.dstack([nd.map_coordinates(a[..., i], c, order=1, mode='grid-wrap') for i in range(a.shape[2])]) if a.ndim == 3 else nd.map_coordinates(a, c, order=1, mode='grid-wrap')
 lum = lambda c: c @ np.array([.3, .59, .11])
 
+SRC = os.path.join(os.path.dirname(__file__), 'src/')
+src = lambda n: np.asarray(Image.open(SRC + n + '.jpg').convert('RGB'), float)
+TINTA = np.array([1.0, .985, .945])
+def tono(c, gamma, chiaro=104.):   # grigio sporco quasi uniforme: resta un filo del colore della foto
+    L = lum(c); return (chiaro * (np.maximum(L, 1) / 158) ** gamma)[..., None] * TINTA + (c - L[..., None]) * .55
+
 def muro(out):
+    # intonaco grigio quasi in tinta unita (foto in src/, 1024 px = 2,15 m): quattro copie girate e fuse a macchie larghe, cosi' le crepe non si ripetono in fila
     N = 2048; Y, X = np.mgrid[:N, :N]; alt = np.minimum(Y, N - Y) / N * 4.3   # base dei muri (e colmo della volta) a v = 0
-    # sotto l'intonaco: corsi irregolari larghi una spanna, tinta terra bagnata, malta scavata e scura
-    t = lambda a: (lambda q: np.vstack([q if k % 2 == 0 else np.roll(q, 341, 1) for k in range(5)]))(np.tile(a, (1, 3, 1))); w3, h5 = N // 3 + 1, N // 5 + 1
-    t2 = lambda a: np.asarray(Image.fromarray(np.uint8(np.clip(t(a), 0, 255))).resize((N, N), Image.LANCZOS), float)
-    dx, dy = (rumore(N, N, 70, 3) - .5) * 30, (rumore(N, N, 120, 3, 1.4) - .5) * 34; b = storta(t2(foto('cellar_wall_c', w3, h5)), dx, dy); bn = storta(t2(foto('cellar_wall_n', w3, h5)), dx, dy); L = lum(b); b = b + (L - g(L, 3))[..., None] * .9
-    n1, n2, n3, f = rumore(N, N, 150, 5), rumore(N, N, 34, 5), rumore(N, N, 9, 4), rumore(N, N, .9, 2); matt = S(.30, .75, g(np.clip(L / 135 - .2, 0, 1), 3))
-    c = b * np.array([.80, .70, .60]) * (.60 + .40 * rumore(N, N, 20, 2, 2.4) + .34 * (n2 - .5))[..., None]; c = mix(c, c * np.array([1.10, .90, .80]), S(.50, .66, rumore(N, N, 16, 2, 2.4)) * .7); c = mix(c, lum(c)[..., None] * np.array([1.06, .99, .88]), np.full((N, N), .34)); c = mix(c, [50, 47, 39], S(.5, .78, n1) * .42); h = matt * .5
-    # intonaco: grana e screpolature dalla foto (due copie sfalsate, mai la stessa macchia due volte), colore a nuvole
-    p0, pn = np.tile(foto('plaster_c', 1024, 1024), (2, 2, 1)), np.tile(foto('plaster_n', 1024, 1024), (2, 2, 1)); k = S(.44, .56, rumore(N, N, 110, 3)); r2 = lambda a: np.roll(a[:, ::-1], (430, 700), (0, 1))
-    alta = lambda a: lum(a) - g(lum(a), 34); d = alta(p0) * (1 - k) + alta(r2(p0)) * k; q1, q2 = incl(pn), incl(r2(pn)); pgx, pgy = q1[0] * (1 - k) - q2[0] * k, q1[1] * (1 - k) + q2[1] * k
-    p = np.array([150, 143, 124.]) * (.66 + .38 * n1 + .26 * (n2 - .5) + .10 * (f - .5))[..., None] + np.clip(d, -80, 46)[..., None] * .74
-    p = mix(p, np.array([172, 164, 142.]) * (.8 + .3 * n3[..., None]), S(.60, .72, rumore(N, N, 60, 6)) * .50)      # mani di calce piu' chiare
-    p = mix(p, np.array([112, 100, 78.]) * (.75 + .4 * n3[..., None]), S(.56, .74, rumore(N, N, 85, 6)) * .62)      # umido giallo-bruno
-    p = mix(p, np.array([60, 61, 49.]) * (.7 + .5 * n3[..., None]) + np.clip(d, -40, 30)[..., None] * .5, S(.55, .80, rumore(N, N, 46, 7) + .16 * (n3 - .5)) * .74)         # muffa
-    # dove manca: isole grandi, orlo spezzato; piu' mattoni verso terra
-    m = rumore(N, N, 125, 6) + .13 * (rumore(N, N, 15, 4) - .5) + .035 * (n3 - .5) - .10 * S(1.15, .0, alt); q = np.quantile(m, .40)
-    pieno = S(q - .003, q + .005, m); orlo = S(q - .030, q - .002, m) * (1 - pieno); sotto = S(q - .055, q - .004, m) * (1 - pieno)
-    strato = S(q + .040, q + .043, m + .05 * (n2 - .5)) * pieno                                                            # finitura rimasta sopra l'arriccio
-    arr = np.array([120, 112, 95.]) * (.62 + .45 * n2 + .32 * (f - .5) + .2 * (n3 - .5))[..., None]; p = p * strato[..., None] + arr * (1 - strato[..., None])
-    c *= (1 - .50 * sotto * (.4 + 1.2 * n2))[..., None]; c = c * (1 - pieno[..., None]) + p * pieno[..., None]; taglio = S(q - .003, q + .002, m) * S(q + .012, q + .004, m); c = mix(c, [168, 160, 140], taglio * S(.35, .6, n2) * .55)
-    tagl2 = S(q + .040, q + .042, m + .05 * (n2 - .5)) * S(q + .052, q + .045, m + .05 * (n2 - .5)); c = mix(c, [176, 170, 152], tagl2 * .35)
-    h = h * (1 - pieno) + (1.25 + .55 * strato + .16 * n3 + .05 * f) * pieno; ex, ey = pend(g(h, .8), 1.5); bx, by = incl(bn)
-    gx = ex + bx * 1.15 * (1 - pieno) + pgx * .55 * strato; gy = ey + by * 1.15 * (1 - pieno) + pgy * .55 * strato
-    c *= (1 - .18 * S(.55, .85, rumore(N, N, 240, 3)))[..., None]
-    print('muro', c.mean((0, 1)).round(), 'intonaco', pieno.mean().round(2)); salva(c, out + 'muro.webp', 80); salva(c, out + 'muro_low.webp', 78, (1024, 1024)); normale(gx, gy, out + 'muro_n.webp', 78, (1024, 1024))
+    c0, h0 = src('muro'), lum(src('rilievo')); yy, xx = np.mgrid[:1024, :1024]; pz = S(30, 17, np.hypot(xx - 66, yy - 139)); c0 = mix(c0, np.roll(c0, -75, 1), pz); h0 = h0 * (1 - pz) + np.roll(h0, -75, 1) * pz   # via il forellino: ripetuto si notava
+    crepa = np.clip(g(h0, 9) - h0 - 13, 0, 70) / 70; fine = lum(c0) - g(lum(c0), 7)
+    st = np.dstack([c0, crepa * 255, fine]); giri = [st, np.roll(st[:, ::-1], (387, 611), (0, 1)), np.roll(st[::-1], (702, 233), (0, 1))]; q = [np.tile(a, (2, 2, 1)) for a in giri]
+    k1, k2 = S(.485, .515, rumore(N, N, 170, 3)), S(.56, .59, rumore(N, N, 150, 3)); m = q[0] * (1 - k1[..., None]) + q[1] * k1[..., None]; m = m * (1 - k2[..., None]) + q[2] * k2[..., None]
+    c, cr, fi = tono(m[..., :3], 1.45), m[..., 3] / 255, m[..., 4]; n2, n3 = rumore(N, N, 34, 5), rumore(N, N, 7, 4)
+    c *= (1 - .62 * S(.05, .55, cr))[..., None] * (.95 + .10 * rumore(N, N, 260, 3))[..., None]
+    umido = S(1.05, .0, alt + .5 * (rumore(N, N, 120, 4) - .5)); c *= (1 - .26 * umido)[..., None]                      # umido che sale: solo piu' scuro
+    col = S(.42, .95, rumore(N, N, 190, 3, .16)); c *= (1 - .13 * col)[..., None]                                          # colature lunghe e sfumate, appena accennate
+    mf = S(.50, .74, n3 * .5 + n2 * .5) * S(.10, .9, umido * .8 + .45 * S(.62, .78, rumore(N, N, 90, 5))); c = mix(c, np.array([56, 59, 51.]) * (.8 + .4 * n3[..., None]), mf * .30)   # muffa sottile, quasi solo in basso
+    H = -2.6 * cr ** .7 + fi * .021 + 5.0 * rumore(N, N, 95, 2) + .7 * rumore(N, N, 30, 2); gx, gy = pend(g(H, .7), 1.5)   # crepe incise, mano di cazzuola irregolare
+    print('muro', c.mean((0, 1)).round(), 'scarto', lum(c).std().round(1)); salva(c, out + 'muro.webp', 82); salva(c, out + 'muro_low.webp', 80, (1024, 1024)); normale(gx, gy, out + 'muro_n.webp', 80, (1024, 1024))
+
+def rottura(out):
+    # dove l'intonaco e' caduto: colore e rilievo dalla foto, contorno e profondita' vera (cm) per la geometria in js/world/tunnel-break-data.js
+    r, m = src('rotto'), src('muro'); k = nd.binary_fill_holes(nd.binary_closing(nd.gaussian_filter(np.abs(r - m).mean(2), 2.5) > 16, iterations=8)); k = nd.binary_opening(k, iterations=6); l, n = nd.label(k); k = l == 1 + np.argmax(nd.sum(k, l, range(1, n + 1)))
+    d = nd.distance_transform_edt(k); L = nd.gaussian_filter(lum(r), 3.5); pietra = S(122, 104, L) * S(3, 16, d)
+    cm = (1 - pietra) * ((1.3 * S(0, 5, d) + 2.0 * S(5, 52, d)) * (1 - S(45, 85, d)) + 5.6 * S(45, 85, d)) + pietra * (4.2 + .012 * (104 - L)); cm = nd.gaussian_filter(np.clip(cm, 0, 7), 3.5) * S(0, 4, d)
+    cx, cy, A = 500, 505, 64; raggi = []
+    for i in range(A):   # contorno a stella attorno al centro, y verso l'alto
+        a = i / A * 2 * np.pi; t = np.arange(20, 420, .5); p = k[np.int32(cy - np.sin(a) * t), np.int32(cx + np.cos(a) * t)]; raggi.append(round(float(t[np.nonzero(p)[0].max()]) - 2, 1))
+    x0, y0, lato = 148, 172, 700; q = cm[y0:y0 + lato, x0:x0 + lato]; g64 = np.asarray(Image.fromarray(q.astype(np.float32)).resize((64, 64), Image.BOX)); import base64
+    open(os.path.join(os.path.dirname(__file__), '../../js/world/tunnel-break-data.js'), 'w').write("// generato da tools/tunnel/texture.py: contorno (px) e profondita' (0..7 cm, 64x64) dell'intonaco caduto, dalla foto src/rotto.jpg\nexport const BREAK = { center: [%d, %d], box: [%d, %d, %d], radii: %s, depth: '%s' };\n" % (cx, cy, x0, y0, lato, raggi, base64.b64encode(np.uint8(g64 / 7 * 255).tobytes()).decode()))
+    c = tono(r, 1.45) * (1 - k[..., None]) + tono(r, 1.15, 100.) * k[..., None]; f = lum(r); H = (f - nd.gaussian_filter(f, 2.2)) * .016 + (nd.gaussian_filter(f, 2) - nd.gaussian_filter(f, 14)) * .026; gx, gy = pend(H, 1.6); b = np.s_[y0:y0 + lato, x0:x0 + lato]
+    print('rottura', c[k].mean(0).round()); salva(c[b], out + 'rottura.webp', 82); normale(gx[b], gy[b], out + 'rottura_n.webp', 80, (512, 512))
 
 def lastre(out):
     W, H = 1024, 2048; m1 = W / 2.8; Y, X = np.mgrid[:H, :W].astype(float); wx, wy = X + (rumore(H, W, 40, 4) - .5) * 26, (Y + (rumore(H, W, 46, 4) - .5) * 30) % H
@@ -80,4 +87,5 @@ def lastre(out):
 if __name__ == '__main__':
     from concurrent.futures import ProcessPoolExecutor as E
     o = sys.argv[1].rstrip('/') + '/'
-    with E(2) as e: [x.result() for x in [e.submit(muro, o), e.submit(lastre, o)]]
+    fare = [k for k in (muro, rottura, lastre) if len(sys.argv) < 3 or k.__name__ in sys.argv[2:]]   # dopo la cartella: solo i pezzi da rifare
+    with E(3) as e: [x.result() for x in [e.submit(k, o) for k in fare]]

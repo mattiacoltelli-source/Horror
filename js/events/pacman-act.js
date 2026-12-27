@@ -39,7 +39,7 @@ export function createPacmanAct({ beast, radius, dist, mouthAx }) {
       const c1 = pulse(after, .62, .20, .02, .20), c2 = pulse(after, 1.14, .20, .02, .22); jT = .24 * c1 + .20 * c2; shT = .055 * c1 - .055 * c2; pitch += -.05 * (c1 + c2); roll = .06 * c1 - .06 * c2;
       if (after > 1.75 && gulpAt < bite) gulpAt = s; if (after > 1.75) { pitch = after < 2.5 ? -.12 : .06; swT = after < 2.5 ? .9 : .3; }
       if (after > 2.6) jT = .055 * ss((after - 2.6) / .8);
-      if (leave > 0) { yaw = -1.25 * ss(leave / 3); pitch = .02; roll = .14; dT = lerp(ACT.stare, dist + 3, ss(leave / 4)); k = 1.0; c = 1.9; jT = .03; }
+      if (leave > 0) { yaw = -.85 * ss(leave / 3); pitch = .02; roll = .14; dT = lerp(ACT.stare, dist + 1.5, ss(leave / 4)); k = 1.0; c = 1.9; jT = .03; }
     }
     // ---- palpebre e sguardo
     if (s > blinkAt) { if (s > blinkAt + .55) blinkAt = s + 2.6 + rnd() * 3.5; }
@@ -69,12 +69,13 @@ export function createPacmanAct({ beast, radius, dist, mouthAx }) {
     tmp.copy(eye).sub(g.position).normalize().applyQuaternion(qi.copy(q).invert()); const onYou = eating ? (Math.sin(T * .9) > .55 ? 1 : 0) : 1, z = Math.max(.35, tmp.z);
     const wx = clamp(onYou ? tmp.x / z : aim * 1.6, -.42, .42) + sx * (onYou ? .16 : 1), wy = clamp(onYou ? tmp.y / z : -.36, -.40, .30) + sy * (onYou ? .16 : 1);
     for (let i = 0; i < n; i++) { spring(gx, wx, 260, 28, h); spring(gy, wy, 260, 28, h); }
-    A.jaw = jaw.x; A.open = clamp(jaw.x / .95); const dark = leave > 0 ? 1 - .92 * ss((leave - .6) / 2.6) : 1, fight = eating || (s > wind + .95 && after < 0) ? 1 : 0;
+    A.jaw = jaw.x; A.open = clamp(jaw.x / .95); const dark = leave > 0 ? 1 - .45 * ss((leave - 1.4) / 2.6) : 1, fight = eating || (s > wind + .95 && after < 0) ? 1 : 0;
     U.uTime.value = T; U.uJaw.value = jaw.x; U.uShift.value = shift.x; U.uSwell.value = swell.x; U.uTongue.value = tongue.x; U.uBrow.value = brow.x; U.uOpen.value.set(clamp(lids[0].x, 0, 1.25), clamp(lids[1].x, 0, 1.25)); U.uGaze.value.set(gx.x, gy.x);
     U.uPupil.value += ((after > 2.2 ? .05 : fight ? .12 : .45 - .25 * ss((s - 3.4) / 1.2)) - U.uPupil.value) * Math.min(1, dt * 3.5); const gl = (s - gulpAt) / 1.25; U.uGulp.value = gl >= 0 && gl < 1 ? gl : -1;
     U.uGlow.value += (fight * (.85 + .25 * Math.sin(T * 5.1) * Math.sin(T * 2.3)) - U.uGlow.value) * Math.min(1, dt * 3); U.uLit.value = dark;
-    U.uShow.value = leave > 0 ? 1 - ss((leave - 1.6) / 2.6) : ss((s - .5) / 3.1); U.uFade.value = lerp(.42, .06, ss((s - 1) / 3)) + (leave > 0 ? .5 * ss(leave / 3) : 0) + .008 * Math.max(0, D.x - 20);
-    g.visible = U.uShow.value > .03;
+    // non sfuma piu' a caso: si sfalda dal muso al retro (uGone), e il fumo nasce da li'
+    U.uShow.value = leave > 0 ? 1 : ss((s - .5) / 3.1); U.uGone.value = leave > .5 ? lerp(-.12, 1.2, clamp((leave - .5) / 3.8)) : -1; U.uFade.value = lerp(.42, .06, ss((s - 1) / 3)) + (leave > 0 ? .16 * ss(leave / 3) : 0) + .008 * Math.max(0, D.x - 20);
+    g.visible = U.uShow.value > .03 && U.uGone.value < 1.19;
     A.mouth.set(0, -.30 - .24 * A.open, .12).applyMatrix4(g.matrixWorld); A.front.set(0, -.42, 1.75).applyMatrix4(g.matrixWorld);
   };
   A.gone = (s, bite) => s - bite > ACT.leave + 4.4;

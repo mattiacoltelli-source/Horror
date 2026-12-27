@@ -3,6 +3,11 @@
 import * as THREE from 'three';
 
 const DIR = 'models/pacman/';
+// ORDINE DELLO SFALDAMENTO: quando se ne va, ogni punto della testa sparisce quando uGone supera il suo valore (prima il muso, poi il retro, a lembi).
+// La stessa formula vive nello shader e in JS: cosi' il fumo nasce esattamente dove e quando la pelle si sta consumando.
+export const goneAt = (x, y, z) => (1 - z) * .36 + .14 + .17 * Math.sin(x * 5.3 + y * 3.1) * Math.sin(y * 6.7 - z * 4.3) + .09 * Math.sin(x * 13 + z * 11) * Math.sin(y * 12);
+const GONE = `uniform float uGone;
+  float goneAt(vec3 p){return (1.-p.z)*.36+.14+.17*sin(p.x*5.3+p.y*3.1)*sin(p.y*6.7-p.z*4.3)+.09*sin(p.x*13.+p.z*11.)*sin(p.y*12.);}`;
 export async function createPacmanBeast({ parent, base = 'assets/', quality = 'high' } = {}) {
   const low = quality === 'low', url = (n) => new URL(base + DIR + n, document.baseURI).href;
   const get = async (n) => { const r = await fetch(url(n)); if (!r.ok) throw new Error(n + ' ' + r.status); return r; };
@@ -13,7 +18,7 @@ export async function createPacmanBeast({ parent, base = 'assets/', quality = 'h
   const U = {
     uCol: { value: color }, uRel: { value: relief }, uTime: { value: 0 },
     uJaw: { value: 0 }, uShift: { value: 0 }, uSwell: { value: 0 }, uGulp: { value: -1 }, uTongue: { value: 0 }, uBrow: { value: 0 }, uOpen: { value: new THREE.Vector2(1, 1) },   // uOpen: quanto sono aperte le palpebre
-    uGaze: { value: new THREE.Vector2() }, uPupil: { value: .3 }, uGlow: { value: 0 }, uLit: { value: 1 }, uShow: { value: 1 }, uFade: { value: 0 },
+    uGaze: { value: new THREE.Vector2() }, uPupil: { value: .3 }, uGlow: { value: 0 }, uLit: { value: 1 }, uShow: { value: 1 }, uFade: { value: 0 }, uGone: { value: -1 },
     uKey: { value: new V3(.62, .68, .1).normalize() }, uUnder: { value: new V3(-.22, -.95, .16).normalize() }, uUnderCol: { value: new THREE.Color(.185, .044, .225) },
   };
   // ---------------------------------------------------------------- geometria
@@ -40,8 +45,8 @@ export async function createPacmanBeast({ parent, base = 'assets/', quality = 'h
         float a=uJaw*aW,c=cos(a),s=sin(a);vA=a;p.yz-=vec2(${v(H[1])},${v(H[2])});p.yz=vec2(c*p.y-s*p.z,s*p.y+c*p.z);nn.yz=vec2(c*nn.y-s*nn.z,s*nn.y+c*nn.z);p.yz+=vec2(${v(H[1])},${v(H[2])});p.x+=uShift*aW*smoothstep(0.,.5,p.z);p.y-=.15*smoothstep(.35,1.,uJaw)*aW*smoothstep(-.1,.55,p.z);   // si sgancia: oltre a girare scende
        
         vec4 w4=modelMatrix*vec4(p,1.);vW=w4.xyz;vN=nn;vX=normalize(modelMatrix[0].xyz);vY=normalize(modelMatrix[1].xyz);vZ=normalize(modelMatrix[2].xyz);gl_Position=projectionMatrix*viewMatrix*w4;}`,
-    fragmentShader: `precision highp float;uniform sampler2D uCol,uRel;uniform float uTime,uGlow,uLit,uJaw,uSwell;uniform vec2 uOpen;uniform vec3 uKey,uUnder,uUnderCol;varying vec2 vUv;varying vec3 vB,vN,vW,vX,vY,vZ;varying float vP,vA,vJ;${NOISE}${FORM}
-      void main(){float f0=form(vB);if(f0<0.)discard;vec3 V=normalize(cameraPosition-vW);vec3 A=texture2D(uCol,vUv).rgb,nb=normalize(vN);float gloss=.35,sh=34.,ao=1.,thin=0.,sky=1.;vec3 em=vec3(0.);
+    fragmentShader: `precision highp float;uniform sampler2D uCol,uRel;uniform float uTime,uGlow,uLit,uJaw,uSwell;uniform vec2 uOpen;uniform vec3 uKey,uUnder,uUnderCol;varying vec2 vUv;varying vec3 vB,vN,vW,vX,vY,vZ;varying float vP,vA,vJ;${NOISE}${FORM}${GONE}
+      void main(){float f0=form(vB);if(f0<0.)discard;float left=goneAt(vB)-uGone+(vn(vB*17.)-.5)*.11;if(left<0.)discard;vec3 V=normalize(cameraPosition-vW);vec3 A=texture2D(uCol,vUv).rgb,nb=normalize(vN);float gloss=.35,sh=34.,ao=1.,thin=0.,sky=1.;vec3 em=vec3(0.);
         float back=gl_FrontFacing?1.:-1.;
         if(vP<1.){                                                              // ---- pelle
           if(vB.z>0.&&vB.y>.1){float x=abs(vB.x)-.395,op=vB.x>0.?uOpen.x:uOpen.y,k=1.-pow(abs(x/.092),2.);float mid=.281+x*.20,tp=mid+.047*pow(max(k,0.),.7)*op+x*.16*op,bt=mid-.040*pow(max(k,0.),.6);
@@ -63,6 +68,8 @@ export async function createPacmanBeast({ parent, base = 'assets/', quality = 'h
         col+=vec3(.15,.20,.36)*pow(1.-nv,3.6)*smoothstep(-.35,.7,dot(N,uKey))*ao*.9*sky*sky;
         col=col*uLit+em;float ed=smoothstep(.20,.0,f0);col*=1.-ed*.96;vec3 mp=vec3(vW.xy*.30,vW.z*.12)+vec3(uTime*.10,-uTime*.03,0.);float mi=vn(mp)*.6+vn(mp*2.4+5.)*.4;float veil=smoothstep(.44,.80,mi)*(.12+.42*smoothstep(.35,-1.,vB.y))*step(.01,uLit);
         col=mix(col,vec3(.014,.017,.032),min(.9,uFade+veil));   // foschia che gli passa davanti: da' la distanza
+        if(uGone>-.5){if(!gl_FrontFacing&&vP<1.)discard;   // dai buchi si vede il cielo, non il retro della pelle
+          float burn=smoothstep(.075,0.,left);col*=1.-smoothstep(.34,.05,left)*.9;col+=vec3(.26,.04,.34)*pow(burn,2.)*smoothstep(.35,.8,vn(vB*23.+uTime*1.7))*1.6;}   // il bordo che si consuma: cenere e brace viola
         gl_FragColor=vec4(col,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -72,8 +79,8 @@ export async function createPacmanBeast({ parent, base = 'assets/', quality = 'h
   const eyes = [1, -1].map((s) => {
     const m = new THREE.Mesh(new THREE.SphereGeometry(.118, 24, 16), new THREE.ShaderMaterial({ uniforms: { ...U, uSide: { value: s } },
       vertexShader: 'varying vec3 vB,vL,vN,vW;void main(){vL=normalize(position);vB=(vec4(position,0.)).xyz;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=normalize(mat3(modelMatrix)*position);gl_Position=projectionMatrix*viewMatrix*w;}',
-      fragmentShader: `precision highp float;uniform sampler2D uCol;uniform float uTime,uSide,uPupil,uLit,uGlow;uniform vec2 uGaze,uOpen;uniform vec3 uKey;varying vec3 vB,vL,vN,vW;${NOISE}${FORM}
-        void main(){if(uShow<.62)discard;vec3 g=normalize(vec3(uGaze.x,uGaze.y,1.)),r=normalize(cross(vec3(0.,1.,0.),g)),u=cross(g,r);vec2 e=vec2(dot(vL,r),dot(vL,u));float front=step(0.,dot(vL,g)),d=length(e)/.62,a=atan(e.y,e.x);
+      fragmentShader: `precision highp float;uniform sampler2D uCol;uniform float uTime,uSide,uPupil,uLit,uGlow;uniform vec2 uGaze,uOpen;uniform vec3 uKey;varying vec3 vB,vL,vN,vW;${NOISE}${FORM}${GONE}
+        void main(){if(uShow<.62||goneAt(vec3(uSide*.395,.285,.655)+vL*.118)<uGone)discard;vec3 g=normalize(vec3(uGaze.x,uGaze.y,1.)),r=normalize(cross(vec3(0.,1.,0.),g)),u=cross(g,r);vec2 e=vec2(dot(vL,r),dot(vL,u));float front=step(0.,dot(vL,g)),d=length(e)/.62,a=atan(e.y,e.x);
           vec3 ir=textureGrad(uCol,vec2((1026.+508.*fract(a/6.28318+.5))/2048.,(1281.+clamp(d,0.,1.)*124.)/1536.),vec2(0.),vec2(0.)).rgb;ir=pow(ir,vec3(1.15))*vec3(1.45,1.28,.72);ir*=mix(1.,.25,smoothstep(.72,1.,d));
           vec3 sc=vec3(.10,.045,.028)*(.6+.8*vn(vL*22.))+vec3(.16,.012,.008)*smoothstep(.62,.8,vn(vec3(vL.xy*34.,2.)));vec3 c=mix(ir,sc,max(1.-front,smoothstep(.94,1.02,d)));
           float py=e.y/.50,pw=(.045+.16*uPupil)*pow(max(0.,1.-py*py),.8);c*=mix(.004,1.,max(1.-front,smoothstep(-.012,.018,abs(e.x)-pw)));
@@ -95,11 +102,14 @@ export async function createPacmanBeast({ parent, base = 'assets/', quality = 'h
     vertexShader: `attribute vec3 aB,aS;uniform float uJaw,uTime,uShift;varying vec3 vS;varying float vL;void main(){vec3 b=aB;float a=uJaw*(1.-.62*smoothstep(.5,.97,abs(b.x))),c=cos(a),s=sin(a);b.yz-=vec2(${v(H[1])},${v(H[2])});b.yz=vec2(c*b.y-s*b.z,s*b.y+c*b.z)+vec2(${v(H[1])},${v(H[2])});b.x+=uShift;b.y-=.15*smoothstep(.35,1.,uJaw);
       float f=aS.x,br=smoothstep(aS.z,aS.z+.10,uJaw);vec3 p=mix(position,b,f);float hang=br*(f<.5?1.:0.);p=mix(p,position+vec3(0.,-f*.30,0.),hang*.85);p.y-=(1.-br)*4.*f*(1.-f)*.05*(1.-smoothstep(.2,aS.z,uJaw));p.x+=sin(uTime*1.7+aS.z*20.+f*3.)*.012*f*(1.-f*.6);vL=br;vS=aS;
       vec4 q=modelViewMatrix*vec4(p,1.);float w=(.0035+.006*pow(abs(f-.5)*2.,3.)+.004*br*smoothstep(.30,.46,f)*step(f,.5));q.x+=aS.y*w*length(modelMatrix[0].xyz);gl_Position=projectionMatrix*q;}`,
-    fragmentShader: `uniform float uJaw,uShow,uLit;varying vec3 vS;varying float vL;void main(){float gap=vL*.06;if(uShow<.9||abs(vS.x-.52)<gap||uJaw<.05)discard;float e=1.-abs(vS.y);float a=(.20+.55*pow(e,3.))*smoothstep(.05,.2,uJaw)*(1.-.75*vL*step(.5,vS.x));gl_FragColor=vec4(vec3(.42,.44,.55)*(.35+pow(e,4.))*uLit,a*.8);
+    fragmentShader: `uniform float uJaw,uShow,uLit,uGone;varying vec3 vS;varying float vL;void main(){float gap=vL*.06;if(uShow<.9||uGone>.05||abs(vS.x-.52)<gap||uJaw<.05)discard;float e=1.-abs(vS.y);float a=(.20+.55*pow(e,3.))*smoothstep(.05,.2,uJaw)*(1.-.75*vL*step(.5,vS.x));gl_FragColor=vec4(vec3(.42,.44,.55)*(.35+pow(e,4.))*uLit,a*.8);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` })); drool.name = 'pacman-bava'; drool.frustumCulled = false; drool.renderOrder = 3; group.add(drool);
-  const B = { group, mesh, eyes, U, triangles: J.tri + 2 * 700 };
+  // punti di superficie ordinati per momento di sparizione (la mandibola ruota come nello shader)
+  const samples = []; { const step = Math.max(1, Math.floor(n / (low ? 110 : 210))), W = g.attributes.aW; for (let i = 0; i < n; i += step) samples.push({ x: P[i * 3], y: P[i * 3 + 1], z: P[i * 3 + 2], w: W.getX(i), at: goneAt(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]) }); samples.sort((a, b) => a.at - b.at); }
+  const posed = (s, out) => { const a = U.uJaw.value * s.w, c = Math.cos(a), k = Math.sin(a), y = s.y - H[1], z = s.z - H[2]; return out.set(s.x, c * y - k * z + H[1], k * y + c * z + H[2]).applyMatrix4(group.matrixWorld); };
+  const B = { group, mesh, eyes, U, samples, posed, triangles: J.tri + 2 * 700 };
   B.dispose = () => { parent.remove(group); g.dispose(); head.dispose(); color.dispose(); relief.dispose(); for (const e of [...eyes, drool]) { e.geometry.dispose(); e.material.dispose(); } };
   return B;
 }

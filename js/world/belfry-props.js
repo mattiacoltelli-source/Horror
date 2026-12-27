@@ -1,4 +1,4 @@
-// Arredi scolpiti del campanile: campana rovinata, altare, statua senza testa, nicchia, basamenti e macerie. Tutto 3D, unito per materiale da belfry.js.
+// Arredi scolpiti del campanile: campana rovinata, altare, nicchia, basamenti e macerie. Tutto 3D, unito per materiale da belfry.js.
 import * as THREE from 'three';
 
 const V2 = (r, y) => new THREE.Vector2(r, y);
@@ -81,24 +81,6 @@ export function plinth({ box, put, meterUv, m }, h, w, mat = m.carved) {
     put(m.shade, new THREE.PlaneGeometry(w * .62, h * .46), ...at(0, h * .49), 0, a, 0);
     for (const s of [-1, 1]) { box(mat, w * .08, h * .52, .035, ...at(s * w * .34, h * .49), 0, a, 0); box(mat, w * .76, h * .035, .035, ...at(0, h * .49 + s * h * .25), 0, a, 0); }
   }
-}
-
-// statua velata senza testa: panneggio a pieghe, braccia raccolte, collo spezzato
-export function statue(K) {
-  const { put, m } = K; plinth(K, .86, .5);
-  const body = new THREE.LatheGeometry([[.0, .0], [.3, .0], [.29, .06], [.245, .3], [.215, .62], [.19, .84], [.215, 1.02], [.25, 1.18], [.235, 1.27], [.12, 1.34], [.085, 1.42], [.0, 1.4]].map(([r, y]) => V2(r, y)), 72);
-  warp(body, (v) => {
-    const a = Math.atan2(v.x, v.z), skirt = 1 - THREE.MathUtils.smoothstep(v.y, .55, 1.15);
-    const fold = 1 + (Math.sin(a * 11 + v.y * 3) * .11 + Math.sin(a * 23 - v.y * 7) * .045) * skirt + Math.sin(a * 7 + v.y * 14) * .035 * (1 - skirt);
-    v.x *= fold; v.z *= fold * .74;
-    if (v.y > 1.36) v.y += (hash(Math.round(a * 5), 3) - .5) * .07;   // frattura del collo
-  });
-  put(m.marble, body, 0, .86, 0);
-  const tube = (pts, r) => put(m.marble, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), 18, r, 9), 0, .86, 0);
-  for (const s of [-1, 1]) { tube([[s * .22, 1.2, 0], [s * .275, .95, .03], [s * .17, .86, .17], [s * .02, .99, .2]], .058); put(m.marble, new THREE.SphereGeometry(.082, 14, 10), s * .2, .86 + 1.19, 0); put(m.marble, new THREE.SphereGeometry(.04, 10, 8), s * .022, .86 + 1.01, .205); }
-  // manto che scende dalle spalle e stola in diagonale
-  tube([[-.19, 1.24, .07], [-.02, 1.08, .19], [.13, .78, .17], [.19, .34, .2], [.2, .04, .24]], .032);
-  tube([[.19, 1.25, -.06], [0, 1.14, -.19], [-.14, .7, -.19], [-.18, .05, -.24]], .045);
 }
 
 // nicchia di legno gotica con la santa in piccolo (profonda, non dipinta)

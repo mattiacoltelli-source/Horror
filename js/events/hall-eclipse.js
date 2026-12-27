@@ -269,6 +269,18 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
   G.openRoof = (ceiling, extra) => { if (!ceiling) return; lid = ceiling; roofY = extra?.y ?? Tn.ceilY; onRoof = extra?.onRoof ?? null; ownDebris = !!extra?.ownDebris; const map = ceiling.material?.map; if (map) { tiles.material.map = map; tiles.material.color.set(0x2a2a2e); if (extra?.stone) { tiles.material.color.set(extra.stone.color); tiles.material.emissive.set(extra.stone.emissive); tiles.material.emissiveMap = map; } tiles.material.needsUpdate = true; } lastRoof = -1; roof(0); };
 
   let puffs = createSmokePuffs({ parent: group, count: lowQuality ? 34 : 56 }), smoked = 0;
+  // il fumo dello sfaldamento: una voluta per ogni lembo che si consuma, nata sulla pelle e portata via dalla testa
+  const ash = createSmokePuffs({ parent: group, count: lowQuality ? 110 : 210 }); let shed = 0, ashSeed = 3;
+  const ashRnd = () => (ashSeed = (ashSeed * 16807) % 2147483647) / 2147483647, skin = new THREE.Vector3(), out = new THREE.Vector3();
+  const crumble = () => {
+    const b = act.beast, gone = b.U.uGone.value; if (gone < -.5) { shed = 0; return; }
+    const R0 = Tn.radius * Tn.dist;
+    for (; shed < b.samples.length && b.samples[shed].at <= gone + .05; shed++) {
+      b.posed(b.samples[shed], skin); out.copy(skin).sub(act.group.position).divideScalar(R0);
+      const v = R0 * (.14 + ashRnd() * .16);   // si stacca e se ne va: la pelle che resta si vede
+      ash.emit(skin, R0 * (.2 + ashRnd() * .18), out.x * v + (ashRnd() - .5) * v, out.y * v * .6 + R0 * (.06 + ashRnd() * .08), out.z * v, 1.4 + ashRnd() * 1., 1.3, 1.6);
+    }
+  };
   const E0 = new THREE.Vector3(), C = new THREE.Vector3(), M = new THREE.Vector3(), F = new THREE.Vector3(), P = new THREE.Vector3(), R = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   let A = null, saved = null, yawFrom = 0, yaw0 = 0, pitch0 = 0, fed = false, feedEnd = 0, tr = 0;   // tr: da quanto si sta aprendo il tetto
   const dirAt = (azim, elev, out) => out.set(Math.sin(yaw0 + azim) * -Math.cos(elev), Math.sin(elev), -Math.cos(yaw0 + azim) * Math.cos(elev));
@@ -304,6 +316,7 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
   };
   // fine: il tetto resta aperto (e il cielo resta) finche' si e' nella stanza; torna solo ricominciando (reset)
   const finish = () => {
+    ash.clear(); shed = 0;
     G.state = 'done'; G.pitch = pitch0; roof(1); stoneStop(2.5); if (act) act.group.visible = false; U.uSwirl.value = 0; U.uShow.value = U.uSuck.value = U.uFlow.value = 0; puffs.clear(); snd?.stop?.(1.4); snd = null;
     if (saved) { player.frozen = saved.frozen; player.motionOwner = saved.owner; if (controls) controls.lookOnly = saved.lookOnly; player.pitch = pitch0; camera.rotation.set(pitch0, yaw0, 0); }
     A?.endHold?.();
@@ -338,7 +351,7 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
     }
     if (G.state !== 'show') return;
     tr += dt;
-    const t = G.t, tClose = fed ? feedEnd : 1e9, tGo = tClose + (act ? ACT.leave + .9 : 1.5), tEnd = act ? tClose + ACT.leave + 4.7 : tGo + Tn.vanish + .8;
+    const t = G.t, tClose = fed ? feedEnd : 1e9, tGo = tClose + (act ? ACT.leave + .9 : 1.5), tEnd = act ? tClose + ACT.leave + 5.6 : tGo + Tn.vanish + .8;
     roof(clamp((tr - .6) / Tn.open)); U.uOpen.value = ss(tr / 2.5);
     const home = ss((t - (tEnd - 4)) / 4);   // alla fine lo sguardo torna giu' e la sala torna come luce
     A.dim = .6 * ss(tr / Tn.open) * (1 - home);
@@ -347,7 +360,7 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
     const arr = ss((t - Tn.arrive) / Tn.appear), away = ss((t - tGo) / Tn.vanish);
     dirAt(0, Tn.elev, U.uC.value);
     if (smoked === 0 && t >= Tn.arrive - .8) { smoked = 1; burst(1, 3.2, Tn.mouthAx + Math.PI); }   // si forma partendo dal dorso
-    if (smoked === 1 && fed && t >= tGo - .4) { smoked = 2; burst(2, act ? 2.2 : 3.6, act ? 0 : Tn.mouthAx, act ? act.dist : Tn.dist); }          // si disfa partendo dalla bocca
+    if (!act && smoked === 1 && fed && t >= tGo - .4) { smoked = 2; burst(2, 3.6, Tn.mouthAx, Tn.dist); }          // solo senza modello 3D: si disfa partendo dalla bocca
     if (smoked) tMode += dt;
     U.uT.value = smoked ? tMode : -1; U.uShow.value = !act && smoked && away < 1 ? 1 : 0;
     puffs.update(dt, camera);
@@ -365,7 +378,9 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
       G.pitch += .07 * ss((t - Tn.feedAt + 1) / 3) * (1 - home);   // si avvicina: lo sguardo sale con lui
       U.uSwirl.value += ((fed && t < tClose ? 1.5 : 0) - U.uSwirl.value) * Math.min(1, dt * (t < tClose ? .22 : .5));
       if (fed) follow();
+      crumble();
     }
+    ash.update(dt, camera);
     // voce del mostro: lontana, cresce con la bocca e finisce con il morso
     if (!snd && t >= Tn.arrive) snd = audio?.pacman?.([E0.x, 8, E0.z - 24]) || null;
     snd?.drive(act ? act.open * ss((t - Tn.feedAt + 1.6) / .8) : gape, (act ? .5 : .2) * gape, (.3 + .7 * arr) * (1 - away));
@@ -383,10 +398,10 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
   };
   G.reset = () => {
     act?.reset(); U.uSwirl.value = 0;
-    snd?.stop?.(.6); snd = null; sigil.stop(); puffs.clear(); if (G.state !== 'idle' && G.state !== 'done' && saved) { player.frozen = saved.frozen; player.motionOwner = saved.owner; }
+    snd?.stop?.(.6); snd = null; sigil.stop(); puffs.clear(); ash.clear(); shed = 0; if (G.state !== 'idle' && G.state !== 'done' && saved) { player.frozen = saved.frozen; player.motionOwner = saved.owner; }
     G.state = 'idle'; G.t = 0; tr = 0; fed = false; sky.visible = false; roof(0); stoneStop(.2); U.uShow.value = U.uOpen.value = U.uSuck.value = U.uFlow.value = U.uTurn.value = U.uAim.value = 0;
   };
-  G.prepare = async (renderer, camera_, scene) => { puffs.bake(renderer); await Promise.all([flesh, loadBeast()]); const v = sky.visible, b = act?.group; sky.visible = true; if (b) { b.visible = true; b.traverse((o) => { for (const k of Object.values(o.material?.uniforms || {})) if (k.value?.isTexture) renderer.initTexture(k.value); }); } try { renderer.compile(scene, camera_); } finally { sky.visible = v; if (b) b.visible = false; } };
-  G.dispose = () => { gone = true; G.reset(); act?.beast.dispose(); sigil.dispose(); U.uFlesh.value?.dispose(); puffs.dispose(); puffs = null; for (const o of [sky, tiles]) { o.geometry.dispose(); o.material.dispose(); group.remove(o); } };
+  G.prepare = async (renderer, camera_, scene) => { puffs.bake(renderer); ash.bake(renderer); await Promise.all([flesh, loadBeast()]); const v = sky.visible, b = act?.group; sky.visible = true; if (b) { b.visible = true; b.traverse((o) => { for (const k of Object.values(o.material?.uniforms || {})) if (k.value?.isTexture) renderer.initTexture(k.value); }); } try { renderer.compile(scene, camera_); } finally { sky.visible = v; if (b) b.visible = false; } };
+  G.dispose = () => { gone = true; G.reset(); act?.beast.dispose(); sigil.dispose(); U.uFlesh.value?.dispose(); puffs.dispose(); puffs = null; ash.dispose(); for (const o of [sky, tiles]) { o.geometry.dispose(); o.material.dispose(); group.remove(o); } };
   return G;
 }
