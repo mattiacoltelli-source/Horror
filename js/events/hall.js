@@ -39,12 +39,12 @@ export function createHall({ scene, mats, lights, alice = null, cathedral = fals
   // la sala: pavimento, soffitto, muri di mattoni, pilastri; il vano della porta combacia con quello del tunnel
   const HZ = Z_END - 0.35, openable = !!AL?.gate?.openRoof;
   const CT = cathedral ? createCathedral({ z0: HZ, mats, lowQuality: !!globalThis.__lowQ }) : null;
-  const room = buildRoom(CT ? CT.materials : mats, { z0: HZ, w: 12, l: 40, separateCeiling: openable, door: { w: DOOR.w, h: DOOR.h }, seed: 11,
+  const room = buildRoom(CT ? CT.materials : mats, { z0: HZ, w: CT ? CATHEDRAL.width : 12, l: 40, separateCeiling: openable, door: { w: DOOR.w, h: DOOR.h }, seed: 11,
     ...(CT ? { h: CATHEDRAL.h, wall: 'cwall', floor: 'cfloor', ceil: 'cceil', ceilingShade: .3, dark: 1, openEnd: true }
       : { h: 6, wall: 'brick', floor: 'hfloor', ceil: 'stone', pillarEvery: 6, dark: 0.9 }) });
   grp.add(room.group); H.bounds = room.bounds;
   if (CT) { grp.add(CT.group); resources.push(CT.ready); H.bounds = [-CATHEDRAL.xBound, CATHEDRAL.xBound, room.bounds[2], room.bounds[3]]; } else decorHall(grp, HZ);
-  AL?.gate?.openRoof?.(room.ceiling, CT ? { y: CATHEDRAL.h, onRoof: CT.setOpen, stone: { color: 0xa8a8b0, emissive: 0x8496bd } } : undefined);
+  AL?.gate?.openRoof?.(room.ceiling, CT ? { y: CATHEDRAL.apex + .1, onRoof: CT.setOpen, stone: { color: 0xa8a8b0, emissive: 0x8496bd } } : undefined);
   // grande apertura luminosa in fondo (è il controluce delle sagome)
   const wc = document.createElement('canvas'); wc.width = 256; wc.height = 256; const wg = wc.getContext('2d');
   const rg = wg.createRadialGradient(128, 150, 10, 128, 150, 128); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(.55, 'rgba(255,255,255,.8)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
