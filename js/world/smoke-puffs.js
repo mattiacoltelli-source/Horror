@@ -36,7 +36,7 @@ export function createSmokePuffs({ parent, count = 40, reduced = false }) {
   const atlas = getSmokeAtlas();
   const g = new THREE.InstancedBufferGeometry(), quad = new THREE.PlaneGeometry(1, 1);
   g.index = quad.index; g.setAttribute('position', quad.attributes.position);
-  const iPos = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3), iA = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4), iB = new THREE.InstancedBufferAttribute(new Float32Array(count * 2), 2), vel = new Float32Array(count * 3);
+  const iPos = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3), iA = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4), iB = new THREE.InstancedBufferAttribute(new Float32Array(count * 2), 2), vel = new Float32Array(count * 3), drift = new Float32Array(count * 2); let next = 0;
   g.setAttribute('iPos', iPos); g.setAttribute('iA', iA); g.setAttribute('iB', iB); g.instanceCount = count;
   const u = { uFwd: { value: new THREE.Vector3(0, 0, -1) }, uLight: { value: new THREE.Vector3(0, 0, .75) }, uAtlas: { value: atlas.texture }, uNoise: { value: getNoiseTexture() }, uTime: { value: 0 }, uOpacity: { value: 1.5 } };
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, vertexShader: SMOKE_VERT.replace('* size;', '* size * 1.3;'), fragmentShader: FRAG, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }));
@@ -55,6 +55,14 @@ export function createSmokePuffs({ parent, count = 40, reduced = false }) {
         iPos.setXYZ(i, p.x, p.y, p.z); iA.setXYZW(i, -(delay ? Math.max(0, delay(i, rnd)) : rnd() * spread) / life, size * (.8 + rnd() * .4), (rnd() - .5) * 1.3, 1 + rnd() * .3); iB.setXY(i, rnd(), 0);
         vel.set([.04 + rnd() * .12, size * (.01 + rnd() * .03), life], i * 3);   // salita, crescita, durata
       }
+      drift.fill(0); u.uOpacity.value = opacity; iPos.needsUpdate = iA.needsUpdate = iB.needsUpdate = true; mesh.visible = true;
+    },
+    // una voluta sola, da un punto che si muove: deriva (vx, vy, vz) al secondo, cresce di `grow`
+    emit(p, size, vx, vy, vz, life, grow = .6, opacity = 1.5) {
+      if (reduced || !atlas.baked) return;
+      const i = next++ % count;
+      iPos.setXYZ(i, p.x, p.y, p.z); iA.setXYZW(i, .001, size * (.8 + rnd() * .4), (rnd() - .5) * 1.3, 1 + rnd() * .3); iB.setXY(i, rnd(), 0);
+      vel.set([vy, size * grow / life, life], i * 3); drift.set([vx, vz], i * 2);
       u.uOpacity.value = opacity; iPos.needsUpdate = iA.needsUpdate = iB.needsUpdate = true; mesh.visible = true;
     },
     update(dt, camera) {
@@ -64,7 +72,7 @@ export function createSmokePuffs({ parent, count = 40, reduced = false }) {
       for (let i = 0; i < count; i++) {
         const life = Math.min(1, iA.getX(i) + dt / vel[i * 3 + 2]); if (life < 1) live++;
         iA.setX(i, life); if (life <= 0) continue;
-        iA.setY(i, iA.getY(i) + vel[i * 3 + 1] * dt * (1 - life)); iPos.setY(i, iPos.getY(i) + vel[i * 3] * dt);
+        iA.setY(i, iA.getY(i) + vel[i * 3 + 1] * dt * (1 - life)); iPos.setXYZ(i, iPos.getX(i) + drift[i * 2] * dt, iPos.getY(i) + vel[i * 3] * dt, iPos.getZ(i) + drift[i * 2 + 1] * dt);
       }
       iPos.needsUpdate = iA.needsUpdate = true; if (!live) mesh.visible = false;
     },
