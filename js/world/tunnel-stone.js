@@ -28,7 +28,9 @@ function pelle(material, chiave, colore, ruvido, extra = {}) {
 export const dampWall = (material, along = 'z') => pelle(material, 'muro-' + along, `
     vec2 tq=vec2(${along === 'z' ? 'vTn.z+vTn.x*.35' : 'vTn.x+vTn.z*.35'}+90.,vTn.y);float tA=tnN(tq*vec2(.42,.30)+5.),tB=tnN(tq*vec2(2.1,.62)+21.),tC=tnN(tq*vec2(6.3,3.1));
     float tV=smoothstep(.95,.0,vTn.y-.55*tB)*smoothstep(.30,.62,tA*.5+tC*.5),tK=smoothstep(.56,.78,tB*.62+tC*.2+tA*.22+.05*(vTn.y-2.1)),tU=max(tV*.7,tK);
-    diffuseColor.rgb*=.80+.42*tA;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.50,.62,.36),tV*.85);diffuseColor.rgb*=mix(1.,.40,tK*.85);`,
+    // contrasto schiacciato: intonaco chiaro e mattone si avvicinano (niente effetto maculato) e tutto resta piu' cupo
+    float tL=max(dot(diffuseColor.rgb,vec3(.3,.59,.11)),.004);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(tL),.22)*pow(.075/tL,.45);
+    diffuseColor.rgb*=.90+.20*tA;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.50,.62,.36),tV*.85);diffuseColor.rgb*=mix(1.,.62,tK*.85);`,
     'roughnessFactor=mix(roughnessFactor,.52,tU*.8);');
 
 // lampade nelle pozze: stesse posizioni e stessi livelli della luce precalcolata (nessuna luce in piu')
@@ -39,16 +41,16 @@ export function tunnelMaterials(mats, low = !!globalThis.__lowQ) {
   const make = (map, normalMap, o) => new THREE.MeshStandardMaterial({ map, normalMap, vertexColors: true, metalness: 0, roughness: .94, ...o });
   // muro: umido verde che sale da terra, nero che cola dalla volta, macchie larghe che non si ripetono con la texture
   const brick = dampWall(make(tex(low || globalThis.__quality === 'medium' ? 'muro_low' : 'muro', true), tex('muro_n')));
-  brick.name = 'tunnel-muro'; brick.color.setRGB(1.78, 1.8, 1.8); brick.normalScale.set(1.25, 1.25);
+  brick.name = 'tunnel-muro'; brick.color.setRGB(1.78, 1.8, 1.8); brick.normalScale.set(.95, .95);
   const stone = pelle(make(mats.cwall.map, mats.cwall.normalMap), 'conci-1', `
     float tC=tnN(vec2(vTn.z*5.+vTn.x*4.+90.,vTn.y*4.)),tB=tnN(vec2(vTn.z*2.+vTn.x*2.3+40.,vTn.y*1.3));
     float tV=smoothstep(1.15,.0,vTn.y-.5*tB)*smoothstep(.28,.62,tC),tK=smoothstep(.52,.80,tB*.65+tC*.35);
     diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),diffuseColor.rgb,.72);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.50,.64,.36),tV*.9);diffuseColor.rgb*=mix(1.,.42,tK*.8);`,
     'roughnessFactor=mix(roughnessFactor,.6,max(tV,tK)*.6);');
-  stone.name = 'tunnel-conci'; stone.color.setRGB(.92, .94, .94); stone.normalScale.set(1.5, 1.5);
+  stone.name = 'tunnel-conci'; stone.color.setRGB(.68, .70, .70); stone.normalScale.set(1.5, 1.5);
   // pavimento: il bagnato e' disegnato nel blu della mappa del rilievo
   const floor = pelle(make(tex('lastre', true), tex('lastre_n'), { roughness: .92 }), 'lastre-1', `
-    float tW=texture2D(normalMap,vNormalMapUv).b,tP=smoothstep(.55,.85,tW);diffuseColor.rgb*=.78+.46*tnN(vTn.xz*vec2(.5,.33)+70.);`,
+    float tW=texture2D(normalMap,vNormalMapUv).b,tP=smoothstep(.55,.85,tW);diffuseColor.rgb*=.87+.26*tnN(vTn.xz*vec2(.5,.33)+70.);`,
     'roughnessFactor=mix(mix(.70-.30*tnN(vTn.xz*vec2(1.1,.7)+9.),.40,smoothstep(.02,.35,tW)),.10,tP);', {
       uniforms: lampReflections, dichiara: 'uniform vec3 uTnLamp[4];uniform vec4 uTnLevel;uniform vec3 uTnTint;',
       rilievo: 'vec3 mapN;mapN.xy=texture2D(normalMap,vNormalMapUv).xy*2.-1.;mapN.z=sqrt(max(.04,1.-dot(mapN.xy,mapN.xy)));',
@@ -56,7 +58,7 @@ export function tunnelMaterials(mats, low = !!globalThis.__lowQ) {
       for(int i=0;i<4;i++){float lv=i==0?uTnLevel.x:i==1?uTnLevel.y:i==2?uTnLevel.z:uTnLevel.w;vec3 D=uTnLamp[i]-vTnW;float t=max(0.,dot(D,Rf)),q=length((Rf*t-D)*vec3(.55,1.,1.)),d=length(D);sum+=uTnTint*lv*exp(-d*.10)*(smoothstep(.20,.05,q)*2.6+.42*exp(-q*1.5));}
       outgoingLight=mix(outgoingLight,outgoingLight*.55+sum,smoothstep(.05,.7,tG)*(.05+.95*pow(1.-max(0.,-tE.y),4.)));}` });
   const conMondo = floor.onBeforeCompile; floor.onBeforeCompile = function (s, r) { conMondo.call(this, s, r); s.vertexShader = 'varying vec3 vTnW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vTnW=(modelMatrix*vec4(position,1.)).xyz;'); s.fragmentShader = 'varying vec3 vTnW;\n' + s.fragmentShader; };
-  floor.name = 'tunnel-lastre'; floor.color.setRGB(1.75, 1.76, 1.76); floor.normalScale.set(1.2, 1.2);
+  floor.name = 'tunnel-lastre'; floor.color.setRGB(1.45, 1.46, 1.46); floor.normalScale.set(1.2, 1.2);
   return { ...mats, brick, stone, floorA: floor, ready: Promise.all(attese) };
 }
 
