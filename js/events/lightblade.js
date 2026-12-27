@@ -157,7 +157,7 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
     if (!B.active || generation !== startGeneration) return;
     if (B.failed) { B.state = 'end'; B.t = 2.5; return; }
     nun.position.set(0, 0, player.pos.z - 9.5); nun.rotation.set(0, Math.atan2(player.pos.x-nun.position.x,player.pos.z-nun.position.z), 0); nun.visible = true; for (let i=0;i<mats.length;i++) { mats[i].opacity = 1; mats[i].color.copy(matColors[i]); } DIS.uShow.value = 1;
-    nun.scale.set(1, 1, 1); actor?.reset('approach');
+    nun.scale.set(1, 1, 1); B.drawn = false; actor?.reset('approach');
     audio.swell?.(3, 0.5); B.state = 'come'; B.t = 0;
   };
   B.lightUp = (k) => { lightPose.set(.1,-.1,-.5); camera.localToWorld(lightPose); warm.position.copy(lightPose); warm.intensity = 9.5 * k * (1 + Math.sin(performance.now() * 0.02) * 0.05); };
@@ -179,8 +179,9 @@ export function createLightBlade({ group, camera, player, audio, say, warm, fini
     if (st === 'loading') { B.lightUp(0.7); return; }
     if (st === 'come' || st === 'wait') {
       dir.set(player.pos.x - nun.position.x, 0, player.pos.z - nun.position.z); const d = dir.length(); dir.normalize(); nunDist = d;
-      if (d > 2.4 && B.t > 1.2) { const sp = Math.min(0.95, (d - 2.4) * 0.6 + 0.35); nun.position.addScaledVector(dir, sp * dt); }
-      if (nun.visible) actor?.update(dt,d>2.4&&B.t>1.2?'approach':'watch');
+      const far = d > (B.drawn ? 3.6 : 2.4) && B.t > 1.2; if (far) { const sp = actor?.speed === undefined ? Math.min(0.95, (d - 2.4) * 0.6 + 0.35) : 0; nun.position.addScaledVector(dir, sp * dt); }
+      if (B.t > 1.2 && far === !!B.drawn) { B.drawn = !far; if (!far) actor?.play?.('estrazione'); }   // la Badessa arriva a passo lento con la lama nel fodero ed estrae quando ti e' davanti
+      if (nun.visible) actor?.update(dt,far?'approach':'watch'); if (actor?.speed) nun.position.addScaledVector(dir, actor.speed * dt);
       if (st === 'come' && B.t > 2.2) B.state = 'wait';
       showBtn(B.state === 'wait'); B.lightUp(0.8); return;
     }
