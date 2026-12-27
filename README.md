@@ -123,7 +123,7 @@ Mosse a due mani: `js/world/abbess-moves.js`, banco `labs/spada/`, test `tools/c
 
 Nel finale con la **palla di energia** suor Agnese si consuma a chiazze e si disfa in volute di fumo, come l'angelo della cappella (`js/world/smoke-burst.js`, durata `MELT` in `js/events/lightblade.js`).
 
-Nella **cappella** l'angelo (`js/world/angel-flight.js`) all'ingresso e' in piedi davanti all'altare; si consuma, ricompare in alto, apre le ali e vola davanti al buco nero. Le ali si vedono solo quando vola.
+Nella **cappella** l'angelo (`js/world/angel-flight.js`) all'ingresso e' una sagoma nera in fondo, mezza dietro una colonna; si consuma, ricompare dietro il muretto in alto, apre le ali e vola davanti al buco nero. Le ali si vedono solo quando vola.
 
 ## Effetto della piega nel reparto
 Di default (in tutte le versioni; `?piega=0` la spegne) il corridoio del reparto si flette a S e si torce un po' sul proprio asse (circa 27° al massimo) per un attimo (circa 11 s), poi torna dritto prima dell'obitorio. Collisioni, posizioni ed eventi non cambiano: cambia solo il disegno (`js/world/bend.js`, stessa matematica di `labs/space-fold`). Con `?piega=0` non viene caricato niente. Con «movimento ridotto» del sistema l'effetto è più piccolo e senza allargamento del campo visivo.

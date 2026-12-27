@@ -1,7 +1,7 @@
 // L'angelo della cappella: una presenza (?angelo=orig rimette la figura piatta di fallen-angel.js).
 // Non viene mai da chi gioca. Sta in cima ai muri, contro il cielo, quasi nero e mezzo coperto dalle colonne, e segue con la testa. Se lo fissi la piega
 // di lato e si consuma in brace e cenere; dopo un po' e' altrove, anche alle spalle. Mai in posa.
-// All'ingresso e' in piedi davanti all'altare; si consuma, ricompare in alto, apre le ali e vola davanti al buco nero. Le ali si vedono solo in volo:
+// All'ingresso e' una sagoma nera in fondo, mezza dietro una colonna; si consuma, ricompare dietro il muretto in alto, apre le ali e vola davanti al buco nero. Le ali si vedono solo in volo:
 // ferme non ci sono, come se le avesse chiuse. Dopo, se deve ricomparire, sta sui muri come prima.
 // Corpo 3D con ossa e piume vere, una per una (tools/angel/corpo3d.py): ogni piuma porta con se' il suo pezzo dell'ala fotografata.
 // Stessa interfaccia di createFallenAngel. Banco di prova: labs/angelo/volo.html
@@ -15,9 +15,9 @@ const PERCHES = [[-17.4, 48, -873.2, 0, -1], [17.4, 48, -873.2, 0, -1], [-24, 40
 const FRONT = 8, RISE = 7.5, SMALL = .64;   // il posto sotto il buco nero (la prima volta); durata del volo col vortice; grandezza all'arrivo (si allontana)
 const PERCHED = { fold: .80, wrap: 0, amp: 0, rate: .6, dih: .34, rise: .62, pitch: .46, face: 1, open: .55, air: 0 };   // ali raccolte alte dietro le spalle, sporto sul bordo
 const FLYING = { fold: 0, wrap: 0, amp: 1.05, rate: .92, dih: .08, rise: .34, pitch: .34, face: 0, open: 1, air: 1 };
-const HOVER = { fold: .04, wrap: 0, amp: .72, rate: .5, dih: .22, rise: .42, pitch: .12, face: 1, open: .8, air: .6 };   // fermo in aria davanti al buco nero
-const STAND = { fold: 1, wrap: 0, amp: 0, rate: .6, dih: .34, rise: .62, pitch: 0, face: 1, open: .95, air: 0 };   // in piedi, braccia lungo il corpo
-const GROUND = [0, -849.5, .66], HIGH = [-9.5, 38, -856, .9], OPENING = 2.2;   // [x, z, grandezza] a terra; [x, y, z, grandezza] in alto; secondi per aprire le ali
+const HOVER = { fold: .04, wrap: 0, amp: .95, rate: .65, dih: .22, rise: .42, pitch: .12, face: 1, open: .8, air: .6 };   // fermo in aria davanti al buco nero
+const STAND = { fold: 1, wrap: 0, amp: 0, rate: .6, dih: .34, rise: .62, pitch: 0, face: 1, open: .95, air: 0 };   // in piedi, braccia lungo il corpo (dietro la colonna)
+const GROUND = [12.45, -856, .58], OPENING = 2.2;   // [x, z, grandezza] a terra: per meta' coperto dalla colonna vista dall'ingresso; secondi per aprire le ali
 // Ossa dell'ala nella foto (pixel del ritaglio, y in giu'): spalla, gomito, polso, punta della mano. PX = altezze del corpo per pixel
 const PX = .00047, WJ = [[190, 335], [500, 470], [880, 112], [1330, 150]], BIND = [0, 1, 2].map((i) => Math.atan2(WJ[i][1] - WJ[i + 1][1], WJ[i + 1][0] - WJ[i][0]) / RAD), BONES = [0, 1, 2].map((i) => Math.hypot(WJ[i + 1][0] - WJ[i][0], WJ[i + 1][1] - WJ[i][1]) * PX);
 const OPEN = [BIND[0] + 14, BIND[1] - 5, BIND[2] - 1], SHUT = [-64, 78, -84];   // angolo delle ossa nel piano dell'ala, aperta e chiusa
@@ -205,7 +205,7 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
   let shedAt = 0, wings = 0, act = '', size0 = 1;   // wings 0 = senza ali, 1 = aperte; act = 'ground' | 'high' | 'open' (l'ingresso)
 
   const pose = (t, dt, cam) => {
-    const goal = mode === 'fly' || (mode === 'soar' && soar < RISE * .7) ? FLYING : mode === 'soar' || mode === 'vision' || act === 'open' ? HOVER : act ? STAND : PERCHED, ease = 1 - Math.exp(-dt * (mode === 'fly' || mode === 'soar' ? 2.4 : 1.7)); for (const k in P) P[k] += (goal[k] - P[k]) * ease;
+    const goal = mode === 'fly' || (mode === 'soar' && soar < RISE * .7) ? FLYING : mode === 'soar' || mode === 'vision' || act === 'open' ? HOVER : act === 'ground' ? STAND : PERCHED, ease = 1 - Math.exp(-dt * (mode === 'fly' || mode === 'soar' ? 2.4 : 1.7)); for (const k in P) P[k] += (goal[k] - P[k]) * ease;
     const time = U.uTime.value, amp = P.amp * (reduced ? .5 : 1), rate = P.rate;
     phase0 += dt * rate; const ph = phase0 % 1, down = ph < .56, w = down ? .5 - .5 * Math.cos(ph / .56 * Math.PI) : .5 + .5 * Math.cos((ph - .56) / .44 * Math.PI);   // 0 = ali alte dietro, 1 = in fondo al colpo; discesa piu' lunga e piena
     const target = lerp(.62, -.72, w) * amp + P.dih; fv[0] = (target - flap[0]) / Math.max(dt, 1e-3); flap[0] = target; for (let i = 1; i < 4; i++) flap[i] += (flap[i - 1] - flap[i]) * (1 - Math.exp(-dt * [0, 13, 10, 7][i]));
@@ -213,7 +213,7 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
     if (Math.floor(phase0) !== beat) { beat = Math.floor(phase0); if (amp > .35 && mode !== 'vision' && !(soar > RISE + 2)) api.onBeat?.(Math.min(1, amp), pos); }
     const lift = -Math.cos((ph - .1) * Math.PI * 2) * amp; if (mode === 'fly') { along(t, pos); pos.y += lift * .42; }
     else if (mode === 'soar') { const u = THREE.MathUtils.smootherstep(soar / RISE, 0, 1), k = 1 - u; pos.set(0, 0, 0).addScaledVector(from, k * k).addScaledVector(mid, 2 * k * u).addScaledVector(station, u * u); pos.y += lift * .42 * (1 - u * .55); U.uScale.value = lerp(size0, SMALL, u); }
-    else pos.copy(spot).setY(spot.y - sink * H * 1.25);
+    else pos.copy(spot).setY(spot.y - sink * H * 1.25 + (act === 'open' ? H * .3 * smoothstep(t, 0, OPENING) : 0));   // aprendo le ali si leva da dietro il muro
     if (dt > 0) { c.copy(pos).sub(prev).divideScalar(dt); if (c.length() > 60) c.setLength(0); vNow.lerp(c, 1 - Math.exp(-dt * 9)); acc.lerp(d.copy(vNow).sub(vOld).divideScalar(dt), 1 - Math.exp(-dt * 4)); vOld.copy(vNow); } prev.copy(pos);
     const speed = vNow.length(), look = Math.atan2(cam.x - pos.x, cam.z - pos.z), fly = speed > 3 ? Math.atan2(vNow.x, vNow.z) : A.yaw, face = P.face; let yw = look; { let dy = ((fly - look + Math.PI * 3) % (Math.PI * 2)) - Math.PI; yw = look + dy * (1 - face); } { let e = ((yw - A.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; A.yaw += e * (1 - Math.exp(-dt * 2.6)); A.yawV = e; }
     const side = acc.x * Math.cos(A.yaw) - acc.z * Math.sin(A.yaw), rollT = clamp(-side * .035 - (A.yawV || 0) * .24, -.5, .5); A.roll += (rollT - A.roll) * (1 - Math.exp(-dt * 3)); const pitch = Math.max(.05, P.pitch + lift * .035);   // mai rovesciato all'indietro
@@ -229,7 +229,7 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
     a.copy(cam); a.sub(pos); a.applyQuaternion(inv.copy(qB).invert()); a.y -= H * .4; const hy = clamp(Math.atan2(a.x, Math.max(.1, a.z)), -.7, .7) * face, hx = lerp(-.45, clamp(-Math.atan2(a.y, Math.max(.1, Math.hypot(a.x, a.z))), -1.15, .75), face); const hk = 1 - Math.exp(-dt * 1.1); A.head += (hy - A.head) * hk; A.tilt += (hx - A.tilt) * hk; rot('collo', A.tilt * .45, A.head * .45, 0); rot('testa', A.tilt * .55, A.head * .55, tilt);
     rel.set(0, -1, 0).addScaledVector(vNow, -.085).applyQuaternion(inv); const wantX = clamp(Math.atan2(-rel.z, -rel.y), -1.1, 1.1), wantZ = clamp(Math.atan2(rel.x, -rel.y), -.6, .6), sp = (k, v, want) => { A[v] += ((want - A[k]) * 26 - A[v] * 6.5) * dt; A[k] += A[v] * dt; }; sp('sx', 'vx', wantX); sp('sz', 'vz', wantZ);
     rot('gonna1', A.sx * .34, 0, A.sz * .34); rot('gonna2', A.sx * .33 - A.vx * .05, 0, A.sz * .33 - A.vz * .05); rot('gonna3', A.sx * .33 - A.vx * .10 + .07 * Math.sin(time * 1.3) * P.air, 0, A.sz * .33 - A.vz * .10);
-    bodyMat.uniforms.uWind.value.copy(vNow); U.uFormH.value = H * U.uScale.value; U.uCore.value.copy(pos); U.uPivot.value.copy(pos); U.uDim.value = mode === 'soar' ? lerp(.10, .04, clamp(soar / RISE, 0, 1)) : mode === 'vision' ? .2 : act === 'ground' ? .62 : act ? .7 : pos.z > -815 ? .055 : .10;   // sopra la porta il sole nero lo illuminerebbe in pieno
+    bodyMat.uniforms.uWind.value.copy(vNow); U.uFormH.value = H * U.uScale.value; U.uCore.value.copy(pos); U.uPivot.value.copy(pos); U.uDim.value = mode === 'soar' ? lerp(.10, .04, clamp(soar / RISE, 0, 1)) : mode === 'vision' ? .2 : act === 'ground' ? .13 : pos.z > -815 ? .055 : .10;   // sopra la porta il sole nero lo illuminerebbe in pieno
     if ((mode === 'fly' || (mode === 'soar' && soar < RISE)) && t > 1.5 && time > shedAt) { shedAt = time + 1.4 + rnd(); shed(1); }
     fall(dt, time); iP.needsUpdate = iD.needsUpdate = iN.needsUpdate = iB.needsUpdate = true;
   };
@@ -267,17 +267,18 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
   };
   const appear = (camera, i = choose(camera)) => { if (i < 0) return rest(still ? .5 : 2); settle(i, camera); rewind(); seenT = away = 0; fading = -1; sink = still || look(camera, spot) > .85 ? 0 : 1; pos.copy(spot); prev.copy(spot); A.yaw = Math.atan2(local.x - spot.x, local.z - spot.z); group.visible = true; pose(0, 1e-3, local); ghost(still ? 1 : 0); };   // fuori campo c'e' gia'; altrimenti affiora piano
   // l'ingresso: a terra davanti all'altare, poi in alto, poi le ali
-  const enter = (where) => { const [x, y, z, k] = where === 'ground' ? [GROUND[0], H * .55 * GROUND[2], GROUND[1], GROUND[2]] : HIGH;
-    rewind(); Object.assign(P, STAND); act = where; on = true; mode = where; t = 0; tilt = 0; sink = 0; seenT = 0; fading = -1; size0 = k; U.uScale.value = k;
-    spot.set(x, y, z); pos.copy(spot); prev.copy(spot); A.yaw = Math.atan2(local.x - x, local.z - z); group.visible = true; pose(0, 1e-3, local); ghost(where === 'ground' ? 0 : 1); };
+  const enter = (where) => { const ground = where === 'ground';
+    rewind(); act = where; mode = where; on = true; t = 0; tilt = 0; sink = 0; seenT = 0; fading = -1; size0 = ground ? GROUND[2] : 1; U.uScale.value = size0;
+    if (ground) { Object.assign(P, STAND); spot.set(GROUND[0], H * .55 * GROUND[2], GROUND[1]); } else { perch = FRONT; seat(FRONT, local, spot); api.onBeat?.(.5, spot); }   // un colpo d'ali fa alzare gli occhi
+    pos.copy(spot); prev.copy(spot); A.yaw = Math.atan2(local.x - spot.x, local.z - spot.z); group.visible = true; pose(0, 1e-3, local); ghost(ground ? 0 : 1); };
   const takeoff = () => { from.copy(pos); front(station); mid.copy(from).lerp(station, .45); mid.x += from.x > 0 ? 7 : -7; mid.y += 11; soar = 0; leave = 0; veil = 0; mode = 'soar'; act = ''; t = 0; };
   const prologue = (dt, camera, g) => {
     if (act === 'ground') {   // resta finche' non l'hai guardato un po' o non ti avvicini
-      if (g < .35) seenT += dt;
-      if (fading < 0 && (seenT > 4.5 || t > 20 || Math.hypot(pos.x - local.x, pos.z - local.z) < NEAR)) fading = 0;
+      if (g < .42) seenT += dt;
+      if (fading < 0 && (seenT > 3 || t > 20 || Math.hypot(pos.x - local.x, pos.z - local.z) < NEAR)) fading = 0;
       if (fading >= 0) { fading += dt; ghost(smoothstep(fading / OUT, 0, 1)); if (fading >= OUT) { group.visible = false; act = 'gap'; mode = 'gap'; t = 0; } } else ghost(0);
     } else if (act === 'gap') { if (t > 1.6) enter('high'); return; }
-    else if (act === 'high') { ghost(1 - smoothstep(t / IN, 0, 1)); if (t > IN && g < .6) seenT += dt; if (seenT > 1 || t > IN + 7) { act = 'open'; mode = 'open'; t = 0; api.onBeat?.(.6, pos); } }
+    else if (act === 'high') { ghost(1 - smoothstep(t / IN, 0, 1)); if (t > IN && g < .45) seenT += dt; if (seenT > 1.4 || t > IN + 20) { act = 'open'; mode = 'open'; t = 0; api.onBeat?.(.6, pos); } }
     else if (t > OPENING + .3) takeoff();
     pose(t, dt, local);
   };
