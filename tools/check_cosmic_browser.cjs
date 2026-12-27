@@ -157,12 +157,14 @@ const evidence=process.env.COSMIC_EVIDENCE||'/tmp/horror-cosmic-evidence';fs.mkd
     const dark=await page.evaluate(()=>({state:__g.sideFold.state,black:document.getElementById('foldfade').style.opacity,lava:__g.sideFold.landscape.lava.mesh.material.color.r,flames:__g.sideFold.landscape.lava.fire.flames.material.uniforms.uLevel.value,campfire:__g.sideFold.landscape.group.getObjectByName('cosmo-falo-lontano').material.opacity}));
     assert.equal(dark.state,'dark');assert.equal(dark.black,'1');assert.equal(dark.lava,0);assert.equal(dark.flames,0);assert.equal(dark.campfire,0);
     await page.evaluate(()=>__g.sim(.6));
-    const hidden=await page.evaluate(()=>({visible:__g.sideFold.landscape.group.visible,yaw:__g.player.yaw,state:__g.sideFold.state,souls:['mare-monumenti','mare-anime-figure'].map(n=>__g.sideFold.landscape.group.getObjectByName(n).material.uniforms.uSky.value)}));
-    assert.deepEqual(hidden.souls,[0,0],'the sea of souls goes dark too');assert.equal(hidden.visible,false);assert.ok(Math.abs(hidden.yaw-eventStart.yaw-Math.PI)<1e-8);
-    await page.evaluate(()=>__g.sim(2));assert.equal(await page.evaluate(()=>__g.sideFold.state),'done');
+    const hidden=await page.evaluate(()=>({visible:__g.sideFold.landscape.group.visible,x:__g.player.pos.x,z:__g.player.pos.z,yaw:__g.player.yaw,state:__g.sideFold.state,souls:['mare-monumenti','mare-anime-figure'].map(n=>__g.sideFold.landscape.group.getObjectByName(n).material.uniforms.uSky.value)}));
+    assert.deepEqual(hidden.souls,[0,0],'the sea of souls goes dark too');assert.equal(hidden.visible,false);
+    // Il risucchio: dal pianeta si finisce scaraventati nel tunnel, rivolti verso il fondo.
+    assert.ok(eventStart.x>2,'the collapse starts out on the planet');assert.ok(Math.abs(hidden.x-.4)<1e-8&&Math.abs(hidden.z+3.2)<1e-8,'thrown back into the tunnel');assert.ok(Math.abs(hidden.yaw-.68)<1e-8,'facing down the tunnel');
+    await page.evaluate(()=>__g.sim(2));assert.equal(await page.evaluate(()=>__g.sideFold.state),'done');assert.equal(await page.evaluate(()=>__g.player.frozen),false,'controls are back');
     await page.keyboard.down('KeyW');await page.evaluate(()=>__g.sim(3.5,1/60));await page.keyboard.up('KeyW');
     const returned=await page.evaluate(()=>({x:__g.player.pos.x,z:__g.player.pos.z,state:__g.sideFold.state,visible:__g.sideFold.landscape.group.visible}));
-    assert.ok(returned.x<.8);assert.equal(returned.visible,false);
+    assert.ok(returned.x<.4&&returned.z<-3.2,'can walk again in the tunnel');assert.equal(returned.visible,false);
     // Regressione della soglia: i passi piccoli non devono restare imprigionati
     // nella fascia tra il corridoio laterale e il limite del tunnel principale.
     const clearance=[];

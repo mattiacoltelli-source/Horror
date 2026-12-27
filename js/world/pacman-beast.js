@@ -69,7 +69,7 @@ export async function createPacmanBeast({ parent, base = 'assets/', quality = 'h
         col=col*uLit+em;float ed=smoothstep(.20,.0,f0);col*=1.-ed*.96;vec3 mp=vec3(vW.xy*.30,vW.z*.12)+vec3(uTime*.10,-uTime*.03,0.);float mi=vn(mp)*.6+vn(mp*2.4+5.)*.4;float veil=smoothstep(.44,.80,mi)*(.12+.42*smoothstep(.35,-1.,vB.y))*step(.01,uLit);
         col=mix(col,vec3(.014,.017,.032),min(.9,uFade+veil));   // foschia che gli passa davanti: da' la distanza
         if(uGone>-.5){if(!gl_FrontFacing&&vP<1.)discard;   // dai buchi si vede il cielo, non il retro della pelle
-          float burn=smoothstep(.075,0.,left);col*=1.-smoothstep(.34,.05,left)*.9;col+=vec3(.26,.04,.34)*pow(burn,2.)*smoothstep(.35,.8,vn(vB*23.+uTime*1.7))*1.6;}   // il bordo che si consuma: cenere e brace viola
+          float burn=smoothstep(.045,0.,left);col*=1.-smoothstep(.34,.05,left)*.9;col+=vec3(.085,.014,.11)*pow(burn,2.)*smoothstep(.45,.85,vn(vB*23.+uTime*1.7));}   // il bordo che si consuma: cenere e brace viola
         gl_FragColor=vec4(col,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
