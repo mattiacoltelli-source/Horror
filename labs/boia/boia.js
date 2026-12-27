@@ -110,9 +110,10 @@ function sparks(group) {
   const mesh = new THREE.InstancedMesh(geo, mat, N); mesh.name = 'scintille'; mesh.frustumCulled = false; group.add(mesh);
   const list = Array.from({ length: N }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, max: 1 }));
   const o = new THREE.Object3D(); let wait = .2, next = 0;
-  return (dt, tip) => {                                  // tip: punta a terra, oppure null
+  return (dt, tip) => {                                  // tip: punta a terra, oppure null; torna true quando scocca
+    let fired = false;
     if (tip && (wait -= dt) <= 0) {
-      wait = .28 + Math.random() * .4;
+      wait = .28 + Math.random() * .4; fired = true;
       for (let i = 0; i < 2; i++) { const s = list[next = (next + 1) % N]; s.p.copy(tip); s.p.y = .02; s.v.set((Math.random() - .5) * .9, .5 + Math.random() * .9, -.5 - Math.random() * .9); s.life = s.max = .22 + Math.random() * .22; }
     }
     list.forEach((s, i) => {
@@ -121,6 +122,7 @@ function sparks(group) {
       const k = Math.max(0, s.life / s.max); o.scale.set(k ? 1 : 0, k ? 1 : 0, k * (.035 + s.v.length() * .05)); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix);
     });
     mesh.instanceMatrix.needsUpdate = true;
+    return fired;
   };
 }
 
@@ -286,7 +288,8 @@ export function createBoia({ base = './', glow = 0x222222 } = {}) {
     apply(p);
     // la punta striscia solo quando cammina trascinando la spada
     const tip = V([0, tipY, 0]).applyQuaternion(sword.quaternion).add(sword.position);
-    spark(dt, (api.current === 'walk' || api.current === 'walkSlow') && blend >= 1 && tip.y < .06 ? tip : null);
+    api.drag = (api.current === 'walk' || api.current === 'walkSlow') && blend >= 1 && tip.y < .06 ? tip : null;   // punta che striscia (spazio del personaggio)
+    api.spark = spark(dt, api.drag);
   };
   return api;
 }

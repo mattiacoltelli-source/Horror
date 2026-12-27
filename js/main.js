@@ -121,7 +121,7 @@ const audio = createAudio();
 const controls = createControls();
 const player = createPlayer(camera, controls, audio);
 let boia = null;   // prova: il boia cammina verso di te nel tunnel, solo con ?boia=1
-if (new URLSearchParams(location.search).get('boia') === '1') import('./events/boia-tunnel.js').then(m => { boia = m.createBoiaTunnel({ scene, player, lights }); }).catch(e => console.warn('boia', e));
+if (new URLSearchParams(location.search).get('boia') === '1') import('./events/boia-tunnel.js').then(m => { boia = m.createBoiaTunnel({ scene, player, lights, audio }); }).catch(e => console.warn('boia', e));
 let presenza = null;   // prova: qualcosa ti segue nel tunnel, solo con ?presenza=1
 if (new URLSearchParams(location.search).get('presenza') === '1') import('./events/presenza.js').then(m => { presenza = m.createPresenza({ scene, camera, player, audio }); }).catch(e => console.warn('presenza', e));
 const rats = createRats({ camera, player, audio });
