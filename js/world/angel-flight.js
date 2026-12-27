@@ -1,7 +1,8 @@
 // L'angelo della cappella: una presenza (?angelo=orig rimette la figura piatta di fallen-angel.js).
 // Non viene mai da chi gioca. Sta in cima ai muri, contro il cielo, quasi nero e mezzo coperto dalle colonne, e segue con la testa. Se lo fissi la piega
 // di lato e si consuma in brace e cenere; dopo un po' e' altrove, anche alle spalle. Mai in posa.
-// La prima volta e' davanti, sotto il buco nero; poi di lato. Quando arriva il vortice si stacca, vola e si ferma davanti al buco nero (ascend).
+// All'ingresso e' in piedi davanti all'altare; si consuma, ricompare in alto, apre le ali e vola davanti al buco nero. Le ali si vedono solo in volo:
+// ferme non ci sono, come se le avesse chiuse. Dopo, se deve ricomparire, sta sui muri come prima.
 // Corpo 3D con ossa e piume vere, una per una (tools/angel/corpo3d.py): ogni piuma porta con se' il suo pezzo dell'ala fotografata.
 // Stessa interfaccia di createFallenAngel. Banco di prova: labs/angelo/volo.html
 import * as THREE from 'three';
@@ -15,6 +16,8 @@ const FRONT = 8, RISE = 7.5, SMALL = .64;   // il posto sotto il buco nero (la p
 const PERCHED = { fold: .80, wrap: 0, amp: 0, rate: .6, dih: .34, rise: .62, pitch: .46, face: 1, open: .55, air: 0 };   // ali raccolte alte dietro le spalle, sporto sul bordo
 const FLYING = { fold: 0, wrap: 0, amp: 1.05, rate: .92, dih: .08, rise: .34, pitch: .34, face: 0, open: 1, air: 1 };
 const HOVER = { fold: .04, wrap: 0, amp: .72, rate: .5, dih: .22, rise: .42, pitch: .12, face: 1, open: .8, air: .6 };   // fermo in aria davanti al buco nero
+const STAND = { fold: 1, wrap: 0, amp: 0, rate: .6, dih: .34, rise: .62, pitch: 0, face: 1, open: .95, air: 0 };   // in piedi, braccia lungo il corpo
+const GROUND = [0, -849.5, .66], HIGH = [-9.5, 38, -856, .9], OPENING = 2.2;   // [x, z, grandezza] a terra; [x, y, z, grandezza] in alto; secondi per aprire le ali
 // Ossa dell'ala nella foto (pixel del ritaglio, y in giu'): spalla, gomito, polso, punta della mano. PX = altezze del corpo per pixel
 const PX = .00047, WJ = [[190, 335], [500, 470], [880, 112], [1330, 150]], BIND = [0, 1, 2].map((i) => Math.atan2(WJ[i][1] - WJ[i + 1][1], WJ[i + 1][0] - WJ[i][0]) / RAD), BONES = [0, 1, 2].map((i) => Math.hypot(WJ[i + 1][0] - WJ[i][0], WJ[i + 1][1] - WJ[i][1]) * PX);
 const OPEN = [BIND[0] + 14, BIND[1] - 5, BIND[2] - 1], SHUT = [-64, 78, -84];   // angolo delle ossa nel piano dell'ala, aperta e chiusa
@@ -30,8 +33,8 @@ const LIGHT = `uniform vec3 uSun,uWarm;uniform float uTime,uFill,uDim;uniform sa
     c+=sun*pow(1.-nv,3.)*(.05+.40*back)*(.35+.65*max(0.,dot(N,L)+.45))*ao;                                          // filo di luce sul bordo
     c+=A*sun*back*thin*.55;return c*uDim;}`;
 // Comparsa e scomparsa: brucia come carta dal basso e dalle punte verso il cuore, con un filo di brace sul bordo (uBurn; a 0 non si vede nulla).
-const FORM = `uniform float uForm,uBurn;uniform vec3 uCore;uniform float uH;
-  float form(vec3 P){vec3 q=(P-uCore)/uH;float n=texture2D(uNoise,P.xy*.13+P.z*.05).r*.6+texture2D(uNoise,P.xy*.42-vec2(0.,uTime*.05)).r*.4;
+const FORM = `uniform float uForm,uBurn;uniform vec3 uCore;uniform float uFormH;
+  float form(vec3 P){vec3 q=(P-uCore)/uFormH;float n=texture2D(uNoise,P.xy*.13+P.z*.05).r*.6+texture2D(uNoise,P.xy*.42-vec2(0.,uTime*.05)).r*.4;
     return uForm*2.3-length(q)*1.15-n*.9+q.y*.3*uBurn;}
   vec3 ember(vec3 c,float f,vec3 P){if(uBurn<=0.)return c;c=mix(c,vec3(.003,.001,.001),smoothstep(.34,.10,f)*uBurn);           // carbone
     float fl=texture2D(uNoise,P.xy*.55+vec2(.0,-uTime*.45)).r;return c+vec3(.85,.17,.018)*smoothstep(.065,.0,f)*uBurn*(.2+1.3*fl);}`;   // brace che guizza
@@ -40,7 +43,7 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
   const H = height, home = new V3(position[0], position[1] + H * .55, position[2]);
   const group = new THREE.Group(); group.name = 'angelo-in-volo'; group.visible = false; parent.add(group);
   const status = { loaded: 0, errors: [], triangles: 0 }, noise = getNoiseTexture(), loader = new THREE.TextureLoader();
-  const U = { uTime: { value: 0 }, uNoise: { value: noise }, uSun: { value: new V3(...sun) }, uWarm: { value: new V3(...warm) }, uFill: { value: 1 }, uDim: { value: .1 }, uBurn: { value: 0 }, uScale: { value: 1 }, uPivot: { value: new V3() }, uForm: { value: 0 }, uCore: { value: home.clone() }, uH: { value: H } };
+  const U = { uTime: { value: 0 }, uNoise: { value: noise }, uSun: { value: new V3(...sun) }, uWarm: { value: new V3(...warm) }, uFill: { value: 1 }, uDim: { value: .1 }, uBurn: { value: 0 }, uScale: { value: 1 }, uPivot: { value: new V3() }, uForm: { value: 0 }, uCore: { value: home.clone() }, uH: { value: H }, uFormH: { value: H }, uGrow: { value: 0 } };
   const load = (f, srgb) => loader.loadAsync(base + 'models/angelo/' + f).then((t) => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = low ? 1 : 4; status.loaded++; return t; });
   const body = new THREE.Group(); group.add(body);   // origine = baricentro
   let B = null, bones = null, bodyMat = null;
@@ -97,10 +100,10 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
   const iP = inst('iP', 3), iD = inst('iD', 3), iN = inst('iN', 3), iS = inst('iS', 4), iB = inst('iB', 2);   // radice, direzione, normale, (lunghezza, larghezza, forma, seme), (flessione, torsione)
   fG.boundingSphere = new THREE.Sphere(new V3(), 1e4);
   const fMat = new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, forceSinglePass: true, uniforms: { ...U, uMap: { value: null }, uWing: { value: null } },
-    vertexShader: `attribute vec3 iP,iD,iN;attribute vec4 iS,iU;attribute vec2 iB,iV;varying vec2 vUv,vPh;varying float vFace;const float uPhoto=${(1 / (PX * H)).toFixed(4)};uniform float uScale;uniform vec3 uPivot;varying vec3 vN,vW;varying float vS,vE;
+    vertexShader: `attribute vec3 iP,iD,iN;attribute vec4 iS,iU;attribute vec2 iB,iV;varying vec2 vUv,vPh;varying float vFace;const float uPhoto=${(1 / (PX * H)).toFixed(4)};uniform float uScale,uGrow;uniform vec3 uPivot;varying vec3 vN,vW;varying float vS,vE;
       void main(){float s=position.y;vec3 D=normalize(iD),N=normalize(iN-D*dot(iN,D)),R=cross(D,N);
         float a=iB.x*s*s+.10*s*s,ca=1.-a*a*.3;vec3 c=iP+(D*s*(1.-.16*a*a*s)+N*a*s*.62+R*(fract(iS.w*7.)-.5)*.07*s*s)*iS.x;       // rachide che si piega fuori dal piano
-        float tw=iB.y*s;vec3 R2=R*cos(tw)+N*sin(tw);vec3 w=c+R2*position.x*iS.y-N*abs(position.x)*iS.y*.24;
+        float tw=iB.y*s;vec3 R2=R*cos(tw)+N*sin(tw);vec3 w=c+R2*position.x*iS.y-N*abs(position.x)*iS.y*.24;w=iP+(w-iP)*uGrow;
         w=uPivot+(w-uPivot)*uScale;vN=normalize(N*ca-D*a*.9+R*position.x*.9);vW=w;vS=iS.w;vE=s;vUv=vec2((position.x+.5+iS.z)*.25,1.-s);vFace=iV.y;vPh=iU.xy+(iU.zw*s*iS.x+vec2(-iU.w,iU.z)*position.x*iS.y*iV.x)*uPhoto;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
     fragmentShader: `uniform sampler2D uMap,uWing;varying vec2 vUv,vPh;varying vec3 vN,vW;varying float vS,vE,vFace;${LIGHT}${FORM}
       void main(){vec4 t=texture2D(uMap,vUv);vec3 V=normalize(cameraPosition-vW),N=normalize(vN);float back=step(0.,dot(N,V)*vFace);
@@ -163,7 +166,7 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
     joint[0].set(.034, .205 + .012 * S.lift, -.040).multiplyScalar(H);   // attacco alla scapola, dal baricentro
     for (let i = 0; i < 3; i++) { const r = ang[i] * RAD; dirs[i].set(Math.cos(r), Math.sin(r), 0).applyQuaternion(quats[i]); joint[i + 1].copy(joint[i]).addScaledVector(dirs[i], BONES[i] * H); }
     const world = (v) => flip(v).applyQuaternion(qB).add(body.position);
-    for (let i = 0; i < 3; i++) { a.copy(joint[i]); b.copy(joint[i + 1]); world(a); world(b); d.copy(b).sub(a); const len = d.length(); qa.setFromUnitVectors(Y, d.normalize()); sc.set([.017, .013, .008][i] * H, len / 3 * 1.05, [.011, .008, .005][i] * H); mt.compose(c.copy(a).add(b).multiplyScalar(.5), qa, sc); arms.setMatrixAt((side > 0 ? 0 : 3) + i, mt); }
+    for (let i = 0; i < 3; i++) { a.copy(joint[i]); b.copy(joint[i + 1]); world(a); world(b); d.copy(b).sub(a); const len = d.length(); qa.setFromUnitVectors(Y, d.normalize()); sc.set([.017, .013, .008][i] * H, len / 3 * 1.05, [.011, .008, .005][i] * H); sc.x *= U.uGrow.value; sc.z *= U.uGrow.value; mt.compose(c.copy(a).add(b).multiplyScalar(.5), qa, sc); arms.setMatrixAt((side > 0 ? 0 : 3) + i, mt); }
     const spread = 1 - fold; for (let i = 0; i < 3; i++) { const t = (ang[i] - BIND[i]) * RAD; turn[i * 2] = Math.cos(t); turn[i * 2 + 1] = Math.sin(t); }
     for (let j = 0; j < F.length; j++) {
       const f = F[j], seg = f.seg, n = (off + j) * 3, layer = f.layer, lay = Math.sign(layer);
@@ -199,23 +202,25 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
   const A = { yaw: 0, roll: 0, sx: 0, sz: 0, vx: 0, vz: 0, head: 0, tilt: 0 }, inv = new Q4(), eul = new THREE.Euler(0, 0, 0, 'YXZ');
   const S = { fold: 1, wrap: 1, rise: 0, twist: 0, flex: 0, lift: 0, fan: 0, air: 0 };
   const P = { ...PERCHED }; let mode = 'lurk', tilt = 0, sink = 1;   // sink 1 = tutto dietro il muro
-  let shedAt = 0;
+  let shedAt = 0, wings = 0, act = '', size0 = 1;   // wings 0 = senza ali, 1 = aperte; act = 'ground' | 'high' | 'open' (l'ingresso)
 
   const pose = (t, dt, cam) => {
-    const goal = mode === 'fly' || (mode === 'soar' && soar < RISE * .7) ? FLYING : mode === 'soar' || mode === 'vision' ? HOVER : PERCHED, ease = 1 - Math.exp(-dt * (mode === 'fly' || mode === 'soar' ? 2.4 : 1.7)); for (const k in P) P[k] += (goal[k] - P[k]) * ease;
+    const goal = mode === 'fly' || (mode === 'soar' && soar < RISE * .7) ? FLYING : mode === 'soar' || mode === 'vision' || act === 'open' ? HOVER : act ? STAND : PERCHED, ease = 1 - Math.exp(-dt * (mode === 'fly' || mode === 'soar' ? 2.4 : 1.7)); for (const k in P) P[k] += (goal[k] - P[k]) * ease;
     const time = U.uTime.value, amp = P.amp * (reduced ? .5 : 1), rate = P.rate;
     phase0 += dt * rate; const ph = phase0 % 1, down = ph < .56, w = down ? .5 - .5 * Math.cos(ph / .56 * Math.PI) : .5 + .5 * Math.cos((ph - .56) / .44 * Math.PI);   // 0 = ali alte dietro, 1 = in fondo al colpo; discesa piu' lunga e piena
     const target = lerp(.62, -.72, w) * amp + P.dih; fv[0] = (target - flap[0]) / Math.max(dt, 1e-3); flap[0] = target; for (let i = 1; i < 4; i++) flap[i] += (flap[i - 1] - flap[i]) * (1 - Math.exp(-dt * [0, 13, 10, 7][i]));
     const load0 = clamp((flap[2] - flap[3]) * 1.5, -.95, .95); bend += (load0 - bend) * (1 - Math.exp(-dt * 14));   // le punte restano indietro rispetto all'ala
     if (Math.floor(phase0) !== beat) { beat = Math.floor(phase0); if (amp > .35 && mode !== 'vision' && !(soar > RISE + 2)) api.onBeat?.(Math.min(1, amp), pos); }
     const lift = -Math.cos((ph - .1) * Math.PI * 2) * amp; if (mode === 'fly') { along(t, pos); pos.y += lift * .42; }
-    else if (mode === 'soar') { const u = THREE.MathUtils.smootherstep(soar / RISE, 0, 1), k = 1 - u; pos.set(0, 0, 0).addScaledVector(from, k * k).addScaledVector(mid, 2 * k * u).addScaledVector(station, u * u); pos.y += lift * .42 * (1 - u * .55); U.uScale.value = lerp(1, SMALL, u); }
+    else if (mode === 'soar') { const u = THREE.MathUtils.smootherstep(soar / RISE, 0, 1), k = 1 - u; pos.set(0, 0, 0).addScaledVector(from, k * k).addScaledVector(mid, 2 * k * u).addScaledVector(station, u * u); pos.y += lift * .42 * (1 - u * .55); U.uScale.value = lerp(size0, SMALL, u); }
     else pos.copy(spot).setY(spot.y - sink * H * 1.25);
     if (dt > 0) { c.copy(pos).sub(prev).divideScalar(dt); if (c.length() > 60) c.setLength(0); vNow.lerp(c, 1 - Math.exp(-dt * 9)); acc.lerp(d.copy(vNow).sub(vOld).divideScalar(dt), 1 - Math.exp(-dt * 4)); vOld.copy(vNow); } prev.copy(pos);
     const speed = vNow.length(), look = Math.atan2(cam.x - pos.x, cam.z - pos.z), fly = speed > 3 ? Math.atan2(vNow.x, vNow.z) : A.yaw, face = P.face; let yw = look; { let dy = ((fly - look + Math.PI * 3) % (Math.PI * 2)) - Math.PI; yw = look + dy * (1 - face); } { let e = ((yw - A.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; A.yaw += e * (1 - Math.exp(-dt * 2.6)); A.yawV = e; }
     const side = acc.x * Math.cos(A.yaw) - acc.z * Math.sin(A.yaw), rollT = clamp(-side * .035 - (A.yawV || 0) * .24, -.5, .5); A.roll += (rollT - A.roll) * (1 - Math.exp(-dt * 3)); const pitch = Math.max(.05, P.pitch + lift * .035);   // mai rovesciato all'indietro
     body.position.copy(pos); body.quaternion.setFromEuler(eul.set(pitch, A.yaw, A.roll)); qB.copy(body.quaternion);
     S.fold = clamp(P.fold + (down ? 0 : .20 * Math.sin((ph - .56) / .44 * Math.PI)) * Math.min(1, amp), 0, 1); S.flex = (down ? 0 : .26 * Math.sin((ph - .56) / .44 * Math.PI)) * Math.min(1, amp); S.wrap = P.wrap; S.rise = P.rise + (w - .5) * -.18 * amp; S.twist = clamp(-fv[0] * .045, -.38, .38) * Math.min(1, amp); S.lift = lift; S.fan = amp * (down ? 1 : -1); S.air = clamp(speed / 16, 0, 1);
+    const winged = mode === 'fly' || mode === 'soar' || mode === 'vision' || act === 'open'; wings = clamp(wings + (winged ? dt / OPENING : -dt / .8), 0, 1);
+    U.uGrow.value = smoothstep(wings, 0, .45); S.fold = lerp(1, S.fold, smoothstep(wings, .2, 1)); feathers.visible = arms.visible = wings > .01;
     wing(1, S, 0); wing(-1, S, F.length); arms.instanceMatrix.needsUpdate = true;
     // corpo: braccia, testa che cerca chi guarda, gambe e gonna spinte da peso e velocita'
     const open = P.open, dive = smoothstep(pitch, .45, 1), s1 = Math.sin(time * .8) * P.air, fwd = clamp(-flap[1], 0, .7) * open, rot = (n, x, y, z) => B[n].rotation.set(x, y, z);
@@ -224,13 +229,13 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
     a.copy(cam); a.sub(pos); a.applyQuaternion(inv.copy(qB).invert()); a.y -= H * .4; const hy = clamp(Math.atan2(a.x, Math.max(.1, a.z)), -.7, .7) * face, hx = lerp(-.45, clamp(-Math.atan2(a.y, Math.max(.1, Math.hypot(a.x, a.z))), -1.15, .75), face); const hk = 1 - Math.exp(-dt * 1.1); A.head += (hy - A.head) * hk; A.tilt += (hx - A.tilt) * hk; rot('collo', A.tilt * .45, A.head * .45, 0); rot('testa', A.tilt * .55, A.head * .55, tilt);
     rel.set(0, -1, 0).addScaledVector(vNow, -.085).applyQuaternion(inv); const wantX = clamp(Math.atan2(-rel.z, -rel.y), -1.1, 1.1), wantZ = clamp(Math.atan2(rel.x, -rel.y), -.6, .6), sp = (k, v, want) => { A[v] += ((want - A[k]) * 26 - A[v] * 6.5) * dt; A[k] += A[v] * dt; }; sp('sx', 'vx', wantX); sp('sz', 'vz', wantZ);
     rot('gonna1', A.sx * .34, 0, A.sz * .34); rot('gonna2', A.sx * .33 - A.vx * .05, 0, A.sz * .33 - A.vz * .05); rot('gonna3', A.sx * .33 - A.vx * .10 + .07 * Math.sin(time * 1.3) * P.air, 0, A.sz * .33 - A.vz * .10);
-    bodyMat.uniforms.uWind.value.copy(vNow); U.uCore.value.copy(pos); U.uPivot.value.copy(pos); U.uDim.value = mode === 'soar' ? lerp(.10, .04, clamp(soar / RISE, 0, 1)) : mode === 'vision' ? .2 : pos.z > -815 ? .055 : .10;   // sopra la porta il sole nero lo illuminerebbe in pieno
+    bodyMat.uniforms.uWind.value.copy(vNow); U.uFormH.value = H * U.uScale.value; U.uCore.value.copy(pos); U.uPivot.value.copy(pos); U.uDim.value = mode === 'soar' ? lerp(.10, .04, clamp(soar / RISE, 0, 1)) : mode === 'vision' ? .2 : act === 'ground' ? .62 : act ? .7 : pos.z > -815 ? .055 : .10;   // sopra la porta il sole nero lo illuminerebbe in pieno
     if ((mode === 'fly' || (mode === 'soar' && soar < RISE)) && t > 1.5 && time > shedAt) { shedAt = time + 1.4 + rnd(); shed(1); }
     fall(dt, time); iP.needsUpdate = iD.needsUpdate = iN.needsUpdate = iB.needsUpdate = true;
   };
 
   // ------------------------------------------------------------ regia
-  const ndc = new V3(), local = new V3(), fwd3 = new V3(), spot = home.clone(); let t = 0, wait = WAIT, hidden = false, on = false, perch = -1, turns = 0, stare = 0, nerve = 2.6;
+  const ndc = new V3(), local = new V3(), fwd3 = new V3(), spot = home.clone(); let t = 0, wait = still ? 0 : WAIT, hidden = false, on = false, perch = -1, turns = 0, stare = 0, nerve = 2.6;
   const camAt = (camera) => parent.worldToLocal(local.setFromMatrixPosition(camera.matrixWorld));
   const far = (i) => Math.hypot(PERCHES[i][0] - local.x, PERCHES[i][2] - local.z);
   const look = (camera, v) => { fwd3.copy(v).sub(local).normalize(); camera.getWorldDirection(ndc); return Math.acos(clamp(fwd3.dot(ndc), -1, 1)); };   // angolo tra il centro dello sguardo e lui
@@ -240,9 +245,9 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
   let soar = -1, leave = 0, veil = 0;   // volo col vortice: secondi dall'inizio (-1 = no), uscita di scena, velo di partenza
   const from = new V3(), mid = new V3(), station = new V3(), aim = new V3();
   const front = (o) => o.set(...sun).sub(local).multiplyScalar(.80).add(local).setY(o.y - 9);   // fra chi guarda e il buco nero, sul bordo basso dell'anello
-  const rest = (sec) => { mode = 'lurk'; t = 0; wait = sec; sink = 1; soar = -1; leave = 0; U.uScale.value = 1; group.visible = false; };
+  const rest = (sec) => { mode = 'lurk'; t = 0; wait = sec; sink = 1; soar = -1; leave = 0; act = ''; size0 = 1; wings = 0; U.uScale.value = 1; group.visible = false; };
   const settle = (i, camera) => { perch = i; seat(i, local, spot); turns++; stare = 0; nerve = 1.7 + rnd() * 1.5; t = 0; mode = 'watch'; tilt = 0; };
-  const rewind = () => { flap.fill(0); fv.fill(0); phase0 = 0; beat = 0; bend = 0; shedAt = 0; vNow.setScalar(0); vOld.setScalar(0); acc.setScalar(0); for (const k in A) A[k] = 0; Object.assign(P, PERCHED); loose.forEach((l) => { l.on = false; iP.setXYZ(l.i, 0, -900, 0); }); };
+  const rewind = () => { flap.fill(0); fv.fill(0); phase0 = 0; beat = 0; bend = 0; shedAt = 0; vNow.setScalar(0); vOld.setScalar(0); acc.setScalar(0); for (const k in A) A[k] = 0; Object.assign(P, PERCHED); wings = 0; loose.forEach((l) => { l.on = false; iP.setXYZ(l.i, 0, -900, 0); }); };
   // Di norma (?angelo=volo: il comportamento di prima): resta mezzo nascosto e non si muove mai. Compare e scompare bruciando: un filo di brace, qualche scintilla, poco fumo (nessuno scatto, nessuna discesa);
   // se lo fissi si consuma, se ti giri non c'e' piu'.
   let seenT = 0, away = 0, limit = 3.5, fading = -1, burnt = 0;
@@ -261,6 +266,21 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
     else ghost(1 - smoothstep(t / IN, 0, 1));
   };
   const appear = (camera, i = choose(camera)) => { if (i < 0) return rest(still ? .5 : 2); settle(i, camera); rewind(); seenT = away = 0; fading = -1; sink = still || look(camera, spot) > .85 ? 0 : 1; pos.copy(spot); prev.copy(spot); A.yaw = Math.atan2(local.x - spot.x, local.z - spot.z); group.visible = true; pose(0, 1e-3, local); ghost(still ? 1 : 0); };   // fuori campo c'e' gia'; altrimenti affiora piano
+  // l'ingresso: a terra davanti all'altare, poi in alto, poi le ali
+  const enter = (where) => { const [x, y, z, k] = where === 'ground' ? [GROUND[0], H * .55 * GROUND[2], GROUND[1], GROUND[2]] : HIGH;
+    rewind(); Object.assign(P, STAND); act = where; on = true; mode = where; t = 0; tilt = 0; sink = 0; seenT = 0; fading = -1; size0 = k; U.uScale.value = k;
+    spot.set(x, y, z); pos.copy(spot); prev.copy(spot); A.yaw = Math.atan2(local.x - x, local.z - z); group.visible = true; pose(0, 1e-3, local); ghost(where === 'ground' ? 0 : 1); };
+  const takeoff = () => { from.copy(pos); front(station); mid.copy(from).lerp(station, .45); mid.x += from.x > 0 ? 7 : -7; mid.y += 11; soar = 0; leave = 0; veil = 0; mode = 'soar'; act = ''; t = 0; };
+  const prologue = (dt, camera, g) => {
+    if (act === 'ground') {   // resta finche' non l'hai guardato un po' o non ti avvicini
+      if (g < .35) seenT += dt;
+      if (fading < 0 && (seenT > 4.5 || t > 20 || Math.hypot(pos.x - local.x, pos.z - local.z) < NEAR)) fading = 0;
+      if (fading >= 0) { fading += dt; ghost(smoothstep(fading / OUT, 0, 1)); if (fading >= OUT) { group.visible = false; act = 'gap'; mode = 'gap'; t = 0; } } else ghost(0);
+    } else if (act === 'gap') { if (t > 1.6) enter('high'); return; }
+    else if (act === 'high') { ghost(1 - smoothstep(t / IN, 0, 1)); if (t > IN && g < .6) seenT += dt; if (seenT > 1 || t > IN + 7) { act = 'open'; mode = 'open'; t = 0; api.onBeat?.(.6, pos); } }
+    else if (t > OPENING + .3) takeoff();
+    pose(t, dt, local);
+  };
   const fly = (camera, j) => { const span = route(perch, j, local); perch = j; mode = 'fly'; t = 0; wait = span; tilt = 0; };
   // l'ultima visione (chapel-ascent.js): lo stesso angelo passa oltre il sole nero, in volo lento davanti a chi guarda; reset() lo rimette al suo posto
   let home0 = null;
@@ -269,15 +289,15 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
     vision(to, at, camera) {
       if (!B || status.errors.length) return false;
       home0 ??= { parent: group.parent, sun: U.uSun.value.clone(), warm: U.uWarm.value.clone(), auto: group.matrixAutoUpdate }; to.add(group);
-      group.matrixAutoUpdate = true; group.position.set(0, 0, 0); group.quaternion.identity(); group.scale.setScalar(1); group.updateMatrix();   // il crollo della cappella l'aveva trascinato nel sole
+      act = ''; group.matrixAutoUpdate = true; group.position.set(0, 0, 0); group.quaternion.identity(); group.scale.setScalar(1); group.updateMatrix();   // il crollo della cappella l'aveva trascinato nel sole
       U.uSun.value.set(at.x - 14, at.y + 26, at.z - 30); U.uWarm.value.set(at.x + 10, at.y - 12, at.z + 26);   // controluce caldo dall'alto, riflesso basso davanti
-      mode = 'vision'; on = true; hidden = false; soar = -1; sink = 0; tilt = 0; t = 0; U.uScale.value = 1; rewind(); Object.assign(P, HOVER);
+      mode = 'vision'; on = true; hidden = false; soar = -1; sink = 0; tilt = 0; t = 0; U.uScale.value = 1; rewind(); wings = 1; Object.assign(P, HOVER);
       spot.copy(at); pos.copy(at); prev.copy(at); camAt(camera); A.yaw = Math.atan2(local.x - at.x, local.z - at.z); ghost(0); pose(0, 1e-3, local); return true; },
     group, smoke: new THREE.Group(), status, ready: jobs, onBeat: null, get phase() { return hidden ? 'gone' : on ? mode : 'waiting'; }, get time() { return t; }, get show() { return group.visible ? 1 - sink : 0; }, get position() { return pos; }, get perch() { return perch; }, get stare() { return stare; },
-    reset() { unvision(); on = false; hidden = false; perch = -1; turns = 0; rest(WAIT); ghost(0); group.visible = false; rewind(); }, setHidden(v) { v = !!v; if (home0 || v === hidden) return; hidden = v; if (v && soar < 0) rest(8); },   // in volo non sparisce di colpo: sfuma (update)
+    reset() { unvision(); on = false; hidden = false; perch = -1; turns = 0; rest(still ? 0 : WAIT); ghost(0); group.visible = false; rewind(); }, setHidden(v) { v = !!v; if (home0 || v === hidden) return; hidden = v; if (v && soar < 0) rest(8); },   // in volo non sparisce di colpo: sfuma (update)
     ascend(camera) {   // arriva il vortice: si stacca, sale e si ferma davanti al buco nero
       if (soar >= 0 || hidden || !B || status.errors.length) return; camera.updateMatrixWorld(); camAt(camera);
-      const here = mode === 'watch' && group.visible && look(camera, pos) < .75; veil = here ? burnt : 1;
+      const here = (mode === 'watch' || (act && act !== 'gap')) && group.visible && look(camera, pos) < .75; veil = here ? burnt : 1; act = ''; size0 = here ? U.uScale.value : 1; if (!here) U.uScale.value = 1;
       if (!here) { perch = FRONT; seat(FRONT, local, spot); pos.copy(spot); prev.copy(spot); rewind(); A.yaw = Math.atan2(local.x - spot.x, local.z - spot.z); }
       from.copy(pos); front(station); mid.copy(from).lerp(station, .45); mid.x += from.x > 0 ? 7 : -7; mid.y += 11;
       soar = 0; leave = 0; mode = 'soar'; t = 0; on = true; tilt = 0; sink = 0; ghost(veil); pose(0, 1e-3, local); },
@@ -287,8 +307,9 @@ export function createAngelFlight({ parent, position = [0, 59.6, -872.3], height
       if (mode === 'soar') {   // resta davanti al buco nero anche se chi guarda si sposta
         soar += dt; front(aim); station.lerp(aim, 1 - Math.exp(-dt * .7)); if (hidden) leave += dt / 1.4; if (leave >= 1) return rest(8);
         ghost(Math.max(veil * (1 - smoothstep(soar / 2.5, 0, 1)), smoothstep(leave, 0, 1))); pose(t, dt, local); return; }
-      if (mode === 'lurk') { if (t >= wait) { on = true; appear(camera); } return; }
+      if (mode === 'lurk') { if (t >= wait) { if (still && !on && turns === 0) enter('ground'); else { on = true; appear(camera); } } return; }
       const g = look(camera, pos), seen = g < .19;
+      if (act) return prologue(dt, camera, g);
       if (mode === 'watch' && still) { statue(dt, camera, g); if (mode !== 'watch') return; }
       else if (mode === 'watch') {
         if (sink > 0) sink = Math.max(0, sink - dt / 3.4); if (seen && sink < .3) stare += dt; else stare = Math.max(0, stare - dt * .25);
