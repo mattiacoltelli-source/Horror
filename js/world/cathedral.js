@@ -1,9 +1,10 @@
 // Sala della folla come cattedrale in rovina (tutte le versioni; ?cattedrale=0 torna ai mattoni).
 // L'architettura e' DIPINTA (campata del fianco, volta, parete di fondo, con rilievo e luce gia' dentro); il 3D da' solo la
 // profondita': archi forati con la navatella in ombra dietro, mezze colonne sui piloni, volta curva a crociera.
-// Quando il soffitto si apre (Pac-Man) la volta crolla a blocchi e la parete di fondo perde la cima (setOpen).
+// Quando il soffitto si apre (Pac-Man) la volta si spacca a lastre (vault-break.js) e la parete di fondo perde la cima (setOpen).
 import * as THREE from 'three';
 import { wetFloor } from './wet-floor.js';
+import { createVaultBreak } from './vault-break.js';
 
 export const CATHEDRAL = { width: 15.6, h: 13.4, wallH: 10.86, halfW: 6, bay: 4, bays: 10, spring: 10.7, apex: 13.1, xBound: 5.15, haze: 0x07090f, hazeDensity: .034 };
 const C = CATHEDRAL;
@@ -25,27 +26,25 @@ export function createCathedral({ z0, mats, lowQuality = false }) {
   const bayC = tex('campata'), vaultC = tex('volta'), endC = tex('fondo');
   const wallC = tex('muro', true, true), wallN = tex('muro_n', false, true), floorC = tex('pavimento', true, true), floorN = tex('pavimento_n', false, true);
 
-  // foschia azzurrina in profondita' (al posto della nebbia nera della scena); fall = la volta che crolla; cut = la cima del fondo
-  const uni = { uHaze: { value: new THREE.Color(C.haze).convertLinearToSRGB() }, uDens: { value: C.hazeDensity }, uCut: { value: 100 }, uOpen: { value: 0 }, uMoon: { value: new THREE.Color(0x3a4666) } };
-  const atmo = (m, { haze = .9, moon = 0, fall = false, cut = false, door = false } = {}) => {
+  // foschia azzurrina in profondita' (al posto della nebbia nera della scena); cut = la cima del fondo
+  const uni = { uHaze: { value: new THREE.Color(C.haze).convertLinearToSRGB() }, uDens: { value: C.hazeDensity }, uCut: { value: 100 }, uMoon: { value: new THREE.Color(0x3a4666) } };
+  const atmo = (m, { haze = .9, moon = 0, cut = false, door = false } = {}) => {
     const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
     m.fog = false;
     m.onBeforeCompile = function (sh, renderer) {
       prev.call(this, sh, renderer);
       Object.assign(sh.uniforms, uni);
       sh.vertexShader = 'varying vec3 vCW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vCW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = 'varying vec3 vCW;\nuniform vec3 uHaze; uniform vec3 uMoon; uniform float uDens; uniform float uCut; uniform float uOpen;\n' + sh.fragmentShader
+      sh.fragmentShader = 'varying vec3 vCW;\nuniform vec3 uHaze; uniform vec3 uMoon; uniform float uDens; uniform float uCut;\n' + sh.fragmentShader
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           ${moon ? `totalEmissiveRadiance += diffuseColor.rgb * uMoon * ${moon.toFixed(2)} * mix(.55, 1.0, smoothstep(0., 1.3, vCW.y));` : ''}`)
         .replace('#include <dithering_fragment>', `#include <dithering_fragment>
-          ${fall ? `if (uOpen > .001) { vec2 cell = floor(vCW.xz * 1.1); float n = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
-            float d = clamp(length(vec2(vCW.x / 7.0, (vCW.z - ${(z0 - 20).toFixed(1)}) / 20.0)), 0., 1.); if (n * .45 + d * .55 < uOpen * 1.5 - .06) discard; }` : ''}
           ${door ? 'if (abs(vCW.x) < 1.22 && vCW.y < 3.0) discard;' : ''}
           ${cut ? 'if (vCW.y > uCut + .45 * sin(vCW.x * 2.3) + .2 * sin(vCW.x * 7.1)) discard;' : ''}
           float hzD = distance(vCW, cameraPosition) * uDens;
           gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, (1.0 - exp(-hzD * hzD)) * ${haze.toFixed(2)});`);
     };
-    m.customProgramCacheKey = () => `${key}|catt2-${haze}-${moon}-${fall}-${cut}-${door}`;
+    m.customProgramCacheKey = () => `${key}|catt3-${haze}-${moon}-${cut}-${door}`;
     return m;
   };
   // dipinto: la luce e' gia' nell'immagine (emissiva), torcia e candele la scaldano un poco (diffusa)
@@ -104,18 +103,19 @@ export function createCathedral({ z0, mats, lowQuality = false }) {
 
   // ---------- volta a crociera: cinque campate da 8 m, curve, con il soffitto dipinto visto da sotto ----------
   const prof = (t) => (Math.sqrt(1.6 * 1.6 - (t + .45) * (t + .45)) - Math.sqrt(1.6 * 1.6 - 1.45 * 1.45)) / (Math.sqrt(1.6 * 1.6 - .45 * .45) - Math.sqrt(1.6 * 1.6 - 1.45 * 1.45));
+  const vaultY = (x, z) => { const a = Math.min(1, Math.abs(x) / 6), b = Math.min(1, Math.abs(z) / 4); return C.spring + (C.apex - C.spring) * Math.max(prof(a), prof(b) * (1 - Math.pow(a, 8))); };   // le due botti si incrociano: lo spigolo cade sui costoloni dipinti
   const vault = [];
   for (let k = 0; k < 5; k++) {
     const g = new THREE.PlaneGeometry(12, 8, 24, 16), p = g.attributes.position;
     g.rotateX(Math.PI / 2);
-    for (let i = 0; i < p.count; i++) {
-      const x = Math.min(1, Math.abs(p.getX(i)) / 6), z = Math.min(1, Math.abs(p.getZ(i)) / 4);
-      const h = Math.max(prof(x), prof(z) * (1 - Math.pow(x, 8)));   // le due botti si incrociano: lo spigolo cade sui costoloni dipinti
-      p.setY(i, C.spring + (C.apex - C.spring) * h);
-    }
+    for (let i = 0; i < p.count; i++) p.setY(i, vaultY(p.getX(i), p.getZ(i)));
     g.computeVertexNormals(); vault.push(g.translate(0, 0, z0 - 4 - 8 * k));
   }
-  add(vault, painted(vaultC, { glow: .2, lit: .22, haze: .8, fall: true }));
+  const solid = add(vault, painted(vaultC, { glow: .2, lit: .22, haze: .8 }));
+  // la stessa volta, a lastre: compare solo quando si rompe
+  const broken = createVaultBreak({ z0, height: vaultY, lowQuality, face: painted(vaultC, { glow: .46, lit: .26, haze: .5 }),
+    stone: atmo(new THREE.MeshLambertMaterial({ map: wallC, color: 0x8d8b92, emissive: new THREE.Color(0x5c6c9c), emissiveMap: wallC, side: THREE.DoubleSide }), { haze: .35 }) });
+  group.add(broken.group);
 
   // ---------- parete di fondo ----------
   const end = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), painted(endC, { glow: .34, lit: .35, haze: .55, cut: true }));
@@ -157,10 +157,10 @@ export function createCathedral({ z0, mats, lowQuality = false }) {
     t += dt;
     embers.forEach((e, i) => { e.material.opacity = (end.visible ? .55 : 0) + .2 * Math.sin(t * 3.1 + i * 2) * Math.sin(t * 1.7 + i); });
   };
-  // 0 = chiusa; salendo, la volta si sgretola dal centro e il fondo perde la cima
+  // 0 = chiusa; salendo, la volta si spacca a lastre dal centro e il fondo perde la cima. Ritorna quante lastre sono appena saltate.
   const setOpen = (k) => {
-    uni.uOpen.value = k;
     const s = Math.max(0, Math.min(1, k / .7)); uni.uCut.value = k < .002 ? 100 : 13.6 - s * s * (3 - 2 * s) * 5.2;
+    solid.visible = k <= 0; return broken.set(k <= 0 ? 0 : k);
   };
 
   return { group, materials, ready: Promise.all(loads), update, setOpen };

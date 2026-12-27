@@ -44,7 +44,7 @@ export function createHall({ scene, mats, lights, alice = null, cathedral = fals
       : { h: 6, wall: 'brick', floor: 'hfloor', ceil: 'stone', pillarEvery: 6, dark: 0.9 }) });
   grp.add(room.group); H.bounds = room.bounds; H.cathedral = !!CT;
   if (CT) { grp.add(CT.group); resources.push(CT.ready); H.bounds = [-CATHEDRAL.xBound, CATHEDRAL.xBound, room.bounds[2], room.bounds[3]]; } else decorHall(grp, HZ);
-  AL?.gate?.openRoof?.(room.ceiling, CT ? { y: CATHEDRAL.apex + .1, onRoof: CT.setOpen, stone: { color: 0x6c6c74, emissive: 0x333c55 } } : undefined);
+  AL?.gate?.openRoof?.(room.ceiling, CT ? { y: CATHEDRAL.apex + .1, onRoof: CT.setOpen, ownDebris: true } : undefined);
   // grande apertura luminosa in fondo (è il controluce delle sagome)
   const wc = document.createElement('canvas'); wc.width = 256; wc.height = 256; const wg = wc.getContext('2d');
   const rg = wg.createRadialGradient(128, 150, 10, 128, 150, 128); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(.55, 'rgba(255,255,255,.8)'); rg.addColorStop(1, 'rgba(255,255,255,0)');

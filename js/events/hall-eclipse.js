@@ -248,18 +248,25 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
   const dummy = new THREE.Object3D();
   let lastRoof = -1;
   let lid = null, roofY = Tn.ceilY, onRoof = null, snd = null, bitten = false;
+  let ownDebris = false, stoneSnd = null, stoneAt = 0;   // la cattedrale si rompe da se' (lastre sue): qui restano solo i colpi di pietra
+  const stoneHit = () => {
+    const now = performance.now(); if (now - stoneAt < 230) return; stoneAt = now;
+    stoneSnd ??= audio?.collapseScene?.([0, roofY, -66]) || null; stoneSnd?.impact(.55 + Math.random() * .45);
+  };
+  const stoneStop = (s = 1.6) => { stoneSnd?.stop(s); stoneSnd = null; };
   const roof = (k) => {
     if (k < .002) k = 0;   // chiuso e' chiuso: il soffitto intero deve tornare
     if (k === lastRoof) return; lastRoof = k;
-    onRoof?.(k);
-    if (lid) { lid.visible = k <= 0; tiles.visible = k > 0; }   // nella sala vera il tetto intero lascia il posto ai blocchi
+    const fresh = onRoof?.(k);
+    if (fresh > 0 && k < 1 && G.state !== 'idle') stoneHit();
+    if (lid) { lid.visible = k <= 0; tiles.visible = k > 0 && !ownDebris; }   // nella sala vera il tetto intero lascia il posto ai blocchi
     for (let i = 0; i < T.length; i++) { const t = T[i], u = clamp((k - t.delay) / .3), e = u * u;
       dummy.position.set(t.x + t.dx * e, roofY + .14 + e * t.up, t.z); dummy.rotation.set(t.rx * e, 0, t.rz * e); dummy.scale.setScalar(1 - ss((u - .55) / .45)); dummy.updateMatrix(); tiles.setMatrixAt(i, dummy.matrix); }
     tiles.instanceMatrix.needsUpdate = true;
   };
   roof(0);
   // il soffitto vero della sala (hall.js): i blocchi ne prendono la pietra
-  G.openRoof = (ceiling, extra) => { if (!ceiling) return; lid = ceiling; roofY = extra?.y ?? Tn.ceilY; onRoof = extra?.onRoof ?? null; const map = ceiling.material?.map; if (map) { tiles.material.map = map; tiles.material.color.set(0x2a2a2e); if (extra?.stone) { tiles.material.color.set(extra.stone.color); tiles.material.emissive.set(extra.stone.emissive); tiles.material.emissiveMap = map; } tiles.material.needsUpdate = true; } lastRoof = -1; roof(0); };
+  G.openRoof = (ceiling, extra) => { if (!ceiling) return; lid = ceiling; roofY = extra?.y ?? Tn.ceilY; onRoof = extra?.onRoof ?? null; ownDebris = !!extra?.ownDebris; const map = ceiling.material?.map; if (map) { tiles.material.map = map; tiles.material.color.set(0x2a2a2e); if (extra?.stone) { tiles.material.color.set(extra.stone.color); tiles.material.emissive.set(extra.stone.emissive); tiles.material.emissiveMap = map; } tiles.material.needsUpdate = true; } lastRoof = -1; roof(0); };
 
   let puffs = createSmokePuffs({ parent: group, count: lowQuality ? 34 : 56 }), smoked = 0;
   const E0 = new THREE.Vector3(), C = new THREE.Vector3(), M = new THREE.Vector3(), F = new THREE.Vector3(), P = new THREE.Vector3(), R = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
@@ -297,7 +304,7 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
   };
   // fine: il tetto resta aperto (e il cielo resta) finche' si e' nella stanza; torna solo ricominciando (reset)
   const finish = () => {
-    G.state = 'done'; G.pitch = pitch0; roof(1); if (act) act.group.visible = false; U.uSwirl.value = 0; U.uShow.value = U.uSuck.value = U.uFlow.value = 0; puffs.clear(); snd?.stop?.(1.4); snd = null;
+    G.state = 'done'; G.pitch = pitch0; roof(1); stoneStop(2.5); if (act) act.group.visible = false; U.uSwirl.value = 0; U.uShow.value = U.uSuck.value = U.uFlow.value = 0; puffs.clear(); snd?.stop?.(1.4); snd = null;
     if (saved) { player.frozen = saved.frozen; player.motionOwner = saved.owner; if (controls) controls.lookOnly = saved.lookOnly; player.pitch = pitch0; camera.rotation.set(pitch0, yaw0, 0); }
     A?.endHold?.();
   };
@@ -377,7 +384,7 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
   G.reset = () => {
     act?.reset(); U.uSwirl.value = 0;
     snd?.stop?.(.6); snd = null; sigil.stop(); puffs.clear(); if (G.state !== 'idle' && G.state !== 'done' && saved) { player.frozen = saved.frozen; player.motionOwner = saved.owner; }
-    G.state = 'idle'; G.t = 0; tr = 0; fed = false; sky.visible = false; roof(0); U.uShow.value = U.uOpen.value = U.uSuck.value = U.uFlow.value = U.uTurn.value = U.uAim.value = 0;
+    G.state = 'idle'; G.t = 0; tr = 0; fed = false; sky.visible = false; roof(0); stoneStop(.2); U.uShow.value = U.uOpen.value = U.uSuck.value = U.uFlow.value = U.uTurn.value = U.uAim.value = 0;
   };
   G.prepare = async (renderer, camera_, scene) => { puffs.bake(renderer); await Promise.all([flesh, loadBeast()]); const v = sky.visible, b = act?.group; sky.visible = true; if (b) { b.visible = true; b.traverse((o) => { for (const k of Object.values(o.material?.uniforms || {})) if (k.value?.isTexture) renderer.initTexture(k.value); }); } try { renderer.compile(scene, camera_); } finally { sky.visible = v; if (b) b.visible = false; } };
   G.dispose = () => { gone = true; G.reset(); act?.beast.dispose(); sigil.dispose(); U.uFlesh.value?.dispose(); puffs.dispose(); puffs = null; for (const o of [sky, tiles]) { o.geometry.dispose(); o.material.dispose(); group.remove(o); } };
