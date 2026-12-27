@@ -12,7 +12,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 
 // tempi (s)
 export const CINEMA = { squeeze: .6, outEnd: 2.6, launchEnd: 4.3, showEnd: 6.2, pullEnd: 7.8, farEnd: 8.6, dive: 10.6, reEnd: 12.1, end: 12.7 };
-const LINES = [[1.0, 'stai uscendo da te.'], [3.9, 'da fuori non è una chiesa.'], [6.9, 'è un buco nero.'], [8.7, 'torna giù.']];
+const LINES = [[1.0, 'stai uscendo da te.'], [3.9, 'da fuori non è una chiesa.'], [6.9, 'è una bocca.'], [8.7, 'torna giù.']];
 const HOLE = new THREE.Vector3(0, 10, -836);          // centro della cappella
 const FAR_DIST = 450;                                 // distanza (dal sole nero) a cui la cappella e' sparita; con il campo stretto il buco nero resta grande come nella ripresa da fuori
 // luce ambiente (emisferica, solo un numero: niente luci nuove) quando la cappella e' vista da fuori

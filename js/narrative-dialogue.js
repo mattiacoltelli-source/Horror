@@ -18,7 +18,7 @@ export function createCosmicDialogue({audio,say,speak}) {
     const text=COSMIC_DIALOGUE[active][part],ms=Math.max(3200,text.split(/\s+/).length*410+700);
     token=say.dialogue(text,ms,complete=>{voice?.stop();voice=null;token=null;if(complete)part++;else active=null;});
     if(!token)return false;
-    audio.stopMotif?.();voice=speak?.(text,active==='fracture'||active==='agnese'?'agnese':'sister')||null;
+    audio.stopMotif?.();voice=speak?.(text,active==='portal'?'sister':'agnese')||null;
     return true;
   };
   return {

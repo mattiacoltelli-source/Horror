@@ -213,7 +213,8 @@ export function createAbisso({ renderer, camera, player, audio, say, low = false
       if (last) { audio.swell?.(3, .8); audio.heartbeat?.(1); navigator.vibrate?.([80, 50, 140]); } else audio.heartbeat?.(.35 + opened * .08);
     }
     if (said === 0 && t > 2) { said = 1; say('Non è un buco.', 2600); }
-    if (said === 1 && t > 8) { said = 2; say('Ti guardano.', 2400); }
+    if (said === 1 && t > 5) { said = 2; say('È una bocca.', 2400); }
+    if (said === 2 && t > 8.5) { said = 3; say('Ti sta cercando.', 2400); }
     if (t >= DUR) { A.active = false; player.speedMul = keep.speed; player.yaw = 0; player.pitch = 0; renderer.setPixelRatio(pr); snd?.stop?.(.4); snd = null; veil(1); }
   };
   A.render = () => renderer.render(scene, sc);

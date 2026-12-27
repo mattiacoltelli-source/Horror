@@ -1,3 +1,5 @@
+// La storia in breve (tutta in docs/narrative-cohesion.md): sotto l'ospedale c'e' la Bocca. Chiama per nome con la voce di chi hai perso;
+// chi si gira viene riconosciuto e preso. I sedici si sono girati, Agnese fa la guardia, «non girarti» lo diceva la sorella.
 // The register remains a witness, never an explanation of the hospital.
 // Personal details share the same story and never borrow another person's photo.
 import { P, PKEY, CITY, PACMAN_STORY } from './personal.js';
@@ -6,15 +8,15 @@ const o = P?.f === false || !P ? 'o' : 'a';
 const N = P?.name || 'paziente n. 17';
 const SIG = '— suor Agnese';
 export const ROOM_LINES = {
-  tunnel: ['registro notturno, 3 novembre. cartella 17.', 'nuovo ingresso: ' + N + '.', 'le suole sono pulite. i vestiti sanno di fumo.', 'dalla grata in fondo il fumo sale ogni notte alla stessa ora.', SIG],
+  tunnel: ['registro notturno, 3 novembre. cartella 17.', 'nuovo ingresso: ' + N + '.', 'le suole sono pulite. i vestiti sanno di fumo.', 'dalla grata il fumo chiama per nome, ogni notte alla stessa ora.', 'regola di reparto: non girarsi.', SIG],
   hall: PACMAN_STORY
-    ? ['all’appello mancavano tutti.', 'a ogni nome si accendevano degli occhi.', 'la bocca sul muro del tunnel l’ho lasciata aperta.', 'è l’unica porta che non chiudo.', SIG]   // Alice: annuncia il Pac-Man da disegnare
-    : ['all’appello mancavano tutti.', 'ho letto ugualmente i nomi.', 'dietro la porta nessuno ha risposto.', 'a ogni nome si accendevano degli occhi.', SIG],
-  cellar: ['ho sostituito il vetro.', 'l’impronta è tornata nello stesso punto.', 'ha riconosciuto la stanza prima del proprio volto.', SIG],
-  ward: ['incendio in casa, prima del ricovero.', 'sua sorella non è uscita.', 'continua a chiedere di prepararle un letto.', SIG],
-  morgue: ['due vie. sulla pianta, una sola uscita.', 'in fondo a quella rossa non mi hanno fatto passare.', 'dietro l’altra ho sentito il suo respiro.', SIG],
-  warehouse: ['il secondo incendio è stato appiccato qui.', 'il cancello era chiuso da dentro.', 'nel verbale ho lasciato vuoto il nome.', SIG],
-  tower: ['«Ti ho tirat' + o + ' fuori dal fuoco.', 'Ho scritto “guasto elettrico”. Non lo era.', 'Da allora tengo chiuse le porte.', 'Non so più chi sto proteggendo.»', SIG],
+    ? ['all’appello mancavano in sedici.', 'a ogni nome si accendevano degli occhi.', 'la bocca sul muro del tunnel non l’ho disegnata io.', 'si apre quando ha fame.', SIG]   // Alice: annuncia il Pac-Man da disegnare
+    : ['all’appello mancavano in sedici.', 'ho letto ugualmente i nomi.', 'dietro la porta nessuno ha risposto.', 'a ogni nome si accendevano degli occhi.', SIG],
+  cellar: ['ho sostituito il vetro. l’impronta è tornata.', 'nello specchio si guarda dietro senza girarsi.', 'è così che ha preso i primi.', SIG],
+  ward: ['incendio in casa, prima del ricovero.', 'sua sorella non è uscita.', 'continua a chiedere di prepararle un letto.', 'di notte, dal corridoio, risponde una voce identica.', SIG],
+  morgue: ['due vie. sulla pianta, una sola uscita.', 'in fondo a quella rossa li ho contati dalle mani: sedici.', 'cantano ancora. non lasciano passare.', 'dietro l’altra ho sentito il suo respiro.', SIG],
+  warehouse: ['il secondo incendio è stato appiccato qui,', 'per chiudere quello che c’è sotto.', 'il cancello era chiuso da dentro.', 'nel verbale ho lasciato vuoto il nome.', SIG],
+  tower: ['«Ti ho tirat' + o + ' fuori dal fuoco.', 'Ho scritto “guasto elettrico”. Non lo era.', 'Quella notte si sono girati in sedici. Tu no.', 'Non so più se proteggo te, o gli altri da te.»', SIG],
 };
 
 // The same clues on physical walls in every version. Names and the existing
@@ -52,7 +54,7 @@ export const NOTE_TEXT = {
     'ricorda il fumo, ma non il primo allarme.',
     'della porta dice soltanto: «era già chiusa».',
     'quando disegno la serratura, indica il lato della chiave.',
-    'sulla pianta c’è il cortile. dalla finestra, no.',
+    'dice che di là c’era sua sorella. poi si corregge: la sua voce.',
     P?.nurse,
     SIG,
   ].filter(Boolean).join('\n'),
@@ -60,15 +62,15 @@ export const NOTE_TEXT = {
 
 const address = P ? ', ' + P.name : '';
 export const COSMIC_DIALOGUE = {
-  portal: ['Non dovresti riuscire a vedere questo.'],
-  fracture: ['Non cercare di capire.', 'La tua mente non è fatta per questo.'],
-  bridge: ['Adesso capisci perché non potevo lasciarti uscire?'],
-  agnese: ['Hai sempre pensato che ti tenessi prigionier' + o + '.', 'Non hai mai pensato che tenessi fuori qualcos’altro?'],
+  portal: ['Quelli laggiù si sono girati. Tu non farlo.'],
+  fracture: ['Non è il corridoio che si piega.', 'È la porta che ti sente passare.'],
+  bridge: ['Quello che hai sotto i piedi ha fame.', 'Adesso capisci perché non potevo lasciarti uscire?'],
+  agnese: ['Hai sempre pensato che ti tenessi prigionier' + o + '.', 'Non hai mai pensato che tenessi fuori qualcos’altro?', 'Adesso quella porta sei tu.'],
 };
 export const ENDINGS = {
-  A: 'non ti sei girat' + o + address + '.\n«Non guardare indietro», diceva.\nnon avevi mai capito\ndi quale notte parlasse.',
-  B: 'ti sei girat' + o + address + '.\n«La porta l’hai chiusa tu.»\nnon ricordavi più\na chi appartenesse quella voce.',
-  BLADE: 'Agnese è scomparsa nella luce.\nfuori non c’è più nessuno\na dirti di non girarti.',
+  A: 'non ti sei girat' + o + address + '.\n«Non girarti», diceva tua sorella.\nquella notte non era una minaccia.\nera un addio.',
+  B: 'ti sei girat' + o + address + '.\n«La porta l’hai chiusa tu.»\naveva la voce di tua sorella.\nnon era lei.',
+  BLADE: 'Agnese è scomparsa nella luce.\nla porta è rimasta senza guardia.\nora non c’è più nessuno\na dirti di non girarti.',
 };
 
 // Last page of the register, only after the two standard endings. It fills the blank

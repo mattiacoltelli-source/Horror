@@ -1,5 +1,36 @@
 # NON GIRARTI — coerenza narrativa
 
+## La storia (la Bocca)
+
+Sotto l'ospedale c'è una porta e dietro qualcosa che ha fame: **la Bocca**.
+Chiama le persone per nome, con la voce di chi hanno perso. Chi si gira viene
+riconosciuto e preso. Da qui il titolo e la regola di reparto: non girarsi.
+
+- **La sorella** è rimasta nell'incendio di casa. «Non girarti» lo disse lei, e
+  salvò il protagonista: era un addio, non una minaccia. L'angelo della cappella
+  è quello che resta di lei; non viene mai incontro a chi gioca.
+- **I sedici** pazienti si sono girati. Le sagome della folla, il fumo che chiama
+  dalla grata, le mani nei muri, il Coro dell'obitorio, le anime del pianeta e
+  del vortice sono loro.
+- **Suor Agnese** ha dato fuoco al magazzino per chiudere la porta e si è chiusa
+  dentro con loro. Poi si è girata anche lei: dietro la maschera ha il buco nero.
+  Da allora fa la guardia.
+- **Il paziente 17** è l'unico non ancora preso, quindi la porta adesso è lui.
+  Agnese non sa se proteggere lui o gli altri da lui.
+- **La Bocca** si vede in molti modi: il budello e l'abisso, il Pac-Man che
+  divora le sagome, l'entità sul pianeta, il Sole Nero, il vuoto sotto il ponte.
+  Il corridoio che si piega è la porta che lo sente passare.
+- **Finali.** Non girarsi: la voce era davvero della sorella. Girarsi: era la
+  Bocca che la imitava. Agnese distrutta dall'energia: sembra una vittoria, ma la
+  porta resta senza guardia.
+
+Regole di scrittura: un indizio per stanza, mai la spiegazione intera; resta
+ambiguo chi abbia chiuso la porta di casa (vale per i profili con nome reale).
+Il santuario dei film resta un segreto fuori dalla storia. Il Boia
+(`labs/boia/`) è in stand-by e non fa parte del gioco.
+
+Dove questa sezione e quelle sotto non coincidono, vale questa.
+
 ## Direzione
 
 L'ospedale conserva ciò che il protagonista non riesce a ricostruire: la

@@ -17,13 +17,13 @@ export const BUILD = 'v13 organico';   // mostrata nel banco di prova: serve a c
 export const PHASES = { gather: 0, wander: 6, tell: 15, charge: 18.2, engulf: Infinity, release: Infinity, done: Infinity };
 // frasi delle anime (dall'inizio dell'abbraccio): nessuno dice mai al giocatore che al centro c'e' una via; sono loro a dirlo
 export const SOUL_LINES = [
-  [1.2, 'sei arrivato.'],
-  [4.4, 'non abbiamo più un posto dove andare.'],
+  [1.2, 'eravamo in sedici.'],
+  [4.4, 'ci siamo girati tutti.'],
   [8.2, 'vai al centro.'],
   [11.4, 'dove la pietra è incisa.'],
   [14.8, 'da lì si esce.'],
   [21.0, 'al centro…'],
-  [28.0, 'non fermarti.'],
+  [28.0, 'non girarti.'],
 ];
 
 const VORTEX_GLSL = `
@@ -378,7 +378,7 @@ export function createSmokeVortex({ scene, lowQuality = false, palette = 'abisso
       const te = t - A.tE; for (let i = SOUL_LINES.length - 1; i >= 0; i--) if (te >= SOUL_LINES[i][0]) { text = SOUL_LINES[i][1]; k = sstep(0, .9, te - SOUL_LINES[i][0]) * (1 - sstep(3.4, 4.6, te - SOUL_LINES[i][0])); lineIdx = i; break; }
       // dopo 'vai al centro' il fumo scorre verso il sigillo e il sigillo si accende
       flow = Math.max(flow, sstep(8.2, 11.5, te)); sigGlow = Math.max(sigGlow, sstep(9.5, 14, te) * .8);
-      if (te >= 28) { const lt = (te - 28) % 6; text = Math.floor((te - 28) / 6) % 2 ? 'non fermarti.' : 'al centro…'; k = sstep(0, .9, lt) * (1 - sstep(3.4, 4.6, lt)); }
+      if (te >= 28) { const lt = (te - 28) % 6; text = Math.floor((te - 28) / 6) % 2 ? 'non girarti.' : 'al centro…'; k = sstep(0, .9, lt) * (1 - sstep(3.4, 4.6, lt)); }
     } else { flow = Math.max(0, flow - dt * .35); }
     if (A.phase === 'release') { sigGlow = Math.min(1, sigGlow + dt * .35); flow = Math.max(0, flow - dt * .5); if (colT > 1.2 && colT < 5) { text = 'ora.'; k = sstep(1.2, 2, colT) * (1 - sstep(3.6, 5, colT)); } }
     if (A.phase === 'done') { sigGlow = Math.max(.55, sigGlow - dt * .05); flow = 0; }

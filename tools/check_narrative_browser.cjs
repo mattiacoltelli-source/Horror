@@ -90,7 +90,7 @@ fs.mkdirSync(out, { recursive: true });
     await page.evaluate(() => __g.sim(2.6, 1 / 60));
     assert.equal(await page.evaluate(() => __g.tower.blade.state), 'wait');
     assert.equal(await page.locator('#fire').textContent(), 'ONDA'); await page.locator('#fire').dispatchEvent('pointerdown');
-    await page.evaluate(() => __g.sim(10, 1 / 60));
+    await page.evaluate(() => __g.sim(13, 1 / 60));
     assert.equal(await page.evaluate(() => __g.dawn.active), true, 'existing plasma ending still reaches its epilogue');
     await page.evaluate(()=>{const g=__g;g.sim(2,1/60);g.player.pos.set(0,1.62,-839);g.player.update(0,0);g.sim(.05,1/60);g.chapel.act();g.sim(18,1/60);});
     await page.waitForFunction(() => !document.getElementById('end').classList.contains('hidden'), null, { timeout: 10000 });

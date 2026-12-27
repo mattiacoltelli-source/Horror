@@ -1,8 +1,8 @@
-// PROVA (solo con ?boia=1): il boia viene verso di te nel tunnel trascinando la spada.
+// IN STAND-BY: non e' collegato al gioco (prima si accendeva con ?boia=1 da js/main.js). Il boia viene verso di te nel tunnel trascinando la spada.
 // Si ferma a due passi, ti minaccia, cala il fendente e la torcia si spegne; dopo un po' ricompare in fondo. Non fa danni.
-import { createBoia } from '../../labs/boia/boia.js';
-import { createBladeDrag } from '../audio/blade-drag.js';
-import { Z_END } from '../world/tunnel.js';
+import { createBoia } from './boia.js';
+import { createBladeDrag } from '../../js/audio/blade-drag.js';
+import { Z_END } from '../../js/world/tunnel.js';
 
 const SPEED = .84;      // m/s: il passo di "walk" senza far scivolare i piedi (2 * .34 m in .6 * 1.35 s)
 const FAR = 14, NEAR = 2.5, FIRST = 6, AGAIN = 9;

@@ -7,7 +7,7 @@ import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
 
 export function createScare({ scene, camera, player, audio, lights, instab, finish, say, eclisse = null }) {
   const S = { active: false, kind: null, t: 0, ready: false };
-  S.eclisse = eclisse;   // il duello a tempo fermo (js/events/eclisse-duello.js): solo nella versione di Alice
+  S.eclisse = eclisse;   // il duello a tempo fermo (js/events/eclisse-duello.js)
   const ent = new THREE.Group(); ent.visible = false; scene.add(ent); S.ent = ent;
   let actor = null;
   const loader = new GLTFLoader();

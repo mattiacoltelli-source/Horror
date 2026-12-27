@@ -1,4 +1,4 @@
-// ECLISSE: il duello a tempo fermo del finale tradizionale (per ora solo nella versione di Alice; il finale dell'onda non c'entra).
+// ECLISSE: il duello a tempo fermo del finale tradizionale, in tutte le versioni (il finale dell'onda non c'entra).
 // Il suo ultimo fendente rallenta: TIENI premuto e il tempo si ferma, le strappi la katana, tracci tre tagli col dito, il terzo le apre la maschera.
 // Poi il tempo riparte e lei ti prende comunque. Se non premi o non tagli in tempo, il fendente continua come sempre.
 // Lo guida scare.js: begin() -> update(dt) che torna 'fallito' o 'riuscito' -> snap() / end().
@@ -7,7 +7,7 @@ import { eclisse as FILTRO } from '../ui/eclisse-pass.js';
 import { ORB, shader } from './eclipse-fx.js';
 import { createHands } from '../world/hands.js';
 
-const WINDOW = 2.8, HOLD = .45, FERMO = 2.1, CUT_TIME = [6, 4.5, 4.5], GAP = .55, MASK = 1.9, SNAP = .5, STOP = .46;   // STOP: a che punto del fendente si ferma la lama (.5 = colpo arrivato)
+const WINDOW = 2.8, HOLD = .45, FERMO = 2.1, CUT_TIME = [6, 4.5, 4.5], GAP = .55, MASK = 2.9, SNAP = .5, STOP = .46;   // STOP: a che punto del fendente si ferma la lama (.5 = colpo arrivato)
 const DISC = .336;   // raggio del disco nero dentro l'immagine della sfera
 const { clamp, lerp, smoothstep: ss } = THREE.MathUtils;
 const NS = 'http://www.w3.org/2000/svg';
@@ -152,7 +152,7 @@ export function createEclisseDuello({ scene, camera, player, audio, lights, say,
     swing = 0; swingDir = line.bx > line.ax ? 1 : -1; show([]); label.textContent = ''; release(); trail = [];
     audio.eclisse?.('taglio'); buzz(45); if (!reduced) player.addShake(.35);
     t = 0; E.phase = i < 2 ? 'dopo' : 'maschera';
-    if (i === 2) { mask.visible = false; if (eyes) eyes.visible = false; for (const h of halves) h.visible = true; face.visible = true; audio.eclisse?.('maschera'); buzz([60, 40, 140]); }
+    if (i === 2) { mask.visible = false; if (eyes) eyes.visible = false; for (const h of halves) h.visible = true; face.visible = true; label.textContent = 'mi sono girata anch’io.'; audio.eclisse?.('maschera'); buzz([60, 40, 140]); }
   };
   const openMask = (k) => {
     for (const h of halves) {

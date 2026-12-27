@@ -35,7 +35,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
     glow.rotation.x=-Math.PI/2;glow.position.set(CHAPEL_FINAL_SIGIL[0],.04,CHAPEL_FINAL_SIGIL[2]);glow.visible=false;glow.name='alone-sigillo';C.group.add(glow);return V;
   }).catch(()=>null):null;
   // Conto alla rovescia (con il vortice): 30 secondi, le candele della cappella si consumano; quando l'ultima si spegne arrivano. Fino ad allora ASCENDI non c'e'.
-  const COUNT=30,COUNT_AT=2.5,NARRATION=[[1.2,'le candele sono contate.'],[5.6,'quando l’ultima si spegne,\narrivano.'],[11.5,'non andare via.\naspetta.']];
+  const COUNT=30,COUNT_AT=2.5,NARRATION=[[1.2,'le candele sono contate.'],[5.6,'quando l’ultima si spegne,\narrivano i sedici.'],[11.5,'non andare via.\naspetta.'],[18,'«non girarti»:\nte lo dissi io, quella notte.']];
   let countEl=null,lastBeat=-1,swelled=false;
   const countText=left=>{const n=Math.min(COUNT,Math.ceil(left));return '0:'+String(Math.max(0,n)).padStart(2,'0');};
   const ensureCount=()=>{if(countEl)return countEl;countEl=document.createElement('div');countEl.id='chapel-count';countEl.setAttribute('aria-hidden','true');

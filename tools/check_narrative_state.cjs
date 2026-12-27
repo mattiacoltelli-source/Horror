@@ -4,11 +4,11 @@ const fs = require('node:fs'), path = require('node:path'), vm = require('node:v
 const root = path.resolve(__dirname, '..'), main = fs.readFileSync(path.join(root, 'js/main.js'), 'utf8');
 const ckSource = main.slice(main.indexOf("const CK = 'ng_ckpt'"), main.indexOf('let restoreCk ='));
 assert.ok(ckSource.includes('function saveCkpt'), 'checkpoint implementation is extracted from the actual game');
-const makeCheckpoint = new Function('localStorage', 'flags', 'notes', ckSource + ';return {saveCkpt,loadCkpt,loadRooms,CK_ST,CK_ORDER};');
+const makeCheckpoint = new Function('localStorage', 'flags', 'notes', 'q', ckSource + ';return {saveCkpt,loadCkpt,loadRooms,CK_ST,CK_ORDER};');
 function checkpoint(seed = {}) {
   const data = new Map(Object.entries(seed)), flags = { turned: true, door: 'breath', weapon: 'axe', noGun: false, filmKey: true, filmDoorOpen: true }, notes = { found: new Set([0, 2, 4]) };
   const storage = { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) };
-  return { ...makeCheckpoint(storage, flags, notes), data, flags, notes };
+  return { ...makeCheckpoint(storage, flags, notes, new URLSearchParams()), data, flags, notes };
 }
 const rooms = ['cellar', 'ward', 'morgue', 'warehouse', 'tower'];
 {
@@ -91,7 +91,7 @@ assert.deepEqual(mirror.calls.at(-1), ['position', -1.3, 1.62, -210]);
     assert.deepEqual(Object.keys(copy.NOTE_TEXT), ['1']);
     assert.match(copy.ROOM_LINES.ward.join(' '), /incendio in casa.*sorella non è uscita/);
     assert.match(copy.ROOM_LINES.warehouse.join(' '), /secondo incendio.*cancello era chiuso da dentro/);
-    assert.match(copy.ROOM_LINES.tower.join(' '), /fuoco.*guasto elettrico.*Non lo era.*porte/);
+    assert.match(copy.ROOM_LINES.tower.join(' '), /fuoco.*guasto elettrico.*Non lo era.*girati in sedici/);
     assert.match(copy.NOTE_TEXT[1], /era già chiusa/);
     assert.match(copy.NOTE_TEXT[1],/serratura.*chiave/);
     assert.equal(Object.keys(copy.WALL_TEXT).length,7);

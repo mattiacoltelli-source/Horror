@@ -14,7 +14,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavi
 #stick{position:fixed;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;border:1px solid rgba(200,210,200,.18);pointer-events:none;opacity:0;transition:opacity .2s}
 #stick i{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;border-radius:50%;background:rgba(200,210,200,.16)}
 #subtitle.note{white-space:pre-line;padding:0 20px}   /* stesso look di tutte le scritte; solo a capo conservati. Unica eccezione: .urgent (suor Agnese) */
-#subtitle{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 22%);text-align:center;font-size:15px;letter-spacing:.12em;color:#b9bdb8;opacity:0;transition:opacity 1.2s;pointer-events:none;text-shadow:0 0 6px #000}
+#subtitle{position:fixed;left:0;right:0;padding:0 14px;bottom:calc(env(safe-area-inset-bottom,0px) + 22%);text-align:center;font-size:15px;letter-spacing:.12em;color:#b9bdb8;opacity:0;transition:opacity 1.2s;pointer-events:none;text-shadow:0 0 6px #000}
 .screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;background:#030403;z-index:10;transition:opacity 1.2s}
 .screen.hidden{opacity:0;pointer-events:none;visibility:hidden}
 .intro-inner{padding:0 24px}
