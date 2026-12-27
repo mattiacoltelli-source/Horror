@@ -119,6 +119,8 @@ Le stesse mani sono anche quelle di **suor Agnese** (`js/world/agnese-hands.js`)
 
 **La Badessa** (`assets/models/badessa/`, `js/world/abbess-presence.js`) è la suor Agnese del finale: duello, onda di luce e uccisione. Arriva di corsa con la katana alzata e dà un solo fendente: lo schermo si divide in due lungo il taglio (`js/ui/blade-cut.js`). La scena resta viva dentro le due metà e il polso segue sempre l'avambraccio (limiti in `ik`). Il modello nasce dalle immagini con `tools/badessa/` (`ritaglio.py`, `corpo.py`, `trama.py`). `?agnese=vecchia` rimette quella di prima. La vecchia Agnese, con la stessa maschera d'acciaio (`js/world/agnese-mask.js`), sta alle tue spalle nella sala della folla: la vedi solo se ti giri (`?dietro=sagoma` per la sagoma nera). Controllo: `tools/check_abbess_browser.cjs`.
 
+Mosse a due mani (in prova, il gioco non le usa ancora): `js/world/abbess-moves.js`, banco `labs/spada/`, test `tools/check_abbess_moves_browser.cjs`. Ogni mossa e' una tabella di pose nel tempo (`MOVES`); la spada comanda e mani, gambe e stoffa la seguono. Ci sono camminata lenta, estrazione con taglio, fendente e rinfodero; lama e fodero sono accorciati del 20% (`BLADE`) solo qui, cosi' la spada esce davvero dal fodero.
+
 Nel finale con la **palla di energia** suor Agnese si consuma a chiazze e si disfa in volute di fumo, come l'angelo della cappella (`js/world/smoke-burst.js`, durata `MELT` in `js/events/lightblade.js`).
 
 ## Effetto della piega nel reparto
