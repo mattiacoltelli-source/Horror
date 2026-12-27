@@ -138,7 +138,7 @@ Prova diretta: `?start=magazzino`; disattivazione completa: `?ponte=0`. Si ripri
 
 ## La pelle del primo tunnel
 
-`js/world/tunnel-stone.js` (materiali e conci degli archi) e `tools/tunnel/texture.py` (texture in `assets/models/tunnel/`). Muri e volta usano una sola texture continua di 4,3 m che gira attorno al tunnel; il pavimento e' largo quanto il passaggio (fango lungo i muri, bagnato nel blu della mappa del rilievo, le pozze specchiano le lampade con i livelli della luce precalcolata). Gli archi stanno nell'ingombro dei vecchi costoloni: varchi, mani, murales, tubi e lampade non si spostano. Il passaggio della porta laterale (`js/events/side-fold.js`) usa la stessa pelle, muretti rotti compresi.
+`js/world/tunnel-stone.js` (materiali e conci degli archi) e `tools/tunnel/texture.py` (texture in `assets/models/tunnel/`). Muri e volta usano una sola texture continua di 4,3 m che gira attorno al tunnel; il pavimento e' largo quanto il passaggio (fango lungo i muri, bagnato nel blu della mappa del rilievo, le pozze specchiano le lampade con i livelli della luce precalcolata). Gli archi stanno nell'ingombro dei vecchi costoloni: varchi, mani, murales, tubi e lampade non si spostano. Il passaggio della porta laterale (`js/events/side-fold.js`) usa la stessa pelle, muretti rotti compresi; le due porte che compaiono dopo l'evento hanno i conci degli archi (`createWornArch` con `stones`).
 
 ## Il magazzino
 

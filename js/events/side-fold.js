@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { W, SIDE_DOORS, Z_END } from '../world/tunnel.js';
 import { TILES } from '../world/materials.js';
-import { dampWall } from '../world/tunnel-stone.js';
+import { dampWall, PIETRE } from '../world/tunnel-stone.js';
 import { createCosmicLandscape } from '../world/cosmic-landscape.js';
 import { createWornArch } from '../world/worn-arch.js';
 import { mergeGeometries } from '../../vendor/three/utils/BufferGeometryUtils.js';
@@ -18,7 +18,7 @@ const RADIUS = 0.32;
 const radial = (stops, size = 128) => { const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'), r = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2); for (const [o, col] of stops) r.addColorStop(o, col); g.fillStyle = r; g.fillRect(0, 0, size, size); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 const linear = (stops, w = 8, h = 128) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), r = g.createLinearGradient(0, 0, 0, h); for (const [o, col] of stops) r.addColorStop(o, col); g.fillStyle = r; g.fillRect(0, 0, w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 
-export function createSideFold({ scene, tunnel, mats, wall, player, camera, audio, lights, say, instab, getSpace, gaze }) {
+export function createSideFold({ scene, tunnel, mats, wall, ashlar, player, camera, audio, lights, say, instab, getSpace, gaze }) {
   const F = { state: 'idle', t: 0, done: false, enabled: true };
   const G = new THREE.Group(); G.name = 'porta-laterale'; scene.add(G);
   const U = { uLs: { value: LS }, uK: { value: 0 }, uGlow: { value: 0 }, uS0: { value: SB }, uZ0: { value: ZR }, uSd: { value: SDIR } };
@@ -107,11 +107,12 @@ export function createSideFold({ scene, tunnel, mats, wall, player, camera, audi
   // pietra piu' scura verso la base. Un solo batch statico per ogni cornice.
   const runeMats = [], dustSets = [];
   const archPreparations=[];
-  const frame = (side,zc,seed)=>{const a=createWornArch({stone:mats.stone,side,wallX:W,centerZ:zc,radius:PW,spring:SPR,seed,reference:side===1&&zc===ZR&&new URLSearchParams(location.search).get('porta')!=='0'});archPreparations.push(a.ready);return a;};
+  const frame = (side,zc,seed)=>{const reference=side===1&&zc===ZR&&new URLSearchParams(location.search).get('porta')!=='0',a=createWornArch({stone:reference?mats.stone:ashlar,stones:reference?null:PIETRE,side,wallX:W,centerZ:zc,radius:PW,spring:SPR,seed,reference});archPreparations.push(a.ready);return a;};
   // RIVESTIMENTO DI SOSTEGNO dietro i conci: un guscio continuo di pietra (arco, pareti e pavimento) lungo la profondita' dell'arco; chiude ogni fessura tra un concio e l'altro (da li' non si vede mai il vuoto o l'universo)
   let lin; { const linM = mats.stone.clone(); linM.color.setRGB(0.35, 0.34, 0.33);
-    lin = (zc, side, parent) => { const rad = PW - 0.004, xa = side > 0 ? XD - 0.09 : -(XD + LIN + 0.01), xb = side > 0 ? XD + LIN + 0.01 : -(XD - 0.09), nxl = 6; const [pl, nr] = arcPoly(zc, rad);
-      mesh(sweep(pl, nr, xa, xb, nxl), linM, parent); mesh(sweep([[zc - rad, 0], [zc - rad, SPR]], [[1, 0], [1, 0]], xa, xb, nxl), linM, parent); mesh(sweep([[zc + rad, SPR], [zc + rad, 0]], [[-1, 0], [-1, 0]], xa, xb, nxl), linM, parent);
+    const ashM = ashlar.clone(); ashM.onBeforeCompile = ashlar.onBeforeCompile; ashM.customProgramCacheKey = ashlar.customProgramCacheKey; ashM.color.multiplyScalar(.75); ashM.normalScale.setScalar(.8);   // le due porte che compaiono dopo: la pietra degli archi del tunnel
+    lin = (zc, side, parent) => { const M0 = zc === ZR && side > 0 ? linM : ashM, sk = (g, h) => { if (M0 === ashM) { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * bu / 2.6, uv.getY(i) * h / 2.6); } return g; }; const rad = PW - 0.004, xa = side > 0 ? XD - 0.09 : -(XD + LIN + 0.01), xb = side > 0 ? XD + LIN + 0.01 : -(XD - 0.09), nxl = 6; const [pl, nr] = arcPoly(zc, rad);
+      mesh(sk(sweep(pl, nr, xa, xb, nxl), bv), M0, parent); mesh(sk(sweep([[zc - rad, 0], [zc - rad, SPR]], [[1, 0], [1, 0]], xa, xb, nxl), bv), M0, parent); mesh(sk(sweep([[zc + rad, SPR], [zc + rad, 0]], [[-1, 0], [-1, 0]], xa, xb, nxl), bv), M0, parent);
       mesh(quadGeo(xb - xa, rad * 2, nxl, M(-Math.PI / 2, 0, (xa + xb) / 2, -0.004, zc), (x, y, z) => [x / fu, z / fv]), linM, parent); };
     lin(ZR, 1, G); lin(ZLL, -1, LP); }
   const frameR = frame(1, ZR, 7), frameL = frame(-1, ZLL, 11); frameL.visible = false; G.add(frameR, frameL);

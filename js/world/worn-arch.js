@@ -4,9 +4,10 @@ import { artifactTexture } from './artifact-textures.js';
 import { mergeGeometries } from '../../vendor/three/utils/BufferGeometryUtils.js';
 
 const hash=(x,y,z,seed)=>{const n=Math.sin(x*127.1+y*311.7+z*74.7+seed)*43758.5453;return n-Math.floor(n);};
-export function createWornArch({stone,side,wallX,centerZ,radius,spring,seed,reference=false}) {
+export function createWornArch({stone,side,wallX,centerZ,radius,spring,seed,reference=false,stones=null}) {   // stones: riquadri di pietre intere (px su 1024) dentro la mappa di `stone`, uno per concio
   const group=new THREE.Group();group.name='arco-pietra-consumata';
   const skin=reference?artifactTexture('gothic-arch'):null,bump=reference?artifactTexture('arch-bump',false):null;
+  let course=0;   // conci vicini, pietre diverse
   const parts=[],innerParts=[],matrix=new THREE.Matrix4().set(0,0,side,side*(wallX-.09),0,1,0,0,-side,0,0,centerZ,0,0,0,1);
   const add=(shape,depth,shade,offset=0,bevel=.012,region='arch')=>{
     const geometry=new THREE.ExtrudeGeometry(shape,{depth,steps:1,bevelEnabled:bevel>0,bevelSegments:1,bevelSize:bevel,bevelThickness:bevel,curveSegments:2});
@@ -30,9 +31,13 @@ export function createWornArch({stone,side,wallX,centerZ,radius,spring,seed,refe
     }
     geometry.applyMatrix4(matrix);geometry.computeVertexNormals();
     const normal=geometry.attributes.normal,uv=geometry.attributes.uv,color=[];
+    const pick=stones&&!reference?(k=>n=>stones[(seed*5+k*7+n*11)%stones.length])(course++):null,box=pick?(geometry.computeBoundingBox(),geometry.boundingBox):null;
+    // 330 px di pietra per metro; i pezzi piu' grandi della pietra la coprono tutta
+    const at=(q,a,b,axisA,axisB)=>[(q[0]+(q[2]-q[0])*(a-box.min[axisA])/Math.max(box.max[axisA]-box.min[axisA],(q[2]-q[0])/330))/1024,1-(q[3]-(q[3]-q[1])*(b-box.min[axisB])/Math.max(box.max[axisB]-box.min[axisB],(q[3]-q[1])/330))/1024];
     for(let i=0;i<p.count;i++){
       const x=p.getX(i),y=p.getY(i),z=p.getZ(i),nx=Math.abs(normal.getX(i)),ny=Math.abs(normal.getY(i)),nz=Math.abs(normal.getZ(i));
-      if(!reference&&nx>=ny&&nx>=nz)uv.setXY(i,z/1.15,y/1.15);else if(!reference&&ny>=nz)uv.setXY(i,x/1.15,z/1.15);else if(!reference)uv.setXY(i,x/1.15,y/1.15);
+      if(pick)uv.setXY(i,...(nx>=ny&&nx>=nz?at(pick(1),z,y,'z','y'):ny>=nz?at(pick(2),x,z,'x','z'):at(pick(3),x,y,'x','y')));
+      else if(!reference&&nx>=ny&&nx>=nz)uv.setXY(i,z/1.15,y/1.15);else if(!reference&&ny>=nz)uv.setXY(i,x/1.15,z/1.15);else if(!reference)uv.setXY(i,x/1.15,y/1.15);
       const damp=.58+.42*Math.min(1,Math.max(0,y)/1.15),grain=.86+.14*hash(x,y,z,seed),v=shade*damp*grain;
       color.push(v*.96,v*.98,v);
     }
@@ -78,6 +83,7 @@ export function createWornArch({stone,side,wallX,centerZ,radius,spring,seed,refe
   }
   const geometry=mergeGeometries(parts);for(const part of parts)part.dispose();geometry.computeBoundingSphere();
   const material=stone.clone();material.vertexColors=true;material.color.setRGB(.48,.45,.41);material.roughness=1;material.normalScale?.set(1.25,1.25);
+  if(stones){material.onBeforeCompile=stone.onBeforeCompile;material.customProgramCacheKey=stone.customProgramCacheKey;material.color.copy(stone.color).multiplyScalar(1.2);material.normalScale.setScalar(.9);}
   if(reference){material.map=skin.texture;material.normalMap=null;material.roughnessMap=null;material.aoMap=null;material.bumpMap=bump.texture;material.bumpScale=.004;material.alphaTest=.35;material.color.setRGB(.86,.82,.75);}
   group.ready=reference?Promise.all([skin.ready,bump.ready]).then(([ok,normal])=>{if(!ok){material.map=stone.map;material.alphaTest=0;material.color.setRGB(.48,.45,.41);}if(!normal)material.bumpMap=null;material.needsUpdate=true;}):Promise.resolve();
   const mesh=new THREE.Mesh(geometry,material);mesh.name='conci-arco-consumati';group.userData.arch={openingWidth:radius*2,openingHeight:spring+radius,depth:.535,suppliedCarvings:reference};group.add(mesh);
