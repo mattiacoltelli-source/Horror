@@ -120,6 +120,8 @@ const dust = createDust(camera);
 const audio = createAudio();
 const controls = createControls();
 const player = createPlayer(camera, controls, audio);
+let boia = null;   // prova: il boia cammina verso di te nel tunnel, solo con ?boia=1
+if (new URLSearchParams(location.search).get('boia') === '1') import('./events/boia-tunnel.js').then(m => { boia = m.createBoiaTunnel({ scene, player, lights }); }).catch(e => console.warn('boia', e));
 let presenza = null;   // prova: qualcosa ti segue nel tunnel, solo con ?presenza=1
 if (new URLSearchParams(location.search).get('presenza') === '1') import('./events/presenza.js').then(m => { presenza = m.createPresenza({ scene, camera, player, audio }); }).catch(e => console.warn('presenza', e));
 const rats = createRats({ camera, player, audio });
@@ -496,6 +498,7 @@ function tick(dt, hallDt = dt) {
   breath?.update(dt, player.pos.z);
   if (ward?.bend?.active) ward.bend.applyCamera(dt);   // ?piega=1: la camera segue il reparto piegato
   audio.setListener(camera);
+  boia?.update(dt, state === 'play' && !organ?.busy && tunnelG.visible && Math.abs(player.pos.x) < 1.6 && player.pos.z > Z_END + 1 && player.pos.z < 3);
   presenza?.update(dt, state === 'play' && !organ?.busy && tunnelG.visible && player.pos.z > Z_END + 1 && player.pos.z < -2);
   if (!organ?.busy) drainPresence.update(dt);   // dentro il budello il fumo del tombino aspetta
   drainPresence.tuner?.update(dt, drainPresence.tuneParams);
@@ -534,7 +537,7 @@ requestAnimationFrame((n) => { last = n; frame(n); });
 
 // debug/test: ?debug=1 espone il gioco e permette di saltare avanti
 if (q.has('debug')) {
-  window.__g = { get abisso() { return abisso; }, organ, get presenza() { return presenza; }, get tunnelHands() { return tunnelHands; }, sideFold, drainPresence, get space() { return space; }, get breath() { return breath; }, rats, say, get notes() { return notes; }, get dawn() { return dawn; }, flags, get combat() { return combat; }, get wh() { return wh; }, get morgue() { return morgue; }, get ward() { return ward; }, get story() { return story; }, get cellar() { return cellar; }, get tower() { return tower; }, get hall() { return hall; }, cutPass: bladeCutPass, get scare() { return scare; }, get door() { return doorEvent; }, THREE, scene, camera, player, glassEvent, lights, instab, audio, renderer, enter,
+  window.__g = { get abisso() { return abisso; }, organ, get presenza() { return presenza; }, get boia() { return boia; }, get tunnelHands() { return tunnelHands; }, sideFold, drainPresence, get space() { return space; }, get breath() { return breath; }, rats, say, get notes() { return notes; }, get dawn() { return dawn; }, flags, get combat() { return combat; }, get wh() { return wh; }, get morgue() { return morgue; }, get ward() { return ward; }, get story() { return story; }, get cellar() { return cellar; }, get tower() { return tower; }, get hall() { return hall; }, cutPass: bladeCutPass, get scare() { return scare; }, get door() { return doorEvent; }, THREE, scene, camera, player, glassEvent, lights, instab, audio, renderer, enter,
     sim(sec, dt = 0.05) { for (let t = 0; t < sec; t += dt) tick(dt); },
     tp(z, yaw = 0) { player.pos.set(0.1, 1.62, z); player.yaw = yaw; player.pitch = 0; } };
   window.__g.gaze=gaze;
