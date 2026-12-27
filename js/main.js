@@ -153,9 +153,17 @@ LAMPS.forEach((z, i) => place('assets/models/lamp.glb', 0.32, 0, H0 + W - 0.62, 
   const emis = []; o.traverse((m) => { if (m.isMesh && m.material.emissive) { m.material = m.material.clone(); m.material.emissive.set(0xcfe0ff); emis.push(m.material); } });
   o.userData.setGlow = (l) => emis.forEach((m) => (m.emissiveIntensity = 2.4 * l));
   lights.lamps[i].mesh = o;
-  // cavo
-  const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.5, 5), new THREE.MeshBasicMaterial({ color: 0x050505 }));
-  cord.position.set(0, H0 + W - 0.2, z); scene.add(cord);
+  // le catenelle del modello arrivano fino alla volta: si allunga solo la sospensione (il corpo resta dov'e', gli attacchi salgono interi)
+  o.updateMatrixWorld(true);
+  const manca = H0 + Math.sqrt(W * W - 0.125 * 0.125) + 0.005 - new THREE.Box3().setFromObject(o).max.y;
+  o.traverse((m) => {
+    if (!m.isMesh) return;
+    m.geometry = m.geometry.clone(); m.geometry.computeBoundingBox();
+    const p = m.geometry.attributes.position, { min, max } = m.geometry.boundingBox, h = max.y - min.y;
+    const corpo = min.y + 0.2 * h, attacchi = max.y - 0.05 * h, su = manca / m.getWorldScale(new THREE.Vector3()).y;
+    for (let j = 0; j < p.count; j++) { const y = p.getY(j); if (y > corpo) p.setY(j, y + su * Math.min(1, (y - corpo) / (attacchi - corpo))); }
+    m.geometry.computeBoundingBox(); m.geometry.computeBoundingSphere();
+  });
 }));
 place('assets/models/slamp2.glb', 0.9, 1.15, 1.55, -18.4, -Math.PI / 2); place('assets/models/slamp2.glb', 0.9, 1.15, 1.55, -43, -Math.PI / 2);
 place('assets/models/can.glb', 0.12, -0.7, 0, -4.5, 0.6);
