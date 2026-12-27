@@ -8,6 +8,7 @@ import { createNarrativeDirector } from './narrative-director.js';
 import { GLTFLoader } from '../vendor/three/loaders/GLTFLoader.js';
 import { makeMaterials, setAnisotropy, materialsReady } from './world/materials.js';
 import { createVotiveNiche } from './world/architectural-reliquaries.js';
+import { tunnelMaterials, lampReflections } from './world/tunnel-stone.js';
 import { buildTunnel, LAMPS, W, Z_END, H0 } from './world/tunnel.js';
 import { ORGAN } from './world/organ-door.js';
 import { createOrgan } from './events/organ.js';
@@ -97,7 +98,7 @@ addEventListener('resize', resize); resize();
 
 // ---------- mondo ----------
 const mats = makeMaterials();
-const tunnelG = buildTunnel(mats); scene.add(tunnelG); decorTunnel(tunnelG);
+const tunnelMats = tunnelMaterials(mats), tunnelG = buildTunnel(tunnelMats); scene.add(tunnelG); decorTunnel(tunnelG);
 const votiveNiche=createVotiveNiche({parent:tunnelG,low:QUAL==='low'});
 const tunnelMist = createTunnelMist({ lamps: LAMPS, reduced: matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, lowQuality: QUAL === 'low' }); tunnelG.add(tunnelMist.mesh);
 
@@ -112,6 +113,7 @@ const environmentReady = new Promise(resolve => new THREE.TextureLoader().load('
 
 const lights = createLights(scene, camera);
 const tunnelBake=lights.registerBaked(createBakedLighting({root:tunnelG,bounds:[-W,W,Z_END,3],height:H0+W,lamps:LAMPS.map(z=>[0,2.95,z]),color:0xaec8ff,strength:.34}));tunnelBake.install(tunnelG);tunnelG.userData.bakedLighting=tunnelBake.status;
+LAMPS.forEach((z,i)=>lampReflections.uTnLamp.value[i].set(0,2.95,z));lampReflections.uTnLevel.value=tunnelBake.levels.value;lampReflections.uTnTint.value=tunnelBake.tint.value;   // le pozze specchiano le lampade
 const dust = createDust(camera);
 const audio = createAudio();
 const controls = createControls();
@@ -130,7 +132,7 @@ const gl = new GLTFLoader();
 const initialResources = [];
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let tunnelHands = null;   // le mani nella parete sotto la seconda lampada
-initialResources.push(createTunnelHands({ tunnel: tunnelG, bricks: tunnelG.children.find(o => o.isMesh && o.material.map === mats.brick.map).material, lamp: () => lights.lamps[1], low: QUAL === 'low' }).then(h => { tunnelHands = h; }).catch(error => console.warn('Tunnel hands unavailable', error)));
+initialResources.push(createTunnelHands({ tunnel: tunnelG, bricks: tunnelG.children.find(o => o.isMesh && o.material.map === tunnelMats.brick.map).material, lamp: () => lights.lamps[1], low: QUAL === 'low' }).then(h => { tunnelHands = h; }).catch(error => console.warn('Tunnel hands unavailable', error)));
 function normalize(obj, h) {
   const b = new THREE.Box3().setFromObject(obj), s = h / (b.max.y - b.min.y);
   obj.scale.multiplyScalar(s); b.setFromObject(obj);
@@ -367,7 +369,7 @@ async function enter() {
   try { await screen.orientation?.lock?.('portrait'); } catch (_) {}
   if (q.get('allunga') === '1') { breath = createBreath({ scene, audio, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches }); breath.refresh(); setTimeout(() => breath?.refresh(), 3000); }   // allungamento del tunnel: spento di default, solo con ?allunga=1 (provato e scartato)
   // Finish existing startup resources before taking shader/light snapshots.
-  await Promise.all([environmentReady, materialsReady(), decorReady(tunnelG), votiveNiche.ready, doorEvent.ready, tunnelBake.ready, ...initialResources]);
+  await Promise.all([environmentReady, materialsReady(), decorReady(tunnelG), votiveNiche.ready, doorEvent.ready, tunnelBake.ready, tunnelMats.ready, ...initialResources]);
   if (sideFold.enabled) await sideFold.prepare(renderer);   // texture GPU e shader del paesaggio pronti prima di lasciare il menu
   await drainFlowReady;
   await Promise.race([drainTuneReady, new Promise(r => setTimeout(r, 6000))]);   // se gli occhi non si caricano si parte comunque con l'aspetto originale

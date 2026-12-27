@@ -136,6 +136,10 @@ Sotto il ponte resta il cielo stellato condiviso con il pianeta del tunnel e la 
 
 Prova diretta: `?start=magazzino`; disattivazione completa: `?ponte=0`. Si ripristina a ogni ingresso/checkpoint. Usa la stessa scena, i materiali del pavimento e il pool esistente di due luci; nessun asset da scaricare durante la trasformazione. Verifiche disponibili: `node --experimental-vm-modules tools/check_warehouse_bridge.cjs` e, con server locale e Chromium/Playwright, `tools/check_warehouse_bridge_browser.cjs`. I test software non misurano gli FPS su Android reale.
 
+## La pelle del primo tunnel
+
+`js/world/tunnel-stone.js` (materiali e conci degli archi) e `tools/tunnel/texture.py` (texture in `assets/models/tunnel/`). Muri e volta usano una sola texture continua di 4,3 m che gira attorno al tunnel; il pavimento e' largo quanto il passaggio (fango lungo i muri, bagnato nel blu della mappa del rilievo, le pozze specchiano le lampade con i livelli della luce precalcolata). Gli archi stanno nell'ingombro dei vecchi costoloni: varchi, mani, murales, tubi e lampade non si spostano. Il passaggio dietro la porta laterale tiene i mattoni di prima.
+
 ## Il magazzino
 
 `js/world/storehouse.js` costruisce la stanza sulle due tavole di riferimento: capriate e colonne d'acciaio, scaffalature da bancale con cartoni, casse e sacchi, finestre sbarrate; nella gabbia a sinistra le reliquie della cappella (statua velata, croci, candele, libri). Una mesh per zona, un solo atlante, nessuna luce aggiunta: candele e finestra sono calcolate nei materiali (`lit`), le pozze specchiano le lampade (`mirror`).
