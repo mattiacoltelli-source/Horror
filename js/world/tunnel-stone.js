@@ -1,4 +1,4 @@
-// La pelle del primo tunnel: intonaco scrostato su corsi di pietra e laterizio, archi a conci veri con doppia ghiera, capitello e zoccolo,
+// La pelle del primo tunnel: intonaco grigio quasi uniforme con crepe, rotto davvero in pochi punti (tunnel-breaks.js), archi a conci veri con doppia ghiera, capitello e zoccolo,
 // lastre rotte con fango e pozze che specchiano le lampade. Solo superfici: misure del passaggio, varchi, lampade e tutto quello che
 // e' appeso ai muri restano dove sono. Texture: tools/tunnel/texture.py; i conci riusano le pietre fotografate della cantina.
 import * as THREE from 'three';
@@ -28,9 +28,8 @@ function pelle(material, chiave, colore, ruvido, extra = {}) {
 export const dampWall = (material, along = 'z') => pelle(material, 'muro-' + along, `
     vec2 tq=vec2(${along === 'z' ? 'vTn.z+vTn.x*.35' : 'vTn.x+vTn.z*.35'}+90.,vTn.y);float tA=tnN(tq*vec2(.42,.30)+5.),tB=tnN(tq*vec2(2.1,.62)+21.),tC=tnN(tq*vec2(6.3,3.1));
     float tV=smoothstep(.95,.0,vTn.y-.55*tB)*smoothstep(.30,.62,tA*.5+tC*.5),tK=smoothstep(.56,.78,tB*.62+tC*.2+tA*.22+.05*(vTn.y-2.1)),tU=max(tV*.7,tK);
-    // contrasto schiacciato: intonaco chiaro e mattone si avvicinano (niente effetto maculato) e tutto resta piu' cupo
-    float tL=max(dot(diffuseColor.rgb,vec3(.3,.59,.11)),.004);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(tL),.22)*pow(.075/tL,.45);
-    diffuseColor.rgb*=.90+.20*tA;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.50,.62,.36),tV*.85);diffuseColor.rgb*=mix(1.,.62,tK*.85);`,
+    diffuseColor.rgb*=.63;   // cupo
+    diffuseColor.rgb*=.90+.20*tA;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.66,.72,.56),tV*.6);diffuseColor.rgb*=mix(1.,.68,tK*.7);`,
     'roughnessFactor=mix(roughnessFactor,.52,tU*.8);');
 
 // lampade nelle pozze: stesse posizioni e stessi livelli della luce precalcolata (nessuna luce in piu')
@@ -42,6 +41,7 @@ export function tunnelMaterials(mats, low = !!globalThis.__lowQ) {
   // muro: umido verde che sale da terra, nero che cola dalla volta, macchie larghe che non si ripetono con la texture
   const brick = dampWall(make(tex(low || globalThis.__quality === 'medium' ? 'muro_low' : 'muro', true), tex('muro_n')));
   brick.name = 'tunnel-muro'; brick.color.setRGB(1.78, 1.8, 1.8); brick.normalScale.set(.95, .95);
+  const plasterBreak = dampWall(make(tex('rottura', true), tex('rottura_n'))); plasterBreak.name = 'tunnel-rottura'; plasterBreak.color.copy(brick.color); plasterBreak.normalScale.set(1.3, 1.3);
   const stone = pelle(make(mats.cwall.map, mats.cwall.normalMap), 'conci-1', `
     float tC=tnN(vec2(vTn.z*5.+vTn.x*4.+90.,vTn.y*4.)),tB=tnN(vec2(vTn.z*2.+vTn.x*2.3+40.,vTn.y*1.3));
     float tV=smoothstep(1.15,.0,vTn.y-.5*tB)*smoothstep(.28,.62,tC),tK=smoothstep(.52,.80,tB*.65+tC*.35);
@@ -59,7 +59,7 @@ export function tunnelMaterials(mats, low = !!globalThis.__lowQ) {
       outgoingLight=mix(outgoingLight,outgoingLight*.55+sum,smoothstep(.05,.7,tG)*(.05+.95*pow(1.-max(0.,-tE.y),4.)));}` });
   const conMondo = floor.onBeforeCompile; floor.onBeforeCompile = function (s, r) { conMondo.call(this, s, r); s.vertexShader = 'varying vec3 vTnW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vTnW=(modelMatrix*vec4(position,1.)).xyz;'); s.fragmentShader = 'varying vec3 vTnW;\n' + s.fragmentShader; };
   floor.name = 'tunnel-lastre'; floor.color.setRGB(1.45, 1.46, 1.46); floor.normalScale.set(1.2, 1.2);
-  return { ...mats, brick, stone, floorA: floor, ready: Promise.all(attese) };
+  return { ...mats, brick, plasterBreak, stone, floorA: floor, ready: Promise.all(attese) };
 }
 
 // Arco del tunnel: ogni pezzo e' una pietra diversa, smussata, con il giunto scavato. Sta dentro l'ingombro di prima (sporgenza D, spessore T);
