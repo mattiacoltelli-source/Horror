@@ -7,7 +7,7 @@ import { eclisse as FILTRO } from '../ui/eclisse-pass.js';
 import { ORB, shader } from './eclipse-fx.js';
 import { createHands } from '../world/hands.js';
 
-const WINDOW = 2.8, HOLD = .45, FERMO = 2.1, CUT_TIME = [6, 4.5, 4.5], GAP = .55, MASK = 1.9, SNAP = .5, STOP = .36;   // STOP: a che punto del fendente si ferma la lama (.5 = colpo arrivato)
+const WINDOW = 2.8, HOLD = .45, FERMO = 2.1, CUT_TIME = [6, 4.5, 4.5], GAP = .55, MASK = 1.9, SNAP = .5, STOP = .46;   // STOP: a che punto del fendente si ferma la lama (.5 = colpo arrivato)
 const DISC = .336;   // raggio del disco nero dentro l'immagine della sfera
 const { clamp, lerp, smoothstep: ss } = THREE.MathUtils;
 const NS = 'http://www.w3.org/2000/svg';

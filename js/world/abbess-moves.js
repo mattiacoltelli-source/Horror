@@ -10,7 +10,7 @@ const { clamp, lerp } = THREE.MathUtils, V = (x = 0, y = 0, z = 0) => new THREE.
 //  spada e fodero: f lama libera (0 = ancora nel fodero, che la guida; 1 = libera), j rinfoderata del tutto, r filo nel fodero (0 in su, 1 in fuori), m bocca del fodero spostata, y fodero in linea con la lama
 //  braccia: gr / gl mano destra e sinistra che stringono (0 = braccio libero), lh la sinistra sta sul fodero (0) o sul manico (1); R / L braccio libero: avanti, largo, gomito piegato; n: mento in giu'
 const BASE = { p: 0, w: 0, f: 1, j: 0, r: 0, m: [0, 0, 0], y: 0, gr: 1, gl: 1, lh: 1, R: [.02, .30, .26], L: [.02, .30, .26], n: 0 };
-const GUARD = { s: [-.005, .13, .335], a: 62, h: [0, .07, .06], hr: [.03, -.16, 0], v: [.05, .06, 0], c: [.05, .06, 0], D: [-.115, .33, 0, -.06, 0], S: [.115, -.13, 0, .22, .30], g: .15 };
+const GUARD = { s: [-.005, .20, .43], a: 60, h: [0, .07, .06], hr: [.03, -.16, 0], v: [.05, .06, 0], c: [.05, .06, 0], D: [-.115, .33, 0, -.06, 0], S: [.115, -.13, 0, .22, .30], g: .15 };
 const IN = { f: 0, y: 1, lh: 0 };   // lama nel fodero, sinistra sulla bocca del fodero
 const STILL = { ...IN, j: 1, gr: 0, s: [.236, .10, .156], a: -60, p: -105, h: [0, .012, .0], hr: [0, 0, 0], v: [.0, 0, 0], c: [.01, 0, 0], D: [-.115, .13, 0, -.14, 0], S: [.115, .12, 0, .16, 0], g: .1 };
 const T = { ...STILL, n: 0 };
@@ -41,19 +41,19 @@ export const MOVES = {
     [1.95, { ...T, gr: 1, j: 1, r: .5, h: [0, .04, .03], hr: [.03, .05, 0], v: [.04, .08, 0], c: [.05, .13, 0], D: [-.115, .22, .0, -.10, .04], S: [.115, .06, 0, .18, .05], m: [-.02, .015, .05], n: .16, g: 1.15 }],
     [2.15, { ...T, gr: 1, r: .5, m: [-.015, .01, .04], h: [0, .03, .02], hr: [.02, .03, 0], v: [.03, .05, 0], c: [.04, .10, 0], D: [-.115, .17, .015, -.12, .05], S: [.115, .10, 0, .17, .0], n: .05, g: 1.15 }],
     [2.70, STILL], [2.8, STILL]] },
-  // fendente diagonale: la destra arretra mentre la lama sale, un attimo fermo, poi passo e taglio insieme; resta giu', e torna in guardia
+  // fendente a due mani: mani sopra la fronte e lama dietro, passo e taglio insieme a braccia distese; finisce basso, la lama prosegue la linea degli avambracci
   fendente: { hit: .93, armed: true, keys: [
     [0, GUARD],
-    [.22, { s: [-.05, .36, .30], a: 28, p: 10, w: 0, h: [0, .06, -.02], hr: [.01, -.26, 0], v: [0, -.04, 0], c: [-.01, -.08, 0], D: [-.14, .06, .05, -.25, .15], S: [.115, -.13, 0, .20, .12], g: .4 }],
-    [.48, { s: [-.135, .735, .115], a: -30, p: 24, w: 0, h: [-.03, .075, -.17], hr: [-.02, -.50, .02], v: [-.05, -.16, 0], c: [-.08, -.20, .03], D: [-.19, -.36, 0, -.75, .05], S: [.12, -.13, 0, .14, 0], g: .85 }],
-    [.72, { s: [-.15, .755, .085], a: -44, p: 27, w: 0, h: [-.035, .10, -.19], hr: [-.01, -.56, .02], v: [-.06, -.20, 0], c: [-.10, -.24, .04], D: [-.19, -.36, 0, -.75, .12], S: [.12, -.13, 0, .12, 0], g: .9 }],
-    [.82, { s: [-.12, .735, .19], a: -46, p: 29, w: 0, h: [-.01, .095, -.03], hr: [.05, -.26, .01], v: [-.02, -.14, 0], c: [-.05, -.20, .03], D: [-.16, .08, .09, -.35, .25], S: [.12, -.13, 0, .14, .16], g: .75 }],
-    [.88, { s: [-.07, .60, .40], a: 2, p: 30, w: 0, h: [.005, .115, .08], hr: [.09, -.05, 0], v: [.05, 0, 0], c: [.04, -.02, 0], D: [-.14, .36, .06, -.12, -.12], S: [.12, -.13, 0, .18, .34], g: .5 }],
-    [.93, { s: [-.015, .27, .515], a: 72, p: 30, w: 0, h: [.01, .15, .15], hr: [.12, .10, 0], v: [.10, .08, 0], c: [.10, .10, 0], D: [-.125, .52, 0, -.04, 0], S: [.12, -.12, 0, .20, .48], g: .2 }],
-    [.985, { s: [.045, .06, .455], a: 110, p: 31, w: 0, h: [.015, .185, .185], hr: [.15, .18, 0], v: [.13, .12, 0], c: [.13, .15, -.02], D: [-.125, .53, 0, -.03, 0], S: [.12, -.11, 0, .22, .58], g: .2 }],
-    [1.08, { s: [.075, -.05, .395], a: 126, p: 32, w: 0, h: [.015, .20, .195], hr: [.16, .22, 0], v: [.15, .13, 0], c: [.14, .17, -.03], D: [-.125, .53, 0, -.03, 0], S: [.12, -.11, 0, .22, .62], g: .25 }],
-    [1.55, { s: [.075, -.04, .395], a: 123, p: 32, w: 0, h: [.015, .185, .185], hr: [.13, .20, 0], v: [.13, .12, 0], c: [.12, .15, -.02], D: [-.125, .53, 0, -.03, 0], S: [.12, -.11, 0, .22, .58], g: .25 }],
-    [1.95, { s: [.02, .08, .37], a: 88, p: 12, w: 0, h: [.005, .12, .11], hr: [.07, 0, 0], v: [.08, .08, 0], c: [.08, .09, 0], D: [-.12, .43, .035, -.05, .05], S: [.12, -.12, 0, .22, .42], g: .2 }],
+    [.22, { s: [-.01, .44, .36], a: 22, p: 6, h: [0, .06, -.02], hr: [.01, -.20, 0], v: [0, 0, 0], c: [-.01, .02, 0], D: [-.14, .06, .05, -.25, .15], S: [.115, -.13, 0, .20, .12], g: .5 }],
+    [.48, { s: [-.02, .84, .17], a: -52, p: 12, h: [-.02, .075, -.15], hr: [-.02, -.32, .01], v: [-.05, 0, 0], c: [-.08, .04, .01], D: [-.17, -.34, 0, -.60, .05], S: [.12, -.13, 0, .14, 0], g: .95 }],
+    [.72, { s: [-.02, .87, .13], a: -66, p: 14, h: [-.025, .10, -.17], hr: [-.01, -.34, .01], v: [-.06, 0, 0], c: [-.10, .04, .02], D: [-.17, -.34, 0, -.60, .12], S: [.12, -.13, 0, .12, 0], g: 1 }],
+    [.82, { s: [-.015, .84, .24], a: -60, p: 17, h: [-.01, .095, -.03], hr: [.05, -.18, .01], v: [-.02, 0, 0], c: [-.05, .02, .01], D: [-.15, .08, .09, -.30, .25], S: [.12, -.13, 0, .14, .16], g: .9 }],
+    [.88, { s: [-.01, .68, .47], a: -8, p: 20, h: [.005, .115, .08], hr: [.09, -.04, 0], v: [.05, 0, 0], c: [.04, .02, 0], D: [-.14, .36, .06, -.12, -.12], S: [.12, -.13, 0, .18, .34], g: .6 }],
+    [.93, { s: [-.005, .40, .60], a: 66, p: 22, h: [.01, .15, .15], hr: [.12, .05, 0], v: [.10, .02, 0], c: [.10, .02, 0], D: [-.125, .52, 0, -.04, 0], S: [.12, -.12, 0, .20, .48], g: .3 }],
+    [.985, { s: [.0, .18, .57], a: 98, p: 22, h: [.015, .185, .185], hr: [.15, .09, 0], v: [.13, .03, 0], c: [.13, .03, 0], D: [-.125, .53, 0, -.03, 0], S: [.12, -.11, 0, .22, .58], g: .2 }],
+    [1.08, { s: [.005, .045, .515], a: 114, p: 22, h: [.015, .20, .195], hr: [.16, .11, 0], v: [.15, .03, 0], c: [.14, .03, 0], D: [-.125, .53, 0, -.03, 0], S: [.12, -.11, 0, .22, .62], g: .2 }],
+    [1.55, { s: [.005, .055, .505], a: 112, p: 22, h: [.015, .185, .185], hr: [.13, .10, 0], v: [.13, .03, 0], c: [.12, .03, 0], D: [-.125, .53, 0, -.03, 0], S: [.12, -.11, 0, .22, .58], g: .2 }],
+    [1.95, { s: [.0, .15, .46], a: 84, p: 9, h: [.005, .12, .11], hr: [.07, -.03, 0], v: [.08, .06, 0], c: [.08, .06, 0], D: [-.12, .43, .035, -.05, .05], S: [.12, -.12, 0, .22, .42], g: .2 }],
     [2.3, GUARD], [2.7, GUARD]] },
 };
 
@@ -85,14 +85,14 @@ const runPose = (() => {
   const cycle = .56, ST = .36, C = (x) => Math.cos(x * Math.PI * 2), S = (x) => Math.sin(x * Math.PI * 2);
   const foot = (u) => { u -= Math.floor(u); if (u < ST) { const q = u / ST, pit = .85 * q * q; return [.27 - .64 * q, 0, pit]; } const q = (u - ST) / (1 - ST), a = q * q * (3 - 2 * q); return [lerp(-.37, .27, a), .27 * Math.sin(Math.PI * q) * (1.25 - .5 * q), lerp(.85, .0, a)]; };
   return (t) => { const u = t / cycle, [zr, yr, pr] = foot(u), [zl, yl, pl] = foot(u + .5);
-    return flat({ s: [-.155, .53, .20 + .015 * S(2 * u)], a: -20, p: 16, h: [-.012 * C(u - .18), .075 + .028 * C(2 * (u - .18)), .02], hr: [.17, -.10 + .13 * C(u), 0], v: [.10, -.08 - .05 * C(u), 0], c: [.08, -.12 - .08 * C(u), .02],
+    return flat({ s: [-.09, .62, .34 + .015 * S(2 * u)], a: -28, p: 14, h: [-.012 * C(u - .18), .075 + .028 * C(2 * (u - .18)), .02], hr: [.17, -.10 + .13 * C(u), 0], v: [.10, -.08 - .05 * C(u), 0], c: [.08, -.12 - .08 * C(u), .02],
       D: [-.075, zr, yr, -.05, pr], S: [.075, zl, yl, .05, pl], g: .6 }); };
 })();
 
 const BLADE = .80;                  // lama e fodero accorciati insieme (1 = lunghezza della tavola): cosi' la mano riesce a sfilarla tutta
 const INSIDE = .065, CLEAR = INSIDE + .76 * BLADE, AX = V(.161, -.456, -.875).normalize(), MOUTH = V(.001, -.003, -.005);   // fodero del modello: asse dalla bocca alla punta
-const SHIFT = -.045, LEFT = -.168;   // la guardia tocca quasi la mano destra; la sinistra sta in fondo al manico (metri lungo la lama)
-const WMIN = .66, WMAX = 1.95;       // polso: angolo possibile fra avambraccio e manico; il resto lo fa il manico, che nel palmo sta in diagonale
+const SHIFT = -.045, LEFT = -.145;   // la guardia tocca quasi la mano destra; la sinistra sta in fondo al manico (metri lungo la lama)
+const ULNAR = .50, RADIAL = .35, FLEX = .30, PALM = .75;   // quanto si piega un polso vero (verso il mignolo, verso il pollice, avanti e indietro) e quanto il manico sta in diagonale nel palmo
 const SOFT = .35;                    // quanto la spallina resiste alla rotazione dell'omero
 const TOE = V(0, -.154, .13);        // avampiede rispetto alla caviglia
 
@@ -109,7 +109,7 @@ export function createSwordsman(root) {
   shorten(root);
   const arm = (s, sx) => { const up = B['gomito' + s].position.clone(), lo = B['polso' + s].position.clone(), E = V(-.551 * sx, -.834, 0).normalize(), Z = V(0, 0, 1);
     return { sx, sh: B['spalla' + s], el: B['gomito' + s], wr: B['polso' + s], sh0: B['spalla' + s].position.clone(), a: up.length(), b: lo.length(), up: up.normalize(), lo: lo.normalize(), grip: V(-.055 * sx, -.084, 0), back: V(-.35 * sx, 0, -1).normalize(),
-      inv: Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(E, Z, V().crossVectors(E, Z))).invert(), hand: Q(), target: V(), pole: V(), gap: 0, tilt: 0, roll: 0, wrist: 0 }; };
+      inv: Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(E, Z, V().crossVectors(E, Z))).invert(), hand: Q(), target: V(), pole: V(), gap: 0, tilt: 0, bend: 0 }; };
   const leg = (s) => { const up = B['ginocchio' + s].position.clone(), lo = B['piede' + s].position.clone(); return { hip: B['anca' + s], knee: B['ginocchio' + s], foot: B['piede' + s], a: up.length(), b: lo.length(), up: up.normalize(), lo: lo.normalize(), swing: 0, side: 0, gap: 0 }; };
   const R = arm('D', 1), L = arm('S', -1), RL = leg('D'), LL = leg('S');
   const eu = new THREE.Euler(), m = new THREE.Matrix4(), t1 = V(), t2 = V(), t3 = V(), t4 = V(), q1 = Q(), q2 = Q(), q3 = Q(), q4 = Q(), qHip = Q(), qBel = Q(), qChest = Q(), qi = Q(), chest = V(), blade = V(), edge = V(), grip = V(), Qs = Q(), swordRest = R.inv;
@@ -125,9 +125,12 @@ export function createSwordsman(root) {
    
     const f = V(-.3 * A.sx, -.4, .8).normalize(), W = V(), d = V(), u = V(), hx = V(), hq = A.hand, S = V();
     for (let i = 0; i < 9; i++) {
-      const c = clamp(bl.dot(f), -1, 1), a = clamp(Math.acos(c), WMIN, WMAX), ef = ed.dot(f); hx.copy(bl).addScaledVector(f, -c).addScaledVector(ed, -.4 * hilt).addScaledVector(f, .4 * hilt * ef).normalize();   // da che parte si piega il polso: mai dal lato del filo
-      const hb = t2.copy(f).multiplyScalar(Math.cos(a)).addScaledVector(hx, Math.sin(a)), he = t3.copy(ed).multiplyScalar(.8 * hilt).add(f); he.addScaledVector(hb, -he.dot(hb)).normalize();   // le nocche: un po' verso il filo, un po' dove va l'avambraccio
-      A.roll = Math.atan2(t4.crossVectors(ed, he).dot(bl), ed.dot(he)); A.tilt = hb.angleTo(bl); A.wrist = Math.acos(c);
+      // la mano prosegue l'avambraccio. Quello che manca fra avambraccio e lama lo fanno in due: il polso (poco) e il manico, che nel palmo sta in diagonale
+      const c = clamp(bl.dot(f), -1, 1), need = Math.PI / 2 - Math.acos(c), sg = Math.sign(need), n = Math.abs(need), lim = sg > 0 ? ULNAR : RADIAL, tilt = Math.min(PALM, Math.max(n * .55, n - lim)), dev = sg * (n - tilt), ef = ed.dot(f);
+      hx.copy(bl).addScaledVector(f, -c).addScaledVector(ed, -.4 * hilt).addScaledVector(f, .4 * hilt * ef).normalize();   // da che parte si piega il polso: mai dal lato del filo
+      const hb = t2.copy(f).multiplyScalar(Math.sin(dev)).addScaledVector(hx, Math.cos(dev)), he = t3.copy(f).multiplyScalar(Math.cos(dev)).addScaledVector(hx, -Math.sin(dev));
+      t4.copy(ed).addScaledVector(hb, -ed.dot(hb)); he.applyAxisAngle(hb, clamp(Math.atan2(V().crossVectors(he, t4).dot(hb), he.dot(t4)) * .4 * hilt, -FLEX, FLEX));   // le nocche girano appena verso il filo
+      A.tilt = hb.angleTo(bl); A.bend = he.angleTo(f);
       hq.setFromRotationMatrix(m.makeBasis(he, hb, t4.crossVectors(he, hb))).multiply(A.inv);
       W.copy(A.grip).applyQuaternion(hq).negate().add(P);   // dove deve stare il polso
       S.copy(A.sh0); d.copy(W).sub(S); let D = d.length(); const far = clamp(D - (A.a + A.b) * .955, 0, .075); S.addScaledVector(d.normalize(), far);   // la scapola accompagna: la spalla si sporge verso il manico
