@@ -34,6 +34,10 @@ self.addEventListener('fetch', (e) => {
   if (url.pathname === new URL('./aggiorna.html', self.location.href).pathname) {
     e.respondWith(fetch(new Request(req, { cache: 'no-store' }))); return;
   }
+  // I banchi di prova cambiano senza che cambi la versione del gioco: sempre dalla rete, la cache solo se si e' offline.
+  if (/\/labs\//.test(url.pathname)) {
+    e.respondWith(fetch(req, { cache: 'no-cache' }).catch(async () => (await caches.match(req)) || Response.error())); return;
+  }
   const isAsset = /\/assets\//.test(url.pathname);
   e.respondWith((async () => {
     const cache = await caches.open(isAsset ? ASSETS : SHELL);
