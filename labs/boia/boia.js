@@ -104,6 +104,26 @@ const SPAZZATA = [
   [2.1, { s: [.06, .14, .38], a: 110, p: 40, D: [-.14, .4, .04, 0, .05], g: .3 }],
   [2.5, {}]];
 
+// scintille della punta trascinata: poche schegge accese che saltano indietro e ricadono
+function sparks(group) {
+  const N = 10, geo = new THREE.BoxGeometry(.012, .012, 1), mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, .3, .02), toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  const mesh = new THREE.InstancedMesh(geo, mat, N); mesh.name = 'scintille'; mesh.frustumCulled = false; group.add(mesh);
+  const list = Array.from({ length: N }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, max: 1 }));
+  const o = new THREE.Object3D(); let wait = .2, next = 0;
+  return (dt, tip) => {                                  // tip: punta a terra, oppure null
+    if (tip && (wait -= dt) <= 0) {
+      wait = .28 + Math.random() * .4;
+      for (let i = 0; i < 2; i++) { const s = list[next = (next + 1) % N]; s.p.copy(tip); s.p.y = .02; s.v.set((Math.random() - .5) * .9, .5 + Math.random() * .9, -.5 - Math.random() * .9); s.life = s.max = .22 + Math.random() * .22; }
+    }
+    list.forEach((s, i) => {
+      if (s.life > 0) { s.life -= dt; s.v.y -= 6 * dt; s.p.addScaledVector(s.v, dt); if (s.p.y < .008) { s.p.y = .008; s.v.y *= -.35; } }
+      o.position.copy(s.p); o.lookAt(o.position.x + s.v.x, o.position.y + s.v.y, o.position.z + s.v.z);
+      const k = Math.max(0, s.life / s.max); o.scale.set(k ? 1 : 0, k ? 1 : 0, k * (.035 + s.v.length() * .05)); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  };
+}
+
 // passo: in appoggio il piede scorre indietro, in volo torna avanti sollevato
 const gait = (T, stride, height, o) => (t) => {
   const p = (t / T) % 1, foot = (s, x) => { const u = (p + s) % 1; return u < .6 ? [x, stride * (1 - 2 * u / .6), 0] : [x, stride * (-1 + 2 * smooth((u - .6) / .4)), height * Math.sin((u - .6) / .4 * Math.PI)]; };
@@ -117,8 +137,8 @@ const IDLE = (t) => { const b = Math.sin(t * 1.5); return pose({ chest: [b * .01
 
 export const ANIMS = {
   idle: { name: 'Riposo', loop: true, at: IDLE },
-  walkSlow: { name: 'Camminata lenta', loop: true, at: gait(2.3, .24, .08, { rh: [-.5, .97, .02], blade: [-.45, -.7, -.55], spine: [.1, 0, 0], head: [.18, 0, 0] }) },
-  walk: { name: 'Camminata', loop: true, at: gait(1.35, .34, .12, { rh: [-.54, 1, .14], blade: [-.55, -.66, .4], spine: [.08, 0, 0] }) },
+  walkSlow: { name: 'Camminata lenta', loop: true, at: gait(2.3, .24, .08, { rh: [-.5, .97, .02], blade: [-.36, -.85, -.5], spine: [.1, 0, 0], head: [.18, 0, 0] }) },
+  walk: { name: 'Camminata', loop: true, at: gait(1.35, .34, .12, { rh: [-.52, .98, 0], blade: [-.36, -.85, -.5], spine: [.08, 0, 0] }) },
   run: { name: 'Corsa', loop: true, at: gait(.78, .5, .3, { hip: [0, -.04, 0], spine: [.3, 0, 0], head: [-.1, 0, 0], rh: [-.54, 1.1, .08], blade: [-.42, -.42, -.8], re: [-1, -.2, -.6], lh: [.46, 1.2, .1] }) },
   ready: { name: 'Carica', len: 2.4, at: cut([[0, {}], [.3, FENDENTE[1][1]], [.7, FENDENTE[2][1]], [1, TOP], [1.8, { ...TOP, s: [-.155, .735, .075], a: -50 }], [2.4, {}]]) },
   slashH: { name: 'Fendente orizzontale', len: 2.5, at: cut(SPAZZATA) },
@@ -143,7 +163,7 @@ export const ANIMS = {
 export function createBoia({ base = './', glow = 0x222222 } = {}) {
   const group = new THREE.Group(); group.name = 'boia';
   const api = { group, anims: ANIMS, current: 'idle', t: 0 };
-  let B = null, rest = null, sword = null, hands = null, blend = 1, from = null, last = pose();
+  let B = null, rest = null, sword = null, hands = null, spark = null, tipY = 0, blend = 1, from = null, last = pose();
 
   const texture = (url) => new Promise((res, rej) => new THREE.TextureLoader().load(url, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; res(t); }, undefined, rej));
   const geometry = (d) => {
@@ -174,6 +194,7 @@ export function createBoia({ base = './', glow = 0x222222 } = {}) {
     const skin = solid(grain('#8d6252', 'rgba(120,60,50,.25)')), leather = solid(grain('#4b3527', 'rgba(125,95,65,.3)'));
     const handle = new THREE.Mesh(new THREE.CylinderGeometry(.027, .027, .31, 12), leather); handle.position.y = .045; handle.frustumCulled = false;   // l'impugnatura ha volume
     sword.add(plate, handle); group.add(sword);
+    tipY = data.sword.tip; spark = sparks(group);
     hands = [['R', 1], ['L', -1]].map(([s, side]) => {
       const wrist = new THREE.Mesh(new THREE.CylinderGeometry(.042, .056, 1, 14), leather); wrist.frustumCulled = false;
       const h = { s, hand: fist(skin, leather, side), wrist }; group.add(h.hand, wrist); return h;
@@ -263,6 +284,9 @@ export function createBoia({ base = './', glow = 0x222222 } = {}) {
     let p = ANIMS[api.current].at(api.t);
     if (blend < 1) { blend = Math.min(1, blend + dt / .25); p = mix(from, p, smooth(blend)); }
     apply(p);
+    // la punta striscia solo quando cammina trascinando la spada
+    const tip = V([0, tipY, 0]).applyQuaternion(sword.quaternion).add(sword.position);
+    spark(dt, (api.current === 'walk' || api.current === 'walkSlow') && blend >= 1 && tip.y < .06 ? tip : null);
   };
   return api;
 }
