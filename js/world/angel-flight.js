@@ -13,7 +13,7 @@ const WAIT = 4, FAR = 34, NEAR = 25;   // secondi prima della prima apparizione;
 // dove si appollaia: x, bordo del muro, z, quanto sta dietro il muro (verso il cielo). In fondo le colonne lo coprono a meta'
 const PERCHES = [[-17.4, 48, -873.2, 0, -1], [17.4, 48, -873.2, 0, -1], [-24, 40, -851, -1, 0], [24, 40, -851, 1, 0], [-24, 40, -829, -1, 0], [24, 40, -829, 1, 0], [-11.5, 40, -798.8, 0, 1], [11.5, 40, -798.8, 0, 1], [-5, 48, -873.2, 0, -1]];
 const FRONT = 8, RISE = 7.5, SMALL = .64;   // il posto sotto il buco nero (la prima volta); durata del volo col vortice; grandezza all'arrivo (si allontana)
-const PERCHED = { fold: .80, wrap: 0, amp: 0, rate: .6, dih: .34, rise: .62, pitch: .46, face: 1, open: .55, air: 0 };   // ali raccolte alte dietro le spalle, sporto sul bordo
+const PERCHED = { fold: .80, wrap: 0, amp: 0, rate: .6, dih: .34, rise: .62, pitch: .46, face: 1, open: .93, air: 0 };   // ali raccolte, sporto sul bordo; braccia distese (piegate in avanti, di fronte gli avambracci sparivano)
 const FLYING = { fold: 0, wrap: 0, amp: 1.05, rate: .92, dih: .08, rise: .34, pitch: .34, face: 0, open: 1, air: 1 };
 const HOVER = { fold: .04, wrap: 0, amp: .95, rate: .65, dih: .22, rise: .42, pitch: .12, face: 1, open: .8, air: .6 };   // fermo in aria davanti al buco nero
 const STAND = { fold: 1, wrap: 0, amp: 0, rate: .6, dih: .34, rise: .62, pitch: 0, face: 1, open: .95, air: 0 };   // in piedi, braccia lungo il corpo (dietro la colonna)
