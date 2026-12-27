@@ -104,6 +104,7 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
     K.from = from.clone(); K.M = { x: from.x, z: from.z }; K.Dt = null; K.wi = 1; K.cornerDone = false; K.sched = 0; K.walked = false; K.fin = false; K.finT = 0; K.side = 1;
     // PERCORSO PRESTABILITO, nel mondo (non dipende da dove sei né da dove guardi): zig-zag dall'ingresso verso il fondo della stanza
     K.W = [[0, 0], [Math.random() < 0.5 ? -5.9 : 5.9, -1.4], [3.5, -5], [-3, -8], [2, -10.5], [-1, -12.5]].map(([dx, dz]) => ({ x: from.x + dx, z: from.z + dz }));           // punto da cui il mostro si avvicina (verso il giocatore)
+    K.plan = limit < 20 ? ['cammina', 'estrai', 'rinfodera'] : ['cammina', 'cammina', 'estrai', 'rinfodera']; K.act = 0; K.actT = 0; K.did = false;
     monPlace(); mon.rotation.set(0, Math.atan2(player.pos.x-K.M.x,player.pos.z-K.M.z), 0); actor?.reset('watch');
     mon.visible = true; pose = 'ready'; player.speedMul = unarmed ? 1 : 0.55; player.lookMul = unarmed ? 1 : 0.8; if (!unarmed) { ui.show(true); ui.label?.(K.weapon === 'axe' ? 'COLPISCI' : 'SPARA'); }   // puoi camminare piano; per sparare devi fermarti instab.set(0.9, 60);
     audio.duck(0.3, 0.5);
@@ -130,6 +131,14 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
     if (!K.M) return; const dx = player.pos.x - K.M.x, dz = player.pos.z - K.M.z; K.D = Math.hypot(dx, dz);
     mon.position.set(K.M.x, 0, K.M.z);
     K.axis = axis.set(-dx, 0, -dz).normalize();
+  };
+  // LA BADESSA RECITA, comparsa dopo comparsa: viene avanti a passo lento con la lama nel fodero, la estrae e taglia l'aria, la rinfodera e riprende a camminare; poi da capo. I colpi e il tempo la fanno solo cambiare di posto prima.
+  const NEAR = 3.4, scene_ = () => K.plan[K.act < K.plan.length ? K.act : K.plan.length - 2 + (K.act - K.plan.length) % 2];
+  const START = { estrai: [.45, 'estrazione', 'fendente'], rinfodera: [.6, 'rinfodero'] };
+  const perform = (dt) => {   // torna il modo da dare alla figura
+    K.actT += dt; const now = scene_(), go = START[now]; if (go && !K.did && K.actT > go[0]) { K.did = true; for (const move of go.slice(1)) actor.play(move); }
+    const walks = now === 'cammina' ? K.actT > 1 : now === 'rinfodera' && K.did; if (!walks || K.D <= NEAR) return 'watch';
+    return 'approach';
   };
   const HIDE = 0.6;   // durata del farfallio che copre il teletrasporto
   const SHOT_D = [9.8, 6.6, 3.9, 1.3];   // distanza dopo ogni colpo: sempre più vicina, qualunque cosa tu faccia
@@ -224,7 +233,7 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
     if (K.state === 'calm') {
       // lei si avvicina piano e ti guarda; la torcia si spegne a poco a poco; nessun colpo, nessuno scatto
       monPlace(); const dx = player.pos.x - K.M.x, dz = player.pos.z - K.M.z, dd = Math.max(0.01, Math.hypot(dx, dz)), prog = 1 - Math.min(1, dd / K.cd0);
-      K.M.x += dx / dd * Math.min(dd, 0.75 * dt); K.M.z += dz / dd * Math.min(dd, 0.75 * dt); K.stp += dt; if (K.stp > 1.15) { K.stp = 0; audio.heavyStep(mon.position, 0.7); }
+      const pace = Math.min(dd, (actor?.speed ?? 0.75) * dt); K.M.x += dx / dd * pace; K.M.z += dz / dd * pace; K.stp += dt; if (K.stp > 1.15) { K.stp = 0; audio.heavyStep(mon.position, 0.7); }
       lights.override = 34 * (1 - 0.82 * prog); mon.visible = true; monPlace();
       if (mon.visible) actor?.update(dt,'approach');
       if (K.D <= 1.3) { K.state = 'over'; K.hideAll(); lights.override = null; player.speedMul = 1; player.lookMul = 1; K.calm?.end?.(); }
@@ -239,7 +248,7 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
         K.hide -= dt; const el = HIDE - K.hide;
         if (el >= 0.26 && !K.moved) {
           K.moved = true; K.idle = 0; K.M.x = K.tgt.x; K.M.z = K.tgt.z; clampM(); K.walked = false; K.tx = null; K.sched = 0; audio.heavyStep(mon.position, 0.9);
-          monPlace(); mon.rotation.set(0,Math.atan2(player.pos.x-K.M.x,player.pos.z-K.M.z),0); actor?.reset(K.fin?'rush':'watch',false);
+          monPlace(); mon.rotation.set(0,Math.atan2(player.pos.x-K.M.x,player.pos.z-K.M.z),0); K.act++; K.actT = 0; K.did = false; actor?.reset(K.fin?'rush':'watch',false,K.fin||scene_()==='rinfodera');
         }
         monPlace();
         const dark = el > 0.2 && el < 0.34, strobe = Math.sin(el * 83) + Math.sin(el * 47 + 1) > -0.6;
@@ -272,7 +281,8 @@ export function createCombat({ scene, camera, player, audio, lights, instab, say
       if (K.t < 0.02 && !K.knock) { K.knock = true; knocked = 0.0001; kv.set(0.5, 0.5, 0.3); audio.heavyStep(mon.position, 1.2); audio.clatter(); player.addShake(1.1); player.yaw += 0.35; player.pitch -= 0.25; pose = 'low'; lights.torchStutter(0.3); ui.show(false); try { navigator.vibrate?.([80, 30, 120]); } catch (_) {} }
       if (K.t > 1.0) { K.state = 'over'; K.active = false; mon.visible = false; actor?.stop(); player.speedMul = 1; player.lookMul = 1; lights.override = null; scare.trigger(K.kind, K.text); }
     }
-    if (K.active && mon.visible) actor?.update(dt,K.fin?'rush':'watch');
+    if (K.active && mon.visible) actor?.update(dt, K.fin ? 'rush' : actor?.play && K.state === 'fight' && K.hide <= 0 ? perform(dt) : 'watch');
+    if (K.active && mon.visible && K.state === 'fight' && !K.fin && actor?.speed) { const v = actor.speed * dt, a = mon.rotation.y; K.M.x += Math.sin(a) * v; K.M.z += Math.cos(a) * v; clampM(); monPlace(); }   // avanza quanto camminano i piedi
   };
   K.smoke = smoke;
   const baseUpdate = K.update;

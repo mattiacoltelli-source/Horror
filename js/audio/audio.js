@@ -264,14 +264,16 @@ export function createAudio() {
       mix.connect(am); am.connect(sh); sh.connect(env); env.connect(master); env.connect(verbSend);
       s2.start(t, 0.5); lf.start(t); s2.stop(t + 1.2); lf.stop(t + 1.2);
     },
-    // KATANA. draw: la lama che esce dal fodero (fruscio d'acciaio che sale, poi un filo di risonanza). cut: fendente (aria + taglio secco + corpo grave)
+    // KATANA. draw: la lama che esce dal fodero (fruscio d'acciaio che sale, poi un filo di risonanza). cut: fendente (aria + taglio secco + corpo grave). swing: colpo a vuoto, solo aria. sheath: la lama rientra nel fodero e la guardia batte
     sword(kind = 'draw') {
-      if (!ok) return; const out = kind === 'draw' ? A.comp : master;   // la lama esce nel silenzio (master a zero): passa accanto
+      if (!ok) return; const out = kind === 'cut' ? master : A.comp;   // la lama esce nel silenzio (master a zero): passa accanto
       const t = ctx.currentTime, noise = (type, f0, f1, q, a, peak, d, at = 0) => {
         const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuf; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t + at); f.frequency.exponentialRampToValueAtTime(f1, t + at + d);
         g.gain.setValueAtTime(0, t + at); g.gain.linearRampToValueAtTime(peak, t + at + a); g.gain.exponentialRampToValueAtTime(.0006, t + at + d); s.connect(f); f.connect(g); g.connect(out); g.connect(verbSend); s.start(t + at, Math.random() * .4); s.stop(t + at + d + .05); };
       const ring = (fs, v, d, at = 0) => fs.forEach((f, i) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0, t + at); g.gain.linearRampToValueAtTime(v / (1 + i * .8), t + at + .012); g.gain.exponentialRampToValueAtTime(.0004, t + at + d / (1 + i * .35)); o.connect(g); g.connect(out); g.connect(verbSend); o.start(t + at); o.stop(t + at + d + .05); });
       if (kind === 'draw') { noise('bandpass', 2300, 6400, 3.2, .16, .3, .5); noise('highpass', 5200, 8200, .7, .24, .07, .55); ring([2417, 3911, 5630, 7348], .022, 1.5, .34); }
+      else if (kind === 'swing') { noise('bandpass', 700, 4200, 1.2, .07, .34, .24); noise('highpass', 3600, 6000, .8, .05, .09, .2, .04); }
+      else if (kind === 'sheath') { noise('bandpass', 5200, 1900, 3, .1, .12, .8); noise('bandpass', 1500, 700, 2.4, .003, .3, .09, .84); ring([2417, 3911], .01, .5, .84); }
       else { silenced = false; motifScore?.block(3.5); master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(.95, t); noise('bandpass', 900, 5200, 1.1, .05, .85, .2); noise('highpass', 3800, 6500, .8, .004, .5, .14, .06); noise('lowpass', 900, 160, .6, .006, 1, .42, .07); ring([1873, 3127, 4690], .05, 1.1, .06);
         const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(78, t + .06); o.frequency.exponentialRampToValueAtTime(25, t + .8); g.gain.setValueAtTime(0, t + .06); g.gain.linearRampToValueAtTime(.9, t + .066); g.gain.exponentialRampToValueAtTime(.001, t + .95); o.connect(g); g.connect(master); o.start(t + .06); o.stop(t + 1); }
     },

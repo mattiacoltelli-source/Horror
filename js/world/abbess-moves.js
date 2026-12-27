@@ -1,4 +1,4 @@
-// LE MOSSE DI SPADA DELLA BADESSA: katana impugnata a due mani, colpi con passo, bacino, busto e lama. Per ora le usa solo il banco labs/spada: il gioco non le carica.
+// LE MOSSE DI SPADA DELLA BADESSA: katana impugnata a due mani, colpi con passo, bacino, busto e lama. Le usano la torre (abbess-presence.js) e il banco labs/spada.
 // Una mossa e' una tabella di pose nel tempo (MOVES). La spada comanda, le mani la seguono: destra sotto la guardia, sinistra in fondo al manico; i piedi stanno dove dice la posa.
 // Spazio: lei guarda +z, la sua destra e' -x, metri e radianti. Ossa senza rotazione a riposo, quindi le rotazioni si compongono direttamente.
 import * as THREE from 'three';
@@ -80,6 +80,15 @@ const walkPose = (() => {
       D: [-.078, zr, yr, -.10, pr], S: [.078, zl, yl, .10, pl], R: [.0 - .30 * sw, .27, .24 - .13 * sw], n: .015 }); };
 })();
 
+// CARICA: corsa sul posto con la katana alta sopra la spalla destra, busto in avanti; il fendente parte da qui
+const runPose = (() => {
+  const cycle = .56, ST = .36, C = (x) => Math.cos(x * Math.PI * 2), S = (x) => Math.sin(x * Math.PI * 2);
+  const foot = (u) => { u -= Math.floor(u); if (u < ST) { const q = u / ST, pit = .85 * q * q; return [.27 - .64 * q, 0, pit]; } const q = (u - ST) / (1 - ST), a = q * q * (3 - 2 * q); return [lerp(-.37, .27, a), .27 * Math.sin(Math.PI * q) * (1.25 - .5 * q), lerp(.85, .0, a)]; };
+  return (t) => { const u = t / cycle, [zr, yr, pr] = foot(u), [zl, yl, pl] = foot(u + .5);
+    return flat({ s: [-.155, .53, .20 + .015 * S(2 * u)], a: -20, p: 16, h: [-.012 * C(u - .18), .075 + .028 * C(2 * (u - .18)), .02], hr: [.17, -.10 + .13 * C(u), 0], v: [.10, -.08 - .05 * C(u), 0], c: [.08, -.12 - .08 * C(u), .02],
+      D: [-.075, zr, yr, -.05, pr], S: [.075, zl, yl, .05, pl], g: .6 }); };
+})();
+
 const BLADE = .80;                  // lama e fodero accorciati insieme (1 = lunghezza della tavola): cosi' la mano riesce a sfilarla tutta
 const INSIDE = .065, CLEAR = INSIDE + .76 * BLADE, AX = V(.161, -.456, -.875).normalize(), MOUTH = V(.001, -.003, -.005);   // fodero del modello: asse dalla bocca alla punta
 const SHIFT = -.045, LEFT = -.168;   // la guardia tocca quasi la mano destra; la sinistra sta in fondo al manico (metri lungo la lama)
@@ -87,12 +96,17 @@ const WMIN = .66, WMAX = 1.95;       // polso: angolo possibile fra avambraccio 
 const SOFT = .35;                    // quanto la spallina resiste alla rotazione dell'omero
 const TOE = V(0, -.154, .13);        // avampiede rispetto alla caviglia
 
+// accorcia lama e fodero, una volta sola per modello (le copie fatte dopo sono gia' corte)
+export function shorten(root) {
+  const katana = root.getObjectByName('katana'), saya = root.getObjectByName('fodero'); if (katana.userData.corta) return; katana.userData.corta = true;
+  const k = katana.geometry = katana.geometry.clone(), a = k.attributes.position; for (let i = 0; i < a.count; i++) { const z = a.getZ(i); if (z > .115) a.setXYZ(i, a.getX(i), a.getY(i), .115 + (z - .115) * BLADE); } katana.position.z += SHIFT;
+  const f = saya.geometry = saya.geometry.clone(), b = f.attributes.position, v = V(); for (let i = 0; i < b.count; i++) { v.fromBufferAttribute(b, i); const t = Math.max(0, v.dot(AX)); v.addScaledVector(AX, t * (BLADE - 1)); b.setXYZ(i, v.x, v.y, v.z); } k.computeBoundingSphere(); f.computeBoundingSphere();
+}
+
 export function createSwordsman(root) {
   const B = {}, rest = []; root.traverse((o) => { if (o.isBone || o.name === 'presa') { B[o.name] = o; rest.push([o, o.position.clone()]); } });
-  const katana = root.getObjectByName('katana'), saya = root.getObjectByName('fodero'), hip0 = B.bacino.position.clone(), mouth0 = saya.position.clone(); rest.push([saya, mouth0]);
-  if (!katana.userData.corta) { katana.userData.corta = true;   // geometrie proprie: il modello del gioco resta com'e'
-    const k = katana.geometry = katana.geometry.clone(), a = k.attributes.position; for (let i = 0; i < a.count; i++) { const z = a.getZ(i); if (z > .115) a.setXYZ(i, a.getX(i), a.getY(i), .115 + (z - .115) * BLADE); } katana.position.z += SHIFT;
-    const f = saya.geometry = saya.geometry.clone(), b = f.attributes.position, v = V(); for (let i = 0; i < b.count; i++) { v.fromBufferAttribute(b, i); const t = Math.max(0, v.dot(AX)); v.addScaledVector(AX, t * (BLADE - 1)); b.setXYZ(i, v.x, v.y, v.z); } k.computeBoundingSphere(); f.computeBoundingSphere(); }
+  const saya = root.getObjectByName('fodero'), hip0 = B.bacino.position.clone(), mouth0 = saya.position.clone(); rest.push([saya, mouth0]);
+  shorten(root);
   const arm = (s, sx) => { const up = B['gomito' + s].position.clone(), lo = B['polso' + s].position.clone(), E = V(-.551 * sx, -.834, 0).normalize(), Z = V(0, 0, 1);
     return { sx, sh: B['spalla' + s], el: B['gomito' + s], wr: B['polso' + s], sh0: B['spalla' + s].position.clone(), a: up.length(), b: lo.length(), up: up.normalize(), lo: lo.normalize(), grip: V(-.055 * sx, -.084, 0), back: V(-.35 * sx, 0, -1).normalize(),
       inv: Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(E, Z, V().crossVectors(E, Z))).invert(), hand: Q(), target: V(), pole: V(), gap: 0, tilt: 0, roll: 0, wrist: 0 }; };
@@ -154,8 +168,8 @@ export function createSwordsman(root) {
     set('velo1', clamp(swing('V1', push * .16, dt, 110, 11), -.05, .4), clamp(spinY * .02, -.15, .15)); set('velo2', clamp(swing('V2', push * .3, dt, 80, 8), -.08, .6), clamp(spinY * .035, -.25, .25));
   };
 
-  const curves = Object.fromEntries(Object.entries(MOVES).map(([k, o]) => [k, curve(o.keys)])); curves.camminata = walkPose;
-  const state = { move: 'quiete', time: 0, breath: 0, armed: false, speed: 0, queue: [] }, tip = V(), M = V(), dir0 = V(), dirIn = V(), dirS = V(), eIn = V(), eS = V(), up = V(0, 1, 0), fr = Q(), fr2 = Q(), Qsaya0 = Q(), out = V(), now = flat(STILL); let from = now.slice(), fade = 0, fadeT = 1;
+  const curves = Object.fromEntries(Object.entries(MOVES).map(([k, o]) => [k, curve(o.keys)])); curves.camminata = walkPose; curves.carica = runPose;
+  const state = { move: 'quiete', time: 0, breath: 0, armed: false, speed: 0, lookX: 0, lookY: 0, queue: [] }, tip = V(), M = V(), dir0 = V(), dirIn = V(), dirS = V(), eIn = V(), eS = V(), up = V(0, 1, 0), fr = Q(), fr2 = Q(), Qsaya0 = Q(), out = V(), now = flat(STILL); let last = null, from = now.slice(), fade = 0, fadeT = 1;
   frame(Qsaya0, AX, V(-.03, -.89, .456)).invert();
   const across = (o, v, d) => o.copy(v).addScaledVector(d, -v.dot(d)).normalize();
   const pose = (dt) => {
@@ -183,8 +197,9 @@ export function createSwordsman(root) {
     q1.copy(R.sh.quaternion); t1.copy(R.el.position).applyQuaternion(q1).add(R.sh.position); q1.multiply(R.el.quaternion); t1.add(t2.copy(R.wr.position).applyQuaternion(q1)); q1.multiply(R.wr.quaternion);
     t3.copy(grip).sub(chest).applyQuaternion(qi.copy(qChest).invert()).sub(t1); q2.copy(q1).invert(); B.presa.position.copy(t3.applyQuaternion(q2)); B.presa.quaternion.copy(qChest).multiply(q1).invert().multiply(Qs); tip.copy(grip).addScaledVector(blade, .115 + .745 * BLADE + SHIFT);
     // la testa resta sull'avversario mentre il corpo gira sotto
-    q2.copy(qChest).invert().multiply(euler(q3, .06 + n(), 0, 0)); eu.setFromQuaternion(q2, 'YXZ'); const hp = clamp(eu.x, -.5, .45), hyaw = clamp(eu.y, -.95, .95), hr = clamp(eu.z, -.25, .25); B.collo.quaternion.copy(euler(q1, hp * .4, hyaw * .4, hr * .4)); B.testa.quaternion.copy(euler(q1, hp * .6, hyaw * .6, hr * .6));
-    state.speed = (state.move === 'camminata' ? mix : state.was === 'camminata' && mix < 1 ? 1 - mix : 0) * WALK.speed; drape(dt);
+    q2.copy(qChest).invert().multiply(euler(q3, .06 + n() + state.lookX, state.lookY, 0)); eu.setFromQuaternion(q2, 'YXZ'); const hp = clamp(eu.x, -.5, .45), hyaw = clamp(eu.y, -.95, .95), hr = clamp(eu.z, -.25, .25); B.collo.quaternion.copy(euler(q1, hp * .4, hyaw * .4, hr * .4)); B.testa.quaternion.copy(euler(q1, hp * .6, hyaw * .6, hr * .6));
+    // quanto avanza: esattamente quanto arretra il piede appoggiato (anche mentre parte o si ferma), cosi' non pattina
+    const low = k[20] <= k[25] ? 19 : 24, walking = state.move === 'camminata' || (state.was === 'camminata' && mix < 1); state.speed = walking && dt > 0 && last ? clamp((last[low] - k[low]) / dt, -.2, 1.4) : 0; last = [...k]; drape(dt);
   };
   const start = (name, t = .16) => { from = now.slice(); state.was = state.move; fade = 0; fadeT = t; state.move = name; state.time = name === 'camminata' ? WALK.cycle * .20 : 0; if ('armed' in (MOVES[name] || {})) state.armed = MOVES[name].armed; };
   const idle = () => (state.armed ? 'guardia' : 'quiete'), resting = () => state.move === 'guardia' || state.move === 'quiete';
@@ -194,13 +209,17 @@ export function createSwordsman(root) {
     start(name || idle(), state.move === 'camminata' || name === 'camminata' ? .45 : .16);
   };
   return {
-    state, tip, blade, edge, saya: { mouth: M, dir: dirS, clear: CLEAR }, limbs: { R, L, RL, LL }, get resting() { return resting() && !state.queue.length; }, duration: (n) => (n === 'camminata' ? WALK.cycle : MOVES[n].keys.at(-1)[0]),
+    state, tip, blade, edge, saya: { mouth: M, dir: dirS, clear: CLEAR }, limbs: { R, L, RL, LL }, get resting() { return resting() && !state.queue.length; }, duration: (n) => (n === 'camminata' ? WALK.cycle : n === 'carica' ? .56 : MOVES[n].keys.at(-1)[0]),
     // chiede una mossa: se serve prima estrae o rinfodera da sola. 'camminata' continua finche' non si chiama stop()
     play(name) {
-      if (!curves[name]) throw new Error('mossa sconosciuta: ' + name); if (name === state.move) return; if (state.queue.length < 2) state.queue.push(name); if (resting() || state.move === 'camminata') next();
+      if (!curves[name]) throw new Error('mossa sconosciuta: ' + name); if (name === state.move || state.queue.includes(name)) return; if (state.queue.length < 2) state.queue.push(name); if (resting() || state.move === 'camminata') next();
     },
+    // passa subito a una mossa, senza coda: t = da che punto, blend = secondi di passaggio (0 = di colpo, e la stoffa riparte ferma)
+    jump(name, t = 0, blend = 0) { state.queue = []; start(name, blend || 1); state.time = t; if (name === 'carica') state.armed = true; if (!blend) { last = null; fade = fadeT; lastHip = null; push = spinY = 0; for (const o of Object.values(cloth)) o.x = o.v = 0; pose(0); } },
+    // tempo deciso da fuori: la mossa sta esattamente al secondo t
+    hold(t, dt) { state.breath += dt; fade += dt; state.time = t; pose(dt); },
     stop() { state.queue = []; if (state.move === 'camminata') start('quiete', .45); },
     seek(name, t) { state.move = name; state.time = t; fade = fadeT; pose(0); },
-    update(dt) { if (!(dt > 0)) return; state.breath += dt; state.time += dt; fade += dt; const end = this.duration(state.move); if (state.move !== 'camminata' && state.time >= end) { if (MOVES[state.move].loop) { state.time %= end; if (state.queue.length) next(); } else next(); } pose(dt); },
+    update(dt) { if (!(dt > 0)) return; state.breath += dt; state.time += dt; fade += dt; const end = this.duration(state.move); if (state.move !== 'camminata' && state.move !== 'carica' && state.time >= end) { if (MOVES[state.move].loop) { state.time %= end; if (state.queue.length) next(); } else next(); } pose(dt); },
   };
 }
