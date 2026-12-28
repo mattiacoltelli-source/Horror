@@ -27,7 +27,7 @@ const { clamp, smoothstep: smooth } = THREE.MathUtils, wrap = (a) => Math.atan2(
 // il fendente del finale, comandato dalla scena: strike 0 = lama caricata sopra la testa, .5 = il colpo arriva, oltre = secondi dopo il colpo (resta giu', poi si raddrizza)
 const LOADED = .72, HIT = MOVES.fendente.hit, swingTime = (k) => (k < .5 ? LOADED + (HIT - LOADED) * k * 2 : HIT + (k - .5));
 // suoni delle mosse che fa da sola (nel finale li suona la scena): [mossa, secondo, suono]
-const SOUNDS = [['estrazione', .88, 'draw'], ['fendente', .82, 'swing'], ['rinfodero', 1.05, 'sheath']];
+const SOUNDS = [['estrazione', .88, 'draw'], ['fendente', .82, 'swing'], ['taglio', .76, 'swing'], ['rinfodero', 1.05, 'sheath']];
 
 export function createAbbessPresence({ root, container, view, audio, reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false }) {
   const F = createSwordsman(root), M = F.state, state = { active: false, time: 0, mode: 'watch', updates: 0, bodyYaw: 0, strike: 0, resets: 0, moves: F };

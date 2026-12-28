@@ -2,9 +2,10 @@
 <style>html,body{margin:0;background:#0b0c0f;height:100%;overflow:hidden;touch-action:none;font:14px system-ui,sans-serif;-webkit-user-select:none;user-select:none}canvas{display:block;width:100vw;height:100dvh}
 #ui{position:fixed;left:0;right:0;bottom:0;padding:26px 12px calc(12px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:linear-gradient(transparent,#000b)}
 #ui button{min-height:50px;border:1px solid #fff2;border-radius:10px;background:#15161be0;color:#e0dbd2;font:inherit}#ui button:active,#ui button[aria-pressed=true]{background:#5a1717}
+#vi{grid-column:1/-1}
 #st{position:fixed;top:calc(12px + env(safe-area-inset-top));left:16px;right:16px;color:#aaa59c;font-size:13px;pointer-events:none}</style>
 <canvas id="c"></canvas><div id="st">Carico…</div>
-<div id="ui"><button id="dr">Estrai</button><button id="go">Fendente</button><button id="wa" aria-pressed="false">Cammina</button><button id="sl" aria-pressed="false">Rallenta</button><button id="lo" aria-pressed="false">Ripeti tutto</button><button id="vi">Cambia vista</button></div>
+<div id="ui"><button id="dr">Estrai</button><button id="go">Fendente</button><button id="ta">Taglio</button><button id="wa" aria-pressed="false">Cammina</button><button id="sl" aria-pressed="false">Rallenta</button><button id="lo" aria-pressed="false">Ripeti tutto</button><button id="vi">Cambia vista</button></div>
 <script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script>
 <script type="module">
 // Banco di prova delle mosse di spada (js/world/abbess-moves.js). Trascina per girarle intorno, due dita o rotella per lo zoom. ?ui=0 senza pulsanti
@@ -37,11 +38,11 @@ try {
   const advance = (dt) => { F.update(dt); map.offset.y = (map.offset.y - F.state.speed * dt / 2) % 1; };
   const press = (id, on) => $(id).setAttribute('aria-pressed', on), auto = (on) => { loop = on; press('lo', on); step = 0; wait = 9; };
   const ask = (name) => { auto(false); F.play(name); };
-  $('go').onclick = () => ask('fendente'); $('dr').onclick = () => ask(F.state.armed ? 'rinfodero' : 'estrazione'); $('wa').onclick = () => { if (F.state.move === 'camminata') { auto(false); F.stop(); } else ask('camminata'); };
+  $('go').onclick = () => ask('fendente'); $('ta').onclick = () => ask('taglio'); $('dr').onclick = () => ask(F.state.armed ? 'rinfodero' : 'estrazione'); $('wa').onclick = () => { if (F.state.move === 'camminata') { auto(false); F.stop(); } else ask('camminata'); };
   $('sl').onclick = () => { slow = slow === 1 ? .25 : 1; press('sl', slow !== 1); }; $('lo').onclick = () => auto(!loop);
   const VIEWS = [.75, 1.57, 0, -.9, 3.6]; let vi = 0; $('vi').onclick = () => { view.yaw = VIEWS[vi = (vi + 1) % VIEWS.length]; view.pitch = .1; };
   globalThis.__s = { THREE, F, view, draw, advance, nun, cam, renderer }; let last = performance.now();
-  const SHOW = ['camminata', 'estrazione', 'fendente', 'rinfodero'];
+  const SHOW = ['camminata', 'estrazione', 'fendente', 'taglio', 'rinfodero'];
   const tick = (now) => { const dt = Math.min(.05, (now - last) / 1000); last = now; advance(dt * slow); wait += dt * slow;
     if (loop) { if (F.state.move === 'camminata' && !F.state.queue.length && F.state.time > 5) { F.play('estrazione'); step = 2; wait = 0; } else if (F.resting && wait > .7) { F.play(SHOW[step]); step = (step + 1) % SHOW.length; wait = 0; } else if (!F.resting) wait = 0; }
     draw(); requestAnimationFrame(tick); }; if (!q.has('foto')) requestAnimationFrame(tick);
