@@ -70,13 +70,11 @@ async function actorFrom(id, file, height, dress) {
 export const LOAD_CREATURE = {
   async sorella() { const { dressSorella } = await import('../../js/events/sorella-look.js'); return actorFrom('sorella', 'sorella.glb', 1.75, dressSorella); },
 
-  // la creatura dietro il vetro (la stessa del gioco): e' piatta, resta girata verso chi guarda
+  // la creatura dietro il vetro (la stessa del gioco)
   async sagoma() {
     const { createGlassCreature } = await import('../../js/world/glass-creature.js'), C = createGlassCreature(), fig = new THREE.Group(); fig.add(C.group);
-    if (!(await C.ready)) throw new Error('creatura non caricata');
-    return puppet('sagoma', fig, { h: 2.4, speed: [.9, 2], tick: (dt, s) => { const b = fig.parent.parent;
-      if (s.camera) fig.rotation.y = Math.atan2(s.camera.position.x - b.position.x, s.camera.position.z - b.position.z) - b.rotation.y;
-      C.update(dt, { time: s.clock, walking: s.going, staring: s.move === 'win', pressing: s.move === 'attack', light: .75, eyes: s.k }); } });
+    return puppet('sagoma', fig, { h: 2.4, speed: [.9, 1.6], tick: (dt, s) => {
+      C.update(dt, { time: s.clock, staring: s.move === 'win', pressing: s.move === 'attack', light: .75, eyes: s.k }); } });
   },
 
   async fantasma() {

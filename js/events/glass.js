@@ -17,7 +17,8 @@ void main(){
   vec2 sc = gl_FragCoord.xy / uRes;
   float n = texture2D(tFrost, vUv*vec2(2.2,1.5)).r;
   float n2 = texture2D(tFrost, vUv*vec2(7.,5.)+3.1).g;
-  sc += (vec2(n,n2)-.5)*0.012;
+  float n3 = texture2D(tFrost, vUv*vec2(1.9,1.3)+.37).r;
+  sc += (vec2(n,n3)-.5)*0.006;           // solo rumore morbido: quello a grana fine seghettava i contorni
   sc.x += sin(uTime*85.)*0.006*uShake; sc.y += cos(uTime*71.)*0.004*uShake;
   vec3 r = vec3(0.);
   float b = uBlur;
@@ -140,13 +141,13 @@ export function createGlassEvent({ scene, renderer, camera, player, audio, light
   E.entity = ent;
 
   // --- vetro ---
-  const rt = new THREE.WebGLRenderTarget(384, 672, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true });
+  const rt = new THREE.WebGLRenderTarget(512, 896, { samples: 4, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true });
   const frost = frostTexture(), hands = handsTexture();
   const mat = new THREE.ShaderMaterial({
     vertexShader: vert, fragmentShader: frag,
     uniforms: {
       tRoom: { value: rt.texture }, tFrost: { value: frost }, tHands: { value: hands },
-      uRes: { value: new THREE.Vector2(1, 1) }, uTexel: { value: new THREE.Vector2(1 / 384, 1 / 672) },
+      uRes: { value: new THREE.Vector2(1, 1) }, uTexel: { value: new THREE.Vector2(1 / 512, 1 / 896) },
       uTime: { value: 0 }, uShake: { value: 0 }, uHand: { value: 0 }, uHandZ: { value: CZ }, uLight: { value: 0 }, uBlur: { value: 1.6 }, uAmb: { value: 1 },
       uCam: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(0, 0, -1) },
     },
@@ -166,7 +167,7 @@ export function createGlassEvent({ scene, renderer, camera, player, audio, light
 
   const glassPos = new THREE.Vector3(GLASS.x, 1.3, CZ);
   let light = 0, targetLight = 0, hand = 0, handDecay = 0, shake = 0, lunge = 0, sway = 0;
-  const PATH = { a: [8.2, CZ - 3.5], b: [4.4, CZ - 0.1], dur: 3.2, contact: CZ };   // tutto a tempo: ~7.5 s dall'avvicinamento alla mano sul vetro, indipendente da dove guardi   // viene da lontano VERSO il vetro (non parallelo al corridoio)
+  const PATH = { a: [7.2, CZ - 2.3], b: [4.4, CZ - 0.1], dur: 3.8, contact: CZ };   // tutto a tempo: ~7.5 s dall'avvicinamento alla mano sul vetro, indipendente da dove guardi   // viene da lontano VERSO il vetro (non parallelo al corridoio)
   let walkZ = CZ, ex = 7, ez = CZ, entScale = 1, blur = 1.8, waitT = 0, silenceFired = false;
 
   const dir = new THREE.Vector3(), ep = new THREE.Vector3();
@@ -202,7 +203,7 @@ export function createGlassEvent({ scene, renderer, camera, player, audio, light
         const k = Math.min(1, E.t / PATH.dur), e = k;
         ex = THREE.MathUtils.lerp(PATH.a[0], PATH.b[0], e); ez = THREE.MathUtils.lerp(PATH.a[1], PATH.b[1], e);
         const wy = Math.atan2(PATH.b[0] - PATH.a[0], PATH.b[1] - PATH.a[1]), fy = -Math.PI / 2, m = THREE.MathUtils.smoothstep(k, 0.78, 1);
-        E.yaw = fy + Math.atan2(Math.sin(wy - fy), Math.cos(wy - fy)) * .25 * (1 - m); blur = 1.5;   // e' piatta: resta quasi di fronte sway = Math.sin(E.t * 2.0) * 0.012;
+        E.yaw = wy + Math.atan2(Math.sin(fy - wy), Math.cos(fy - wy)) * m; blur = 1.3; sway = Math.sin(E.t * 2.0) * 0.012;
         if (k >= 1) { E.state = 'stare'; E.t = 0; waitT = 0; instab.set(0.5, 14); E.yaw = fy; }
         break;
       }
@@ -218,7 +219,7 @@ export function createGlassEvent({ scene, renderer, camera, player, audio, light
         // attaccata al vetro, ferma 1.5 s (si sente salire il suono), qualunque cosa tu guardi; poi il silenzio e il colpo
         sway = Math.sin(E.t * 1.3) * 0.006;
         // si abbassa, le mani salgono e toccano: le impronte affiorano sotto i palmi, la sagoma si mette a fuoco
-        hand = Math.max(hand, .75 * THREE.MathUtils.smoothstep(E.t, .6, 1.25)); blur = THREE.MathUtils.lerp(1.1, .3, THREE.MathUtils.smoothstep(E.t, 0, 1.3));
+        hand = Math.max(hand, .28 * THREE.MathUtils.smoothstep(E.t, .9, 1.45)); blur = THREE.MathUtils.lerp(1.2, .7, THREE.MathUtils.smoothstep(E.t, 0, 1.3));
         if (!E.swelled) { E.swelled = true; audio.swell(2.2, 0.4); }
         if (E.t > 1.5) { E.state = 'silence'; E.t = 0; audio.duck(0.03, 0.3); instab.set(0.7, 4); }
         break;
@@ -252,10 +253,10 @@ export function createGlassEvent({ scene, renderer, camera, player, audio, light
     mat.uniforms.uLight.value = light * pf; wall.material.opacity = Math.min(1, pf * 1.05) * light;
     mat.uniforms.uShake.value = shake;
     mat.uniforms.uHand.value = hand;
-    mat.uniforms.uBlur.value = blur;
+    mat.uniforms.uBlur.value = blur * 1.25;
     if (ent.visible) {
       const near = E.state === 'contact' || E.state === 'silence', seen = E.state === 'contact' ? THREE.MathUtils.smoothstep(E.t, .5, 1.5) : E.state === 'silence' ? 1 : 0;
-      creature.update(dt, { time, walking: E.state === 'walk0', staring: E.state === 'stare', pressing: near || E.state === 'slam', light: E.state === 'slam' ? .25 : .3 * seen, eyes: E.state === 'contact' ? THREE.MathUtils.smoothstep(E.t, .9, 1.3) : E.state === 'silence' ? 1 : 0 });
+      if (creature.update(dt, { time, staring: E.state === 'stare', pressing: near || E.state === 'slam', light: E.state === 'slam' ? .25 : .3 * seen, eyes: E.state === 'contact' ? THREE.MathUtils.smoothstep(E.t, .9, 1.3) : E.state === 'silence' ? 1 : 0 }) && E.state === 'walk0') audio.step(.55);   // il passo si sente quando il piede tocca
     }
     ent.position.set(ex, 0, ez + sway);
     wall.position.set(ex + 0.9, 2.4, ez + 0.55 + sway * 0.5);
@@ -272,13 +273,13 @@ export function createGlassEvent({ scene, renderer, camera, player, audio, light
     const size = renderer.getSize(new THREE.Vector2());
     mat.uniforms.uRes.value.set(size.x * renderer.getPixelRatio(), size.y * renderer.getPixelRatio());
     // la RT ha lo stesso aspetto dello schermo (sampling in coordinate schermo)
-    const w = 384, h = Math.max(64, Math.round(384 * size.y / size.x));
+    const w = 512, h = Math.max(64, Math.round(512 * size.y / size.x));
     if (rt.width !== w || rt.height !== h) { rt.setSize(w, h); mat.uniforms.uTexel.value.set(1 / w, 1 / h); }
     const prevMask = camera.layers.mask, prevBg = scene.background, prevFog = scene.fog;
     camera.layers.set(ROOM_LAYER); scene.background = null; scene.fog = null;
     const prevRT = renderer.getRenderTarget(); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera); renderer.setRenderTarget(prevRT);
     camera.layers.mask = prevMask; scene.background = prevBg; scene.fog = prevFog;
   };
-  E.reset = () => { E.state = 'idle'; E.t = 0; E.done = false; E.gaze = 0; E.away = 0; E.blink = 0; ent.visible = false; light = targetLight = 0; hand = 0; silenceFired = false; ex = 7; };
+  E.reset = () => { creature.reset(); E.state = 'idle'; E.t = 0; E.done = false; E.gaze = 0; E.away = 0; E.blink = 0; ent.visible = false; light = targetLight = 0; hand = 0; silenceFired = false; ex = 7; };
   return E;
 }
