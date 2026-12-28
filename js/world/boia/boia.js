@@ -453,6 +453,7 @@ export function createBoia({ base = new URL('.', import.meta.url).href, glow = 0
   api.vanish = (metres = DOOR, for_good = false) => { door = metres; stay = for_good; api.play('vanish'); };
   api.nearer = (metres) => { if (api.current !== 'vanish' || metres >= door || moved.length() + .3 > door) return; door = Math.max(metres, moved.length() + .3); group.position.sub(moved); group.updateWorldMatrix(true, false); fume.move(group.localToWorld(new THREE.Vector3(0, 0, door))); group.position.add(moved); };
   Object.defineProperty(api, 'fading', { get: () => api.current === 'vanish' && api.t > lost(door) });
+  Object.defineProperty(api, 'fog', { set(k) { if (fume) fume.fog = k; } });
   Object.defineProperty(api, 'light', { set(k) { if (fume) fume.light = k; } });
   // la spada passa da davanti a dietro: la punta fa un arco sul pavimento dal lato destro, a velocita' continua, invece di tagliare dritto
   const sweep = (p, a, b, k) => { const turn = (v) => Math.atan2(Math.min(-.02, v[0]), v[2]), flat = (v) => Math.hypot(v[0], v[2]), q = turn(a) + (turn(b) - turn(a)) * k, h = Math.max(.25 * Math.sin(Math.PI * k), flat(a) + (flat(b) - flat(a)) * k); p.blade = [Math.sin(q) * h, a[1] + (b[1] - a[1]) * k, Math.cos(q) * h]; };

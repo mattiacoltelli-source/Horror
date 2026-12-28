@@ -27,7 +27,7 @@ riconosciuto e preso. Da qui il titolo e la regola di reparto: non girarsi.
 Regole di scrittura: un indizio per stanza, mai la spiegazione intera; resta
 ambiguo chi abbia chiuso la porta di casa (vale per i profili con nome reale).
 Il santuario dei film resta un segreto fuori dalla storia. Il Boia
-apre il gioco (`js/events/boia-opening.js`): ti aspetta sotto la prima lampada, fa pochi
+apre il gioco (`js/events/boia-opening.js`): ti aspetta in fondo, sotto la seconda lampada, fa pochi
 passi e svanisce nel fumo. Nessun testo lo nomina.
 
 Dove questa sezione e quelle sotto non coincidono, vale questa.

@@ -6,7 +6,7 @@ import { loadSmokeLookTextures } from '../../events/smoke-look.js';
 import { getNoiseTexture } from '../../events/drain-presence-flow.js';
 
 const COMMON = `
-  uniform float uSvOn, uSvGone, uSvTime; uniform vec3 uSvO, uSvD;`;
+  uniform float uSvOn, uSvGone, uSvTime, uSvFog; uniform vec3 uSvO, uSvD;`;
 const VERT = `
   vSv = (modelMatrix * vec4(transformed, 1.)).xyz;
   if (uSvOn > .5) {
@@ -52,11 +52,11 @@ const P_FRAG = `
   }`;
 
 export function createVanish(group, { count = 130 } = {}) {
-  const u = { uSvOn: { value: 0 }, uSvGone: { value: 0 }, uSvTime: { value: 0 }, uSvO: { value: new THREE.Vector3() }, uSvD: { value: new THREE.Vector3(0, 0, 1) }, uSvN: { value: getNoiseTexture() }, uSvC: { value: new THREE.Color(.1, .1, .115) } };
+  const u = { uSvOn: { value: 0 }, uSvFog: { value: 1 }, uSvGone: { value: 0 }, uSvTime: { value: 0 }, uSvO: { value: new THREE.Vector3() }, uSvD: { value: new THREE.Vector3(0, 0, 1) }, uSvN: { value: getNoiseTexture() }, uSvC: { value: new THREE.Color(.1, .1, .115) } };
   const O = u.uSvO.value, D = u.uSvD.value, bodies = [], mats = new Set();
   const inject = (p, colour) => {
     Object.assign(p.uniforms, u);
-    p.vertexShader = p.vertexShader.replace('#include <common>', '#include <common>\n varying vec3 vSv;' + COMMON).replace('#include <project_vertex>', '#include <project_vertex>' + VERT);
+    p.vertexShader = p.vertexShader.replace('#include <common>', '#include <common>\n varying vec3 vSv;' + COMMON).replace('#include <project_vertex>', '#include <project_vertex>' + VERT).replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_FOG\n vFogDepth *= uSvFog;\n#endif');
     p.fragmentShader = p.fragmentShader.replace('#include <common>', '#include <common>\n uniform vec3 uSvC;' + COMMON + EDGE);
     // l'interno vuoto delle stoffe (il rovescio) se ne va prima, cosi' non si vede il cappuccio cavo
     p.fragmentShader = colour ? p.fragmentShader.replace('#include <tonemapping_fragment>', 'gl_FragColor.a = 1.; if (uSvOn > .5) { vec4 v = svEdge(gl_FrontFacing ? 0. : .42);if (v.x < .1) discard; float lum = dot(gl_FragColor.rgb, vec3(.35, .5, .15)); vec3 ash = vec3(.92, .96, 1.08) * lum * .55 + uSvC * (.2 + .6 * v.z * v.z + .3 * v.y * v.w); gl_FragColor = vec4(mix(gl_FragColor.rgb, ash, v.y * .9), v.x); }\n#include <tonemapping_fragment>')
@@ -87,6 +87,7 @@ export function createVanish(group, { count = 130 } = {}) {
 
   const api = {
     smoke, get live() { return smoke.visible; }, get gone() { return u.uSvGone.value; },
+    set fog(k) { u.uSvFog.value = k; },   // quanta nebbia lo copre rispetto alla stanza (1 = come tutto il resto): da lontano serve per intravederlo
     set light(k) { pu.uTint.value.setScalar(k); u.uSvC.value.setRGB(.1, .1, .115).multiplyScalar(k); },   // quanta luce c'e' attorno: il fumo ne ha bisogno per vedersi
     begin(origin, dir) { O.copy(origin); D.copy(dir).setY(0).normalize(); u.uSvOn.value = 1; u.uSvGone.value = 0; owed = haze = 0; for (const m of mats) m.transparent = true; },
     // la soglia si puo' ancora spostare finche' lui non l'ha toccata
