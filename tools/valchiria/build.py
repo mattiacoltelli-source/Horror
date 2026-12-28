@@ -80,6 +80,14 @@ ID = {b[0]: i for i, b in enumerate(BONES)}; AT = {b[0]: np.array(b[2], float) f
 parts = []
 def one(b): return lambda P: {b: np.ones(P.shape[:-1])}
 def split(a, b, y0, y1): return lambda P: (lambda t: {a: 1 - t, b: t})(sstep(y0, y1, P[..., 1]))          # y cresce verso il basso, come nella foto
+# gambe vicine e fianchi stretti, dopo aver modellato e colorato sulle misure della foto: il bacino si stringe in proporzione,
+# le gambe si spostano intere verso il centro (di piu' in basso), la vita in su e le braccia restano come sono
+def narrow(P, W):
+    y = P[:, 1]; kind = lambda *n: W[:, [j for b, j in ID.items() if b.rstrip('RL') in n]].sum(1)
+    trunk, leg = kind('hips', 'spine', 'falda', 'tasset'), kind('thigh', 'shin', 'foot')
+    x = P[:, 0]; squeeze = x * (1 - np.interp(y, [296, 345, 400, 470], [0, .17, .17, .08]))
+    shift = x - np.sign(x) * np.minimum(np.abs(x), np.interp(y, [352, 366, 430, 533, 690], [6, 8, 14, 21, 27]))
+    Q = P.copy(); Q[:, 0] = x + trunk * (squeeze - x) + leg * (shift - x); return Q
 def patch(name, surf, nu, nv, look, weights, density=4., closed=False, both=True, flip=False, size=None):
     """surf(U, V) -> punti in px (x dal centro, y foto, z avanti); look(U, V, P) -> Look. both: copia specchiata per l'altro lato."""
     U, V = np.meshgrid(np.linspace(0, 1, nu), np.linspace(0, 1, nv)); P = surf(U, V)
@@ -102,6 +110,7 @@ def patch(name, surf, nu, nv, look, weights, density=4., closed=False, both=True
     W = np.zeros((len(Pf), len(BONES)))
     for bone, w_ in weights(P).items(): W[:, ID[bone]] = np.broadcast_to(w_, P.shape[:-1]).ravel()
     def add(P_, N_, W_, tri_):
+        P_ = narrow(P_, W_)
         pos = np.stack([P_[:, 0], FLOOR - P_[:, 1], P_[:, 2]], 1) * S; nor = norm(N_ * [1, -1, 1])
         q = pos[tri_]; g = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); bad = (g * nor[tri_].sum(1)).sum(1) < 0; tri_ = tri_.copy(); tri_[bad] = tri_[bad][:, ::-1]
         parts.append({'name': name, 'p': pos, 'n': nor, 'tile': T, 'w': W_, 'i': tri_})
@@ -366,7 +375,7 @@ chunks = {'position': np.round(P * 10000).astype(np.int16), 'normal': np.round(N
 head, data = {}, b''
 for k, a in chunks.items(): data += b'\0' * (-len(data) % 4); head[k] = [len(data), int(a.size)]; data += a.tobytes()
 open(f'{OUT}/corpo.bin', 'wb').write(data)
-json.dump({'bones': [[b, p, world(q)] for b, p, q in BONES], 'chunks': head, 'parts': None}, open(f'{OUT}/corpo.json', 'w'), separators=(',', ':'))
+json.dump({'bones': [[b, p, world(narrow(np.array([q], float), np.eye(len(BONES))[[ID[b]]])[0])] for b, p, q in BONES], 'chunks': head, 'parts': None}, open(f'{OUT}/corpo.json', 'w'), separators=(',', ':'))
 img = lambda k, n=SIZE: Image.fromarray(np.clip(atlas[k], 0, 255).astype(np.uint8)).resize((n, n), Image.LANCZOS) if n != SIZE else Image.fromarray(np.clip(atlas[k], 0, 255).astype(np.uint8))
 img('c').save(f'{OUT}/corpo.webp', quality=86, method=4); img('n', 1024).save(f'{OUT}/corpo_n.webp', quality=88, method=4); img('m', 1024).save(f'{OUT}/corpo_m.webp', quality=80, method=4); img('e', 1024).save(f'{OUT}/corpo_e.webp', quality=84, method=4)
 print('vertici', len(P), 'triangoli', len(I), 'atlante fino a', sky.max(), 'bin', len(data) // 1024, 'KB')

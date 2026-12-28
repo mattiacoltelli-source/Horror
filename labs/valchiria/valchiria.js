@@ -7,6 +7,7 @@ const V = (a) => new THREE.Vector3(...a), { clamp, smoothstep, lerp } = THREE.Ma
 const HAND = .8, BELOW = .125;   // misura delle mani; quanto sta sotto la sinistra sull'impugnatura
 
 // ---- pose: rh = pugno destro, blade = verso la testa dell'ascia, edge = dove guarda il filo, two = due mani, rf/lf = piedi [x, z, alzata, punta girata, punta su], turn = giro intero su se' stessa
+const STANCE = .62;   // quanto sono larghi i piedi rispetto alle pose scritte qui sotto
 const BASE = { hip: [0, -.012, 0], hips: [0, 0, 0], spine: [.02, 0, 0], chest: [-.01, 0, 0], head: [.05, 0, 0],
   rh: [-.4, .9, .07], re: [-.75, .1, -.65], blade: [-.52, -.84, .16], edge: [.75, -.5, .4], two: 0, lh: [.4, .89, .07], le: [.7, 0, -.7], rf: [-.17, -.02, 0, -.2, 0], lf: [.17, .02, 0, .2, 0], turn: 0, fold: 0 };
 const pose = (o = {}) => ({ ...BASE, ...o });
@@ -272,11 +273,11 @@ export function createValchiria({ base = './', hands: handBase = new URL('../../
   function apply(p, dt = 1) {
     spun = p.turn - last.turn; if (Math.abs(spun) > 1) spun -= Math.sign(spun) * PI2 * Math.round(Math.abs(spun) / PI2); last = p; roll = dt * 13;
     // giro: perno sul piede sinistro
-    const c = Math.cos(p.turn), s = Math.sin(p.turn), px = p.lf[0], pz = p.lf[1]; rig.rotation.y = p.turn; rig.position.set(px - (px * c + pz * s), 0, pz - (-px * s + pz * c));
+    const c = Math.cos(p.turn), s = Math.sin(p.turn), px = p.lf[0] * STANCE, pz = p.lf[1]; rig.rotation.y = p.turn; rig.position.set(px - (px * c + pz * s), 0, pz - (-px * s + pz * c));
     B.hips.position.copy(rest.hips).add(V(p.hip)); for (const n of ['hips', 'spine', 'chest', 'head']) B[n].quaternion.setFromEuler(E.set(...p[n], 'YXZ')); group.updateWorldMatrix(true, true);
     let lift = 0;
     for (const [k, f, sd] of [['R', p.rf, -1], ['L', p.lf, 1]]) {
-      const pole = new THREE.Vector3(Math.sin(f[3] * .8) + sd * .05, .12, Math.cos(f[3] * .8)); reach('thigh' + k, 'shin' + k, 'foot' + k, new THREE.Vector3(f[0], rest['foot' + k].y + f[2], rest['foot' + k].z + f[1]), pole);
+      const pole = new THREE.Vector3(Math.sin(f[3] * .8) + sd * .05, .12, Math.cos(f[3] * .8)); reach('thigh' + k, 'shin' + k, 'foot' + k, new THREE.Vector3(f[0] * STANCE, rest['foot' + k].y + f[2], rest['foot' + k].z + f[1]), pole);
       const y = f[3] - sd * .22, toe = -f[2] * 2.2 * (f[1] < 0 ? 1 : .25) + f[4]; aim(B['foot' + k], new THREE.Vector3(0, 0, 1), new THREE.Vector3(Math.sin(y), clamp(toe, -1.1, .5), Math.cos(y)));
       const dir = inRig(B['shin' + k]).sub(inRig(B['thigh' + k])).normalize(); lift = Math.max(lift, Math.atan2(dir.z, -dir.y)); aim(B['tasset' + k], rest['shin' + k].clone().sub(rest['thigh' + k]), dir, .5);
     }
