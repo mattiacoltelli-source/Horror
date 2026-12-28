@@ -220,8 +220,8 @@ const drag = (T, stride, height, o = {}) => (t) => {
   };
   const side = Math.sin((p - .06) * TAU), dip = Math.cos((p - .04) * 2 * TAU);          // side > 0: peso sul piede destro
   return pose({ rf: foot(0, -.15, -.22), lf: foot(.5, .15, .22), hip: [-side * .045, -.05 - dip * .022, 0], hips: [.03, -c * .1, side * .035],
-    spine: [.1, c * .06, .05 - side * .03], chest: [.05 + dip * .012, c * .1, .045 - side * .02], head: [.24 - dip * .02, -c * .05 - .05, -.04],
-    rh: [-.6 - side * .02, .93 - dip * .012, .1 - c * .035], blade: [-.8, -.8, -.12 + c * .05], re: [-.5, .1, -1],
+    spine: [.13, c * .06, .03 - side * .03], chest: [.08 + dip * .012, c * .08, .02 - side * .02], head: [.3 - dip * .02, -c * .05, -.02],
+    rh: [-.47 - side * .015, .91 - dip * .012, .07 - c * .035], blade: [-.27 + c * .03, -.72, -.66], flat: [1, 0, 0], re: [-.8, .1, -.6],
     lh: [.47, .93 + Math.abs(c) * .02, .1 - c * stride * .5], le: [.8, -.1, -.7], ...o });
 };
 // il colpo largo a due mani: la spada carica sopra la testa, gira dietro la nuca, esce da destra e si schianta a terra a sinistra
@@ -254,6 +254,13 @@ const COLPO = [
 
 const IDLE = (t) => { const b = Math.sin(t * 1.5); return pose({ chest: [b * .018, 0, 0], head: [.1 + b * .02, Math.sin(t * .37) * .12, 0], rh: [-.42, .87 + b * .006, .13], lh: [.4, .88 + b * .006, .08] }); };
 
+// pose di riferimento (immagini dell'autore): ci arriva con calma e resta li' a respirare
+const held = (o, time = .9, via) => { const target = pose(o), path = via ? keys([[0, pose()], [time / 2, pose(via)], [time, target]]) : (t) => mix(pose(), target, smooth(t / time)); return (t) => { const p = path(Math.min(time, t)), b = Math.sin(t * 1.4); return { ...p, chest: [p.chest[0] + b * .02, p.chest[1], p.chest[2]], rh: [p.rh[0], p.rh[1] + b * .007, p.rh[2]] }; }; };
+const HIGH = { two: 1, hip: [0, -.14, .02], spine: [.1, -.1, 0], chest: [.04, -.1, 0], head: [.3, .15, 0], rf: [-.3, -.3, 0, -.35], lf: [.28, .28, 0, .15], rh: [-.2, 1.76, .3], blade: [-.34, .7, -.63], flat: [1, 0, 0], re: [-.7, -.4, .6], le: [.56, -.4, .75] };
+const LOWGUARD = { two: 1, hip: [0, -.3, 0], spine: [.36, -.1, 0], chest: [.14, -.12, 0], head: [.22, .15, 0], rf: [-.48, .02, 0, -.55], lf: [.46, .14, 0, .45], rh: [-.2, .98, .5], blade: [-.99, .03, .12], re: [-1, -.4, -.3], le: [.7, -.7, .1] };
+const LEAN = { two: 1, hip: [0, -.06, 0], spine: [.1, 0, 0], chest: [.06, 0, 0], head: [.3, 0, 0], rf: [-.34, 0, 0, -.25], lf: [.34, .06, 0, .25], rh: [0, 1.27, .46], blade: [0, -1, .06], re: [-1, -.25, -.1], le: [1, -.1, -.1], flat: [0, 0, 1] };
+const CROUCH = { two: 1, hip: [0, -.45, -.08], spine: [.28, 0, 0], chest: [.08, 0, 0], head: [.06, 0, 0], rf: [-.48, .04, 0, -.55], lf: [.48, .16, 0, .5], rh: [0, .9, .54], blade: [-.12, -.7, .7], re: [-1, -.3, -.1], le: [1, -.3, -.1] };
+
 const HIT = [[0, pose()],
   [.14, pose({ hip: [0, -.08, -.16], spine: [-.3, .2, .08], chest: [-.18, .2, 0], head: [-.35, .2, .15], lh: [.72, 1.3, .3], rf: [-.3, -.28, 0], re: [-.32, .75, .58], rh: [-.66, 1.08, .05], blade: [-.32, -.81, .49] })],
   [.5, pose({ hip: [0, -.14, -.12], spine: [.18, 0, 0], head: [.3, 0, 0], lh: [.55, 1.05, .28], rf: [-.3, -.28, 0], re: [-.01, -.34, .94], rh: [-.55, .9, .19], blade: [-.26, -.77, .58] })], [1.3, pose()]];
@@ -267,8 +274,9 @@ export const ANIMS = {
   idle: { name: 'Riposo', loop: true, at: IDLE },
   walkSlow: { name: 'Camminata lenta', loop: true, at: drag(2.3, .24, .05) },
   walk: { name: 'Camminata', loop: true, at: drag(1.5, .34, .075) },
+  stalk: { name: 'Passo curvo', loop: true, at: (t) => { const p = drag(2, .3, .06)(t); return { ...p, spine: [.34, p.spine[1], p.spine[2]], chest: [.2, p.chest[1], p.chest[2]], head: [.2, p.head[1], 0], rh: [-.45, .9, .36], blade: [-.2, -.62, .76], flat: [1, 0, 0], re: [-1, -.1, -.5] }; } },
   run: { name: 'Corsa', loop: true, at: gait(.78, .5, .3, { hip: [0, -.04, 0], spine: [.3, 0, 0], head: [-.1, 0, 0], rh: [-.54, 1.1, .08], blade: [-.42, -.42, -.8], re: [-1, -.2, -.6], lh: [.46, 1.2, .1] }) },
-  ready: { name: 'Carica', len: 2.4, at: cut([[0, {}], [.3, FENDENTE[1][1]], [.7, FENDENTE[2][1]], [1, TOP], [1.8, { ...TOP, s: [-.155, .735, .075], a: -50 }], [2.4, {}]]) },
+  ready: { name: 'Carica', loop: true, at: held(HIGH, 1.1, { ...HIGH, hip: [0, -.08, 0], head: [.2, .06, 0], rh: [-.26, 1.3, .46], blade: [-.34, .9, .2], re: [-1, -.5, .1], le: [.8, -.6, .1] }) },
   colpo: { name: 'Colpo a due mani', len: 3.75, at: swing(COLPO) },
   slashH: { name: 'Fendente orizzontale', len: 2.5, at: cut(SPAZZATA) },
   slashV: { name: 'Fendente verticale', len: 2.6, at: cut(FENDENTE) },
@@ -277,6 +285,9 @@ export const ANIMS = {
     [.8, pose({ ...GUARD, rh: [-.12, 1.22, .62], blade: [0, .06, 1], chest: [.08, .2, 0], spine: [.25, 0, 0], hip: [0, -.2, .2], lf: [.3, .55, 0], rf: [-.33, -.3, 0] })],
     [1.15, pose({ ...GUARD, rh: [-.12, 1.2, .6], blade: [0, .03, 1], chest: [.08, .2, 0], spine: [.25, 0, 0], hip: [0, -.2, .2], lf: [.3, .55, 0], rf: [-.33, -.3, 0] })], [1.7, pose()]]) },
   parry: { name: 'Parata', len: 1.8, at: keys([[0, pose()], [.28, pose({ ...GUARD, rh: [-.14, 1.22, .46], blade: [-.45, .89, .08] })], [.36, pose({ ...GUARD, rh: [-.14, 1.2, .38], blade: [-.45, .89, -.02], spine: [-.08, 0, 0], hip: [0, -.14, -.06] })], [1.2, pose({ ...GUARD, rh: [-.14, 1.22, .46], blade: [-.45, .89, .08] })], [1.8, pose()]]) },
+  low: { name: 'Guardia bassa', loop: true, at: held(LOWGUARD) },
+  lean: { name: 'Appoggiato alla spada', loop: true, at: held(LEAN, 1.2) },
+  crouch: { name: 'Accovacciato', loop: true, at: held(CROUCH, 1.2) },
   hit: { name: 'Colpo subito', len: 1.3, at: keys(HIT) },
   death: { name: 'Morte', len: 3.4, hold: true, at: keys(DEATH) },
   threat: { name: 'Minaccia', loop: true, at: (t) => { const b = Math.sin(t * 1.1); return pose({ rf: [-.31, 0, 0], lf: [.31, 0, 0], hip: [0, -.05, 0], spine: [-.06 + b * .015, 0, 0], chest: [b * .025, 0, 0], head: [.3, 0, Math.sin(t * .55) * .16], rh: [-.56, 1, .16], blade: [-.55, -.62, .56], lh: [.56, .94, .06] }); } },
@@ -434,12 +445,12 @@ export function createBoia({ base = './', glow = 0x222222 } = {}) {
     apply(p, dt);
     // la punta striscia solo quando cammina trascinando la spada
     const tip = V([0, tipY, 0]).applyQuaternion(sword.quaternion).add(sword.position);
-    api.drag = (api.current === 'walk' || api.current === 'walkSlow') && blend >= 1 && tip.y < .06 ? tip : null;   // punta che striscia (spazio del personaggio)
+    api.drag = ['walk', 'walkSlow', 'stalk'].includes(api.current) && blend >= 1 && tip.y < .06 ? tip : null;   // punta che striscia (spazio del personaggio)
     // colpo a due mani: scia veloce e schianto della punta sul pavimento
     const fast = tipWas && dt > 0 ? (tip.y - tipWas.y) / dt : 0, hit = api.current === 'colpo' && api.t > 1.75 && api.t < 2.4 && tipWas && tip.y < .07 && tipWas.y >= .07 && fast < -.5 ? tip : null;
     tipWas = tip; api.impact = !!hit;
-    streak(dt, tip, V([0, tipY * .5, 0]).applyQuaternion(sword.quaternion).add(sword.position), !['idle', 'walk', 'walkSlow', 'run', 'threat'].includes(api.current));
-    puff(dt, hit); cloth(dt, { walk: 5, walkSlow: 2.5, run: 14 }[api.current] || (api.current === 'colpo' && api.t > 1.75 && api.t < 2.05 ? 15 : 0));   // nel fendente il mantello si gonfia all'indietro
+    streak(dt, tip, V([0, tipY * .5, 0]).applyQuaternion(sword.quaternion).add(sword.position), !['idle', 'walk', 'walkSlow', 'stalk', 'run', 'threat'].includes(api.current));
+    puff(dt, hit); cloth(dt, { walk: 5, walkSlow: 2.5, stalk: 2.5, run: 14 }[api.current] || (api.current === 'colpo' && api.t > 1.75 && api.t < 2.05 ? 15 : 0));   // nel fendente il mantello si gonfia all'indietro
     api.spark = spark(dt, api.drag, hit);
   };
   return api;
