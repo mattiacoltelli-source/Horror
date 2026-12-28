@@ -284,7 +284,7 @@ const DEATH = [[0, pose()],
 
 // svanire nel fumo: la camminata con la spada dietro, partendo da fermo. PACE: tempo del passo (parte a mezzo appoggio, quindi senza scatti); PACE * GROUND = metri fatti, col piede fermo a terra
 const WALK = drag(1.5, .34, .075), GROUND = 2 * .34 / (.62 * 1.5), PACE = (t) => { const u = (t - .2) / .7; return u <= 0 ? 0 : u < 1 ? .7 * (u ** 3 - u ** 4 / 2) : .35 + t - .9; };
-const DOOR = 1.5, lost = (door) => (door + 1.7) / GROUND + .55;   // metri fino alla soglia; quando non resta piu' niente di lui (la punta della spada passa per ultima)
+const DOOR = 1.5, lost = (door) => (door + 1.2) / GROUND + .55;   // metri fino alla soglia; quando non resta piu' niente di lui
 
 export const ANIMS = {
   idle: { name: 'Riposo', loop: true, at: IDLE },
@@ -301,7 +301,7 @@ export const ANIMS = {
     [.8, pose({ ...GUARD, rh: [-.12, 1.22, .62], blade: [0, .06, 1], chest: [.08, .2, 0], spine: [.25, 0, 0], hip: [0, -.2, .2], lf: [.3, .55, 0], rf: [-.33, -.3, 0] })],
     [1.15, pose({ ...GUARD, rh: [-.12, 1.2, .6], blade: [0, .03, 1], chest: [.08, .2, 0], spine: [.25, 0, 0], hip: [0, -.2, .2], lf: [.3, .55, 0], rf: [-.33, -.3, 0] })], [1.7, pose()]]) },
   parry: { name: 'Parata', len: 1.8, at: keys([[0, pose()], [.28, pose({ ...GUARD, rh: [-.14, 1.22, .46], blade: [-.45, .89, .08] })], [.36, pose({ ...GUARD, rh: [-.14, 1.2, .38], blade: [-.45, .89, -.02], spine: [-.08, 0, 0], hip: [0, -.14, -.06] })], [1.2, pose({ ...GUARD, rh: [-.14, 1.22, .46], blade: [-.45, .89, .08] })], [1.8, pose()]]) },
-  vanish: { name: 'Svanisce nel fumo', len: lost(DOOR) + 1.7, at: (t) => WALK(PACE(t) + .31 * 1.5) },
+  vanish: { name: 'Svanisce nel fumo', len: lost(DOOR) + 2, at: (t) => WALK(PACE(t) + .31 * 1.5) },
   low: { name: 'Guardia bassa', loop: true, at: held(LOWGUARD) },
   lean: { name: 'Appoggiato alla spada', loop: true, at: held(LEAN, 1.2) },
   crouch: { name: 'Accovacciato', loop: true, at: held(CROUCH, 1.2) },
@@ -466,6 +466,7 @@ export function createBoia({ base = new URL('.', import.meta.url).href, glow = 0
   Object.defineProperty(api, 'fading', { get: () => api.current === 'vanish' && api.t > lost(door) });
   Object.defineProperty(api, 'fog', { set(k) { if (fume) fume.fog = k; } });
   Object.defineProperty(api, 'lit', { set(c) { if (fume) fume.lit = c; } });
+  Object.defineProperty(api, 'dim', { set(k) { if (fume) fume.dim = k; } });
   Object.defineProperty(api, 'light', { set(k) { if (fume) fume.light = k; } });
   // la spada passa da davanti a dietro: la punta fa un arco sul pavimento dal lato destro, a velocita' continua, invece di tagliare dritto
   const sweep = (p, a, b, k) => { const turn = (v) => Math.atan2(Math.min(-.02, v[0]), v[2]), flat = (v) => Math.hypot(v[0], v[2]), q = turn(a) + (turn(b) - turn(a)) * k, h = Math.max(.25 * Math.sin(Math.PI * k), flat(a) + (flat(b) - flat(a)) * k); p.blade = [Math.sin(q) * h, a[1] + (b[1] - a[1]) * k, Math.cos(q) * h]; };
@@ -474,14 +475,14 @@ export function createBoia({ base = new URL('.', import.meta.url).href, glow = 0
     if (!B) return;
     api.t += dt; const a = ANIMS[api.current];
     if (api.current === 'vanish' && stay && api.t > lost(door) + 3.6) { api.gone = true; group.visible = false; return; }
-    if (a.len && api.t > (api.current === 'vanish' ? lost(door) + (stay ? 9 : 1.7) : a.len) && !a.hold) { const gone = api.current === 'vanish'; api.play(gone ? rest0 : 'idle'); if (gone) { blend = 1; api.t = 3; back = 1; group.updateWorldMatrix(true, false); fume.begin(group.localToWorld(new THREE.Vector3(0, 0, 90)), new THREE.Vector3(0, 0, 1)); } }
+    if (a.len && api.t > (api.current === 'vanish' ? lost(door) + (stay ? 9 : 2) : a.len) && !a.hold) { const gone = api.current === 'vanish'; api.play(gone ? rest0 : 'idle'); if (gone) { blend = 1; api.t = 3; back = 1; group.updateWorldMatrix(true, false); fume.begin(group.localToWorld(new THREE.Vector3(0, 0, 90)), new THREE.Vector3(0, 0, 1)); } }
     const leaving = api.current === 'vanish'; if (leaving) { group.position.sub(moved); moved.set(0, 0, GROUND * PACE(api.t)).applyQuaternion(group.quaternion); group.position.add(moved); }
     let p = ANIMS[api.current].at(api.t);
     if (blend < 1) { blend = Math.min(1, blend + dt / fade); p = mix(from, p, smooth(blend)); if (leaving) sweep(p, from.blade, WALK(PACE(api.t) + .31 * 1.5).blade, smooth(blend)); }
     apply(p, dt);
     // la punta striscia solo quando cammina trascinando la spada
     const tip = V([0, tipY, 0]).applyQuaternion(sword.quaternion).add(sword.position);
-    api.drag = ['walk', 'walkSlow', 'stalk', 'vanish'].includes(api.current) && blend >= 1 && tip.y < .06 && !(leaving && fume.past(group.localToWorld(tip.clone())) > .1) ? tip : null;   // punta che striscia (spazio del personaggio)
+    api.drag = ['walk', 'walkSlow', 'stalk', 'vanish'].includes(api.current) && blend >= 1 && tip.y < .06 && !(leaving && moved.length() > door + .3) ? tip : null;   // punta che striscia (spazio del personaggio)
     // colpo a due mani: scia veloce e schianto della punta sul pavimento
     const fast = tipWas && dt > 0 ? (tip.y - tipWas.y) / dt : 0, hit = api.current === 'colpo' && api.t > 1.75 && api.t < 2.4 && tipWas && tip.y < .07 && tipWas.y >= .07 && fast < -.5 ? tip : null;
     tipWas = tip; api.impact = !!hit;
