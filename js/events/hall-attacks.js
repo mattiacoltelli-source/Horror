@@ -435,7 +435,7 @@ export function createHallAttacks({ parent, lowQuality = false }) {
       let drift = 0, s = 1;
       return {
         setup(o) {
-          s = o.safe; drift = 0; sample = 0; attach();
+          s = -o.safe; drift = 0; sample = 0; attach();
           A.set(-s * 1.0, 2.0, -6.2); B.set(-s * .7, 2.75, -4.4); M.set(s * .15, 2.5, -3.2); C.set(s * .55, 1.42, -2.4); D.set(s * .62, .42, -2.25);
           for (const p of trail) p.copy(A);
           u.uSolid.value = handScene ? 0 : 1; u.uFrom.value.copy(o.from); u.uTo.value.copy(A); u.uSpread.value.set(1.2, 1.4, .8);
@@ -448,7 +448,7 @@ export function createHallAttacks({ parent, lowQuality = false }) {
           else if (t < hit) { const k = clamp((t - tr) / (hit - tr)) ** 1.25, v = 1 - k; P.set(0, 0, 0).addScaledVector(B, v * v).addScaledVector(M, 2 * v * k).addScaledVector(C, k * k); clench = 1; pitch = lerp(-1.75, -1.05, k); }   // il colpo: accelera fino in faccia
           else { const k = clamp((t - hit) / .22) ** 2; P.lerpVectors(C, D, k); clench = 1; pitch = lerp(-1.05, -.8, k); shake = .07 * k * (1 - ss((t - hit - .22) / .25)); }   // e si schianta a terra
           const lead = o.lead?.() ?? 0; if (Math.abs(lead) > Math.abs(drift)) drift = lead;   // il pugno ti segue un poco: ti passa accanto invece di uscire dall'inquadratura
-          P.x += drift * .42 * ss((t - tr) / .3);
+          P.x += drift * .62 * ss((t - tr) / .3);
           P.x += Math.sin(t * 57) * shake; P.y += Math.cos(t * 49) * shake;
           if (t - sample >= .035) { sample = t; for (let i = trail.length - 1; i > 0; i--) trail[i].copy(trail[i - 1]); }
           trail[0].copy(P);

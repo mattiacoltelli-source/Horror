@@ -1,12 +1,13 @@
 // COMBATTIMENTO NELLA SALA — le regole, senza grafica: i tre colpi, il riconoscimento dello swipe e la schivata.
 // Coordinate locali: x a destra di chi guarda, y in su. 'safe' = verso in cui ci si salva (+1 destra, -1 sinistra).
+// 'cross': il colpo attraversa, cioe' parte dal lato in cui ci si salva e finisce dall'altro (il pugno: da destra a sinistra, ci si salva a destra).
 
 export const LIVES = 3, CHECKPOINT = 1;   // finite le vite si riparte dall'inizio o dal secondo colpo
 // warn: secondi dal preavviso all'impatto; window: durata utile della schivata; at: ritardo del colpo successivo nello stesso passo
 export const PATTERN = [
   { warn: 1.8, window: .9, items: [{ type: 'core', safe: 1 }] },
   { warn: 1.45, window: .72, items: [{ type: 'fracture', safe: 1 }] },
-  { warn: 1.35, window: .66, items: [{ type: 'hand', safe: -1 }] },
+  { warn: 1.35, window: .66, items: [{ type: 'hand', safe: 1, cross: true }] },
 ];
 export const needed = (it) => (it.type === 'blade' ? 'up' : it.type === 'wave' ? 'down' : it.safe > 0 ? 'right' : 'left');
 

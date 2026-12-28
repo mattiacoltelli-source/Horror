@@ -1,17 +1,17 @@
 // COMBATTIMENTO NELLA SALA — la regia. Si aggancia al portale come la sequenza del Pac-Man (A.arm): quando le figure sono arrivate il tempo
-// della sala si ferma e partono i tre colpi (sfera, frattura, mano). Schivati tutti, la pietra si spacca dal centro (hall-rift.js).
+// della sala si ferma e partono i tre colpi (sfera, frattura, mano). Schivati tutti, si passa subito alla scena dopo.
 // Nel gioco: tutte le versioni (?lotta=0 lo spegne), davanti alla scena dell'eclissi (chainCombat). Prova a colpi singoli in labs/lotta/.
 import * as THREE from 'three';
 import { handAt, eyeHeight, ARMS } from './hall-figures.js';
 import { PORTAL } from './hall-portal.js';
 import { LIVES, CHECKPOINT, PATTERN, needed, createDodge, createSwipe } from './hall-combat-rules.js';
 import { createHallAttacks } from './hall-attacks.js';
-import { createHallRift } from './hall-rift.js';
 
 const clamp = (v) => Math.max(0, Math.min(1, v)), ss = (v) => { v = clamp(v); return v * v * (3 - 2 * v); }, lerp = (a, b, k) => a + (b - a) * k;
+const WIN = 1.4;   // secondi tra l'ultimo colpo schivato e la scena dopo
 const FOV = 74, ARROW = { left: 180, right: 0, up: -90, down: 90 };
 
-// suoni di sintesi: carica, passaggio, colpo, schivata, pietra che si spacca
+// suoni di sintesi: carica, passaggio, colpo, schivata, fine
 // bus(): { ctx, out } oppure null (audio spento o in pausa: nel gioco e' audio.bus)
 function createSfx(bus) {
   let ctx = null, out = null, noise = null;
@@ -23,7 +23,6 @@ function createSfx(bus) {
     charge(dur) { tone('sawtooth', 48, 150, .07, dur * .5, dur * .15); hiss(180, 900, .08, dur * .5, dur * .15, 3); },
     pass() { hiss(2400, 260, .35, .06, .4, 1.4); },
     hit() { tone('sine', 110, 28, .7, .005, .5); hiss(900, 90, .5, .005, .45, .6); },
-    crack(i = 0) { hiss(2600, 140, .34 + .08 * i, .004, .3, .8); tone('sine', 76 - 12 * i, 30, .4 + .1 * i, .006, .45); },
     dodged() { tone('triangle', 92, 88, .2, .01, 1.1); tone('sine', 139, 137, .1, .01, 1.1); },
     win() { tone('sawtooth', 30, 62, .28, 1.6, 1.6); hiss(90, 500, .25, 2, 1.2, .8); },
   };
@@ -36,12 +35,7 @@ export function createHallCombat({ group, camera, player = null, controls = null
   const E0 = new THREE.Vector3(), Es = new THREE.Vector3(), AIM = new THREE.Vector3(), Q0 = new THREE.Quaternion(), QA = new THREE.Quaternion(), Q = new THREE.Quaternion(), EU = new THREE.Euler(0, 0, 0, 'YXZ'), V = new THREE.Vector3(), R = new THREE.Vector3(), M4 = new THREE.Matrix4();
   let glide = 1.2, kept = false, A = null, items = [], wait = 0, intro = 0, slow = 0, shake = 0, flash = 0, saved = null, fov0 = 68, ui = null, swipe = null, seen = new Set(), failed = false, owner = null;
 
-  // ---- la frattura a terra: una sola, e solo alla fine
-  let crack = null;
-  const rift = createHallRift({ parent: root, lowQuality, reduced, onJolt: (i) => { shake = Math.max(shake, reduced ? 0 : Math.min(1.1, .5 + .2 * i)); sfx.crack(i); } });
-  const clearCrack = () => { rift.remove(crack); crack = null; };
-
-  // ---- quasi niente interfaccia: tre braci per le vite, un bordo rosso quando colpito, una freccia tenue la prima volta
+  // ---- quasi niente interfaccia: tre braci per le vite, un bordo rosso quando colpito, una freccia tenue la prima volta (e sul pugno, che attraversa)
   const makeUi = () => {
     if (ui) return ui;
     const box = document.createElement('div'); box.id = 'combat-fx'; box.setAttribute('aria-hidden', 'true'); box.style.cssText = 'position:fixed;inset:0;z-index:3;pointer-events:none;overflow:hidden';
@@ -91,7 +85,7 @@ export function createHallCombat({ group, camera, player = null, controls = null
     const P = PATTERN[G.step]; failed = false; G.hits = 0;
     const busy = [];
     items = P.items.map((it, slot) => {
-      const who = attacker(it.safe || 0, busy), delay = it.at || 0; if (who.c) busy.push(who.c);
+      const who = attacker((it.cross ? -1 : 1) * (it.safe || 0), busy), delay = it.at || 0; if (who.c) busy.push(who.c);
       return { it, who, slot, c: who.c, need: needed(it), warn: P.warn, window: P.window, delay, t: -delay, done: false, sfx: false, pass: false, fx: attacks.spawn(it.type, { from: who.from, eyes: who.eyes, hands: who.hands, warn: P.warn, safe: it.safe || 0, delay, lead: () => dodge.x }) };
     });
     onState?.(G);
@@ -129,18 +123,18 @@ export function createHallCombat({ group, camera, player = null, controls = null
     sfx.dodged();
     if (G.single) { wait = 1.6; return; }   // prova di un colpo solo: si ripete
     G.step++; wait = 1.25;
-    if (G.step >= PATTERN.length) { items = []; setState('win'); crack = rift.big(0, -7.4, 7.6, .7); sfx.win(); }
+    if (G.step >= PATTERN.length) { items = []; setState('win'); sfx.win(); }
   }
 
   function pose(dt) {
     if (!camera) return;
     shake = Math.max(0, shake - dt * 2.2);
-    const over = G.state === 'done' ? 1 : G.state === 'win' ? ss((G.t - 4.8) / 1.2) : 0, k = ss(intro / glide), win = G.state === 'win' ? ss(G.t / 1.2) * (1 - over) : 0;   // vinto: si guarda a terra, poi si rialza lo sguardo
+    const over = G.state === 'done' ? 1 : G.state === 'win' ? ss(G.t / WIN) : 0, k = ss(intro / glide);
     Q.slerpQuaternions(Q0, QA, k); R.set(1, 0, 0).applyQuaternion(QA);
     const x = dodge.x, y = dodge.y;
     camera.position.lerpVectors(Es, E0, k); camera.position.x = lerp(Es.x, E0.x, ss((intro / glide - .4) / .6)); camera.position.addScaledVector(R, x);   // prima avanti (oltre il portone), poi di lato camera.position.y += y - .06 * (dodge.dir === 'up' ? clamp((dodge.t - dodge.hold) / .3) * (y > 0 ? 1 : 0) : 0);
     if (shake > .001) { camera.position.x += Math.sin(G.t * 97) * .06 * shake; camera.position.y += Math.cos(G.t * 83) * .05 * shake; }
-    EU.set(-y * .07 - .3 * win, 0, -x * .04 + Math.sin(G.t * 71) * .03 * shake);
+    EU.set(-y * .07, 0, -x * .04 + Math.sin(G.t * 71) * .03 * shake);
     camera.quaternion.copy(Q).multiply(QA.clone().setFromEuler(EU));
     const f = lerp(fov0, FOV, k * (1 - over)); if (Math.abs(camera.fov - f) > .02) { camera.fov = f; camera.updateProjectionMatrix(); }
     player?.forward?.set(0, 0, -1).applyQuaternion(camera.quaternion);
@@ -161,23 +155,23 @@ export function createHallCombat({ group, camera, player = null, controls = null
   // avvia (o riavvia) dal colpo indicato; single: ripete sempre quello
   G.start = ({ step = 0, single = false, immortal = false } = {}) => {
     if (!A) return false;
-    attacks.clear(); clearCrack(); dodge.reset(); swipe?.reset(); seen = new Set();
+    attacks.clear(); dodge.reset(); swipe?.reset(); seen = new Set();
     Object.assign(G, { step, single, immortal, lives: LIVES, last: '', falls: 0, mercy: false }); items = []; still(); wait = Math.max(1.3, glide + .6 - intro); slow = 0; flash = 0; failed = false;
     showLives(); setState('fight'); return true;
   };
-  G.stop = () => { if (!A) return; still(); attacks.clear(); clearCrack(); dodge.reset(); items = []; if (ui) { ui.box.style.display = 'none'; } setState('ready'); };
+  G.stop = () => { if (!A) return; still(); attacks.clear(); dodge.reset(); items = []; if (ui) { ui.box.style.display = 'none'; } setState('ready'); };
   G.swipe = swiped;
   G.info = () => ({ state: G.state, step: G.step, lives: G.lives, hits: G.hits, last: G.last, items: items.map((i) => ({ type: i.it.type, need: i.need, left: i.warn - i.t, done: i.done })), x: dodge.x, y: dodge.y });
 
   G.update = (real, cameraRef) => {
     if (G.state === 'idle') return;
     camera = cameraRef || camera;
-    if (kept) { rift.update(real); rift.fade(real * .12); if (crack) crack.material.opacity = Math.max(0, crack.material.opacity - real * .12); return; }   // passata la mano: la crepa si spegne piano
+    if (kept) return;
     controls?.consumeLook?.();
     attacks.tick(real);
     slow = Math.max(0, slow - real); const dt = real * (slow > 0 ? .35 : 1);
     G.t += dt; intro += real; flash = Math.max(0, flash - real * 1.6);
-    dodge.step(dt); attacks.update(dt); rift.update(dt);
+    dodge.step(dt); attacks.update(dt);
     if (ui) { ui.box.style.display = G.state === 'ready' ? 'none' : ''; ui.red.style.opacity = Math.max(flash, G.state === 'fight' ? (LIVES - G.lives) * .14 : 0).toFixed(3); }
     if (G.state === 'fight') {
       if (!items.length) { wait -= dt; if (wait <= 0) launch(); }
@@ -185,43 +179,41 @@ export function createHallCombat({ group, camera, player = null, controls = null
       for (const i of items) {
         i.t += dt;
         if (i.t >= 0 && !i.sfx) { i.sfx = true; sfx.charge(i.warn); }
-        if (!i.done && i.t >= 0 && !seen.has(i.need) && !arrow) arrow = i.need;
+        if (!i.done && i.t >= 0 && !seen.has(i.it.cross ? 'cross' : i.need) && !arrow) arrow = i.need;
         if (i.c) i.c.lean = 1.6 * ss((i.t - .05) / (i.warn * .45)) * (1 - ss((i.t - i.warn + .15) / .6));
         if (i.who.hands) { i.who.raise = raise(i.t, i.warn); A.cast(i.slot, i.c, i.who.raise); }
-        if (!i.done && i.t >= i.warn) { impact(i); seen.add(i.need); }
+        if (!i.done && i.t >= i.warn) { impact(i); seen.add(i.it.cross ? 'cross' : i.need); }
       }
       if (ui) { ui.arrow.style.opacity = arrow ? .55 : 0; if (arrow) ui.arrow.style.transform = `rotate(${ARROW[arrow]}deg)`; }
       if (items.length && items.every((i) => i.done && i.t > i.warn + .6)) { items = []; endStep(); }
     } else if (G.state === 'win') {
-      // dal centro la pietra si spacca e si allarga a strappi (hall-rift.js): qui, nel gioco, si aprira' il soffitto
-      if (ui) { ui.arrow.style.opacity = 0; ui.lives.style.opacity = Math.max(0, 1 - G.t); }
-      shake = Math.max(shake, reduced ? 0 : .35 * ss((G.t - 1) / 2) * (1 - ss((G.t - 4.8) / .8)));
-      if (G.t > 6) { setState('done'); onWin?.(G); G.onWin?.(G); }
+      if (ui) { ui.arrow.style.opacity = 0; ui.lives.style.opacity = Math.max(0, 1 - G.t / WIN); }
+      if (G.t > WIN) { setState('done'); onWin?.(G); G.onWin?.(G); }
     }
     if (ui && G.state !== 'win') ui.lives.style.opacity = 1;
     if (!kept) pose(real);
   };
 
   G.prepare = async (renderer, cam, scene) => {
-    await attacks.ready; await rift.ready;
+    await attacks.ready;
     const was = root.visible; root.visible = true; root.position.set(0, -60, 0);
-    try { await attacks.warm(renderer, cam, scene, [...new Set(PATTERN.flatMap((P) => P.items.map((it) => it.type)))]); await rift.warm(renderer, cam, scene); } finally { root.visible = was; }
+    try { await attacks.warm(renderer, cam, scene, [...new Set(PATTERN.flatMap((P) => P.items.map((it) => it.type)))]); } finally { root.visible = was; }
   };
   const free = () => { if (saved && player) { player.frozen = saved.frozen; player.motionOwner = saved.owner; if (controls) controls.lookOnly = saved.lookOnly; saved = null; } };
-  // vinto: si restituisce la vista a chi viene dopo (l'eclissi), dallo sguardo attuale; la crepa resta e si spegne
+  // vinto: si restituisce la vista a chi viene dopo (l'eclissi), dallo sguardo attuale
   G.handoff = () => {
     kept = true; still(); attacks.clear(); dodge.reset(); items = []; if (ui) ui.box.style.display = 'none';
     if (player) { EU.setFromQuaternion(camera.quaternion, 'YXZ'); player.yaw = EU.y; player.pitch = EU.x; }
     free();
   };
   G.release = () => {
-    still(); attacks.clear(); clearCrack(); dodge.reset(); items = []; root.visible = false; if (ui) ui.box.style.display = 'none';
+    still(); attacks.clear(); dodge.reset(); items = []; root.visible = false; if (ui) ui.box.style.display = 'none';
     free();
     if (G.state !== 'idle' && !kept && camera) { camera.fov = fov0; camera.updateProjectionMatrix(); }
     G.state = 'idle'; kept = false; intro = 0;
   };
   G.reset = G.release;
-  G.dispose = () => { G.release(); swipe?.dispose(); ui?.box.remove(); attacks.dispose(); rift.dispose(); group.remove(root); };
+  G.dispose = () => { G.release(); swipe?.dispose(); ui?.box.remove(); attacks.dispose(); group.remove(root); };
   return G;
 }
 
