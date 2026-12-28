@@ -296,9 +296,8 @@ def ribbon(name, pts, w, look, bone, d=4.):                               # cing
     c = curve([(i / (len(pts) - 1), *p, 0) for i, p in enumerate(pts)])
     def f(U, V): C = c(U)[..., :3]; T = norm(c(np.minimum(1, U + .02))[..., :3] - c(np.maximum(0, U - .02))[..., :3]); o = norm(C * [1, 0, 1] - [30, 0, -4]); b = np.cross(T, o); k = 2 * V - 1; return C + b * (k * w / 2)[..., None] + o * (1.3 * (1 - k * k) - .6)[..., None]
     patch(name, f, 15, 5, look, bone, d)
-# spalline di cuoio dal collare alle coppe, e la piastrina a punta sotto la gola
+# spalline di cuoio dal collare alle coppe
 ribbon('spallina', [(22, 172, 17), (33, 183, 24), (41, 198, 33), (44, 214, 40)], 7., strap(3, RED), one('chest'))
-patch('gorgiera', plaque([(168, 240, 278), (180, 238, 280), (196, 256.5, 261.5)], 17, 3, 9), 17, 14, lambda U, V, P: edge(steel(P, .62, 3), np.minimum(np.minimum(U, 1 - U) * 34, V * 28), .9, 1.3, .9), one('chest'), 5, both=False)
 hang = lambda P: {'hips': .8 + 0 * P[..., 0], 'thighL': .2 + 0 * P[..., 0]}
 ribbon('tirante1', [(17, 352, 41), (36, 361, 42.5), (55, 368, 38), (74, 372, 26)], 6., strap(4, (72, 34, 31)), hang); ribbon('tirante2', [(20, 366, 40), (38, 372, 41.5), (57, 384, 38), (78, 396, 24)], 5., strap(5, (66, 36, 32)), hang)
 
