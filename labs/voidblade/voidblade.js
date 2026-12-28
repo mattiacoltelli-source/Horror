@@ -63,13 +63,55 @@ export function sword({ data, map, emissive }, { tint = 0xffffff, glow = 1.8, em
   const g = new THREE.Group(); g.name = 'spada';
   const steel = std('lama', { color: tint, map, emissiveMap: emissive, emissive: 0xffffff, emissiveIntensity: glow, metalness: .55, roughness: .36, alphaTest: .5, side: THREE.DoubleSide, transparent: opacity < 1, opacity });
   if (ember) { steel.emissiveMap = map; steel.emissive.set(ember); }
-  const black = std('vuoto', { color: 0x000000, roughness: 1, metalness: 0, envMapIntensity: 0 }), ring = std('anello', { color: 0x200004, emissive: 0xff2434, emissiveIntensity: 1.6 });
   add(g, partGeometry(data), steel);
-  const r = data.holeR;
-  add(g, new THREE.SphereGeometry(r * 1.05, 24, 16), black, data.hole);
-  add(g, new THREE.TorusGeometry(r * 1.42, r * .1, 8, 40), ring, data.hole, [0, PI / 2, 0]);
-  add(g, new THREE.TorusGeometry(r * 2.3, r * .05, 5, 48), ring, data.hole, [PI / 2 - .45, PI / 2, 0], [1, .22, 1]);
+  const hole = blackHole(data.holeR); hole.group.position.set(...data.hole); g.add(hole.group);
+  g.userData.tick = hole.tick; g.userData.perGlb = hole.perGlb;
   return g;
+}
+
+// il buco nero dell'elsa: sfera nera, anello di luce che resta tondo da ogni lato, disco di accrescimento che gira, faville che ci cadono dentro,
+// schegge in orbita. r = raggio del buco. Gli shader sono solo a schermo: perGlb() lascia al loro posto due anelli semplici.
+function blackHole(r) {
+  const group = new THREE.Group(); group.name = 'buco-nero';
+  const uT = { value: 0 }, glow = (o) => new THREE.ShaderMaterial({ uniforms: { uT }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, ...o });
+  add(group, new THREE.SphereGeometry(r * 1.22, 32, 22), std('vuoto', { color: 0x000000, roughness: 1, metalness: 0, envMapIntensity: 0 }));
+  const halo = add(group, new THREE.SphereGeometry(r * 2.2, 40, 28), glow({
+    vertexShader: 'varying vec3 vN,vV,vP;void main(){vP=position;vN=normalize(normalMatrix*normal);vec4 mv=modelViewMatrix*vec4(position,1.);vV=-mv.xyz;gl_Position=projectionMatrix*mv;}',
+    fragmentShader: `uniform float uT;varying vec3 vN,vV,vP;void main(){float d=abs(dot(normalize(vN),normalize(vV))),f=sqrt(max(0.,1.-d*d))*2.2;   // distanza dal centro, in raggi
+      float w=sin(vP.y*180.+uT*3.1)*sin(vP.z*160.-uT*2.3)*.5+.5;
+      float ring=exp(-pow((f-1.3)/.075,2.))*(1.05+.35*w),soft=smoothstep(1.2,1.34,f)*exp(-max(f-1.3,0.)*3.4)*(.45+.2*w)*(1.-smoothstep(1.85,2.18,f));
+      gl_FragColor=vec4(vec3(1.,.1,.13)*(ring+soft)+vec3(.25,.7,.6)*ring*ring*.55,1.);}` }));
+  const disk = add(group, new THREE.RingGeometry(r * 1.32, r * 3.2, 80, 6), glow({ side: THREE.DoubleSide,
+    vertexShader: `varying vec2 vP;void main(){vP=position.xy/${r.toFixed(5)};gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `uniform float uT;varying vec2 vP;void main(){float q=length(vP),a=atan(vP.y,vP.x);
+      float s=.5+.5*sin(a*2.+q*5.5-uT*5.),t=.5+.5*sin(a*5.-q*8.-uT*8.+sin(a*3.+uT*2.)*2.);
+      float g=smoothstep(1.32,1.6,q)*(1.-smoothstep(1.9,3.15,q))*(.18+.82*s*s)*(.55+.45*t)+exp(-pow((q-1.55)/.09,2.))*.7;
+      gl_FragColor=vec4(vec3(1.,.12,.14)*g+vec3(.2,.65,.55)*pow(g,3.)*.6,1.);}` }), [0, 0, 0], [0, .42, 0]);
+  const N = 34, seed = new Float32Array(N); for (let i = 0; i < N; i++) seed[i] = (i * .618) % 1;
+  const sparksGeo = new THREE.BufferGeometry(); sparksGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); sparksGeo.setAttribute('seed', new THREE.BufferAttribute(seed, 1));
+  const sparks = new THREE.Points(sparksGeo, glow({
+    vertexShader: `uniform float uT;attribute float seed;varying float vK;void main(){float k=fract(seed*7.+uT*(.32+seed*.25));vK=k;
+      float d=${r.toFixed(5)}*mix(3.6,1.2,k*k),a=seed*43.+uT*1.6+k*k*9.;vec3 p=vec3(cos(a)*d,sin(a)*d,sin(seed*91.)*d*.12*(1.-k));
+      vec4 mv=modelViewMatrix*vec4(p,1.);gl_PointSize=clamp(9./-mv.z,1.5,6.)*(1.4-k*.6);gl_Position=projectionMatrix*mv;}`,
+    fragmentShader: 'varying float vK;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vec3(1.,.4,.35)*max(0.,1.-r*r)*smoothstep(0.,.25,vK)*(1.-smoothstep(.85,1.,vK)),1.);}' }));
+  sparks.frustumCulled = false; disk.add(sparks);
+  const stone = std('schegge', { color: 0x514449, emissive: 0x3c0710, metalness: .6, roughness: .4, flatShading: true });
+  const rocks = Array.from({ length: 8 }, (_, i) => add(group, new THREE.OctahedronGeometry(r * (i % 2 ? .24 : .4)), stone, [0, 0, 0], [0, 0, 0], [.45, .55, 1.45]));
+  // solo per il .glb
+  const still = new THREE.Group(); still.name = 'buco-anelli'; still.visible = false; group.add(still);
+  const ring = std('anello', { color: 0x200004, emissive: 0xff2434, emissiveIntensity: 1.6 });
+  add(still, new THREE.TorusGeometry(r * 1.34, r * .08, 8, 40), ring, [0, 0, 0], [0, PI / 2, 0]);
+  add(still, new THREE.TorusGeometry(r * 2.2, r * .05, 5, 48), ring, [0, 0, 0], [0, .42, 0]);
+  const tick = (t) => {
+    uT.value = t % 600;
+    rocks.forEach((m, i) => {     // orbitano nel piano del piatto della lama, ognuna col suo passo
+      const a = i / 8 * PI * 2 + t * (.55 + (i % 3) * .08) + Math.sin(t * .7 + i) * .12, d = r * (2.75 + (i % 2) * .7 + Math.sin(t * 1.3 + i * 2.1) * .14);
+      m.position.set(Math.sin(t * .9 + i * 1.7) * r * .5, Math.sin(a) * d, Math.cos(a) * d); m.rotation.set(-a + Math.sin(t + i) * .3, i, t * .8 + i);
+    });
+    const k = 1 + Math.sin(t * 5.3) * .025 + Math.sin(t * 8.1) * .015; halo.scale.setScalar(k);
+  };
+  tick(0);
+  return { group, tick, perGlb() { group.remove(halo, disk); still.visible = true; } };
 }
 
 // ---------------------------------------------------------------- pose
@@ -104,9 +146,57 @@ const THROUGH = P({ ...STANCE, hips: [.06, .84, .08], hr: [0, .4, 0], sp: [.2, .
 const SKY = P({ footL: [.24, .1, .06], footR: [-.24, .1, -.04], hips: [0, .97, 0], sp: [-.04, 0, 0], ch: [-.1, -.12, 0], head: [-.22, 0, 0], handR: [-.34, 2.04, .08], elbowR: [-1, 0, -.4], handL: [.52, .96, .12], elbowL: [1, 0, -.6], blade: [.12, 1, .06], up: [0, 0, -1], capeB: .3 });
 const AIM = P({ footL: [.26, .1, .2], footR: [-.25, .1, -.2], yawL: .1, yawR: -.7, kneeL: [.2, 0, 1], kneeR: [-.7, 0, 1], hips: [0, .93, .03], hr: [0, .12, 0], sp: [.06, .1, 0], ch: [.02, .2, 0], head: [.05, -.35, 0], handR: [-.16, 1.4, .52], elbowR: [-1, -.7, 0], handL: [.46, .95, -.04], elbowL: [1, 0, -.5], blade: [.42, .2, .89], up: [0, 1, 0], capeB: .25 });
 const GUARD = P({ footL: [.32, .1, .06], footR: [-.32, .1, -.1], yawL: .45, yawR: -.45, kneeL: [.7, 0, 1], kneeR: [-.7, 0, 1], hips: [0, .84, -.03], sp: [.14, 0, 0], ch: [.06, -.1, 0], head: [.08, .08, 0], handR: [-.2, 1.1, .36], elbowR: [-1, -.6, -.1], handL: [0, .96, .34], elbowL: [1, -.7, -.1], blade: [.62, .74, .22], up: [-.7, .7, 0], two: 1, capeB: .12 });
-const RAISE = P({ ...STANCE, hips: [0, .96, -.06], sp: [-.1, 0, 0], ch: [-.16, 0, 0], head: [-.05, 0, 0], handR: [-.1, 1.98, .04], elbowR: [-1, 0, .2], handL: [.1, 1.9, .04], elbowL: [1, 0, .2], blade: [0, .55, -.83], up: [0, 1, .6], two: 1, capeB: .25 });
-const SLAM = P({ footL: [.28, .1, .3], footR: [-.28, .14, -.3], yawL: .2, yawR: -.5, kneeL: [.2, 0, 1], kneeR: [-.4, -.6, 1], hips: [0, .7, .08], sp: [.36, 0, 0], ch: [.24, 0, 0], head: [-.4, 0, 0], handR: [-.08, .98, .56], elbowR: [-1, .3, -.2], handL: [.08, .9, .52], elbowL: [1, .3, -.2], blade: [0, -.77, .64], up: [0, .6, .77], two: 1, capeB: .75 });
 const KNEEL = P({ footL: [.2, .1, .28], footR: [-.2, .14, -.48], yawL: .15, yawR: -.2, kneeL: [.2, 0, 1], kneeR: [-.2, -1, .5], hips: [0, .56, -.06], sp: [.3, -.05, 0], ch: [.22, -.05, 0], head: [-.2, .05, 0], handR: [-.66, .9, -.08], elbowR: [-.4, .2, -1], handL: [.2, .12, .46], elbowL: [1, .4, -.3], blade: [-.82, .42, .2], up: [0, 1, 0], capeB: .7 });
+
+// curva continua che passa per le pose scritte senza superarle e senza fermarsi a ognuna (PCHIP, come le mosse di suor Agnese)
+export const curve = (list) => {
+  const T = list.map((k) => k[0]), Y = list.map((k) => Object.values(k[1]).flat()), shape = list[0][1], n = T.length, D = Y.map((r) => r.map(() => 0));
+  for (let c = 0; c < Y[0].length; c++) for (let i = 1; i < n - 1; i++) {
+    const h0 = T[i] - T[i - 1], h1 = T[i + 1] - T[i], d0 = (Y[i][c] - Y[i - 1][c]) / h0, d1 = (Y[i + 1][c] - Y[i][c]) / h1;
+    if (d0 * d1 > 0) D[i][c] = (3 * (h0 + h1)) / ((2 * h1 + h0) / d0 + (h1 + 2 * h0) / d1);
+  }
+  return (t) => {
+    t = Math.min(T[n - 1], Math.max(T[0], t)); let i = 0; while (i < n - 2 && t > T[i + 1]) i++;
+    const h = T[i + 1] - T[i], u = (t - T[i]) / h, a = u * u * (3 - 2 * u), b = u * (1 - u) * (1 - u) * h, c = -u * u * (1 - u) * h;
+    let j = 0; const next = () => { const v = Y[i][j] * (1 - a) + Y[i + 1][j] * a + D[i][j] * b + D[i + 1][j] * c; j++; return v; };
+    const out = {}; for (const k in shape) out[k] = Array.isArray(shape[k]) ? shape[k].map(next) : next(); return out;
+  };
+};
+
+// ---- lo schianto: il fendente dall'alto di suor Agnese (js/world/abbess-moves.js). L'impugnatura comanda e le mani la seguono.
+// s = impugnatura rispetto al bacino, a = angolo della lama nel piano del taglio (0 in alto, 90 avanti, negativo dietro la schiena),
+// h = bacino (x, abbassamento, z), hr/v/c = bacino, ventre, petto; D/S = piede destro e sinistro (x, z, altezza); g = gomiti larghi; k = ginocchio di dietro giu'
+const SLAM_GUARD = { s: [-.02, .2, .38], a: 55, h: [0, .07, .04], hr: [.02, -.12, 0], v: [.04, .04, 0], c: [.04, .04, 0], D: [-.17, .12, .1], S: [.2, -.14, .1], g: .2, k: 0, cape: .12 };
+const SLAM_DOWN = { s: [0, .06, .5], a: 138, h: [0, .3, .1], hr: [.12, 0, 0], v: [.34, 0, 0], c: [.23, 0, 0], D: [-.19, .36, .1], S: [.21, -.3, .13], g: .2, k: 1, cape: .6 };
+const slamCut = curve([
+  [.32, SLAM_GUARD],
+  [.52, { ...SLAM_GUARD, s: [-.03, .6, .3], a: 0, h: [0, .04, 0], hr: [0, -.14, 0], v: [-.02, -.02, 0], c: [-.05, -.03, 0], D: [-.18, .17, .17], g: .65, cape: .2 }],
+  [.66, { ...SLAM_GUARD, s: [-.03, .84, .1], a: -56, h: [-.01, .03, -.05], hr: [-.04, -.16, 0], v: [-.1, -.03, 0], c: [-.17, -.04, 0], D: [-.19, .26, .2], g: 1, cape: .24 }],
+  [.8, { ...SLAM_GUARD, s: [-.03, .87, .06], a: -68, h: [-.01, .01, -.05], hr: [-.04, -.17, 0], v: [-.12, -.03, 0], c: [-.19, -.04, 0], D: [-.19, .31, .17], g: 1, cape: .26 }],
+  [.88, { ...SLAM_GUARD, s: [-.01, .72, .4], a: -8, h: [0, .08, .07], hr: [.03, -.06, 0], v: [.08, 0, 0], c: [.05, 0, 0], D: [-.19, .36, .11], S: [.21, -.24, .11], g: .65, k: .2, cape: .4 }],
+  [.93, { ...SLAM_GUARD, s: [0, .42, .54], a: 66, h: [0, .18, .11], hr: [.08, 0, 0], v: [.22, 0, 0], c: [.15, 0, 0], D: [-.19, .37, .1], S: [.21, -.28, .12], g: .35, k: .6, cape: .55 }],
+  [.975, SLAM_DOWN],
+  [1.12, { ...SLAM_DOWN, s: [0, .02, .5], a: 143, h: [0, .34, .1], v: [.39, 0, 0], c: [.27, 0, 0], cape: .8 }],
+  [1.4, { ...SLAM_DOWN, cape: .5 }],
+  [2.0, { ...SLAM_DOWN, a: 137, h: [0, .29, .09], cape: .3 }],
+  [2.4, { ...SLAM_GUARD, s: [-.02, .24, .42], a: 82, h: [0, .12, .06], v: [.1, .04, 0], c: [.08, .04, 0], D: [-.19, .22, .12], S: [.2, -.18, .1], k: .2, cape: .2 }]]);
+function slamPose(t) {
+  const k = slamCut(t), a = k.a * PI / 180, y = .99 - k.h[1], elbow = (s) => [s * (.45 + .5 * k.g), -(.9 - .75 * k.g), -.25 + .6 * k.g];
+  const P_ = P({
+    hips: [k.h[0], y, k.h[2]], hr: k.hr, sp: k.v, ch: k.c, head: [-(k.v[0] + k.c[0]) * .75, -(k.hr[1] + k.v[1] + k.c[1]) * .8, 0],   // gli occhi restano sul bersaglio
+    handR: [k.s[0], y + .08 + k.s[1] * 1.1, k.h[2] * .5 + k.s[2] * 1.05], elbowR: elbow(-1), elbowL: elbow(1),
+    blade: [0, Math.cos(a), Math.sin(a)], up: [0, -Math.sin(a), Math.cos(a)], two: 1,
+    footR: [k.D[0], k.D[2], k.D[1]], footL: [k.S[0], k.S[2], k.S[1]], yawR: -.22, yawL: .4, kneeR: [-.3, 0, 1], kneeL: [.3, -.6 * k.k, 1], capeB: k.cape,
+  });
+  // dalla posa ferma alla guardia a due mani, e ritorno: la lama ci gira per l'arco piu' corto
+  const f = t < .32 ? t / .32 : t > 2.4 ? 1 - (t - 2.4) / .4 : 1;
+  if (f >= 1) return P_;
+  const e = THREE.MathUtils.smootherstep(Math.max(0, f), 0, 1), out = mix(IDLE, P_, e);
+  const grip = (p) => { const d = V(...p.blade).normalize(), u = V(...p.up); u.addScaledVector(d, -u.dot(d)).normalize(); return basisQ(V().crossVectors(u, d), u, d); }, q = grip(IDLE).slerp(grip(P_), e);
+  out.blade = V(0, 0, 1).applyQuaternion(q).toArray(); out.up = V(0, 1, 0).applyQuaternion(q).toArray();
+  out.two = Math.min(1, e * 1.7);   // la sinistra afferra presto: il suo polso non si ribalta a meta' strada
+  return out;
+}
 
 function walk(t) {   // un passo doppio al secondo e due decimi; si cammina sul posto (chi usa il modello lo fa avanzare)
   const p = t / 1.2 * PI * 2, leg = (ph) => { const c = Math.cos(p + ph), s = Math.sin(p + ph); return [c * .26, .1 + Math.max(0, -s) * .12]; };
@@ -121,7 +211,7 @@ export const MOVES = {
   slash: { label: 'Fendente', dur: 2.2, pose: track([[0, IDLE], [.6, WIND], [.82, CUT, 'in'], [1.02, THROUGH, 'out'], [1.5, THROUGH], [2.2, IDLE]]) },
   lightning: { label: 'Fulmine', dur: 3, pose: track([[0, IDLE], [.35, P({ hips: [0, .9, 0], sp: [.14, 0, 0], handR: [-.44, .8, .1], blade: [-.2, -.9, .35] })], [.9, SKY, 'out'], [2.3, SKY], [3, IDLE]]) },
   blackhole: { label: 'Buco nero', dur: 3.2, pose: track([[0, IDLE], [.4, P({ ...STANCE, hips: [0, .9, -.05], ch: [0, -.35, 0], handR: [-.38, 1.2, .02], elbowR: [-1, -.5, -.6], blade: [-.1, .5, .85] })], [.8, AIM, 'out'], [2.5, AIM], [3.2, IDLE]]) },
-  slam: { label: 'Schianto', dur: 2.8, pose: track([[0, IDLE], [.7, RAISE], [.92, SLAM, 'in'], [2.1, SLAM], [2.8, IDLE]]) },
+  slam: { label: 'Schianto', dur: 2.8, pose: slamPose },
   guard: { label: 'Parata', dur: 2.2, pose: track([[0, IDLE], [.35, GUARD, 'out'], [1.6, GUARD], [2.2, IDLE]]) },
   summon: { label: 'Evocazione', dur: 4, pose: track([[0, IDLE], [.5, P({ ...SKY, handR: [-.5, 1.5, 0], blade: [-.4, .9, 0], two: 0 })], [.95, KNEEL, 'in'], [2.8, KNEEL], [4, IDLE]]) },
 };
@@ -169,7 +259,7 @@ export async function createVoidblade() {
   const tube = (bone, l, r0, r1) => add(B[bone], new THREE.CylinderGeometry(r0, r1, l, 12, 1, true), M.mail, [0, -l / 2, 0]);
   const ball = (bone, r, pos = [0, 0, 0], scale = [1, 1, 1]) => add(B[bone], new THREE.SphereGeometry(r, 12, 8), M.mail, pos, [0, 0, 0], scale);
   for (const k of ['L', 'R']) {
-    tube('shoulder' + k, len('shoulder' + k, 'elbow' + k), .058, .046); ball('shoulder' + k, .066);
+    tube('shoulder' + k, len('shoulder' + k, 'elbow' + k), .068, .048); ball('shoulder' + k, .082);
     tube('elbow' + k, len('elbow' + k, 'hand' + k), .046, .034); ball('elbow' + k, .048);
     tube('thigh' + k, len('thigh' + k, 'knee' + k), .078, .056); ball('thigh' + k, .08);
     tube('knee' + k, len('knee' + k, 'foot' + k), .054, .042); ball('knee' + k, .058); ball('foot' + k, .046);
@@ -209,7 +299,8 @@ export async function createVoidblade() {
       const [elbow, wrist, side] = ik(sh, target, V(...s['elbow' + k]), L.arm, L.fore), hintZ = side.clone().negate();
       put('shoulder' + k, limbQ(elbow.clone().sub(sh), hintZ)); const fore = limbQ(wrist.clone().sub(elbow), hintZ); put('elbow' + k, fore);
       put('hand' + k, k === 'R' ? grip.clone() : fore.clone().slerp(grip, s.two));
-      follow('pauldron' + k, rest[k].arm, elbow.clone().sub(sh), .34);
+      const raised = THREE.MathUtils.smoothstep(elbow.clone().sub(sh).normalize().y, -.5, .7);   // a braccio alzato lo spallaccio lo segue di piu'
+      follow('pauldron' + k, rest[k].arm, elbow.clone().sub(sh), .34 + .28 * raised);
     }
     const lean = s.hr[0] + s.sp[0] + s.ch[0];
     B.cape0.quaternion.copy(euler([s.capeB * .55 - lean * .7, 0, s.capeS])); B.cape1.quaternion.copy(euler([s.capeB * .35, 0, s.capeS * .7]));
@@ -229,6 +320,7 @@ export async function createVoidblade() {
   const reach = blades.data.tip;
   return {
     group, bones: B, clips, sword: blade, materials: M,
+    update: (t) => blade.userData.tick(t),   // il buco nero dell'elsa si muove
     tip: (out = V(), at = reach) => blade.localToWorld(out.set(0, 0, at)),
     dispose() { group.traverse((o) => o.geometry?.dispose()); Object.values(M).forEach((m) => { m.map?.dispose(); m.dispose(); }); group.removeFromParent(); },
   };

@@ -2,7 +2,7 @@
 // Modello dalle viste fotografiche (tools/voidblade/build.py).
 // await createTitan() -> { group, core, update(t, rise) }. In origine il terreno; e' alto circa 4.4 m e va messo dietro il cavaliere.
 import * as THREE from 'three';
-import { json, texture, std, partGeometry, add, bake, gauntlet, segment, sword, swordAssets, MOVES, ik, limbQ, basisQ, euler, track, V as v3 } from './voidblade.js';
+import { json, texture, std, partGeometry, add, bake, gauntlet, segment, sword, swordAssets, MOVES, ik, limbQ, basisQ, euler, track, curve, V as v3 } from './voidblade.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
 
@@ -19,6 +19,7 @@ const OVER = P({ lean: [-.18, 0, 0], head: [.05, 0, 0], R: [-.56, 3.7, .15], eR:
 const PLUNGE = P({ lean: [.42, -.12, 0], head: [-.22, 0, 0], R: [-1.1, 2.2, 1.4], eR: [-1, .2, -.3], two: 1, blade: [-.1, -.96, .26], up: [0, .26, .97] });
 const VORTEX = P({ lean: [.08, -.3, 0], head: [.1, .25, 0], R: [-1.55, 1.35, .35], L: [1.15, 2.15, 1.3], eL: [1, -.6, -.2], blade: [-.35, -.93, .1] });
 const WARD = P({ lean: [.1, 0, 0], head: [.16, 0, 0], R: [-.7, 2.05, 1.05], eR: [-1, -.7, -.1], two: 1, blade: [.72, .66, .2], up: [-.66, .72, 0] });
+const READY = P({ lean: [.05, -.08, 0], R: [-.45, 2.05, 1.15], eR: [-1, -.7, -.1], two: 1, blade: [0, .57, .82], up: [0, -.82, .57] });
 const still = (dur) => (t) => { const b = Math.sin(t / dur * PI * 2); return { ...REST_POSE, R: [-1.3, 1.25 + b * .05, .6], L: [1.3, 1.15 - b * .06, .5] }; };
 const POSES = {
   idle: still(4),
@@ -26,7 +27,9 @@ const POSES = {
   slash: track([[0, REST_POSE], [.6, BACK], [.82, P({ lean: [.12, 0, 0], R: [-.8, 2.45, 1.25], eR: [-1, -.3, 0], two: 1, blade: [.1, .15, .98], up: [0, 1, 0] }), 'in'], [1.05, SWEEP, 'out'], [1.55, SWEEP], [2.2, REST_POSE]]),
   lightning: track([[0, REST_POSE], [.35, P({ lean: [.12, 0, 0] })], [.95, HIGH, 'out'], [2.3, HIGH], [3, REST_POSE]]),
   blackhole: track([[0, REST_POSE], [.4, P({ lean: [0, .3, 0], L: [1.1, 1.8, -.2] })], [.85, VORTEX, 'out'], [2.5, VORTEX], [3.2, REST_POSE]]),
-  slam: track([[0, REST_POSE], [.7, OVER], [.92, PLUNGE, 'in'], [2.1, PLUNGE], [2.8, REST_POSE]]),
+  slam: curve([[0, REST_POSE], [.24, READY], [.46, P({ lean: [-.08, -.1, 0], R: [-.5, 3.1, .85], eR: [-1, -.3, 0], two: 1, blade: [0, 1, 0], up: [0, 0, 1] })], [.66, OVER], [.8, P({ ...OVER, lean: [-.22, 0, 0], R: [-.56, 3.72, .08], blade: [-.12, .37, -.92], up: [0, .92, .37] })],
+    [.88, P({ lean: [.08, 0, 0], R: [-.7, 3.2, 1.0], eR: [-1, -.2, .2], two: 1, blade: [-.1, .99, -.1], up: [0, .1, .99] })], [.93, P({ lean: [.24, -.06, 0], R: [-1.0, 2.7, 1.38], eR: [-1, .1, -.1], two: 1, blade: [-.1, .4, .91], up: [0, -.91, .4] })],
+    [.975, PLUNGE], [1.12, P({ ...PLUNGE, lean: [.47, -.12, 0], R: [-1.25, 2.08, 1.45] })], [2.0, PLUNGE], [2.4, READY], [2.8, REST_POSE]]),
   guard: track([[0, REST_POSE], [.35, WARD, 'out'], [1.6, WARD], [2.2, REST_POSE]]),
   summon: track([[0, EMERGE], [1.4, EMERGE], [2.3, P({ lean: [-.08, 0, 0], R: [-1.65, 2.5, .6], L: [1.65, 2.5, .6], armed: 0 }), 'out'], [2.9, P({ R: [-1.65, 2.5, .6], L: [1.65, 2.5, .6], armed: 0 })], [4, REST_POSE]]),
 };
@@ -152,6 +155,7 @@ export async function createTitan() {
       if (from && blend < 1) { blend = Math.min(1, blend + .07); const o = {}; for (const k in pose) o[k] = Array.isArray(pose[k]) ? pose[k].map((v, i) => from[k][i] + (v - from[k][i]) * blend) : from[k] + (pose[k] - from[k]) * blend; pose = o; }
       last = pose; solve(pose);
       torso.position.y = -1.4 + Math.sin(t * 1.3) * .03 * rise; core.rotation.z = -t * 1.6; smoke.value = t;
+      spear.userData.tick(t);
       skirt.rotation.set(Math.sin(t * 1.7) * .02, 0, Math.sin(t * 1.1) * .018);
       wisps.forEach((m, i) => {
         const k = (t * (.22 + (i % 5) * .03) + i * .137) % 1, s = i % 2 ? 1 : -1, low = i % 5 < 2;

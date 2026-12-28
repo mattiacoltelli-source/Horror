@@ -10,6 +10,7 @@ Personaggio per giochi futuri, **non collegato a NON GIRARTI**. Si guarda su `la
 | `fx.js` | scie, fulmine, buco nero, crepe (solo three.js, non stanno nei `.glb`) |
 | `*.json`, `*.webp` | geometria e texture generate da `tools/voidblade/build.py` |
 
+- Il buco nero nell'elsa e' 3D e animato (shader in `voidblade.js`); nei `.glb` restano sfera, anelli e schegge fermi.
 - Il modello nasce dalle viste fotografiche in `tools/voidblade/src/`: `python3 -I tools/voidblade/build.py`.
 - Mosse (stessi nomi nei due file): `idle walk slash lightning blackhole slam guard summon`.
 - Unita' in metri, guarda verso +Z, piedi a y=0. L'avatar va circa 1 m dietro il cavaliere. `walk` e' sul posto.

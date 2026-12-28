@@ -72,7 +72,7 @@ cv.onpointermove = (e) => { const last = pointers.get(e.pointerId); if (!last) r
 cv.onwheel = (e) => { zoom = THREE.MathUtils.clamp(zoom * (1 + e.deltaY * .001), .4, 2); };
 let look = new THREE.Vector3(0, 1.05, 0), dist = 4.6;
 const frame = (dt) => {
-  clock += dt; mixer.update(dt);
+  clock += dt; mixer.update(dt); knight.update(performance.now() / 1000);
   if (!q.has('m') && move !== 'idle' && move !== 'walk' && clock > MOVES[move].dur) play('idle');
   rise = THREE.MathUtils.clamp(rise + (avatar ? dt / 1.4 : -dt / .7), 0, 1); titan.update(performance.now() / 1000, rise * rise * (3 - 2 * rise), move, clock % MOVES[move].dur);
   fx.update(dt, move, clock % MOVES[move].dur, titan);

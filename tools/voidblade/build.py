@@ -5,6 +5,7 @@
 import json, math, os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
+from scipy import ndimage
 
 HERE = os.path.dirname(os.path.abspath(__file__)); SRC = f'{HERE}/src'; OUT = os.path.join(HERE, '../../labs/voidblade')
 
@@ -233,7 +234,22 @@ def blade():
     # l'alone rosso sfumato attorno alla guardia non e' metallo: via i rosa chiari
     glow = (a[..., 0] > 150) & (a[..., 1] > 110) & (a[..., 2] > 100)
     m &= ~(glow & (a.sum(2) > 480))
+    # il buco nero dipinto si toglie (lo ricostruisce voidblade.js in 3D): disco e anello, punte di luce sopra e sotto,
+    # alone rosa attorno alla guardia e schegge che galleggiano. Restano le due meta' di metallo: lama e impugnatura
+    yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]; dist = np.hypot(xx - 909, yy - 379)
+    # l'ombra chiara sul fondale non e' metallo: via i chiari smorti che toccano il fondo (i riflessi dentro la lama restano)
+    pale, _ = ndimage.label((a.sum(2) > 385) & (a.max(2) - a.min(2) < 62) & m)
+    m &= ~np.isin(pale, np.setdiff1d(np.unique(pale[ndimage.binary_dilation(~m, iterations=2)]), [0]))
+    m &= dist > 69
+    m &= ~((xx > 866) & (xx < 938) & (np.abs(yy - 379) > 55))
+    m &= ~((dist < 135) & (a[..., 0] > 150) & (a[..., 1] > 88) & (a[..., 0] - a[..., 1] > 26))
     m = np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(3))) > 0
+    lab, n = ndimage.label(m); sizes = ndimage.sum(m, lab, range(1, n + 1)); m = ndimage.binary_fill_holes(np.isin(lab, 1 + np.argsort(sizes)[-2:]))
+    # la spada e' simmetrica: quel che resta solo da una parte dell'asse e' ombra
+    twice = 2 * 379                      # l'asse passa per il centro del buco (l'ombra sta tutta sotto)
+    mirror = np.zeros_like(m); rows = np.arange(m.shape[0]); ok = (twice - rows >= 0) & (twice - rows < m.shape[0]); mirror[rows[ok]] = m[(twice - rows)[ok]]
+    m &= mirror | (np.arange(m.shape[0])[:, None] < 379)
+    m = ndimage.binary_opening(m, iterations=1)
     cols = np.where(m.sum(0) > 2)[0]; x0, x1 = int(cols[0]), int(cols[-1]); rr = np.where(m.any(1))[0]; y0, y1 = int(rr[0]), int(rr[-1])
     col = bleed(a, m, 30)[y0:y1 + 1, x0:x1 + 1]; al = (m * 255)[y0:y1 + 1, x0:x1 + 1]
     Image.fromarray(np.dstack((col, al)).astype(np.uint8), 'RGBA').save(f'{OUT}/sword.webp', quality=92, method=6, exact=True)
@@ -241,7 +257,7 @@ def blade():
     k = np.clip((r - np.maximum(g, b) - 25) / 45, 0, 1) * np.clip((r - 70) / 60, 0, 1)
     Image.fromarray((c * k[..., None] * (al[..., None] > 0)).astype(np.uint8)).save(f'{OUT}/sword_e.webp', quality=88, method=6)
     LEN = 1.36; s = LEN / (x1 - x0)
-    gx = 1110; axis = float(np.mean(np.where(m[:, gx])[0])); hx, hy, hr = 912, axis, 36
+    gx = 1110; axis = float(np.mean(np.where(m[:, gx])[0])); hx, hy, hr = 909, axis, 36
     W, H = x1 - x0 + 1, y1 - y0 + 1
     pos, uv, idx = [], [], []
     def vert(x, y, t):   # la lama va lungo +Z, il piatto guarda +-X

@@ -51,7 +51,7 @@ export function createVoidFx(scene, knight) {
     update(dt, move, t, titan) {
       time += dt; ringU.uT.value = time; if (move !== prevMove || t < prevT) { trail.clear(); big.clear(); } prevMove = move; prevT = t;
       knight.group.updateMatrixWorld(true); knight.tip(tip); knight.tip(base, .8);
-      const swing = move === 'slash' ? window_(t, .6, .68, 1.0, 1.35) : move === 'slam' ? window_(t, .7, .76, 1.0, 1.4) : 0;
+      const swing = move === 'slash' ? window_(t, .6, .68, 1.0, 1.35) : move === 'slam' ? window_(t, .82, .86, 1.0, 1.25) : 0;
       trail.draw(base, tip, swing);
       const tall = titan?.group.visible; if (tall) { titan.group.updateMatrixWorld(true); big.draw(titan.tip(V(), .72), titan.tip(V(), 1.13), swing * .38); } else big.draw(tip, tip, 0);
       const zap = move === 'lightning' ? window_(t, .85, .95, 2.1, 2.4) : 0, flick = Math.random();
@@ -65,12 +65,13 @@ export function createVoidFx(scene, knight) {
       hole.visible = pull > .01; knight.tip(at, 1.7); hole.position.copy(at); hole.scale.setScalar(.15 + pull * .4); ring.rotation.set(-.35, .15, -time * .8); holeLight.intensity = pull * 6;
       palm.visible = !!(tall && pull > .01); if (palm.visible) { titan.hand.getWorldPosition(palm.position).add(V(0, .05, .35)); palm.scale.setScalar(pull * 1.7); }
       rocks.forEach((m, i) => { m.visible = hole.visible; const k = (time * .45 + i / 14) % 1, a = i * 2.4 + time * 2 + k * 5, r = (1 - k) * .85 + .2; m.position.set(Math.cos(a) * r, Math.sin(i * 3.1) * .3 * (1 - k), Math.sin(a) * r * .6).add(at); m.rotation.set(a, a * 1.3, 0); m.scale.setScalar(pull); });
-      const crack = move === 'summon' ? window_(t, .9, 1.2, 3.0, 3.8) : 0, hit = move === 'slam' ? window_(t, .9, .96, 2.0, 2.7) : 0;
+      const crack = move === 'summon' ? window_(t, .9, 1.2, 3.0, 3.8) : 0, hit = move === 'slam' ? window_(t, .95, 1.0, 2.0, 2.7) : 0;
       cracks.visible = crack > .01 || hit > .01; crackMat.opacity = Math.max(crack, hit);
-      if (hit > .01) { if (tall) titan.tip(impact); else knight.tip(impact); cracks.position.set(impact.x, 0, impact.z); cracks.scale.setScalar((tall ? 2 : 1) * clamp((t - .9) * 8, .2, 1)); }
+      if (hit > .01) { if (t < 1.9) { if (tall) titan.tip(impact); else knight.tip(impact); cracks.position.set(impact.x, 0, impact.z); }   // le crepe restano dov'e' caduto il colpo
+        cracks.scale.setScalar((tall ? 2 : 1) * clamp((t - .95) * 8, .2, 1)); }
       else if (crack > .01) { knight.bones.handL.getWorldPosition(impact); cracks.position.set(impact.x, 0, impact.z); cracks.scale.setScalar(clamp((t - .9) * 2.5, .2, 1)); }
       // sassi che saltano e vampata nel punto dello schianto
-      const burst = move === 'slam' ? clamp((t - .92) / .9, 0, 1) : 0, flying = burst > 0 && burst < 1;
+      const burst = move === 'slam' ? clamp((t - .97) / .9, 0, 1) : 0, flying = burst > 0 && burst < 1;
       if (flying) rocks.forEach((m, i) => { const a = i * 2.4, r = (.2 + burst * (1 + (i % 3) * .4)) * (tall ? 1.4 : .7); m.visible = true; m.position.set(impact.x + Math.cos(a) * r, Math.max(.03, Math.sin(burst * PI) * (.4 + (i % 4) * .22) * (tall ? 1.4 : .8)), impact.z + Math.sin(a) * r); m.rotation.set(burst * 7 + i, i, 0); m.scale.setScalar((tall ? 3.2 : 1.6) * (1 - burst * .5)); });
       flare.visible = flying && burst < .5; if (flare.visible) { flare.position.set(impact.x, .02, impact.z); flare.scale.setScalar((tall ? 2 : 1) * (.3 + burst * 2)); flare.material.opacity = (1 - burst * 2) * .7; }
     },
