@@ -214,6 +214,12 @@ for s, pl, inner, outer in (('R', [(122, 560), (178, 560), (174, 640), (170, 702
     loft((516, 4 if s == 'R' else 452, 248, 440), 'leg', pl, 345, 700, 7, [(345, 122, 205), (520, 130, 205), (600, 140, 218), (655, 134, 222), (676, 112, 224), (700, 108, 222)], w_leg(s),
          hidden=([(345, lo, hi), (520, lo - 4, hi - 4) if s == 'R' else (520, lo + 4, hi + 4), (598, 124, 176) if s == 'R' else (598, 252, 306)], 598), power=2.1)
 
+def pale(x0, y0, x1, y1):                                             # resti del fondo chiaro fra gli strappi: stoffa scura presa li' accanto
+    t = atlas[y0:y1, x0:x1]; c = t[..., :3]; m = (c.min(2) > 92) & (c.max(2) - c.min(2) < 34)
+    m = np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(9))) > 0
+    t[..., :3] = bleed(c, ~m, 60)
+    soft = np.asarray(Image.fromarray(np.clip(c, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(2)), np.float32); t[m, :3] = soft[m]
+pale(4, 660, 508, 870)
 Image.fromarray(np.clip(atlas, 0, 255).astype(np.uint8), 'RGBA').save(f'{OUT}/boia.webp', quality=88, method=6, exact=True)
 out_v = [round(float(q), 4) for q in V]; out_uv, out_si, out_sw, out_i = UV, SI, SW, IDX
 

@@ -32,10 +32,11 @@ function grain(base, spot) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
 
-// ---- pose: rh = dove sta il pugno destro, blade = dove punta la lama, two = due mani, rf/lf = piedi [x, z, alzata]
+// ---- pose: rh = dove sta il pugno destro, blade = dove punta la lama, two = due mani, rf/lf = piedi [x, z, alzata, punta girata (+ a sinistra), punta su]
 const BASE = { hip: [0, 0, 0], hips: [0, 0, 0], spine: [.04, 0, 0], chest: [0, 0, 0], head: [.08, 0, 0],
   rh: [-.5, .98, .14], re: [-.7, -.1, -.7], blade: [-.45, -.68, .58], two: 0, flat: [0, 0, 1], lh: [.5, .96, .04], le: [.7, -.1, -.7], rf: [-.23, 0, 0], lf: [.23, 0, 0] };
-const pose = (o = {}) => ({ ...BASE, ...o });
+const five = (f) => [f[0], f[1], f[2] || 0, f[3] || 0, f[4] || 0];
+const pose = (o = {}) => { const p = { ...BASE, ...o }; p.rf = five(p.rf); p.lf = five(p.lf); return p; };
 const GUARD = { two: 1, hip: [0, -.1, 0], rf: [-.33, -.08, 0], lf: [.33, .14, 0], re: [-1, -.3, -.2], le: [1, -.6, 0] };
 
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -106,12 +107,13 @@ const SPAZZATA = [
 
 // scintille della punta trascinata: poche schegge accese che saltano indietro e ricadono
 function sparks(group) {
-  const N = 10, geo = new THREE.BoxGeometry(.012, .012, 1), mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, .3, .02), toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  const N = 14, geo = new THREE.BoxGeometry(.006, .006, 1), mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, .3, .02), toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
   const mesh = new THREE.InstancedMesh(geo, mat, N); mesh.name = 'scintille'; mesh.frustumCulled = false; group.add(mesh);
   const list = Array.from({ length: N }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, max: 1 }));
   const o = new THREE.Object3D(); let wait = .2, next = 0;
-  return (dt, tip) => {                                  // tip: punta a terra, oppure null; torna true quando scocca
-    let fired = false;
+  const burst = (tip, n) => { for (let i = 0; i < n; i++) { const s = list[next = (next + 1) % N]; s.p.copy(tip); s.p.y = .02; s.v.set((Math.random() - .3) * 2.6, .8 + Math.random() * 1.8, (Math.random() - .4) * 2.2); s.life = s.max = .25 + Math.random() * .3; } };
+  return (dt, tip, hit) => {                             // tip: punta a terra, oppure null; hit: punto dello schianto; torna true quando scocca
+    let fired = false; if (hit) burst(hit, 9);
     if (tip && (wait -= dt) <= 0) {
       wait = .28 + Math.random() * .4; fired = true;
       for (let i = 0; i < 2; i++) { const s = list[next = (next + 1) % N]; s.p.copy(tip); s.p.y = .02; s.v.set((Math.random() - .5) * .9, .5 + Math.random() * .9, -.5 - Math.random() * .9); s.life = s.max = .22 + Math.random() * .22; }
@@ -131,18 +133,143 @@ const gait = (T, stride, height, o) => (t) => {
   const p = (t / T) % 1, foot = (s, x) => { const u = (p + s) % 1; return u < .6 ? [x, stride * (1 - 2 * u / .6), 0] : [x, stride * (-1 + 2 * smooth((u - .6) / .4)), height * Math.sin((u - .6) / .4 * Math.PI)]; };
   const c = Math.cos(p * 2 * Math.PI), bob = Math.abs(Math.sin(p * 2 * Math.PI));
   const P = pose(o);
-  return { ...P, rf: foot(0, -.19), lf: foot(.5, .19), hip: [c * .025, P.hip[1] - .05 + bob * .035 * (height / .12), 0], hips: [P.hips[0], c * .09, 0],
+  return { ...P, rf: five(foot(0, -.19)), lf: five(foot(.5, .19)), hip: [c * .025, P.hip[1] - .05 + bob * .035 * (height / .12), 0], hips: [P.hips[0], c * .09, 0],
     chest: [P.chest[0], -c * .11, 0], lh: [P.lh[0], P.lh[1] + bob * .02, P.lh[2] + c * stride * .45] };
 };
+
+// passo pesante: il peso cade da un piede all'altro, la spalla destra e' tirata giu' dalla spada, la punta striscia di lato
+// scia della lama: nastro striato fra meta' lama e punta, si vede solo quando il fendente e' veloce
+function trail(group) {
+  const KEEP = 12, SUB = 4, ROWS = (KEEP - 1) * SUB + 1, pos = new Float32Array(ROWS * 6), uv = new Float32Array(ROWS * 4), col = new Float32Array(ROWS * 8).fill(1), index = [];
+  for (let i = 0; i < ROWS; i++) { uv.set([0, i / ROWS, 1, i / ROWS], i * 4); if (i) { const a = i * 2 - 2; index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+  const c = document.createElement('canvas'); c.width = 64; c.height = 1; const x = c.getContext('2d'), px = x.createImageData(64, 1);
+  for (let i = 0; i < 64; i++) { const u = i / 63, a = (.12 + .88 * Math.abs(Math.sin(i * 1.7) * Math.sin(i * .53 + 1))) * Math.min(1, u * 1.6) * Math.min(1, (1 - u) * 14); px.data.set([255, 255, 255, a * 255], i * 4); }
+  x.putImageData(px, 0, 0);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.BufferAttribute(col, 4)); geo.setIndex(index);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: 0x9a9ca4, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  mesh.name = 'scia'; mesh.frustumCulled = false; mesh.visible = false; group.add(mesh);
+  const list = [], mid = (a, b, c, d, t) => .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+  return (dt, tip, half, on) => {
+    if (dt < .004) return;
+    const old = list[0], v = on && old && dt > 0 ? tip.distanceTo(old.p[1]) / dt : 0;
+    list.unshift({ p: [half, tip], k: THREE.MathUtils.smoothstep(v, 5, 13), age: 0 }); if (list.length > KEEP) list.pop();
+    let any = 0;
+    for (const s of list) { s.age += dt; any = Math.max(any, s.k * (1 - s.age / .17)); }
+    mesh.visible = any > .02 && list.length === KEEP; if (!mesh.visible) return;
+    for (let i = 0; i < ROWS; i++) {
+      const f = Math.min(KEEP - 2, Math.floor(i / SUB)), t = i / SUB - f, q = [Math.max(0, f - 1), f, f + 1, Math.min(KEEP - 1, f + 2)].map((n) => list[n]);
+      const a = THREE.MathUtils.lerp(q[1].k * Math.max(0, 1 - q[1].age / .17), q[2].k * Math.max(0, 1 - q[2].age / .17), t) * .5;
+      for (let e = 0; e < 2; e++) { ['x', 'y', 'z'].forEach((n, j) => { pos[i * 6 + e * 3 + j] = mid(q[0].p[e][n], q[1].p[e][n], q[2].p[e][n], q[3].p[e][n], t); }); col[i * 8 + e * 4 + 3] = a; }
+    }
+    geo.attributes.position.needsUpdate = geo.attributes.color.needsUpdate = true;
+  };
+}
+// polvere sollevata dallo schianto
+function dust(group) {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, 'rgba(255,255,255,.8)'); g.addColorStop(.5, 'rgba(255,255,255,.28)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  const map = new THREE.CanvasTexture(c), list = Array.from({ length: 6 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0x9a9184, transparent: true, depthWrite: false, opacity: 0 })); s.visible = false; group.add(s); return { s, v: new THREE.Vector3(), t: 9 }; });
+  return (dt, hit) => list.forEach((d, i) => {
+    if (hit) { const a = i / list.length * 6.283; d.s.position.copy(hit).add(V([Math.cos(a) * .06, .04, Math.sin(a) * .06])); d.v.set(Math.cos(a) * .7, .25 + Math.random() * .25, Math.sin(a) * .7); d.t = 0; d.s.visible = true; }
+    if (!d.s.visible) return;
+    d.t += dt; const u = d.t / .95; if (u >= 1) { d.s.visible = false; return; }
+    d.v.multiplyScalar(Math.exp(-3 * dt)); d.s.position.addScaledVector(d.v, dt); d.s.scale.setScalar(.16 + u * .5); d.s.material.opacity = .5 * (1 - u) * Math.min(1, u * 12);
+  });
+}
+// mantello strappato sulla schiena: stoffa a nodi (verlet) appesa alle spalle, tenuta fuori dal corpo e dal pavimento
+function cape(group, B, atlas) {
+  const W = 8, H = 10, LONG = 1.16, STEP = 1 / 60, wide = (v) => .5 + v * .42;
+  const c = document.createElement('canvas'); c.width = 256; c.height = 384; const x = c.getContext('2d'), img = atlas.image, u = img.width / 1024;
+  for (const m of [0, 1]) { x.save(); if (m) { x.translate(256, 0); x.scale(-1, 1); } x.drawImage(img, 8 * u, 540 * u, 84 * u, 190 * u, 0, 0, 129, 384); x.restore(); }   // la stoffa della veste, a specchio
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const shade = x.createLinearGradient(0, 0, 0, 384); shade.addColorStop(0, 'rgba(0,0,0,.1)'); shade.addColorStop(1, 'rgba(0,0,0,.45)'); x.fillStyle = shade; x.fillRect(0, 0, 256, 384);
+  x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000'; x.beginPath(); x.moveTo(0, 384);
+  for (let i = 0; i <= 256; i += 7) x.lineTo(i, 384 - (i / 7 % 2 ? 6 : 26 + rnd() * 62)); x.lineTo(256, 384); x.fill();
+  for (const s of [0, 1]) { x.beginPath(); x.moveTo(s * 256, 60); for (let y = 60; y <= 384; y += 9) x.lineTo(s ? 256 - rnd() * 13 : rnd() * 13, y); x.lineTo(s * 256, 384); x.fill(); }
+  for (let i = 0; i < 6; i++) { const a = 30 + rnd() * 196, b = 210 + rnd() * 110; x.beginPath(); x.ellipse(a, b, 2 + rnd() * 4, 8 + rnd() * 20, rnd() - .5, 0, 7); x.fill(); }
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
+  const geo = new THREE.PlaneGeometry(1, 1, W - 1, H - 1), pos = geo.attributes.position, n = W * H;
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, color: 0xd6c8ae, roughness: .95, metalness: 0, alphaTest: .5, side: THREE.DoubleSide })); mesh.name = 'mantello'; mesh.frustumCulled = false; group.add(mesh);
+  const p = Array.from({ length: n }, () => new THREE.Vector3()), q = p.map((v) => v.clone()), links = [], d = new THREE.Vector3();
+  const at = (i, j) => j * W + i, home = (i, j) => { const s = i / (W - 1) * 2 - 1, v = j / (H - 1); return new THREE.Vector3(s * wide(v) / 2, 1.735 - .06 * s * s - v * LONG, -.165 + .1 * s * s - v * .16); };
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) for (const [a, b] of [[1, 0], [0, 1], [1, 1], [-1, 1], [0, 2]]) if (i + a >= 0 && i + a < W && j + b < H) links.push([at(i, j), at(i + a, j + b), home(i, j).distanceTo(home(i + a, j + b)), b === 2 ? .3 : 1]);
+  const chest0 = group.worldToLocal(B.chest.getWorldPosition(new THREE.Vector3())), hooks = Array.from({ length: W }, (_, i) => home(i, 0).sub(chest0));
+  p.forEach((v, i) => { v.copy(home(i % W, Math.floor(i / W))); q[i].copy(v); });
+  const top = new THREE.Vector3(), low = new THREE.Vector3(), right = new THREE.Vector3(), Q = new THREE.Quaternion(), G = new THREE.Quaternion(); let left = 0, clock = 0;
+  return (dt, wind) => {
+    group.worldToLocal(B.chest.getWorldPosition(top)); group.worldToLocal(B.hips.getWorldPosition(low)); B.chest.getWorldQuaternion(Q).premultiply(group.getWorldQuaternion(G).invert());
+    right.set(1, 0, 0).applyQuaternion(Q).setY(0).normalize();
+    left = Math.min(.05, left + dt);
+    for (; left >= STEP; left -= STEP) {
+      clock += STEP;
+      for (let i = 0; i < n; i++) {
+        if (i < W) { p[i].copy(hooks[i]).applyQuaternion(Q).add(top); q[i].copy(p[i]); continue; }
+        d.copy(p[i]).sub(q[i]).multiplyScalar(.965).clampLength(0, .12); q[i].copy(p[i]); p[i].add(d); p[i].y -= 9 * STEP * STEP;
+        p[i].z -= wind * (1 + .5 * Math.sin(clock * 5 + i % W)) * STEP * STEP;
+      }
+      for (let k = 0; k < 5; k++) {
+        for (const [a, b, len, stiff] of links) { d.copy(p[b]).sub(p[a]); const l = d.length() || 1e-6, e = (l - len) / l * stiff; if (a < W) { if (b >= W) p[b].addScaledVector(d, -e); } else { p[a].addScaledVector(d, e * .5); p[b].addScaledVector(d, -e * .5); } }
+        for (let i = W; i < n; i++) {
+          const v = p[i], t = THREE.MathUtils.clamp((v.y - low.y) / Math.max(.1, top.y - low.y), 0, 1.3), down = Math.max(0, low.y - v.y);
+          const cx = low.x + (top.x - low.x) * t, cz = low.z + (top.z - low.z) * t, dx = v.x - cx, dz = v.z - cz, a = dx * right.x + dz * right.z, b = -dx * right.z + dz * right.x;
+          const ra = .27 + down * .2, rb = .235 + down * .17, r = Math.hypot(a / ra, b / rb);     // corpo e veste: un'ellisse che si allarga verso il basso
+          if (r < 1) { const s = 1 / Math.max(.2, r), A = a * s, C = b * s; v.x = cx + A * right.x - C * right.z; v.z = cz + A * right.z + C * right.x; }
+          if (v.y < .03) { v.y = .03; q[i].lerp(v, .4); }
+        }
+      }
+    }
+    p.forEach((v, i) => pos.setXYZ(i, v.x, v.y, v.z)); pos.needsUpdate = true; geo.computeVertexNormals();
+  };
+}
+const drag = (T, stride, height, o = {}) => (t) => {
+  const p = (t / T) % 1, TAU = 2 * Math.PI, c = Math.cos(p * TAU);
+  const foot = (s, x, yaw) => {
+    const u = (p + s) % 1;
+    if (u < .62) { const e = Math.max(0, (u - .44) / .18); return [x, stride * (1 - 2 * u / .62), .075 * e * e, yaw, .3 * Math.max(0, 1 - u / .09)]; }   // appoggia di tallone, poi si stacca
+    const v = (u - .62) / .38; return [x, stride * (-1 + 2 * smooth(v)), .075 * (1 - v) ** 2 + height * Math.sin(v * Math.PI), yaw, .3 * v * v];
+  };
+  const side = Math.sin((p - .06) * TAU), dip = Math.cos((p - .04) * 2 * TAU);          // side > 0: peso sul piede destro
+  return pose({ rf: foot(0, -.15, -.22), lf: foot(.5, .15, .22), hip: [-side * .045, -.05 - dip * .022, 0], hips: [.03, -c * .1, side * .035],
+    spine: [.1, c * .06, .05 - side * .03], chest: [.05 + dip * .012, c * .1, .045 - side * .02], head: [.24 - dip * .02, -c * .05 - .05, -.04],
+    rh: [-.6 - side * .02, .93 - dip * .012, .1 - c * .035], blade: [-.8, -.8, -.12 + c * .05], re: [-.5, .1, -1],
+    lh: [.47, .93 + Math.abs(c) * .02, .1 - c * stride * .5], le: [.8, -.1, -.7], ...o });
+};
+// il colpo largo a due mani: la spada carica sopra la testa, gira dietro la nuca, esce da destra e si schianta a terra a sinistra
+const swing = (list) => {
+  const raw = keys(list.map(([t, k]) => [t, pose(k)])), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  let before = null;
+  return keys(list.map(([t, k]) => {                       // il filo della lama guarda dove sta andando; mai un mezzo giro fra due pose
+    const a = raw(t - .02).blade, b = raw(t + .02).blade, flat = V(k.flat || cross(raw(t).blade, b.map((v, i) => v - a[i]))).normalize();
+    if (before && flat.dot(before) < 0) flat.negate(); before = flat;
+    return [t, pose({ ...k, flat: flat.toArray() })];
+  }));
+};
+const WIDE = { two: 1, rf: [-.38, -.32, 0, -.75], lf: [.36, .42, 0, .3], re: [-.8, -.5, -.3], le: [.6, -.8, .2] };
+const LOAD = { ...WIDE, hip: [-.08, -.2, -.13], hips: [.02, -.4, .02], spine: [-.03, -.3, .05], chest: [-.02, -.4, .06], head: [.1, .95, -.06], rh: [-.47, 1.8, .02], blade: [.84, .46, -.28], re: [-1, -.45, -.3], le: [.1, -.9, .6], flat: [.3, -.1, .95] };
+const LOW = { ...WIDE, blade: [.8, -.62, .36], flat: [.41, 0, -.91], re: [-.9, -.2, -.3], le: [.9, -.3, -.2] };
+const COLPO = [
+  [0, {}],
+  [0.7, { ...WIDE, rf: [-.32, -.12, .05, -.5], lf: [.28, .16, 0, .1], hip: [-.03, -.08, -.03], hips: [.02, -.15, 0], chest: [0, -.15, 0], head: [.1, .25, 0], rh: [-.46, 1.2, .3], blade: [-.45, .75, .5], flat: [.7, 0, .7] }],
+  [1.2, { ...LOAD, rh: [-.46, 1.72, .08], blade: [.55, .8, -.15] }],
+  [1.6, LOAD],
+  [1.72, { ...WIDE, hip: [-.02, -.19, -.05], hips: [.05, -.28, 0], spine: [.02, -.22, .04], chest: [.02, -.28, .04], head: [.12, .65, 0], rh: [-.42, 1.68, .14], blade: [-.3, .62, -.72], re: [-1, -.3, 0] }],
+  [1.8, { ...WIDE, hip: [.03, -.21, .03], hips: [.08, -.05, 0], spine: [.1, -.05, 0], chest: [.06, -.05, 0], head: [.08, .25, 0], rh: [-.24, 1.34, .48], blade: [-.9, -.05, .42] }],
+  [1.86, { ...WIDE, hip: [.07, -.22, .08], hips: [.09, .1, 0], spine: [.14, .08, -.02], chest: [.08, .1, -.02], head: [.05, 0, 0], rh: [0, 1.1, .6], blade: [-.05, -.42, .9] }],
+  [1.92, { ...LOW, hip: [.1, -.24, .12], hips: [.1, .2, 0], spine: [.16, .12, -.04], chest: [.1, .13, -.04], head: [.02, -.08, 0], rh: [.2, .95, .56], blade: [.62, -.52, .58] }],
+  [2.03, { ...LOW, hip: [.13, -.32, .15], hips: [.14, .24, 0], spine: [.24, .12, -.07], chest: [.16, .12, -.06], head: [-.02, -.08, 0], rh: [.29, .68, .5] }],
+  [2.15, { ...LOW, hip: [.13, -.34, .15], hips: [.15, .26, 0], spine: [.27, .12, -.07], chest: [.18, .12, -.06], head: [-.02, -.08, 0], rh: [.29, .65, .48] }],
+  [2.75, { ...LOW, hip: [.12, -.32, .14], hips: [.14, .24, 0], spine: [.24, .12, -.07], chest: [.16, .12, -.06], head: [-.12, -.12, 0], rh: [.29, .67, .48] }],
+  [3.2, { ...WIDE, rf: [-.3, -.1, .05, -.4], lf: [.28, .15, 0, .15], hip: [.03, -.12, .04], hips: [.05, .05, 0], spine: [.12, .05, 0], chest: [.08, .05, 0], rh: [-.12, .93, .42], blade: [-.1, -.6, .8], flat: [.9, 0, .1] }],
+  [3.75, {}]];
 
 const IDLE = (t) => { const b = Math.sin(t * 1.5); return pose({ chest: [b * .018, 0, 0], head: [.1 + b * .02, Math.sin(t * .37) * .12, 0], rh: [-.5, .98 + b * .008, .14] }); };
 
 export const ANIMS = {
   idle: { name: 'Riposo', loop: true, at: IDLE },
-  walkSlow: { name: 'Camminata lenta', loop: true, at: gait(2.3, .24, .08, { rh: [-.5, .97, .02], blade: [-.36, -.85, -.5], spine: [.1, 0, 0], head: [.18, 0, 0] }) },
-  walk: { name: 'Camminata', loop: true, at: gait(1.35, .34, .12, { rh: [-.52, .98, 0], blade: [-.36, -.85, -.5], spine: [.08, 0, 0] }) },
+  walkSlow: { name: 'Camminata lenta', loop: true, at: drag(2.3, .24, .05) },
+  walk: { name: 'Camminata', loop: true, at: drag(1.5, .34, .075) },
   run: { name: 'Corsa', loop: true, at: gait(.78, .5, .3, { hip: [0, -.04, 0], spine: [.3, 0, 0], head: [-.1, 0, 0], rh: [-.54, 1.1, .08], blade: [-.42, -.42, -.8], re: [-1, -.2, -.6], lh: [.46, 1.2, .1] }) },
   ready: { name: 'Carica', len: 2.4, at: cut([[0, {}], [.3, FENDENTE[1][1]], [.7, FENDENTE[2][1]], [1, TOP], [1.8, { ...TOP, s: [-.155, .735, .075], a: -50 }], [2.4, {}]]) },
+  colpo: { name: 'Colpo a due mani', len: 3.75, at: swing(COLPO) },
   slashH: { name: 'Fendente orizzontale', len: 2.5, at: cut(SPAZZATA) },
   slashV: { name: 'Fendente verticale', len: 2.6, at: cut(FENDENTE) },
   thrust: { name: 'Affondo', len: 1.7, at: keys([[0, pose()],
@@ -165,7 +292,7 @@ export const ANIMS = {
 export function createBoia({ base = './', glow = 0x222222 } = {}) {
   const group = new THREE.Group(); group.name = 'boia';
   const api = { group, anims: ANIMS, current: 'idle', t: 0 };
-  let B = null, rest = null, sword = null, hands = null, spark = null, tipY = 0, blend = 1, from = null, last = pose();
+  let B = null, rest = null, sword = null, hands = null, spark = null, streak = null, puff = null, cloth = null, tipWas = null, tipY = 0, blend = 1, from = null, last = pose();
 
   const texture = (url) => new Promise((res, rej) => new THREE.TextureLoader().load(url, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; res(t); }, undefined, rej));
   const geometry = (d) => {
@@ -193,10 +320,10 @@ export function createBoia({ base = './', glow = 0x222222 } = {}) {
     sword = new THREE.Group(); sword.name = 'spada';
     const plate = new THREE.Mesh(geometry(data.sword), material(swordMap, { metalness: .35, roughness: .55 })); plate.frustumCulled = false;
     const solid = (map) => new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: glow, roughness: .75, metalness: 0 });
-    const skin = solid(grain('#8d6252', 'rgba(120,60,50,.25)')), leather = solid(grain('#4b3527', 'rgba(125,95,65,.3)'));
+    const skin = solid(grain('#7b6153', 'rgba(105,70,55,.25)')), leather = solid(grain('#4b3527', 'rgba(125,95,65,.3)'));
     const handle = new THREE.Mesh(new THREE.CylinderGeometry(.027, .027, .31, 12), leather); handle.position.y = .045; handle.frustumCulled = false;   // l'impugnatura ha volume
     sword.add(plate, handle); group.add(sword);
-    tipY = data.sword.tip; spark = sparks(group);
+    tipY = data.sword.tip; spark = sparks(group); streak = trail(group); puff = dust(group); cloth = cape(group, bones, map);
     hands = [['R', 1], ['L', -1]].map(([s, side]) => {
       const wrist = new THREE.Mesh(new THREE.CylinderGeometry(.042, .056, 1, 14), leather); wrist.frustumCulled = false;
       const h = { s, hand: fist(skin, leather, side), wrist }; group.add(h.hand, wrist); return h;
@@ -260,8 +387,8 @@ export function createBoia({ base = './', glow = 0x222222 } = {}) {
     for (const n of ['hips', 'spine', 'chest', 'head']) B[n].quaternion.setFromEuler(E.set(...p[n], 'YXZ'));
     group.updateWorldMatrix(true, true);
     for (const [s, f] of [['R', p.rf], ['L', p.lf]]) {
-      reach('thigh' + s, 'shin' + s, 'foot' + s, new THREE.Vector3(f[0], rest['foot' + s].y + f[2], rest['foot' + s].z + f[1]), new THREE.Vector3(0, 0, 1));
-      aim(B['foot' + s], new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, -f[2] * 1.6, 1));
+      reach('thigh' + s, 'shin' + s, 'foot' + s, new THREE.Vector3(f[0], rest['foot' + s].y + f[2], rest['foot' + s].z + f[1]), new THREE.Vector3(Math.sin(f[3]), 0, Math.cos(f[3])));
+      aim(B['foot' + s], new THREE.Vector3(0, 0, 1), new THREE.Vector3(Math.sin(f[3]), -f[2] * 1.6 + f[4], Math.cos(f[3])));
     }
     const blade = V(p.blade).normalize(), two = p.two;
     arm('R', V(p.rh), V(p.re), blade);
@@ -289,7 +416,12 @@ export function createBoia({ base = './', glow = 0x222222 } = {}) {
     // la punta striscia solo quando cammina trascinando la spada
     const tip = V([0, tipY, 0]).applyQuaternion(sword.quaternion).add(sword.position);
     api.drag = (api.current === 'walk' || api.current === 'walkSlow') && blend >= 1 && tip.y < .06 ? tip : null;   // punta che striscia (spazio del personaggio)
-    api.spark = spark(dt, api.drag);
+    // colpo a due mani: scia veloce e schianto della punta sul pavimento
+    const fast = tipWas && dt > 0 ? (tip.y - tipWas.y) / dt : 0, hit = api.current === 'colpo' && api.t > 1.75 && tipWas && tip.y < .07 && tipWas.y >= .07 && fast < -.5 ? tip : null;
+    tipWas = tip; api.impact = !!hit;
+    streak(dt, tip, V([0, tipY * .5, 0]).applyQuaternion(sword.quaternion).add(sword.position), !['idle', 'walk', 'walkSlow', 'run', 'threat'].includes(api.current));
+    puff(dt, hit); cloth(dt, { walk: 5, walkSlow: 2.5, run: 14 }[api.current] || (api.current === 'colpo' && api.t > 1.75 && api.t < 2.05 ? 15 : 0));   // nel fendente il mantello si gonfia all'indietro
+    api.spark = spark(dt, api.drag, hit);
   };
   return api;
 }
