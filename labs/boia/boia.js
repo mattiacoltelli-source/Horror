@@ -175,23 +175,15 @@ function dust(group) {
   });
 }
 // mantello strappato sulla schiena: stoffa a nodi (verlet) appesa alle spalle, tenuta fuori dal corpo e dal pavimento
-function cape(group, B, atlas) {
-  const W = 8, H = 10, LONG = 1.16, STEP = 1 / 60, wide = (v) => .5 + v * .42;
-  const c = document.createElement('canvas'); c.width = 256; c.height = 384; const x = c.getContext('2d'), img = atlas.image, u = img.width / 1024;
-  for (const m of [0, 1]) { x.save(); if (m) { x.translate(256, 0); x.scale(-1, 1); } x.drawImage(img, 8 * u, 540 * u, 84 * u, 190 * u, 0, 0, 129, 384); x.restore(); }   // la stoffa della veste, a specchio
-  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const shade = x.createLinearGradient(0, 0, 0, 384); shade.addColorStop(0, 'rgba(0,0,0,.1)'); shade.addColorStop(1, 'rgba(0,0,0,.45)'); x.fillStyle = shade; x.fillRect(0, 0, 256, 384);
-  x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000'; x.beginPath(); x.moveTo(0, 384);
-  for (let i = 0; i <= 256; i += 7) x.lineTo(i, 384 - (i / 7 % 2 ? 6 : 26 + rnd() * 62)); x.lineTo(256, 384); x.fill();
-  for (const s of [0, 1]) { x.beginPath(); x.moveTo(s * 256, 60); for (let y = 60; y <= 384; y += 9) x.lineTo(s ? 256 - rnd() * 13 : rnd() * 13, y); x.lineTo(s * 256, 384); x.fill(); }
-  for (let i = 0; i < 6; i++) { const a = 30 + rnd() * 196, b = 210 + rnd() * 110; x.beginPath(); x.ellipse(a, b, 2 + rnd() * 4, 8 + rnd() * 20, rnd() - .5, 0, 7); x.fill(); }
-  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
-  const geo = new THREE.PlaneGeometry(1, 1, W - 1, H - 1), pos = geo.attributes.position, n = W * H;
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, color: 0xd6c8ae, roughness: .95, metalness: 0, alphaTest: .5, side: THREE.DoubleSide })); mesh.name = 'mantello'; mesh.frustumCulled = false; group.add(mesh);
+function cape(group, B, material, [u0, v0, du, dv]) {
+  const W = 8, H = 10, PIN = 2 * W, LONG = 1.16, STEP = 1 / 60, wide = (v) => .5 + v * .42;
+  const geo = new THREE.PlaneGeometry(1, 1, W - 1, H - 1), pos = geo.attributes.position, uv = geo.attributes.uv, n = W * H;
+  for (let i = 0; i < n; i++) uv.setXY(i, u0 + uv.getX(i) * du, v0 + uv.getY(i) * dv);
+  const mesh = new THREE.Mesh(geo, material); mesh.name = 'mantello'; mesh.frustumCulled = false; group.add(mesh);
   const p = Array.from({ length: n }, () => new THREE.Vector3()), q = p.map((v) => v.clone()), links = [], d = new THREE.Vector3();
   const at = (i, j) => j * W + i, home = (i, j) => { const s = i / (W - 1) * 2 - 1, v = j / (H - 1); return new THREE.Vector3(s * wide(v) / 2, 1.735 - .06 * s * s - v * LONG, -.165 + .1 * s * s - v * .16); };
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) for (const [a, b] of [[1, 0], [0, 1], [1, 1], [-1, 1], [0, 2]]) if (i + a >= 0 && i + a < W && j + b < H) links.push([at(i, j), at(i + a, j + b), home(i, j).distanceTo(home(i + a, j + b)), b === 2 ? .3 : 1]);
-  const chest0 = group.worldToLocal(B.chest.getWorldPosition(new THREE.Vector3())), hooks = Array.from({ length: W }, (_, i) => home(i, 0).sub(chest0));
+  const chest0 = group.worldToLocal(B.chest.getWorldPosition(new THREE.Vector3())), hooks = Array.from({ length: PIN }, (_, i) => { const v = home(i % W, i < W ? 0 : 1); if (i >= W) v.z = -.285 + .1 * (i % W / (W - 1) * 2 - 1) ** 2; return v.sub(chest0); })   // le prime due file stanno sotto la mantella;
   p.forEach((v, i) => { v.copy(home(i % W, Math.floor(i / W))); q[i].copy(v); });
   const top = new THREE.Vector3(), low = new THREE.Vector3(), right = new THREE.Vector3(), Q = new THREE.Quaternion(), G = new THREE.Quaternion(); let left = 0, clock = 0;
   return (dt, wind) => {
@@ -201,16 +193,16 @@ function cape(group, B, atlas) {
     for (; left >= STEP; left -= STEP) {
       clock += STEP;
       for (let i = 0; i < n; i++) {
-        if (i < W) { p[i].copy(hooks[i]).applyQuaternion(Q).add(top); q[i].copy(p[i]); continue; }
+        if (i < PIN) { p[i].copy(hooks[i]).applyQuaternion(Q).add(top); q[i].copy(p[i]); continue; }
         d.copy(p[i]).sub(q[i]).multiplyScalar(.965).clampLength(0, .12); q[i].copy(p[i]); p[i].add(d); p[i].y -= 9 * STEP * STEP;
         p[i].z -= wind * (1 + .5 * Math.sin(clock * 5 + i % W)) * STEP * STEP;
       }
       for (let k = 0; k < 5; k++) {
-        for (const [a, b, len, stiff] of links) { d.copy(p[b]).sub(p[a]); const l = d.length() || 1e-6, e = (l - len) / l * stiff; if (a < W) { if (b >= W) p[b].addScaledVector(d, -e); } else { p[a].addScaledVector(d, e * .5); p[b].addScaledVector(d, -e * .5); } }
-        for (let i = W; i < n; i++) {
+        for (const [a, b, len, stiff] of links) { d.copy(p[b]).sub(p[a]); const l = d.length() || 1e-6, e = (l - len) / l * stiff; if (a < PIN) { if (b >= PIN) p[b].addScaledVector(d, -e); } else { p[a].addScaledVector(d, e * .5); p[b].addScaledVector(d, -e * .5); } }
+        for (let i = PIN; i < n; i++) {
           const v = p[i], t = THREE.MathUtils.clamp((v.y - low.y) / Math.max(.1, top.y - low.y), 0, 1.3), down = Math.max(0, low.y - v.y);
           const cx = low.x + (top.x - low.x) * t, cz = low.z + (top.z - low.z) * t, dx = v.x - cx, dz = v.z - cz, a = dx * right.x + dz * right.z, b = -dx * right.z + dz * right.x;
-          const ra = .27 + down * .2, rb = .235 + down * .17, r = Math.hypot(a / ra, b / rb);     // corpo e veste: un'ellisse che si allarga verso il basso
+          const up = Math.min(1, t), ra = .285 + up * .085 + down * .215, rb = .272 + up * .035 + down * .17, r = Math.hypot(a / ra, b / rb);     // corpo e veste: un'ellisse che si allarga verso il basso
           if (r < 1) { const s = 1 / Math.max(.2, r), A = a * s, C = b * s; v.x = cx + A * right.x - C * right.z; v.z = cz + A * right.z + C * right.x; }
           if (v.y < .03) { v.y = .03; q[i].lerp(v, .4); }
         }
@@ -307,18 +299,23 @@ export function createBoia({ base = './', glow = 0x222222 } = {}) {
   const material = (map, o) => new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: glow, roughness: .9, metalness: 0, alphaTest: .5, side: THREE.DoubleSide, ...o });
 
   const json = (n) => fetch(base + n).then((r) => { if (!r.ok) throw new Error(n + ' ' + r.status); return r.json(); });
-  api.ready = Promise.all([json('boia.json'), texture(base + 'boia.webp'), texture(base + 'spada.webp'), json('mano.json'), texture(base + 'mano.webp')]).then(([data, map, swordMap, handData, handMap]) => {
+  api.ready = Promise.all([json('boia.json'), texture(base + 'boia.webp'), texture(base + 'spada.webp'), json('mano.json'), texture(base + 'mano.webp'), json('stoffe.json'), texture(base + 'stoffe.webp')]).then(([data, map, swordMap, handData, handMap, clothData, clothMap]) => {
     const bones = {}, world = {};
     for (const [name, parent, p] of data.bones) {
       const b = bones[name] = new THREE.Bone(); b.name = name; world[name] = V(p);
       b.position.copy(world[name]); if (parent) { b.position.sub(world[parent]); bones[parent].add(b); }
     }
-    const g = geometry(data.body);
-    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(data.body.skinIndex, 4));
-    g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(data.body.skinWeight, 4));
-    const mesh = new THREE.SkinnedMesh(g, material(map)); mesh.frustumCulled = false;
-    mesh.add(bones.hips); group.add(mesh); group.updateMatrixWorld(true);
-    mesh.bind(new THREE.Skeleton(data.bones.map(([n]) => bones[n])));
+    const skinned = (d, m) => {
+      const g = geometry(d), mesh = new THREE.SkinnedMesh(g, m); mesh.frustumCulled = false;
+      g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(d.skinIndex, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(d.skinWeight, 4)); return mesh;
+    };
+    // le stoffe: il rovescio e' in ombra, e la cucitura dietro non si deve vedere
+    const fabric = material(clothMap, { roughness: .95 });
+    fabric.onBeforeCompile = (p) => { p.fragmentShader = p.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n  if (!gl_FrontFacing) gl_FragColor.rgb *= .35;'); };
+    const mesh = skinned(data.body, material(map)), robes = skinned(clothData, fabric), rn = robes.geometry.attributes.normal; robes.name = 'stoffe';
+    for (let i = 0; i < clothData.seam.length; i += 2) { const [a, b] = [clothData.seam[i], clothData.seam[i + 1]], v = new THREE.Vector3(rn.getX(a) + rn.getX(b), rn.getY(a) + rn.getY(b), rn.getZ(a) + rn.getZ(b)).normalize(); rn.setXYZ(a, v.x, v.y, v.z); rn.setXYZ(b, v.x, v.y, v.z); }
+    mesh.add(bones.hips); group.add(mesh, robes); group.updateMatrixWorld(true);
+    const skeleton = new THREE.Skeleton(data.bones.map(([n]) => bones[n])); mesh.bind(skeleton); robes.bind(skeleton);
     B = bones; rest = world;
     sword = new THREE.Group(); sword.name = 'spada';
     const plate = new THREE.Mesh(geometry(data.sword), material(swordMap, { metalness: .35, roughness: .55 })); plate.frustumCulled = false;
@@ -330,7 +327,7 @@ export function createBoia({ base = './', glow = 0x222222 } = {}) {
     const handle = turn([[.12, .031, 1184, 14], [.02, .0295, 1110, 14], [-.09, .03, 1020, 14], [-.2, .032, 945, 14]], 16), knob = turn([[.186, .012, 1226, 10], [.18, .036, 1224, 20], [.155, .05, 1212, 30], [.13, .046, 1194, 26], [.112, .03, 1186, 14]], 8);
     for (const m of [handle, knob]) m.frustumCulled = false;
     sword.add(plate, handle, knob); group.add(sword);
-    tipY = data.sword.tip; spark = sparks(group); streak = trail(group); puff = dust(group); cloth = cape(group, bones, map);
+    tipY = data.sword.tip; spark = sparks(group); streak = trail(group); puff = dust(group); cloth = cape(group, bones, fabric, clothData.cape);
     const flesh = new THREE.MeshStandardMaterial({ map: handMap, emissiveMap: handMap, emissive: glow, roughness: .8, metalness: 0 });
     hands = [['R', 1], ['L', -1]].map(([s, side]) => { const h = { s, ...makeHand(handData, flesh, side) }; group.add(h.group); return h; });
     apply(pose());
