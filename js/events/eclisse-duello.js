@@ -182,6 +182,7 @@ export function createEclisseDuello({ scene, camera, player, audio, lights, say,
     FILTRO.out = reduced ? ss(t, TIMES.grab + .05, TIMES.grab + .4) : 0;
     placeKatana(1 - ss(t, TIMES.reach, TIMES.grab));
     if (t >= TIMES.grab) hands.hide();
+    E.dark = t >= TIMES.black - .17;   // da qui e' tutto nero: scare.js lo tiene fino al risveglio
     return t >= TIMES.end ? 'riuscito' : null;
   };
 
@@ -235,7 +236,7 @@ export function createEclisseDuello({ scene, camera, player, audio, lights, say,
 
   const leave = () => {
     if (E.phase === 'maschera') player.pos.copy(from);
-    close(); beyond.stop(); E.active = false; E.phase = 'idle'; FILTRO.reset(); drone?.stop(); drone = null; hands.hide(); taken = false; sun.visible = false; dust.material.opacity = 0;
+    close(); beyond.stop(); E.active = E.dark = false; E.phase = 'idle'; FILTRO.reset(); drone?.stop(); drone = null; hands.hide(); taken = false; sun.visible = false; dust.material.opacity = 0;
     if (katana) katana.visible = true;   // il tempo riparte: la katana e' di nuovo sua
     camera.fov = fov0; camera.updateProjectionMatrix();
   };
