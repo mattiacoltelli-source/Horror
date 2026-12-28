@@ -88,6 +88,8 @@ export function createStory({ scene, camera, controls, player, audio, hall, getC
           if (name === 'tower') { hideLegacy([tower.group]); cellar?.leave(); wh?.leave(); tower.enter(); }
           camera.far = { cellar: 42, morgue: 34, warehouse: 36, tower: 46, ward: 40 }[name] ?? 60; camera.updateProjectionMatrix();   // oltre la nebbia non serve disegnare
           current = name; lights.torchKill(0.01, 0); onRoom?.(name);
+          // torre e finale si preparano qui dentro: i loro file arrivano mentre si prepara il magazzino, non in coda
+          if (name === 'warehouse' && assets) for (const next of ['tower', 'chapel']) assets.load(next).catch((e) => console.warn('caricamento anticipato: ' + next, e));
           if (name === 'cellar') await cellar.prepare?.();
           if (name === 'warehouse') await wh.prepare?.();
           if (name === 'tower') { const roots = await tower.prepare?.(); if (roots?.length) await prepare?.({ roots }); }

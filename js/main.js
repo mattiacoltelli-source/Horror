@@ -341,11 +341,9 @@ assets.register('chapel',()=>{
 });
 // Costruire una stanza blocca il telefono per 200-300 ms: si fa al buio, alla fine del caricamento precedente, non mentre si cammina (le soglie in streamStep restano come riserva).
 function buildAhead(name){if((name==='cellar'||name==='ward'||name==='morgue')&&!wh)assets.get('warehouse');}
-// la torre si prepara due volte: a schermo e sulla texture del duello finale (altrimenti il gioco si ferma quando lei ti arriva addosso)
 function prepareStory(options){
-  const jobs=[prepareScene(options)];
-  if(tower?.group.visible&&!wh?.group.visible&&!flags.bladeEnding)jobs.push(assets.protect(()=>eclissePass.prepare(scene,camera,options)));
-  return Promise.all(jobs);
+  if(tower?.group.visible){bladeCutPass.prepare();if(!flags.bladeEnding)eclissePass.prepare();}
+  return prepareScene(options);
 }
 async function prepareEnding(){await assets.load('chapel');await chapel.prepare();}
 let streamClock=0;
@@ -399,6 +397,7 @@ async function enter() {
   tunnelRoots.push(...scene.children.filter(o=>!o.isLight&&o!==camera&&o!==hall.group&&!tunnelRoots.includes(o)));
   const behind = !restoreCk && (!requestedStart || requestedStart === 'porta' || requestedStart === 'piega') ? await doorEvent.prepareNun() : [];   // chi trovi se ti giri nella sala
   await hall.prepare(renderer, camera, [dust.pts, ...behind]);
+  rgbShift.prepare(); screenRipples.prepare();
   if (organ) await organ.prepare(renderer);
   if (abisso) await abisso.prepare();
   if (!restoreCk && (!requestedStart || requestedStart === 'porta')) await prepareScene();

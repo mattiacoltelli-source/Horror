@@ -15,6 +15,20 @@ export function updateVisibleWorldMatrices(scene) {
 // corrente. Il terzo argomento conserva luci, nebbia e ambiente della scena vera.
 export const yieldPreparation = () => globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise(resolve => setTimeout(resolve, 0));
 
+// Cio' che e' gia' stato compilato e disegnato una volta nelle stesse condizioni (luci, nebbia, ambiente, materiale, geometria) non si rifa':
+// le stanze si preparano a strati e ripassano sugli stessi oggetti. Un dispose() (stanza liberata) cambia la generazione, e l'oggetto torna da fare.
+const settledDraws = new WeakMap(), generations = new WeakMap();
+const generation = r => {
+  if (!r) return 0;
+  if (!generations.has(r)) { generations.set(r, 1); r.addEventListener?.('dispose', () => generations.set(r, generations.get(r) + 1)); }
+  return generations.get(r);
+};
+const conditions = (job, target, drawn) => {
+  const count = {}; for (const l of job.lights) { const k = l.type + (l.castShadow ? '+' : '') + (l.map ? 'm' : ''); count[k] = (count[k] || 0) + 1; }
+  return [target ? 'texture' : 'schermo', drawn ? 'disegnato' : 'compilato', JSON.stringify(Object.entries(count).sort()), job.view.fog ? (job.view.fog.isFogExp2 ? 'exp' : 'lin') : '', job.view.environment?.uuid || ''].join('|');
+};
+const signature = (o, where) => where + '|' + o.geometry?.uuid + ':' + generation(o.geometry) + [].concat(o.material || []).map(m => `|${m?.uuid}:${m?.version}:${generation(m)}:${m?.side}${m?.transparent ? 't' : ''}:${m?.envMap?.uuid || ''}`).join('');
+
 // Keep driver work bounded too: compileAsync still submits programs synchronously.
 // A snapshot preserves the caller's light configuration after preview visibility
 // is restored. Only the public renderer API is used; nothing is drawn here.
@@ -44,9 +58,11 @@ export function createScenePreparation(renderer, scene, camera, { renderTarget, 
           await yieldPreparation();
           if (uploaded.get(t) !== t.version) { renderer.initTexture(t); uploaded.set(t, t.version); if(!observed.has(t)){observed.add(t);t.addEventListener('dispose',()=>uploaded.delete(t));} }
         }
-        for (let i = 0; i < job.objects.length; i += 4) {
+        // Prima si consegnano tutti i programmi, a piccoli gruppi, poi si aspettano: il driver li compila insieme su piu' core invece che quattro alla volta.
+        const where = conditions(job, renderTarget, !!firstDraw), todo = job.objects.filter(o => !settledDraws.get(o)?.has(signature(o, where))), waiting = [];
+        for (let i = 0; i < todo.length; i += 4) {
           await yieldPreparation();
-          const batch = job.objects.slice(i, i + 4);
+          const batch = todo.slice(i, i + 4);
           const subset = { traverse: visit => batch.forEach(visit), traverseVisible() {} };
           // Offscreen passes use a different output-colour shader variant.
           // Bind only for submission; a normal frame may run during the await.
@@ -58,9 +74,14 @@ export function createScenePreparation(renderer, scene, camera, { renderTarget, 
           } finally {
             if (renderTarget !== undefined) renderer.setRenderTarget(previous);
           }
-          await compilation;
+          waiting.push([batch, compilation]);
+        }
+        for (const [batch, compilation] of waiting) {
+          await compilation; await yieldPreparation();
+          const marks = batch.map(o => signature(o, where));
           // Finish driver work (pipelines, vertex buffers) now, not on first sight.
           if (firstDraw) firstDraw(renderer, scene, camera, batch, job.lights, renderTarget ?? null);
+          batch.forEach((o, i) => { if (!settledDraws.has(o)) settledDraws.set(o, new Set()); settledDraws.get(o).add(marks[i]); });
         }
       } catch (e) { console.warn('scene preparation', e); }
       jobs.shift(); job.resolve();

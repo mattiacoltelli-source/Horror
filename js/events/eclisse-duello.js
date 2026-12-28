@@ -21,9 +21,11 @@ export function createEclisseDuello({ scene, camera, player, audio, lights, say,
   const hands = createHands(camera, ['spinta', 'katana']); for (const m of hands.roots) m.renderOrder = 16;
   let taken = false;
   const orbMap = new THREE.TextureLoader().load('./assets/tex/eclisse/sfera.jpg'); orbMap.anisotropy = 4;
+  // la luce della corona si somma a un'immagine gia' sviluppata: si sviluppa anche lei, e copre quanto brilla (come una doppia esposizione)
+  const SUN = ORB.replace('core * uA); }', `core * uA);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n gl_FragColor.a = max(gl_FragColor.a, max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b))); }`);
   const orb = (radius, order) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), shader({ uMap: { value: orbMap }, uT: { value: 0 }, uPow: { value: 1.15 }, uA: { value: 1 } }, ORB,
-      { depthTest: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), shader({ uMap: { value: orbMap }, uT: { value: 0 }, uPow: { value: 1.15 }, uA: { value: 1 } }, SUN,
+      { toneMapped: true, depthTest: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));
     m.userData.size = radius / DISC; m.visible = false; m.frustumCulled = false; m.renderOrder = order; world.add(m); return m;
   };
   const sun = orb(.34, 7), beyond = createMaskHands({ camera, reduced });
@@ -122,7 +124,6 @@ export function createEclisseDuello({ scene, camera, player, audio, lights, say,
     hands.show('katana', { x: 1.1 - .34 * sw + breathe * .004, y: -1.03 - .8 * (1 - rise) + .12 * sw + breathe * .007, w: .84, rot: -.19 + swingDir * .95 * sw, light: .5, warm: .25 });
   };
 
-  E.warm = (roots = []) => { if (E.ready) FILTRO.warm(scene, camera, [...roots, ...E.roots]); };
 
   E.begin = (from_) => {
     ent = from_.ent; actor = from_.actor; dir.copy(from_.dir);

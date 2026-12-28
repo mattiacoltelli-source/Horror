@@ -1,24 +1,24 @@
 // ONDE SULL'ACQUA SULLO SCHERMO: come quando si lancia un sasso in uno stagno, dal punto toccato partono anelli che deformano e illuminano cio' che c'e' dietro (stesso modello del sigillo
 // della cappella, js/world/magic-surface.js: fronti d'onda analitici, irregolari, con attenuazione e interferenza; qui calcolati in un passaggio a schermo intero).
-// Il gioco disegna direttamente a schermo; il passaggio in piu' (scena su texture + distorsione) scatta SOLO finche' c'e' almeno un'onda viva (come rgbshift.js), quindi il resto del tempo non costa nulla.
-// Chi vuole un'onda la chiede con rippleBus.add(x, y, opzioni) (coordinate 0..1, y verso l'alto) e fa avanzare rippleBus.now. Se la scheda non puo' (nessun render target a mezza precisione), rippleBus.available
+// Il gioco disegna direttamente a schermo; il passaggio in piu' (copia dell'immagine + distorsione) scatta SOLO finche' c'e' almeno un'onda viva (come rgbshift.js), quindi il resto del tempo non costa nulla.
+// Chi vuole un'onda la chiede con rippleBus.add(x, y, opzioni) (coordinate 0..1, y verso l'alto) e fa avanzare rippleBus.now. Se la scheda non puo' (niente WebGL2), rippleBus.available
 // resta false e chi chiama usa un ripiego 2D.
 import * as THREE from 'three';
 
+import { createFrameCopy, UNTONE } from './frame-copy.js';
 import { rippleBus, MAXW } from './ripple-bus.js';
 
 export function createScreenRipples(renderer) {
-  const ok = renderer.capabilities.isWebGL2 && (renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float'));
+  const ok = renderer.capabilities.isWebGL2;
   rippleBus.available = ok;
-  let rt = null, quad = null, cam = null, mat = null, qs = null;
+  let quad = null, cam = null, mat = null, qs = null;
   const A = Array.from({ length: MAXW }, () => new THREE.Vector4()), B = Array.from({ length: MAXW }, () => new THREE.Vector2());
   const init = () => {
-    rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 2, depthBuffer: true });
     mat = new THREE.ShaderMaterial({
-      uniforms: { tD: { value: rt.texture }, uA: { value: A }, uB: { value: B }, uAsp: { value: 1 }, uDist: { value: 1 }, uLight: { value: 1 } }, depthTest: false, depthWrite: false, toneMapped: true,
+      uniforms: { tD: { value: null }, uA: { value: A }, uB: { value: B }, uAsp: { value: 1 }, uDist: { value: 1 }, uLight: { value: 1 } }, depthTest: false, depthWrite: false, toneMapped: true,
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
-        uniform sampler2D tD; uniform vec4 uA[${MAXW}]; uniform vec2 uB[${MAXW}]; uniform float uAsp, uDist, uLight; varying vec2 vUv;
+        uniform sampler2D tD; uniform vec4 uA[${MAXW}]; uniform vec2 uB[${MAXW}]; uniform float uAsp, uDist, uLight; varying vec2 vUv; ${UNTONE}
         void main() {
           vec2 p = vUv, g = vec2(0.0); float h = 0.0, e = 0.0;
           for (int i = 0; i < ${MAXW}; i++) {
@@ -38,7 +38,7 @@ export function createScreenRipples(renderer) {
           }
           // spostamento: lo schermo "si piega" lungo il gradiente dell'onda (rifrazione); il canale rosso e blu un filo diversi, come nell'acqua vera
           vec2 off = g * 0.0002 * uDist / vec2(uAsp, 1.0);
-          vec3 col = vec3(texture2D(tD, p + off * 1.07).r, texture2D(tD, p + off).g, texture2D(tD, p + off * 0.93).b);
+          vec3 col = vec3(texture2D(tD, p + off * 1.07).r, texture2D(tD, p + off).g, texture2D(tD, p + off * 0.93).b); col = untone(col);
           // luce: la cresta che guarda la luce (in alto a sinistra) si accende di bianco cenere, la pendenza opposta si scurisce
           vec3 n = normalize(vec3(-g * 0.0016, 1.0)); vec3 L = normalize(vec3(-0.45, 0.6, 0.66));
           float spec = pow(max(dot(reflect(-L, n), vec3(0.0, 0.0, 1.0)), 0.0), 18.0), dif = dot(n, L) - L.z;
@@ -51,20 +51,19 @@ export function createScreenRipples(renderer) {
         }` });
     qs = new THREE.Scene(); quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); quad.frustumCulled = false; qs.add(quad); cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   };
-  const size = new THREE.Vector2();
+  const copy = createFrameCopy(renderer), size = copy.size;
   return {
+    prepare() { if (ok) { if (!mat) init(); renderer.compile(qs, cam); } },   // durante il caricamento
     // ritorna true se ha disegnato lui il fotogramma (altrimenti il chiamante disegna come sempre)
     render(scene, camera) {
       if (!ok) return false;
       rippleBus.prune(); if (!rippleBus.waves.length) return false;
-      if (!rt) init();
-      renderer.getDrawingBufferSize(size); if (rt.width !== size.x || rt.height !== size.y) rt.setSize(size.x, size.y);
+      if (!mat) init();
       // age < 0: onda programmata, non ancora partita
       for (let i = 0; i < MAXW; i++) { const w = rippleBus.waves[i]; const age = w ? rippleBus.now - w.t0 : -1; if (age >= 0) { A[i].set(w.x, w.y, age, w.amp * rippleBus.strength); B[i].set(w.seed, w.big); } else A[i].set(0, 0, 0, 0); }
-      mat.uniforms.uAsp.value = size.x / Math.max(1, size.y);
-      renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(null);
+      renderer.render(scene, camera); mat.uniforms.tD.value = copy.take(); mat.uniforms.uAsp.value = size.x / Math.max(1, size.y);
       renderer.render(qs, cam); return true;
     },
-    dispose() { rt?.dispose(); mat?.dispose(); },
+    dispose() { copy.free(); mat?.dispose(); },
   };
 }
