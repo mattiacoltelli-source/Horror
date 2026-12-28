@@ -55,14 +55,14 @@ const P_FRAG = `
   }`;
 
 export function createVanish(group, { count = 240 } = {}) {
-  const u = { uSvOn: { value: 0 }, uSvFog: { value: 1 }, uSvS: { value: -9 }, uSvDim: { value: 1 }, uSvLit: { value: new THREE.Color(0, 0, 0) }, uSvGone: { value: 0 }, uSvTime: { value: 0 }, uSvO: { value: new THREE.Vector3() }, uSvD: { value: new THREE.Vector3(0, 0, 1) }, uSvN: { value: getNoiseTexture() }, uSvC: { value: new THREE.Color(.1, .1, .115) } };
+  const u = { uSvOn: { value: 0 }, uSvFog: { value: 1 }, uSvS: { value: -9 }, uSvDim: { value: 1 }, uSvCap: { value: 0 }, uSvLit: { value: new THREE.Color(0, 0, 0) }, uSvGone: { value: 0 }, uSvTime: { value: 0 }, uSvO: { value: new THREE.Vector3() }, uSvD: { value: new THREE.Vector3(0, 0, 1) }, uSvN: { value: getNoiseTexture() }, uSvC: { value: new THREE.Color(.1, .1, .115) } };
   const O = u.uSvO.value, D = u.uSvD.value, bodies = [], mats = new Set();
   const inject = (p, colour) => {
     Object.assign(p.uniforms, u);
     p.vertexShader = p.vertexShader.replace('#include <common>', '#include <common>\n varying vec3 vSv;' + COMMON).replace('#include <project_vertex>', '#include <project_vertex>' + VERT).replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_FOG\n vFogDepth *= uSvFog;\n#endif');
-    p.fragmentShader = p.fragmentShader.replace('#include <common>', '#include <common>\n uniform vec3 uSvC, uSvLit; uniform float uSvDim;' + COMMON + EDGE);
+    p.fragmentShader = p.fragmentShader.replace('#include <common>', '#include <common>\n uniform vec3 uSvC, uSvLit; uniform float uSvDim, uSvCap;' + COMMON + EDGE);
     // l'interno vuoto delle stoffe (il rovescio) se ne va prima, cosi' non si vede il cappuccio cavo
-    p.fragmentShader = colour ? p.fragmentShader.replace('#include <tonemapping_fragment>', 'gl_FragColor.a = 1.; { float rim = 1. - abs(dot(normal, normalize(vViewPosition))); gl_FragColor.rgb += uSvLit * (diffuseColor.rgb * (.45 + .55 * normal.y) + .035 * rim * rim); } if (uSvOn > .5) { vec4 v = svEdge(gl_FrontFacing ? 0. : .25); if (v.x < .004 && uSvS > .3) discard; float lum = dot(gl_FragColor.rgb, vec3(.35, .5, .15)); vec3 ash = vec3(.92, .96, 1.08) * lum * .55 + uSvC * (.2 + .6 * v.z * v.z + .3 * v.y * v.w); gl_FragColor = vec4(mix(gl_FragColor.rgb, ash, v.y * .42), v.x); } gl_FragColor.rgb *= uSvDim;\n#include <tonemapping_fragment>')
+    p.fragmentShader = colour ? p.fragmentShader.replace('#include <tonemapping_fragment>', 'gl_FragColor.a = 1.; { float rim = 1. - abs(dot(normal, normalize(vViewPosition))); gl_FragColor.rgb += uSvLit * (diffuseColor.rgb * (.45 + .55 * normal.y) + .035 * rim * rim); } if (uSvOn > .5) { vec4 v = svEdge(gl_FrontFacing ? 0. : .25); if (v.x < .004 && uSvS > .3) discard; float lum = dot(gl_FragColor.rgb, vec3(.35, .5, .15)); vec3 ash = vec3(.92, .96, 1.08) * lum * .55 + uSvC * (.2 + .6 * v.z * v.z + .3 * v.y * v.w); gl_FragColor = vec4(mix(gl_FragColor.rgb, ash, v.y * .42), v.x); } gl_FragColor.rgb *= uSvDim; { float l = dot(gl_FragColor.rgb, vec3(.35, .5, .15)); gl_FragColor.rgb = mix(gl_FragColor.rgb, l * vec3(.9, 1., 1.15), min(1., uSvCap) * .55) / (1. + l * uSvCap); }\n#include <tonemapping_fragment>')
       : p.fragmentShader.replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n if (uSvOn > .5 && svEdge(0.).x < .5) discard;');
   };
   // le parti del corpo: stessa ombra che si sfalda, e trasparenza vera solo mentre svanisce (la fusione c'e' sempre: cosi' non si ricompila nulla sul momento)
@@ -96,7 +96,7 @@ export function createVanish(group, { count = 240 } = {}) {
     smoke, get live() { return smoke.visible; }, get gone() { return u.uSvGone.value; },
     set fog(k) { u.uSvFog.value = k; },   // quanta nebbia lo copre rispetto alla stanza (1 = come tutto il resto): da lontano serve per intravederlo
     set lit(c) { u.uSvLit.value.setRGB(...c); },   // luce solo sua, che non tocca la stanza
-    set dim(k) { u.uSvDim.value = k; },   // 1 = luce normale, 0 = nero
+    set dim([k, cap]) { u.uSvDim.value = k; u.uSvCap.value = cap; },   // k: 1 = luce normale, 0 = nero; cap: quanto spegne le parti chiare (la pelle) rispetto alle stoffe, 0 = niente
     set light(k) { pu.uTint.value.setScalar(k); u.uSvC.value.setRGB(.1, .1, .115).multiplyScalar(k); },   // quanta luce c'e' attorno: il fumo ne ha bisogno per vedersi
     begin(origin, dir) { O.copy(origin); D.copy(dir).setY(0).normalize(); u.uSvOn.value = 1; u.uSvGone.value = 0; owed = haze = after = 0; pu.uAll.value = 1; ghost(true); },
     // la soglia si puo' ancora spostare finche' lui non l'ha toccata

@@ -4,7 +4,7 @@ import { createBoia } from '../world/boia/boia.js';
 import { createBladeDrag } from '../audio/blade-drag.js';
 
 export const START = 2.45;                   // da dove parte il giocatore: quasi contro il muro dell'ingresso
-const Z = -18.3, WAIT = 1.4, WALK = 2.3, FAR = 4.4, LAMP = 1, LIT = [1.2, 1.4, 1.75], DIM = .17;   // dove aspetta lui; attesa (il nero si apre in un secondo circa, poi resta fermo ancora un attimo); metri prima del fumo; distanza minima fra te e il fumo; lampada che lo illumina; filo di luce solo su di lui (il corridoio non cambia); quanto resta della sua luminosita': e' una sagoma
+const Z = -18.3, WAIT = 1.4, WALK = 3.4, FAR = 4.4, LAMP = 1, LIT = [1.2, 1.4, 1.75], DIM = [.22, 30];   // dove aspetta lui; attesa (il nero si apre in un secondo circa, poi resta fermo ancora un attimo); metri prima del fumo; distanza minima fra te e il fumo; lampada che lo illumina; filo di luce solo su di lui (il corridoio non cambia); quanto resta della sua luminosita': e' una sagoma
 
 export function createBoiaOpening({ scene, player, lights, audio }) {
   const boia = createBoia({ glow: 0x0a0a0a }), G = boia.group, scrape = createBladeDrag();

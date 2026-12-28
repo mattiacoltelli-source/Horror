@@ -417,7 +417,7 @@ async function enter() {
   controls.enabled = !story.busy(); started = true; state = 'play';
   if (!story.busy()) $('fade').style.opacity = 0;
   setTimeout(() => {if(!chapel?.finale)instab.show();}, 4000);
-  opening?.begin(); if (fresh) setTimeout(showHowto, opening ? 8000 : 1800);   // prima si guarda lui, poi le istruzioni
+  opening?.begin(); if (fresh) setTimeout(showHowto, opening ? 9500 : 1800);   // prima si guarda lui, poi le istruzioni
   if (!requestedStart && !restoreCk) {
     story.schedule(13.5, () => story.tell('tunnel'));
     story.schedule(9.5, () => say(P ? P.name + '. non girarti, diceva.' : 'non girarti, diceva.', 4200));
