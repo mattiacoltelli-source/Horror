@@ -15,7 +15,7 @@ export function createVoidFx(scene, knight) {
     g.setAttribute('position', new THREE.BufferAttribute(tp, 3)); g.setAttribute('color', new THREE.BufferAttribute(tc, 3)); g.setIndex(ix);
     const mesh = new THREE.Mesh(g, Object.assign(additive(0xffffff), { vertexColors: true })); mesh.frustumCulled = false; scene.add(mesh);
     return { clear: () => { hist.length = 0; }, draw(a, b, on) { hist.unshift([a.clone(), b.clone()]); hist.length = Math.min(hist.length, N); mesh.visible = on > .001;
-      for (let i = 0; i < N; i++) { const [p, q] = hist[Math.min(i, hist.length - 1)], k = on * (1 - i / (N - 1)) ** 1.5; tp.set([p.x, p.y, p.z, q.x, q.y, q.z], i * 6); tc.set([.12 * k, 0, .012 * k, .6 * k, .03 * k, .08 * k], i * 6); }
+      for (let i = 0; i < N; i++) { const [p, q] = hist[Math.min(i, hist.length - 1)], k = on * (1 - i / (N - 1)) ** 1.5; tp.set([p.x, p.y, p.z, q.x, q.y, q.z], i * 6); tc.set([.03 * k, 0, .004 * k, .17 * k, .008 * k, .022 * k], i * 6); }
       g.attributes.position.needsUpdate = g.attributes.color.needsUpdate = true; } };
   };
   const trail = ribbon(), big = ribbon();
@@ -53,7 +53,7 @@ export function createVoidFx(scene, knight) {
       knight.group.updateMatrixWorld(true); knight.tip(tip); knight.tip(base, .8);
       const swing = move === 'slash' ? window_(t, .6, .68, 1.0, 1.35) : move === 'slam' ? window_(t, .7, .76, 1.0, 1.4) : 0;
       trail.draw(base, tip, swing);
-      const tall = titan?.group.visible; if (tall) { titan.group.updateMatrixWorld(true); big.draw(titan.tip(V(), .75), titan.tip(V(), 1.22), swing * .7); } else big.draw(tip, tip, 0);
+      const tall = titan?.group.visible; if (tall) { titan.group.updateMatrixWorld(true); big.draw(titan.tip(V(), .72), titan.tip(V(), 1.13), swing * .38); } else big.draw(tip, tip, 0);
       const zap = move === 'lightning' ? window_(t, .85, .95, 2.1, 2.4) : 0, flick = Math.random();
       for (const [i, m] of bolts.entries()) {
         m.visible = zap > .05 && (i === 0 || flick > .2 * i); if (!m.visible) continue;

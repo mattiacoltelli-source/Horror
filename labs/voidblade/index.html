@@ -36,14 +36,14 @@ const scene = new THREE.Scene(); scene.background = new THREE.Color(0x17181d); s
 { const env = new THREE.Scene(); env.background = new THREE.Color(0x23242c);
   for (const [color, k, x, y, z] of [[0xffffff, 3, -4, 5, 3], [0x8090b0, 1.5, 5, 2, 1], [0xc0c4d8, 2, 1, 2, -5]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 1, 0); env.add(m); }
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(env, .04).texture; }
-scene.add(new THREE.HemisphereLight(0xc4cce4, 0x262228, 1.7));
-const key = new THREE.DirectionalLight(0xffffff, 2.8); key.position.set(-2, 4, 3); scene.add(key);
-const rim = new THREE.DirectionalLight(0xff4050, .9); rim.position.set(2, 2.5, -3); scene.add(rim);
+scene.add(new THREE.HemisphereLight(0xccd4ea, 0x26252a, 2.1));
+const key = new THREE.DirectionalLight(0xffffff, 3.2); key.position.set(-2, 4, 3); scene.add(key);
+const rim = new THREE.DirectionalLight(0xff4a58, .55); rim.position.set(2, 2.5, -3); scene.add(rim);
 const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 64), new THREE.MeshStandardMaterial({ color: 0x2a2c33, roughness: .9 })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
 const grid = new THREE.GridHelper(18, 18, 0x454854, 0x353842); grid.position.y = .002; scene.add(grid);
 
-const knight = createVoidblade(); scene.add(knight.group);
-const titan = createTitan(); titan.group.position.z = -1.05; scene.add(titan.group);
+const [knight, titan] = await Promise.all([createVoidblade(), createTitan()]).catch((e) => { $('msg').textContent = 'errore di caricamento: ricarica la pagina'; throw e; });
+scene.add(knight.group); titan.group.position.z = -1.05; scene.add(titan.group);
 const fx = createVoidFx(scene, knight), mixer = new THREE.AnimationMixer(knight.group);
 const actions = Object.fromEntries(Object.entries(knight.clips).map(([k, c]) => [k, mixer.clipAction(c)]));
 let move = 'idle', current = actions.idle, clock = 0, avatar = q.has('av'), rise = avatar ? 1 : 0; current.play();
@@ -82,6 +82,7 @@ const frame = (dt) => {
   camera.position.set(Math.sin(az) * Math.cos(el) * dist, look.y + Math.sin(el) * dist, Math.cos(az) * Math.cos(el) * dist); camera.lookAt(look);
   renderer.render(scene, camera);
 };
+window.__info = () => renderer.info; window.__play = (n) => buttons[n].click();
 if (q.has('m')) { play(q.get('m')); const t = +q.get('t') || 0; for (let i = 0; i < 40; i++) { clock = Math.max(0, t - (39 - i) / 60) - 1 / 60; current.time = Math.max(0, clock); clock += 0; frame(1 / 60); } frame(0); window.ok = true; }
 else { let last = performance.now(); renderer.setAnimationLoop((n) => { frame(Math.min(.05, (n - last) / 1000)); last = n; }); window.ok = true; }
 </script>
