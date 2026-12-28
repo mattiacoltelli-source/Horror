@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
 
+import { CREATURE, LOAD_CREATURE } from './creature.js';
+
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 // Chi sono. attacks: hits = quando il colpo arriva (secondi), at = dov'e' l'arma in quell'istante (x, z, misurati sul modello), dmg, end = da quando puo' agire di nuovo;
@@ -17,6 +19,7 @@ export const ROSTER = {
     attacks: { slash: { hits: [.8], at: [0, 1.69], dmg: 18, end: 1.6 }, slam: { hits: [.94], at: [0, 1.8], dmg: 24, end: 2.1 }, blackhole: { hits: [1.5, 2.15], at: [.8, 3.1], dmg: 9, end: 2.9, pull: [.9, 2.4, 2.3] } } },
   valchiria: { name: 'La Valchiria', hp: 104, walk: 'walk', run: 'run', parry: ['parry', .3], hurt: 'hit', death: 'death', win: 'idle', far: 3.0,
     attacks: { slash: { hits: [.81], at: [0, .92], dmg: 15, end: 1.7 }, chop: { hits: [1.24], at: [.4, .84], dmg: 20, end: 2.2 }, spin: { hits: [.81], at: [.05, 1.36], dmg: 16, end: 1.9 }, charge: { hits: [2.45, 3.17], at: [0, .92], dmg: 13, end: 3.7 }, slam: { hits: [1.9, 2.9], at: [.25, .85], dmg: 12, end: 4.2, ring: 1 } } },
+  ...CREATURE,
 };
 
 // ---- interfaccia comune: pezzi uguali per tutti
@@ -101,4 +104,5 @@ const LOAD = {
   },
 };
 const cache = {};
+Object.assign(LOAD, LOAD_CREATURE);
 export const load = (id) => (cache[id] ??= LOAD[id]().catch((e) => { delete cache[id]; throw e; }));

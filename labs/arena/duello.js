@@ -25,7 +25,7 @@ export function createFight({ say = () => {}, random = Math.random } = {}) {
   const act = (a, name, from) => { a.loco = ''; a.speed = 0; a.f.play(name, from); };
 
   const start = (att, def, name = null) => {
-    const d = gap(att, def), list = Object.keys(att.f.attacks), near = list.filter((n) => reach(att, n) > d - .5);
+    const d = gap(att, def), list = Object.keys(att.f.attacks), near = list.filter((n) => reach(att, n, def) > d - .5);
     // da vicino sceglie fra i colpi che non lo costringono ad arretrare troppo; i piu' lunghi escono di rado
     const pool = (near.length && d < 2.6 && random() < .55 ? near : list).flatMap((n) => Array(att.f.attacks[n].end > 3.2 || att.f.attacks[n].pull ? 1 : 2).fill(n)).filter((n) => n !== att.last || list.length < 2);
     const move = name || any(pool.length ? pool : list), k = att.f.attacks[move]; att.last = move;
@@ -33,7 +33,9 @@ export function createFight({ say = () => {}, random = Math.random } = {}) {
     if (s.plan[0] === 'scansa') s.plan = s.plan.map(() => 'scansa');
     att.swap = def.swap = s; swaps.push(s); return s;
   };
-  const reach = (a, name) => { const [x, z] = a.f.attacks[name].at; return Math.max(1.0, Math.hypot(x, z) + .1); };
+  // chi e' grosso occupa posto: la distanza del colpo e quella minima crescono col suo ingombro (size, solo le creature)
+  const bulk = (a) => (a?.f.size ? Math.max(0, a.f.size - .5) : 0);
+  const reach = (a, name, def = null) => { const [x, z] = a.f.attacks[name].at; return Math.max(1.0, Math.hypot(x, z) + .1) + bulk(def); };
   const end = (s) => { s.att.swap = s.def.swap = null; swaps.splice(swaps.indexOf(s), 1); };
   api.order = (a, b, name) => { if (a.dead || !b || b.dead) return false; if (a.swap) { if (a.swap.att === a && a.swap.started) return false; end(a.swap); } if (b.swap) end(b.swap); a.roam = null; start(a, b, name); return true; };
   // una mossa qualsiasi a comando; walk/run girano in cerchio
@@ -48,7 +50,7 @@ export function createFight({ say = () => {}, random = Math.random } = {}) {
     const left = actors.filter((o) => !o.dead); if (left.length < 2) { api.over = true; api.winner = left[0] || null; if (left[0]) { left[0].wait = 1.5; left[0].cheer = true; } } };
 
   const land = (s, i) => {
-    const { att, def, k } = s, d = gap(att, def), wave = k.ring === i, out = d > reach(att, s.move) + (wave ? 1.2 : .6);
+    const { att, def, k } = s, d = gap(att, def), wave = k.ring === i, out = d > reach(att, s.move, def) + (wave ? 1.2 : .6);
     let plan = s.plan[i]; const guard = def.f.move === def.f.parry[0] && def.f.t > .12 && def.f.t < dur(def) * .7;
     if (def === api.player || plan === 'para') plan = wave || k.pull || k.heavy ? 'colpo' : guard ? 'para' : 'colpo';
     if (out || def.dead || (s.plan[i] === 'scansa' && def !== api.player)) { say('vuoto', { who: att, wave }); return; }
@@ -60,7 +62,7 @@ export function createFight({ say = () => {}, random = Math.random } = {}) {
 
   const face = (a, yaw, rate, dt) => { const e = wrap(yaw - a.body.rotation.y), m = rate * dt; a.body.rotation.y += clamp(e * Math.min(1, dt * 9), -m, m); };
   const exchange = (s, dt) => {
-    const { att, def, k } = s; s.time += dt; const d = gap(att, def), want = reach(att, s.move), yaw = toward(att, def);
+    const { att, def, k } = s; s.time += dt; const d = gap(att, def), want = reach(att, s.move, def), yaw = toward(att, def);
     if (s.phase === 'go') {
       face(att, yaw, 4, dt); if (free(def) && def !== api.player) loco(def, ''); face(def, toward(def, att), 2.6, dt);
       if (!free(att)) return; if (s.time > 9) return end(s);
@@ -104,7 +106,9 @@ export function createFight({ say = () => {}, random = Math.random } = {}) {
     // passi: il piede in appoggio resta dov'e', quindi e' il corpo che avanza di quanto il piede scorre
     for (const a of actors) {
       const back = a.loco === 'back', moving = !!a.loco; a.f.update(dt, camera, back); a.body.updateMatrixWorld(true);
-      if (moving && dt > 0) {
+      if (moving && dt > 0 && a.f.speed) {   // senza gambe: passo fisso
+        const v = a.f.speed(a.loco) * (back ? -1 : 1); a.body.position.x += Math.sin(a.body.rotation.y) * v * dt; a.body.position.z += Math.cos(a.body.rotation.y) * v * dt;
+      } else if (moving && dt > 0) {
         const n = a.f.feet(), o = a.feet; if (o) { const k = n[1] < n[3] ? 0 : 2, v = (o[k] - n[k]) / dt, low = n[k + 1] < .19, ok = back ? v < 0 : v > 0; if (low && ok) a.speed = lerp(a.speed, clamp(v, -2.4, 4.2), .55); else a.speed *= 1 - Math.min(1, dt * 1.5); }
         a.feet = n; a.body.position.x += Math.sin(a.body.rotation.y) * a.speed * dt; a.body.position.z += Math.cos(a.body.rotation.y) * a.speed * dt;
       } else a.feet = null;
@@ -112,7 +116,7 @@ export function createFight({ say = () => {}, random = Math.random } = {}) {
       a.body.position.x = clamp(a.body.position.x, -BOUND[0], BOUND[0]); a.body.position.z = clamp(a.body.position.z, -BOUND[1], BOUND[1]);
     }
     for (let i = 0; i < alive.length; i++) for (let j = i + 1; j < alive.length; j++) {   // non si attraversano
-      const a = alive[i], b = alive[j], d = gap(a, b), min = a.swap && a.swap === b.swap ? .82 : 1.15; if (d >= min || d < 1e-4) continue; const y = toward(a, b), m = (min - d) * .5 * Math.min(1, dt * 8);
+      const a = alive[i], b = alive[j], d = gap(a, b), min = (a.swap && a.swap === b.swap ? .82 : 1.15) + bulk(a) + bulk(b); if (d >= min || d < 1e-4) continue; const y = toward(a, b), m = (min - d) * .5 * Math.min(1, dt * 8);
       a.body.position.x -= Math.sin(y) * m; a.body.position.z -= Math.cos(y) * m; b.body.position.x += Math.sin(y) * m; b.body.position.z += Math.cos(y) * m;
     }
   };

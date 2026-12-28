@@ -1,4 +1,4 @@
-// L'ARENA: banco di prova dei quattro personaggi (Boia, suor Agnese, Voidblade, Valchiria) nella cattedrale in rovina del gioco. Non fa parte del gioco.
+// L'ARENA: banco di prova di tutti i personaggi (i quattro combattenti e le creature di creature.js) nella cattedrale in rovina del gioco. Non fa parte del gioco.
 // Duello: due che combattono da soli, chi vince resta e ne entra un altro. Tutti e quattro: mischia. Comando io: le mosse a pulsante contro un avversario.
 // ?modo=duello|mischia|prova · ?a=boia&b=agnese · ?buio=1 · ?seed=7 · ?fermo=1 (il tempo lo manda avanti window.__arena.step)
 import * as THREE from 'three';
@@ -50,18 +50,20 @@ const fight = createFight({ random, say(what, e) {
 const scoped = new Set(), actor = (i) => fight.actors[i];
 async function begin(next = mode) {
   const my = ++round; mode = next; fighting = false; after = 0;
-  const cast = mode === 'mischia' ? IDS : duo; for (const b of document.querySelectorAll('[data-modo]')) b.setAttribute('aria-pressed', b.dataset.modo === mode);
-  $('nemico').hidden = $('mosse').hidden = mode !== 'prova'; $('capo').hidden = mode === 'prova';
+  const all = mode === 'mischia' || mode === 'sfilata', cast = all ? IDS : duo; for (const b of document.querySelectorAll('[data-modo]')) b.setAttribute('aria-pressed', b.dataset.modo === mode);
+  $('nemico').hidden = $('mosse').hidden = mode !== 'prova'; $('capo').hidden = mode === 'prova'; $('vite').hidden = all;
   if (cast.some((id) => !scoped.has(id))) voice('Entrano nell\'arena', 0);
-  let men; try { men = await Promise.all(cast.map(load)); if (!dark) await buildNave(); } catch (e) { console.error(e); voice('Non riesco a caricare i personaggi. Controlla la connessione e ricarica la pagina.', 0); return; }
-  if (my !== round) return; cast.forEach((id) => scoped.add(id));
+  const missing = [];
+  let men; try { men = await Promise.all(cast.map((id) => load(id).catch((e) => { if (!all) throw e; console.error(e); missing.push(ROSTER[id].name); return null; }))); men = men.filter(Boolean); if (!dark) await buildNave(); } catch (e) { console.error(e); voice('Non riesco a caricare i personaggi. Controlla la connessione e ricarica la pagina.', 0); return; }
+  if (my !== round) return; cast.forEach((id) => { if (!missing.includes(ROSTER[id].name)) scoped.add(id); });
   for (const id of scoped) { const f = await load(id); if (men.includes(f)) scene.add(f.body); else f.body.removeFromParent(); }
   if (mode !== 'prova') for (const f of men) if (f.tall > .01) f.avatar(false);   // il gigante resta a chi comanda a mano
   // in diagonale rispetto alla navata: sullo schermo alto del telefono ci stanno tutti e due
-  const place = mode === 'mischia' ? [[-1.25, 2.3], [1.2, .9], [-1.2, -1.2], [1.25, -2.7]] : [[-1.15, 1.6], [1.15, -1.6]];
-  fight.set(men.map((fighter, i) => { const [x, z] = place[i], o = place[i ^ 1]; return { fighter, x, z, yaw: Math.atan2(o[0] - x, o[1] - z) }; }));
+  // in tanti: file da quattro, i primi davanti
+  const place = all ? men.map((_, i) => [[-2.85, -.95, .95, 2.85][i % 4], 4.6 - Math.floor(i / 4) * 2.9]) : [[-1.15, 1.6], [1.15, -1.6]];
+  fight.set(men.map((fighter, i) => { const [x, z] = place[i], o = place[i ^ 1] || [0, 0]; return { fighter, x, z, yaw: mode === 'sfilata' ? 0 : Math.atan2(o[0] - x, o[1] - z) }; }));
   fight.player = mode === 'prova' ? actor(0) : null; fight.immortal = mode === 'prova'; setFoe(); if (mode === 'prova') moves();
-  view.line = null; bars(true); fighting = true; await compile(); voice(mode === 'mischia' ? 'Tutti contro tutti' : mode === 'prova' ? ROSTER[duo[0]].name : `${ROSTER[duo[0]].name}  ·  ${ROSTER[duo[1]].name}`, 1.8);
+  view.line = null; bars(true); fighting = true; await compile(); voice(missing.length ? `Non caricati: ${missing.join(', ')}` : mode === 'sfilata' ? 'Tutti in fila' : mode === 'mischia' ? 'Tutti contro tutti' : mode === 'prova' ? ROSTER[duo[0]].name : `${ROSTER[duo[0]].name}  ·  ${ROSTER[duo[1]].name}`, 1.8);
 }
 const compile = () => renderer.compileAsync?.(scene, camera).catch(() => {});
 const setFoe = () => { fight.passive = mode === 'prova' && !attack ? actor(1) : null; $('nemico').textContent = attack ? 'Ti attacca' : 'Si difende'; $('nemico').setAttribute('aria-pressed', attack); };
@@ -102,20 +104,20 @@ cv.onpointermove = (e) => { const l = touch.get(e.pointerId); if (!l) return; co
 cv.onwheel = (e) => { view.zoom = clamp(view.zoom * (1 + e.deltaY * .001), .35, 1.8); };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), aim = new THREE.Vector3(); let clock = 0;
 function shoot(dt) {
-  const all = fight.actors, up = all.filter((a) => !a.dead); let show = mode === 'mischia' ? (up.length ? up : all) : fight.over && fight.winner ? [fight.winner] : all; if (mode === 'prova' && all[0]?.roam) show = [all[0]];
+  const all = fight.actors, up = all.filter((a) => !a.dead); let show = mode === 'sfilata' ? all : mode === 'mischia' ? (up.length ? up : all) : fight.over && fight.winner ? [fight.winner] : all; if (mode === 'prova' && all[0]?.roam) show = [all[0]];
   if (!show.length) return; aim.set(0, 0, 0); for (const a of show) aim.addScaledVector(a.body.position, 1 / show.length);
   // l'angolo segue piano la linea fra i due: di tre quarti sul telefono, piu' di lato su uno schermo largo
   if (show.length === 2) { const [a, b] = show, y = Math.atan2(a.body.position.x - b.body.position.x, a.body.position.z - b.body.position.z); view.line = view.line == null ? y : view.line + clamp(wrap(y - view.line), -.5 * dt, .5 * dt); }
-  const tall = camera.aspect < .8, many = mode === 'mischia' && show.length > 2, off = tall ? .82 : 1.1, k = dt ? 1 - Math.exp(-dt * 2.4) : 1;
+  const tall = camera.aspect < .8, many = (mode === 'mischia' || mode === 'sfilata') && show.length > 2, off = tall ? .82 : 1.1, k = dt ? 1 - Math.exp(-dt * 2.4) : 1;
   const giant = Math.max(0, ...all.map((a) => a.f.tall || 0)), big = giant > .5 ? all.find((a) => a.f.tall) : null;
   if (big) aim.lerp(big.body.position, .75 * giant);   // con l'avatar si guarda lui, dalla parte dell'avversario
-  const base = big && show.length === 2 && all[0] === big ? (view.line ?? 0) + Math.PI - .75 : many ? Math.sin(clock * .11) * .3 : (view.line ?? 0) + off + Math.sin(clock * .16) * .24;
+  const base = mode === 'sfilata' ? 0 : big && show.length === 2 && all[0] === big ? (view.line ?? 0) + Math.PI - .75 : many ? Math.sin(clock * .11) * .3 : (view.line ?? 0) + off + Math.sin(clock * .16) * .24;
   view.az += wrap(base - view.az) * (dt ? 1 - Math.exp(-dt * 1.2) : 1); const az = view.az + view.yaw, half = Math.tan(camera.fov * Math.PI / 360);
   // quanto deve stare lontana perche' ci stiano tutti, armi comprese: chi e' piu' vicino alla camera ne chiede di piu'
   let want = Math.max(1.75 / half, giant * 9.5);
   for (const a of show) { const x = a.body.position.x - aim.x, z = a.body.position.z - aim.z; const near = x * Math.sin(az) + z * Math.cos(az); want = Math.max(want, 1.3 / half + near, (Math.abs(x * Math.cos(az) - z * Math.sin(az)) + (show.length === 1 ? 1 : .72)) / (half * camera.aspect) + near); }
   want *= view.zoom; const el = view.el + (many ? .14 : 0);
-  view.dist += (clamp(want, 1.6, 12) - view.dist) * k; view.at.lerp(aim.setY(lerp(1.02, 2.3, giant)), k);
+  view.dist += (clamp(want, 1.6, many ? 19 : 12) - view.dist) * k; view.at.lerp(aim.setY(lerp(1.02, 2.3, giant)), k);
   camera.position.set(view.at.x + Math.sin(az) * Math.cos(el) * view.dist, Math.max(.22, view.at.y + Math.sin(el) * view.dist), view.at.z + Math.cos(az) * Math.cos(el) * view.dist);
   if (!dark) { camera.position.x = clamp(camera.position.x, -4.9, 4.9); camera.position.z = clamp(camera.position.z, -17, 18); }
   if (shake > .001) { camera.position.x += Math.sin(clock * 91) * shake; camera.position.y += Math.sin(clock * 77 + 1) * shake; shake *= Math.exp(-dt * 9); } camera.lookAt(view.at);
@@ -128,7 +130,8 @@ function resize() { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, 
 addEventListener('resize', resize);
 function step(real) {
   let dt = real * (slow ? .3 : 1); if (slowFor > 0) { slowFor -= real; dt *= .35; } if (freeze > 0) { freeze -= real; dt = 0; }
-  clock += real; if (fighting && dt > 0) {
+  clock += real; if (fighting && dt > 0 && mode === 'sfilata') { for (const a of fight.actors) { a.f.update(dt, camera); a.body.updateMatrixWorld(true); } }
+  else if (fighting && dt > 0) {
     fight.update(dt, camera); bars();
     if (mode === 'prova') for (const [n, b] of Object.entries(moveButtons)) b.setAttribute('aria-pressed', actor(0).f.move === n);
     if (fight.over && mode !== 'prova') { after += dt; if (after > 1.4 && after - dt <= 1.4) voice(fight.winner ? `Vince ${fight.winner.f.name}` : 'Nessuno in piedi', 3);
@@ -137,10 +140,10 @@ function step(real) {
   sparks.update(dt); shoot(dt || 1e-4); hall?.update(real); candles?.update(clock); fire.forEach((l, i) => { l.intensity = 14 + 2.2 * Math.sin(clock * 9.1 + i * 2) * Math.sin(clock * 5.3 + i); });
 }
 window.__arena = { fight, view, THREE, scene, camera, renderer, duo, begin, setPlace, step(dt, n = 1) { for (let i = 0; i < n; i++) step(dt); renderer.render(scene, camera); }, get mode() { return mode; } };
-resize(); view.az = .4; await setPlace(dark).catch(() => {}); await begin(['duello', 'mischia', 'prova'].includes(q.get('modo')) ? q.get('modo') : 'duello'); shoot(0); window.ok = true;
+resize(); view.az = .4; await setPlace(dark).catch(() => {}); await begin(['duello', 'mischia', 'prova', 'sfilata'].includes(q.get('modo')) ? q.get('modo') : 'duello'); shoot(0); window.ok = true;
 if (!q.has('fermo')) {
   let last = performance.now(); renderer.setAnimationLoop((now) => { const ms = now - last; last = now; step(Math.min(.05, ms / 1000)); renderer.render(scene, camera);
     if (ms > 30 && ms < 200) { if (++heavy > 50 && ratio > 1) { ratio = Math.max(1, ratio - .25); heavy = 0; resize(); } } else heavy = Math.max(0, heavy - .5); });
   // gli altri si preparano mentre i primi due combattono
-  setTimeout(() => IDS.reduce((p, id) => p.then(() => load(id)).then(() => new Promise((r) => setTimeout(r, 400))), Promise.resolve()).catch(() => {}), 4000);
+  setTimeout(() => IDS.filter((id) => !ROSTER[id].creature).reduce((p, id) => p.then(() => load(id)).then(() => new Promise((r) => setTimeout(r, 400))), Promise.resolve()).catch(() => {}), 4000);
 }

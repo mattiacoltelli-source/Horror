@@ -23,7 +23,7 @@
   #mosse{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;margin:0 -10px;padding:0 10px}#mosse::-webkit-scrollbar{display:none}#mosse button{flex:none}
   #voce{position:fixed;left:16px;right:16px;top:23%;text-align:center;font:26px Georgia,'Times New Roman',serif;text-shadow:0 2px 14px #000,0 0 2px #000;pointer-events:none;opacity:0;transition:opacity .4s}#voce.si{opacity:1}
   #scelta{position:fixed;inset:0;display:grid;align-content:end;background:#07080ab8}#scelta[hidden]{display:none}
-  #scelta div{display:grid;gap:8px;padding:18px 14px calc(18px + env(safe-area-inset-bottom));background:#0e0f12;border-top:1px solid var(--bordo)}#scelta p{margin:0 0 4px;color:var(--fumo)}#scelta button{text-align:left;font:17px Georgia,serif;min-height:50px}
+  #scelta div{max-height:82dvh;overflow-y:auto;display:grid;gap:8px;padding:18px 14px calc(18px + env(safe-area-inset-bottom));background:#0e0f12;border-top:1px solid var(--bordo)}#scelta p{margin:0 0 4px;color:var(--fumo)}#scelta button{text-align:left;font:17px Georgia,serif;min-height:50px}
   [hidden]{display:none!important}
   @media (min-width:760px){#ui{justify-content:center;grid-template-columns:minmax(0,680px)}#mosse{flex-wrap:wrap;justify-content:center;overflow:visible}#vite{padding-left:24px;padding-right:24px}#scelta{align-content:center;justify-content:center}#scelta div{min-width:340px;border:1px solid var(--bordo)}}
 </style>
@@ -35,7 +35,7 @@
 <p id="voce" class="si" aria-live="polite">Entrano nell'arena</p>
 <div id="ui">
   <div id="mosse" hidden></div>
-  <div class="riga"><button data-modo="duello">Duello</button><button data-modo="mischia">Tutti e quattro</button><button data-modo="prova">Comando io</button></div>
+  <div class="riga"><button data-modo="duello">Duello</button><button data-modo="sfilata">Tutti</button><button data-modo="mischia">Mischia</button><button data-modo="prova">Comando io</button></div>
   <div class="riga"><button id="lento" aria-pressed="false">Rallenta</button><button id="nemico" hidden>Si difende</button><button id="luogo">Buio</button><button id="suono" aria-pressed="true">Suono</button><button id="capo">Da capo</button></div>
 </div>
 <div id="scelta" hidden><div role="dialog" aria-label="Scegli il personaggio"></div></div>
