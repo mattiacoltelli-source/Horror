@@ -1,6 +1,7 @@
 // Il boia incappucciato: scheletro, spada e movimenti. Il modello nasce da tools/boia/build.py.
 // createBoia() -> { group, ready, play(nome), update(dt), anims }. Guarda verso +Z, la sua destra e' -X, misure in metri.
 import * as THREE from 'three';
+import { createVanish } from './svanire.js';
 
 const V = (a) => new THREE.Vector3(...a);
 const GRIP = .12;   // dall'origine della spada (sull'impugnatura) alla mano destra, verso la guardia
@@ -270,6 +271,10 @@ const DEATH = [[0, pose()],
   [2.4, pose({ hip: [0, -.6, -.02], spine: [.45, 0, .06], chest: [.25, 0, 0], head: [.55, 0, .18], rf: [-.24, -.42, -.02], lf: [.24, -.42, -.02], rh: [-.42, .14, .5], blade: [.98, -.02, .18], lh: [.4, .2, .4], le: [1, 0, -.3], re: [-1, 0, -.3] })],
   [3.4, pose({ hip: [0, -.62, -.02], spine: [.52, 0, .08], chest: [.3, 0, 0], head: [.65, 0, .22], rf: [-.24, -.42, -.02], lf: [.24, -.42, -.02], rh: [-.42, .12, .5], blade: [.98, -.02, .18], lh: [.4, .14, .42], le: [1, 0, -.3], re: [-1, 0, -.3] })]];
 
+// svanire nel fumo: la camminata con la spada dietro, partendo da fermo. PACE: tempo del passo (parte a mezzo appoggio, quindi senza scatti); PACE * GROUND = metri fatti, col piede fermo a terra
+const WALK = drag(1.5, .34, .075), GROUND = 2 * .34 / (.62 * 1.5), PACE = (t) => { const u = (t - .2) / .7; return u <= 0 ? 0 : u < 1 ? .7 * (u ** 3 - u ** 4 / 2) : .35 + t - .9; };
+const DOOR = 1.5, lost = (door) => (door + 1.7) / GROUND + .55;   // metri fino alla soglia; quando non resta piu' niente di lui (la punta della spada passa per ultima)
+
 export const ANIMS = {
   idle: { name: 'Riposo', loop: true, at: IDLE },
   walkSlow: { name: 'Camminata lenta', loop: true, at: drag(2.3, .24, .05) },
@@ -285,6 +290,7 @@ export const ANIMS = {
     [.8, pose({ ...GUARD, rh: [-.12, 1.22, .62], blade: [0, .06, 1], chest: [.08, .2, 0], spine: [.25, 0, 0], hip: [0, -.2, .2], lf: [.3, .55, 0], rf: [-.33, -.3, 0] })],
     [1.15, pose({ ...GUARD, rh: [-.12, 1.2, .6], blade: [0, .03, 1], chest: [.08, .2, 0], spine: [.25, 0, 0], hip: [0, -.2, .2], lf: [.3, .55, 0], rf: [-.33, -.3, 0] })], [1.7, pose()]]) },
   parry: { name: 'Parata', len: 1.8, at: keys([[0, pose()], [.28, pose({ ...GUARD, rh: [-.14, 1.22, .46], blade: [-.45, .89, .08] })], [.36, pose({ ...GUARD, rh: [-.14, 1.2, .38], blade: [-.45, .89, -.02], spine: [-.08, 0, 0], hip: [0, -.14, -.06] })], [1.2, pose({ ...GUARD, rh: [-.14, 1.22, .46], blade: [-.45, .89, .08] })], [1.8, pose()]]) },
+  vanish: { name: 'Svanisce nel fumo', len: lost(DOOR) + 1.7, at: (t) => WALK(PACE(t) + .31 * 1.5) },
   low: { name: 'Guardia bassa', loop: true, at: held(LOWGUARD) },
   lean: { name: 'Appoggiato alla spada', loop: true, at: held(LEAN, 1.2) },
   crouch: { name: 'Accovacciato', loop: true, at: held(CROUCH, 1.2) },
@@ -294,10 +300,10 @@ export const ANIMS = {
 };
 
 // glow: quanta luce propria ha la texture (0x222222 per studiarlo su fondo chiaro, quasi nulla nel buio del gioco)
-export function createBoia({ base = './', glow = 0x222222 } = {}) {
+export function createBoia({ base = new URL('.', import.meta.url).href, glow = 0x222222 } = {}) {
   const group = new THREE.Group(); group.name = 'boia';
   const api = { group, anims: ANIMS, current: 'idle', t: 0 };
-  let B = null, rest = null, sword = null, hands = null, spark = null, streak = null, puff = null, cloth = null, tipWas = null, tipY = 0, blend = 1, from = null, last = pose();
+  let B = null, rest = null, sword = null, hands = null, spark = null, streak = null, puff = null, cloth = null, tipWas = null, tipY = 0, blend = 1, from = null, last = pose(), fade = .25, fume = null, moved = new THREE.Vector3(), rest0 = 'idle', back = 0, door = DOOR, stay = false;
 
   const texture = (url) => new Promise((res, rej) => new THREE.TextureLoader().load(url, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; res(t); }, undefined, rej));
   const geometry = (d) => {
@@ -341,7 +347,7 @@ export function createBoia({ base = './', glow = 0x222222 } = {}) {
     tipY = data.sword.tip; spark = sparks(group); streak = trail(group); puff = dust(group); cloth = cape(group, bones, fabric, clothData.cape);
     const flesh = new THREE.MeshStandardMaterial({ map: handMap, emissiveMap: handMap, emissive: glow, roughness: .8, metalness: 0 });
     hands = [['R', 1], ['L', -1]].map(([s, side]) => { const h = { s, ...makeHand(handData, flesh, side) }; group.add(h.group); return h; });
-    apply(pose());
+    apply(pose()); group.updateMatrixWorld(true); fume = createVanish(group);
     return api;
   });
 
@@ -434,24 +440,43 @@ export function createBoia({ base = './', glow = 0x222222 } = {}) {
     for (const h of hands) { h.e = h.next.clone(); h.axis = blade.clone(); }
   }
 
-  api.play = (name) => { if (!ANIMS[name]) return; from = last; blend = 0; api.current = name; api.t = 0; };
+  // il cammino sposta `group` dentro il suo contenitore: chi lo usa non deve fare niente, e alla fine lui torna dov'era
+  const home = () => { group.position.sub(moved); moved.set(0, 0, 0); };
+  api.play = (name) => {
+    if (!ANIMS[name]) return; const was = api.current; from = last; blend = 0; fade = .25; api.current = name; api.t = 0;
+    if (was === 'vanish') { home(); fume?.end(); } back = 0;
+    if (name !== 'vanish') { door = DOOR; stay = false; }
+    if (name === 'vanish' && fume) { api.gone = false; rest0 = was === 'lean' ? 'lean' : 'idle'; if (was !== 'walk') { fade = 1; api.t = -.5; }   // si prende il tempo di portare la spada dietro
+      group.updateWorldMatrix(true, false); fume.begin(group.localToWorld(new THREE.Vector3(0, 0, door)), new THREE.Vector3(0, 0, 1).transformDirection(group.matrixWorld)); }
+  };
+  // vanish: `metres` = quanto cammina prima di entrare nel fumo; for_good = non ricompare (api.gone diventa vero quando anche il fumo e' sparito)
+  api.vanish = (metres = DOOR, for_good = false) => { door = metres; stay = for_good; api.play('vanish'); };
+  api.nearer = (metres) => { if (api.current !== 'vanish' || metres >= door || moved.length() + .3 > door) return; door = Math.max(metres, moved.length() + .3); group.position.sub(moved); group.updateWorldMatrix(true, false); fume.move(group.localToWorld(new THREE.Vector3(0, 0, door))); group.position.add(moved); };
+  Object.defineProperty(api, 'fading', { get: () => api.current === 'vanish' && api.t > lost(door) });
+  Object.defineProperty(api, 'light', { set(k) { if (fume) fume.light = k; } });
+  // la spada passa da davanti a dietro: la punta fa un arco sul pavimento dal lato destro, a velocita' continua, invece di tagliare dritto
+  const sweep = (p, a, b, k) => { const turn = (v) => Math.atan2(Math.min(-.02, v[0]), v[2]), flat = (v) => Math.hypot(v[0], v[2]), q = turn(a) + (turn(b) - turn(a)) * k, h = Math.max(.25 * Math.sin(Math.PI * k), flat(a) + (flat(b) - flat(a)) * k); p.blade = [Math.sin(q) * h, a[1] + (b[1] - a[1]) * k, Math.cos(q) * h]; };
   api.bend = () => hands.map((h) => h.bend);   // quanto e' piegato ogni polso, in gradi
   api.update = (dt) => {
     if (!B) return;
     api.t += dt; const a = ANIMS[api.current];
-    if (a.len && api.t > a.len && !a.hold) api.play('idle');
+    if (api.current === 'vanish' && stay && api.t > lost(door) + 2.6) { api.gone = true; group.visible = false; return; }
+    if (a.len && api.t > (api.current === 'vanish' ? lost(door) + (stay ? 9 : 1.7) : a.len) && !a.hold) { const gone = api.current === 'vanish'; api.play(gone ? rest0 : 'idle'); if (gone) { blend = 1; api.t = 3; back = 1; group.updateWorldMatrix(true, false); fume.begin(group.localToWorld(new THREE.Vector3(0, 0, 90)), new THREE.Vector3(0, 0, 1)); } }
+    const leaving = api.current === 'vanish'; if (leaving) { group.position.sub(moved); moved.set(0, 0, GROUND * PACE(api.t)).applyQuaternion(group.quaternion); group.position.add(moved); }
     let p = ANIMS[api.current].at(api.t);
-    if (blend < 1) { blend = Math.min(1, blend + dt / .25); p = mix(from, p, smooth(blend)); }
+    if (blend < 1) { blend = Math.min(1, blend + dt / fade); p = mix(from, p, smooth(blend)); if (leaving) sweep(p, from.blade, WALK(PACE(api.t) + .31 * 1.5).blade, smooth(blend)); }
     apply(p, dt);
     // la punta striscia solo quando cammina trascinando la spada
     const tip = V([0, tipY, 0]).applyQuaternion(sword.quaternion).add(sword.position);
-    api.drag = ['walk', 'walkSlow', 'stalk'].includes(api.current) && blend >= 1 && tip.y < .06 ? tip : null;   // punta che striscia (spazio del personaggio)
+    api.drag = ['walk', 'walkSlow', 'stalk', 'vanish'].includes(api.current) && blend >= 1 && tip.y < .06 && !(leaving && fume.past(group.localToWorld(tip.clone())) > .1) ? tip : null;   // punta che striscia (spazio del personaggio)
     // colpo a due mani: scia veloce e schianto della punta sul pavimento
     const fast = tipWas && dt > 0 ? (tip.y - tipWas.y) / dt : 0, hit = api.current === 'colpo' && api.t > 1.75 && api.t < 2.4 && tipWas && tip.y < .07 && tipWas.y >= .07 && fast < -.5 ? tip : null;
     tipWas = tip; api.impact = !!hit;
-    streak(dt, tip, V([0, tipY * .5, 0]).applyQuaternion(sword.quaternion).add(sword.position), !['idle', 'walk', 'walkSlow', 'stalk', 'run', 'threat'].includes(api.current));
-    puff(dt, hit); cloth(dt, { walk: 5, walkSlow: 2.5, stalk: 2.5, run: 14 }[api.current] || (api.current === 'colpo' && api.t > 1.75 && api.t < 2.05 ? 15 : 0));   // nel fendente il mantello si gonfia all'indietro
+    streak(dt, tip, V([0, tipY * .5, 0]).applyQuaternion(sword.quaternion).add(sword.position), !['idle', 'walk', 'walkSlow', 'stalk', 'vanish', 'run', 'threat'].includes(api.current));
+    puff(dt, hit); cloth(dt, { walk: 5, vanish: 5, walkSlow: 2.5, stalk: 2.5, run: 14 }[api.current] || (api.current === 'colpo' && api.t > 1.75 && api.t < 2.05 ? 15 : 0));   // nel fendente il mantello si gonfia all'indietro
     api.spark = spark(dt, api.drag, hit);
+    if (back > 0) { back = Math.max(0, back - dt / 1.6); if (!back) fume.end(); }
+    group.updateMatrixWorld(true); fume.update(dt, { walk: leaving && api.t > .9 && api.t < lost(door) ? GROUND : 0, gone: leaving && api.t > lost(door) ? 1 : back, near: leaving && api.t < lost(door) ? door - moved.length() - .25 : 9 });
   };
   return api;
 }

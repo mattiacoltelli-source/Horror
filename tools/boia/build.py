@@ -1,10 +1,10 @@
-# Il boia incappucciato dalle tre viste: python3 tools/boia/build.py  ->  labs/boia/{boia.json,boia.webp,spada.webp}
+# Il boia incappucciato dalle tre viste: python3 tools/boia/build.py  ->  js/world/boia/{boia.json,boia.webp,spada.webp}
 # Corpo a sezioni ellittiche (larghezza dalla vista frontale, profondita' da quella di lato), texture proiettata, pesi per lo scheletro.
 import json, math, os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '../../labs/boia')
+HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '../../js/world/boia')
 CX, FLOOR, AXIS = 214, 700, 152          # asse e suolo nella vista frontale, asse del corpo in quella di lato
 S = 2.10 / (700 - 31)                    # metri per pixel
 

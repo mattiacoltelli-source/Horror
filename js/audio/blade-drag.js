@@ -1,7 +1,7 @@
 // La lama trascinata sulla pietra, sintetizzata: rumore granuloso + tre risonanze del ferro + un fondo sordo,
 // posato sulla punta (si avvicina con lui). `tick` e' lo schiocco di una scintilla.
 export function createBladeDrag() {
-  let ctx = null, env, pan, noise, wait = 0, jitter = 1;
+  let ctx = null, env, pan, noise, wait = 0, jitter = 1, loop = null;
 
   function grain(c) {                     // pietra: rumore con intensita' irregolare e qualche scatto
     const b = c.createBuffer(1, c.sampleRate * 3, c.sampleRate), d = b.getChannelData(0);
@@ -25,7 +25,7 @@ export function createBladeDrag() {
     pan = ctx.createPanner(); pan.panningModel = 'HRTF'; pan.distanceModel = 'inverse'; pan.refDistance = 2.5; pan.rolloffFactor = 1;
     const wet = ctx.createGain(); wet.gain.value = .5;
     env.connect(pan); pan.connect(bus.out); pan.connect(wet); wet.connect(bus.verb);
-    src.start();
+    src.start(); loop = src;
   }
 
   function tick() {
@@ -36,6 +36,8 @@ export function createBladeDrag() {
   }
 
   return {
+    // finito per sempre: spegne in un decimo e libera il rumore
+    stop() { if (!env) return; env.gain.setTargetAtTime(0, ctx.currentTime, .03); loop.stop(ctx.currentTime + .2); const last = pan; loop.onended = () => last.disconnect(); env = null; },
     get level() { return env?.gain.value ?? 0; },
     // tip: posizione della punta nel mondo, oppure null (non striscia). step: 0..1 dentro il passo
     update(bus, tip, step, spark, dt) {

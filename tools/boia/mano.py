@@ -1,4 +1,4 @@
-# La mano del boia: python3 tools/boia/mano.py  ->  labs/boia/{mano.json,mano.webp}
+# La mano del boia: python3 tools/boia/mano.py  ->  js/world/boia/{mano.json,mano.webp}
 # Mano destra scolpita con campi di distanza (palmo, cinque dita, fasciatura), scheletro a 17 ossa, colori cotti da davanti e da dietro.
 # Spazio della mano: polso nell'origine, +Y verso le dita, +X il pollice, +Z il palmo. Qui in centimetri, nel file in metri.
 import json, os
@@ -8,7 +8,7 @@ from scipy import ndimage, optimize
 from skimage import measure
 import fast_simplification
 
-HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '../../labs/boia')
+HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '../../js/world/boia')
 REST = np.radians(20)                                                 # le dita si scolpiscono un po' piegate: si aprono e si chiudono senza strappi
 FING = [  # nocca, lunghezze, raggi, apertura (gradi)
     ((3.35, 10.1, -.25), (5.0, 3.1, 2.4), (1.22, 1.1, 1.0, .82), 5),

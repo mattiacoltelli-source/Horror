@@ -1,7 +1,7 @@
 // La Valchiria: guerriera con l'elmo cornuto e l'ascia runica. Il modello nasce da tools/valchiria/*.py.
 // createValchiria() -> { group, ready, play(nome), update(dt), anims, axe(quale) }. Guarda verso +Z, la sua destra e' -X, misure in metri.
 import * as THREE from 'three';
-import { makeHand, keys } from '../boia/boia.js';
+import { makeHand, keys } from '../../js/world/boia/boia.js';
 
 const V = (a) => new THREE.Vector3(...a), { clamp, smoothstep, lerp } = THREE.MathUtils, PI2 = Math.PI * 2;
 const HAND = .8, BELOW = .125;   // misura delle mani; quanto sta sotto la sinistra sull'impugnatura
@@ -164,7 +164,7 @@ function sheet({ W, H, home, pin, drag = .97, stiff = 5 }) {
     sample(u, v, out) { const x = clamp(u, 0, 1) * (W - 1), y = clamp(v, 0, 1) * (H - 1), i = Math.min(W - 2, Math.floor(x)), j = Math.min(H - 2, Math.floor(y)), a = x - i, b = y - j; return out.copy(p[at(i, j)]).multiplyScalar((1 - a) * (1 - b)).addScaledVector(p[at(i + 1, j)], a * (1 - b)).addScaledVector(p[at(i, j + 1)], (1 - a) * b).addScaledVector(p[at(i + 1, j + 1)], a * b); } };
 }
 
-export function createValchiria({ base = './', hands: handBase = '../boia/' } = {}) {
+export function createValchiria({ base = './', hands: handBase = new URL('../../js/world/boia/', import.meta.url).href } = {}) {
   const group = new THREE.Group(), rig = new THREE.Group(); group.name = 'valchiria'; group.add(rig);   // rig gira nel colpo a 360 gradi; stoffe e capelli restano fuori e gli corrono dietro
   const api = { group, anims: ANIMS, current: 'idle', t: 0, wind: 0 };
   let B = null, rest = null, axe = null, hands = null, cloth = null, blend = 1, from = null, last = pose(), data = null, axeMat = null;

@@ -41,6 +41,7 @@ import { createSpaceFall } from './events/space.js';
 import { createStory } from './story.js';
 import { createDust } from './world/dust.js';
 import { createTunnelMist } from './world/tunnel-mist.js';
+import { createBoiaOpening, START } from './events/boia-opening.js';
 import { decorTunnel, decorReady } from './world/decor.js';
 import { createWarehouse } from './events/warehouse.js';
 import { sharedCelestial } from './world/shared-celestial.js';
@@ -135,6 +136,8 @@ const initialResources = [];
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let tunnelHands = null;   // le mani nella parete sotto la seconda lampada
 initialResources.push(createTunnelHands({ tunnel: tunnelG, bricks: tunnelG.children.find(o => o.isMesh && o.material.map === tunnelMats.brick.map).material, lamp: () => lights.lamps[1], low: QUAL === 'low' }).then(h => { tunnelHands = h; }).catch(error => console.warn('Tunnel hands unavailable', error)));
+let opening = null;   // il Boia ad aspettarti in apertura, solo quando si comincia dall'inizio (?boia=0 lo spegne)
+{ const p = new URLSearchParams(location.search); if (!p.get('start') && p.get('boia') !== '0') { const o = createBoiaOpening({ scene, player, lights, audio }); initialResources.push(o.ready.then(() => { opening = o; }).catch(error => { o.hide(); console.warn('Boia opening unavailable', error); })); } }
 function normalize(obj, h) {
   const b = new THREE.Box3().setFromObject(obj), s = h / (b.max.y - b.min.y);
   obj.scale.multiplyScalar(s); b.setFromObject(obj);
@@ -381,6 +384,7 @@ async function enter() {
   // Finish existing startup resources before taking shader/light snapshots.
   await Promise.all([environmentReady, materialsReady(), decorReady(tunnelG), votiveNiche.ready, doorEvent.ready, tunnelBake.ready, tunnelMats.ready, ...initialResources]);
   if (sideFold.enabled) await sideFold.prepare(renderer);   // texture GPU e shader del paesaggio pronti prima di lasciare il menu
+  const fresh = !requestedStart && !restoreCk; if (fresh) player.pos.z = START; else { opening?.hide(); opening = null; }
   await drainFlowReady;
   await Promise.race([drainTuneReady, new Promise(r => setTimeout(r, 6000))]);   // se gli occhi non si caricano si parte comunque con l'aspetto originale
   await drainPresence.prepare(renderer, camera);
@@ -413,7 +417,7 @@ async function enter() {
   controls.enabled = !story.busy(); started = true; state = 'play';
   if (!story.busy()) $('fade').style.opacity = 0;
   setTimeout(() => {if(!chapel?.finale)instab.show();}, 4000);
-  if (!requestedStart && !restoreCk) setTimeout(showHowto, 1800);
+  opening?.begin(); if (fresh) setTimeout(showHowto, opening ? 8000 : 1800);   // prima si guarda lui, poi le istruzioni
   if (!requestedStart && !restoreCk) {
     story.schedule(13.5, () => story.tell('tunnel'));
     story.schedule(9.5, () => say(P ? P.name + '. non girarti, diceva.' : 'non girarti, diceva.', 4200));
@@ -496,6 +500,7 @@ function tick(dt, hallDt = dt) {
   breath?.update(dt, player.pos.z);
   if (ward?.bend?.active) ward.bend.applyCamera(dt);   // ?piega=1: la camera segue il reparto piegato
   audio.setListener(camera);
+  opening?.update(dt, tunnelG.visible && !organ?.busy);
   presenza?.update(dt, state === 'play' && !organ?.busy && tunnelG.visible && player.pos.z > Z_END + 1 && player.pos.z < -2);
   if (!organ?.busy) drainPresence.update(dt);   // dentro il budello il fumo del tombino aspetta
   drainPresence.tuner?.update(dt, drainPresence.tuneParams);
@@ -506,8 +511,10 @@ function tick(dt, hallDt = dt) {
   if (doorEvent?.ended) finish();
 }
 
+let nextRatio = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  if (nextRatio && !paused) { pr = nextRatio; nextRatio = 0; renderer.setPixelRatio(pr); }
   const elapsed = Math.max(0, (now - last) / 1000), dt = Math.min(0.05, elapsed); last = now;
   if (paused || state === 'loading') { if (state === 'loading') { updateVisibleWorldMatrices(scene); renderer.render(scene, camera); } return; }
   if (story?.preparing?.()) { adaptiveResolution.reset(); return; }   // exclude shader preparation from FPS decisions
@@ -527,14 +534,14 @@ function frame(now) {
   if (story?.busy() || assets.isPreparing() || ended || (chapel?.occupied&&chapel.state!=='inside'&&chapel.state!=='ascending')) { adaptiveResolution.reset(); return; }
   const adjustment = adaptiveResolution.sample(elapsed);
   // setPixelRatio ridimensiona gia' il buffer: non riallocarlo una seconda volta.
-  if (adjustment?.ratio) { pr = adjustment.ratio; renderer.setPixelRatio(pr); }
+  if (adjustment?.ratio) nextRatio = adjustment.ratio;   // cambiare misura cancella l'immagine: si fa prima del prossimo disegno, senza lampo nero
   if (adjustment?.trim && !globalThis.__lowQ) { globalThis.__lowQ = true; scene.traverse((o) => { if (o.userData.decor) o.visible = false; }); }
 }
 requestAnimationFrame((n) => { last = n; frame(n); });
 
 // debug/test: ?debug=1 espone il gioco e permette di saltare avanti
 if (q.has('debug')) {
-  window.__g = { get abisso() { return abisso; }, organ, get presenza() { return presenza; }, get tunnelHands() { return tunnelHands; }, sideFold, drainPresence, get space() { return space; }, get breath() { return breath; }, rats, say, get notes() { return notes; }, get dawn() { return dawn; }, flags, get combat() { return combat; }, get wh() { return wh; }, get morgue() { return morgue; }, get ward() { return ward; }, get story() { return story; }, get cellar() { return cellar; }, get tower() { return tower; }, get hall() { return hall; }, cutPass: bladeCutPass, get scare() { return scare; }, get door() { return doorEvent; }, THREE, scene, camera, player, glassEvent, lights, instab, audio, renderer, enter,
+  window.__g = { get abisso() { return abisso; }, organ, get presenza() { return presenza; }, get opening() { return opening; }, get tunnelHands() { return tunnelHands; }, sideFold, drainPresence, get space() { return space; }, get breath() { return breath; }, rats, say, get notes() { return notes; }, get dawn() { return dawn; }, flags, get combat() { return combat; }, get wh() { return wh; }, get morgue() { return morgue; }, get ward() { return ward; }, get story() { return story; }, get cellar() { return cellar; }, get tower() { return tower; }, get hall() { return hall; }, cutPass: bladeCutPass, get scare() { return scare; }, get door() { return doorEvent; }, THREE, scene, camera, player, glassEvent, lights, instab, audio, renderer, enter,
     sim(sec, dt = 0.05) { for (let t = 0; t < sec; t += dt) tick(dt); },
     tp(z, yaw = 0) { player.pos.set(0.1, 1.62, z); player.yaw = yaw; player.pitch = 0; } };
   window.__g.gaze=gaze;

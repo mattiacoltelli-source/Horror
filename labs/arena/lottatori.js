@@ -31,7 +31,7 @@ const pick = (root, ...names) => names.map((n) => { const f = root.getObjectByNa
 
 const LOAD = {
   async boia() {
-    const { createBoia, ANIMS } = await import('../boia/boia.js'), b = createBoia({ base: 'labs/boia/', glow: 0x161616 }); await b.ready;
+    const { createBoia, ANIMS } = await import('../../js/world/boia/boia.js'), b = createBoia({ glow: 0x161616 }); await b.ready;
     const [footR, footL, chest, sword] = pick(b.group, 'footR', 'footL', 'chest', 'spada'); sword.children[0].geometry.computeBoundingBox(); const top = sword.children[0].geometry.boundingBox.min.y;
     return wrap('boia', { group: b.group, bones: [footR, footL], chest, moves: Object.fromEntries(Object.entries(ANIMS).map(([k, m]) => [k, { label: m.name, dur: m.len || 0 }])),
       get move() { return b.current; }, get t() { return b.t; }, play(n) { b.play(n); if (ANIMS[n].loop && !['ready', 'low', 'lean', 'crouch'].includes(n)) b.t = 60; },
@@ -93,7 +93,7 @@ const LOAD = {
 
   async valchiria() {
     const [{ createValchiria }, { createRuneFx }] = await Promise.all([import('../valchiria/valchiria.js'), import('../valchiria/effetti.js')]);
-    const v = createValchiria({ base: 'labs/valchiria/', hands: 'labs/boia/' }); await v.ready;
+    const v = createValchiria({ base: 'labs/valchiria/' }); await v.ready;
     const [footR, footL, chest] = pick(v.group, 'footR', 'footL', 'chest'), o = wrap('valchiria', { group: v.group, bones: [footR, footL], chest, moves: Object.fromEntries(Object.entries(v.anims).map(([k, m]) => [k, { label: m.name, dur: m.len || 0 }])),
       get move() { return v.current; }, get t() { return v.t; }, play(n) { v.play(n); if (n === 'walk' || n === 'run') v.t = 72; },
       update(dt, camera, back) { if (back) v.t -= 2 * dt; v.update(dt); fx.update(dt, camera); }, weapon: (k, out) => v.group.localToWorld(v.point(.33 * k, .2 * k, out)) });

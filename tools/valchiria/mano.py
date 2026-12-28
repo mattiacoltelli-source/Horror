@@ -1,4 +1,4 @@
-# Il guanto a mezze dita: la forma e' la mano del Boia (labs/boia/mano.json), qui se ne ridipinge la pelle. python3 -I tools/valchiria/mano.py -> labs/valchiria/mano.webp
+# Il guanto a mezze dita: la forma e' la mano del Boia (js/world/boia/mano.json), qui se ne ridipinge la pelle. python3 -I tools/valchiria/mano.py -> labs/valchiria/mano.webp
 import os
 import numpy as np
 from PIL import Image

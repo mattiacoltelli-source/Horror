@@ -1,4 +1,4 @@
-# Le stoffe del boia: python3 tools/boia/stoffe.py  ->  labs/boia/{stoffe.json,stoffe.webp}   (rifa' anche build.py)
+# Le stoffe del boia: python3 tools/boia/stoffe.py  ->  js/world/boia/{stoffe.json,stoffe.webp}   (rifa' anche build.py)
 # Strati di stoffa veri sopra il corpo: grembiule con la fodera scura, falde ai lati e dietro, mantella doppia sulle spalle, pezza del mantello.
 # I bordi strappati sono disegnati come campo di distanza nella trasparenza: restano netti anche da vicino.
 import json, math
@@ -182,7 +182,7 @@ LO = [(-180, 212), (-140, 196), (-110, 188), (-88, 184), (-62, 190), (-40, 192),
 hs, _ = cowl((1024, 0, 1024, 256), UP, 155, 7.5, 5, .75, .42)
 _, lowhem = cowl((1024, 256, 1024, 320), LO, 195, 4, 1, .65, .5, hs)
 
-# C) pezza del mantello (la muove labs/boia/boia.js)
+# C) pezza del mantello (la muove js/world/boia/boia.js)
 C = (1024, 576, 512, 448); x, y = np.meshgrid((np.arange(512) + .5) / 512, (np.arange(448) + .5) / 448)
 col = veil(x * 270, y * 292) * np.array([.8, .76, .66]) * (1 - .35 * y)[..., None]
 hem = ragged(np.full(2048, 262.), 290, 1.5, 1.6); s1 = teeth(900, 372, 8, 26, 5, 2) + teeth(900, 372, 2, 5, 2, .6); s2 = teeth(900, 372, 8, 26, 5, 2) + teeth(900, 372, 2, 5, 2, .6); yy = np.linspace(0, 372, 900)

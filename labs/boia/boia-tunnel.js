@@ -1,6 +1,6 @@
 // IN STAND-BY: non e' collegato al gioco (prima si accendeva con ?boia=1 da js/main.js). Il boia viene verso di te nel tunnel trascinando la spada.
 // Si ferma a due passi, ti minaccia, cala il fendente e la torcia si spegne; dopo un po' ricompare in fondo. Non fa danni.
-import { createBoia } from './boia.js';
+import { createBoia } from '../../js/world/boia/boia.js';
 import { createBladeDrag } from '../../js/audio/blade-drag.js';
 import { Z_END } from '../../js/world/tunnel.js';
 
@@ -8,7 +8,7 @@ const SPEED = .84;      // m/s: il passo di "walk" senza far scivolare i piedi (
 const FAR = 14, NEAR = 2.5, FIRST = 6, AGAIN = 9;
 
 export function createBoiaTunnel({ scene, player, lights, audio }) {
-  const boia = createBoia({ base: 'labs/boia/', glow: 0x0a0a0a });
+  const boia = createBoia({ glow: 0x0a0a0a });
   const G = boia.group; G.visible = false; G.name = 'boia-tunnel'; scene.add(G);
   let ready = false, phase = 'wait', t = 0, wait = FIRST;
   boia.ready.then(() => { ready = true; }, (e) => console.warn('boia', e));
