@@ -171,7 +171,7 @@ export function createEclisseDuello({ scene, camera, player, audio, lights, say,
     openMask(beyond.gap(t));
     for (const c of FILTRO.cuts) if (c.k <= 1) c.k = 1 - ss(t, .2, 1.1);
     // ti tirano: prima uno strattone, poi dentro. Chi ha chiesto meno movimento resta quasi fermo e va al buio
-    const jerk = ss(t, TIMES.grab, TIMES.grab + .16), k = jerk * .16 + .84 * ss(t, TIMES.grab + .08, TIMES.black - .1) ** 1.25, m = reduced ? .12 : 1;
+    const jerk = ss(t, TIMES.grab, TIMES.grab + .16), lean = .32 * ss(t, .3, TIMES.reach + .3), k = lean + (1 - lean) * (jerk * .14 + .86 * ss(t, TIMES.grab + .08, TIMES.black - .1) ** 1.25), m = reduced ? .12 : 1;
     bones.head.updateWorldMatrix(true, false); goal.set(0, .112, .19); bones.head.localToWorld(goal);
     player.pos.lerpVectors(from, goal, k * m); camera.position.copy(player.pos);
     const near = ss(t, .1, TIMES.pull), look = Math.atan2(goal.y - player.pos.y, Math.max(.35, Math.hypot(goal.x - player.pos.x, goal.z - player.pos.z)));
