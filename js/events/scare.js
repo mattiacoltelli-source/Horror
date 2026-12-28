@@ -7,6 +7,9 @@ import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
 
 export function createScare({ scene, camera, player, audio, lights, instab, finish, say, eclisse = null }) {
   const S = { active: false, kind: null, t: 0, ready: false };
+  // il nero dopo che ti ha preso: copre tutto, anche le lampade della stanza, e resta finche' il risveglio (dawn.js) non lo toglie
+  const fade = document.getElementById('fade'); let veiled = false;
+  const veil = (on) => { if (veiled === on) return; veiled = on; if (fade) { if (on) fade.style.background = '#000'; fade.style.transition = 'none'; fade.style.opacity = on ? 1 : 0; } if (on) instab?.hide(true); else instab?.show(); };
   S.eclisse = eclisse;   // il duello a tempo fermo (js/events/eclisse-duello.js)
   const ent = new THREE.Group(); ent.visible = false; scene.add(ent); S.ent = ent;
   let actor = null;
@@ -92,7 +95,7 @@ export function createScare({ scene, camera, player, audio, lights, instab, fini
       const flicker = legacyMaterials ? 14 : 4;
       const low = legacyMaterials ? 2 : 0.6;
       if (!S.cut) lights.override = e < 0.14 ? peak : (Math.sin(e * 110) > 0 ? flicker : low);
-      if (e > 0.42 && !S.cut) { S.cut = true; ent.visible = false; actor?.stop(); lights.override = 0; audio.cut(0.03); say?.('ti porto via.', 1100, 'urgent'); }   // la stessa frase della cripta: nel buio dopo il colpo, il gesto del salvataggio
+      if (e > 0.42 && !S.cut) { S.cut = true; veil(true); ent.visible = false; actor?.stop(); lights.override = 0; audio.cut(0.03); say?.('ti porto via.', 1100, 'urgent'); }   // la stessa frase della cripta: nel buio dopo il colpo, il gesto del salvataggio
       if (e > 1.6 && !S.done) {
         S.done = true; S.active = false; ent.visible = false; actor?.stop(); camera.fov = baseFov(); camera.updateProjectionMatrix();
         finish(S.text || (S.kind === 'behind' ? 'ti sei girato.' : 'non ti sei girato.'), true);
@@ -124,20 +127,20 @@ export function createScare({ scene, camera, player, audio, lights, instab, fini
       if (actor) { actor.state.strike = .5 + c; actor.update(dt, 'scare'); }
       kick = Math.max(0, kick - dt * 5.5); camera.fov = baseFov() + (calm ? 0 : kick * 18); camera.updateProjectionMatrix(); lights.override = 9 + (calm ? 0 : 1.6 * Math.sin(e * 43)); if (e >= BLACK) S.dead();
     }
-    if (S.black && e > BLACK + 1.1 && !S.done) { S.done = true; S.active = false; camera.fov = baseFov(); camera.updateProjectionMatrix(); finish(S.text || (S.kind === 'behind' ? 'ti sei girato.' : 'non ti sei girato.'), true); }
+    if (S.black && e > BLACK + 1.1 && !S.done) { S.done = true; S.active = veiled = false; camera.fov = baseFov(); camera.updateProjectionMatrix(); finish(S.text || (S.kind === 'behind' ? 'ti sei girato.' : 'non ti sei girato.'), true); }
   };
   const eclisseStep = (dt) => {
-    const result = eclisse.update(dt); if (!result) return;
+    const result = eclisse.update(dt); if (eclisse.dark) veil(true); if (!result) return;
     if (result === 'fallito') {   // il tempo riparte: il fendente riprende da dove era arrivato e finisce come sempre
       eclisse.end(); S.t = DARK + SWING + (CUT - SWING) * THREE.MathUtils.clamp(actor.state.strike / .5, 0, 1); return;
     }
     // riuscito: la katana e' rimasta tua e lei non colpisce. Quello che c'era dietro la maschera ti ha tirato dentro: buio, poi il risveglio
-    S.cut = S.swung = true; S.t = DARK + BLACK; S.dead();
+    S.cut = S.swung = true; S.t = DARK + BLACK; S.dead(false);
   };
-  S.dead = () => { S.black = true; eclisse?.end(); bladeCut.stop(); ent.visible = false; actor?.stop(); lights.override = 0; audio.cut(0.03); say?.('ti porto via.', 1100, 'urgent'); };
+  S.dead = (words = true) => { S.black = true; veil(true); eclisse?.end(); bladeCut.stop(); ent.visible = false; actor?.stop(); lights.override = 0; audio.cut(0.03); if (words) say?.('ti porto via.', 1100, 'urgent'); };
   S.abort = () => {
     if (!S.active) return;
-    eclisse?.end(); bladeCut.stop(); S.active = false; S.fired = S.cut = S.done = false; S.t = 0; kick = 0; ent.visible = false; actor?.stop();
+    veil(false); eclisse?.end(); bladeCut.stop(); S.active = false; S.fired = S.cut = S.done = false; S.t = 0; kick = 0; ent.visible = false; actor?.stop();
     camera.fov = baseFov(); camera.updateProjectionMatrix(); lights.override = null; player.frozen = false;
   };
   return S;

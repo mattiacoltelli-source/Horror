@@ -7,8 +7,8 @@ export function createInstability(audio) {
   const el = document.getElementById('sig');
   let level = 0, shown = 0, hold = 0, t = 0, nextBeat = 0, nextFake = 25 + Math.random() * 30;
   const api = {
-    show() { el.style.opacity = 1; },
-    hide() { el.style.opacity = 0; },
+    show() { el.style.transition = ''; el.style.opacity = 1; },
+    hide(now = false) { if (now) el.style.transition = 'none'; el.style.opacity = 0; },   // now: di colpo, senza sfumare
     // livello 0..1 desiderato per `secs` secondi (poi ritorna verso il basso)
     push(l, secs = 6) { level = Math.max(level, l); hold = Math.max(hold, secs); },
     set(l, secs = 6) { level = l; hold = secs; },
