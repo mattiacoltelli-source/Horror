@@ -60,7 +60,7 @@ export function createScenePreparation(renderer, scene, camera, { renderTarget, 
           }
           await compilation;
           // Finish driver work (pipelines, vertex buffers) now, not on first sight.
-          if (firstDraw && renderTarget === undefined) firstDraw(renderer, scene, camera, batch, job.lights);
+          if (firstDraw) firstDraw(renderer, scene, camera, batch, job.lights, renderTarget ?? null);
         }
       } catch (e) { console.warn('scene preparation', e); }
       jobs.shift(); job.resolve();

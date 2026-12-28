@@ -2,8 +2,8 @@
 // (pipeline, buffer dei vertici) solo al primo disegno: qui avviene su un pixel, al buio, invece che nel primo fotogramma in cui l'oggetto compare.
 import * as THREE from 'three';
 
-// objects: mesh/punti da scaldare; lights: le luci vere della stanza (stessa variante di shader). Sincrono: chi chiama lavora a piccoli gruppi.
-export function firstDraw(renderer, scene, camera, objects, lights) {
+// objects: mesh/punti da scaldare; lights: le luci vere della stanza (stessa variante di shader); target: texture su cui si disegnera' (altra variante), null = schermo. Sincrono: chi chiama lavora a piccoli gruppi.
+export function firstDraw(renderer, scene, camera, objects, lights, target = null) {
   if (!renderer?.render || !renderer.setScissorTest || renderer.getRenderTarget?.()) return;
   const noop = () => {}, warm = new THREE.Scene(), eye = camera.clone(false), saved = [], lit = lights.map((l) => [l, l.children]);
   warm.matrixWorldAutoUpdate = false; warm.fog = scene.fog; warm.environment = scene.environment;
@@ -18,8 +18,10 @@ export function firstDraw(renderer, scene, camera, objects, lights) {
     for (const [l] of lit) l.children = [];
     warm.children = [...lights, ...objects];
     renderer.setViewport(0, 0, 1, 1); renderer.setScissor(0, 0, 1, 1); renderer.setScissorTest(true); renderer.autoClear = false;
+    if (target) renderer.setRenderTarget(target);
     renderer.render(warm, eye);
   } finally {
+    if (target) renderer.setRenderTarget(null);
     for (const [o, children, visible, cull, before, after, g, start, count] of saved.reverse()) { o.children = children; o.visible = visible; o.frustumCulled = cull; o.onBeforeRender = before; o.onAfterRender = after; if (g) g.setDrawRange(start, count); }
     for (const [l, children] of lit) l.children = children;
     warm.children = []; renderer.setViewport(viewport); renderer.setScissor(scissor); renderer.setScissorTest(test); renderer.autoClear = autoClear;

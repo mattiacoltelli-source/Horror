@@ -341,6 +341,12 @@ assets.register('chapel',()=>{
 });
 // Costruire una stanza blocca il telefono per 200-300 ms: si fa al buio, alla fine del caricamento precedente, non mentre si cammina (le soglie in streamStep restano come riserva).
 function buildAhead(name){if((name==='cellar'||name==='ward'||name==='morgue')&&!wh)assets.get('warehouse');}
+// la torre si prepara due volte: a schermo e sulla texture del duello finale (altrimenti il gioco si ferma quando lei ti arriva addosso)
+function prepareStory(options){
+  const jobs=[prepareScene(options)];
+  if(tower?.group.visible&&!wh?.group.visible&&!flags.bladeEnding)jobs.push(assets.protect(()=>eclissePass.prepare(scene,camera,options)));
+  return Promise.all(jobs);
+}
 async function prepareEnding(){await assets.load('chapel');await chapel.prepare();}
 let streamClock=0;
 function streamStep(dt){
@@ -363,7 +369,7 @@ async function enter() {
   $('ckpt').disabled = true;
   await hallPortalReady;
   hall=assets.get('hall');
-  story ??= createStory({scene,camera,controls,player,audio,hall,getCellar:()=>assets.get('cellar'),getTower:()=>assets.get('tower'),getWh:()=>assets.get('warehouse'),getMorgue:()=>assets.get('morgue'),getWard:()=>assets.get('ward'),say,lights,instab,prepare:prepareScene,assets,prepareEnding,onRoom:roomChanged,buildAhead});
+  story ??= createStory({scene,camera,controls,player,audio,hall,getCellar:()=>assets.get('cellar'),getTower:()=>assets.get('tower'),getWh:()=>assets.get('warehouse'),getMorgue:()=>assets.get('morgue'),getWard:()=>assets.get('ward'),say,lights,instab,prepare:prepareStory,assets,prepareEnding,onRoom:roomChanged,buildAhead});
   ambient ??= createAmbient({player,audio,story,combat:{get active(){return combat?.active;}}});
   const endingStart=()=>{combat?.hideAll();tower?.leave();say.reset();audio.stopMotif?.();stopWhispers();$('act').classList.add('hidden');$('stick').style.opacity='';};
   dawn ??= createChapelEpilogue({getChapel:()=>chapel,story,camera,player,audio,lights,instab,finish,onStart:endingStart});

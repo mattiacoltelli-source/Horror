@@ -120,7 +120,7 @@ export function createEclisseDuello({ scene, camera, player, audio, lights, say,
     hands.show('katana', { x: 1.1 - .34 * sw + breathe * .004, y: -1.03 - .8 * (1 - rise) + .12 * sw + breathe * .007, w: .84, rot: -.19 + swingDir * .95 * sw, light: .5, warm: .25 });
   };
 
-  E.warm = () => { if (E.ready) FILTRO.warm(scene, camera); };
+  E.warm = (roots = []) => { if (E.ready) FILTRO.warm(scene, camera, [...roots, ...E.roots]); };
 
   E.begin = (from_) => {
     ent = from_.ent; actor = from_.actor; dir.copy(from_.dir);
