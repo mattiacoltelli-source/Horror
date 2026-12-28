@@ -138,6 +138,12 @@ export const mix = (a, b, f) => { const o = {}; for (const k in a) o[k] = Array.
 export const track = (keys) => (t) => { let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++; const [t0, a] = keys[i], [t1, b, ease = 'io'] = keys[i + 1]; let f = THREE.MathUtils.clamp((t - t0) / (t1 - t0), 0, 1);
   f = ease === 'in' ? f * f * f : ease === 'out' ? 1 - (1 - f) ** 3 : f * f * (3 - 2 * f); return mix(a, b, f); };
 
+// come track, ma la lama gira per l'arco piu' corto invece di passare per il centro (senno' a meta' strada si ribalta per un istante)
+const grip = (p) => { const d = V(...p.blade).normalize(), u = V(...p.up); u.addScaledVector(d, -u.dot(d)).normalize(); return basisQ(V().crossVectors(u, d), u, d); };
+export const swing = (keys) => { const at = track(keys), way = track(keys.map(([t], i) => [t, { f: i }, keys[i][2]])); return (t) => {
+  const k = way(t).f, i = Math.min(keys.length - 2, Math.floor(k)), q = grip(keys[i][1]).slerp(grip(keys[i + 1][1]), k - i);
+  return { ...at(t), blade: V(0, 0, 1).applyQuaternion(q).toArray(), up: V(0, 1, 0).applyQuaternion(q).toArray() }; }; };
+
 const IDLE = P({});
 const STANCE = { footL: [.3, .1, .12], footR: [-.3, .1, -.16], yawL: .35, yawR: -.6, kneeL: [.5, 0, 1], kneeR: [-.6, 0, 1] };
 const WIND = P({ ...STANCE, hips: [-.05, .9, -.04], hr: [0, -.35, 0], sp: [.06, -.25, 0], ch: [-.04, -.3, 0], head: [.06, .7, 0], handR: [-.42, 1.55, -.06], elbowR: [-1, -.5, -.3], handL: [-.25, 1.45, .1], elbowL: [.3, -1, .2], blade: [-.55, .6, -.6], up: [.3, .7, .6], two: 1, capeB: .2, capeS: .12 });
@@ -208,7 +214,7 @@ function walk(t) {   // un passo doppio al secondo e due decimi; si cammina sul 
 export const MOVES = {
   idle: { label: 'Fermo', dur: 4, pose: (t) => { const b = Math.sin(t / 4 * PI * 2); return { ...IDLE, hips: [0, .99 + b * .005, 0], ch: [b * .02, 0, 0], handR: [-.42, .93 + b * .008, .1], handL: [.4, .9 + b * .006, .05], capeB: .07 + b * .02 }; } },
   walk: { label: 'Cammina', dur: 1.2, pose: walk },
-  slash: { label: 'Fendente', dur: 2.2, pose: track([[0, IDLE], [.6, WIND], [.82, CUT, 'in'], [1.02, THROUGH, 'out'], [1.5, THROUGH], [2.2, IDLE]]) },
+  slash: { label: 'Fendente', dur: 2.2, pose: swing([[0, IDLE], [.6, WIND], [.82, CUT, 'in'], [1.02, THROUGH, 'out'], [1.5, THROUGH], [2.2, IDLE]]) },
   lightning: { label: 'Fulmine', dur: 3, pose: track([[0, IDLE], [.35, P({ hips: [0, .9, 0], sp: [.14, 0, 0], handR: [-.44, .8, .1], blade: [-.2, -.9, .35] })], [.9, SKY, 'out'], [2.3, SKY], [3, IDLE]]) },
   blackhole: { label: 'Buco nero', dur: 3.2, pose: track([[0, IDLE], [.4, P({ ...STANCE, hips: [0, .9, -.05], ch: [0, -.35, 0], handR: [-.38, 1.2, .02], elbowR: [-1, -.5, -.6], blade: [-.1, .5, .85] })], [.8, AIM, 'out'], [2.5, AIM], [3.2, IDLE]]) },
   slam: { label: 'Schianto', dur: 2.8, pose: slamPose },
@@ -296,8 +302,9 @@ export async function createVoidblade() {
       const sh = local('shoulder' + k).applyQuaternion(W.chest.q).add(W.chest.p);
       let target = V(...s['hand' + k]);
       if (k === 'L' && s.two > 0) target.lerp(W.handR.p.clone().addScaledVector(dir, -.13), s.two);
-      const [elbow, wrist, side] = ik(sh, target, V(...s['elbow' + k]), L.arm, L.fore), hintZ = side.clone().negate();
-      put('shoulder' + k, limbQ(elbow.clone().sub(sh), hintZ)); const fore = limbQ(wrist.clone().sub(elbow), hintZ); put('elbow' + k, fore);
+      const [elbow, wrist, side] = ik(sh, target, V(...s['elbow' + k]), L.arm, L.fore), n = V().crossVectors(wrist.clone().sub(sh).normalize(), side);   // n = asse del gomito: non si ribalta nemmeno a braccio molto piegato
+      const limb = (d) => { const y = d.negate().normalize(); return basisQ(n, y, V().crossVectors(n, y)); };
+      put('shoulder' + k, limb(elbow.clone().sub(sh))); const fore = limb(wrist.clone().sub(elbow)); put('elbow' + k, fore);
       put('hand' + k, k === 'R' ? grip.clone() : fore.clone().slerp(grip, s.two));
       const raised = THREE.MathUtils.smoothstep(elbow.clone().sub(sh).normalize().y, -.5, .7);   // a braccio alzato lo spallaccio lo segue di piu'
       follow('pauldron' + k, rest[k].arm, elbow.clone().sub(sh), .34 + .28 * raised);

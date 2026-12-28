@@ -81,6 +81,19 @@ const SLAM = [[0, {}],
   [4.1, { ...WIDE, rh: [-.14, .92, .44], blade: [.02, -.72, .7], edge: [.85, -.3, -.4], re: [-.85, .1, -.1], hip: [.02, -.1, .03], hips: [.05, .04, 0], spine: [.12, .04, 0], chest: [.06, .03, 0], head: [0, -.05, 0] }],
   [4.7, {}]];
 
+// difesa: l'asta di traverso davanti al petto, tutte e due le mani; il colpo la spinge indietro
+const BLOCK = { ...WIDE, two: 1, rh: [-.2, 1.2, .44], blade: [-.5, .86, .1], edge: [-.5, -.2, .85], re: [-.95, -.35, -.1], le: [.75, -.65, .1], hip: [0, -.1, -.02], hips: [0, -.1, 0], chest: [.02, -.12, 0], head: [.08, .2, 0] };
+const PARRY = [[0, {}], [.3, BLOCK], [.42, { ...BLOCK, rh: [-.2, 1.19, .36], hip: [0, -.14, -.07], spine: [-.07, 0, 0], rf: [-.32, -.24, 0, -.6, 0] }], [.75, { ...BLOCK, rf: [-.32, -.24, 0, -.6, 0] }], [1.1, { ...BLOCK, rf: [-.3, -.18, 0, -.5, 0] }], [1.6, {}]];
+const HURT = [[0, {}],
+  [.13, { ...WIDE, hip: [0, -.07, -.13], hips: [-.05, .14, 0], spine: [-.2, .14, .06], chest: [-.16, .14, 0], head: [-.28, .16, .12], lh: [.62, 1.2, .26], rf: [-.28, -.26, 0, -.5, 0], rh: [-.56, 1.02, .06], blade: [-.45, -.8, .3] }],
+  [.48, { ...WIDE, hip: [0, -.13, -.09], spine: [.16, 0, 0], chest: [.06, 0, 0], head: [.24, 0, 0], lh: [.46, 1.02, .26], rf: [-.28, -.26, 0, -.5, 0], rh: [-.48, .92, .14], blade: [-.4, -.8, .42] }], [1.2, {}]];
+const KNEEL = { hip: [0, -.5, -.05], rf: [-.17, -.38, -.01, -.15, 0], lf: [.18, -.36, -.01, .15, 0] };
+const FALL = [[0, {}],
+  [.3, { ...WIDE, hip: [0, -.07, -.07], spine: [-.16, 0, .06], chest: [-.1, 0, 0], head: [-.34, 0, .16], lh: [.56, 1.1, .2], rh: [-.52, .98, .1], blade: [-.5, -.75, .42] }],
+  [1.2, { ...KNEEL, spine: [.12, 0, 0], head: [.25, 0, .06], lh: [.4, .6, .2], rh: [-.46, .56, .24], blade: [-.72, -.42, .55], edge: [.3, -.9, .1] }],
+  [2.3, { ...KNEEL, hip: [0, -.55, -.03], spine: [.4, 0, .05], chest: [.24, 0, 0], head: [.5, 0, .14], lh: [.32, .3, .4], le: [1, 0, -.3], rh: [-.42, .3, .42], blade: [-.8, -.2, .56], edge: [.2, -.95, 0], re: [-1, 0, -.3] }],
+  [3.2, { ...KNEEL, hip: [0, -.57, -.03], spine: [.47, 0, .07], chest: [.28, 0, 0], head: [.58, 0, .18], lh: [.32, .24, .42], le: [1, 0, -.3], rh: [-.42, .26, .43], blade: [-.8, -.17, .57], edge: [.2, -.95, 0], re: [-1, 0, -.3] }]];
+
 // giro completo: il braccio resta teso a destra e a girare e' lei, sul piede sinistro
 const ARM_OUT = { rh: [-.66, 1.17, .12], re: [-.3, -.8, -.5], lh: [.5, 1.0, -.12] };
 const SPIN_KEYS = [[0, {}],
@@ -122,6 +135,9 @@ export const ANIMS = {
   spin: { name: 'Giro completo', len: 2.4, at: track(SPIN_KEYS) },
   charge: { name: 'Colpo caricato', len: 4.3, at: track(CHARGE) },
   slam: { name: 'Buco nero', len: 4.7, at: track(SLAM) },
+  parry: { name: 'Parata', len: 1.6, at: track(PARRY) },
+  hit: { name: 'Colpo subito', len: 1.2, at: track(HURT) },
+  death: { name: 'Caduta', len: 3.2, hold: true, at: track(FALL) },
 };
 
 // ---- telo a nodi (verlet) appeso a un osso e tenuto fuori dal corpo: capsule = [A, B, raggio A, raggio B] nello spazio del personaggio
@@ -278,7 +294,7 @@ export function createValchiria({ base = './', hands: handBase = '../boia/' } = 
   const mix = (a, b, t) => { const o = {}; for (const k in a) o[k] = Array.isArray(a[k]) ? a[k].map((v, i) => v + (b[k][i] - v) * t) : a[k] + (b[k] - a[k]) * t; return o; };
   api.play = (name) => { if (!ANIMS[name]) return; from = { ...last, turn: last.turn % PI2 }; if (from.turn > Math.PI) from.turn -= PI2; blend = 0; api.current = name; api.t = 0; };
   api.update = (dt) => {
-    if (!B) return; const a = ANIMS[api.current]; api.t += dt; let next = null; if (a.len && api.t >= a.len) { api.t -= a.len; next = 'idle'; }
+    if (!B) return; const a = ANIMS[api.current]; api.t += dt; let next = null; if (a.len && api.t >= a.len && !a.hold) { api.t -= a.len; next = 'idle'; }
     if (next) { api.current = next; blend = 1; } const cur = ANIMS[api.current]; let p = cur.at(api.t); if (blend < 1) { blend = Math.min(1, blend + dt / .22); const k = blend * blend * (3 - 2 * blend); p = mix(from, p, k); }
     api.wind += ((api.current === 'run' ? 7 : api.current === 'walk' ? 1.2 : 0) - api.wind) * Math.min(1, dt * 4); apply(p, dt); if (dt > 0) cloth(dt, spun);
   };
