@@ -90,7 +90,7 @@ function handsTexture() {
       g.globalAlpha = 0.35; g.lineWidth = 6; for (const dx of [-24, -6, 12, 28]) { g.beginPath(); g.moveTo(dx, 52); g.lineTo(dx + (Math.random() - 0.5) * 6, 120 + Math.random() * 40); g.stroke(); }
       g.restore();
     };
-    hand(160, 112, 1); hand(352, 112, -1); tex.needsUpdate = true;
+    hand(150, 80, 1); hand(362, 80, -1); tex.needsUpdate = true;
   };
   procedural();
   // mani vere (sagome ricavate da una foto di impronte, licenza Pixabay): A a sinistra, C specchiata a destra
@@ -100,8 +100,8 @@ function handsTexture() {
     g.clearRect(0, 0, 512, 256); g.filter = 'blur(1.4px)';
     const hA = 104, wA = hA * A.width / A.height, hC = 98, wC = hC * C.width / C.height;   // mani grandi (creatura alta), ma non gigantesche
     // pollici verso il centro: a sinistra la sagoma A specchiata, a destra la C com'è
-    g.save(); g.translate(196, 0); g.scale(-1, 1); g.drawImage(A, -wA / 2, 128 - hA / 2 - 8, wA, hA); g.restore();
-    g.drawImage(C, 330 - wC / 2, 128 - hC / 2, wC, hC);
+    g.save(); g.translate(150, 0); g.scale(-1, 1); g.drawImage(A, -wA / 2, 74 - hA / 2, wA, hA); g.restore();
+    g.drawImage(C, 362 - wC / 2, 80 - hC / 2, wC, hC);
     g.filter = 'none';
     // sbavatura verso il basso (la mano è scivolata sul vetro) e grana sul contatto
     const snap = document.createElement('canvas'); snap.width = 512; snap.height = 256; snap.getContext('2d').drawImage(c, 0, 0);
@@ -256,7 +256,7 @@ export function createGlassEvent({ scene, renderer, camera, player, audio, light
     mat.uniforms.uBlur.value = blur * 1.25;
     if (ent.visible) {
       const near = E.state === 'contact' || E.state === 'silence', seen = E.state === 'contact' ? THREE.MathUtils.smoothstep(E.t, .5, 1.5) : E.state === 'silence' ? 1 : 0;
-      if (creature.update(dt, { time, staring: E.state === 'stare', pressing: near || E.state === 'slam', light: E.state === 'slam' ? .25 : .3 * seen, eyes: E.state === 'contact' ? THREE.MathUtils.smoothstep(E.t, .9, 1.3) : E.state === 'silence' ? 1 : 0 }) && E.state === 'walk0') audio.step(.55);   // il passo si sente quando il piede tocca
+      if (creature.update(dt, { time, staring: E.state === 'stare', pressing: near || E.state === 'slam', light: E.state === 'slam' ? .25 : .48 * seen, eyes: E.state === 'contact' ? THREE.MathUtils.smoothstep(E.t, .9, 1.3) : E.state === 'silence' ? 1 : 0 }) && E.state === 'walk0') audio.step(.55);   // il passo si sente quando il piede tocca
     }
     ent.position.set(ex, 0, ez + sway);
     wall.position.set(ex + 0.9, 2.4, ez + 0.55 + sway * 0.5);

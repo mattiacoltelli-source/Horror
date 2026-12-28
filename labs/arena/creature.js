@@ -73,6 +73,7 @@ export const LOAD_CREATURE = {
   // la creatura dietro il vetro (la stessa del gioco)
   async sagoma() {
     const { createGlassCreature } = await import('../../js/world/glass-creature.js'), C = createGlassCreature(), fig = new THREE.Group(); fig.add(C.group);
+    if (!(await C.ready)) throw new Error('creatura non caricata');
     return puppet('sagoma', fig, { h: 2.4, speed: [.9, 1.6], tick: (dt, s) => {
       C.update(dt, { time: s.clock, staring: s.move === 'win', pressing: s.move === 'attack', light: .75, eyes: s.k }); } });
   },
