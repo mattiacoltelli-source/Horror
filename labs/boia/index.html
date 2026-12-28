@@ -51,7 +51,7 @@ const wall = surface('cellar_wall', 0xe0d8d2, 2 * R / 2.2, 3.3 / 2.2);
 for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; plane(2 * R, 3.3, wall, -Math.sin(a) * R, 1.65, -Math.cos(a) * R, 0, a); }
 
 const boia = createBoia({ glow: 0x0a0a0a }); scene.add(boia.group);
-let yaw = -.35, dist = 3.8, slow = false, torch = true, lamp = true, drag = null;
+let yaw = 0, dist = 3.8, slow = false, torch = true, lamp = true, drag = null;
 canvas.addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener('pointermove', (e) => { if (!drag) return; yaw -= (e.clientX - drag[0]) * .01; dist = THREE.MathUtils.clamp(dist + (e.clientY - drag[1]) * .015, 1.8, 6.5); drag = [e.clientX, e.clientY]; });
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { drag = null; });
@@ -75,7 +75,7 @@ const frame = (dt) => {
   renderer.render(scene, camera);
 };
 resize();
-boia.ready.then(() => { msg.textContent = 'trascina: di lato per girargli intorno, su e giù per la distanza · v5'; resize(); }, (e) => { console.error(e); msg.textContent = 'Non riesco a caricare il modello. Ricarica la pagina.'; });
+boia.ready.then(() => { msg.textContent = 'trascina: di lato per girargli intorno, su e giù per la distanza · v6'; resize(); }, (e) => { console.error(e); msg.textContent = 'Non riesco a caricare il modello. Ricarica la pagina.'; });
 window.__boia = { boia, frame, set yaw(v) { yaw = v; }, set dist(v) { dist = v; }, stop() { auto = false; } };
 renderer.setAnimationLoop((now) => { const dt = Math.min(.05, (now - then) / 1000); then = now; if (auto) frame(dt); });
 </script>

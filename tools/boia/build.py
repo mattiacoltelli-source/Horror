@@ -169,11 +169,13 @@ def loft(tile, kind, polygon, y0, y1, step, depth, weight, hidden=None, cap=True
         for col in (1, 2):
             v = np.array([r[col] for r in rows]); v = np.convolve(np.pad(v, 2, mode='edge'), np.ones(5) / 5, 'valid')
             rows = [tuple(float(v[i]) if j == col else r[j] for j in range(4)) for i, r in enumerate(rows)]
+    if kind == 'arm' and y1 > 380:                                    # l'avambraccio si stringe fino al polso, dove entra la mano (mano.py)
+        rows = [(y, (l + r) / 2 - h, (l + r) / 2 + h, q) for y, l, r, q in rows for h in [(r - l) / 2 * (1 - sm(318, 388, y)) + 14.2 * sm(318, 388, y)]]
     base = len(V) // 3
     geo = []
     for y, l, r, _ in rows:
         cx, hw = (l + r) / 2, max(2.0, (r - l) / 2)
-        if depth is None: zf, zb = lerp_table([(195, 122, 215), (300, 140, 210), (390, 135, 188), (440, 140, 180)], y); half = min((zb - zf) / 2, hw * 1.05); zc, hd = (zf + zb) / 2, half
+        if depth is None: zf, zb = lerp_table([(195, 122, 215), (300, 140, 210), (390, 135, 188), (440, 140, 180)], y); half = min((zb - zf) / 2, hw * (1.05 - .24 * sm(340, 388, y))); zc, hd = (zf + zb) / 2, half
         else: zf, zb = lerp_table(depth, y); zc, hd = (zf + zb) / 2, (zb - zf) / 2
         geo.append((y, cx - hw, cx + hw, zc - hd, zc + hd))
         for k in range(NS + 1):
@@ -231,7 +233,9 @@ _im = Image.new('1', (sw.shape[1], sw.shape[0])); ImageDraw.Draw(_im).polygon([(
 msw = np.asarray(_im)
 cols = np.where(msw.any(0))[0]; x0, x1 = int(cols[0]), int(cols[-1]); rows_ = np.where(msw.any(1))[0]; y0, y1 = int(rows_[0]), int(rows_[-1])
 crop = (x0, y0, x1 + 1, y1 + 1)
-rgba = np.dstack((bleed(sw, msw, 6), msw * 255))[y0:y1 + 1, x0:x1 + 1]
+rim = msw & ~(np.asarray(Image.fromarray((msw * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(25))) > 0)   # l'alone chiaro del fondo lungo il bordo: via
+halo = np.asarray(Image.fromarray(((rim & (sw.min(2) > 150)) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))) > 0
+rgba = np.dstack((bleed(sw, msw & ~halo, 26), msw * 255))[y0:y1 + 1, x0:x1 + 1]
 Image.fromarray(rgba.astype(np.uint8), 'RGBA').save(f'{OUT}/spada.webp', quality=90, method=6, exact=True)
 LEN = 1.62; k = LEN / (x1 - x0)
 grip_x = x0 + (x1 - x0) * .885; axis_y = float(np.mean(np.where(msw[:, int(grip_x)])[0]))

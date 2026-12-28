@@ -1,40 +1,38 @@
 // Il boia incappucciato: scheletro, spada e movimenti. Il modello nasce da tools/boia/build.py.
 // createBoia() -> { group, ready, play(nome), update(dt), anims }. Guarda verso +Z, la sua destra e' -X, misure in metri.
 import * as THREE from 'three';
-import { mergeGeometries } from '../../vendor/three/utils/BufferGeometryUtils.js';
 
 const V = (a) => new THREE.Vector3(...a);
-const ARM = .085;   // dal polso all'asse dell'impugnatura
 const GRIP = .12;   // dall'origine della spada (sull'impugnatura) alla mano destra, verso la guardia
 
-// pugno chiuso attorno a un'asta lungo Y: pollice verso +Y, palmo e polso verso -Z. side = -1 la mano sinistra
-function fist(skin, leather, side) {
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), part = (g, p, r = [0, 0, 0], k = [1, 1, 1]) => g.applyMatrix4(M.compose(V(p), Q.setFromEuler(new THREE.Euler(...r)), V(k)));
-  const flesh = [], wrap = [];
-  for (let i = 0; i < 4; i++) {                       // quattro dita che girano attorno all'impugnatura
-    const y = .041 - i * .027, R = .041 - Math.abs(i - 1) * .0015, tube = .0145 - i * .0006;
-    const arc = new THREE.TorusGeometry(R, tube, 8, 18, Math.PI * 1.5); arc.rotateX(Math.PI / 2);   // da +X a +Z a -X a -Z
-    flesh.push(part(arc, [0, y, 0], [0, side > 0 ? Math.PI / 2 : -Math.PI / 2, 0]));
-    flesh.push(part(new THREE.SphereGeometry(tube, 8, 6), [side * R, y, 0]));   // punta del dito
+// la mano (tools/boia/mano.py): una sola forma, le dita si aprono o si chiudono. side = -1 la sinistra, specchiata.
+// Spazio della mano: polso nell'origine, +Y verso le dita, +Z il palmo, il pollice a +X (a -X nella sinistra)
+const LOOSE = [.42, .78, .5, .5, .85, .55, .58, .92, .58, .66, .95, .58, .3, -.1, -.1, .25, .3];   // mano a riposo, un po' piu' chiusa verso il mignolo
+function makeHand(d, material, side) {
+  const flip = (a, n) => a.map((v, i) => (side < 0 && i % n === 0 ? -v : v)), g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(flip(d.position, 3), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(flip(d.normal, 3), 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(d.uv, 2)); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(d.skinIndex, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(d.skinWeight, 4));
+  g.setIndex(side < 0 ? d.index.map((_, i) => d.index[i % 3 === 1 ? i + 1 : i % 3 === 2 ? i - 1 : i]) : d.index);
+  const bones = {}, at = {}; let root;
+  for (const [name, parent, p] of d.bones) {
+    const b = bones[name] = new THREE.Bone(); b.name = name; at[name] = V([p[0] * side, p[1], p[2]]); b.position.copy(at[name]);
+    if (parent) { b.position.sub(at[parent]); bones[parent].add(b); } else root = b;
   }
-  flesh.push(part(new THREE.CapsuleGeometry(.0175, .05, 3, 8), [-side * .028, .045, .03], [0, 0, side * 1.15]));   // pollice
-  wrap.push(part(new THREE.SphereGeometry(1, 14, 10), [-side * .008, .002, -.042], [0, 0, 0], [.047, .062, .032]));   // palmo e dorso fasciati
-  wrap.push(part(new THREE.CylinderGeometry(.044, .048, .03, 14, 1, true), [0, 0, -.06], [Math.PI / 2, 0, 0]));
-  const g = new THREE.Group();
-  for (const [list, m] of [[flesh, skin], [wrap, leather]]) { const mesh = new THREE.Mesh(mergeGeometries(list), m); mesh.frustumCulled = false; g.add(mesh); }
-  return g;
-}
-// grana per pelle e cuoio, per non avere colori piatti
-function grain(base, spot) {
-  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = base; x.fillRect(0, 0, 128, 128);
-  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 900; i++) { x.fillStyle = rnd() < .5 ? spot : 'rgba(0,0,0,.22)'; x.beginPath(); x.ellipse(rnd() * 128, rnd() * 128, 1 + rnd() * 6, 1 + rnd() * 3, rnd() * 3, 0, 7); x.fill(); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+  const mesh = new THREE.SkinnedMesh(g, material); mesh.frustumCulled = false; mesh.add(root); mesh.bind(new THREE.Skeleton(d.bones.map(([n]) => bones[n])));
+  const group = new THREE.Group(); group.add(mesh); const Y = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3(), q = new THREE.Quaternion();
+  return { group, side, grip: V([0, d.grip[1], d.grip[2]]),
+    // hold: 0 aperta, 1 stretta; tau: angolo fra impugnatura e palmo; arm: direzione dell'avambraccio (la fascia del polso la segue)
+    set(hold, tau, arm) {
+      const u = THREE.MathUtils.clamp((tau - d.tau[0]) / (d.tau[1] - d.tau[0]), 0, 1), k = (i) => LOOSE[i] * (1 - hold) + (d.close[0][i] * (1 - u) + d.close[1][i] * u) * hold;
+      for (let f = 0; f < 4; f++) for (let j = 0; j < 3; j++) bones[`f${f}${j}`].rotation.x = k(f * 3 + j) - d.rest;
+      bones.t0.rotation.set(k(12), k(13) * side, k(14) * side, 'ZXY'); bones.t1.rotation.x = k(15); bones.t2.rotation.x = k(16);
+      bones.cuff.quaternion.setFromUnitVectors(Y, dir.copy(arm).applyQuaternion(q.copy(group.quaternion).invert()));
+    } };
 }
 
 // ---- pose: rh = dove sta il pugno destro, blade = dove punta la lama, two = due mani, rf/lf = piedi [x, z, alzata, punta girata (+ a sinistra), punta su]
 const BASE = { hip: [0, 0, 0], hips: [0, 0, 0], spine: [.04, 0, 0], chest: [0, 0, 0], head: [.08, 0, 0],
-  rh: [-.5, .98, .14], re: [-.7, -.1, -.7], blade: [-.45, -.68, .58], two: 0, flat: [0, 0, 1], lh: [.5, .96, .04], le: [.7, -.1, -.7], rf: [-.23, 0, 0], lf: [.23, 0, 0] };
+  rh: [-.42, .87, .13], re: [-.55, 0, -.8], blade: [-.27, -.8, .6], two: 0, flat: [0, 0, 1], lh: [.4, .88, .08], le: [.55, 0, -.8], rf: [-.24, 0, 0, -.12], lf: [.24, 0, 0, .12] };
 const five = (f) => [f[0], f[1], f[2] || 0, f[3] || 0, f[4] || 0];
 const pose = (o = {}) => { const p = { ...BASE, ...o }; p.rf = five(p.rf); p.lf = five(p.lf); return p; };
 const GUARD = { two: 1, hip: [0, -.1, 0], rf: [-.33, -.08, 0], lf: [.33, .14, 0], re: [-1, -.3, -.2], le: [1, -.6, 0] };
@@ -255,13 +253,13 @@ const COLPO = [
   [1.8, { ...WIDE, hip: [.03, -.21, .03], hips: [.08, -.05, 0], spine: [.1, -.05, 0], chest: [.06, -.05, 0], head: [.08, .25, 0], rh: [-.24, 1.34, .48], blade: [-.9, -.05, .42] }],
   [1.86, { ...WIDE, hip: [.07, -.22, .08], hips: [.09, .1, 0], spine: [.14, .08, -.02], chest: [.08, .1, -.02], head: [.05, 0, 0], rh: [0, 1.1, .6], blade: [-.05, -.42, .9] }],
   [1.92, { ...LOW, hip: [.1, -.24, .12], hips: [.1, .2, 0], spine: [.16, .12, -.04], chest: [.1, .13, -.04], head: [.02, -.08, 0], rh: [.2, .95, .56], blade: [.62, -.52, .58] }],
-  [2.03, { ...LOW, hip: [.13, -.32, .15], hips: [.14, .24, 0], spine: [.24, .12, -.07], chest: [.16, .12, -.06], head: [-.02, -.08, 0], rh: [.29, .68, .5] }],
-  [2.15, { ...LOW, hip: [.13, -.34, .15], hips: [.15, .26, 0], spine: [.27, .12, -.07], chest: [.18, .12, -.06], head: [-.02, -.08, 0], rh: [.29, .65, .48] }],
-  [2.75, { ...LOW, hip: [.12, -.32, .14], hips: [.14, .24, 0], spine: [.24, .12, -.07], chest: [.16, .12, -.06], head: [-.12, -.12, 0], rh: [.29, .67, .48] }],
+  [2.03, { ...LOW, hip: [.13, -.32, .15], hips: [.14, .24, 0], spine: [.24, .12, -.07], chest: [.16, .12, -.06], head: [-.02, -.08, 0], rh: [.27, .75, .62] }],
+  [2.15, { ...LOW, hip: [.13, -.34, .15], hips: [.15, .26, 0], spine: [.27, .12, -.07], chest: [.18, .12, -.06], head: [-.02, -.08, 0], rh: [.27, .73, .62] }],
+  [2.75, { ...LOW, hip: [.12, -.32, .14], hips: [.14, .24, 0], spine: [.24, .12, -.07], chest: [.16, .12, -.06], head: [-.12, -.12, 0], rh: [.27, .74, .62] }],
   [3.2, { ...WIDE, rf: [-.3, -.1, .05, -.4], lf: [.28, .15, 0, .15], hip: [.03, -.12, .04], hips: [.05, .05, 0], spine: [.12, .05, 0], chest: [.08, .05, 0], rh: [-.12, .93, .42], blade: [-.1, -.6, .8], flat: [.9, 0, .1] }],
   [3.75, {}]];
 
-const IDLE = (t) => { const b = Math.sin(t * 1.5); return pose({ chest: [b * .018, 0, 0], head: [.1 + b * .02, Math.sin(t * .37) * .12, 0], rh: [-.5, .98 + b * .008, .14] }); };
+const IDLE = (t) => { const b = Math.sin(t * 1.5); return pose({ chest: [b * .018, 0, 0], head: [.1 + b * .02, Math.sin(t * .37) * .12, 0], rh: [-.42, .87 + b * .006, .13], lh: [.4, .88 + b * .006, .08] }); };
 
 export const ANIMS = {
   idle: { name: 'Riposo', loop: true, at: IDLE },
@@ -304,7 +302,8 @@ export function createBoia({ base = './', glow = 0x222222 } = {}) {
   // le texture hanno gia' la loro luce: un filo di emissione le tiene leggibili al buio senza appiattirle
   const material = (map, o) => new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: glow, roughness: .9, metalness: 0, alphaTest: .5, side: THREE.DoubleSide, ...o });
 
-  api.ready = Promise.all([fetch(base + 'boia.json').then((r) => { if (!r.ok) throw new Error('boia.json ' + r.status); return r.json(); }), texture(base + 'boia.webp'), texture(base + 'spada.webp')]).then(([data, map, swordMap]) => {
+  const json = (n) => fetch(base + n).then((r) => { if (!r.ok) throw new Error(n + ' ' + r.status); return r.json(); });
+  api.ready = Promise.all([json('boia.json'), texture(base + 'boia.webp'), texture(base + 'spada.webp'), json('mano.json'), texture(base + 'mano.webp')]).then(([data, map, swordMap, handData, handMap]) => {
     const bones = {}, world = {};
     for (const [name, parent, p] of data.bones) {
       const b = bones[name] = new THREE.Bone(); b.name = name; world[name] = V(p);
@@ -319,15 +318,17 @@ export function createBoia({ base = './', glow = 0x222222 } = {}) {
     B = bones; rest = world;
     sword = new THREE.Group(); sword.name = 'spada';
     const plate = new THREE.Mesh(geometry(data.sword), material(swordMap, { metalness: .35, roughness: .55 })); plate.frustumCulled = false;
-    const solid = (map) => new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: glow, roughness: .75, metalness: 0 });
-    const skin = solid(grain('#7b6153', 'rgba(105,70,55,.25)')), leather = solid(grain('#4b3527', 'rgba(125,95,65,.3)'));
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(.027, .027, .31, 12), leather); handle.position.y = .045; handle.frustumCulled = false;   // l'impugnatura ha volume
-    sword.add(plate, handle); group.add(sword);
+    const turn = (rows, seg) => {                              // impugnatura e pomo torniti, con la loro foto avvolta intorno: [y, raggio, colonna, mezza altezza]
+      const g = new THREE.CylinderGeometry(1, 1, 1, seg, rows.length - 1, true), p = g.attributes.position, t = g.attributes.uv;
+      for (let i = 0; i < p.count; i++) { const [y, r, col, half] = rows[Math.floor(i / (seg + 1))], a = i % (seg + 1) / seg * 4 % 2; p.setXYZ(i, p.getX(i) * r, y, p.getZ(i) * r); t.setXY(i, col / 1239, 1 - (126 + half * ((a > 1 ? 2 - a : a) * 2 - 1)) / 257); }
+      g.computeVertexNormals(); return new THREE.Mesh(g, plate.material);
+    };
+    const handle = turn([[.12, .031, 1184, 14], [.02, .0295, 1110, 14], [-.09, .03, 1020, 14], [-.2, .032, 945, 14]], 16), knob = turn([[.186, .012, 1226, 10], [.18, .036, 1224, 20], [.155, .05, 1212, 30], [.13, .046, 1194, 26], [.112, .03, 1186, 14]], 8);
+    for (const m of [handle, knob]) m.frustumCulled = false;
+    sword.add(plate, handle, knob); group.add(sword);
     tipY = data.sword.tip; spark = sparks(group); streak = trail(group); puff = dust(group); cloth = cape(group, bones, map);
-    hands = [['R', 1], ['L', -1]].map(([s, side]) => {
-      const wrist = new THREE.Mesh(new THREE.CylinderGeometry(.042, .056, 1, 14), leather); wrist.frustumCulled = false;
-      const h = { s, hand: fist(skin, leather, side), wrist }; group.add(h.hand, wrist); return h;
-    });
+    const flesh = new THREE.MeshStandardMaterial({ map: handMap, emissiveMap: handMap, emissive: glow, roughness: .8, metalness: 0 });
+    hands = [['R', 1], ['L', -1]].map(([s, side]) => { const h = { s, ...makeHand(handData, flesh, side) }; group.add(h.group); return h; });
     apply(pose());
     return api;
   });
@@ -358,12 +359,31 @@ export function createBoia({ base = './', glow = 0x222222 } = {}) {
   };
   const across = (v, axis) => v.clone().addScaledVector(axis, -v.dot(axis));
   const wristDir = (s) => inGroup(B['hand' + s]).sub(inGroup(B['farm' + s])).normalize();
-  // porta il polso dove serve perche' il pugno si chiuda su `target` attorno all'asse `axis`
-  const arm = (s, target, pole, axis) => {
-    let n = across(rest['hand' + s].clone().sub(rest['farm' + s]).normalize(), axis).normalize();
-    for (let i = 0; i < 3; i++) {
-      reach('uarm' + s, 'farm' + s, 'hand' + s, target.clone().addScaledVector(n, -ARM), pole);
-      const dir = across(wristDir(s), axis); if (dir.lengthSq() > .02) n.lerp(dir.normalize(), .8).normalize();
+  // orientamento della mano: segue l'avambraccio `f` e stringe l'asse `axis` in diagonale nel palmo; il polso si piega solo di quel che manca
+  const TAU = [52, 100].map(THREE.MathUtils.degToRad), HR = new THREE.Quaternion(), HL = new THREE.Quaternion();
+  const facing = (side, dir, thumb, q) => { const x = across(thumb, dir).normalize().multiplyScalar(side); return q.setFromRotationMatrix(M.makeBasis(x, dir, new THREE.Vector3().crossVectors(x, dir))); };
+  // la mano non puo' girare di scatto attorno all'impugnatura: `roll` e' quanto puo' ruotare in questo fotogramma
+  let roll = Infinity;
+  const holdDir = (hand, f, axis) => {
+    const e = across(f, axis); if (e.lengthSq() < 1e-3) e.copy(across(new THREE.Vector3(0, 0, 1), axis)); e.normalize();
+    if (hand.e && roll < 3) {
+      const was = across(hand.e.clone().applyQuaternion(Q.setFromUnitVectors(hand.axis, axis)), axis).normalize(), a = Math.atan2(new THREE.Vector3().crossVectors(was, e).dot(axis), was.dot(e));
+      if (Math.abs(a) > roll) e.copy(was).applyAxisAngle(axis, Math.sign(a) * roll);
+    }
+    hand.next = e;
+    const tau = THREE.MathUtils.clamp(Math.acos(THREE.MathUtils.clamp(f.dot(axis), -1, 1)), ...TAU); return { h: axis.clone().multiplyScalar(Math.cos(tau)).addScaledVector(e, Math.sin(tau)), tau };
+  };
+  const orient = (hand, f, axis, hold) => {
+    const { h, tau } = holdDir(hand, f, axis); facing(hand.side, h, axis, HR);
+    if (hold < 1) HR.copy(facing(hand.side, f, new THREE.Vector3(hand.side * .8, 0, .6), HL).slerp(HR, hold));
+    return { q: HR, tau };
+  };
+  // porta il polso dove serve perche' la mano si chiuda su `target` attorno all'asse `axis`
+  const arm = (hand, target, pole, axis, hold) => {
+    const s = hand.s, f = rest['hand' + s].clone().sub(rest['farm' + s]).normalize();
+    for (let i = 0; i < 5; i++) {
+      const { q } = orient(hand, f, axis, hold); reach('uarm' + s, 'farm' + s, 'hand' + s, target.clone().sub(hand.grip.clone().applyQuaternion(q)), pole);
+      f.lerp(wristDir(s), i ? .7 : 1).normalize();
     }
     B['hand' + s].quaternion.identity(); B['hand' + s].updateWorldMatrix(false, true);
   };
@@ -371,18 +391,15 @@ export function createBoia({ base = './', glow = 0x222222 } = {}) {
     const z = across(toward, axis); if (z.lengthSq() < .01) z.set(1, 0, 0).addScaledVector(axis, -axis.x);
     z.normalize(); return q.setFromRotationMatrix(M.makeBasis(new THREE.Vector3().crossVectors(axis, z), axis, z));
   };
-  const UPV = new THREE.Vector3(0, 1, 0);
-  // il pugno sta davanti al polso vero (anche se il bersaglio era fuori portata) e il polso fasciato lo unisce al braccio
-  const place = ({ s, hand, wrist }, axis) => {
-    const w = inGroup(B['hand' + s]), dir = wristDir(s);
-    let n = across(dir, axis); if (n.lengthSq() < .02) n = across(new THREE.Vector3(0, 0, 1), axis); n.normalize();
-    hand.position.copy(w).addScaledVector(n, ARM); basis(axis, n, hand.quaternion);
-    const from = w.clone().addScaledVector(dir, -.035), to = hand.position.clone().addScaledVector(n, -.055), span = to.clone().sub(from);
-    wrist.position.copy(from).addScaledVector(span, .5); wrist.scale.y = Math.max(.02, span.length()); wrist.quaternion.setFromUnitVectors(UPV, span.normalize());
-    return hand.position;
+  // la mano parte dal polso vero (anche se il bersaglio era fuori portata); torna il centro della presa
+  const place = (hand, axis, hold) => {
+    const f = wristDir(hand.s), { q, tau } = orient(hand, f, axis, hold);
+    hand.group.position.copy(inGroup(B['hand' + hand.s])); hand.group.quaternion.copy(q); hand.set(hold, THREE.MathUtils.radToDeg(tau), f);
+    hand.bend = THREE.MathUtils.radToDeg(f.angleTo(new THREE.Vector3(0, 1, 0).applyQuaternion(q)));
+    return hand.grip.clone().applyQuaternion(q).add(hand.group.position);
   };
-  function apply(p) {
-    last = p;
+  function apply(p, dt = 1) {
+    last = p; roll = dt * 9;
     B.hips.position.copy(rest.hips).add(V(p.hip));
     for (const n of ['hips', 'spine', 'chest', 'head']) B[n].quaternion.setFromEuler(E.set(...p[n], 'YXZ'));
     group.updateWorldMatrix(true, true);
@@ -391,33 +408,34 @@ export function createBoia({ base = './', glow = 0x222222 } = {}) {
       aim(B['foot' + s], new THREE.Vector3(0, 0, 1), new THREE.Vector3(Math.sin(f[3]), -f[2] * 1.6 + f[4], Math.cos(f[3])));
     }
     const blade = V(p.blade).normalize(), two = p.two;
-    arm('R', V(p.rh), V(p.re), blade);
-    const grip = place(hands[0], blade).clone();
+    arm(hands[0], V(p.rh), V(p.re), blade, 1);
+    let grip = place(hands[0], blade, 1);
     // la spada sta nel pugno destro, di taglio verso il davanti
     // la punta striscia a terra invece di bucare il pavimento
     const low = (.02 - grip.y) / 1.33;
-    if (blade.y < low) { const y = Math.max(-1, low), flat = Math.sqrt(1 - y * y) / Math.max(1e-6, Math.hypot(blade.x, blade.z)); blade.set(blade.x * flat, y, blade.z * flat); place(hands[0], blade); }
+    if (blade.y < low) { const y = Math.max(-1, low), flat = Math.sqrt(1 - y * y) / Math.max(1e-6, Math.hypot(blade.x, blade.z)); blade.set(blade.x * flat, y, blade.z * flat); grip = place(hands[0], blade, 1); }
     sword.position.copy(grip).addScaledVector(blade, -GRIP);
     basis(blade.clone().negate(), V(p.flat), sword.quaternion);
-    // sinistra: sull'impugnatura sotto la destra, oppure pugno chiuso lungo il fianco
-    const loose = new THREE.Vector3(0, .15, 1).normalize(), axis = loose.clone().lerp(blade, two).normalize();
-    arm('L', V(p.lh).lerp(grip.clone().addScaledVector(blade, -.14), two), V(p.le), axis);
-    place(hands[1], axis);
+    // sinistra: sull'impugnatura sotto la destra, oppure aperta lungo il fianco
+    arm(hands[1], V(p.lh).lerp(grip.clone().addScaledVector(blade, -.135), two), V(p.le), blade, two);
+    place(hands[1], blade, two);
+    for (const h of hands) { h.e = h.next.clone(); h.axis = blade.clone(); }
   }
 
   api.play = (name) => { if (!ANIMS[name]) return; from = last; blend = 0; api.current = name; api.t = 0; };
+  api.bend = () => hands.map((h) => h.bend);   // quanto e' piegato ogni polso, in gradi
   api.update = (dt) => {
     if (!B) return;
     api.t += dt; const a = ANIMS[api.current];
     if (a.len && api.t > a.len && !a.hold) api.play('idle');
     let p = ANIMS[api.current].at(api.t);
     if (blend < 1) { blend = Math.min(1, blend + dt / .25); p = mix(from, p, smooth(blend)); }
-    apply(p);
+    apply(p, dt);
     // la punta striscia solo quando cammina trascinando la spada
     const tip = V([0, tipY, 0]).applyQuaternion(sword.quaternion).add(sword.position);
     api.drag = (api.current === 'walk' || api.current === 'walkSlow') && blend >= 1 && tip.y < .06 ? tip : null;   // punta che striscia (spazio del personaggio)
     // colpo a due mani: scia veloce e schianto della punta sul pavimento
-    const fast = tipWas && dt > 0 ? (tip.y - tipWas.y) / dt : 0, hit = api.current === 'colpo' && api.t > 1.75 && tipWas && tip.y < .07 && tipWas.y >= .07 && fast < -.5 ? tip : null;
+    const fast = tipWas && dt > 0 ? (tip.y - tipWas.y) / dt : 0, hit = api.current === 'colpo' && api.t > 1.75 && api.t < 2.4 && tipWas && tip.y < .07 && tipWas.y >= .07 && fast < -.5 ? tip : null;
     tipWas = tip; api.impact = !!hit;
     streak(dt, tip, V([0, tipY * .5, 0]).applyQuaternion(sword.quaternion).add(sword.position), !['idle', 'walk', 'walkSlow', 'run', 'threat'].includes(api.current));
     puff(dt, hit); cloth(dt, { walk: 5, walkSlow: 2.5, run: 14 }[api.current] || (api.current === 'colpo' && api.t > 1.75 && api.t < 2.05 ? 15 : 0));   // nel fendente il mantello si gonfia all'indietro
