@@ -167,7 +167,7 @@ def grip(tau, near=None):
         p = th(x); seg = np.concatenate([p[j] + (p[j + 1] - p[j]) * np.linspace(.2, 1, 6)[:, None] for j in range(3)]); return np.concatenate([(p[3] - tip), .8 * (p[2] - ip), .12 * x if near is None else .9 * (x - near), 3 * np.minimum(0, dist(seg) - R - 1.0)])
     r = optimize.least_squares(cost, [.4, -.4, .2, .2, .2] if near is None else near, bounds=([-1.3] * 3 + [-.05, 0], [1.3] * 3 + [1.0, 1.2])); p = th(r.x); THUMBS.append(r.x); print('pollice', tau, np.round(np.degrees(r.x)), 'dist', np.round(dist(np.array(p)), 1))
     return [round(float(a), 3) for a in res] + [round(float(a), 3) for a in r.x]
-json.dump({'bones': [[b, p, [round(float(c) / 100, 5) for c in q_]] for b, p, q_ in BONES], 'rest': round(float(REST), 4), 'grip': [0, GY / 100, GZ / 100], 'tau': [60, 90], 'close': [grip(60), grip(90, THUMBS[0])],
+json.dump({'bones': [[b, p, [round(float(c) / 100, 5) for c in q_]] for b, p, q_ in BONES], 'rest': round(float(REST), 4), 'grip': [0, GY / 100, GZ / 100], 'tau': [44, 64, 90], 'close': (lambda b, c: [grip(44, THUMBS[0]), b, c])(grip(64), grip(90, THUMBS[0])),
            'position': [round(float(a) / 100, 4) for a in v[q].ravel()], 'normal': [round(float(a), 3) for a in n[q].ravel()], 'uv': [round(float(a), 4) for a in uv.ravel()],
            'skinIndex': [int(a) for a in top.ravel()], 'skinWeight': [round(float(a), 3) for a in tw.ravel()], 'index': index}, open(f'{OUT}/mano.json', 'w'), separators=(',', ':'))
 print('vertici', len(order), 'triangoli', len(index) // 3)

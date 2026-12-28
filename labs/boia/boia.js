@@ -23,7 +23,7 @@ function makeHand(d, material, side) {
   return { group, side, grip: V([0, d.grip[1], d.grip[2]]),
     // hold: 0 aperta, 1 stretta; tau: angolo fra impugnatura e palmo; arm: direzione dell'avambraccio (la fascia del polso la segue)
     set(hold, tau, arm) {
-      const u = THREE.MathUtils.clamp((tau - d.tau[0]) / (d.tau[1] - d.tau[0]), 0, 1), k = (i) => LOOSE[i] * (1 - hold) + (d.close[0][i] * (1 - u) + d.close[1][i] * u) * hold;
+      const n = tau < d.tau[1] ? 0 : 1, u = THREE.MathUtils.clamp((tau - d.tau[n]) / (d.tau[n + 1] - d.tau[n]), 0, 1), k = (i) => LOOSE[i] * (1 - hold) + (d.close[n][i] * (1 - u) + d.close[n + 1][i] * u) * hold;
       for (let f = 0; f < 4; f++) for (let j = 0; j < 3; j++) bones[`f${f}${j}`].rotation.x = k(f * 3 + j) - d.rest;
       bones.t0.rotation.set(k(12), k(13) * side, k(14) * side, 'ZXY'); bones.t1.rotation.x = k(15); bones.t2.rotation.x = k(16);
       bones.cuff.quaternion.setFromUnitVectors(Y, dir.copy(arm).applyQuaternion(q.copy(group.quaternion).invert()));
@@ -32,7 +32,7 @@ function makeHand(d, material, side) {
 
 // ---- pose: rh = dove sta il pugno destro, blade = dove punta la lama, two = due mani, rf/lf = piedi [x, z, alzata, punta girata (+ a sinistra), punta su]
 const BASE = { hip: [0, 0, 0], hips: [0, 0, 0], spine: [.04, 0, 0], chest: [0, 0, 0], head: [.08, 0, 0],
-  rh: [-.42, .87, .13], re: [-.55, 0, -.8], blade: [-.27, -.8, .6], two: 0, flat: [0, 0, 1], lh: [.4, .88, .08], le: [.55, 0, -.8], rf: [-.24, 0, 0, -.12], lf: [.24, 0, 0, .12] };
+  rh: [-.42, .87, .13], re: [-.85, .1, -.45], blade: [-.27, -.8, .6], two: 0, flat: [0, 0, 1], lh: [.4, .88, .08], le: [.55, 0, -.8], rf: [-.24, 0, 0, -.12], lf: [.24, 0, 0, .12] };
 const five = (f) => [f[0], f[1], f[2] || 0, f[3] || 0, f[4] || 0];
 const pose = (o = {}) => { const p = { ...BASE, ...o }; p.rf = five(p.rf); p.lf = five(p.lf); return p; };
 const GUARD = { two: 1, hip: [0, -.1, 0], rf: [-.33, -.08, 0], lf: [.33, .14, 0], re: [-1, -.3, -.2], le: [1, -.6, 0] };
@@ -60,7 +60,8 @@ const keys = (list) => {
 // s = impugnatura rispetto al bacino, h = bacino (x, abbassamento, z), hr/v/c = bacino, ventre, petto; D/S = piede destro e sinistro (x, z, alzata, -, tallone)
 const G = { s: [-.005, .13, .34], a: 62, p: 0, h: [0, .07, .05], hr: [.03, -.16, 0], v: [.05, .06, 0], c: [.05, .06, 0], D: [-.13, .3, 0, 0, 0], S: [.13, -.13, 0, 0, .3], g: .15 };
 const cut = (list) => {
-  const at = keys(list.map(([t, k]) => [t, { ...G, ...k }])), rad = Math.PI / 180, K = 1.2;
+  const elbow = (k, s) => { const g = k.g ?? G.g; return [s * (.45 + .5 * g), -(.9 - .75 * g), -.25 + .6 * g]; };
+  const at = keys(list.map(([t, k]) => [t, { ...G, re: elbow(k, -1), le: elbow(k, 1), ...k }])), rad = Math.PI / 180, K = 1.2;
   return (t) => {
     const k = at(t), a = k.a * rad, p = k.p * rad, ux = -Math.sin(p), uy = Math.cos(p);
     const blade = [ux * Math.cos(a), uy * Math.cos(a), Math.sin(a)], edge = [-ux * Math.sin(a), -uy * Math.sin(a), Math.cos(a)];
@@ -69,7 +70,7 @@ const cut = (list) => {
       hip, hips: k.hr, spine: k.v, chest: k.c, head: [.08, -(k.hr[1] + k.v[1] + k.c[1]) * .75, 0],   // gli occhi restano sull'avversario
       rh: [hip[0] + k.s[0] * K, 1.12 + hip[1] + k.s[1] * K, hip[2] + k.s[2] * K], blade,
       flat: [blade[1] * edge[2] - blade[2] * edge[1], blade[2] * edge[0] - blade[0] * edge[2], blade[0] * edge[1] - blade[1] * edge[0]],
-      re: [-(.45 + .5 * k.g), -(.9 - .75 * k.g), -.25 + .6 * k.g], le: [.45 + .5 * k.g, -(.9 - .75 * k.g), -.25 + .6 * k.g],
+      re: k.re, le: k.le,
       two: 1, rf: foot(k.D), lf: foot(k.S),
     });
   };
@@ -92,15 +93,15 @@ const FENDENTE = [
 // orizzontale: la lama parte dietro la spalla destra e spazza tutto il davanti fino a sinistra, col busto che si avvita e si srotola
 const SPAZZATA = [
   [0, {}],
-  [.3, { s: [-.17, .3, .3], a: 30, p: 70, hr: [.02, -.3, 0], c: [.03, -.12, 0], D: [-.16, .12, .05, 0, .12], g: .5 }],
-  [.65, { s: [-.27, .42, .12], a: -30, p: 84, h: [-.05, .1, -.08], hr: [.02, -.5, .02], v: [0, -.2, 0], c: [0, -.28, 0], D: [-.2, -.2, 0, 0, .1], S: [.15, -.1, 0, 0, 0], g: .8 }],
-  [.9, { s: [-.28, .43, .1], a: -42, p: 86, h: [-.055, .12, -.09], hr: [.02, -.55, .02], v: [0, -.22, 0], c: [0, -.3, 0], D: [-.2, -.2, 0, 0, .14], S: [.15, -.1, 0, 0, 0], g: .85 }],
-  [1.02, { s: [-.2, .36, .4], a: 30, p: 88, h: [-.01, .13, .04], hr: [.07, -.18, 0], v: [.04, -.08, 0], c: [.04, -.1, 0], D: [-.16, .32, .07, 0, .1], S: [.15, -.11, 0, 0, .3], g: .6 }],
+  [.3, { hr: [.02, -.3, 0], c: [.03, -.12, 0], D: [-.16, .12, .05, 0, .12], g: .5, re: [-.78, -.62, .03], le: [.95, -.1, .29], s: [-.22, .31, .28], a: 29.5, p: 72.7 }],
+  [.65, { h: [-.05, .1, -.08], hr: [.02, -.5, .02], v: [0, -.2, 0], c: [0, -.28, 0], D: [-.2, -.2, 0, 0, .1], S: [.15, -.1, 0, 0, 0], g: .8, re: [-.53, -.83, .15], le: [.73, -.23, .64], s: [-.21, .42, .12], a: -25.4, p: 81.8 }],
+  [.9, { h: [-.055, .12, -.09], hr: [.02, -.55, .02], v: [0, -.22, 0], c: [0, -.3, 0], D: [-.2, -.2, 0, 0, .14], S: [.15, -.1, 0, 0, 0], g: .85, re: [-.66, -.66, .37], le: [.78, -.47, .43], s: [-.32, .47, .19], a: -34.3, p: 93.1 }],
+  [1.02, { h: [-.01, .13, .04], hr: [.07, -.18, 0], v: [.04, -.08, 0], c: [.04, -.1, 0], D: [-.16, .32, .07, 0, .1], S: [.15, -.11, 0, 0, .3], g: .6, re: [-.5, -.81, -.3], le: [.9, -.42, .12], s: [-.22, .38, .38], a: 30.2, p: 88.6 }],
   [1.09, { s: [-.02, .3, .54], a: 92, p: 90, h: [.01, .15, .13], hr: [.09, .1, 0], v: [.07, .06, 0], c: [.07, .1, 0], D: [-.15, .46, 0, 0, 0], g: .3 }],
-  [1.17, { s: [.17, .27, .42], a: 150, p: 92, h: [.03, .15, .13], hr: [.09, .34, 0], v: [.07, .18, 0], c: [.07, .24, 0], D: [-.15, .46, 0, 0, 0], S: [.15, -.11, 0, 0, .45], g: .5 }],
-  [1.34, { s: [.24, .24, .24], a: 192, p: 98, h: [.04, .14, .12], hr: [.08, .46, 0], v: [.06, .22, 0], c: [.06, .3, 0], D: [-.15, .46, 0, 0, 0], S: [.15, -.11, 0, 0, .55], g: .7 }],
-  [1.7, { s: [.23, .22, .24], a: 188, p: 100, h: [.035, .13, .11], hr: [.07, .42, 0], v: [.06, .2, 0], c: [.06, .26, 0], D: [-.15, .46, 0, 0, 0], g: .65 }],
-  [2.1, { s: [.06, .14, .38], a: 110, p: 40, D: [-.14, .4, .04, 0, .05], g: .3 }],
+  [1.17, { re: [-.99, .17, 0], le: [.84, -.4, .35], s: [.187, .303, .395], a: 151, p: 92, h: [.03, .15, .13], hr: [.09, .34, 0], v: [.07, .18, 0], c: [.07, .24, 0], D: [-.15, .46, 0, 0, 0], S: [.15, -.11, 0, 0, .45], g: .5 }],
+  [1.34, { re: [-.58, -.35, .8], le: [.72, -.61, -.34], s: [.257, .265, .24], a: 176, p: 101, h: [.04, .14, .12], hr: [.08, .46, 0], v: [.06, .22, 0], c: [.06, .3, 0], D: [-.15, .46, 0, 0, 0], S: [.15, -.11, 0, 0, .55], g: .7 }],
+  [1.7, { re: [-.58, -.31, .75], le: [.69, -.69, -.24], s: [.213, .153, .265], a: 171, p: 105, h: [.035, .13, .11], hr: [.07, .42, 0], v: [.06, .2, 0], c: [.06, .26, 0], D: [-.15, .46, 0, 0, 0], g: .65 }],
+  [2.1, { D: [-.14, .4, .04, 0, .05], g: .3, re: [-.93, .38, .02], le: [.93, .08, -.37], s: [.06, .15, .37], a: 104.6, p: 39.9 }],
   [2.5, {}]];
 
 // scintille della punta trascinata: poche schegge accese che saltano indietro e ricadono
@@ -243,23 +244,32 @@ const swing = (list) => {
 };
 const WIDE = { two: 1, rf: [-.38, -.32, 0, -.75], lf: [.36, .42, 0, .3], re: [-.8, -.5, -.3], le: [.6, -.8, .2] };
 const LOAD = { ...WIDE, hip: [-.08, -.2, -.13], hips: [.02, -.4, .02], spine: [-.03, -.3, .05], chest: [-.02, -.4, .06], head: [.1, .95, -.06], rh: [-.47, 1.8, .02], blade: [.84, .46, -.28], re: [-1, -.45, -.3], le: [.1, -.9, .6], flat: [.3, -.1, .95] };
-const LOW = { ...WIDE, blade: [.8, -.62, .36], flat: [.41, 0, -.91], re: [-.9, -.2, -.3], le: [.9, -.3, -.2] };
+const LOW = { ...WIDE, blade: [.8, -.62, .37], flat: [.41, 0, -.91], re: [-.25, .85, .4], le: [.95, -.05, .25] };
 const COLPO = [
   [0, {}],
   [0.7, { ...WIDE, rf: [-.32, -.12, .05, -.5], lf: [.28, .16, 0, .1], hip: [-.03, -.08, -.03], hips: [.02, -.15, 0], chest: [0, -.15, 0], head: [.1, .25, 0], rh: [-.46, 1.2, .3], blade: [-.45, .75, .5], flat: [.7, 0, .7] }],
   [1.2, { ...LOAD, rh: [-.46, 1.72, .08], blade: [.55, .8, -.15] }],
   [1.6, LOAD],
-  [1.72, { ...WIDE, hip: [-.02, -.19, -.05], hips: [.05, -.28, 0], spine: [.02, -.22, .04], chest: [.02, -.28, .04], head: [.12, .65, 0], rh: [-.42, 1.68, .14], blade: [-.3, .62, -.72], re: [-1, -.3, 0] }],
-  [1.8, { ...WIDE, hip: [.03, -.21, .03], hips: [.08, -.05, 0], spine: [.1, -.05, 0], chest: [.06, -.05, 0], head: [.08, .25, 0], rh: [-.24, 1.34, .48], blade: [-.9, -.05, .42] }],
-  [1.86, { ...WIDE, hip: [.07, -.22, .08], hips: [.09, .1, 0], spine: [.14, .08, -.02], chest: [.08, .1, -.02], head: [.05, 0, 0], rh: [0, 1.1, .6], blade: [-.05, -.42, .9] }],
-  [1.92, { ...LOW, hip: [.1, -.24, .12], hips: [.1, .2, 0], spine: [.16, .12, -.04], chest: [.1, .13, -.04], head: [.02, -.08, 0], rh: [.2, .95, .56], blade: [.62, -.52, .58] }],
-  [2.03, { ...LOW, hip: [.13, -.32, .15], hips: [.14, .24, 0], spine: [.24, .12, -.07], chest: [.16, .12, -.06], head: [-.02, -.08, 0], rh: [.27, .75, .62] }],
-  [2.15, { ...LOW, hip: [.13, -.34, .15], hips: [.15, .26, 0], spine: [.27, .12, -.07], chest: [.18, .12, -.06], head: [-.02, -.08, 0], rh: [.27, .73, .62] }],
-  [2.75, { ...LOW, hip: [.12, -.32, .14], hips: [.14, .24, 0], spine: [.24, .12, -.07], chest: [.16, .12, -.06], head: [-.12, -.12, 0], rh: [.27, .74, .62] }],
-  [3.2, { ...WIDE, rf: [-.3, -.1, .05, -.4], lf: [.28, .15, 0, .15], hip: [.03, -.12, .04], hips: [.05, .05, 0], spine: [.12, .05, 0], chest: [.08, .05, 0], rh: [-.12, .93, .42], blade: [-.1, -.6, .8], flat: [.9, 0, .1] }],
+  [1.72, { ...WIDE, hip: [-.02, -.19, -.05], hips: [.05, -.28, 0], spine: [.02, -.22, .04], chest: [.02, -.28, .04], head: [.12, .65, 0], re: [-.48, -.67, .57], le: [.51, -.86, .01], rh: [-.39, 1.67, .14], blade: [-.33, .43, -.84] }],
+  [1.8, { ...WIDE, hip: [.03, -.21, .03], hips: [.08, -.05, 0], spine: [.1, -.05, 0], chest: [.06, -.05, 0], head: [.08, .25, 0], re: [-.68, -.63, -.37], le: [.42, -.86, .28], rh: [-.24, 1.34, .54], blade: [-.91, -.16, .39] }],
+  [1.86, { ...WIDE, hip: [.07, -.22, .08], hips: [.09, .1, 0], spine: [.14, .08, -.02], chest: [.08, .1, -.02], head: [.05, 0, 0], re: [-.74, -.54, -.4], le: [.52, -.85, .09], rh: [.07, 1.06, .61], blade: [-.12, -.51, .85] }],
+  [1.92, { ...LOW, hip: [.1, -.24, .12], hips: [.1, .2, 0], spine: [.16, .12, -.04], chest: [.1, .13, -.04], head: [.02, -.08, 0], re: [-.94, -.04, .34], le: [.61, .5, -.61], rh: [.27, .97, .45], blade: [.6, -.54, .59] }],
+  [2.03, { ...LOW, hip: [.13, -.32, .15], hips: [.14, .24, 0], spine: [.24, .12, -.07], chest: [.16, .12, -.06], head: [-.02, -.08, 0], re: [-.25, .1, .96], le: [.82, -.56, -.11], rh: [.26, .78, .58], blade: [.61, -.63, .48] }],
+  [2.15, { ...LOW, hip: [.13, -.34, .15], hips: [.15, .26, 0], spine: [.27, .12, -.07], chest: [.18, .12, -.06], head: [-.02, -.08, 0], rh: [.24, .69, .61] }],
+  [2.75, { ...LOW, hip: [.12, -.32, .14], hips: [.14, .24, 0], spine: [.24, .12, -.07], chest: [.16, .12, -.06], head: [-.12, -.12, 0], rh: [.24, .7, .61] }],
+  [3.2, { ...WIDE, rf: [-.3, -.1, .05, -.4], lf: [.28, .15, 0, .15], hip: [.03, -.12, .04], hips: [.05, .05, 0], spine: [.12, .05, 0], chest: [.08, .05, 0], flat: [.9, 0, .1], re: [-.38, -.29, .88], le: [.38, -.11, .92], rh: [-.05, .97, .4], blade: [-.18, -.62, .77] }],
   [3.75, {}]];
 
 const IDLE = (t) => { const b = Math.sin(t * 1.5); return pose({ chest: [b * .018, 0, 0], head: [.1 + b * .02, Math.sin(t * .37) * .12, 0], rh: [-.42, .87 + b * .006, .13], lh: [.4, .88 + b * .006, .08] }); };
+
+const HIT = [[0, pose()],
+  [.14, pose({ hip: [0, -.08, -.16], spine: [-.3, .2, .08], chest: [-.18, .2, 0], head: [-.35, .2, .15], lh: [.72, 1.3, .3], rf: [-.3, -.28, 0], re: [-.32, .75, .58], rh: [-.66, 1.08, .05], blade: [-.32, -.81, .49] })],
+  [.5, pose({ hip: [0, -.14, -.12], spine: [.18, 0, 0], head: [.3, 0, 0], lh: [.55, 1.05, .28], rf: [-.3, -.28, 0], re: [-.01, -.34, .94], rh: [-.55, .9, .19], blade: [-.26, -.77, .58] })], [1.3, pose()]];
+const DEATH = [[0, pose()],
+  [.3, pose({ spine: [-.22, 0, .08], head: [-.4, 0, .2], lh: [.66, 1.2, .2], hip: [0, -.06, -.08], re: [.09, .7, .7], rh: [-.59, 1.02, .09], blade: [-.28, -.78, .57] })],
+  [1.3, pose({ hip: [0, -.55, -.04], spine: [.12, 0, 0], head: [.25, 0, 0], rf: [-.24, -.4, -.02], lf: [.24, -.4, -.02], lh: [.46, .5, .22], re: [-.89, -.14, -.44], rh: [-.47, .48, .28], blade: [.89, -.37, .26] })],
+  [2.4, pose({ hip: [0, -.6, -.02], spine: [.45, 0, .06], chest: [.25, 0, 0], head: [.55, 0, .18], rf: [-.24, -.42, -.02], lf: [.24, -.42, -.02], rh: [-.42, .14, .5], blade: [.98, -.02, .18], lh: [.4, .2, .4], le: [1, 0, -.3], re: [-1, 0, -.3] })],
+  [3.4, pose({ hip: [0, -.62, -.02], spine: [.52, 0, .08], chest: [.3, 0, 0], head: [.65, 0, .22], rf: [-.24, -.42, -.02], lf: [.24, -.42, -.02], rh: [-.42, .12, .5], blade: [.98, -.02, .18], lh: [.4, .14, .42], le: [1, 0, -.3], re: [-1, 0, -.3] })]];
 
 export const ANIMS = {
   idle: { name: 'Riposo', loop: true, at: IDLE },
@@ -275,14 +285,8 @@ export const ANIMS = {
     [.8, pose({ ...GUARD, rh: [-.12, 1.22, .62], blade: [0, .06, 1], chest: [.08, .2, 0], spine: [.25, 0, 0], hip: [0, -.2, .2], lf: [.3, .55, 0], rf: [-.33, -.3, 0] })],
     [1.15, pose({ ...GUARD, rh: [-.12, 1.2, .6], blade: [0, .03, 1], chest: [.08, .2, 0], spine: [.25, 0, 0], hip: [0, -.2, .2], lf: [.3, .55, 0], rf: [-.33, -.3, 0] })], [1.7, pose()]]) },
   parry: { name: 'Parata', len: 1.8, at: keys([[0, pose()], [.28, pose({ ...GUARD, rh: [-.14, 1.22, .46], blade: [-.45, .89, .08] })], [.36, pose({ ...GUARD, rh: [-.14, 1.2, .38], blade: [-.45, .89, -.02], spine: [-.08, 0, 0], hip: [0, -.14, -.06] })], [1.2, pose({ ...GUARD, rh: [-.14, 1.22, .46], blade: [-.45, .89, .08] })], [1.8, pose()]]) },
-  hit: { name: 'Colpo subito', len: 1.3, at: keys([[0, pose()],
-    [.14, pose({ hip: [0, -.08, -.16], spine: [-.3, .2, .08], chest: [-.18, .2, 0], head: [-.35, .2, .15], rh: [-.66, 1.08, .06], blade: [-.3, -.8, .5], lh: [.72, 1.3, .3], rf: [-.3, -.28, 0] })],
-    [.5, pose({ hip: [0, -.14, -.12], spine: [.18, 0, 0], head: [.3, 0, 0], rh: [-.55, .9, .2], lh: [.55, 1.05, .28], rf: [-.3, -.28, 0] })], [1.3, pose()]]) },
-  death: { name: 'Morte', len: 3.4, hold: true, at: keys([[0, pose()],
-    [.3, pose({ spine: [-.22, 0, .08], head: [-.4, 0, .2], rh: [-.6, 1, .1], lh: [.66, 1.2, .2], hip: [0, -.06, -.08] })],
-    [1.3, pose({ hip: [0, -.55, -.04], spine: [.12, 0, 0], head: [.25, 0, 0], rf: [-.24, -.4, -.02], lf: [.24, -.4, -.02], rh: [-.48, .48, .28], blade: [.9, -.35, .26], lh: [.46, .5, .22] })],
-    [2.4, pose({ hip: [0, -.6, -.02], spine: [.45, 0, .06], chest: [.25, 0, 0], head: [.55, 0, .18], rf: [-.24, -.42, -.02], lf: [.24, -.42, -.02], rh: [-.42, .14, .5], blade: [.98, -.02, .18], lh: [.4, .2, .4], le: [1, 0, -.3], re: [-1, 0, -.3] })],
-    [3.4, pose({ hip: [0, -.62, -.02], spine: [.52, 0, .08], chest: [.3, 0, 0], head: [.65, 0, .22], rf: [-.24, -.42, -.02], lf: [.24, -.42, -.02], rh: [-.42, .12, .5], blade: [.98, -.02, .18], lh: [.4, .14, .42], le: [1, 0, -.3], re: [-1, 0, -.3] })]]) },
+  hit: { name: 'Colpo subito', len: 1.3, at: keys(HIT) },
+  death: { name: 'Morte', len: 3.4, hold: true, at: keys(DEATH) },
   threat: { name: 'Minaccia', loop: true, at: (t) => { const b = Math.sin(t * 1.1); return pose({ rf: [-.31, 0, 0], lf: [.31, 0, 0], hip: [0, -.05, 0], spine: [-.06 + b * .015, 0, 0], chest: [b * .025, 0, 0], head: [.3, 0, Math.sin(t * .55) * .16], rh: [-.56, 1, .16], blade: [-.55, -.62, .56], lh: [.56, .94, .06] }); } },
 };
 
@@ -360,7 +364,7 @@ export function createBoia({ base = './', glow = 0x222222 } = {}) {
   const across = (v, axis) => v.clone().addScaledVector(axis, -v.dot(axis));
   const wristDir = (s) => inGroup(B['hand' + s]).sub(inGroup(B['farm' + s])).normalize();
   // orientamento della mano: segue l'avambraccio `f` e stringe l'asse `axis` in diagonale nel palmo; il polso si piega solo di quel che manca
-  const TAU = [52, 100].map(THREE.MathUtils.degToRad), HR = new THREE.Quaternion(), HL = new THREE.Quaternion();
+  const TAU = [44, 100].map(THREE.MathUtils.degToRad), HR = new THREE.Quaternion(), HL = new THREE.Quaternion();
   const facing = (side, dir, thumb, q) => { const x = across(thumb, dir).normalize().multiplyScalar(side); return q.setFromRotationMatrix(M.makeBasis(x, dir, new THREE.Vector3().crossVectors(x, dir))); };
   // la mano non puo' girare di scatto attorno all'impugnatura: `roll` e' quanto puo' ruotare in questo fotogramma
   let roll = Infinity;

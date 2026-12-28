@@ -75,7 +75,7 @@ const frame = (dt) => {
   renderer.render(scene, camera);
 };
 resize();
-boia.ready.then(() => { msg.textContent = 'trascina: di lato per girargli intorno, su e giù per la distanza · v6'; resize(); }, (e) => { console.error(e); msg.textContent = 'Non riesco a caricare il modello. Ricarica la pagina.'; });
+boia.ready.then(() => { msg.textContent = 'trascina: di lato per girargli intorno, su e giù per la distanza · v7'; resize(); }, (e) => { console.error(e); msg.textContent = 'Non riesco a caricare il modello. Ricarica la pagina.'; });
 window.__boia = { boia, frame, set yaw(v) { yaw = v; }, set dist(v) { dist = v; }, stop() { auto = false; } };
 renderer.setAnimationLoop((now) => { const dt = Math.min(.05, (now - then) / 1000); then = now; if (auto) frame(dt); });
 </script>
