@@ -11,7 +11,7 @@ const entry = (name, size, hp, dmg, o = {}) => ({ name, size, hp, walk: 'walk', 
   attacks: { attack: { hits: [.8], at: [0, size + .75], dmg, end: 1.5 } }, ...o });
 export const CREATURE = {
   sorella: entry('La Sorella', .5, 90, 14),
-  sagoma: entry('La Sagoma del vetro', .6, 100, 16),
+  sagoma: entry('La Creatura del vetro', .6, 100, 16),
   fantasma: entry('Il Fantasma del tunnel', .6, 80, 12),
   infermiera: entry('L\'Infermiera', .45, 80, 11),
   pacman: entry('Il Pac-Man', 1.0, 140, 22),
@@ -70,8 +70,14 @@ async function actorFrom(id, file, height, dress) {
 export const LOAD_CREATURE = {
   async sorella() { const { dressSorella } = await import('../../js/events/sorella-look.js'); return actorFrom('sorella', 'sorella.glb', 1.75, dressSorella); },
 
-  // la figura dietro il vetro: nel gioco e' una sagoma nera
-  sagoma: () => actorFrom('sagoma', 'whisperer.glb', 2.35, (m) => { const black = new THREE.MeshStandardMaterial({ color: 0x0b0b0f, roughness: .95, emissive: 0x040406 }); m.traverse((o) => { if (o.isMesh) o.material = black; }); }),
+  // la creatura dietro il vetro (la stessa del gioco): e' piatta, resta girata verso chi guarda
+  async sagoma() {
+    const { createGlassCreature } = await import('../../js/world/glass-creature.js'), C = createGlassCreature(), fig = new THREE.Group(); fig.add(C.group);
+    if (!(await C.ready)) throw new Error('creatura non caricata');
+    return puppet('sagoma', fig, { h: 2.4, speed: [.9, 2], tick: (dt, s) => { const b = fig.parent.parent;
+      if (s.camera) fig.rotation.y = Math.atan2(s.camera.position.x - b.position.x, s.camera.position.z - b.position.z) - b.rotation.y;
+      C.update(dt, { time: s.clock, walking: s.going, staring: s.move === 'win', pressing: s.move === 'attack', light: .75, eyes: s.k }); } });
+  },
 
   async fantasma() {
     const { createDrainPresence } = await import('../../js/events/drain-presence.js'), stub = new THREE.Group();

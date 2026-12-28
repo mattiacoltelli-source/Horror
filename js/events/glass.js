@@ -2,7 +2,7 @@
 // La stanza dietro il vetro (layer 1) viene renderizzata a bassa risoluzione e mostrata dallo shader del vetro
 // in coordinate schermo: sfocatura e opacità sono "gratis" e la sagoma resta credibile perché non è mai nitida.
 import * as THREE from 'three';
-import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
+import { createGlassCreature } from '../world/glass-creature.js';
 import { GLASS } from '../world/tunnel.js';
 
 const ROOM_LAYER = 1;
@@ -135,29 +135,18 @@ export function createGlassEvent({ scene, renderer, camera, player, audio, light
 
   // --- la sagoma ---
   const ent = new THREE.Group(); ent.visible = false; scene.add(ent);
-  let mixer = null, actions = {};
-  new GLTFLoader().load('assets/models/whisperer.glb', (gltf) => {
-    const m = gltf.scene;
-    m.traverse((o) => { if (o.isMesh) { o.material = black; o.frustumCulled = false; } });
-    const box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3());
-    const s = 2.35 / size.y; m.scale.setScalar(s);
-    box.setFromObject(m); const c = box.getCenter(new THREE.Vector3());
-    m.position.set(-c.x, -box.min.y, -c.z);
-    ent.add(m); setLayer(ent); E.model = m; E.ready = true;
-    mixer = new THREE.AnimationMixer(m);
-    for (const clip of gltf.animations) { actions[clip.name] = mixer.clipAction(clip); }
-    actions.Idle?.play(); if (actions.Walk) { actions.Walk.play(); actions.Walk.setEffectiveWeight(0); actions.Walk.timeScale = 0.45; }
-  }, undefined, (e) => console.warn('whisperer.glb', e));
+  const creature = createGlassCreature(); ent.add(creature.group); setLayer(ent); E.model = creature.group;
+  creature.ready.then((ok) => { E.ready = ok; });
   E.entity = ent;
 
   // --- vetro ---
-  const rt = new THREE.WebGLRenderTarget(256, 448, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true });
+  const rt = new THREE.WebGLRenderTarget(384, 672, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true });
   const frost = frostTexture(), hands = handsTexture();
   const mat = new THREE.ShaderMaterial({
     vertexShader: vert, fragmentShader: frag,
     uniforms: {
       tRoom: { value: rt.texture }, tFrost: { value: frost }, tHands: { value: hands },
-      uRes: { value: new THREE.Vector2(1, 1) }, uTexel: { value: new THREE.Vector2(1 / 256, 1 / 448) },
+      uRes: { value: new THREE.Vector2(1, 1) }, uTexel: { value: new THREE.Vector2(1 / 384, 1 / 672) },
       uTime: { value: 0 }, uShake: { value: 0 }, uHand: { value: 0 }, uHandZ: { value: CZ }, uLight: { value: 0 }, uBlur: { value: 1.6 }, uAmb: { value: 1 },
       uCam: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(0, 0, -1) },
     },
@@ -177,8 +166,8 @@ export function createGlassEvent({ scene, renderer, camera, player, audio, light
 
   const glassPos = new THREE.Vector3(GLASS.x, 1.3, CZ);
   let light = 0, targetLight = 0, hand = 0, handDecay = 0, shake = 0, lunge = 0, sway = 0;
-  const PATH = { a: [8.2, CZ - 3.5], b: [4.4, CZ - 0.1], dur: 3.2, contact: CZ + 0.2 };   // tutto a tempo: ~7.5 s dall'avvicinamento alla mano sul vetro, indipendente da dove guardi   // viene da lontano VERSO il vetro (non parallelo al corridoio)
-  let walkZ = CZ, walkW = 0, ex = 7, ez = CZ, entScale = 1, blur = 1.8, waitT = 0, silenceFired = false;
+  const PATH = { a: [8.2, CZ - 3.5], b: [4.4, CZ - 0.1], dur: 3.2, contact: CZ };   // tutto a tempo: ~7.5 s dall'avvicinamento alla mano sul vetro, indipendente da dove guardi   // viene da lontano VERSO il vetro (non parallelo al corridoio)
+  let walkZ = CZ, ex = 7, ez = CZ, entScale = 1, blur = 1.8, waitT = 0, silenceFired = false;
 
   const dir = new THREE.Vector3(), ep = new THREE.Vector3();
   // la sagoma è nell'inquadratura?
@@ -213,7 +202,7 @@ export function createGlassEvent({ scene, renderer, camera, player, audio, light
         const k = Math.min(1, E.t / PATH.dur), e = k;
         ex = THREE.MathUtils.lerp(PATH.a[0], PATH.b[0], e); ez = THREE.MathUtils.lerp(PATH.a[1], PATH.b[1], e);
         const wy = Math.atan2(PATH.b[0] - PATH.a[0], PATH.b[1] - PATH.a[1]), fy = -Math.PI / 2, m = THREE.MathUtils.smoothstep(k, 0.78, 1);
-        E.yaw = wy + Math.atan2(Math.sin(fy - wy), Math.cos(fy - wy)) * m; blur = 1.5; sway = Math.sin(E.t * 2.0) * 0.012;
+        E.yaw = fy + Math.atan2(Math.sin(wy - fy), Math.cos(wy - fy)) * .25 * (1 - m); blur = 1.5;   // e' piatta: resta quasi di fronte sway = Math.sin(E.t * 2.0) * 0.012;
         if (k >= 1) { E.state = 'stare'; E.t = 0; waitT = 0; instab.set(0.5, 14); E.yaw = fy; }
         break;
       }
@@ -228,6 +217,8 @@ export function createGlassEvent({ scene, renderer, camera, player, audio, light
       case 'contact': {
         // attaccata al vetro, ferma 1.5 s (si sente salire il suono), qualunque cosa tu guardi; poi il silenzio e il colpo
         sway = Math.sin(E.t * 1.3) * 0.006;
+        // si abbassa, le mani salgono e toccano: le impronte affiorano sotto i palmi, la sagoma si mette a fuoco
+        hand = Math.max(hand, .75 * THREE.MathUtils.smoothstep(E.t, .6, 1.25)); blur = THREE.MathUtils.lerp(1.1, .3, THREE.MathUtils.smoothstep(E.t, 0, 1.3));
         if (!E.swelled) { E.swelled = true; audio.swell(2.2, 0.4); }
         if (E.t > 1.5) { E.state = 'silence'; E.t = 0; audio.duck(0.03, 0.3); instab.set(0.7, 4); }
         break;
@@ -252,18 +243,19 @@ export function createGlassEvent({ scene, renderer, camera, player, audio, light
         shake = 0;
         break;
     }
-    light += (targetLight - light) * Math.min(1, dt * (targetLight > light ? 0.5 : 6));
+    light += (targetLight - light) * Math.min(1, dt * (targetLight > light ? (E.state === 'contact' ? 3 : 0.5) : 6));   // attaccata al vetro la luce torna subito: la devi vedere
     // la lampada dietro il vetro respira (onda lenta + tremolio) e ogni tanto cala: la sagoma si vede, poi non più
     E.dip = (E.dip || 0) - dt; let pf = 0.62 + 0.26 * Math.sin(time * 1.7) + 0.07 * Math.sin(time * 6.3 + 1) + 0.03 * Math.sin(time * 47);
+    if (E.state === 'contact') { E.dip = 0; pf = Math.max(pf, 0.85); }
     if (E.dip > 0) pf = 0.1 + Math.random() * 0.08; else if (Math.random() < dt * 0.2) E.dip = 0.08 + Math.random() * 0.16;
     if (E.state === 'slam') pf = 1.25;
     mat.uniforms.uLight.value = light * pf; wall.material.opacity = Math.min(1, pf * 1.05) * light;
     mat.uniforms.uShake.value = shake;
     mat.uniforms.uHand.value = hand;
     mat.uniforms.uBlur.value = blur;
-    if (mixer) {
-      const w = E.state === 'walk0' ? 1 : 0; walkW += (w - walkW) * Math.min(1, dt * 3);
-      actions.Walk?.setEffectiveWeight(walkW); actions.Idle?.setEffectiveWeight(1 - walkW); mixer.update(dt);
+    if (ent.visible) {
+      const near = E.state === 'contact' || E.state === 'silence', seen = E.state === 'contact' ? THREE.MathUtils.smoothstep(E.t, .5, 1.5) : E.state === 'silence' ? 1 : 0;
+      creature.update(dt, { time, walking: E.state === 'walk0', staring: E.state === 'stare', pressing: near || E.state === 'slam', light: E.state === 'slam' ? .25 : .3 * seen, eyes: E.state === 'contact' ? THREE.MathUtils.smoothstep(E.t, .9, 1.3) : E.state === 'silence' ? 1 : 0 });
     }
     ent.position.set(ex, 0, ez + sway);
     wall.position.set(ex + 0.9, 2.4, ez + 0.55 + sway * 0.5);
@@ -280,7 +272,7 @@ export function createGlassEvent({ scene, renderer, camera, player, audio, light
     const size = renderer.getSize(new THREE.Vector2());
     mat.uniforms.uRes.value.set(size.x * renderer.getPixelRatio(), size.y * renderer.getPixelRatio());
     // la RT ha lo stesso aspetto dello schermo (sampling in coordinate schermo)
-    const w = 256, h = Math.max(64, Math.round(256 * size.y / size.x));
+    const w = 384, h = Math.max(64, Math.round(384 * size.y / size.x));
     if (rt.width !== w || rt.height !== h) { rt.setSize(w, h); mat.uniforms.uTexel.value.set(1 / w, 1 / h); }
     const prevMask = camera.layers.mask, prevBg = scene.background, prevFog = scene.fog;
     camera.layers.set(ROOM_LAYER); scene.background = null; scene.fog = null;
