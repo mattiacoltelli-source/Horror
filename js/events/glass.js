@@ -11,8 +11,8 @@ const CX = (GLASS.x), CZ = (GLASS.z0 + GLASS.z1) / 2; // centro del vetro
 const vert = `varying vec2 vUv; varying vec3 vW;
 void main(){ vUv=uv; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`;
 const frag = `precision highp float;
-uniform sampler2D tRoom, tFrost, tHands; uniform vec2 uRes, uTexel; uniform float uTime, uShake, uHand, uLight, uBlur, uAmb;
-uniform vec3 uCam, uDir; uniform float uHandZ; varying vec2 vUv; varying vec3 vW;
+uniform sampler2D tRoom, tFrost; uniform vec2 uRes, uTexel; uniform float uTime, uShake, uLight, uBlur, uAmb;
+uniform vec3 uCam, uDir; varying vec2 vUv; varying vec3 vW;
 void main(){
   vec2 sc = gl_FragCoord.xy / uRes;
   float n = texture2D(tFrost, vUv*vec2(2.2,1.5)).r;
@@ -36,14 +36,6 @@ void main(){
   vec3 d = normalize(vW-uCam);
   float gl = pow(max(dot(d,uDir),0.),24.);
   col += vec3(.55,.6,.55)*gl*(.15+.25*n)*uAmb;
-  // impronte delle mani (macchie scure, bordi morbidi)
-  vec2 hu = vec2(.5+(uHandZ-vW.z)/2.3, .5+(vW.y-1.5)/1.15);
-  float h0 = texture2D(tHands, hu).a;
-  float hb = (h0*2. + texture2D(tHands, hu+vec2(.007,0.)).a + texture2D(tHands, hu-vec2(.007,0.)).a + texture2D(tHands, hu+vec2(0.,.007)).a + texture2D(tHands, hu-vec2(0.,.007)).a)/6.;
-  float halo = (texture2D(tHands, hu+vec2(.03,0.)).a + texture2D(tHands, hu-vec2(.03,0.)).a + texture2D(tHands, hu+vec2(0.,.03)).a + texture2D(tHands, hu-vec2(0.,.03)).a)*.25;
-  float grain = .78 + .22*texture2D(tFrost, vUv*vec2(9.,6.)).g;
-  col += vec3(.05,.06,.055)*halo*uHand*(1.-hb);               // condensa intorno al palmo
-  col = mix(col, col*.16, clamp(hb*grain*1.05,0.,1.)*uHand);   // il contatto: scuro ma non nero, con grana
   float dist = length(vW-uCam);
   col *= exp(-dist*.02);
   gl_FragColor = vec4(col,1.);
@@ -68,50 +60,6 @@ function frostTexture() {
   }
   g.putImageData(im, 0, 0);
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
-}
-
-// Impronte di due mani aperte, premute sul vetro dall'altra parte. Se esiste assets/tex/hand.png (sagoma nera su fondo
-// chiaro, oppure con trasparenza) viene usata quella; altrimenti ne disegno una più verosimile a mano.
-function handsTexture() {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
-  const tex = new THREE.CanvasTexture(c);
-  const procedural = () => {
-    g.clearRect(0, 0, 512, 256);
-    const hand = (cx, cy, flip) => {
-      g.save(); g.translate(cx, cy); g.scale(flip, 1); g.filter = 'blur(2.5px)'; g.fillStyle = g.strokeStyle = 'rgba(0,0,0,.92)'; g.lineCap = 'round';
-      // palmo: forma tozza, più larga alla base delle dita
-      g.beginPath(); g.moveTo(-26, 52); g.bezierCurveTo(-40, 30, -38, -8, -30, -24); g.lineTo(30, -26); g.bezierCurveTo(40, -6, 38, 30, 24, 52); g.closePath(); g.fill();
-      // dita (angolo, lunghezza, spessore): mignolo, anulare, medio, indice
-      for (const [a, l, w, ox] of [[-0.32, 50, 11, -24], [-0.1, 66, 12.5, -8], [0.06, 72, 13, 9], [0.26, 62, 12.5, 25]]) {
-        g.save(); g.translate(ox, -24); g.rotate(a); g.lineWidth = w; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -l); g.stroke(); g.restore();
-      }
-      g.save(); g.translate(-30, 14); g.rotate(-1.05); g.lineWidth = 15; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -44); g.stroke(); g.restore();   // pollice
-      // strisciate verso il basso sotto i polpastrelli: la mano è scivolata sul vetro
-      g.globalAlpha = 0.35; g.lineWidth = 6; for (const dx of [-24, -6, 12, 28]) { g.beginPath(); g.moveTo(dx, 52); g.lineTo(dx + (Math.random() - 0.5) * 6, 120 + Math.random() * 40); g.stroke(); }
-      g.restore();
-    };
-    hand(150, 80, 1); hand(362, 80, -1); tex.needsUpdate = true;
-  };
-  procedural();
-  // mani vere (sagome ricavate da una foto di impronte, licenza Pixabay): A a sinistra, C specchiata a destra
-  const load = (u) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = u; });
-  Promise.all([load('assets/tex/handA.png'), load('assets/tex/handC.png')]).then(([A, C]) => {
-    if (!A || !C) return;
-    g.clearRect(0, 0, 512, 256); g.filter = 'blur(1.4px)';
-    const hA = 104, wA = hA * A.width / A.height, hC = 98, wC = hC * C.width / C.height;   // mani grandi (creatura alta), ma non gigantesche
-    // pollici verso il centro: a sinistra la sagoma A specchiata, a destra la C com'è
-    g.save(); g.translate(150, 0); g.scale(-1, 1); g.drawImage(A, -wA / 2, 74 - hA / 2, wA, hA); g.restore();
-    g.drawImage(C, 362 - wC / 2, 80 - hC / 2, wC, hC);
-    g.filter = 'none';
-    // sbavatura verso il basso (la mano è scivolata sul vetro) e grana sul contatto
-    const snap = document.createElement('canvas'); snap.width = 512; snap.height = 256; snap.getContext('2d').drawImage(c, 0, 0);
-    g.globalAlpha = 0.07; for (let i = 1; i <= 9; i++) g.drawImage(snap, 0, 0, 512, 256, (i % 2 ? 1 : -1) * i * 0.35, i * 3.2, 512, 256);
-    g.globalAlpha = 1; g.globalCompositeOperation = 'destination-out';
-    for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.55})`; g.fillRect(Math.random() * 512, Math.random() * 256, 1 + Math.random() * 2.4, 1 + Math.random() * 2.4); }
-    g.globalCompositeOperation = 'source-over'; g.filter = 'blur(1.1px)'; g.drawImage(c, 0, 0); g.filter = 'none';
-    tex.needsUpdate = true;
-  });
-  return tex;
 }
 
 export function createGlassEvent({ scene, renderer, camera, player, audio, lights, instab, ui, onAbsorb }) {
@@ -142,13 +90,13 @@ export function createGlassEvent({ scene, renderer, camera, player, audio, light
 
   // --- vetro ---
   const rt = new THREE.WebGLRenderTarget(512, 896, { samples: 4, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true });
-  const frost = frostTexture(), hands = handsTexture();
+  const frost = frostTexture();
   const mat = new THREE.ShaderMaterial({
     vertexShader: vert, fragmentShader: frag,
     uniforms: {
-      tRoom: { value: rt.texture }, tFrost: { value: frost }, tHands: { value: hands },
+      tRoom: { value: rt.texture }, tFrost: { value: frost },
       uRes: { value: new THREE.Vector2(1, 1) }, uTexel: { value: new THREE.Vector2(1 / 512, 1 / 896) },
-      uTime: { value: 0 }, uShake: { value: 0 }, uHand: { value: 0 }, uHandZ: { value: CZ }, uLight: { value: 0 }, uBlur: { value: 1.6 }, uAmb: { value: 1 },
+      uTime: { value: 0 }, uShake: { value: 0 }, uLight: { value: 0 }, uBlur: { value: 1.6 }, uAmb: { value: 1 },
       uCam: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(0, 0, -1) },
     },
   });
@@ -166,8 +114,8 @@ export function createGlassEvent({ scene, renderer, camera, player, audio, light
   fr(0.06, gh, 0.04, fx, (GLASS.y0 + GLASS.y1) / 2, CZ);   // montante centrale
 
   const glassPos = new THREE.Vector3(GLASS.x, 1.3, CZ);
-  let light = 0, targetLight = 0, hand = 0, handDecay = 0, shake = 0, lunge = 0, sway = 0;
-  const PATH = { a: [7.2, CZ - 2.3], b: [4.4, CZ - 0.1], dur: 3.8, contact: CZ };   // tutto a tempo: ~7.5 s dall'avvicinamento alla mano sul vetro, indipendente da dove guardi   // viene da lontano VERSO il vetro (non parallelo al corridoio)
+  let light = 0, targetLight = 0, shake = 0, lunge = 0, sway = 0;
+  const PATH = { a: [7.2, CZ - 2.3], b: [4.4, CZ - 0.1], dur: 6.5, contact: CZ };   // tutto a tempo: ~10 s dall'avvicinamento alle mani sul vetro, indipendente da dove guardi   // viene da lontano VERSO il vetro (non parallelo al corridoio)
   let walkZ = CZ, ex = 7, ez = CZ, entScale = 1, blur = 1.8, waitT = 0, silenceFired = false;
 
   const dir = new THREE.Vector3(), ep = new THREE.Vector3();
@@ -196,7 +144,7 @@ export function createGlassEvent({ scene, renderer, camera, player, audio, light
     E.t += dt;
     switch (E.state) {
       case 'idle':
-        if (pz < -17 && E.ready) { E.state = 'walk0'; E.t = 0; lights.lamp(1, 'flicker', 2.2); audio.swell(5, 0.6); targetLight = 1; ex = PATH.a[0]; ez = PATH.a[1]; ent.visible = true; E.gaze = 0; E.away = 0; E.blink = 0; E.unseenT = 0; }
+        if (pz < -17 && E.ready) { E.state = 'walk0'; E.t = 0; lights.lamp(1, 'flicker', 2.2); audio.swell(8, 0.6); targetLight = 1; ex = PATH.a[0]; ez = PATH.a[1]; ent.visible = true; E.gaze = 0; E.away = 0; E.blink = 0; E.unseenT = 0; }
         break;
       case 'walk0': {
         // PERCORSO FISSO, sempre uguale, indipendente da dove guardi o ti trovi: cammina dentro la stanza fino al suo punto
@@ -218,16 +166,16 @@ export function createGlassEvent({ scene, renderer, camera, player, audio, light
       case 'contact': {
         // attaccata al vetro, ferma 1.5 s (si sente salire il suono), qualunque cosa tu guardi; poi il silenzio e il colpo
         sway = Math.sin(E.t * 1.3) * 0.006;
-        // si abbassa, le mani salgono e toccano: le impronte affiorano sotto i palmi, la sagoma si mette a fuoco
-        hand = Math.max(hand, .28 * THREE.MathUtils.smoothstep(E.t, .9, 1.45)); blur = THREE.MathUtils.lerp(1.2, .7, THREE.MathUtils.smoothstep(E.t, 0, 1.3));
+        // si abbassa e le mani salgono sul vetro: resta una sagoma, si intuisce soltanto
+        blur = THREE.MathUtils.lerp(1.3, 1.05, THREE.MathUtils.smoothstep(E.t, 0, 1.3));
         if (!E.swelled) { E.swelled = true; audio.swell(2.2, 0.4); }
         if (E.t > 1.5) { E.state = 'silence'; E.t = 0; audio.duck(0.03, 0.3); instab.set(0.7, 4); }
         break;
       }
       case 'silence':
         // silenzio totale: la lampada vicino si spegne un attimo, poi il colpo
-        if (E.t > 0.35 && !silenceFired) { silenceFired = true; lights.lamp(1, 'off'); }
-        if (E.t > 0.95) { E.state = 'slam'; E.t = 0; lights.lamp(1, 'flicker', 1.2); audio.glassHit(glassPos, 1); audio.duck(0.15, 0.2); player.addShake(0.9); shake = 1; ent.visible = false; hand = 1; handDecay = 0; lunge = 1; mat.uniforms.uHandZ.value = ez; instab.set(1, 9); }
+        if (E.t > 0.35 && !silenceFired) { silenceFired = true; lights.lamp(1, 'off'); targetLight = 0; }
+        if (E.t > 0.95) { E.state = 'slam'; E.t = 0; lights.lamp(1, 'flicker', 1.2); audio.glassHit(glassPos, 1); audio.duck(0.15, 0.2); player.addShake(0.9); shake = 1; ent.visible = false; lunge = 1; instab.set(1, 9); }
         break;
       case 'slam':
         entScale = 1 + 0.06 * lunge; ex = GLASS.x + 0.13 + 0.32 * (1 - lunge);
@@ -240,23 +188,20 @@ export function createGlassEvent({ scene, renderer, camera, player, audio, light
         if (E.t > 3.5) { audio.duck(1, 4); E.state = 'done'; E.t = 0; E.done = true; onAbsorb?.(); }
         break;
       case 'done':
-        hand = Math.max(0.0, hand - dt * 0.04); // le impronte restano a lungo
         shake = 0;
         break;
     }
     light += (targetLight - light) * Math.min(1, dt * (targetLight > light ? (E.state === 'contact' ? 3 : 0.5) : 6));   // attaccata al vetro la luce torna subito: la devi vedere
     // la lampada dietro il vetro respira (onda lenta + tremolio) e ogni tanto cala: la sagoma si vede, poi non più
     E.dip = (E.dip || 0) - dt; let pf = 0.62 + 0.26 * Math.sin(time * 1.7) + 0.07 * Math.sin(time * 6.3 + 1) + 0.03 * Math.sin(time * 47);
-    if (E.state === 'contact') { E.dip = 0; pf = Math.max(pf, 0.85); }
+    if (E.state === 'contact') { E.dip = 0; pf = Math.max(pf, 0.7); }
     if (E.dip > 0) pf = 0.1 + Math.random() * 0.08; else if (Math.random() < dt * 0.2) E.dip = 0.08 + Math.random() * 0.16;
-    if (E.state === 'slam') pf = 1.25;
     mat.uniforms.uLight.value = light * pf; wall.material.opacity = Math.min(1, pf * 1.05) * light;
     mat.uniforms.uShake.value = shake;
-    mat.uniforms.uHand.value = hand;
     mat.uniforms.uBlur.value = blur * 1.25;
     if (ent.visible) {
-      const near = E.state === 'contact' || E.state === 'silence', seen = E.state === 'contact' ? THREE.MathUtils.smoothstep(E.t, .5, 1.5) : E.state === 'silence' ? 1 : 0;
-      if (creature.update(dt, { time, staring: E.state === 'stare', pressing: near || E.state === 'slam', light: E.state === 'slam' ? .25 : .48 * seen, eyes: E.state === 'contact' ? THREE.MathUtils.smoothstep(E.t, .9, 1.3) : E.state === 'silence' ? 1 : 0 }) && E.state === 'walk0') audio.step(.55);   // il passo si sente quando il piede tocca
+      const near = E.state === 'contact' || E.state === 'silence';
+      if (creature.update(dt, { time, staring: E.state === 'stare', pressing: near || E.state === 'slam', light: 0, eyes: E.state === 'contact' ? THREE.MathUtils.smoothstep(E.t, .9, 1.3) : E.state === 'silence' ? 1 : 0 }) && E.state === 'walk0') audio.step(.55);   // il passo si sente quando il piede tocca
     }
     ent.position.set(ex, 0, ez + sway);
     wall.position.set(ex + 0.9, 2.4, ez + 0.55 + sway * 0.5);
@@ -280,6 +225,6 @@ export function createGlassEvent({ scene, renderer, camera, player, audio, light
     const prevRT = renderer.getRenderTarget(); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera); renderer.setRenderTarget(prevRT);
     camera.layers.mask = prevMask; scene.background = prevBg; scene.fog = prevFog;
   };
-  E.reset = () => { creature.reset(); E.state = 'idle'; E.t = 0; E.done = false; E.gaze = 0; E.away = 0; E.blink = 0; ent.visible = false; light = targetLight = 0; hand = 0; silenceFired = false; ex = 7; };
+  E.reset = () => { creature.reset(); E.state = 'idle'; E.t = 0; E.done = false; E.gaze = 0; E.away = 0; E.blink = 0; ent.visible = false; light = targetLight = 0; silenceFired = false; ex = 7; };
   return E;
 }

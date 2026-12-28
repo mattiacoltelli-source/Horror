@@ -140,7 +140,7 @@ export function createGlassCreature() {
       }
       for (const l of feet) {
         if (l.w >= 1) continue;
-        const dur = moving ? clamp(.42 - speed * .08, .24, .4) : .34;
+        const dur = moving ? clamp(.75 - speed * .25, .3, .65) : .45;   // passo lento, piede che si solleva con calma
         l.w = Math.min(1, l.w + dt / dur);
         home.set(l.s * .21, 0, 0).applyQuaternion(wq).add(wp).addScaledVector(vel, (1 - l.w) * dur + .2);
         const e = smoothstep(l.w, 0, 1);
