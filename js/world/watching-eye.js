@@ -1,6 +1,6 @@
-// L'OCCHIO dell'arena, in 3D: un globo di carne che avvolge il bulbo, palpebre a doppio cercine che battono, cornea lucida sopra l'iride
+// L'OCCHIO in 3D (torre e arena): un globo di carne che avvolge il bulbo, palpebre a doppio cercine che battono, cornea lucida sopra l'iride
 // di brace e una criniera di nervi ramificati all'indietro. Guarda in +Z, centrato nell'origine.
-// Le immagini (carne, sclera, iride) sono in ./occhio/.
+// Le immagini (carne, sclera, iride) sono in assets/tex/occhio/.
 import * as THREE from 'three';
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -88,35 +88,40 @@ function shell(R, mat) {
   return mesh;
 }
 
-// ---- un nervo: tubo che si assottiglia e ondeggia; root(out) dice da dove parte (i rami partono dal loro tronco) ----
-function nerve(mat, { root, dir, len, radius, phase, droop, NS = 24, NR = 8 }) {
-  const pos = new Float32Array((NS + 1) * (NR + 1) * 3), col = new Float32Array(pos.length).fill(1), idx = [], path = Array.from({ length: NS + 1 }, V);
-  for (let i = 0; i < NS; i++) for (let j = 0; j < NR; j++) { const a = i * (NR + 1) + j, b = a + NR + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
-  const g = new THREE.BufferGeometry(); g.setIndex(idx); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false;
+// ---- la criniera: tanti tubi che si assottigliano e ondeggiano, tutti in una mesh (una sola chiamata di disegno).
+// root(out) dice da dove parte ciascuno (i rami partono dal loro tronco, che va aggiunto prima)
+function mane(mat, specs) {
+  const verts = specs.reduce((n, o) => n + (o.NS + 1) * (o.NR + 1), 0), pos = new Float32Array(verts * 3), idx = [];
+  let base = 0;
+  for (const o of specs) { o.base = base; o.path = Array.from({ length: o.NS + 1 }, () => new THREE.Vector3());
+    for (let i = 0; i < o.NS; i++) for (let j = 0; j < o.NR; j++) { const a = base + i * (o.NR + 1) + j, b = a + o.NR + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+    base += (o.NS + 1) * (o.NR + 1); }
+  const g = new THREE.BufferGeometry(); g.setIndex(idx); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(verts * 3).fill(1), 3));
+  const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.name = 'nervi';
   const c = V(), d = V(), n = V(), bi = V(), UP = V(0, 1, 0), X = V(1, 0, 0);
   mesh.userData.set = (t, stir) => {
-    root(c);
-    for (let i = 0; i <= NS; i++) {
-      const s = i / NS; path[i].copy(c);
-      d.copy(dir);
-      const curl = Math.min(1, s * 1.6) * stir;
-      d.x += (Math.sin(t * 1.7 - s * 9 + phase) * .55 + Math.sin(t * .9 - s * 17 + phase * 3) * .3) * curl;
-      d.y += (Math.cos(t * 1.3 - s * 8 + phase * 2) * .5 + Math.sin(s * 15 - t * 1.1 + phase) * .25) * curl - droop * s * s * 1.6;
-      d.normalize();
-      n.crossVectors(d, Math.abs(d.y) > .93 ? X : UP).normalize(); bi.crossVectors(d, n);
-      const r = radius * Math.pow(1 - s, .8) * (1 + .16 * Math.sin(s * 31 + phase)) + .004;
-      for (let j = 0; j <= NR; j++) { const q = j / NR * Math.PI * 2, co = Math.cos(q) * r, si = Math.sin(q) * r, k = (i * (NR + 1) + j) * 3; pos[k] = c.x + n.x * co + bi.x * si; pos[k + 1] = c.y + n.y * co + bi.y * si; pos[k + 2] = c.z + n.z * co + bi.z * si; }
-      c.addScaledVector(d, len / NS);
+    for (const { root, dir, len, radius, phase, droop, NS, NR, base, path } of specs) {
+      root(c);
+      for (let i = 0; i <= NS; i++) {
+        const s = i / NS; path[i].copy(c);
+        d.copy(dir);
+        const curl = Math.min(1, s * 1.6) * stir;
+        d.x += (Math.sin(t * 1.7 - s * 9 + phase) * .55 + Math.sin(t * .9 - s * 17 + phase * 3) * .3) * curl;
+        d.y += (Math.cos(t * 1.3 - s * 8 + phase * 2) * .5 + Math.sin(s * 15 - t * 1.1 + phase) * .25) * curl - droop * s * s * 1.6;
+        d.normalize();
+        n.crossVectors(d, Math.abs(d.y) > .93 ? X : UP).normalize(); bi.crossVectors(d, n);
+        const r = radius * Math.pow(1 - s, .8) * (1 + .16 * Math.sin(s * 31 + phase)) + .004;
+        for (let j = 0; j <= NR; j++) { const q = j / NR * Math.PI * 2, co = Math.cos(q) * r, si = Math.sin(q) * r, k = (base + i * (NR + 1) + j) * 3; pos[k] = c.x + n.x * co + bi.x * si; pos[k + 1] = c.y + n.y * co + bi.y * si; pos[k + 2] = c.z + n.z * co + bi.z * si; }
+        c.addScaledVector(d, len / NS);
+      }
     }
     g.attributes.position.needsUpdate = true; g.computeVertexNormals();
   };
-  mesh.userData.path = path;
   return mesh;
 }
 
 export async function createEye({ R = .55 } = {}) {
-  const loader = new THREE.TextureLoader(), load = (n, wrap = true) => loader.loadAsync(new URL(`./occhio/${n}.webp`, import.meta.url).href)
+  const loader = new THREE.TextureLoader(), load = (n, wrap = true) => loader.loadAsync(new URL(`../../assets/tex/occhio/${n}.webp`, import.meta.url).href)
     .then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; });
   const [carne, sclera, iride] = await Promise.all([load('carne'), load('sclera'), load('iride', false)]);
 
@@ -128,34 +133,33 @@ export async function createEye({ R = .55 } = {}) {
 
   const H = (i) => { const x = Math.sin(i * 127.1) * 43758.5; return x - Math.floor(x); };   // caso ripetibile
   // la criniera: tronchi dalla nuca, rivolti all'indietro, con due rami ciascuno
-  const nerves = [], N = 17;
+  const specs = [], N = 17;
   for (let i = 0; i < N; i++) {
     const ph = i * 2.39996, th = 2.0 + .95 * Math.sqrt((i + .5) / N) * (i % 2 ? 1 : .75);
     const at = V(Math.sin(th) * Math.cos(ph), Math.sin(th) * Math.sin(ph), Math.cos(th)).multiplyScalar(R * 1.25);
     const dir = V(at.x * .55 / R, at.y * .35 / R - .05, -1).normalize(), len = R * (1.7 + 1.7 * H(i + 80)), radius = R * (.085 + .09 * H(i + 90));
-    const trunk = nerve(red, { root: (o) => o.copy(at), dir, len, radius, phase: i * 1.9, droop: .08 + .5 * Math.max(0, -Math.sin(ph)) });
-    nerves.push(trunk);
+    const trunk = { root: (o) => o.copy(at), dir, len, radius, phase: i * 1.9, droop: .08 + .5 * Math.max(0, -Math.sin(ph)), NS: 24, NR: 8 };
+    specs.push(trunk);
     for (let k = 0; k < 2; k++) {
       const s = 6 + Math.round(8 * H(i * 3 + k)), side = V(H(i + k * 7) - .5, H(i + k * 11) - .5, -.55).normalize();
-      nerves.push(nerve(red, { root: (o) => o.copy(trunk.userData.path[s]), dir: side, len: len * .42, radius: radius * (1 - s / 24) * .75, phase: i * 2.7 + k * 4, droop: .2, NS: 14, NR: 6 }));
+      specs.push({ root: (o) => o.copy(trunk.path[s]), dir: side, len: len * .42, radius: radius * (1 - s / 24) * .75, phase: i * 2.7 + k * 4, droop: .2, NS: 14, NR: 6 });
     }
   }
-  group.add(...nerves);
-  for (const n of nerves) n.userData.set(0, 1);
-  group.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+  const hair = mane(red, specs); group.add(hair); hair.userData.set(0, 1);
 
   let open = 1, shown = 1, blink = 2.5, dart = 1; const look = { x: 0, y: 0 }, off = { x: 0, y: 0 }, tmp = V();
   return {
     group, R,
     // move, t: la mossa e da quando; k: 0..1 lo slancio dell'attacco
-    update(dt, { clock, camera, move = 'idle', t = 0, k = 0, going = false }) {
-      blink -= dt; if (blink < -.24) blink = 2 + Math.random() * 4;
+    update(dt, { clock, camera, move = 'idle', t = 0, k = 0, going = false, lid = null, blinks = true }) {
+      if (blinks || blink < 0) blink -= dt; if (blink < -.24) blink = 2 + Math.random() * 4;
       const shut = blink < 0 ? Math.sin(-blink / .24 * Math.PI) : 0;
       let want = 1 + .16 * k;
       if (move === 'hit') want = .12 + .7 * smoothstep(t, .25, .75);
       if (move === 'parry') want = .25;
       if (move === 'death') want = 1 - smoothstep(t, .2, 1.5);
-      open += (want - open) * Math.min(1, dt * 14);
+      if (lid !== null) want = lid;
+      open += (want - open) * Math.min(1, dt * (lid !== null ? 6 : 14));
       const o = clamp(open * (1 - shut), 0, 1.18); if (Math.abs(o - shown) > .004) head.userData.set(shown = o);
       const pupil = move === 'attack' ? .4 : move === 'hit' ? .5 : move === 'win' ? 2.4 : 1 + .22 * Math.sin(clock * .7);
       U.uPupil.value += (pupil - U.uPupil.value) * Math.min(1, dt * 7);
@@ -169,7 +173,7 @@ export async function createEye({ R = .55 } = {}) {
       const e = Math.min(1, dt * 16); look.x += (yaw + off.x - look.x) * e; look.y += (pitch + off.y - look.y) * e;
       eye.rotation.set(-look.y, look.x, 0, 'YXZ');
       const stir = move === 'death' ? 1 - smoothstep(t, .3, 2) : .8 + 1.0 * k + (going ? .25 : 0), speed = move === 'attack' || move === 'hit' ? 2.2 : 1;
-      for (const n of nerves) n.userData.set(clock * speed, stir);
+      hair.userData.set(clock * speed, stir);
     },
   };
 }

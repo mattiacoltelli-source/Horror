@@ -15,6 +15,7 @@ import { createBedroom } from '../world/bedroom.js';
 import { createLightBlade } from './lightblade.js';
 import { P } from '../personal.js';
 import { createBelfry } from '../world/belfry.js';
+import { createTowerEye } from './tower-eye.js';
 import { ENDINGS, agneseEnding } from '../narrative-copy.js';
 import { addObjectContactShadow } from '../world/contact-shadows.js';
 
@@ -48,6 +49,7 @@ export function createTower({ scene, mats, player, camera, audio, lights, instab
   let L = null, R = null;
   pending.push(new Promise(resolve => loader.load('assets/models/door.glb', (g) => { const m = g.scene; L = m.getObjectByName('large_castle_door_left'); R = m.getObjectByName('large_castle_door_right'); L?.rotation.set(0, 0, 0); R?.rotation.set(0, 0, 0); m.rotation.y = Math.PI; door.add(m); resolve(); }, undefined, () => resolve())));
   pending.push(belfry.ready);
+  const watcher = createTowerEye({ group: T.group, camera, player, audio, combat, z0: TOWER.z0 }); T.eye = watcher; pending.push(watcher.ready);
   T.ready = Promise.all(pending);
   T.prepare = async () => { await T.baked.ready; await T.ready; return flags.bladeEnding ? blade.prepare() : combat?.prepare?.(); };
   { // l'oltre-porta è buio: sagoma ad arco nera davanti al muro, dietro i battenti (si vede solo oscurità, mai il muro)
@@ -77,7 +79,7 @@ export function createTower({ scene, mats, player, camera, audio, lights, instab
   T.enter = (seamless = false) => {
     st = 'idle'; T.fightDelay = -1; T.fightSaid = false;
     if (combat?.active || combat?.starting) combat.hideAll(); scare?.abort?.();
-    blade.abort(); T.bladeT = 0; if (flags.bladeEnding) blade.load(); else flags.bladeEnding = false;
+    watcher.reset(); blade.abort(); T.bladeT = 0; if (flags.bladeEnding) blade.load(); else flags.bladeEnding = false;
     T.group.visible = true; T.opened = false; player.box = T.bounds; if (T.entry) T.entry.visible = true; if (seamless) audio.doorBang?.(new THREE.Vector3(0, 1.3, TOWER.z0 + 0.5), 0.8); else { player.pos.set(0.3, 1.62, TOWER.z0 - 1.6); player.yaw = 0; player.pitch = 0; player.frozen = false; }   // seamless: la porta si chiude alle tue spalle
     lights.setLamps(lampPos, 2.6, 0xb4c2dc); fixtures.forEach((fixture, i) => { lights.lamps[i].mesh = fixture; }); lights.grade({ fog: 0x0a0e15, hemi: [0x8a9fc4, 0x2a221c, 1.15] }); scene.fog.density = 0.026; audio.duck(1, 1.5); instab.set(0.05, 6);
     warm.position.set(stovePos.x + 0.1, 1.0, stovePos.z + 0.2); warm.intensity = 36;
@@ -99,7 +101,7 @@ export function createTower({ scene, mats, player, camera, audio, lights, instab
         combat.begin('ahead', agneseEnding(flags.turned ? TEXT.B : TEXT.A, flags), new THREE.Vector3(0, 0, TOWER.z0 - 1), flags.noGun ? 9.2 : (flags.turned ? 16 : 21) + ((flags.notes ?? 0) >= 1 ? 6 : 0), null, !!flags.noGun);
       }
     }
-    bedroom.update(dt); belfry.update(time);
+    bedroom.update(dt); belfry.update(time); watcher.update(dt, time);
     if (st === 'idle') bustMove(dt);
     wt += dt; warm.intensity = (36 + Math.sin(time * 9) * 3 + Math.sin(time * 23) * 1.6) * (st === 'idle' ? 1 : st === 'opening' ? 0.5 : 0.04);
     // CARROZZINA: quando non la guardi si gira verso di te; quando la guardi (dopo averla persa di vista) può avanzare di ~40 cm
