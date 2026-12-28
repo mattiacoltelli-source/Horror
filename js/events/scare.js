@@ -54,7 +54,7 @@ export function createScare({ scene, camera, player, audio, lights, instab, fini
     if (S.active) return;
     S.text = text;
     S.active = true; S.kind = kind; S.t = 0; S.fired = S.cut = S.done = S.drawn = S.swung = S.black = S.eclTried = false; ent.visible = false; kick = 0; actor?.stop();
-    eclisse?.end(); eclisse?.warm();   // nel buio iniziale si preparano i programmi grafici del duello
+    eclisse?.end(); eclisse?.warm([ent]);   // i programmi grafici del duello, se il caricamento della torre non li ha gia' preparati
     player.frozen = true; audio.duck(0, 0.05); lights.torchKill(0.95, 0); lights.lamp(2, 'off'); lights.lamp(3, 'off'); lights.lamp(1, 'off'); instab.set(1, 20);
     fwd.set(player.forward.x, 0, player.forward.z).normalize();
     // la figura compare SEMPRE nella direzione in cui stai guardando (prima, per 'ahead', era fissa verso -z: se guardavi altrove non la vedevi)

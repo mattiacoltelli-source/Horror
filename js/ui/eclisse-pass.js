@@ -1,6 +1,8 @@
 // IL FILTRO DELL'ECLISSE (duello a tempo fermo): i colori muoiono e resta solo il rosso; ogni taglio col dito spezza l'immagine, e le due parti restano sfalsate.
 // Come blade-cut.js: un disegno della scena su texture piu' un piano, solo mentre il duello e' in corso. Senza buffer in virgola mobile il duello va avanti senza filtro.
 import * as THREE from 'three';
+import { createScenePreparation } from '../render/scene.js';
+import { firstDraw } from '../render/first-draw.js';
 
 // quello che il duello regola: mono 0..1, dark (bordi spenti), flash, e i tre tagli (centro in uv, angolo, mezza lunghezza in altezze di schermo, forza)
 export const eclisse = {
@@ -45,15 +47,13 @@ export function createEclissePass(renderer) {
     qs = new THREE.Scene(); const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); m.frustumCulled = false; qs.add(m); cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   };
   const fit = () => { renderer.getDrawingBufferSize(size); if (rt.width !== size.x || rt.height !== size.y) rt.setSize(size.x, size.y); };
-  // la scena su texture usa programmi diversi da quelli a schermo: si preparano nel buio prima del fendente, non a tempo fermo
-  eclisse.warm = (scene, camera) => {
-    if (!ok) return; if (!rt) init(); fit();
-    const before = renderer.getRenderTarget();
-    renderer.setRenderTarget(rt); renderer.compileAsync(scene, camera).catch(() => {});
-    renderer.setRenderTarget(null); renderer.compileAsync(qs, cam).catch(() => {});
-    renderer.setRenderTarget(before);
-  };
+  // la scena su texture usa programmi diversi da quelli a schermo (li usa anche il taglio di blade-cut.js): si preparano durante il caricamento della torre,
+  // e solo per quello che li' si vede. Mai tutta la scena: compilare anche le altre stanze fermava il telefono per secondi, a scontro finito.
+  let prepare = null; const ready = (scene, camera) => { if (!rt) init(); return prepare ??= createScenePreparation(renderer, scene, camera, { renderTarget: rt, firstDraw }); };
+  eclisse.warm = (scene, camera, roots) => { if (ok) { void ready(scene, camera)({ extraRoots: roots }); fit(); } };   // di norma e' gia' tutto pronto: resta una rete di sicurezza
   return {
+    // la richiesta fotografa subito luci e oggetti visibili, poi lavora a piccoli gruppi
+    prepare(scene, camera, options) { if (!ok) return null; const job = ready(scene, camera)(options); renderer.compileAsync(qs, cam).catch(() => {}); return job; },
     render(scene, camera) {   // true se ha disegnato lui
       if (!ok || !eclisse.active) return false; if (!rt) init(); fit();
       const u = mat.uniforms; u.uAsp.value = size.x / Math.max(1, size.y); u.uMono.value = eclisse.mono; u.uDark.value = eclisse.dark; u.uFlash.value = eclisse.flash;
