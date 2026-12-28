@@ -455,3 +455,6 @@ export function createBoia({ base = './', glow = 0x222222 } = {}) {
   };
   return api;
 }
+
+// pezzi riusati da altri personaggi (labs/valchiria)
+export { makeHand, keys };

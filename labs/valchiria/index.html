@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>La Valchiria</title>
+<link rel="icon" href="data:,">
+<style>
+  html,body{margin:0;height:100%;background:#17181d;color:#d8d4da;font:14px system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+  canvas{display:block;width:100vw;height:100dvh;touch-action:none}
+  #ui{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+  @media (min-width:700px){#ui{grid-template-columns:repeat(8,1fr)}}
+  button{min-height:44px;padding:4px;background:#22232be0;color:inherit;border:1px solid #3d3e48;border-radius:8px;font:13px/1.15 system-ui,sans-serif}
+  button[aria-pressed=true]{border-color:#a24ad8;background:#2b1738}
+  #msg{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;margin:0;text-align:center;font-size:12px;color:#8d8993;pointer-events:none}
+</style>
+<script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<p id="msg">carico…</p>
+<div id="ui"></div>
+<script type="module">
+// Trascina per girare attorno, pizzica (o rotella) per avvicinare. ?m=slash&t=.8 ferma la mossa a quell'istante; &az= &el= &d= &y= per la vista.
+import * as THREE from 'three';
+import { createValchiria } from './valchiria.js';
+import { createRuneFx } from './effetti.js';
+
+const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), num = (k, d) => (q.has(k) ? +q.get(k) : d);
+const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true });
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x1b1c21); scene.fog = new THREE.Fog(0x1b1c21, 7, 20);
+{ const env = new THREE.Scene(); env.background = new THREE.Color(0x1e2026);                       // riflessi per l'acciaio: una stanza scura con tre pannelli
+  for (const [color, k, x, y, z, w] of [[0xfff4ea, 5, -4, 4.5, 3.5, 3], [0x90a4cc, 2.6, 5, 2.5, .5, 3], [0xc0c8e0, 3.4, 2, 3, -5, 4], [0xffffff, .5, 0, -3, 2, 6]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 1, 0); env.add(m); }
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(env, .04).texture; }
+scene.add(new THREE.HemisphereLight(0xcdd2de, 0x232127, .9));
+const key = new THREE.DirectionalLight(0xfff1e2, 2.7); key.position.set(-1.8, 3.6, 2.8); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -1.5, right: 1.5, top: 2.4, bottom: -1.2, near: 1, far: 9 }); key.shadow.bias = -.0006; key.shadow.normalBias = .02; scene.add(key);
+const rim = new THREE.DirectionalLight(0xc4ccf0, 1.3); rim.position.set(2.2, 2.6, -3); scene.add(rim);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(12, 64), new THREE.MeshStandardMaterial({ color: 0x36373c, roughness: .85, metalness: 0, envMapIntensity: .5 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const grid = new THREE.GridHelper(24, 24, 0x54575f, 0x474a52); grid.position.y = .002; scene.add(grid);
+
+const v = createValchiria(); scene.add(v.group);
+await v.ready.catch((e) => { $('msg').textContent = 'errore di caricamento: ricarica la pagina'; throw e; });
+const fx = createRuneFx(v); scene.add(fx.group);
+const buttons = {}, press = () => { for (const [k, b] of Object.entries(buttons)) b.setAttribute('aria-pressed', k === v.current); };
+for (const [k, a] of Object.entries(v.anims)) { const b = document.createElement('button'); b.textContent = a.name; b.onclick = () => { v.play(k); press(); }; $('ui').appendChild(b); buttons[k] = b; }
+press(); $('msg').textContent = 'La Valchiria — trascina per girare, pizzica per avvicinare';
+
+const camera = new THREE.PerspectiveCamera(32, 1, .1, 60); let az = num('az', .22), el = num('el', .1), zoom = num('d', 1), was = '';
+const size = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }; addEventListener('resize', size); size();
+const pointers = new Map(); let gap = 0; const cv = $('gl');
+cv.onpointerdown = (e) => { cv.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]); gap = 0; };
+cv.onpointerup = cv.onpointercancel = (e) => { pointers.delete(e.pointerId); gap = 0; };
+cv.onpointermove = (e) => { const last = pointers.get(e.pointerId); if (!last) return; const dx = e.clientX - last[0], dy = e.clientY - last[1]; pointers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pointers.size === 1) { az -= dx * .008; el = THREE.MathUtils.clamp(el + dy * .004, -.05, 1.1); }
+  else { const [a, b] = [...pointers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) zoom = THREE.MathUtils.clamp(zoom * gap / d, .3, 2); gap = d; } };
+cv.onwheel = (e) => { zoom = THREE.MathUtils.clamp(zoom * (1 + e.deltaY * .001), .3, 2); };
+const look = new THREE.Vector3(0, num('y', .93), 0); let dist = 0;
+const frame = (dt) => {
+  v.update(dt); fx.update(dt, camera); if (v.current !== was) { was = v.current; press(); }
+  const wide = { idle: 1, walk: 1, run: 1.05, slam: 1.42 }[v.current] || 1.22, want = 4.0 * wide * Math.max(1, .82 / camera.aspect) * zoom; dist += (want - dist) * (dist ? 1 - Math.exp(-dt * 3) : 1);
+  camera.position.set(Math.sin(az) * Math.cos(el) * dist, look.y + Math.sin(el) * dist, Math.cos(az) * Math.cos(el) * dist); camera.lookAt(look); renderer.render(scene, camera);
+};
+window.__v = v; window.__info = () => renderer.info;
+if (q.has('m')) { v.play(q.get('m')); if (v.anims[q.get('m')].loop) for (let i = 0; i < 60; i++) { v.update(1 / 60); fx.update(1 / 60, camera); } v.t = v.anims[q.get('m')].loop ? 0 : v.t; const t = num('t', 0); let k = 0; while (k + 1 / 60 <= t + 1e-6) { v.update(1 / 60); fx.update(1 / 60, camera); k += 1 / 60; } dist = 0; frame(0); if (q.has('ui')) $('ui').style.display = $('msg').style.display = 'none'; window.ok = true; }
+else { let last = performance.now(); renderer.setAnimationLoop((n) => { frame(Math.min(.05, (n - last) / 1000)); last = n; }); window.ok = true; }
+</script>
+</body>
+</html>
