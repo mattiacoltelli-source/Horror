@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>The Voidblade</title>
+<link rel="icon" href="data:,">
+<style>
+  html,body{margin:0;height:100%;background:#17181d;color:#d8d4da;font:14px system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+  canvas{display:block;width:100vw;height:100dvh;touch-action:none}
+  #ui{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+  @media (min-width:700px){#ui{grid-template-columns:repeat(9,1fr)}}
+  button{min-height:44px;background:#22232be0;color:inherit;border:1px solid #3d3e48;border-radius:8px;font:inherit}
+  button[aria-pressed=true]{border-color:#e0384a;background:#3a151c}
+  #msg{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;margin:0;text-align:center;font-size:12px;color:#8d8993;pointer-events:none}
+</style>
+<script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<p id="msg">carico…</p>
+<div id="ui"></div>
+<script type="module">
+// Trascina per girare attorno, pizzica (o rotella) per avvicinare. ?m=slash&t=.8 ferma la mossa a quell'istante; &az= &av=1 &d= per la vista.
+import * as THREE from 'three';
+import { createVoidblade, MOVES } from './voidblade.js';
+import { createTitan } from './titan.js';
+import { createVoidFx } from './fx.js';
+
+const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
+const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true });
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x17181d); scene.fog = new THREE.Fog(0x17181d, 12, 30);
+// riflessi per l'acciaio: una stanza scura con tre pannelli
+{ const env = new THREE.Scene(); env.background = new THREE.Color(0x23242c);
+  for (const [color, k, x, y, z] of [[0xffffff, 3, -4, 5, 3], [0x8090b0, 1.5, 5, 2, 1], [0xc0c4d8, 2, 1, 2, -5]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 1, 0); env.add(m); }
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(env, .04).texture; }
+scene.add(new THREE.HemisphereLight(0xc4cce4, 0x262228, 1.7));
+const key = new THREE.DirectionalLight(0xffffff, 2.8); key.position.set(-2, 4, 3); scene.add(key);
+const rim = new THREE.DirectionalLight(0xff4050, .9); rim.position.set(2, 2.5, -3); scene.add(rim);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 64), new THREE.MeshStandardMaterial({ color: 0x2a2c33, roughness: .9 })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+const grid = new THREE.GridHelper(18, 18, 0x454854, 0x353842); grid.position.y = .002; scene.add(grid);
+
+const knight = createVoidblade(); scene.add(knight.group);
+const titan = createTitan(); titan.group.position.z = -1.05; scene.add(titan.group);
+const fx = createVoidFx(scene, knight), mixer = new THREE.AnimationMixer(knight.group);
+const actions = Object.fromEntries(Object.entries(knight.clips).map(([k, c]) => [k, mixer.clipAction(c)]));
+let move = 'idle', current = actions.idle, clock = 0, avatar = q.has('av'), rise = avatar ? 1 : 0; current.play();
+const play = (name) => {
+  const next = actions[name]; next.reset(); next.setLoop(name === 'idle' || name === 'walk' ? THREE.LoopRepeat : THREE.LoopOnce); next.clampWhenFinished = true; next.play();
+  if (next !== current) current.crossFadeTo(next, .2, false); current = next; move = name; clock = 0; if (name === 'summon') setAvatar(true); press();
+};
+const buttons = {};
+const press = () => { for (const [k, b] of Object.entries(buttons)) b.setAttribute('aria-pressed', k === 'avatar' ? avatar : k === move); };
+const setAvatar = (v) => { avatar = v; press(); };
+const button = (id, label, fn) => { const b = document.createElement('button'); b.textContent = label; b.onclick = fn; $('ui').appendChild(b); buttons[id] = b; };
+for (const [k, m] of Object.entries(MOVES)) button(k, m.label, () => play(k));
+button('avatar', 'Avatar', () => setAvatar(!avatar));
+button('glb', 'Scarica .glb', () => { for (const f of ['voidblade.glb', 'voidblade-avatar.glb']) { const a = document.createElement('a'); a.href = f; a.download = f; a.click(); } });
+press(); $('msg').textContent = 'The Voidblade — trascina per girare, pizzica per avvicinare';
+
+const camera = new THREE.PerspectiveCamera(36, 1, .1, 60);
+let az = +(q.get('az') ?? .28), el = .1, zoom = +(q.get('d') || 1);
+const size = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }; addEventListener('resize', size); size();
+const pointers = new Map(); let gap = 0; const cv = $('gl');
+cv.onpointerdown = (e) => { cv.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]); gap = 0; };
+cv.onpointerup = cv.onpointercancel = (e) => { pointers.delete(e.pointerId); gap = 0; };
+cv.onpointermove = (e) => { const last = pointers.get(e.pointerId); if (!last) return; const dx = e.clientX - last[0], dy = e.clientY - last[1]; pointers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pointers.size === 1) { az -= dx * .008; el = THREE.MathUtils.clamp(el + dy * .004, -.05, .9); }
+  else { const [a, b] = [...pointers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) zoom = THREE.MathUtils.clamp(zoom * gap / d, .4, 2); gap = d; } };
+cv.onwheel = (e) => { zoom = THREE.MathUtils.clamp(zoom * (1 + e.deltaY * .001), .4, 2); };
+let look = new THREE.Vector3(0, 1.05, 0), dist = 4.6;
+const frame = (dt) => {
+  clock += dt; mixer.update(dt);
+  if (!q.has('m') && move !== 'idle' && move !== 'walk' && clock > MOVES[move].dur) play('idle');
+  rise = THREE.MathUtils.clamp(rise + (avatar ? dt / 1.4 : -dt / .7), 0, 1); titan.update(performance.now() / 1000, rise * rise * (3 - 2 * rise), move, clock % MOVES[move].dur);
+  fx.update(dt, move, clock % MOVES[move].dur, titan);
+  // l'inquadratura si allarga per l'avatar, e sta abbastanza larga per le mosse anche su uno schermo stretto
+  const high = move === 'lightning', tall = Math.max(1, .75 / camera.aspect), want = (rise > .02 ? (high ? 13 : 11) : high ? 6.2 : 4.4) * tall * zoom, k = dt ? 1 - Math.exp(-dt * 3) : 1;
+  dist += (want - dist) * k; look.y += ((rise > .02 ? (high ? 2.8 : 2.0) : high ? 1.6 : 1.05) - look.y) * k;
+  camera.position.set(Math.sin(az) * Math.cos(el) * dist, look.y + Math.sin(el) * dist, Math.cos(az) * Math.cos(el) * dist); camera.lookAt(look);
+  renderer.render(scene, camera);
+};
+if (q.has('m')) { play(q.get('m')); const t = +q.get('t') || 0; for (let i = 0; i < 40; i++) { clock = Math.max(0, t - (39 - i) / 60) - 1 / 60; current.time = Math.max(0, clock); clock += 0; frame(1 / 60); } frame(0); window.ok = true; }
+else { let last = performance.now(); renderer.setAnimationLoop((n) => { frame(Math.min(.05, (n - last) / 1000)); last = n; }); window.ok = true; }
+</script>
+</body>
+</html>
