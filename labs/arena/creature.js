@@ -149,11 +149,10 @@ export const LOAD_CREATURE = {
     return r;
   },
 
+  // l'occhio in 3D (occhio.js)
   async occhio() {
-    const { createGiantEye, preloadEyeTextures } = await import('../../js/world/giant-eye.js'); await preloadEyeTextures();
-    const eye = createGiantEye({ size: 1.7, res: 512 }), fig = new THREE.Group(), m = eye.mesh; m.renderOrder = 0; m.position.y = 1.4; fig.add(m);
-    const U = eye.mat.uniforms, q = new THREE.Quaternion(), P = new THREE.Quaternion();
-    return puppet('occhio', fig, { h: 2.3, fall: 'sink', float: .25, speed: [1.1, 2.4], tick: (dt, s) => {
-      U.uT.value = s.clock; U.uVis.value = 1; if (U.uOpen) U.uOpen.value = 1; if (!s.camera) return; fig.updateWorldMatrix(true, false); fig.getWorldQuaternion(P); m.quaternion.copy(P.invert().multiply(s.camera.getWorldQuaternion(q))); } });   // sempre di fronte a chi guarda
+    const { createEye } = await import('./occhio.js'), E = createEye({ R: .62 }), fig = new THREE.Group(); E.group.position.y = 1.35; fig.add(E.group);
+    const r = puppet('occhio', fig, { h: 2.2, fall: 'sink', float: .25, speed: [1.1, 2.4], tick: (dt, s) => E.update(dt, s) });
+    return r;
   },
 };
