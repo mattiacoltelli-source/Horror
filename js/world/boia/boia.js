@@ -105,25 +105,36 @@ const SPAZZATA = [
   [2.1, { D: [-.14, .4, .04, 0, .05], g: .3, re: [-.93, .38, .02], le: [.93, .08, -.37], s: [.06, .15, .37], a: 104.6, p: 39.9 }],
   [2.5, {}]];
 
-// scintille della punta trascinata: poche schegge accese che saltano indietro e ricadono
+// scintille della punta trascinata: uno spruzzo continuo e fitto che salta indietro e rimbalza, con strappi piu' forti a ogni passo.
+// Nascono quasi bianche e muoiono rosse; da lontano restano larghe almeno quanto un punto dello schermo. Sotto, il bagliore sulla pietra.
 function sparks(group) {
-  const N = 14, geo = new THREE.BoxGeometry(.006, .006, 1), mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, .3, .02), toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
-  const mesh = new THREE.InstancedMesh(geo, mat, N); mesh.name = 'scintille'; mesh.frustumCulled = false; group.add(mesh);
-  const list = Array.from({ length: N }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, max: 1 }));
-  const o = new THREE.Object3D(); let wait = .2, next = 0;
-  const burst = (tip, n) => { for (let i = 0; i < n; i++) { const s = list[next = (next + 1) % N]; s.p.copy(tip); s.p.y = .02; s.v.set((Math.random() - .3) * 2.6, .8 + Math.random() * 1.8, (Math.random() - .4) * 2.2); s.life = s.max = .25 + Math.random() * .3; } };
+  const N = 170, geo = new THREE.BoxGeometry(1, 1, 1), mat = new THREE.MeshBasicMaterial({ toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const mesh = new THREE.InstancedMesh(geo, mat, N); mesh.name = 'scintille'; mesh.frustumCulled = false; mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3); group.add(mesh);
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), rg = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  for (const [k, a] of [[0, 1], [.12, .55], [.35, .17], [.65, .04], [1, 0]]) rg.addColorStop(k, `rgba(255,255,255,${a})`); x.fillStyle = rg; x.fillRect(0, 0, 64, 64);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color: new THREE.Color(2.2, .8, .16), toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0 })); glow.name = 'bagliore'; glow.visible = false; group.add(glow);
+  const list = Array.from({ length: N }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, max: 1, w: 1 })), o = new THREE.Object3D(), tint = new THREE.Color(), eye = new THREE.Vector3();
+  let wait = .1, owed = 0, next = 0, heat = 0, far = 3;
+  mesh.onBeforeRender = (r, sc, cam) => { far = eye.setFromMatrixPosition(cam.matrixWorld).distanceTo(glow.getWorldPosition(o.position)); };
+  const one = (at, vx, vy, vz, life) => { const s = list[next = (next + 1) % N]; s.p.copy(at); s.p.y = .015; s.v.set(vx, vy, vz); s.life = s.max = life; s.w = .7 + Math.random() * .6; };
+  const R = Math.random;
   return (dt, tip, hit) => {                             // tip: punta a terra, oppure null; hit: punto dello schianto; torna true quando scocca
-    let fired = false; if (hit) burst(hit, 9);
-    if (tip && (wait -= dt) <= 0) {
-      wait = .28 + Math.random() * .4; fired = true;
-      for (let i = 0; i < 2; i++) { const s = list[next = (next + 1) % N]; s.p.copy(tip); s.p.y = .02; s.v.set((Math.random() - .5) * .9, .5 + Math.random() * .9, -.5 - Math.random() * .9); s.life = s.max = .22 + Math.random() * .22; }
+    let fired = false; if (hit) { heat = 1; glow.position.copy(hit).setY(.05); for (let i = 0; i < 26; i++) one(hit, (R() - .3) * 3, .8 + R() * 2.2, (R() - .4) * 2.6, .3 + R() * .45); }
+    if (tip) {
+      glow.position.copy(tip).setY(.05);
+      for (owed += dt * 95; owed >= 1; owed--) one(tip, (R() - .5) * .8, .15 + R() * R() * 1.5, -.7 - R() * 1.5, .16 + R() * .34);   // il filo continuo
+      if ((wait -= dt) <= 0) { wait = .14 + R() * .3; fired = true; heat = Math.min(1, heat + .55 + R() * .4); for (let i = 9 + R() * 12 | 0; i > 0; i--) one(tip, (R() - .5) * 2.4, .6 + R() * 2.1, -.7 - R() * 2.8, .3 + R() * .55); }
+      heat = Math.max(heat, .22 + R() * .16);
     }
+    heat *= Math.exp(-dt * 7); glow.visible = heat > .02; glow.material.opacity = Math.min(1, heat); glow.scale.setScalar(.3 + heat * .5);
+    const thin = Math.max(.005, far * .0013);
     list.forEach((s, i) => {
-      if (s.life > 0) { s.life -= dt; s.v.y -= 6 * dt; s.p.addScaledVector(s.v, dt); if (s.p.y < .008) { s.p.y = .008; s.v.y *= -.35; } }
-      o.position.copy(s.p); o.lookAt(o.position.x + s.v.x, o.position.y + s.v.y, o.position.z + s.v.z);
-      const k = Math.max(0, s.life / s.max); o.scale.set(k ? 1 : 0, k ? 1 : 0, k * (.035 + s.v.length() * .05)); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix);
+      if (s.life > 0) { s.life -= dt; s.v.y -= 6 * dt; s.p.addScaledVector(s.v, dt); if (s.p.y < .008) { s.p.y = .008; s.v.y *= -.42; s.v.x *= .7; s.v.z *= .7; } }
+      const k = Math.max(0, s.life / s.max), w = k ? thin * s.w * (.55 + .45 * k) : 0;
+      o.position.copy(s.p); o.lookAt(s.p.x + s.v.x, s.p.y + s.v.y, s.p.z + s.v.z); o.scale.set(w, w, k ? Math.max(thin * 1.6, (.25 + .75 * k) * (.025 + s.v.length() * .04)) : 0); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix);
+      mesh.setColorAt(i, tint.setRGB(1.9 * Math.min(1, k * 2.2), .06 + .85 * k * k, .01 + .22 * k * k * k * k));
     });
-    mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
     return fired;
   };
 }
@@ -454,6 +465,7 @@ export function createBoia({ base = new URL('.', import.meta.url).href, glow = 0
   api.nearer = (metres) => { if (api.current !== 'vanish' || metres >= door || moved.length() + .3 > door) return; door = Math.max(metres, moved.length() + .3); group.position.sub(moved); group.updateWorldMatrix(true, false); fume.move(group.localToWorld(new THREE.Vector3(0, 0, door))); group.position.add(moved); };
   Object.defineProperty(api, 'fading', { get: () => api.current === 'vanish' && api.t > lost(door) });
   Object.defineProperty(api, 'fog', { set(k) { if (fume) fume.fog = k; } });
+  Object.defineProperty(api, 'lit', { set(c) { if (fume) fume.lit = c; } });
   Object.defineProperty(api, 'light', { set(k) { if (fume) fume.light = k; } });
   // la spada passa da davanti a dietro: la punta fa un arco sul pavimento dal lato destro, a velocita' continua, invece di tagliare dritto
   const sweep = (p, a, b, k) => { const turn = (v) => Math.atan2(Math.min(-.02, v[0]), v[2]), flat = (v) => Math.hypot(v[0], v[2]), q = turn(a) + (turn(b) - turn(a)) * k, h = Math.max(.25 * Math.sin(Math.PI * k), flat(a) + (flat(b) - flat(a)) * k); p.blade = [Math.sin(q) * h, a[1] + (b[1] - a[1]) * k, Math.cos(q) * h]; };
@@ -461,7 +473,7 @@ export function createBoia({ base = new URL('.', import.meta.url).href, glow = 0
   api.update = (dt) => {
     if (!B) return;
     api.t += dt; const a = ANIMS[api.current];
-    if (api.current === 'vanish' && stay && api.t > lost(door) + 2.6) { api.gone = true; group.visible = false; return; }
+    if (api.current === 'vanish' && stay && api.t > lost(door) + 3.6) { api.gone = true; group.visible = false; return; }
     if (a.len && api.t > (api.current === 'vanish' ? lost(door) + (stay ? 9 : 1.7) : a.len) && !a.hold) { const gone = api.current === 'vanish'; api.play(gone ? rest0 : 'idle'); if (gone) { blend = 1; api.t = 3; back = 1; group.updateWorldMatrix(true, false); fume.begin(group.localToWorld(new THREE.Vector3(0, 0, 90)), new THREE.Vector3(0, 0, 1)); } }
     const leaving = api.current === 'vanish'; if (leaving) { group.position.sub(moved); moved.set(0, 0, GROUND * PACE(api.t)).applyQuaternion(group.quaternion); group.position.add(moved); }
     let p = ANIMS[api.current].at(api.t);
