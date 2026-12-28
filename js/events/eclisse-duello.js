@@ -1,13 +1,15 @@
 // ECLISSE: il duello a tempo fermo del finale tradizionale, in tutte le versioni (il finale dell'onda non c'entra).
 // Il suo ultimo fendente rallenta: TIENI premuto e il tempo si ferma, le strappi la katana, tracci tre tagli col dito, il terzo le apre la maschera.
-// Poi il tempo riparte e lei ti prende comunque. Se non premi o non tagli in tempo, il fendente continua come sempre.
-// Lo guida scare.js: begin() -> update(dt) che torna 'fallito' o 'riuscito' -> snap() / end().
+// Dietro non c'e' un volto: un buio con due occhi in fondo, e mani che allargano la maschera, escono e ti tirano dentro (js/world/mask-hands.js). Lei non colpisce piu'.
+// Se non premi o non tagli in tempo, il fendente continua come sempre.
+// Lo guida scare.js: begin() -> update(dt) che torna 'fallito' o 'riuscito' -> end().
 import * as THREE from 'three';
 import { eclisse as FILTRO } from '../ui/eclisse-pass.js';
 import { ORB, shader } from './eclipse-fx.js';
 import { createHands } from '../world/hands.js';
+import { createMaskHands, TIMES } from '../world/mask-hands.js';
 
-const WINDOW = 2.8, HOLD = .45, FERMO = 2.1, CUT_TIME = [6, 4.5, 4.5], GAP = .55, MASK = 2.9, SNAP = .5, STOP = .46;   // STOP: a che punto del fendente si ferma la lama (.5 = colpo arrivato)
+const WINDOW = 2.8, HOLD = .45, FERMO = 2.1, CUT_TIME = [6, 4.5, 4.5], GAP = .55, STOP = .46;   // STOP: a che punto del fendente si ferma la lama (.5 = colpo arrivato)
 const DISC = .336;   // raggio del disco nero dentro l'immagine della sfera
 const { clamp, lerp, smoothstep: ss } = THREE.MathUtils;
 const NS = 'http://www.w3.org/2000/svg';
@@ -24,7 +26,7 @@ export function createEclisseDuello({ scene, camera, player, audio, lights, say,
       { depthTest: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));
     m.userData.size = radius / DISC; m.visible = false; m.frustumCulled = false; m.renderOrder = order; world.add(m); return m;
   };
-  const sun = orb(.34, 7), face = orb(.05, 14);
+  const sun = orb(.34, 7), beyond = createMaskHands({ camera, reduced });
   // polvere ferma a mezz'aria: e' quella che dice che il tempo si e' fermato
   const ND = 120, dustPos = new Float32Array(ND * 3);
   const dust = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(dustPos, 3)),
@@ -52,8 +54,8 @@ export function createEclisseDuello({ scene, camera, player, audio, lights, say,
       const half = new THREE.Mesh(m.geometry, mat); half.position.copy(m.position); half.quaternion.copy(m.quaternion); half.scale.copy(m.scale);
       half.visible = false; half.frustumCulled = false; m.parent.add(half); half.userData = { side, uni, at: m.position.clone() }; return half;
     });
-    E.roots = [world, ...halves, ...hands.roots];
-    E.ready = true;
+    beyond.attach(head, halves); E.roots = [world, ...halves, ...hands.roots, ...beyond.roots];
+    E.ready = true; return beyond.load().then(() => { E.roots = [world, ...halves, ...hands.roots, ...beyond.roots]; });
   };
 
   // ---- lo strato per il dito ----
@@ -111,7 +113,7 @@ export function createEclisseDuello({ scene, camera, player, audio, lights, say,
     if (stroke.max - stroke.min >= .66) line.done = true;
   };
 
-  let ent = null, actor = null, drone = null, t = 0, clock = 0, hold = 0, strike0 = 0, dist = 1.62, fov0 = 68, swing = 9, swingDir = 1;
+  let ent = null, actor = null, drone = null, t = 0, clock = 0, hold = 0, strike0 = 0, dist = 1.62, fov0 = 68, swing = 9, swingDir = 1, pitch = .02;
   const dir = new THREE.Vector3(), seen = new THREE.Vector3();
   const buzz = (p) => { try { navigator.vibrate?.(p); } catch (_) {} };
   // la katana in pugno: entra dal basso, respira piano, e a ogni taglio passa di traverso nel verso del dito
@@ -124,7 +126,7 @@ export function createEclisseDuello({ scene, camera, player, audio, lights, say,
 
   E.begin = (from_) => {
     ent = from_.ent; actor = from_.actor; dir.copy(from_.dir);
-    E.active = true; E.phase = 'presa'; E.step = 0; t = 0; clock = 0; hold = 0; swing = 9; taken = false; strike0 = actor.state.strike;
+    E.active = true; E.phase = 'presa'; E.step = 0; t = 0; clock = 0; hold = 0; swing = 9; taken = false; pitch = .02; sun.material.uniforms.uPow.value = 1.15; strike0 = actor.state.strike;
     dist = Math.hypot(ent.position.x - camera.position.x, ent.position.z - camera.position.z); fov0 = camera.userData.baseFov ?? 68;
     FILTRO.reset(); FILTRO.active = true;
     say?.reset?.(); audio.cut?.(.35); audio.eclisse?.('rallenta'); buzz(30);
@@ -152,28 +154,42 @@ export function createEclisseDuello({ scene, camera, player, audio, lights, say,
     swing = 0; swingDir = line.bx > line.ax ? 1 : -1; show([]); label.textContent = ''; release(); trail = [];
     audio.eclisse?.('taglio'); buzz(45); if (!reduced) player.addShake(.35);
     t = 0; E.phase = i < 2 ? 'dopo' : 'maschera';
-    if (i === 2) { mask.visible = false; if (eyes) eyes.visible = false; for (const h of halves) h.visible = true; face.visible = true; label.textContent = 'mi sono girata anch’io.'; audio.eclisse?.('maschera'); buzz([60, 40, 140]); }
+    if (i === 2) { mask.visible = false; if (eyes) eyes.visible = false; for (const h of halves) h.visible = true; beyond.start(); cue = 0; from.copy(player.pos); label.textContent = 'mi sono girata anch’io.'; audio.eclisse?.('maschera'); buzz([60, 40, 140]); }
   };
   const openMask = (k) => {
     for (const h of halves) {
-      const { side, uni, at } = h.userData; uni.uEdge.value = 2.4 * (1 - .6 * k);
+      const { side, uni, at } = h.userData; uni.uEdge.value = 2.4 * (1 - .95 * ss(k, 0, .16));
       h.position.set(at.x + side * .072 * k, at.y - .014 * k, at.z + .03 * k); h.rotation.set(0, side * .38 * k, -side * .46 * k);
     }
   };
-  // il sole nel volto segue la testa, anche mentre il fendente riprende
-  const followFace = (k) => {
-    if (!face.visible) return;
-    bones.head.updateWorldMatrix(true, false); face.position.set(0, .095, .112); bones.head.localToWorld(face.position);
-    face.quaternion.copy(camera.quaternion); face.scale.setScalar(face.userData.size * (.25 + .75 * k));
+  // ---- dietro la maschera: suoni a tempo, le mani, e tu che finisci dentro ----
+  const CUES = [[TIMES.eyes, 'occhi', 0], [TIMES.first + .3, 'dita', 25], [TIMES.second + .3, 'dita', 25], [TIMES.pull, 'strappo', 60], [TIMES.pull + .42, 'strappo', 90], [TIMES.reach, 'escono', 0], [TIMES.grab, 'afferra', [130, 30, 200]]];
+  const from = new THREE.Vector3(), goal = new THREE.Vector3(); let cue = 0;
+  const taking = () => {
+    while (cue < CUES.length && t >= CUES[cue][0]) { const [, name, v] = CUES[cue++]; audio.eclisse?.(name); if (v) buzz(v); if (!reduced && (name === 'strappo' || name === 'afferra')) player.addShake(name === 'afferra' ? .7 : .3); }
+    if (t > 2.3) label.textContent = '';
+    openMask(beyond.gap(t));
+    for (const c of FILTRO.cuts) if (c.k <= 1) c.k = 1 - ss(t, .2, 1.1);
+    // ti tirano: prima uno strattone, poi dentro. Chi ha chiesto meno movimento resta quasi fermo e va al buio
+    const jerk = ss(t, TIMES.grab, TIMES.grab + .16), k = jerk * .16 + .84 * ss(t, TIMES.grab + .08, TIMES.black - .1) ** 1.25, m = reduced ? .12 : 1;
+    bones.head.updateWorldMatrix(true, false); goal.set(0, .112, .19); bones.head.localToWorld(goal);
+    player.pos.lerpVectors(from, goal, k * m); camera.position.copy(player.pos);
+    const near = ss(t, .1, 3.6), look = Math.atan2(goal.y - player.pos.y, Math.max(.35, Math.hypot(goal.x - player.pos.x, goal.z - player.pos.z)));
+    pitch = lerp(.02, look, near); camera.fov = fov0 - 4 - (reduced ? 0 : 15 * ss(t, .3, 3.4)) + (reduced ? 0 : 22 * ss(t, TIMES.reach, TIMES.grab)); camera.updateProjectionMatrix();
+    beyond.update(t);
+    sun.material.uniforms.uPow.value = 1.15 - 1.07 * ss(t, .1, 1.7); dust.material.opacity = .8 * (1 - ss(t, TIMES.reach, TIMES.black));
+    FILTRO.dark = .72 + .18 * ss(t, .1, 1.6);
+    FILTRO.out = Math.max(ss(t, TIMES.shut, TIMES.end - .05), reduced && t < TIMES.black ? ss(t, TIMES.grab + .05, TIMES.grab + .4) : 0);
+    placeKatana(1 - ss(t, TIMES.reach, TIMES.grab));
+    if (t >= TIMES.grab) hands.hide();
+    return t >= TIMES.end ? 'riuscito' : null;
   };
-
-  E.follow = (dt) => { if (!E.ready) return; clock += dt; face.material.uniforms.uT.value = clock; followFace(1); };
 
   E.update = (dt) => {
     if (!E.active) return null; t += dt; clock += dt; swing += dt;
-    player.pitch += ((E.phase === 'presa' ? .08 : .02) - player.pitch) * Math.min(1, dt * 4);
+    player.pitch += ((E.phase === 'presa' ? .08 : pitch) - player.pitch) * Math.min(1, dt * (E.phase === 'maschera' ? 14 : 4));
     lights.override = E.phase === 'presa' ? 10 : 8;
-    sun.material.uniforms.uT.value = face.material.uniforms.uT.value = clock; sun.quaternion.copy(camera.quaternion);
+    sun.material.uniforms.uT.value = clock; sun.quaternion.copy(camera.quaternion);
     if (trail.length && el.core) { const pts = trail.map((p) => p.join(',')).join(' '); el.core.setAttribute('points', pts); el.glow.setAttribute('points', pts); if (pointer === null) trail.shift(); } else if (el.core) { el.core.setAttribute('points', ''); el.glow.setAttribute('points', ''); }
     for (let i = 0; i < 3; i++) { const c = FILTRO.cuts[i]; if (c.k > 1) c.k = Math.max(1, c.k - dt * 5); }
     FILTRO.flash = Math.max(0, FILTRO.flash - dt * 2.6);
@@ -205,7 +221,7 @@ export function createEclisseDuello({ scene, camera, player, audio, lights, say,
       if (t >= FERMO) startCut(0);
       return null;
     }
-    placeKatana(1);
+    if (E.phase !== 'maschera') placeKatana(1);
     if (E.phase === 'taglio') {
       const left = Math.max(0, 1 - t / CUT_TIME[E.step]), y = innerHeight * .93, half = innerWidth * .2 * left;
       set(el.bar, { x1: innerWidth / 2 - half, x2: innerWidth / 2 + half, y1: y, y2: y });
@@ -214,30 +230,18 @@ export function createEclisseDuello({ scene, camera, player, audio, lights, say,
       return null;
     }
     if (E.phase === 'dopo') { if (t >= GAP) startCut(E.step + 1); return null; }
-    if (E.phase === 'maschera') {
-      const k = ss(t, .12, 1.3); openMask(k); followFace(k); FILTRO.dark = .72 + .18 * k; if (FILTRO.cuts[2].k <= 1) FILTRO.cuts[2].k = 1 - .82 * ss(t, .35, 1);
-      if (t >= MASK) { E.phase = 'ritorno'; t = 0; audio.eclisse?.('ritorno'); }
-      return null;
-    }
-    if (E.phase === 'ritorno') {
-      const k = Math.min(1, t / SNAP); followFace(1);
-      for (const c of FILTRO.cuts) c.k = 1 + 2 * k * k;
-      FILTRO.flash = (reduced ? .25 : .92) * k ** 3;
-      if (t >= SNAP) return 'riuscito';
-    }
-    return null;
+    return taking();
   };
 
   const leave = () => {
-    close(); E.active = false; E.phase = 'idle'; FILTRO.reset(); drone?.stop(); drone = null; hands.hide(); taken = false; sun.visible = false; dust.material.opacity = 0;
+    if (E.phase === 'maschera') player.pos.copy(from);
+    close(); beyond.stop(); E.active = false; E.phase = 'idle'; FILTRO.reset(); drone?.stop(); drone = null; hands.hide(); taken = false; sun.visible = false; dust.material.opacity = 0;
     if (katana) katana.visible = true;   // il tempo riparte: la katana e' di nuovo sua
     camera.fov = fov0; camera.updateProjectionMatrix();
   };
-  // duello riuscito: tutto torna com'era tranne la maschera spaccata e il sole al posto del volto
-  E.snap = () => { leave(); };
   E.end = () => {
     if (E.active) { leave(); audio.unmute?.(); }
-    if (mask) mask.visible = true; if (eyes) eyes.visible = true; for (const h of halves) h.visible = false; face.visible = false; world.visible = false; FILTRO.reset();
+    if (mask) mask.visible = true; if (eyes) eyes.visible = true; for (const h of halves) h.visible = false; world.visible = false; FILTRO.reset();
   };
   return E;
 }
