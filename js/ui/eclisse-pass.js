@@ -4,11 +4,11 @@ import * as THREE from 'three';
 import { createScenePreparation } from '../render/scene.js';
 import { firstDraw } from '../render/first-draw.js';
 
-// quello che il duello regola: mono 0..1, dark (bordi spenti), flash, e i tre tagli (centro in uv, angolo, mezza lunghezza in altezze di schermo, forza)
+// quello che il duello regola: mono 0..1, dark (bordi spenti), flash, out (tutto al nero), e i tre tagli (centro in uv, angolo, mezza lunghezza in altezze di schermo, forza)
 export const eclisse = {
-  active: false, mono: 0, dark: 0, flash: 0, warm() {},
+  active: false, mono: 0, dark: 0, flash: 0, out: 0, warm() {},
   cuts: [0, 1, 2].map(() => ({ x: .5, y: .5, a: 0, len: .3, k: 0 })),
-  reset() { this.active = false; this.mono = this.dark = this.flash = 0; for (const c of this.cuts) c.k = 0; },
+  reset() { this.active = false; this.mono = this.dark = this.flash = this.out = 0; for (const c of this.cuts) c.k = 0; },
 };
 
 export function createEclissePass(renderer) {
@@ -17,11 +17,11 @@ export function createEclissePass(renderer) {
   const init = () => {
     rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 2, depthBuffer: true });
     mat = new THREE.ShaderMaterial({
-      uniforms: { tD: { value: rt.texture }, uAsp: { value: 1 }, uMono: { value: 0 }, uDark: { value: 0 }, uFlash: { value: 0 },
+      uniforms: { tD: { value: rt.texture }, uAsp: { value: 1 }, uMono: { value: 0 }, uDark: { value: 0 }, uFlash: { value: 0 }, uOut: { value: 0 },
         uCut: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }, uLen: { value: [.3, .3, .3] } },
       depthTest: false, depthWrite: false, toneMapped: true,
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: `uniform sampler2D tD; uniform float uAsp, uMono, uDark, uFlash, uLen[3]; uniform vec4 uCut[3]; varying vec2 vUv;
+      fragmentShader: `uniform sampler2D tD; uniform float uAsp, uMono, uDark, uFlash, uOut, uLen[3]; uniform vec4 uCut[3]; varying vec2 vUv;
         void main() {
           vec2 a = vec2(uAsp, 1.0), uv = vUv; float line = 0.0, halo = 0.0;
           for (int i = 0; i < 3; i++) {
@@ -39,7 +39,7 @@ export function createEclissePass(renderer) {
           c = mix(c, bw, uMono);
           c *= 1.0 - uDark * smoothstep(.22, .72, length((vUv - .5) * a));
           c += vec3(1.0, .96, .92) * line * 2.6 + vec3(.55, .02, .02) * halo * .5;
-          c = mix(c, vec3(1.0, .97, .93), uFlash);
+          c = mix(c, vec3(1.0, .97, .93), uFlash) * (1.0 - uOut);
           gl_FragColor = vec4(c, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -56,7 +56,7 @@ export function createEclissePass(renderer) {
     prepare(scene, camera, options) { if (!ok) return null; const job = ready(scene, camera)(options); renderer.compileAsync(qs, cam).catch(() => {}); return job; },
     render(scene, camera) {   // true se ha disegnato lui
       if (!ok || !eclisse.active) return false; if (!rt) init(); fit();
-      const u = mat.uniforms; u.uAsp.value = size.x / Math.max(1, size.y); u.uMono.value = eclisse.mono; u.uDark.value = eclisse.dark; u.uFlash.value = eclisse.flash;
+      const u = mat.uniforms; u.uAsp.value = size.x / Math.max(1, size.y); u.uMono.value = eclisse.mono; u.uDark.value = eclisse.dark; u.uFlash.value = eclisse.flash; u.uOut.value = eclisse.out;
       eclisse.cuts.forEach((c, i) => { u.uCut.value[i].set(c.x, c.y, c.a, c.k); u.uLen.value[i] = c.len; });
       renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(null);
       renderer.render(qs, cam); return true;
