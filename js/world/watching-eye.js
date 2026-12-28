@@ -64,6 +64,7 @@ function shell(R, mat) {
   const bump = (s, c, w) => Math.exp(-(((s - c) / w) ** 2));
   const body = (th) => 1.40 - .10 * smoothstep(th, 1.9, 3.14);   // raggio della nuca
   mesh.userData.set = (open) => {
+    const shut = 1 - clamp(open, 0, 1), soft = (v) => lerp(1, v, shut);   // chiudendosi i cercini si spianano: resta una cupola liscia sul bulbo
     for (let i = 0; i <= NA; i++) {
       const f = i / NA * Math.PI * 2, c = Math.cos(f), s = Math.sin(f);
       // il margine: a mandorla larga, piu' alto in su che in giu'. Chiudendo, ogni punto scorre sul suo meridiano (gli angoli restano)
@@ -73,12 +74,15 @@ function shell(R, mat) {
       for (let j = 0; j <= NT; j++) {
         const t = j / NT, tt = t * t * .45 + t * .55, th = lerp(th0, Math.PI, tt), d0 = th - th0;
         const x = Math.sin(th) * Math.cos(ph), y = Math.sin(th) * Math.sin(ph), z = Math.cos(th), d = d0 + (.035 * Math.sin(ph * 5 + 1) + .02 * Math.sin(ph * 13) + .025 * lump(x * .8, y * .8, z)) * smoothstep(d0, .03, .3), k = smoothstep(d, .02, .75);
-        let r = lerp(1.095, body(th), k) + .13 * bump(d, .085, .065) - .045 * bump(d, .22, .045) + .15 * bump(d, .40, .10) - .05 * bump(d, .60, .06) + .06 * bump(d, .75, .08);
+        let r = lerp(1.095 + .035 * shut, body(th), k) + .13 * soft(.2) * bump(d, .085, .065) - .045 * soft(0) * bump(d, .22, .045) + .15 * soft(.3) * bump(d, .40, .10) - .05 * soft(.7) * bump(d, .60, .06) + .06 * bump(d, .75, .08);
         r += (.035 * lump(x, y, z) + .014 * lump(y * 3, z * 3, x * 3)) * smoothstep(d, .1, .5) + .012 * Math.sin(ph * 23 + d * 9) * bump(d, .42, .2);
-        if (j === 0) r = 1.04;
+        r += shut * .012 * Math.sin(ph * 41) * bump(d, .06, .07);   // le pieghine dove le palpebre si toccano
+        if (j === 0) r = lerp(1.04, 1.10, shut);
         const n = (i * (NT + 1) + j) * 3;
-        pos[n] = x * r * R; pos[n + 1] = y * r * R; pos[n + 2] = z * r * R * (z < 0 ? 1 - .28 * z : 1);
-        const wet = bump(d, .05, .06), dark = 1 - .45 * bump(d, .22, .05) - .35 * bump(d, .60, .07);
+        // la linea di un occhio chiuso e' una curva in giu': il davanti ruota piu' in basso al centro che agli angoli
+        const a = clamp(Math.asin(x) / .93, -1, 1), tilt = .24 * shut * (1 - a * a) * (1 - smoothstep(d, .3, 1.3)), ct = Math.cos(tilt), st = Math.sin(tilt), yy = y * ct - z * st, zz = y * st + z * ct;
+        pos[n] = x * r * R; pos[n + 1] = yy * r * R; pos[n + 2] = zz * r * R * (zz < 0 ? 1 - .28 * zz : 1);
+        const wet = bump(d, .05, .06) * soft(.25), dark = 1 - .45 * soft(.15) * bump(d, .22, .05) - .35 * soft(.5) * bump(d, .60, .07) - .5 * shut * bump(d, 0, .035);
         col[n] = dark * (1 + wet * 1.3); col[n + 1] = dark * (1 + wet * .25); col[n + 2] = dark * (1 + wet * .25);
       }
     }
