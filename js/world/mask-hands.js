@@ -1,10 +1,10 @@
-// DIETRO LA MASCHERA DELLA BADESSA: nessun volto. Un buio piu' profondo della sua testa, due occhi in fondo, e mani che si aggrappano alla maschera dall'interno,
+// DIETRO LA MASCHERA DELLA BADESSA: nessun volto, niente occhi. Solo buio, e mani che si aggrappano alla maschera dall'interno,
 // la strappano, escono e ti tirano dentro. Lo guida eclisse-duello.js (terzo taglio): start() -> update(t). Tutto e' agganciato all'osso della testa, z verso chi guarda.
 // Le mani sono quelle del muro (wall_hand.glb); l'avambraccio si allunga quanto serve per restare attaccato al buio da cui esce.
 import * as THREE from 'three';
 import { loadWallHand } from './wall-hands.js';
 
-export const TIMES = { eyes: .75, first: 1.95, second: 2.4, pull: 3.15, tear: 3.85, reach: 3.95, grab: 4.75, black: 5.5, shut: 6.75, end: 6.95 };
+export const TIMES = { breath: .6, first: 1.5, second: 1.95, pull: 2.7, tear: 3.4, reach: 3.5, grab: 4.3, black: 5.05, end: 5.5 };
 const { clamp, lerp, smoothstep: ss } = THREE.MathUtils, V3 = THREE.Vector3;
 const FINGERS = ['index', 'middle', 'ring', 'pinky'], C0 = new V3(0, .112, -.004), R0 = new V3(.086, .128, .112), PALM = .092;
 // f: flessione delle tre falangi; s: ventaglio; t: pollice; w: polso [flessione, lato] (negativo = piegato all'indietro, il palmo guarda avanti)
@@ -30,29 +30,15 @@ const NOISE = `float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758
 
 export function createMaskHands({ camera, reduced = false }) {
   const G = new THREE.Group(); G.name = 'dietro-la-maschera'; G.visible = false;
-  const U = { uT: { value: 0 }, uEyes: { value: 0 }, uLook: { value: new THREE.Vector2() }, uSmoke: { value: 0 }, uLow: { value: new THREE.Vector2() }, uFull: { value: 0 }, uFar: { value: .52 } };
-  // il buio: un velo nero teso dentro il cappuccio, subito dietro il bordo, che copre la testa del modello; gli occhi stanno mezzo metro piu' in la'.
-  // uFull: quando ci sei dentro riempie lo schermo
+  const U = { uT: { value: 0 }, uSmoke: { value: 0 }, uFull: { value: 0 } };
+  // il buio: un velo nero teso dentro il cappuccio, subito dietro il bordo, che copre la testa del modello. uFull: quando ci sei dentro riempie lo schermo
   const PROFILE = [[-.03, .02], [0, .046], [.02, .061], [.04, .060], [.08, .056], [.12, .066], [.14, .078], [.16, .087], [.18, .106], [.20, .109], [.216, .106], [.23, .08]];   // y -> z, misurati sul modello
   const depthAt = (y) => { let i = 1; while (i < PROFILE.length - 1 && PROFILE[i][0] < y) i++; const [a, b] = [PROFILE[i - 1], PROFILE[i]]; return lerp(a[1], b[1], clamp((y - a[0]) / (b[0] - a[0]), 0, 1)); };
   const veil = new THREE.PlaneGeometry(.152, .26, 10, 26).translate(0, .10, 0), vp = veil.attributes.position;
   for (let i = 0; i < vp.count; i++) { const y = vp.getY(i), x = vp.getX(i) * lerp(1, .5, ss(y, .165, .225)); vp.setX(i, x); vp.setZ(i, depthAt(y) - .012 * (x / .07) ** 2); }   // in alto si stringe col cappuccio
   const well = new THREE.Mesh(veil, new THREE.ShaderMaterial({ uniforms: U, fog: false, toneMapped: false, side: THREE.DoubleSide, transparent: true, depthWrite: true,
-    vertexShader: `uniform float uFull; varying vec3 vP, vE; const vec3 C = vec3(${C0.toArray().join()});
-      void main(){ mat4 back = inverse(modelViewMatrix); vE = (back * vec4(0., 0., 0., 1.)).xyz - C; vP = position - C; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
-        if (uFull > .5) { vec2 s = uv * 2. - 1.; vec4 v = inverse(projectionMatrix) * vec4(s, 0., 1.); vP = (back * vec4(v.xyz / v.w, 1.)).xyz - C; gl_Position = vec4(s, 0., 1.); } }`,
-    fragmentShader: `uniform float uT, uEyes, uFar; uniform vec2 uLook, uLow; varying vec3 vP, vE; ${NOISE}
-      float eye(vec2 p, float s){ p.x *= s; p = mat2(.95, -.31, .31, .95) * p; float lid = .0068 * uEyes, w = .0165, y = lid * (1. - p.x * p.x / (w * w)) * (p.y > 0. ? .62 : 1.); if (uEyes < .01) return 0.;
-        float a = smoothstep(.0045, -.0030, abs(p.y) - max(y, 0.)) * smoothstep(w, w * .45, abs(p.x)); return a * (1. - .8 * smoothstep(.0046, .0008, length((p - vec2(uLook.x * s, uLook.y) * .006) * vec2(1.25, .8)))); }
-      void main(){
-        vec3 d = normalize(vP - vE); float k = (-uFar - vP.z) / min(d.z, -.05); vec2 q = vP.xy + d.xy * k;
-        float n = fbm(q * 9. + vec2(uT * .10, -uT * .17)), haze = fbm(q * 16. - vec2(uT * .13, uT * .3));
-        vec2 a = q - uLow + vec2(.033, 0.), b = q - uLow - vec2(.033, 0.);
-        float e = (eye(a, 1.) + eye(b, -1.)) * (.25 + .85 * haze), halo = (exp(-dot(a, a) * 1500.) + exp(-dot(b, b) * 1500.)) * uEyes;
-        vec3 c = vec3(.0030, .0032, .0036) * smoothstep(.45, .85, n) * exp(-dot(q - uLow, q - uLow) * 60.);
-        c += vec3(.42, .022, .008) * e + vec3(.030, .001, .0004) * halo;
-        gl_FragColor = vec4(c, 1.);
-      }` }));
+    vertexShader: 'uniform float uFull; void main(){ gl_Position = uFull > .5 ? vec4(uv * 2. - 1., 0., 1.) : projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: 'void main(){ gl_FragColor = vec4(0., 0., 0., 1.); }' }));
   well.frustumCulled = false; G.add(well);
   // il fumo nero che ne esce: si allarga davanti a lei e sotto le mani
   const smoke = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, fog: false, toneMapped: false,
@@ -109,7 +95,7 @@ export function createMaskHands({ camera, reduced = false }) {
   const V = { ready: false, halves: [], roots };   // roots: quello che si vede, uno per uno, da preparare al caricamento
   V.load = () => V.loading ??= build().then(() => { V.ready = true; }).catch((err) => console.warn('mani della maschera non disponibili', err));
   V.attach = (head, halves) => { head.add(G); V.head = head; V.halves = halves; };
-  V.start = () => { G.visible = true; U.uEyes.value = 0; U.uSmoke.value = 0; U.uFull.value = 0; for (const h of hands) h.hold.visible = false; };
+  V.start = () => { G.visible = true; U.uSmoke.value = 0; U.uFull.value = 0; for (const h of hands) h.hold.visible = false; };
   V.stop = () => { G.visible = false; };
   // quanto e' aperta la maschera: uno spiraglio, poi due strattoni, poi via
   V.gap = (t) => .10 * ss(t, .10, .8) + .08 * ss(t, 1.2, TIMES.first) + .34 * ss(t, TIMES.pull, TIMES.pull + .2) + .48 * ss(t, TIMES.pull + .42, TIMES.pull + .62);
@@ -119,8 +105,7 @@ export function createMaskHands({ camera, reduced = false }) {
     if (!G.visible) return; U.uT.value = t;
     V.head.updateWorldMatrix(true, false); M.copy(V.head.matrixWorld).invert(); camera.updateMatrixWorld(true);
     eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(M); right.setFromMatrixColumn(camera.matrixWorld, 0).transformDirection(M); up.setFromMatrixColumn(camera.matrixWorld, 1).transformDirection(M); fwd.setFromMatrixColumn(camera.matrixWorld, 2).negate().transformDirection(M);
-    const blink = 1 - ss(t, 1.62, 1.68) * (1 - ss(t, 1.72, 1.80)); const inside = t >= TIMES.black; U.uFull.value = inside ? 1 : 0; well.material.depthTest = !inside; well.renderOrder = inside ? 30 : 0; U.uFar.value = .52 - .2 * ss(t, TIMES.black, TIMES.shut);
-    U.uEyes.value = ss(t, TIMES.eyes, TIMES.eyes + .5) * (1 - ss(t, TIMES.shut - .1, TIMES.shut)) * blink * (1 + .25 * ss(t, TIMES.pull, TIMES.tear)); U.uLook.value.set(.5 * Math.sin(t * .9), .1); U.uLow.value.set(-eye.x, C0.y - .012 - eye.y).multiplyScalar(U.uFar.value / Math.max(.12, eye.z)); if (inside) U.uLow.value.set(0, 0);
+    const inside = t >= TIMES.black; U.uFull.value = inside ? 1 : 0; well.material.depthTest = !inside; well.renderOrder = inside ? 30 : 0;
     const wide = ss(t, TIMES.reach, TIMES.black); U.uSmoke.value = .8 * ss(t, .5, 1.6) + .2 * ss(t, TIMES.tear, TIMES.grab); smoke.scale.setScalar(.17 + .07 * ss(t, .5, 3) + .16 * ss(t, TIMES.tear, TIMES.grab) + .3 * wide);
     const tall = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), side = Math.min(tall * camera.aspect, .55);
     hands.forEach((h, i) => {

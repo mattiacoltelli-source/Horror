@@ -14,7 +14,7 @@ riconosciuto e preso. Da qui il titolo e la regola di reparto: non girarsi.
   del vortice sono loro.
 - **Suor Agnese** ha dato fuoco al magazzino per chiudere la porta e si è chiusa
   dentro con loro. Poi si è girata anche lei: dietro la maschera non c'è
-  più un volto, ma un buio con due occhi in fondo e le mani dei sedici, che
+  più un volto, ma solo buio e le mani dei sedici, che
   escono e tirano dentro. Da allora fa la guardia.
 - **Il paziente 17** è l'unico non ancora preso, quindi la porta adesso è lui.
   Agnese non sa se proteggere lui o gli altri da lui.

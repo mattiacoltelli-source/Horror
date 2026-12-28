@@ -1,6 +1,6 @@
 // ECLISSE: il duello a tempo fermo del finale tradizionale, in tutte le versioni (il finale dell'onda non c'entra).
 // Il suo ultimo fendente rallenta: TIENI premuto e il tempo si ferma, le strappi la katana, tracci tre tagli col dito, il terzo le apre la maschera.
-// Dietro non c'e' un volto: un buio con due occhi in fondo, e mani che allargano la maschera, escono e ti tirano dentro (js/world/mask-hands.js). Lei non colpisce piu'.
+// Dietro non c'e' un volto: solo buio, e mani che allargano la maschera, escono e ti tirano dentro (js/world/mask-hands.js). Lei non colpisce piu'.
 // Se non premi o non tagli in tempo, il fendente continua come sempre.
 // Lo guida scare.js: begin() -> update(dt) che torna 'fallito' o 'riuscito' -> end().
 import * as THREE from 'three';
@@ -163,7 +163,7 @@ export function createEclisseDuello({ scene, camera, player, audio, lights, say,
     }
   };
   // ---- dietro la maschera: suoni a tempo, le mani, e tu che finisci dentro ----
-  const CUES = [[TIMES.eyes, 'occhi', 0], [TIMES.first + .3, 'dita', 25], [TIMES.second + .3, 'dita', 25], [TIMES.pull, 'strappo', 60], [TIMES.pull + .42, 'strappo', 90], [TIMES.reach, 'escono', 0], [TIMES.grab, 'afferra', [130, 30, 200]]];
+  const CUES = [[TIMES.breath, 'respiro', 0], [TIMES.first + .3, 'dita', 25], [TIMES.second + .3, 'dita', 25], [TIMES.pull, 'strappo', 60], [TIMES.pull + .42, 'strappo', 90], [TIMES.reach, 'escono', 0], [TIMES.grab, 'afferra', [130, 30, 200]]];
   const from = new THREE.Vector3(), goal = new THREE.Vector3(); let cue = 0;
   const taking = () => {
     while (cue < CUES.length && t >= CUES[cue][0]) { const [, name, v] = CUES[cue++]; audio.eclisse?.(name); if (v) buzz(v); if (!reduced && (name === 'strappo' || name === 'afferra')) player.addShake(name === 'afferra' ? .7 : .3); }
@@ -174,12 +174,12 @@ export function createEclisseDuello({ scene, camera, player, audio, lights, say,
     const jerk = ss(t, TIMES.grab, TIMES.grab + .16), k = jerk * .16 + .84 * ss(t, TIMES.grab + .08, TIMES.black - .1) ** 1.25, m = reduced ? .12 : 1;
     bones.head.updateWorldMatrix(true, false); goal.set(0, .112, .19); bones.head.localToWorld(goal);
     player.pos.lerpVectors(from, goal, k * m); camera.position.copy(player.pos);
-    const near = ss(t, .1, 3.6), look = Math.atan2(goal.y - player.pos.y, Math.max(.35, Math.hypot(goal.x - player.pos.x, goal.z - player.pos.z)));
-    pitch = lerp(.02, look, near); camera.fov = fov0 - 4 - (reduced ? 0 : 15 * ss(t, .3, 3.4)) + (reduced ? 0 : 22 * ss(t, TIMES.reach, TIMES.grab)); camera.updateProjectionMatrix();
+    const near = ss(t, .1, TIMES.pull), look = Math.atan2(goal.y - player.pos.y, Math.max(.35, Math.hypot(goal.x - player.pos.x, goal.z - player.pos.z)));
+    pitch = lerp(.02, look, near); camera.fov = fov0 - 4 - (reduced ? 0 : 15 * ss(t, .3, TIMES.pull)) + (reduced ? 0 : 22 * ss(t, TIMES.reach, TIMES.grab)); camera.updateProjectionMatrix();
     beyond.update(t);
     sun.material.uniforms.uPow.value = 1.15 - 1.07 * ss(t, .1, 1.7); dust.material.opacity = .8 * (1 - ss(t, TIMES.reach, TIMES.black));
     FILTRO.dark = .72 + .18 * ss(t, .1, 1.6);
-    FILTRO.out = Math.max(ss(t, TIMES.shut, TIMES.end - .05), reduced && t < TIMES.black ? ss(t, TIMES.grab + .05, TIMES.grab + .4) : 0);
+    FILTRO.out = reduced ? ss(t, TIMES.grab + .05, TIMES.grab + .4) : 0;
     placeKatana(1 - ss(t, TIMES.reach, TIMES.grab));
     if (t >= TIMES.grab) hands.hide();
     return t >= TIMES.end ? 'riuscito' : null;

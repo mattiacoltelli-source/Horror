@@ -289,7 +289,7 @@ export function createAudio() {
       if (kind === 'taglio') { hiss('bandpass', 1100, 7000, 1.2, .85, .02, .27); tone('triangle', 3120, 3060, .08, .004, .9, .06); tone('sine', 92, 30, .85, .005, .55, .07); }
       if (kind === 'maschera') { [0, .05, .13, .25].forEach((at, i) => hiss('highpass', 2800 + i * 800, 5200, .8, .55 - i * .09, .002, .1, at)); tone('sine', 120, 28, .9, .004, 1.2); tone('sine', 4100, 4070, .034, .01, 1.7, .1); }
       // dietro la maschera: un respiro dal fondo, unghie sull'acciaio, lo strappo, l'aria risucchiata, la presa
-      if (kind === 'occhi') { hiss('bandpass', 260, 520, 2.2, .30, .9, 1.7); tone('sine', 52, 38, .42, .5, 2.4); tone('sine', 233, 220, .03, .8, 2.6); }
+      if (kind === 'respiro') { hiss('bandpass', 260, 520, 2.2, .30, .9, 1.7); tone('sine', 52, 38, .42, .5, 2.4); tone('sine', 233, 220, .03, .8, 2.6); }
       if (kind === 'dita') { [0, .07, .13, .2].forEach((at, i) => hiss('bandpass', 3400 - i * 340, 2300, 7, .34, .002, .09, at)); hiss('bandpass', 2100, 3300, 9, .12, .1, .5, .22); }
       if (kind === 'strappo') { hiss('highpass', 2500, 4800, .8, .5, .002, .16); hiss('bandpass', 520, 190, 1.4, .5, .01, .34); tone('sine', 104, 34, .8, .004, .5); tone('triangle', 1480, 1120, .07, .003, .7); }
       if (kind === 'escono') { hiss('bandpass', 180, 2600, .9, .8, .7, .95); tone('sine', 34, 82, .5, .6, .85); }
