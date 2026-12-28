@@ -1,5 +1,5 @@
 // L'OCCHIO dell'arena, in 3D: un globo di carne che avvolge il bulbo, palpebre a doppio cercine che battono, cornea lucida sopra l'iride
-// di brace, spine d'osso con il loro collare e una criniera di nervi ramificati all'indietro. Guarda in +Z, centrato nell'origine.
+// di brace e una criniera di nervi ramificati all'indietro. Guarda in +Z, centrato nell'origine.
 // Le immagini (carne, sclera, iride) sono in ./occhio/.
 import * as THREE from 'three';
 
@@ -63,7 +63,6 @@ function shell(R, mat) {
   const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.name = 'carne';
   const bump = (s, c, w) => Math.exp(-(((s - c) / w) ** 2));
   const body = (th) => 1.40 - .10 * smoothstep(th, 1.9, 3.14);   // raggio della nuca
-  mesh.userData.radius = (th, x, y, z) => R * (body(th) + .035 * lump(x, y, z));
   mesh.userData.set = (open) => {
     for (let i = 0; i <= NA; i++) {
       const f = i / NA * Math.PI * 2, c = Math.cos(f), s = Math.sin(f);
@@ -116,18 +115,6 @@ function nerve(mat, { root, dir, len, radius, phase, droop, NS = 24, NR = 8 }) {
   return mesh;
 }
 
-// una spina: cono appena ricurvo, scuro alla base e avorio in punta
-function horn() {
-  const g = new THREE.CylinderGeometry(0, 1, 1, 12, 10, true).translate(0, .5, 0), p = g.attributes.position, col = new Float32Array(p.count * 3), a = new THREE.Color(0x2e1a14), b = new THREE.Color(0xb59a70), c = new THREE.Color();
-  for (let i = 0; i < p.count; i++) {
-    const y = p.getY(i), ring = 1 + .07 * Math.sin(y * 34), taper = Math.pow(1 - y, .25);
-    p.setXYZ(i, p.getX(i) * ring * taper, y, p.getZ(i) * ring * taper - .24 * y * y);
-    c.copy(a).lerp(b, smoothstep(y, .05, .6)).multiplyScalar(.85 + .15 * Math.sin(y * 34 + p.getX(i) * 9)); col.set([c.r, c.g, c.b], i * 3);
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
-  return g;
-}
-
 export async function createEye({ R = .55 } = {}) {
   const loader = new THREE.TextureLoader(), load = (n, wrap = true) => loader.loadAsync(new URL(`./occhio/${n}.webp`, import.meta.url).href)
     .then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; });
@@ -139,19 +126,7 @@ export async function createEye({ R = .55 } = {}) {
   const skin = flesh(carne, .9 / R * .55, [1.35, 1.1, 1.2], .55), head = shell(R, skin); group.add(head);
   const red = flesh(carne, 1.6, [1.5, .55, .55], .8);
 
-  // le spine, ciascuna col suo collare di carne; due giri intorno all'occhio
-  const bone = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .42 }), spine = horn();
-  const collarGeo = new THREE.TorusGeometry(1, .42, 10, 24); collarGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(collarGeo.attributes.position.count * 3).fill(1), 3));
-  const H = (i) => { const x = Math.sin(i * 127.1) * 43758.5; return x - Math.floor(x); };
-  const spines = [...Array.from({ length: 13 }, (_, i) => [1.02 + .08 * (H(i) - .5), i / 13 * Math.PI * 2 + .2, .34 + .16 * H(i + 20)]), ...Array.from({ length: 7 }, (_, i) => [1.62 + .2 * H(i + 40), i / 7 * Math.PI * 2 + .55, .22 + .14 * H(i + 60)])];
-  for (const [th, ph, len] of spines) {
-    const x = Math.sin(th) * Math.cos(ph), y = Math.sin(th) * Math.sin(ph), z = Math.cos(th), n = V(x, y, z), r = head.userData.radius(th, x, y, z);
-    const out = V(x, y, z + .28).normalize(), m = new THREE.Mesh(spine, bone), w = R * len * .31;
-    m.position.copy(n).multiplyScalar(r - R * .04);
-    m.quaternion.setFromUnitVectors(V(0, 1, 0), out); m.rotateY(Math.atan2(-x, y) * .3); m.scale.set(w, R * len * 1.25, w); group.add(m);
-    const c = new THREE.Mesh(collarGeo, skin); c.position.copy(n).multiplyScalar(r - R * .015); c.quaternion.setFromUnitVectors(V(0, 0, 1), n); c.scale.setScalar(w * .9); group.add(c);
-  }
-
+  const H = (i) => { const x = Math.sin(i * 127.1) * 43758.5; return x - Math.floor(x); };   // caso ripetibile
   // la criniera: tronchi dalla nuca, rivolti all'indietro, con due rami ciascuno
   const nerves = [], N = 17;
   for (let i = 0; i < N; i++) {
