@@ -274,7 +274,7 @@ export const ANIMS = {
   idle: { name: 'Riposo', loop: true, at: IDLE },
   walkSlow: { name: 'Camminata lenta', loop: true, at: drag(2.3, .24, .05) },
   walk: { name: 'Camminata', loop: true, at: drag(1.5, .34, .075) },
-  stalk: { name: 'Passo curvo', loop: true, at: (t) => { const p = drag(2, .3, .06)(t); return { ...p, spine: [.34, p.spine[1], p.spine[2]], chest: [.2, p.chest[1], p.chest[2]], head: [.2, p.head[1], 0], rh: [-.45, .9, .36], blade: [-.2, -.62, .76], flat: [1, 0, 0], re: [-1, -.1, -.5] }; } },
+  stalk: { name: 'Passo curvo', loop: true, at: (t) => { const p = drag(2, .3, .06)(t); return { ...p, spine: [.34, p.spine[1], p.spine[2]], chest: [.2, p.chest[1], p.chest[2]], head: [.2, p.head[1], 0], rh: [-.52, .78, -.16 + Math.sin(t * Math.PI) * .025], blade: [-.22, -.75, -.62], flat: [1, 0, 0], re: [-.8, .3, -.5] }; } },
   run: { name: 'Corsa', loop: true, at: gait(.78, .5, .3, { hip: [0, -.04, 0], spine: [.3, 0, 0], head: [-.1, 0, 0], rh: [-.54, 1.1, .08], blade: [-.42, -.42, -.8], re: [-1, -.2, -.6], lh: [.46, 1.2, .1] }) },
   ready: { name: 'Carica', loop: true, at: held(HIGH, 1.1, { ...HIGH, hip: [0, -.08, 0], head: [.2, .06, 0], rh: [-.26, 1.3, .46], blade: [-.34, .9, .2], re: [-1, -.5, .1], le: [.8, -.6, .1] }) },
   colpo: { name: 'Colpo a due mani', len: 3.75, at: swing(COLPO) },
