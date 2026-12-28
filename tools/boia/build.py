@@ -85,7 +85,8 @@ def bake(tile, rows, kind, power):
     cx, hw = (l + r) / 2, (r - l) / 2
     zc, hd = (zf + zb) / 2, (zb - zf) / 2
     sz = zc - hd * ez
-    fu = cx + hw * ex * .9
+    fu = cx + hw * ex * .9; yr = y
+    if kind == 'leg': y = np.maximum(y, 618 + (618 - y) * .3)
     front_c = sample(PH['front'][0], fu, y); back_c = sample(PH['back'][0], BCX - (fu - CX), y)
     frac = np.clip((sz - (zc - hd)) / np.maximum(1, 2 * hd), 0, 1)
     if kind == 'arm':
@@ -98,16 +99,19 @@ def bake(tile, rows, kind, power):
     if kind == 'leg': ws = ws * np.clip((y - 590) / 25, 0, 1) + 1e-4
     tot = wf + wb + ws
     col = (front_c * wf[..., None] + back_c * wb[..., None] + side_c * ws[..., None]) / tot[..., None]
+    if kind == 'leg':                                                 # sopra lo stivale la foto mostra la veste: calzoni presi dallo spacco nella vista di lato
+        t = np.clip((yr - 590) / 26, 0, 1)[..., None]; col = col * t + sample(side, 135 + np.abs(th * 22 % 32 - 16), 456 + np.abs((yr - 456) % 112 - 56)) * 1.35 * (1 - t); y = yr
     au = np.clip(cx + hw * np.arctan2(c, np.abs(sn)) / (math.pi / 2) * .86, l + 2, np.maximum(l + 2, r - 2))
     af = sample(mf[..., None].astype(np.float32), au, y)[..., 0]
     ab = sample(mb[..., None].astype(np.float32), BCX - (au - CX), y)[..., 0]
     alpha = np.where(sn >= 0, af, ab)
     if kind == 'arm' and ry[0] < 200:                                 # la cima della spalla sta sotto il mantello: stoffa, non pelle
         cloth = sample(PH['back'][0], 190 + np.abs((fu * 2 % 90) - 45), 236 + np.abs((y * 2 % 80) - 40))
-        t = np.clip((204 - y) / 12, 0, 1)[..., None]; col = col * (1 - t) + cloth * t
+        t = np.clip((192 - y) / 6, 0, 1)[..., None]; col = col * (1 - t) + cloth * t
     if kind in ('arm', 'head') or (kind == 'body' and ry[0] < 200):
         top = y < ry[0] + 12; alpha = np.where(top, 1, alpha)         # niente fori in cima
         if kind == 'head': col = np.where(top[..., None], sample(PH['back'][0], BCX - (fu - CX) * .5, y + 14), col)
+    if kind == 'leg': alpha = np.ones_like(alpha)
     atlas[ty:ty + th_, tx:tx + tw, :3] = col; atlas[ty:ty + th_, tx:tx + tw, 3] = alpha * 255
     for k in range(1, 4):                                             # margine: niente righe scure fra un pezzo e l'altro
         if ty - k >= 0: atlas[ty - k, tx:tx + tw] = atlas[ty, tx:tx + tw]
@@ -203,8 +207,6 @@ loft((4, 4, 504, 180), 'head', [(214, 28), (252, 46), (266, 95), (280, 132), (26
      [(31, 130, 170), (50, 105, 200), (90, 85, 212), (125, 100, 222), (160, 110, 232)], w_head)
 loft((4, 192, 504, 220), 'body', [(165, 130), (265, 130), (305, 155), (348, 198), (305, 238), (294, 305), (133, 305), (128, 240), (98, 185), (110, 158), (150, 138)], 140, 305, 6,
      [(140, 125, 215), (175, 108, 245), (230, 104, 235), (270, 108, 218), (305, 102, 228)], w_torso)
-loft((4, 420, 504, 450), 'body', [(132, 296), (296, 296), (312, 360), (336, 480), (350, 600), (345, 642), (214, 628), (82, 615), (78, 590), (105, 480), (126, 360)], 298, 640, 7,
-     [(298, 102, 230), (400, 96, 242), (500, 92, 255), (590, 98, 266), (640, 105, 262)], w_skirt, cap=False)
 for s, up, low in (('R', [(108, 172), (150, 182), (138, 255), (112, 312), (52, 302), (68, 255), (88, 195)], [(52, 292), (112, 300), (90, 370), (88, 402), (80, 446), (32, 440), (36, 390), (50, 335)]),
                    ('L', [(320, 172), (280, 185), (292, 255), (318, 314), (376, 300), (360, 250), (342, 192)], [(378, 292), (318, 304), (338, 370), (340, 402), (348, 446), (396, 438), (390, 390), (380, 335)])):
     row = 0 if s == 'R' else 1
@@ -216,12 +218,6 @@ for s, pl, inner, outer in (('R', [(122, 560), (178, 560), (174, 640), (170, 702
     loft((516, 4 if s == 'R' else 452, 248, 440), 'leg', pl, 345, 700, 7, [(345, 122, 205), (520, 130, 205), (600, 140, 218), (655, 134, 222), (676, 112, 224), (700, 108, 222)], w_leg(s),
          hidden=([(345, lo, hi), (520, lo - 4, hi - 4) if s == 'R' else (520, lo + 4, hi + 4), (598, 124, 176) if s == 'R' else (598, 252, 306)], 598), power=2.1)
 
-def pale(x0, y0, x1, y1):                                             # resti del fondo chiaro fra gli strappi: stoffa scura presa li' accanto
-    t = atlas[y0:y1, x0:x1]; c = t[..., :3]; m = (c.min(2) > 92) & (c.max(2) - c.min(2) < 34)
-    m = np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(9))) > 0
-    t[..., :3] = bleed(c, ~m, 60)
-    soft = np.asarray(Image.fromarray(np.clip(c, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(2)), np.float32); t[m, :3] = soft[m]
-pale(4, 660, 508, 870)
 Image.fromarray(np.clip(atlas, 0, 255).astype(np.uint8), 'RGBA').save(f'{OUT}/boia.webp', quality=88, method=6, exact=True)
 out_v = [round(float(q), 4) for q in V]; out_uv, out_si, out_sw, out_i = UV, SI, SW, IDX
 
