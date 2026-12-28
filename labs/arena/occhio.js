@@ -1,186 +1,199 @@
-// L'OCCHIO dell'arena, in 3D: bulbo con cornea sporgente, iride di brace con la pupilla a fessura, palpebre di carne che battono,
-// spine d'osso sul bordo dell'orbita e un fascio di nervi che si contorce dietro. Guarda in +Z, centrato nell'origine, raggio del bulbo R.
+// L'OCCHIO dell'arena, in 3D: un globo di carne che avvolge il bulbo, palpebre a doppio cercine che battono, cornea lucida sopra l'iride
+// di brace, spine d'osso con il loro collare e una criniera di nervi ramificati all'indietro. Guarda in +Z, centrato nell'origine.
+// Le immagini (carne, sclera, iride) sono in ./occhio/.
 import * as THREE from 'three';
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const NOISE = `
-float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
-  return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
-             mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
-float fbm(vec3 p){ return .55 * n3(p) + .28 * n3(p * 2.13) + .17 * n3(p * 4.41); }
+const TRI = `
+vec3 tri(sampler2D t, vec3 p, vec3 n) { vec3 w = pow(abs(n), vec3(4.)); w /= w.x + w.y + w.z;
+  return texture2D(t, p.yz).rgb * w.x + texture2D(t, p.zx).rgb * w.y + texture2D(t, p.xy).rgb * w.z; }
 `;
-// materiale standard con colore (e luce propria) calcolati dal punto dell'oggetto
-function painted(params, head, color, emissive = '', uniforms = {}) {
+// materiale fisico con il colore (e la luce propria) calcolati dal punto e dalla normale dell'oggetto
+function painted(params, key, head, color, after, uniforms) {
   const m = new THREE.MeshPhysicalMaterial(params);
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
-    s.vertexShader = 'varying vec3 vP; varying vec3 vEye;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz - position;');
-    s.fragmentShader = 'varying vec3 vP; varying vec3 vEye;\n' + NOISE + head + s.fragmentShader
+    s.vertexShader = 'varying vec3 vP, vN, vEye;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vN = normal; vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz - position;');
+    s.fragmentShader = 'varying vec3 vP, vN, vEye;\n' + TRI + head + s.fragmentShader
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + color)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + emissive);
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + after);
   };
-  m.customProgramCacheKey = () => color;
+  m.customProgramCacheKey = () => key;
   return m;
 }
+// la carne: l'immagine proiettata sui tre assi; le sue luci e ombre fanno anche il rilievo
+const flesh = (map, scale, tint, gloss = .55) => painted({ roughness: .46, clearcoat: gloss, clearcoatRoughness: .36, vertexColors: true }, 'carne-occhio', 'uniform sampler2D uMap; uniform float uScale; uniform vec3 uTint; float gH;\n',
+  'vec3 tx = tri(uMap, vP * uScale, normalize(vN)); gH = dot(tx, vec3(.3, .55, .15)); diffuseColor.rgb = tx * uTint * vColor.rgb;',
+  `{ vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
+     normal = normalize(abs(det) * normal - sign(det) * (dFdx(gH) * r1 + dFdy(gH) * r2) * .09); }`,
+  { uMap: { value: map }, uScale: { value: scale }, uTint: { value: new THREE.Color(...tint) } });
 
-// ---- il bulbo: sclera venata, iride fonda (parallasse) con fibre di brace, pupilla a fessura che si stringe ----
-function ball(R, U) {
+// ---- il bulbo: sclera venata, iride un filo sotto la cornea, pupilla che si stringe e si allarga ----
+function ball(R, maps, U) {
   const g = new THREE.SphereGeometry(R, 96, 72).rotateX(Math.PI / 2), p = g.attributes.position, v = V();
-  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 1 + .085 * smoothstep(v.z / R, .80, 1); p.setXYZ(i, v.x * k, v.y * k, v.z * k); }   // la cornea sporge
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); v.multiplyScalar(1 + .085 * smoothstep(v.z / R, .80, 1)); p.setXYZ(i, v.x, v.y, v.z); }   // la cornea sporge
   g.computeVertexNormals();
-  const mat = painted({ roughness: .22, metalness: 0, clearcoat: 1, clearcoatRoughness: .04 }, 'uniform float uPupil, uTime, uGlow; vec3 gGlow;\n', `
+  const mat = painted({ roughness: .2, clearcoat: 1, clearcoatRoughness: .03 }, 'bulbo-occhio', 'uniform sampler2D uSclera, uIris; uniform float uPupil, uGlow; vec3 gGlow;\n', `
     vec3 d = normalize(vP), v = normalize(vEye);
-    float front = smoothstep(.55, .75, d.z);
-    // sclera: avorio malato, piu' scura e rossa verso il fondo, con vene ramificate che vanno verso l'iride
-    vec3 w = d * 3.2 + vec3(fbm(d * 4.), fbm(d * 4. + 7.), fbm(d * 4. + 13.)) * 1.4;
-    float vein = pow(1. - abs(n3(w * 1.7) * 2. - 1.), 14.) + .7 * pow(1. - abs(n3(w * 4.3) * 2. - 1.), 18.);
-    float back = smoothstep(.85, -.2, d.z);
-    vec3 col = mix(vec3(.56, .45, .36), vec3(.20, .045, .035), back);
-    col *= .8 + .35 * fbm(d * 9.);
-    col = mix(col, vec3(.22, .006, .008), clamp(vein * (.55 + back), 0., 1.) * (1. - smoothstep(.80, .87, d.z)));
-    // iride: il punto e' preso un po' dentro il bulbo, secondo da dove si guarda
-    vec2 q = d.xy - v.xy / max(.45, v.z) * .10 * front;
-    float r = length(q) / .52, a = atan(q.y, q.x);
-    float fib = fbm(vec3(cos(a) * 14., sin(a) * 14., r * 2.6 - fbm(vec3(q * 9., 1.)) * 1.5));
-    float fine = n3(vec3(cos(a) * 46., sin(a) * 46., r * 5.));
-    vec3 iris = mix(vec3(1.0, .50, .03), vec3(.62, .07, .0), smoothstep(.25, .8, r));
-    iris *= .25 + 1.5 * smoothstep(.34, .72, fib) + .5 * smoothstep(.6, .9, fine);
-    iris = mix(iris, vec3(.05, .004, .0), smoothstep(.76, .99, r));
-    // fessura verticale dal bordo frastagliato
-    float slit = length(q / vec2(uPupil * .30, .41)) + (fbm(vec3(q * 30., 2.)) - .5) * .28;
-    float pup = 1. - smoothstep(.90, 1.04, slit);
-    float inIris = (1. - smoothstep(.97, 1.04, r)) * step(0., d.z);
-    gGlow = iris * inIris * (1. - pup) * (uGlow + .12 * sin(uTime * 2.3 + r * 9.)) + vec3(1., .45, .05) * exp(-pow((slit - 1.1) / .09, 2.)) * inIris * .5 * uGlow;
-    col = mix(col, iris * .5, inIris);
-    col = mix(col, vec3(0.), pup * inIris);
-    col *= 1. - .55 * exp(-pow((r - 1.04) / .05, 2.)) * front;
-    diffuseColor.rgb = col;`, 'totalEmissiveRadiance += gGlow;', U);
+    float back = smoothstep(.75, .0, d.z);
+    vec3 col = tri(uSclera, d * .78 + .13, d);
+    col = mix(col, vec3(dot(col, vec3(.33))), .12) * .92;
+    col = mix(col, col * vec3(.72, .22, .2), back);
+    vec2 q = (d.xy - v.xy / max(.5, v.z) * .07 * smoothstep(.6, .8, d.z)) / .465;   // l'iride e' dietro la cornea: scorre con lo sguardo
+    float r = length(q), chord = sqrt(max(.04, 1. - q.y * q.y)), x = abs(q.x) / chord;
+    float w0 = .125, w = w0 * uPupil;
+    x = x < w ? x * w0 / w : w0 + (x - w) * (1. - w0) / (1. - w);
+    vec2 uv = .5 + .474 * vec2(sign(q.x) * min(x, 1.) * chord, q.y);
+    vec3 iris = texture2D(uIris, uv).rgb;
+    float inIris = (1. - smoothstep(.94, 1.0, r)) * step(0., d.z);
+    gGlow = iris * inIris * uGlow;
+    col = mix(col, iris * .75, inIris);
+    col *= 1. - .5 * exp(-pow((r - 1.0) / .06, 2.)) * step(0., d.z);
+    diffuseColor.rgb = col;`, 'totalEmissiveRadiance += gGlow;', { uSclera: { value: maps.sclera }, uIris: { value: maps.iride }, ...U });
   const m = new THREE.Mesh(g, mat); m.name = 'bulbo';
   return m;
 }
 
-const FLESH = `
-  float big = fbm(vP * 4.5), fine = fbm(vP * 19.);
-  float fold = pow(1. - abs(n3(vP * vec3(5., 13., 5.) + big * 2.) * 2. - 1.), 6.);
-  vec3 skin = mix(vec3(.12, .028, .040), vec3(.33, .13, .11), smoothstep(.32, .72, big));
-  skin = mix(skin, vec3(.045, .008, .018), fold * .75);
-  diffuseColor.rgb = skin * (.65 + .7 * fine) * vColor.rgb;`;
-const flesh = () => painted({ roughness: .48, clearcoat: .55, clearcoatRoughness: .3, vertexColors: true, side: THREE.DoubleSide }, '', FLESH);
-
-// ---- una palpebra: dal margine sul bulbo (si apre e si chiude) al bordo fisso dell'orbita, con la piega ----
-function lid(R, side, mat) {
-  const NU = 56, NV = 14, pos = new Float32Array((NU + 1) * (NV + 1) * 3), col = new Float32Array(pos.length), idx = [];
-  for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) { const a = i * (NV + 1) + j, b = a + NV + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
-  for (let i = 0; i <= NU; i++) for (let j = 0; j <= NV; j++) { const c = j === 0 ? [1.9, .55, .55] : j === 1 ? [1.5, .7, .7] : j > NV - 3 ? [.45, .4, .45] : [1, 1, 1]; col.set(c, (i * (NV + 1) + j) * 3); }
+// ---- il globo di carne: dal margine delle palpebre (sul bulbo) fino alla nuca, in un pezzo solo ----
+const lump = (x, y, z) => Math.sin(x * 9 + y * 4) * Math.sin(y * 11 - z * 7) * .6 + Math.sin(z * 17 + x * 13) * Math.sin(y * 19 + z * 3) * .4;
+function shell(R, mat) {
+  const NA = 96, NT = 56, pos = new Float32Array((NA + 1) * (NT + 1) * 3), col = new Float32Array(pos.length), idx = [];
+  for (let i = 0; i < NA; i++) for (let j = 0; j < NT; j++) { const a = i * (NT + 1) + j, b = a + NT + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
   const g = new THREE.BufferGeometry(); g.setIndex(idx); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false;
-  const margin = (u, open, out) => {   // u: da un angolo all'altro
-    const az = lerp(-1.22, 1.22, u), s = Math.pow(Math.sin(Math.PI * u), .75);
-    const el = side * s * lerp(-.02, side > 0 ? .62 : .50, open) + (u - .5) * .10;
-    const r = R * (1.085 + .035 * s);
-    return out.set(Math.sin(az) * Math.cos(el) * r, Math.sin(el) * r, Math.cos(az) * Math.cos(el) * r);
-  };
-  const a = V(), b = V(), p = V();
+  const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.name = 'carne';
+  const bump = (s, c, w) => Math.exp(-(((s - c) / w) ** 2));
+  const body = (th) => 1.40 - .10 * smoothstep(th, 1.9, 3.14);   // raggio della nuca
+  mesh.userData.radius = (th, x, y, z) => R * (body(th) + .035 * lump(x, y, z));
   mesh.userData.set = (open) => {
-    for (let i = 0; i <= NU; i++) {
-      const u = i / NU, th = Math.PI * (1 - u), s = Math.sin(th);
-      margin(u, open, a);
-      b.set(Math.cos(th) * R * 1.30, side * s * R * 1.14 + (u - .5) * .10 * R, R * (.30 - .12 * Math.abs(Math.cos(th))));
-      for (let j = 0; j <= NV; j++) {
-        const t = j / NV;
-        p.copy(a).lerp(b, t);
-        const bulge = Math.sin(Math.PI * Math.min(1, t * 1.15));
-        const len = p.length(), want = R * (1.10 + .13 * bulge + .045 * Math.sin(t * 15) * bulge + .025 * Math.sin(u * 31 + side * 2) * t);
-        if (len < want) p.multiplyScalar(want / len);
-        if (j === 0) p.copy(a).multiplyScalar(.965);
-        if (j === NV) p.z -= .12 * R;
-        pos.set([p.x, p.y, p.z], (i * (NV + 1) + j) * 3);
+    for (let i = 0; i <= NA; i++) {
+      const f = i / NA * Math.PI * 2, c = Math.cos(f), s = Math.sin(f);
+      // il margine: a mandorla larga, piu' alto in su che in giu'. Chiudendo, ogni punto scorre sul suo meridiano (gli angoli restano)
+      const az = .93 * Math.sign(c) * Math.abs(c) ** .9, el = Math.sign(s) * Math.abs(s) ** 1.05 * (s > 0 ? .70 : .60) + .02 * c;
+      const mx = Math.sin(az) * Math.cos(el), my = Math.sin(el), mz = Math.cos(az) * Math.cos(el);
+      const ph = Math.atan2(my, mx), wide = Math.acos(clamp(mz, -1, 1)), th0 = lerp(Math.min(wide, .012 / Math.max(.012, Math.abs(Math.sin(ph)))), wide, open);
+      for (let j = 0; j <= NT; j++) {
+        const t = j / NT, tt = t * t * .45 + t * .55, th = lerp(th0, Math.PI, tt), d0 = th - th0;
+        const x = Math.sin(th) * Math.cos(ph), y = Math.sin(th) * Math.sin(ph), z = Math.cos(th), d = d0 + (.035 * Math.sin(ph * 5 + 1) + .02 * Math.sin(ph * 13) + .025 * lump(x * .8, y * .8, z)) * smoothstep(d0, .03, .3), k = smoothstep(d, .02, .75);
+        let r = lerp(1.095, body(th), k) + .13 * bump(d, .085, .065) - .045 * bump(d, .22, .045) + .15 * bump(d, .40, .10) - .05 * bump(d, .60, .06) + .06 * bump(d, .75, .08);
+        r += (.035 * lump(x, y, z) + .014 * lump(y * 3, z * 3, x * 3)) * smoothstep(d, .1, .5) + .012 * Math.sin(ph * 23 + d * 9) * bump(d, .42, .2);
+        if (j === 0) r = 1.04;
+        const n = (i * (NT + 1) + j) * 3;
+        pos[n] = x * r * R; pos[n + 1] = y * r * R; pos[n + 2] = z * r * R * (z < 0 ? 1 - .28 * z : 1);
+        const wet = bump(d, .05, .06), dark = 1 - .45 * bump(d, .22, .05) - .35 * bump(d, .60, .07);
+        col[n] = dark * (1 + wet * 1.3); col[n + 1] = dark * (1 + wet * .25); col[n + 2] = dark * (1 + wet * .25);
       }
     }
-    g.attributes.position.needsUpdate = true; g.computeVertexNormals();
+    g.attributes.position.needsUpdate = g.attributes.color.needsUpdate = true; g.computeVertexNormals();
   };
-  mesh.userData.margin = margin; mesh.userData.set(1);
+  mesh.userData.set(1);
   return mesh;
 }
 
-// ---- un nervo: tubo che si assottiglia e ondeggia ----
-function nerve(R, mat, { root, dir, len, radius, phase, droop }) {
-  const NS = 26, NR = 9, pos = new Float32Array((NS + 1) * (NR + 1) * 3), col = new Float32Array(pos.length).fill(1), idx = [];
+// ---- un nervo: tubo che si assottiglia e ondeggia; root(out) dice da dove parte (i rami partono dal loro tronco) ----
+function nerve(mat, { root, dir, len, radius, phase, droop, NS = 24, NR = 8 }) {
+  const pos = new Float32Array((NS + 1) * (NR + 1) * 3), col = new Float32Array(pos.length).fill(1), idx = [], path = Array.from({ length: NS + 1 }, V);
   for (let i = 0; i < NS; i++) for (let j = 0; j < NR; j++) { const a = i * (NR + 1) + j, b = a + NR + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
   const g = new THREE.BufferGeometry(); g.setIndex(idx); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false;
-  const c = V(), d = V(), n = V(), bi = V(), UP = V(0, 1, 0);
+  const c = V(), d = V(), n = V(), bi = V(), UP = V(0, 1, 0), X = V(1, 0, 0);
   mesh.userData.set = (t, stir) => {
-    c.copy(root);
+    root(c);
     for (let i = 0; i <= NS; i++) {
-      const s = i / NS;
+      const s = i / NS; path[i].copy(c);
       d.copy(dir);
-      d.x += Math.sin(t * 1.7 - s * 6 + phase) * .85 * s * stir; d.y += Math.cos(t * 1.3 - s * 5 + phase * 2) * .6 * s * stir - droop * s * 1.5;
+      const curl = Math.min(1, s * 1.6) * stir;
+      d.x += (Math.sin(t * 1.7 - s * 9 + phase) * .55 + Math.sin(t * .9 - s * 17 + phase * 3) * .3) * curl;
+      d.y += (Math.cos(t * 1.3 - s * 8 + phase * 2) * .5 + Math.sin(s * 15 - t * 1.1 + phase) * .25) * curl - droop * s * s * 1.6;
       d.normalize();
-      n.crossVectors(d, Math.abs(d.y) > .93 ? V(1, 0, 0) : UP).normalize(); bi.crossVectors(d, n);
-      const r = radius * Math.pow(1 - s, .85) * (1 + .18 * Math.sin(s * 34 + phase)) + .006;
-      for (let j = 0; j <= NR; j++) { const q = j / NR * Math.PI * 2, k = (i * (NR + 1) + j) * 3; pos[k] = c.x + (n.x * Math.cos(q) + bi.x * Math.sin(q)) * r; pos[k + 1] = c.y + (n.y * Math.cos(q) + bi.y * Math.sin(q)) * r; pos[k + 2] = c.z + (n.z * Math.cos(q) + bi.z * Math.sin(q)) * r; }
+      n.crossVectors(d, Math.abs(d.y) > .93 ? X : UP).normalize(); bi.crossVectors(d, n);
+      const r = radius * Math.pow(1 - s, .8) * (1 + .16 * Math.sin(s * 31 + phase)) + .004;
+      for (let j = 0; j <= NR; j++) { const q = j / NR * Math.PI * 2, co = Math.cos(q) * r, si = Math.sin(q) * r, k = (i * (NR + 1) + j) * 3; pos[k] = c.x + n.x * co + bi.x * si; pos[k + 1] = c.y + n.y * co + bi.y * si; pos[k + 2] = c.z + n.z * co + bi.z * si; }
       c.addScaledVector(d, len / NS);
     }
     g.attributes.position.needsUpdate = true; g.computeVertexNormals();
   };
-  mesh.userData.set(0, 1);
+  mesh.userData.path = path;
   return mesh;
 }
 
-export function createEye({ R = .62 } = {}) {
-  const group = new THREE.Group(); group.name = 'occhio-3d';
-  const U = { uPupil: { value: .45 }, uTime: { value: 0 }, uGlow: { value: .75 } };
-  const eye = ball(R, U); group.add(eye);
-  const skin = flesh(), lids = [lid(R, 1, skin), lid(R, -1, skin)]; group.add(...lids);
-  // l'orbita: un anello di carne a grumi che chiude il raccordo, e il sacco dietro
-  const collar = (geo, place) => { const p = geo.attributes.position, v = V(), c = new Float32Array(p.count * 3);
-    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 1 + .07 * Math.sin(v.x * 17 + v.y * 9) * Math.sin(v.y * 21 - v.z * 13) + .05 * Math.sin(v.z * 27 + v.x * 11); v.multiplyScalar(k); p.setXYZ(i, v.x, v.y, v.z); c.set([1, 1, 1], i * 3); }
-    geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); geo.computeVertexNormals(); const m = new THREE.Mesh(geo, skin); place(m); group.add(m); return m; };
-  collar(new THREE.TorusGeometry(R * 1.22, R * .17, 16, 72), (m) => { m.scale.set(1.04, .93, 1); m.position.z = R * .13; });
-  collar(new THREE.SphereGeometry(R * 1.2, 56, 36, 0, Math.PI * 2, Math.PI * .5, Math.PI * .5).rotateX(Math.PI / 2), (m) => { m.scale.set(1.04, .93, .95); m.position.z = R * .14; });
-  // spine d'osso intorno all'orbita
-  const bone = new THREE.MeshStandardMaterial({ color: 0x8d7b62, roughness: .55 }), spine = new THREE.ConeGeometry(1, 1, 7).translate(0, .5, 0);
-  for (let i = 0; i < 19; i++) {
-    const a = i / 19 * Math.PI * 2 + .13, big = Math.sin(a) > .2 ? 1 : .6, m = new THREE.Mesh(spine, bone);
-    const out = V(Math.cos(a) * .9, Math.sin(a) * .9, -.35 + .2 * Math.sin(i * 7)).normalize();
-    m.position.set(Math.cos(a) * R * 1.3, Math.sin(a) * R * 1.17, R * .08); m.quaternion.setFromUnitVectors(V(0, 1, 0), out);
-    m.scale.set(R * .055 * big, R * (.25 + .22 * Math.abs(Math.sin(i * 4.7))) * big, R * .055 * big); group.add(m);
+// una spina: cono appena ricurvo, scuro alla base e avorio in punta
+function horn() {
+  const g = new THREE.CylinderGeometry(0, 1, 1, 12, 10, true).translate(0, .5, 0), p = g.attributes.position, col = new Float32Array(p.count * 3), a = new THREE.Color(0x2e1a14), b = new THREE.Color(0xb59a70), c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i), ring = 1 + .07 * Math.sin(y * 34), taper = Math.pow(1 - y, .25);
+    p.setXYZ(i, p.getX(i) * ring * taper, y, p.getZ(i) * ring * taper - .24 * y * y);
+    c.copy(a).lerp(b, smoothstep(y, .05, .6)).multiplyScalar(.85 + .15 * Math.sin(y * 34 + p.getX(i) * 9)); col.set([c.r, c.g, c.b], i * 3);
   }
-  // i nervi
-  const nerves = Array.from({ length: 13 }, (_, i) => {
-    const a = i / 13 * Math.PI * 2, rr = i % 3 ? .75 : .3, root = V(Math.cos(a) * R * rr, Math.sin(a) * R * rr * .8, -R * (.95 - rr * .35));
-    return nerve(R, skin, { root, dir: V(Math.cos(a) * .55, Math.sin(a) * .35 - .1, -.8).normalize(), len: R * (1.7 + 1.5 * Math.abs(Math.sin(i * 2.9))), radius: R * (i % 3 ? .10 : .16), phase: i * 1.9, droop: .35 + .3 * Math.sin(i * 1.3) ** 2 });
-  });
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
+  return g;
+}
+
+export async function createEye({ R = .55 } = {}) {
+  const loader = new THREE.TextureLoader(), load = (n, wrap = true) => loader.loadAsync(new URL(`./occhio/${n}.webp`, import.meta.url).href)
+    .then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; });
+  const [carne, sclera, iride] = await Promise.all([load('carne'), load('sclera'), load('iride', false)]);
+
+  const group = new THREE.Group(); group.name = 'occhio-3d';
+  const U = { uPupil: { value: 1 }, uGlow: { value: .32 } };
+  const eye = ball(R, { sclera, iride }, U); group.add(eye);
+  const skin = flesh(carne, .9 / R * .55, [1.35, 1.1, 1.2], .55), head = shell(R, skin); group.add(head);
+  const red = flesh(carne, 1.6, [1.5, .55, .55], .8);
+
+  // le spine, ciascuna col suo collare di carne; due giri intorno all'occhio
+  const bone = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .42 }), spine = horn();
+  const collarGeo = new THREE.TorusGeometry(1, .42, 10, 24); collarGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(collarGeo.attributes.position.count * 3).fill(1), 3));
+  const H = (i) => { const x = Math.sin(i * 127.1) * 43758.5; return x - Math.floor(x); };
+  const spines = [...Array.from({ length: 13 }, (_, i) => [1.02 + .08 * (H(i) - .5), i / 13 * Math.PI * 2 + .2, .34 + .16 * H(i + 20)]), ...Array.from({ length: 7 }, (_, i) => [1.62 + .2 * H(i + 40), i / 7 * Math.PI * 2 + .55, .22 + .14 * H(i + 60)])];
+  for (const [th, ph, len] of spines) {
+    const x = Math.sin(th) * Math.cos(ph), y = Math.sin(th) * Math.sin(ph), z = Math.cos(th), n = V(x, y, z), r = head.userData.radius(th, x, y, z);
+    const out = V(x, y, z + .28).normalize(), m = new THREE.Mesh(spine, bone), w = R * len * .31;
+    m.position.copy(n).multiplyScalar(r - R * .04);
+    m.quaternion.setFromUnitVectors(V(0, 1, 0), out); m.rotateY(Math.atan2(-x, y) * .3); m.scale.set(w, R * len * 1.25, w); group.add(m);
+    const c = new THREE.Mesh(collarGeo, skin); c.position.copy(n).multiplyScalar(r - R * .015); c.quaternion.setFromUnitVectors(V(0, 0, 1), n); c.scale.setScalar(w * .9); group.add(c);
+  }
+
+  // la criniera: tronchi dalla nuca, rivolti all'indietro, con due rami ciascuno
+  const nerves = [], N = 17;
+  for (let i = 0; i < N; i++) {
+    const ph = i * 2.39996, th = 2.0 + .95 * Math.sqrt((i + .5) / N) * (i % 2 ? 1 : .75);
+    const at = V(Math.sin(th) * Math.cos(ph), Math.sin(th) * Math.sin(ph), Math.cos(th)).multiplyScalar(R * 1.25);
+    const dir = V(at.x * .55 / R, at.y * .35 / R - .05, -1).normalize(), len = R * (1.7 + 1.7 * H(i + 80)), radius = R * (.085 + .09 * H(i + 90));
+    const trunk = nerve(red, { root: (o) => o.copy(at), dir, len, radius, phase: i * 1.9, droop: .08 + .5 * Math.max(0, -Math.sin(ph)) });
+    nerves.push(trunk);
+    for (let k = 0; k < 2; k++) {
+      const s = 6 + Math.round(8 * H(i * 3 + k)), side = V(H(i + k * 7) - .5, H(i + k * 11) - .5, -.55).normalize();
+      nerves.push(nerve(red, { root: (o) => o.copy(trunk.userData.path[s]), dir: side, len: len * .42, radius: radius * (1 - s / 24) * .75, phase: i * 2.7 + k * 4, droop: .2, NS: 14, NR: 6 }));
+    }
+  }
   group.add(...nerves);
+  for (const n of nerves) n.userData.set(0, 1);
   group.traverse((m) => { if (m.isMesh) m.castShadow = true; });
 
-  let open = 1, blink = 2.5, dart = 1, pupil = .45; const look = { x: 0, y: 0 }, off = { x: 0, y: 0 }, tmp = V();
+  let open = 1, shown = 1, blink = 2.5, dart = 1; const look = { x: 0, y: 0 }, off = { x: 0, y: 0 }, tmp = V();
   return {
     group, R,
     // move, t: la mossa e da quando; k: 0..1 lo slancio dell'attacco
     update(dt, { clock, camera, move = 'idle', t = 0, k = 0, going = false }) {
-      U.uTime.value = clock;
-      blink -= dt; if (blink < -.22) blink = 2 + Math.random() * 4;
-      const shut = blink < 0 ? Math.sin(-blink / .22 * Math.PI) : 0;
-      let want = 1 + .22 * k;
+      blink -= dt; if (blink < -.24) blink = 2 + Math.random() * 4;
+      const shut = blink < 0 ? Math.sin(-blink / .24 * Math.PI) : 0;
+      let want = 1 + .16 * k;
       if (move === 'hit') want = .12 + .7 * smoothstep(t, .25, .75);
-      if (move === 'parry') want = .3;
+      if (move === 'parry') want = .25;
       if (move === 'death') want = 1 - smoothstep(t, .2, 1.5);
       open += (want - open) * Math.min(1, dt * 14);
-      const o = clamp(open * (1 - shut), 0, 1.25); for (const l of lids) l.userData.set(o);
-      pupil += ((move === 'attack' ? .16 : move === 'hit' ? .2 : move === 'win' ? 1 : .46 + .1 * Math.sin(clock * .7)) - pupil) * Math.min(1, dt * 7); U.uPupil.value = pupil;
-      U.uGlow.value = move === 'death' ? .75 * (1 - smoothstep(t, .2, 1.8)) : .7 + .8 * k;
+      const o = clamp(open * (1 - shut), 0, 1.18); if (Math.abs(o - shown) > .004) head.userData.set(shown = o);
+      const pupil = move === 'attack' ? .4 : move === 'hit' ? .5 : move === 'win' ? 2.4 : 1 + .22 * Math.sin(clock * .7);
+      U.uPupil.value += (pupil - U.uPupil.value) * Math.min(1, dt * 7);
+      U.uGlow.value = move === 'death' ? .32 * (1 - smoothstep(t, .2, 1.8)) : .3 + .06 * Math.sin(clock * 2.3) + .8 * k;
       // lo sguardo: segue chi guarda, con piccoli scatti
-      dart -= dt; if (dart < 0) { dart = .5 + Math.random() * 1.8; off.x = (Math.random() - .5) * .3; off.y = (Math.random() - .5) * .18; }
+      dart -= dt; if (dart < 0) { dart = .5 + Math.random() * 1.8; off.x = (Math.random() - .5) * .26; off.y = (Math.random() - .5) * .14; }
       let yaw = 0, pitch = 0;
-      if (camera) { group.updateWorldMatrix(true, false); group.worldToLocal(tmp.copy(camera.position)); if (tmp.z > -.5) { yaw = clamp(Math.atan2(tmp.x, Math.max(.3, tmp.z)), -.42, .42); pitch = clamp(Math.atan2(tmp.y, Math.hypot(tmp.x, tmp.z)), -.24, .24); } }
+      if (camera) { group.updateWorldMatrix(true, false); group.worldToLocal(tmp.copy(camera.position)); if (tmp.z > -.5) { yaw = clamp(Math.atan2(tmp.x, Math.max(.3, tmp.z)), -.36, .36); pitch = clamp(Math.atan2(tmp.y, Math.hypot(tmp.x, tmp.z)), -.2, .2); } }
       if (move === 'attack') { yaw = 0; pitch = 0; off.x = off.y = 0; }
-      if (move === 'death') { pitch = .5; }
+      if (move === 'death') pitch = .45;
       const e = Math.min(1, dt * 16); look.x += (yaw + off.x - look.x) * e; look.y += (pitch + off.y - look.y) * e;
       eye.rotation.set(-look.y, look.x, 0, 'YXZ');
-      const stir = move === 'death' ? 1 - smoothstep(t, .3, 2) : 1 + 1.2 * k + (going ? .35 : 0), speed = move === 'attack' || move === 'hit' ? 2.2 : 1;
+      const stir = move === 'death' ? 1 - smoothstep(t, .3, 2) : .8 + 1.0 * k + (going ? .25 : 0), speed = move === 'attack' || move === 'hit' ? 2.2 : 1;
       for (const n of nerves) n.userData.set(clock * speed, stir);
     },
   };

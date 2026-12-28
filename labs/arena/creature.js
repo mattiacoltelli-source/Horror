@@ -151,7 +151,7 @@ export const LOAD_CREATURE = {
 
   // l'occhio in 3D (occhio.js)
   async occhio() {
-    const { createEye } = await import('./occhio.js'), E = createEye({ R: .62 }), fig = new THREE.Group(); E.group.position.y = 1.35; fig.add(E.group);
+    const { createEye } = await import('./occhio.js'), E = await createEye({ R: .55 }), fig = new THREE.Group(); E.group.position.y = 1.35; fig.add(E.group);
     const r = puppet('occhio', fig, { h: 2.2, fall: 'sink', float: .25, speed: [1.1, 2.4], tick: (dt, s) => E.update(dt, s) });
     return r;
   },
