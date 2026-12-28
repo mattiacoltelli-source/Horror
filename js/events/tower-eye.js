@@ -9,7 +9,7 @@ export function createTowerEye({ group, camera, player, audio, combat, z0 }) {
   holder.name = 'occhio-della-torre'; holder.position.copy(at); group.add(holder); aim.position.copy(at);
   let seen = 0, clock = 0, since = 0;
   const face = (p) => { aim.position.copy(at); aim.lookAt(p); };   // +Z del gruppo verso chi guarda
-  E.ready = createEye({ R: .8 }).then((eye) => { E.eye = eye; holder.add(eye.group); face(v.set(0, 1.6, z0 - 2)); holder.quaternion.copy(aim.quaternion); eye.update(1, { clock: 0, lid: REST, blinks: false }); })
+  E.ready = createEye({ R: .4 }).then((eye) => { E.eye = eye; holder.add(eye.group); face(v.set(0, 1.6, z0 - 2)); holder.quaternion.copy(aim.quaternion); eye.update(1, { clock: 0, lid: REST, blinks: false }); })
     .catch((error) => console.warn('occhio della torre', error));   // senza, la torre funziona lo stesso
   E.reset = () => { E.open = false; seen = since = 0; E.eye?.update(1, { clock, lid: REST, blinks: false }); };
   E.update = (dt) => {
