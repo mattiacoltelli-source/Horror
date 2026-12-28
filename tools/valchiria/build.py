@@ -139,7 +139,15 @@ def shape(st, dx=0., dz=0., dy=None): return [(q[0], q[1], q[2], q[3], q[4] + dx
 def torso_w(P):
     y = P[..., 1]; a, b, c = sstep(330, 285, y), sstep(300, 248, y), sstep(176, 156, y); return {'hips': 1 - a, 'spine': a * (1 - b), 'chest': a * b * (1 - c), 'head': a * b * c}
 def skin_torso(U, V, P): return flesh(P, CX + P[..., 0] * .9, P[..., 1], sstep(.0, -8., P[..., 2]))
-patch('busto', tube(TOR, power=2.25), 49, 45, skin_torso, torso_w, 1.8, closed=True, both=False)
+# il seno: due cupole sul davanti del busto; la stessa forma la seguono pelle e corazza
+def bust(P):
+    x, y = P[..., 0], P[..., 1]; h = 0
+    for s in (-1, 1): r2 = ((x - s * 23) / 27) ** 2 + ((y - 231) / np.where(y < 231, 36, 25)) ** 2; h = np.maximum(h, np.clip(1 - r2, 0, 1) ** .65)
+    return 19 * h * sstep(0, 14, P[..., 2])
+def with_bust(surf):
+    def f(U, V): P = surf(U, V); Q = P.copy(); Q[..., 2] += bust(P); return Q
+    return f
+patch('busto', with_bust(tube(TOR, power=2.25)), 73, 77, skin_torso, torso_w, 1.8, closed=True, both=False)
 
 ARM = [(0, 60, 186, -5, 15, 16, 16), (.08, 68, 200, -5, 19, 20, 20), (.2, 80, 224, -6, 18, 19, 19), (.33, 93, 252, -7, 16.4, 17.8, 17.6), (.44, 105, 276, -8, 13, 14, 14), (.5, 111, 289, -9, 12.4, 12.8, 13), (.58, 117, 303, -8, 13.5, 13.5, 13), (.7, 127, 327, -5, 12.5, 12.5, 12), (.85, 138, 353, -1, 9.4, 9.6, 9.6), (1, 149, 378, 2, 7.6, 8.6, 8.6)]
 arm_w = lambda P: (lambda t: {'uarmL': 1 - t, 'farmL': t})(sstep(278, 306, P[..., 1]))
@@ -166,33 +174,29 @@ def waist(U, V, P):
     L = leather(P, (44, 38, 37), 1); d = (P[..., 1] - pelvis(U, V * 0)[..., 1]); red = leather(P, RED, 2); L = over(L, red, sstep(14, 13, d)); L.h = L.h + 1. * sstep(14, 13, d); return line(edge(L, d, .5, 1.2), d - 7, .4)
 patch('bacino', pelvis, 49, 16, waist, one('hips'), 2.0, closed=True, both=False)
 
-# ================================================================ corazza del petto: chiusa fino al collo, con la bordatura rossa a V della tavola
-SCALLOP = np.array([(-180, 288), (-100, 287), (-62, 287), (-44, 297), (-33, 288), (-16, 291), (0, 303), (16, 291), (33, 288), (44, 297), (62, 287), (100, 287), (180, 288)], float)
+# ================================================================ corazza del petto: due coppe di ferro, scollo aperto, lamine sotto, schiena chiusa
+SCALLOP = np.array([(-180, 288), (-100, 287), (-62, 284), (-44, 278), (-20, 272), (0, 291), (20, 272), (44, 278), (62, 284), (100, 287), (180, 288)], float)
+NECK = np.array([(-180, 188), (-105, 192), (-70, 212), (-48, 214), (-27, 204), (-14, 213), (0, 239), (14, 213), (27, 204), (48, 214), (70, 212), (105, 192), (180, 188)], float)
 CU = curve([(q[2], *q[3:]) for q in TOR])
 def cuirass(U, V):
-    a = (U - .5) * 360; x_ = np.interp(a, SCALLOP[:, 0], SCALLOP[:, 1]); y = lerp(166., x_, V); q = CU(y); th = U * 2 * np.pi - np.pi / 2; co, si = np.cos(th), np.sin(th); p = 2 / 2.4
-    ridge = 3.0 * np.exp(-(a / 17) ** 2) * sstep(180, 215, y); off = 2.2 + .6 * sstep(250, 262, y); return np.stack([(q[..., 1] + off) * np.sign(co) * np.abs(co) ** p, y, q[..., 0] + (np.where(si > 0, q[..., 2], q[..., 3]) + off) * np.sign(si) * np.abs(si) ** p + ridge], -1)
+    a = (U - .5) * 360; y = lerp(np.interp(a, NECK[:, 0], NECK[:, 1]), np.interp(a, SCALLOP[:, 0], SCALLOP[:, 1]), V); q = CU(y); th = U * 2 * np.pi - np.pi / 2; co, si = np.cos(th), np.sin(th); p = 2 / 2.4
+    P = np.stack([(q[..., 1] + 2.4) * np.sign(co) * np.abs(co) ** p, y, q[..., 0] + (np.where(si > 0, q[..., 2], q[..., 3]) + 2.4) * np.sign(si) * np.abs(si) ** p], -1); P[..., 2] += bust(P); return P
 def breast(U, V, P):
-    x, y, a = P[..., 0], P[..., 1], (U - .5) * 360; ax = np.abs(x); front = P[..., 2] > -4; low = cuirass(U, V * 0 + 1)[..., 1] - y
-    L = over(leather(P, (36, 35, 37), 0, 1.2), steel(P, .8, 1), np.full(x.shape, .85)); L.r = L.r - .1                       # acciaio brunito su cuoio
-    vee = ax - np.interp(y, [196, 206, 247], [48, 44, 0]); L.h = L.h + 1.5 * front * np.exp(-((vee - 15 - 3 * np.sin(y * .07)) / 5) ** 2) * (y < 250); inside = front & (vee < 0) & (y < 248)             # dentro la V: cuoio trapuntato fino al collo
-    row_ = np.floor(y / 4.2); fy = y / 4.2 - row_; fx = (x / 5.4 + .5 * (row_ % 2)) % 1 - .5; rr = np.hypot(fx * 1.75, fy * .92); quilt = steel(P, .5, 2); tone_ = noise(np.stack([np.floor(x / 5.4 + .5 * (row_ % 2)), row_, 0 * x], -1), .37, 1); quilt.c = quilt.c * (.45 + .75 * sstep(.05, .85, fy) + .35 * (tone_ - .5))[..., None] * (1 - .6 * sstep(.8, 1., rr))[..., None]; quilt.h = quilt.h + 1.5 * fy - 1.2 * sstep(.82, 1., rr)
-    soft = lambda m, w=.35: ndimage.gaussian_filter(m.astype(float), w * 2); L = over(L, quilt, soft(inside | (front & (y < 192)) | (~front & (y < 186))))
-    band = soft(front & (vee > -1) & (vee < 6.5) & (y < 252) & (y > 192)); red = leather(P, RED, 3); red.h = red.h + 1.4; L = over(L, red, band); L = line(L, np.where(front & (y < 250), np.minimum(np.abs(vee + .4), np.abs(vee - 5.9)), 9), .5)
-    for s in (-1, 1): L = line(L, np.where(front & (y > 206) & (y < 256) & (vee > 6), np.abs(ax - 41 - (y - 206) * .10 + ((y - 230) / 16) ** 2 * 1.6), 9), .5)       # nervature del piatto
-    for y0, y1, z in ((183, 193, 0), (203, 192, 0)):                                                       # cinghie incrociate
-        c = np.where(front & (ax < 34), np.abs(y - lerp(188.5, y0, ax / 32) - z), 9) if y0 < 190 else np.where(front & (ax < 34), np.abs(y - lerp(191.5, y0, ax / 32)), 9)
-        st = leather(P, (74, 42, 36), 1); st.h = st.h + 1.6; k = sstep(2.3, 1.7, c); L.c = L.c * (1 - .6 * np.exp(-((c - 2.8) / .8) ** 2))[..., None]; L = over(L, st, k)
-    foot = steel(P, .74, 2); up = np.interp(np.abs(a), [0, 16, 34, 52, 70, 100, 180], [250, 258, 262, 258, 262, 263, 262]); d = y - up; F = sstep(-.4, .4, d); L = over(L, foot, F); L.h = L.h + 1.6 * F        # fascia bassa: due file di lamine a punta
-    L = edge(L, np.where(d > 0, d, 9), .9, 1.1); d2 = y - (cuirass(U, V * 0 + 1)[..., 1] - 13); L.h = L.h + 1.3 * sstep(-.3, .3, d2); L.c = L.c * (1 - .55 * np.exp(-((d2 + 1.2) / 1.2) ** 2))[..., None]; L = edge(L, np.where(d2 > 0, d2, 9), .8, .9)
-    red2 = np.where((d > 3) & (d2 < -2) & front, np.abs(np.sin(x * .42)) * 3 + np.abs(d - 6) * .35, 9); L = line(L, red2, .8, 1); L = edge(L, low, 1., 1.3)
-    m = np.hypot(x, (y - 256) * .9); w = np.where(front, m, 99); med = steel(P, 1.15, 3); L = over(L, med, sstep(8.6, 7.8, w)); L.h = L.h + 1.8 * sstep(9, 7.4, w); L = line(L, np.abs(w - 6.2), .5); L = line(L, np.where(w < 6, poly(x, y, [(0, 250), (-3.4, 256), (0, 263), (3.4, 256)], True), 9), .6, 1)
-    for s in (-1, 1): L = rivet(L, np.where(front, np.hypot(x - s * 29, y - 268), 9), 1.4)
+    x, y, a = P[..., 0], P[..., 1], (U - .5) * 360; ax = np.abs(x); front = P[..., 2] > -4; top = y - cuirass(U, V * 0)[..., 1]; low = cuirass(U, V * 0 + 1)[..., 1] - y
+    L = steel(P, .95, 1)
+    cx, cy = ax - 23, y - 231; rr = np.hypot(cx / 27, cy / np.where(cy < 0, 36, 25)); cup = front & (rr < 1.08) & (y < 258)
+    L.c = L.c * np.where(cup, lerp(1.22, .7, sstep(.15, 1.0, rr)), 1.)[..., None]                                  # la coppa e' bombata: chiara al centro, scura al bordo
+    L = line(L, np.where(cup, np.abs(cx + cy * .42), 9), .8); L = line(L, np.where(cup & (cy > -4), np.abs(cy - 9 + (cx / 16) ** 2 * 4), 9), .6)      # le giunte delle piastre
+    ring_ = np.where(front & (y < 262), np.abs(rr - 1.0) * 26, 9); L = edge(L, ring_ + .4, 1.15, 2.2, 1.6)
+    up = np.interp(np.abs(a), [0, 16, 34, 52, 70, 100, 180], [259, 256, 259, 260, 262, 263, 262]); d = y - up; F = sstep(-.4, .4, d); L = over(L, steel(P, .8, 2), F); L.h = L.h + 1.8 * F        # fascia sotto il seno
+    L = edge(L, np.where(d > 0, d, 9), .9, 1.1); d2 = y - (cuirass(U, V * 0 + 1)[..., 1] - 11); L.h = L.h + 1.3 * sstep(-.3, .3, d2); L.c = L.c * (1 - .55 * np.exp(-((d2 + 1.2) / 1.2) ** 2))[..., None]; L = edge(L, np.where(d2 > 0, d2, 9), .8, .9)
+    L = edge(L, top, 1.15, 2.2, 1.6); L = edge(L, low, 1., 1.3); red = leather(P, RED, 3); red.h = red.h + 1.0; L = over(L, red, sstep(.3, .9, top - 2.6) * sstep(5.4, 4.6, top) * (~front))
+    m = ax / 6.2 + np.abs(y - 247) / 11; w = np.where(front, m, 9); med = steel(P, 1.2, 3); L = over(L, med, sstep(1.04, .94, w)); L.h = L.h + 2.2 * np.clip(1 - w, 0, 1) * 2; L = line(L, np.where(w < 1.1, np.abs(w - .62) * 6, 9), .5); L = line(L, np.where(w < .95, ax, 9), .5)
+    for xx, yy in ((43, 219), (46, 246), (13, 263), (38, 271)): L = rivet(L, np.where(front, np.hypot(ax - xx, y - yy), 9), 1.5)
     if True:                                                          # dietro: spina e lacci
         bk = ~front; L = line(L, np.where(bk & (y > 190), np.abs(ax - 7), 9), .6); L = line(L, np.where(bk & (y > 192) & (ax < 7), np.abs(((y / 9) % 1 - .5) * 9) , 9), .5, 1)
     return L
-patch('corazza', cuirass, 65, 34, breast, torso_w, 4.4, closed=True, both=False)
-
+patch('corazza', cuirass, 97, 49, breast, torso_w, 3.4, closed=True, both=False)
 # collare
 def collar(U, V): th = U * 2 * np.pi - np.pi / 2; f = np.sin(th); y = lerp(157 + 3 * np.maximum(0, f), 174 + 5 * np.maximum(0, f), V); r = lerp(21.5, 31, V ** 1.7); return np.stack([np.cos(th) * r, y, -4 + f * (r - 1.5)], -1)
 def collar_l(U, V, P): L = leather(P, (42, 37, 37), 1); L = edge(L, V * 17, .7, 1.4); red = leather(P, RED, 2); return line(over(L, red, sstep(5.2, 4.6, np.abs(V * 17 - 9.5) * 2)), np.abs(V * 17 - 9.5) - 2.5, .4)
@@ -292,6 +296,9 @@ def ribbon(name, pts, w, look, bone, d=4.):                               # cing
     c = curve([(i / (len(pts) - 1), *p, 0) for i, p in enumerate(pts)])
     def f(U, V): C = c(U)[..., :3]; T = norm(c(np.minimum(1, U + .02))[..., :3] - c(np.maximum(0, U - .02))[..., :3]); o = norm(C * [1, 0, 1] - [30, 0, -4]); b = np.cross(T, o); k = 2 * V - 1; return C + b * (k * w / 2)[..., None] + o * (1.3 * (1 - k * k) - .6)[..., None]
     patch(name, f, 15, 5, look, bone, d)
+# spalline di cuoio dal collare alle coppe, e la piastrina a punta sotto la gola
+ribbon('spallina', [(22, 172, 17), (33, 183, 24), (41, 198, 33), (44, 214, 40)], 7., strap(3, RED), one('chest'))
+patch('gorgiera', plaque([(168, 240, 278), (180, 238, 280), (196, 256.5, 261.5)], 17, 3, 9), 17, 14, lambda U, V, P: edge(steel(P, .62, 3), np.minimum(np.minimum(U, 1 - U) * 34, V * 28), .9, 1.3, .9), one('chest'), 5, both=False)
 hang = lambda P: {'hips': .8 + 0 * P[..., 0], 'thighL': .2 + 0 * P[..., 0]}
 ribbon('tirante1', [(17, 352, 41), (36, 361, 42.5), (55, 368, 38), (74, 372, 26)], 6., strap(4, (72, 34, 31)), hang); ribbon('tirante2', [(20, 366, 40), (38, 372, 41.5), (57, 384, 38), (78, 396, 24)], 5., strap(5, (66, 36, 32)), hang)
 
