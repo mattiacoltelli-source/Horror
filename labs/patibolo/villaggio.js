@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createKit, rng } from './kit.js';
 import { buildRovine, SOLIDS as SOLIDS_ROVINE } from './rovine.js';
 import { createFuoco } from './fuoco.js';
+import { createContorno } from './contorno.js';
 
 const V3 = THREE.Vector3, { PI } = Math;
 
@@ -215,6 +216,8 @@ export function createVillaggio({ low = false, base, night = false, far = true }
 
   // ---------------------------------------------------------------- cielo (il panorama ripetuto a specchio) e lampi
   const skyTexture = kit.tex('cielo', true, false); skyTexture.wrapS = THREE.MirroredRepeatWrapping;
+  // di notte, nel gioco: il villaggio continua tutto intorno al quartiere
+  const contorno = night ? createContorno(kit, skyTexture) : null; if (contorno) group.add(contorno.group);
   const fog = new THREE.FogExp2(0x46545f, .033);
   const sky = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uMap: { value: skyTexture }, uFlash: { value: 0 }, uFire: { value: 0 }, uTime: { value: 0 }, uHaze: { value: fog.color }, uNight: { value: night ? 1 : 0 }, uVeil: { value: new V3() } },
     vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.); gl_Position=p.xyww; }',
@@ -230,6 +233,7 @@ export function createVillaggio({ low = false, base, night = false, far = true }
         #include <colorspace_fragment>
         // di notte: all'orizzonte esattamente il colore della nebbia (quello che e' lontano sparisce), in alto nuvole appena visibili
         gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(uVeil,gl_FragColor.rgb*.34,smoothstep(.1,.8,el)),uNight);
+        gl_FragColor.rgb+=vec3(.24,.072,.012)*uNight*pow(max(dot(normalize(d.xz+vec2(1e-5)),vec2(.93,-.37)),0.),5.)*(1.-smoothstep(.04,.55,el))*(.92+.08*sin(uTime*1.7+az*9.));
       }` });
   const dome = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 20), sky); dome.frustumCulled = false; dome.renderOrder = -1; group.add(dome);
   const flashLight = new THREE.DirectionalLight(0xdfe8ff, 0); flashLight.position.set(8, 20, -14); group.add(flashLight);
@@ -260,7 +264,7 @@ export function createVillaggio({ low = false, base, night = false, far = true }
     setRain(v) { rain.visible = v; },
     setFlames(v) { blazing = v; kit.setFlames(v); fuoco.setFlames(v); firePool.opacity = v ? .3 : .16; },
     update(dt, camera) {
-      t += dt; kit.tick(t); mist.uniforms.uTime.value = t; bank.uniforms.uTime.value = t; rainMat.uniforms.uTime.value = t; rainMat.uniforms.uCenter.value.copy(camera.position);
+      t += dt; kit.tick(t); contorno?.tick(t); mist.uniforms.uTime.value = t; bank.uniforms.uTime.value = t; rainMat.uniforms.uTime.value = t; rainMat.uniforms.uCenter.value.copy(camera.position);
       nooses.forEach((n, i) => { n.rotation.z = Math.sin(t * .9 + i * 2.2) * .035; n.rotation.x = Math.sin(t * .63 + i) * .025; });
       banners.forEach((m, i) => { m.rotation.x = -.03 - Math.max(0, Math.sin(t * .8 + i * 1.9)) * .05; });
       for (const f of flames) f.sprite.scale.setScalar(1.45 + Math.sin(t * 9 + f.seed) * .07 + Math.sin(t * 23 + f.seed * 3) * .05);
