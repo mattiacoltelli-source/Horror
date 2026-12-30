@@ -4,13 +4,14 @@ import * as THREE from 'three';
 import { createWornArch } from '../world/worn-arch.js';
 import { createBoia } from '../world/boia/boia.js';
 import { portalMask } from './realm-portal.js';
+import { createFireColossus, COLOSSUS_ON } from './fire-colossus.js';
 
 const AT = { x: 25, z: 0 };   // in mezzo alla via, poco oltre il passaggio dalla piazza; si esce guardando verso la chiesa
-const WAIT = { x: 42.2, y: 1.2, z: -1.6 }, STEPS = 2.8;   // il boia, in piedi sul patibolo accanto al cappio; dopo quanti metri dall'arco svanisce
+const WAIT = { x: 42.2, y: 1.2, z: -1.6 }, STEPS = 2.8, MELT = 3.4;   // il boia, in piedi sul patibolo accanto al cappio; dopo quanti metri dall'arco svanisce, e in quanti secondi non si vede piu'
 
-export async function createRealmQuartiere({ renderer, stone, door, audio, low }) {
+export async function createRealmQuartiere({ renderer, stone, door, audio, player, low }) {
   const [{ createVillaggio, skyEnvironment }, { createSuono }, { createNebbia }] = await Promise.all([import('../../labs/patibolo/villaggio.js'), import('../../labs/patibolo/suono.js'), import('../../labs/patibolo/nebbia.js')]);
-  const town = createVillaggio({ low, night: true, far: false }); await town.ready;
+  const town = createVillaggio({ low, night: true, far: false, colosso: COLOSSUS_ON }); await town.ready;
   town.setRain(true); town.setFlames(false);
   const scene = new THREE.Scene(); scene.name = 'quartiere'; scene.add(town.group); scene.fog = town.fog; town.fog.density0 = town.fog.density;
   scene.environment = skyEnvironment(renderer, town); scene.environmentIntensity = .14;
@@ -39,7 +40,7 @@ export async function createRealmQuartiere({ renderer, stone, door, audio, low }
   const ahead = new THREE.Vector3();
 
   // si cammina solo fra le case: la via, la piazzetta, il vicolo e il sagrato. Oltre non c'e' niente, e non ci si arriva
-  const AREAS = [[AT.x - .05, 34, -3.1, 3.1], [34, 49.7, -7.6, 7.6], [49.7, 56, 2.1, 4.9], [56, 60.1, -3, 7]];
+  const AREAS = [[AT.x - .05, 34, -3.1, 3.1], [34, 49.7, -7.6, 7.6], ...(COLOSSUS_ON ? [] : [[49.7, 56, 2.1, 4.9], [56, 60.1, -3, 7]])];   // col colosso il vicolo accanto alla sua casa e' ostruito
   const inside = (px, pz) => AREAS.some(([x0, x1, z0, z1]) => px >= x0 && px <= x1 && pz >= z0 && pz <= z1);
   const hit = (px, pz) => town.solids.some(([x0, x1, z0, z1]) => px > x0 - .3 && px < x1 + .3 && pz > z0 - .3 && pz < z1 + .3);
   const free = (px, pz) => inside(px, pz) && !hit(px, pz) && (px > AT.x + .3 || Math.abs(pz - AT.z) < hw - .18);
@@ -52,6 +53,9 @@ export async function createRealmQuartiere({ renderer, stone, door, audio, low }
   } catch (error) { console.warn('boia al patibolo non disponibile', error); scene.remove(boia.group); boia = null; }
 
   const suono = createSuono(town.fires, () => audio.bus());
+  const move = (px, pz, fromX, fromZ) => { const nx = free(px, fromZ) ? px : fromX; return [nx, free(nx, pz) ? pz : fromZ]; };   // si scivola lungo i muri: un asse alla volta
+  const colosso = COLOSSUS_ON ? createFireColossus({ parent: scene, town, player, audio, low, move }) : null; await colosso?.ready;
+  let gone = null;   // da quanti secondi il boia non si vede piu'
   let level = 0, on = false, time = 0, stare = 0, seen = false;
   // lo sguardo incontra il boia: e' al centro di quello che guardi, e se sei ancora nel tunnel la linea passa davvero dal vano
   const head = new THREE.Vector3(), sight = new THREE.Vector3();
@@ -66,7 +70,7 @@ export async function createRealmQuartiere({ renderer, stone, door, audio, low }
   };
   return {
     scene, mask, suono, arrive: AT, exposure: 1.22, speed: 1.6,
-    get boia() { return boia; },
+    get boia() { return boia; }, colosso, warm(v) { colosso?.warm(v); }, get expelled() { return !!colosso?.expelled; },
     get seen() { return seen; },
     // camera: per l'aria e le luci del posto; eye: da dove si guarda (la torcia parte da li', anche attraverso l'arco)
     update(dt, camera, eye = camera) {
@@ -77,17 +81,17 @@ export async function createRealmQuartiere({ renderer, stone, door, audio, low }
       nebbia.update(dt, torch.intensity / 36);
       suono.update(dt, camera);
       if (boia && !boia.gone) {
-        if (on && eye.position.x > AT.x + STEPS) boia.dissolve(); boia.update(dt);
+        if (on && eye.position.x > AT.x + STEPS) { boia.dissolve(); gone ??= -MELT; } boia.update(dt);
         if (!seen && dt > 0) { stare = meets(eye) ? stare + dt : 0; seen = stare > .2; }
-      }
+      } else if (!boia && on && eye.position.x > AT.x + STEPS) gone ??= 0;
+      if (on && gone !== null) gone += dt;
+      colosso?.update(dt, eye, on, gone);
     },
-    move(px, pz, fromX, fromZ) {   // si scivola lungo i muri: un asse alla volta
-      const nx = free(px, fromZ) ? px : fromX;
-      return [nx, free(nx, pz) ? pz : fromZ];
-    },
+    move,
     floor: town.floor,
     enter() { on = true; suono.start(); suono.setFlames(false); suono.setRain(.15); suono.level(1); },
-    leave() { on = false; suono.level(level); },
+    // chi torna indietro da solo lo fa ricominciare: al prossimo ingresso si aspetta di nuovo
+    leave() { on = false; suono.level(level); colosso?.reset(); if (gone !== null) gone = 0; },
     // dal tunnel: davanti al vano si comincia a sentire il vento di la'
     near(k) { if (on) return; const v = k * k * .45; if (Math.abs(v - level) < .01) return; level = v; if (v > 0) { suono.start(); suono.setRain(.15); } suono.level(v); },
   };

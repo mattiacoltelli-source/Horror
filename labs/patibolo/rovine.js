@@ -472,12 +472,13 @@ export function tower(B, bell = 16) {
 }
 
 // ------------------------------------------------------------------ il quartiere
-export function buildRovine(B, { far = true, closed = false } = {}) {
+// apart = un secondo builder per la casa in fondo alla piazzetta (quella che il colosso distrugge): resta un pezzo a se', e il vicolo accanto e' ostruito
+export function buildRovine(B, { far = true, closed = false, apart = null } = {}) {
   // il passaggio dalla piazza, in fondo alla via di destra
   B.at(20.5, 0, 0, -PI / 2, () => gate(B));
   rubble(B, 17.6, -1.9, 1.4, .8, .35, 41); rubble(B, 18.8, 2.1, 1.2, .7, .3, 42);
   // la via: case ancora in piedi ai lati, qualcuna crollata
-  const house = (x, z, turn, o) => B.at(x, 0, z, turn, () => (o.ruin ? ruin(B, o) : scorched(B, { closed, ...o })));
+  const house = (x, z, turn, o, T = B) => T.at(x, 0, z, turn, () => (o.ruin ? ruin(T, o) : scorched(T, { closed, ...o })));
   house(25.2, -3.6, 0, { seed: 2, w: 6.4, roof: 'side' });
   house(25.2, 3.6, PI, { seed: 8, w: 6.4, ruin: true });
   house(32, -3.7, 0, { seed: 5, w: 6.4, floors: 2, burning: true });
@@ -490,7 +491,8 @@ export function buildRovine(B, { far = true, closed = false } = {}) {
   house(38.6, 10, PI, { seed: 23, w: 6.8, ruin: true });
   house(45.8, 10.1, PI, { seed: 27, w: 6.8, burning: true });
   house(50.4, -7.2, -PI / 2, { seed: 31, w: 5.4, holes: .42, sides: [1] });
-  house(50.4, -1.3, -PI / 2, { seed: 34, w: 6.0, roof: 'side', burning: true, sides: [] });
+  house(50.4, -1.3, -PI / 2, { seed: 34, w: 6.0, roof: 'side', burning: true, sides: [] }, apart ?? B);
+  if (apart) { beamPile(B, 50.9, 2.7, 101, false); beamPile(B, 50.7, 4.1, 102, false); beamPile(B, 52.2, 3.4, 103, false); burntCart(B, 51.6, 3.3, 1.2); rubble(B, 51.2, 3.4, 1.5, 1.6, .8, 104); }
   house(50.4, 7.8, -PI / 2, { seed: 38, w: 5.6, burning: false, sides: [-1] });
   B.at(61.5, 0, 2, -PI / 2, () => church(B, { tall: 6, closed }));
   // carri, botti, casse, la campana caduta dalla torre

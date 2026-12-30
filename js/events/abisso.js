@@ -2,13 +2,13 @@
 // nello spazio davanti a un essere cosmico: una cattedrale di carne con un buco nero al posto del cuore. Lo vedi lontano, a occhi chiusi;
 // i tentacoli si srotolano, gli occhi si aprono uno alla volta (quello in cima per ultimo), si avvicina e il buco nero ti riporta indietro.
 // Scena a parte (nessuna luce, solo immagini e shader), disegnata al posto del gioco finche' dura. Non ci si muove ma ci si guarda intorno.
-// Immagini in assets/tex/abisso: corpo (con il buco), tentacolo raddrizzato (un nastro che si piega), occhio (palpebre finte nello shader).
+// Immagini in assets/tex/abisso: corpo (con il buco e i monconi), occhio (palpebre finte nello shader). I tentacoli sono 3D e hanno la pelle del corpo.
 import * as THREE from 'three';
 import { sharedSpaceSky, spaceSkyMaterial } from '../world/shared-space-sky.js';
+import { createTentacles } from '../world/abisso-tentacoli.js';
 
 const TEX = (n) => `assets/tex/abisso/${n}.webp`;
 const DUR = 13.5, W = 40, PXU = W / 1024, HOLE_PX = [510, 525], HOLE_R = 82;
-const IN = 80 * PXU;   // ogni tentacolo nasce dentro il corpo, dietro il suo moncone, e ne e' il proseguimento
 const ss = (a, b, v) => THREE.MathUtils.smoothstep(v, a, b), lerp = THREE.MathUtils.lerp;
 const at = (x, y) => [(x - 512) * PXU, (512 - y) * PXU];                                    // pixel del corpo -> unita' della scena
 const HX = at(...HOLE_PX)[0], HY = at(...HOLE_PX)[1];
@@ -16,15 +16,6 @@ const bulge = (x, y) => 4.5 * Math.sqrt(Math.max(0, 1 - ((x - HX) ** 2 + (y + 1)
 
 // occhi dipinti sul corpo: centro (pixel), mezzo asse lungo, angolo, quando si aprono
 const EYES = [[405, 663, 13, 100, 3.3], [626, 349, 18, 110, 3.9], [737, 493, 19, -25, 4.5], [387, 371, 19, 65, 5.1], [284, 504, 30, -45, 5.8], [512, 296, 33, 90, 7.0]];
-// tentacoli: attacco (pixel, sopra i monconi), direzione (gradi), lunghezza, ricciolo, dietro il corpo, si allunga verso di te
-const ARMS = [
-  [255, 405, 150, 24, 1.5, 0, 0], [205, 560, 182, 27, -1.7, 0, 1], [265, 625, 212, 24, 1.8, 0, 0], [315, 760, 236, 22, -1.4, 0, 1],
-  [410, 840, 258, 25, 1.6, 0, 0], [480, 875, 268, 20, -2.0, 0, 0], [560, 860, 283, 26, 1.4, 0, 1], [660, 820, 305, 22, -1.8, 0, 0],
-  [755, 760, 325, 25, 1.7, 0, 1], [790, 635, 350, 23, -1.5, 0, 0], [815, 525, 8, 27, 1.6, 0, 1], [790, 400, 33, 24, -1.7, 0, 0],
-  [330, 330, 128, 30, -1.6, 1, 0], [700, 330, 52, 30, 1.5, 1, 0], [220, 500, 165, 34, 1.1, 1, 0], [810, 470, 18, 34, -1.2, 1, 0],
-  [360, 700, 228, 32, -1.3, 1, 0], [680, 700, 312, 32, 1.3, 1, 0],
-];
-
 const BODY_FS = `
   uniform sampler2D uMap; uniform float uTime; varying vec2 vUv;
   void main() {
@@ -74,19 +65,6 @@ const EYE_FS = `
     gl_FragColor = vec4(col * .92, smoothstep(1.0, .72, edge));
   }`;
 
-const ARM_VS = `attribute float shade; varying vec2 vUv; varying float vShade; varying vec3 vW;
-  void main() { vUv = uv; vShade = shade; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
-const ARM_FS = `
-  uniform sampler2D uMap; uniform float uTime, uTint, uPh; uniform vec3 uHole; varying vec2 vUv; varying float vShade; varying vec3 vW;
-  void main() {
-    vec4 t = texture2D(uMap, vUv); float a = t.a * smoothstep(.0, .11, vUv.x); if (a < .04) discard;
-    vec3 c = t.rgb * uTint * mix(.38, .92, smoothstep(.08, .45, vUv.x));   // alla base scuro come i monconi
-    float near = 1.0 - smoothstep(6.0, 34.0, distance(vW.xy, uHole.xy));
-    c += vec3(.20, .12, .34) * near * (.35 + t.r) * (.35 + .65 * smoothstep(.1, .35, vUv.x));
-    c += smoothstep(.07, .2, t.r - t.g) * vec3(.3, .05, .26) * pow(.5 + .5 * sin(uTime * 2.6 - vUv.x * 16.0 + uPh), 4.0);
-    gl_FragColor = vec4(c * vShade, a);
-  }`;
-
 export function createAbisso({ renderer, camera, player, audio, say, low = false }) {
   const A = { active: false, t: 0, ready: false };
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x000004);
@@ -94,12 +72,13 @@ export function createAbisso({ renderer, camera, player, audio, say, low = false
   const being = new THREE.Group(); being.name = 'essere-cosmico'; scene.add(being);
   const clock = { value: 0 }, hole = { value: new THREE.Vector3() };
   let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const arms = [], eyes = [];
+  const eyes = [];
+  let arms = null;
   let sky = null, glow = null, motes = null, snd = null, veil = null, keep = null, pr = 0, said = 0, opened = 0;
 
   const radial = (stops) => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); for (const [k, v] of stops) gr.addColorStop(k, v); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); };
 
-  const build = (body, arm, eye, panorama, skyOk) => {
+  const build = (body, eye, panorama, skyOk) => {
     sky = new THREE.Mesh(new THREE.SphereGeometry(900, 40, 24), spaceSkyMaterial(panorama)); sky.renderOrder = -10; sky.frustumCulled = false; sky.visible = skyOk; scene.add(sky);
 
     // un alone viola dietro: la sagoma scura si legge contro lo spazio
@@ -121,39 +100,13 @@ export function createAbisso({ renderer, camera, player, audio, say, low = false
       eyes.push({ m, U, when, blink: 2.2 + rnd() * 3, big: half > 31 });
     }
 
-    const SEG = low ? 26 : 44;
-    for (const [i, [x, y, deg, len, curl, back, reach]] of ARMS.entries()) {
-      const g = new THREE.BufferGeometry(), pos = new Float32Array((SEG + 1) * 6), uv = new Float32Array((SEG + 1) * 4), shade = new Float32Array((SEG + 1) * 2), idx = [];
-      const flip = Math.cos(deg * Math.PI / 180) < 0;                                          // le ventose guardano sempre in basso
-      for (let s = 0; s <= SEG; s++) { uv.set([s / SEG, flip ? 0 : 1, s / SEG, flip ? 1 : 0], s * 4); if (s < SEG) { const q = s * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }
-      g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('shade', new THREE.BufferAttribute(shade, 1).setUsage(THREE.DynamicDrawUsage)); g.setIndex(idx);
-      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uMap: { value: arm }, uTime: clock, uTint: { value: back ? .5 : 1 }, uPh: { value: i * 2.3 }, uHole: hole }, vertexShader: ARM_VS, fragmentShader: ARM_FS, side: THREE.DoubleSide, transparent: true, forceSinglePass: true, fog: false }));
-      m.renderOrder = back ? -1 : 2; m.name = 'essere-tentacolo'; m.frustumCulled = false; being.add(m);
-      const [ax, ay] = at(x, y), root = [ax - Math.cos(deg * Math.PI / 180) * IN, ay - Math.sin(deg * Math.PI / 180) * IN], z0 = back ? -2.5 - rnd() * 2 : bulge(ax, ay) + .2 + (i % 3) * .12;
-      arms.push({ m, pos, shade, SEG, root, z0, a: deg * Math.PI / 180, len: len + IN, curl, back, reach, ph: i * 1.73, speed: .55 + rnd() * .35, width: len * (210 / 1254) * (back ? 1.05 : .98) });
-    }
+    arms = createTentacles({ bodyMap: body, hole, clock, bulge, at, unit: PXU, low });
+    being.add(arms.group);
 
     // polvere che viene risucchiata nel buco
     const NM = low ? 180 : 340, pts = new Float32Array(NM * 3), from = Array.from({ length: NM }, () => new THREE.Vector3((rnd() - .5) * 110, (rnd() - .5) * 140, -rnd() * 90 - 10));
     motes = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pts, 3)), new THREE.PointsMaterial({ map: radial([[0, '#fff'], [1, 'rgba(255,255,255,0)']]), color: 0xcbb8ff, size: .45, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
     motes.frustumCulled = false; motes.userData.from = from; motes.userData.ph = from.map(() => rnd()); scene.add(motes);
-  };
-
-  // il nastro segue una curva fatta di piccoli angoli: si piega senza allungarsi
-  const bend = (arm, t) => {
-    const { pos, shade, SEG, root, a, len, curl, ph, speed, width } = arm;
-    const unfurl = ss(.6, 7.5, t + (ph % 1.4)), grab = arm.reach * ss(7.8, 11.6, t), step = len * (.8 + .2 * unfurl) / SEG;
-    let x = root[0], y = root[1], z = arm.z0;
-    for (let i = 0; i <= SEG; i++) {
-      const s = i / SEG, wave = Math.sin(t * speed * 1.7 - s * 5.2 + ph) * .55 * s + Math.sin(t * speed * .9 + s * 2.6 + ph * 2) * .25 * s;
-      const th = a + wave + curl * (s * s * (1.25 + .5 * Math.sin(t * speed + ph)) + (1 - unfurl) * s * 2.2) * (1 - .6 * grab);
-      const nx = -Math.sin(th), ny = Math.cos(th), w = width * .5 * (.55 + .45 * ss(.04, .4, s)),   // all'attacco e' stretto come il moncone
-        q = i * 6;
-      pos[q] = x + nx * w; pos[q + 1] = y + ny * w; pos[q + 2] = z; pos[q + 3] = x - nx * w; pos[q + 4] = y - ny * w; pos[q + 5] = z;
-      const lit = arm.back ? .75 - .35 * s : 1 - .3 * s * (1 - grab); shade[i * 2] = shade[i * 2 + 1] = lit;
-      x += Math.cos(th) * step; y += Math.sin(th) * step; z += step * (grab * s * 1.35 + Math.sin(t * .6 + ph + s * 3) * .12 * s);
-    }
-    arm.m.geometry.attributes.position.needsUpdate = arm.m.geometry.attributes.shade.needsUpdate = true;
   };
 
   const ring = new THREE.Vector3(), tmp = new THREE.Vector3(), home = new THREE.Vector3(), dive = new THREE.Vector3();
@@ -171,7 +124,7 @@ export function createAbisso({ renderer, camera, player, audio, say, low = false
     being.scale.setScalar(1 + .012 * Math.sin(t * 1.4));
     being.updateMatrixWorld();
     hole.value.set(HX, HY, bulge(HX, HY)).applyMatrix4(being.matrixWorld);
-    for (const arm of arms) bend(arm, t);
+    arms.update(t);
     for (const e of eyes) {
       const since = t - e.when, phase = since % e.blink, shut = since > 1.2 && phase < .18 ? Math.sin(phase / .18 * Math.PI) : 0;
       e.U.uOpen.value = ss(0, e.big ? 1.3 : .55, since) * (1 - shut);
@@ -188,9 +141,9 @@ export function createAbisso({ renderer, camera, player, audio, say, low = false
     try {
       const loader = new THREE.TextureLoader();
       const load = (n) => loader.loadAsync(TEX(n)).then((t) => { t.anisotropy = low ? 2 : 4; return t; });
-      const shared = sharedSpaceSky(), [skyOk, body, arm, eye] = await Promise.all([shared.ready, load('corpo'), load('tentacolo'), load('occhio')]);
-      build(body, arm, eye, shared.target.texture, skyOk !== false);
-      for (const t of [body, arm, eye]) renderer.initTexture?.(t);
+      const shared = sharedSpaceSky(), [skyOk, body, eye] = await Promise.all([shared.ready, load('corpo'), load('occhio')]);
+      build(body, eye, shared.target.texture, skyOk !== false);
+      for (const t of [body, eye]) renderer.initTexture?.(t);
       sc.aspect = camera.aspect; pose(8); renderer.compile(scene, sc); A.ready = true;
     } catch (e) { failed = true; console.warn('abisso', e); }
   };
