@@ -42,7 +42,7 @@ const LOAD = {
   },
 
   async agnese() {
-    const { createSwordsman, MOVES } = await import('../../js/world/abbess-moves.js');
+    const { createSwordsman, MOVES } = await import('../../js/world/abbess-moves.js'), { shapeAbbess } = await import('../../js/world/abbess-shape.js');
     // le mosse che le servono solo qui: passo a lama fuori, parata, colpo subito, caduta. Stesso formato della tavola di abbess-moves.js, che resta com'e'
     const G = MOVES.guardia.keys[0][1], g = (o) => ({ ...G, ...o });
     const passo = (dz, sz, dy, sy, bob) => g({ D: [-.115, dz, dy, -.06, dy * 2], S: [.115, sz, sy, .22, .3 + sy * 2], h: [0, .07 + bob, .05] });
@@ -55,6 +55,7 @@ const LOAD = {
       [1.0, g({ ...K, s: [-.04, .14, .44], a: 95, h: [0, .40, -.02], hr: [.06, 0, 0], v: [.10, 0, 0], c: [.10, 0, 0], n: .1, g: .3 })], [2.0, g({ ...K, s: [0, .06, .46], a: 112, h: [0, .47, -.04], hr: [.14, 0, 0], v: [.24, 0, 0], c: [.24, 0, .03], n: .35, g: .25 })], [2.9, g({ ...K, s: [0, .03, .46], a: 114, h: [0, .49, -.04], hr: [.16, 0, 0], v: [.28, 0, 0], c: [.30, 0, .04], n: .45, g: .25 })]] };
     const { scene: nun } = await new GLTFLoader().loadAsync('assets/models/badessa/badessa.glb');
     nun.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.receiveShadow = true; if (o.material.map) o.material.map.anisotropy = 4; } });
+    shapeAbbess(nun);
     const F = createSwordsman(nun), S = F.state, [r, l, chest] = pick(nun, 'piedeD', 'piedeS', 'petto'), hilt = V();
     const NAMES = { guardia: 'Guardia', quiete: 'Riposo', camminata: 'Cammina', passo: 'Avanza in guardia', carica: 'Carica', estrazione: 'Estrai', rinfodero: 'Rinfodera', fendente: 'Fendente', taglio: 'Taglio', parata: 'Parata', colpita: 'Colpo subito', caduta: 'Caduta' };
     let held = false; F.jump('quiete'); F.update(1 / 60);

@@ -15,21 +15,21 @@ textarea{display:none;width:calc(100% - 20px);margin:0 10px 8px;height:54px;back
   <div class="row" id="poses"></div>
   <div id="sl"></div>
   <textarea id="out" readonly></textarea>
-  <div class="row"><button id="turn">Gira</button><button id="near" aria-pressed="false">Da vicino</button><button id="reset">Azzera</button><button id="copy">Copia valori</button></div>
+  <div class="row"><button id="turn">Gira</button><button id="near" aria-pressed="false">Da vicino</button><button id="reset">Come nel gioco</button><button id="copy">Copia valori</button></div>
 </div>
 <script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script>
 <script type="module">
-// Banco di prova del corpo di suor Agnese: cursori sulle proporzioni, sopra il modello del gioco (che non viene modificato).
-// La forma si cambia sui vertici a riposo, pesando con le ossa: lo scheletro resta uguale, quindi le mosse continuano a funzionare.
+// Banco di prova del corpo di suor Agnese: cursori sulle proporzioni, sopra il modello del gioco. La forma la fa js/world/abbess-shape.js: i valori scelti vanno scritti li'.
 import * as THREE from 'three';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
 import { createSwordsman } from '../../js/world/abbess-moves.js';
-const $ = (id) => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { clamp, lerp, smoothstep } = THREE.MathUtils;
+import { createShaper, AGNESE_BODY } from '../../js/world/abbess-shape.js';
+const $ = (id) => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { clamp } = THREE.MathUtils;
 // [chiave, nome, minimo, massimo] in percentuale
 const PARTS = [['seno', 'Seno', 60, 170], ['vita', 'Vita', 70, 135], ['fianchi', 'Fianchi', 75, 145], ['glutei', 'Glutei', 70, 160], ['spalle', 'Spallacci', 65, 140],
   ['braccia', 'Braccia', 70, 145], ['cosce', 'Cosce', 70, 145], ['polpacci', 'Polpacci', 70, 140], ['testa', 'Testa', 85, 118], ['altezza', 'Altezza', 90, 115]];
 const STORE = 'horror-corpo-agnese';
-let val = Object.fromEntries(PARTS.map(([k]) => [k, 100]));
+let val = { ...AGNESE_BODY };   // si parte da com'e' adesso nel gioco
 try { Object.assign(val, JSON.parse(localStorage.getItem(STORE) || '{}')); } catch { /* valori di partenza */ }
 
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, preserveDrawingBuffer: true }); renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -45,64 +45,7 @@ $('c').addEventListener('pointerdown', (e) => { drag = e.clientX; $('c').setPoin
 $('c').addEventListener('pointermove', (e) => { if (drag === null) return; view.yaw -= (e.clientX - drag) * .01; drag = e.clientX; });
 for (const n of ['pointerup', 'pointercancel']) $('c').addEventListener(n, () => { drag = null; });
 
-// --- le forme ---
-let shapes = [], head = null, nun = null;
-function prepare(root) {
-  root.updateMatrixWorld(true);
-  const bone = {}; root.traverse((o) => { if (o.name) bone[o.name] = o; });
-  const at = (n) => root.worldToLocal(bone[n].getWorldPosition(V()));
-  const P = Object.fromEntries(['bacino', 'ventre', 'petto', 'spallaD', 'gomitoD', 'polsoD', 'spallaS', 'gomitoS', 'polsoS', 'ancaD', 'ginocchioD', 'piedeD', 'ancaS', 'ginocchioS', 'piedeS'].map((n) => [n, at(n)]));
-  head = bone.testa;
-  root.traverse((mesh) => {
-    if (!mesh.isSkinnedMesh) return;
-    const g = mesh.geometry, a = g.attributes.position, n = a.count, base = new Float32Array(n * 3), v = V();
-    for (let i = 0; i < n; i++) { v.fromBufferAttribute(a, i).applyMatrix4(mesh.bindMatrix); base.set([v.x, v.y, v.z], i * 3); }
-    g.setAttribute('position', new THREE.BufferAttribute(base.slice(), 3));
-    const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, names = mesh.skeleton.bones.map((b) => b.name);
-    // quanto il vertice segue un gruppo di ossa
-    const weight = (re) => { const on = names.map((x) => re.test(x)), w = new Float32Array(n); for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) if (on[si.getComponent(i, k)]) w[i] += sw.getComponent(i, k); return w; };
-    const W = { busto: weight(/^(bacino|ventre|petto|telo)/), petto: weight(/^(ventre|petto)$/), arm: weight(/^(spalla|gomito|polso)/), spalle: weight(/^(spalla|petto)/),
-      upD: weight(/^spallaD$/), foreD: weight(/^(gomitoD|polsoD)$/), upS: weight(/^spallaS$/), foreS: weight(/^(gomitoS|polsoS)$/),
-      thighD: weight(/^ancaD$/), calfD: weight(/^(ginocchioD|piedeD)$/), thighS: weight(/^ancaS$/), calfS: weight(/^(ginocchioS|piedeS)$/), hips: weight(/^(bacino|anca|telo|ventre)/) };
-    // il punto piu' avanti del petto e piu' indietro del bacino: li' stanno i centri di seno e glutei
-    let front = -1, back = 1, bustY = P.petto.y + .07;
-    for (let i = 0; i < n; i++) { const x = base[i * 3], y = base[i * 3 + 1], z = base[i * 3 + 2], ax = Math.abs(x);
-      if (ax > .04 && ax < .11 && y > P.petto.y - .02 && y < P.petto.y + .15 && W.petto[i] > .6 && z > front) { front = z; bustY = y; }
-      if (ax > .03 && ax < .13 && y > P.bacino.y - .14 && y < P.bacino.y + .02 && W.hips[i] > .5 && z < back) back = z; }
-    shapes.push({ g, base, W, P, inverse: mesh.bindMatrixInverse.clone(), front, back, bustY });
-  });
-}
-function reshape() {
-  if (!nun) return;
-  const k = Object.fromEntries(Object.entries(val).map(([n, x]) => [n, x / 100 - 1]));
-  const v = V(), c = V(), ab = V(), q = V();
-  for (const { g, base, W, P, inverse, front, back, bustY } of shapes) {
-    const out = g.attributes.position;
-    // gonfia o stringe attorno a un punto, con una sfumatura
-    const ball = (x, y, z, r, amount, w) => { if (!amount || w <= 0) return; c.set(x, y, z); const t = 1 - smoothstep(v.distanceTo(c), r * .35, r); if (t > 0) v.addScaledVector(q.subVectors(v, c), amount * t * w); };
-    // ingrossa attorno a un osso
-    const tube = (A, B, amount, w) => { if (!amount || w <= 0) return; ab.subVectors(B, A); const t = clamp(q.subVectors(v, A).dot(ab) / ab.lengthSq(), 0, 1); c.copy(A).addScaledVector(ab, t);
-      v.addScaledVector(q.subVectors(v, c), amount * w * (1 - .35 * (smoothstep(.12 - t, 0, .12) + smoothstep(t - .88, 0, .12)))); };
-    // cintura: allarga in orizzontale a una certa altezza
-    const band = (y, h, amount, w) => { if (!amount || w <= 0) return; const t = Math.exp(-(((v.y - y) / h) ** 2)); v.x += v.x * amount * t * w; v.z += (v.z - P.bacino.z) * amount * t * w; };
-    for (let i = 0; i < out.count; i++) {
-      v.fromArray(base, i * 3);
-      const torso = clamp(W.busto[i], 0, 1) * (1 - clamp(W.arm[i] * 1.5, 0, 1));
-      if (v.z > front - .11) for (const s of [-1, 1]) ball(s * .068, bustY, front - .075, .12, k.seno, torso);
-      band(P.ventre.y + .03, .085, k.vita, torso);
-      band(P.bacino.y - .06, .11, k.fianchi * .8, clamp(W.hips[i], 0, 1) * (1 - clamp(W.arm[i] * 1.5, 0, 1)));
-      if (v.z < back + .12) for (const s of [-1, 1]) ball(s * .075, P.bacino.y - .07, back + .085, .13, k.glutei * .9, clamp(W.hips[i] + W.thighD[i] + W.thighS[i], 0, 1));
-      for (const s of ['D', 'S']) {
-        const sh = P['spalla' + s]; ball(sh.x, sh.y + .02, sh.z, .15, k.spalle, clamp(W.spalle[i], 0, 1));
-        tube(sh, P['gomito' + s], k.braccia, W['up' + s][i]); tube(P['gomito' + s], P['polso' + s], k.braccia * .85, W['fore' + s][i]);
-        tube(P['anca' + s], P['ginocchio' + s], k.cosce, W['thigh' + s][i]); tube(P['ginocchio' + s], P['piede' + s], k.polpacci, W['calf' + s][i]);
-      }
-      v.applyMatrix4(inverse); out.setXYZ(i, v.x, v.y, v.z);
-    }
-    out.needsUpdate = true; g.computeVertexNormals();
-  }
-  head.scale.setScalar(val.testa / 100); nun.scale.setScalar(val.altezza / 100);
-}
+let reshape = () => {};
 let queued = false; const later = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; reshape(); }); } };
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(val)); } catch { /* senza memoria */ } };
 const inputs = PARTS.map(([key, name, min, max]) => {
@@ -112,7 +55,7 @@ const inputs = PARTS.map(([key, name, min, max]) => {
   i.oninput = () => { val[key] = +i.value; o.textContent = i.value + '%'; save(); later(); };
   show(); return show;
 });
-$('reset').onclick = () => { for (const [k] of PARTS) val[k] = 100; inputs.forEach((f) => f()); save(); later(); };
+$('reset').onclick = () => { Object.assign(val, AGNESE_BODY); inputs.forEach((f) => f()); save(); later(); };
 $('copy').onclick = async () => {
   const text = 'Corpo Agnese: ' + PARTS.map(([k, n]) => `${n} ${val[k]}%`).join(', ');
   $('out').value = text; $('out').style.display = 'block';
@@ -124,14 +67,14 @@ $('near').onclick = () => { view.near = !view.near; $('near').setAttribute('aria
 try {
   const { scene: model } = await new GLTFLoader().loadAsync('../../assets/models/badessa/badessa.glb');
   model.traverse((o) => { if (o.isMesh) o.frustumCulled = false; }); scene.add(model);
-  prepare(model); nun = model;
+  const shaper = createShaper(model); reshape = () => shaper(val);
   const F = createSwordsman(model); F.jump('quiete'); F.update(1 / 60);
   const POSES = [['quiete', 'Ferma'], ['guardia', 'Guardia'], ['camminata', 'Cammina'], ['fendente', 'Fendente'], ['taglio', 'Taglio']];
   let pose = 'quiete';
   const buttons = POSES.map(([id, label]) => { const b = document.createElement('button'); b.textContent = label; b.setAttribute('aria-pressed', id === pose); $('poses').append(b);
     b.onclick = () => { pose = id; F.state.armed = id !== 'quiete' && id !== 'camminata'; F.jump(id, 0, .2); buttons.forEach((x) => x.setAttribute('aria-pressed', x === b)); }; return b; });
   reshape(); $('st').textContent = 'Trascina per girarla, poi muovi i cursori';
-  globalThis.__c = { val, view, reshape };
+  globalThis.__c = { val, view, reshape: () => reshape() };
   let last = performance.now();
   const tick = (now) => {
     const dt = Math.min(.05, (now - last) / 1000); last = now; F.update(dt);

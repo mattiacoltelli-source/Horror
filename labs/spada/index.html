@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
 import { createSwordsman } from '../../js/world/abbess-moves.js';
+import { shapeAbbess } from '../../js/world/abbess-shape.js';
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search); if (q.get('ui') === '0') $('ui').style.display = $('st').style.display = 'none';
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, preserveDrawingBuffer: q.has('foto') }); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x24262b); scene.fog = new THREE.Fog(0x24262b, 6, 12); scene.add(new THREE.HemisphereLight(0xdfe4f0, 0x5a5048, 1.9));
@@ -33,7 +34,7 @@ c.addEventListener('pointermove', (e) => { const o = P.get(e.pointerId); if (!o)
 for (const n of ['pointerup', 'pointercancel']) c.addEventListener(n, (e) => { P.delete(e.pointerId); pinch = 0; }); c.addEventListener('wheel', (e) => { view.dist = Math.max(1.4, Math.min(8, view.dist * (1 + e.deltaY * .001))); }, { passive: true });
 try {
   const { scene: nun } = await new GLTFLoader().loadAsync('../../assets/models/badessa/badessa.glb'); nun.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = true; } }); scene.add(nun);
-  const F = createSwordsman(nun); let slow = 1, loop = false, wait = 0, step = 0; F.update(1 / 60); $('st').textContent = 'Trascina per girarle intorno, due dita per avvicinarti';
+  shapeAbbess(nun); const F = createSwordsman(nun); let slow = 1, loop = false, wait = 0, step = 0; F.update(1 / 60); $('st').textContent = 'Trascina per girarle intorno, due dita per avvicinarti';
   const draw = () => { look(); $('dr').textContent = F.state.armed ? 'Rinfodera' : 'Estrai'; $('wa').setAttribute('aria-pressed', F.state.move === 'camminata' || F.state.queue.includes('camminata')); renderer.render(scene, cam); };
   const advance = (dt) => { F.update(dt); map.offset.y = (map.offset.y - F.state.speed * dt / 2) % 1; };
   const press = (id, on) => $(id).setAttribute('aria-pressed', on), auto = (on) => { loop = on; press('lo', on); step = 0; wait = 9; };

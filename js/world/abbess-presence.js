@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
 import { loadAgnese, createAgnesePresence } from './agnese-presence.js';
 import { createSwordsman, shorten, MOVES, WALK } from './abbess-moves.js';
+import { shapeAbbess } from './abbess-shape.js';
 
 export const ABBESS = !['vecchia', 'original'].includes(new URLSearchParams(globalThis.location?.search ?? '').get('agnese'));
 let source;
@@ -12,6 +13,7 @@ async function loadAbbess() {
     g.scene.traverse((o) => { if (!o.isMesh) return; o.frustumCulled = false; if (o.material.map) o.material.map.anisotropy = 4;
       if (o.name === 'occhi') { o.material = o.material.clone(); o.material.emissiveMap = o.material.map; o.material.emissive = new THREE.Color(1, .93, .86); o.material.emissiveIntensity = .3; } });   // gli occhi restano leggibili anche in ombra
     shorten(g.scene);
+    shapeAbbess(g.scene);   // le copie qui sotto condividono la geometria
     return g;
   }).catch((e) => { source = null; throw e; });
   const g = await source, scene = g.scene.clone(true), pairs = new Map();
