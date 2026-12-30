@@ -14,25 +14,33 @@ const STUBS = [
 // dietro la corona, nascosti dal corpo (li' non ci sono monconi)
 const BEHIND = [[330, 330, 128, 52, 26, -1.6], [700, 330, 52, 52, 26, 1.5], [230, 470, 164, 60, 30, 1.1], [800, 450, 20, 60, 30, -1.2]];
 
+// il colore di ogni moncone rispetto a quello della pelle usata per i tubi (misurato sull'immagine del corpo): cosi' ognuno ha la tinta del suo
+const TONE = [
+  [1.37, 1.51, 1.44], [1.87, 1.95, 1.86], [1.79, 2.02, 1.86], [1.15, 1.25, 1.18], [1.22, 1.41, 1.26], [1.65, 1.69, 1.61],
+  [1.01, 1.10, 1.04], [1.61, 1.70, 1.60], [1.22, 1.30, 1.24], [1.51, 1.43, 1.39], [1.27, 1.36, 1.27], [1.14, 1.25, 1.16],
+  [1.01, 1.13, 1.06], [1.93, 2.04, 1.91], [1.09, 1.23, 1.14], [1.34, 1.57, 1.41], [1.16, 1.31, 1.22], [1.47, 1.63, 1.50],
+];
+const BODY_TONE = [1.38, 1.49, 1.40];
+
 const PARS = `
   uniform sampler2D uBody; uniform float uTime; uniform vec3 uHole;
-  varying vec3 vW, vN, vLocal; varying vec2 vUv; varying vec4 vInfo;`;
+  varying vec3 vW, vN, vLocal, vTone; varying vec2 vUv; varying vec4 vInfo;`;
 // luce finta, senza luci in scena: il vortice illumina da davanti, la nebulosa fa il controluce viola sui bordi
 const LIT = `
   vec3 lit(vec3 base, vec3 N, float gloss) {
     vec3 V = normalize(cameraPosition - vW), L = normalize(uHole + vec3(0.0, 0.0, 7.0) - vW);
     float dif = max(0.0, dot(N, L) * .7 + .3), near = 1.0 - smoothstep(6.0, 34.0, distance(vW.xy, uHole.xy));
     float rim = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.6), spec = pow(max(0.0, dot(reflect(-L, N), V)), 26.0);
-    return base * (.2 + .72 * dif) + base * vec3(.22, .13, .36) * near * dif + vec3(.10, .065, .17) * rim * (.5 + .5 * near) + vec3(.34, .29, .46) * spec * gloss;
+    return base * (.55 + .62 * dif) + base * vec3(.22, .13, .36) * near * dif + vec3(.10, .065, .17) * rim * (.5 + .5 * near) + vec3(.24, .21, .31) * spec * gloss;
   }`;
 const VS = `
-  attribute vec4 info; ${PARS}
+  attribute vec4 info; attribute vec3 tone; ${PARS}
   void main() {
     mat4 m = modelMatrix;
     #ifdef USE_INSTANCING
       m = modelMatrix * instanceMatrix;
     #endif
-    vUv = uv; vInfo = info; vLocal = position; vec4 w = m * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(m) * normal); gl_Position = projectionMatrix * viewMatrix * w;
+    vUv = uv; vInfo = info; vTone = tone; vLocal = position; vec4 w = m * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(m) * normal); gl_Position = projectionMatrix * viewMatrix * w;
   }`;
 // info: distanza lungo il tentacolo (0..1), dove sta il taglio del moncone, luminosita', sfasamento
 const TUBE_FS = `${PARS} ${LIT}
@@ -41,10 +49,12 @@ const TUBE_FS = `${PARS} ${LIT}
     float m = abs(fract(vUv.x * .5) * 2.0 - 1.0), round = abs(fract(vUv.y + .055 * sin(vUv.x * 4.4 + vInfo.w) + .025 * sin(vUv.x * 11.0)) * 2.0 - 1.0);
     vec2 patchUv = vec2(440.0 + 150.0 * round + 22.0 * m, 1024.0 - (690.0 + 190.0 * m)) / 1024.0;
     vec3 skin = texture2D(uBody, patchUv).rgb; float h = dot(skin, vec3(.3, .5, .2));
+    skin *= vTone * vec3(1.62, 1.58, 1.45);
+    float top = max(skin.r, skin.b); if (top > .37) skin *= (.37 + (top - .37) * .34) / top;   // i punti gia' chiari non diventano macchie bianche, senza cambiare tinta
     // rilievo dalla pelle stessa
     vec3 N = normalize(vN), px = dFdx(vW), py = dFdy(vW), r1 = cross(py, N), r2 = cross(N, px); float det = dot(px, r1);
     N = normalize(abs(det) * N - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2) * .22);
-    vec3 c = lit(skin * 1.12, N, .12 + h * .9);
+    vec3 c = lit(skin, N, .12 + h * .9);
     c += smoothstep(.04, .13, skin.r - skin.g) * vec3(.22, .04, .2) * pow(.5 + .5 * sin(uTime * 2.6 - vInfo.x * 16.0 + vInfo.w), 4.0);
     // alla base e' il corpo: stessi colori del moncone, presi dall'immagine, fino a prima del taglio
     float s = vInfo.x / vInfo.y;
@@ -57,7 +67,7 @@ const BIT_FS = `${PARS} ${LIT}
   void main() {
     // uv.y: 0 al centro della ventosa (buio), verso l'orlo chiaro
     vec3 base = mix(vec3(.035, .015, .03), vec3(.30, .235, .27), smoothstep(.2, .65, vUv.y)) * mix(1.0, .35, smoothstep(.68, 1.0, vUv.y));
-    gl_FragColor = vec4(lit(base, normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0), .5) * vInfo.z, 1.0);
+    gl_FragColor = vec4(lit(base * 1.25, normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0), .5) * vInfo.z, 1.0);
   }`;
 
 const ss = (a, b, v) => THREE.MathUtils.smoothstep(v, a, b), SWELL = 1.4;   // SWELL: quanto e' piu' grossa la base rispetto al moncone
@@ -66,30 +76,30 @@ export function createTentacles({ bodyMap, hole, clock, bulge, at, unit, low = f
   const SEG = low ? 32 : 46, SIDES = low ? 10 : 14, SUCK = low ? 22 : 34, THORN = low ? 5 : 8, group = new THREE.Group();
   let seed = 5; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const arms = [
-    ...STUBS.map(([x, y, deg, wide, len, curl, reach]) => ({ x, y, deg, wide, len, curl, reach, back: false })),
-    ...BEHIND.map(([x, y, deg, wide, len, curl]) => ({ x, y, deg, wide, len, curl, reach: 0, back: true })),
+    ...STUBS.map(([x, y, deg, wide, len, curl, reach], i) => ({ x, y, deg, wide, len, curl, reach, back: false, tone: TONE[i] })),
+    ...BEHIND.map(([x, y, deg, wide, len, curl]) => ({ x, y, deg, wide, len, curl, reach: 0, back: true, tone: BODY_TONE })),
   ].map((arm, i) => {
     const a = arm.deg * Math.PI / 180, IN = Math.max(92, arm.wide * 2) * unit, [tx, ty] = at(arm.x, arm.y), L = IN + arm.len;
     return { ...arm, a, IN, L, s0: IN / L, R: arm.wide * .66 * unit, root: [tx - Math.cos(a) * IN, ty - Math.sin(a) * IN],
       z0: arm.back ? -3 - rnd() * 2 : null, depth: (i % 2 ? -.3 : .42) + (rnd() - .5) * .25, ph: i * 1.73, speed: .55 + rnd() * .35,
-      side: Math.cos(a) > 0 ? -1 : 1, tint: arm.back ? .5 : 1 };
+      side: Math.cos(a) > 0 ? -1 : 1, tint: arm.back ? .72 : 1 };
   });
   const uniforms = { uBody: { value: bodyMap }, uTime: clock, uHole: hole };
   const mat = (fs, side = THREE.FrontSide) => new THREE.ShaderMaterial({ uniforms, vertexShader: VS, fragmentShader: fs, side, fog: false });
 
   // i tubi: una sola geometria per tutti
   const RING = SIDES + 1, PER = (SEG + 1) * RING, N = arms.length * PER;
-  const pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), uv = new Float32Array(N * 2), info = new Float32Array(N * 4), idx = [];
+  const pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), uv = new Float32Array(N * 2), info = new Float32Array(N * 4), tone = new Float32Array(N * 3), idx = [];
   arms.forEach((arm, k) => {
     for (let i = 0; i <= SEG; i++) for (let j = 0; j <= SIDES; j++) {
       const v = k * PER + i * RING + j;
-      uv.set([i / SEG * arm.L / 8, j / SIDES], v * 2); info.set([i / SEG, arm.s0, arm.tint, arm.ph], v * 4);
+      uv.set([i / SEG * arm.L / 8, j / SIDES], v * 2); info.set([i / SEG, arm.s0, arm.tint, arm.ph], v * 4); tone.set(arm.tone, v * 3);
       if (i < SEG && j < SIDES) idx.push(v, v + RING, v + 1, v + 1, v + RING, v + RING + 1);
     }
   });
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3).setUsage(THREE.DynamicDrawUsage));
-  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('info', new THREE.BufferAttribute(info, 4)); geo.setIndex(idx);
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('info', new THREE.BufferAttribute(info, 4)); geo.setAttribute('tone', new THREE.BufferAttribute(tone, 3)); geo.setIndex(idx);
   // in senso antiorario guardando da fuori: la faccia interna non si disegna
   const tubes = new THREE.Mesh(geo, mat(TUBE_FS, THREE.DoubleSide)); tubes.name = 'essere-tentacolo'; tubes.frustumCulled = false; group.add(tubes);
 
