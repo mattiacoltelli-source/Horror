@@ -43,10 +43,6 @@ export function createRealmPortal({ renderer, scene, tunnel, mats, player, camer
   { const g = new THREE.PlaneGeometry(DEPTH + .09, door.w); g.rotateX(-Math.PI / 2); const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / 2, p.getZ(i) / 2);
     g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(p.count * 3).fill(.6), 3)); const floor = new THREE.Mesh(g, mats.floorA); floor.position.set(W + (DEPTH - .09) / 2, .002, z0); group.add(floor); }
   const arch = createWornArch({ stone: mats.stone, side: 1, wallX: W, centerZ: z0, radius: hw, spring: door.spring, seed: 31, reference: true }); group.add(arch);
-  // il riverbero che esce dal vano, sul pavimento del tunnel
-  { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,150,80,.5)'); r.addColorStop(1, 'rgba(255,110,40,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const spill = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.9), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-    spill.rotation.x = -Math.PI / 2; spill.position.set(W - .4, .012, z0); group.add(spill); }
   group.add(portalMask(door, plane, z0, -1));
 
   // ---- l'altro mondo ----
@@ -108,6 +104,12 @@ export function createRealmPortal({ renderer, scene, tunnel, mats, player, camer
 
   const R = {
     get inside() { return inside; }, get ready() { return ready; }, get realm() { return realm; }, group,
+    arch, lining: [stone, brick],
+    // com'e' di la', da appena oltre l'arco: per l'immagine nel velo
+    portrait(aspect) {
+      if (!realm) return; view.fov = 66; view.aspect = aspect; view.updateProjectionMatrix(); view.position.set(realm.arrive.x + 1, EYE, realm.arrive.z); view.rotation.set(0, -Math.PI / 2, 0); view.updateMatrixWorld(true);
+      realm.mask.visible = false; realm.update(0, view); drawRealm(0);
+    },
     // di la': un punto a terra verso l'arco, a pochi passi da chi guarda (per i suoni che arrivano dal tunnel)
     behind(out) {
       const dx = realm.arrive.x - player.pos.x, dz = realm.arrive.z - player.pos.z, k = Math.min(1, 4 / (Math.hypot(dx, dz) || 1));

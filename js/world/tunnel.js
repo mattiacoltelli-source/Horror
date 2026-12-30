@@ -100,7 +100,8 @@ export function buildTunnel(mats) {
     for (const d of [...doors].sort((p, r) => r.z - p.z)) {
       const rad = d.w / 2, a = d.z + rad, b = d.z - rad, top = (z) => d.spring + Math.sqrt(Math.max(0, rad * rad - (z - d.z) * (z - d.z)));
       if (from > a) q(B, from, a, 0, 0, H0, H0);
-      const N = 16; for (let i = 0; i < N; i++) { const za = Math.min(z0, a - (2 * rad * i) / N), zb = Math.max(z1, a - (2 * rad * (i + 1)) / N); if (za - zb < 1e-6) continue; q(B, za, zb, top(za), top(zb), H0, H0); q(BP[SIDE_DOORS.indexOf(d)], za, zb, 0, 0, top(za), top(zb)); }
+      const N = 16; for (let i = 0; i < N; i++) { const at = (k) => d.z + rad * Math.cos(Math.PI * k / N), za = Math.min(z0, at(i)), zb = Math.max(z1, at(i + 1));   // passi uguali lungo l'arco: a passi uguali in larghezza, all'imposta il muro sporgeva nel vano
+        if (za - zb < 1e-6) continue; q(B, za, zb, top(za), top(zb), H0, H0); q(BP[SIDE_DOORS.indexOf(d)], za, zb, 0, 0, top(za), top(zb)); }
       from = Math.min(from, b);
     }
     if (from > z1) q(B, from, z1, 0, 0, H0, H0);

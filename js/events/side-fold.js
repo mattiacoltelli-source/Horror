@@ -109,13 +109,13 @@ export function createSideFold({ scene, tunnel, mats, wall, ashlar, player, came
   const archPreparations=[];
   const frame = (side,zc,seed)=>{const reference=side===1&&zc===ZR&&new URLSearchParams(location.search).get('porta')!=='0',a=createWornArch({stone:reference?mats.stone:ashlar,stones:reference?null:PIETRE,side,wallX:W,centerZ:zc,radius:PW,spring:SPR,seed,reference});archPreparations.push(a.ready);return a;};
   // RIVESTIMENTO DI SOSTEGNO dietro i conci: un guscio continuo di pietra (arco, pareti e pavimento) lungo la profondita' dell'arco; chiude ogni fessura tra un concio e l'altro (da li' non si vede mai il vuoto o l'universo)
-  let lin; { const linM = mats.stone.clone(); linM.color.setRGB(0.35, 0.34, 0.33);
+  let lin, lining0; { const linM = lining0 = mats.stone.clone(); linM.color.setRGB(0.35, 0.34, 0.33);
     const ashM = ashlar.clone(); ashM.onBeforeCompile = ashlar.onBeforeCompile; ashM.customProgramCacheKey = ashlar.customProgramCacheKey; ashM.color.multiplyScalar(.75); ashM.normalScale.setScalar(.8);   // le due porte che compaiono dopo: la pietra degli archi del tunnel
     lin = (zc, side, parent) => { const M0 = zc === ZR && side > 0 ? linM : ashM, sk = (g, h) => { if (M0 === ashM) { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * bu / 2.6, uv.getY(i) * h / 2.6); } return g; }; const rad = PW - 0.004, xa = side > 0 ? XD - 0.09 : -(XD + LIN + 0.01), xb = side > 0 ? XD + LIN + 0.01 : -(XD - 0.09), nxl = 6; const [pl, nr] = arcPoly(zc, rad);
       mesh(sk(sweep(pl, nr, xa, xb, nxl), bv), M0, parent); mesh(sk(sweep([[zc - rad, 0], [zc - rad, SPR]], [[1, 0], [1, 0]], xa, xb, nxl), bv), M0, parent); mesh(sk(sweep([[zc + rad, SPR], [zc + rad, 0]], [[-1, 0], [-1, 0]], xa, xb, nxl), bv), M0, parent);
       mesh(quadGeo(xb - xa, rad * 2, nxl, M(-Math.PI / 2, 0, (xa + xb) / 2, -0.004, zc), (x, y, z) => [x / fu, z / fv]), linM, parent); };
     lin(ZR, 1, G); lin(ZLL, -1, LP); }
-  const frameR = frame(1, ZR, 7), frameL = frame(-1, ZLL, 11); frameL.visible = false; G.add(frameR, frameL);
+  F.lining = lining0; const frameR = F.arch = frame(1, ZR, 7), frameL = frame(-1, ZLL, 11); frameL.visible = false; G.add(frameR, frameL);
   const frame2 = frame(1, ZL, 13); frame2.visible = false; G.add(frame2);
   // corridoio di ritorno (static): compare quando, dopo la piega, si rientra nel tunnel dalla porta destra piu' avanti; dietro e' chiuso
   const R2 = new THREE.Group(); R2.visible = false; G.add(R2); const XR2 = SB + 0.4;
@@ -270,6 +270,13 @@ export function createSideFold({ scene, tunnel, mats, wall, ashlar, player, came
     if (st === 'exit') { if (F.t > 1.2) { F.state = 'done'; F.done = true; } return; }
   };
   const unpull = () => { if (F.froze) player.frozen = false; F.froze = false; F.pullFrom = undefined; };
+  // il pianeta visto dal suo sentiero: per l'immagine nel velo dell'arco
+  F.portrait = (renderer, aspect) => {
+    const c = new THREE.PerspectiveCamera(66, aspect, .1, 90); c.position.set(XD + 17, 1.65, ZR); c.lookAt(XD + 27, 4.45, ZR);   // la lava, le statue e il buco nero
+    c.updateMatrixWorld(true);
+    const others = scene.children.filter((o) => o !== G && !o.isLight && o.visible); for (const o of others) o.visible = false;   // durante il caricamento ci sono in giro altre figure
+    landscape.followCamera(c); PL.updateMatrixWorld(true); renderer.render(scene, c); landscape.followCamera(camera); PL.updateMatrixWorld(true); for (const o of others) o.visible = true;
+  };
   F.applyCamera = () => landscape.followCamera(camera);
   F.reset = () => { unpull(); visitor?.end(); ov().style.transition = 'opacity .1s'; ov().style.opacity = '0'; F.tp = false; F.state = 'idle'; F.t = 0; F.done = false; PL.visible = true; nearWalls.visible = true; farWalls.visible = true; mainFloor.visible = true; FW.visible = false; ceilFar.visible = false; sky(0.85); surface(.85); signOut.visible = false; signIn.visible = true; frameR.visible = true; RP.visible = true; if (tunnel.userData.plugs) { tunnel.userData.plugs[0].visible = false; tunnel.userData.plugs[1].visible = true; tunnel.userData.plugs[2].visible = true; } player.constrainMove = cmP; };
   const resetFold=F.reset;F.reset=()=>{F.departurePending=false;collapseGate?.reset();resetFold();};
