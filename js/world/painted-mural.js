@@ -80,6 +80,17 @@ export function addInfernalMural(group) {
   mesh.name = 'murale-infernale-del-tunnel'; return mesh;
 }
 
+// di fronte ai due archi: il fuoco davanti a quello del pianeta, il villaggio allagato davanti a quello del quartiere (la luce dei veli cade sulla meta' giusta)
+export const WORLDS_MURAL = { z: -4.95, w: 3.9 };
+export function addWorldsMural(group) {
+  const mesh = writingDecals(group, [{
+    img: 'assets/tex/pic_mural_worlds.webp', aspect: 1453 / 598,
+    p: [-1.38, 1.03, WORLDS_MURAL.z], wall: '+x', w: WORLDS_MURAL.w, rot: 0, a: .95, plain: true,
+  }])[0];
+  mesh.material.roughness = .98;   // le scrostature sono gia' nell'immagine: quelle comuni mangerebbero il cappuccio
+  mesh.name = 'murale-dei-due-mondi'; return mesh;
+}
+
 // ultima campata a destra, prima della grata in fondo
 export function addPacmanMural(group) {
   const mesh = writingDecals(group, [{
