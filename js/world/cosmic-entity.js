@@ -210,7 +210,7 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
       vec2 at(float p){float R=(.09+2.9*(.45+.55*aR.z))*pow(1.-p,1.5)+.07,a=aR.y*6.2832+p*p*(1.4+3.4*fract(aR.x*7.3));return vec2(cos(a),sin(a))*R;}
       void main(){float f=fract(aR.x+uDevT*(.32+.3*aR.z)),p=clamp(f*1.3-position.x*(.07+.3*aR.x*aR.x),0.,1.),s=length(modelMatrix[0].xyz);
         vec2 o=at(p),d=normalize(at(min(1.,p+.01))-at(max(0.,p-.01)));o+=vec2(-d.y,d.x)*position.y*(.003+.007*aR.z*aR.z)*(1.-position.x);
-        vec4 c=viewMatrix*vec4(uHeart,1.);c.xy+=o*s;c.z+=.3*s;gl_Position=projectionMatrix*c;
+        vec4 c=viewMatrix*vec4(uHeart,1.);c.xy+=o*s*clamp(-c.z/8.,1.,3.5);c.z+=.3*s;gl_Position=projectionMatrix*c;
         vA=smoothstep(0.,.12,f)*smoothstep(1.,.82,f)*(1.-position.x)*min(1.,uEat*2.)*(1.-smoothstep(.93,1.,uEat))*(1.-step(.001,uFlash));vH=p;vY=position.y;}`,
     fragmentShader: `varying float vA,vH,vY;void main(){gl_FragColor=vec4(mix(vec3(.72,.78,1.),vec3(1.,.36,.24),smoothstep(.45,.95,vH))*vA*(1.-vY*vY)*.85,1.);
       #include <tonemapping_fragment>

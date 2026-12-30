@@ -4,12 +4,14 @@
 // e il buco nero nel petto inghiotte la luce: e' il motivo dello sfarfallio e del buio che seguono. Niente fumo, niente dissolvenze.
 import * as THREE from 'three';
 import { createCosmicEntity } from '../world/cosmic-entity.js';
+import { PKEY } from '../personal.js';
 import { createLavaRift } from '../world/lava-rift.js';
 
 const q = new URLSearchParams(globalThis.location?.search ?? '');
 export const VISITOR_ON = q.get('entita') !== '0';
+const EAT2 = PKEY === 'alice' || q.get('divora') === '2';   // la seconda versione di 'divora la luce' (labs/entita): per ora solo Alice
 const SIZE = 1.35, AHEAD = 31.5, SIDE = .6, TOP = 3.9;                            // scala (piu' lontana, stessa grandezza a schermo); dove sta il cuore della colata grande (cosmic-lava.js); altezza dei piedi sulla lava quando si ferma
-const CRACK = .6, RISE = 2.2, OUT = 10.8, LOOK = 12, STAY = 17, DEVOUR = 3.4;   // secondi dall'ingresso: crepa, uscita, ferma in cielo, sguardo, fine; durata del pasto
+const CRACK = .6, RISE = 2.2, OUT = 10.8, LOOK = 12, STAY = 17, DEVOUR = EAT2 ? 4.2 : 3.4;   // secondi dall'ingresso: crepa, uscita, ferma in cielo, sguardo, fine; durata del pasto
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 
 export function createCosmicVisitor({ parent, terrain, x, z, player, camera, audio, instab }) {
@@ -31,9 +33,9 @@ export function createCosmicVisitor({ parent, terrain, x, z, player, camera, aud
   return Object.defineProperties(V, Object.getOwnPropertyDescriptors({
     ready: E.ready, prepare: async (...a) => { await R.prepare(...a); return E.prepare(...a); },
     get busy() { return V.on && V.eat < 0 && V.t < STAY; }, get present() { return V.on && V.step > 0 && V.eat < 0; }, get devouring() { return V.eat >= 0; }, get sated() { return V.eat >= DEVOUR; },
-    begin() { V.on = E.status.ready; V.t = 0; V.step = 0; V.eat = -1; V.light = .85; E.power(0); E.show(1, true); E.tuck(1); E.sway(reduced ? 0 : .12); E.gaze(0); E.eyes(0); E.set('sale'); E.snap(); R.set(0, 0, 0, 0); },
-    end() { V.on = false; V.step = 0; V.eat = -1; E.setVisible(false); R.set(0, 0, 0, 0); },
-    devour() { V.eat = 0; E.set('apre', 1.6); E.power(1); instab?.push?.(.35, 4); player.addShake?.(.35); audio.whisper?.(2.2, .22); },
+    begin() { V.on = E.status.ready; V.t = 0; V.step = 0; V.eat = -1; V.light = .85; E.power(0); E.show(1, true); E.tuck(1); E.sway(reduced ? 0 : .12); E.gaze(0); E.eyes(0); E.devour(false); E.set('sale'); E.snap(); R.set(0, 0, 0, 0); },
+    end() { V.on = false; V.step = 0; V.eat = -1; E.devour(false); E.setVisible(false); R.set(0, 0, 0, 0); },
+    devour() { V.eat = 0; E.set('apre', 1.6); E.power(1); if (EAT2) E.devour(true); instab?.push?.(.35, 4); player.addShake?.(.35); audio.whisper?.(2.2, .22); },
     update(dt) {
       if (!V.on) return; V.t += dt; V.viewH ??= (globalThis.innerHeight || 800) * 1.2;
       if (V.step === 0 && V.t > CRACK) { V.step = 1; player.addShake?.(.22); audio.swell?.(3.4, .3); }
