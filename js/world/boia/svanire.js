@@ -28,7 +28,7 @@ const EDGE = `
   }`;
 
 // la profondita' e' presa quasi un metro piu' vicino: cosi' le volute non vengono tagliate di netto dove toccano il corpo o il pavimento
-const P_VERT = `
+export const P_VERT = `
   attribute vec3 iPos; attribute vec4 iA, iB; varying vec2 vUv; varying vec4 vP; varying float vT;   // iA: vita, lato, giro, allungamento; iB: seme, densita', tinta, -
   void main() {
     vec3 rgt = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
@@ -37,7 +37,7 @@ const P_VERT = `
     float d = distance(iPos, cameraPosition), low = smoothstep(-.1, .45, w.y);
     vP = vec4(iB.x, iA.x, iB.y * smoothstep(0., .18, iA.x) * pow(max(0., 1. - iA.x), 2.1) * smoothstep(.35, 1.3, d), low); vT = iB.z; vUv = position.xy;
   }`;
-const P_FRAG = `
+export const P_FRAG = `
   uniform sampler2D uAtlas, uNoise; uniform float uTime; uniform vec3 uTint; uniform float uAll; varying vec2 vUv; varying vec4 vP; varying float vT;
   vec2 rot(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
   vec4 tile(float id, vec2 uv) { return texture2D(uAtlas, (vec2(mod(id, 3.), floor(id / 3.)) + clamp(uv + .5, .006, .994)) * vec2(.33333, .5)); }

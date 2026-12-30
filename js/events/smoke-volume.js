@@ -12,7 +12,7 @@ const HN = 20, HSTEP = .12, N = 48;
 const f = (v) => v.toFixed(4);
 
 // rumore 3D ripetibile, una volta al caricamento: rgb = tre campi per piegare lo spazio, a = frattale per erodere
-function noise3D() {
+export function noise3D() {
   let sd = 8123; const r = () => ((sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296);
   const data = new Uint8Array(N * N * N * 4), lattice = (n) => Float32Array.from({ length: n * n * n }, r);
   for (let ch = 0; ch < 4; ch++) {

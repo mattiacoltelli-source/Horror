@@ -6,7 +6,7 @@ const DIR = 'models/pacman/';
 // ORDINE DELLO SFALDAMENTO: quando se ne va, ogni punto della testa sparisce quando uGone supera il suo valore (prima il muso, poi il retro, a lembi).
 // La stessa formula vive nello shader e in JS: cosi' il fumo nasce esattamente dove e quando la pelle si sta consumando.
 export const goneAt = (x, y, z) => (1 - z) * .36 + .14 + .17 * Math.sin(x * 5.3 + y * 3.1) * Math.sin(y * 6.7 - z * 4.3) + .09 * Math.sin(x * 13 + z * 11) * Math.sin(y * 12);
-const GONE = `uniform float uGone;
+const GONE = `uniform float uGone,uSoft;
   float goneAt(vec3 p){return (1.-p.z)*.36+.14+.17*sin(p.x*5.3+p.y*3.1)*sin(p.y*6.7-p.z*4.3)+.09*sin(p.x*13.+p.z*11.)*sin(p.y*12.);}`;
 export async function createPacmanBeast({ parent, base = 'assets/', quality = 'high' } = {}) {
   const low = quality === 'low', url = (n) => new URL(base + DIR + n, document.baseURI).href;
@@ -18,7 +18,8 @@ export async function createPacmanBeast({ parent, base = 'assets/', quality = 'h
   const U = {
     uCol: { value: color }, uRel: { value: relief }, uTime: { value: 0 },
     uJaw: { value: 0 }, uShift: { value: 0 }, uSwell: { value: 0 }, uGulp: { value: -1 }, uTongue: { value: 0 }, uBrow: { value: 0 }, uOpen: { value: new THREE.Vector2(1, 1) },   // uOpen: quanto sono aperte le palpebre
-    uGaze: { value: new THREE.Vector2() }, uPupil: { value: .3 }, uGlow: { value: 0 }, uLit: { value: 1 }, uShow: { value: 1 }, uFade: { value: 0 }, uGone: { value: -1 },
+    uGaze: { value: new THREE.Vector2() }, uPupil: { value: .3 }, uGlow: { value: 0 }, uLit: { value: 1 }, uShow: { value: 1 }, uFade: { value: 0 }, uGone: { value: -1 }, uSoft: { value: 0 },   // uSoft 1: si scioglie morbido (col fumo di pacman-vanish.js)
+
     uKey: { value: new V3(.62, .68, .1).normalize() }, uUnder: { value: new V3(-.22, -.95, .16).normalize() }, uUnderCol: { value: new THREE.Color(.185, .044, .225) },
   };
   // ---------------------------------------------------------------- geometria
@@ -46,7 +47,7 @@ export async function createPacmanBeast({ parent, base = 'assets/', quality = 'h
        
         vec4 w4=modelMatrix*vec4(p,1.);vW=w4.xyz;vN=nn;vX=normalize(modelMatrix[0].xyz);vY=normalize(modelMatrix[1].xyz);vZ=normalize(modelMatrix[2].xyz);gl_Position=projectionMatrix*viewMatrix*w4;}`,
     fragmentShader: `precision highp float;uniform sampler2D uCol,uRel;uniform float uTime,uGlow,uLit,uJaw,uSwell;uniform vec2 uOpen;uniform vec3 uKey,uUnder,uUnderCol;varying vec2 vUv;varying vec3 vB,vN,vW,vX,vY,vZ;varying float vP,vA,vJ;${NOISE}${FORM}${GONE}
-      void main(){float f0=form(vB);if(f0<0.)discard;float left=goneAt(vB)-uGone+(vn(vB*17.)-.5)*.11;if(left<0.)discard;vec3 V=normalize(cameraPosition-vW);vec3 A=texture2D(uCol,vUv).rgb,nb=normalize(vN);float gloss=.35,sh=34.,ao=1.,thin=0.,sky=1.;vec3 em=vec3(0.);
+      void main(){float f0=form(vB);if(f0<0.)discard;float left=goneAt(vB)-uGone+(vn(vB*17.)-.5)*.11;float al=1.;if(uSoft>.5&&uGone>-.5){al=smoothstep(-.09,.24,left+(vn(vB*7.+vec3(0.,-uTime*.6,0.))-.5)*.2);if(al<.012)discard;}else if(left<0.)discard;vec3 V=normalize(cameraPosition-vW);vec3 A=texture2D(uCol,vUv).rgb,nb=normalize(vN);float gloss=.35,sh=34.,ao=1.,thin=0.,sky=1.;vec3 em=vec3(0.);
         float back=gl_FrontFacing?1.:-1.;
         if(vP<1.){                                                              // ---- pelle
           if(vB.z>0.&&vB.y>.1){float x=abs(vB.x)-.395,op=vB.x>0.?uOpen.x:uOpen.y,k=1.-pow(abs(x/.092),2.);float mid=.281+x*.20,tp=mid+.047*pow(max(k,0.),.7)*op+x*.16*op,bt=mid-.040*pow(max(k,0.),.6);
@@ -69,18 +70,22 @@ export async function createPacmanBeast({ parent, base = 'assets/', quality = 'h
         col=col*uLit+em;float ed=smoothstep(.20,.0,f0);col*=1.-ed*.96;vec3 mp=vec3(vW.xy*.30,vW.z*.12)+vec3(uTime*.10,-uTime*.03,0.);float mi=vn(mp)*.6+vn(mp*2.4+5.)*.4;float veil=smoothstep(.44,.80,mi)*(.12+.42*smoothstep(.35,-1.,vB.y))*step(.01,uLit);
         col=mix(col,vec3(.014,.017,.032),min(.9,uFade+veil));   // foschia che gli passa davanti: da' la distanza
         if(uGone>-.5){if(!gl_FrontFacing&&vP<1.)discard;   // dai buchi si vede il cielo, non il retro della pelle
-          float burn=smoothstep(.045,0.,left);col*=1.-smoothstep(.34,.05,left)*.9;col+=vec3(.085,.014,.11)*pow(burn,2.)*smoothstep(.45,.85,vn(vB*23.+uTime*1.7));}   // il bordo che si consuma: cenere e brace viola
-        gl_FragColor=vec4(col,1.);
+          col=mix(col,vec3(.028,.03,.046),uSoft*(1.-smoothstep(.0,.3,left)));float burn=smoothstep(.045,0.,left);col*=1.-smoothstep(.34,.05,left)*.9;col+=vec3(.085,.014,.11)*pow(burn,2.)*smoothstep(.45,.85,vn(vB*23.+uTime*1.7));}   // il bordo che si consuma: cenere e brace viola
+        gl_FragColor=vec4(col,al);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` });
   const mesh = new THREE.Mesh(g, head); mesh.name = 'pacman-testa'; mesh.frustumCulled = false; group.add(mesh);
+  // mentre si scioglie morbido: prima solo la profondita', poi il colore trasparente (si vede sempre e solo la superficie davanti, come per il boia)
+  const depthOnly = head.clone(); depthOnly.uniforms = head.uniforms; depthOnly.colorWrite = false; depthOnly.transparent = true;
+  const veil = new THREE.Mesh(g, depthOnly); veil.frustumCulled = false; veil.visible = false; veil.renderOrder = 4; group.add(veil);
+  const ghost = (on) => { if (head.transparent === on) return; head.transparent = veil.visible = on; mesh.renderOrder = on ? 5 : 0; };
   // ---------------------------------------------------------------- occhi: due sfere dietro il taglio delle palpebre
   const eyes = [1, -1].map((s) => {
     const m = new THREE.Mesh(new THREE.SphereGeometry(.118, 24, 16), new THREE.ShaderMaterial({ uniforms: { ...U, uSide: { value: s } },
       vertexShader: 'varying vec3 vB,vL,vN,vW;void main(){vL=normalize(position);vB=(vec4(position,0.)).xyz;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=normalize(mat3(modelMatrix)*position);gl_Position=projectionMatrix*viewMatrix*w;}',
       fragmentShader: `precision highp float;uniform sampler2D uCol;uniform float uTime,uSide,uPupil,uLit,uGlow;uniform vec2 uGaze,uOpen;uniform vec3 uKey;varying vec3 vB,vL,vN,vW;${NOISE}${FORM}${GONE}
-        void main(){if(uShow<.62||goneAt(vec3(uSide*.395,.285,.655)+vL*.118)<uGone)discard;vec3 g=normalize(vec3(uGaze.x,uGaze.y,1.)),r=normalize(cross(vec3(0.,1.,0.),g)),u=cross(g,r);vec2 e=vec2(dot(vL,r),dot(vL,u));float front=step(0.,dot(vL,g)),d=length(e)/.62,a=atan(e.y,e.x);
+        void main(){if(uShow<.62||goneAt(vec3(uSide*.395,.285,.655)+vL*.118)<uGone+.14*uSoft)discard;vec3 g=normalize(vec3(uGaze.x,uGaze.y,1.)),r=normalize(cross(vec3(0.,1.,0.),g)),u=cross(g,r);vec2 e=vec2(dot(vL,r),dot(vL,u));float front=step(0.,dot(vL,g)),d=length(e)/.62,a=atan(e.y,e.x);
           vec3 ir=textureGrad(uCol,vec2((1026.+508.*fract(a/6.28318+.5))/2048.,(1281.+clamp(d,0.,1.)*124.)/1536.),vec2(0.),vec2(0.)).rgb;ir=pow(ir,vec3(1.15))*vec3(1.45,1.28,.72);ir*=mix(1.,.25,smoothstep(.72,1.,d));
           vec3 sc=vec3(.10,.045,.028)*(.6+.8*vn(vL*22.))+vec3(.16,.012,.008)*smoothstep(.62,.8,vn(vec3(vL.xy*34.,2.)));vec3 c=mix(ir,sc,max(1.-front,smoothstep(.94,1.02,d)));
           float py=e.y/.50,pw=(.045+.16*uPupil)*pow(max(0.,1.-py*py),.8);c*=mix(.004,1.,max(1.-front,smoothstep(-.012,.018,abs(e.x)-pw)));
@@ -109,7 +114,7 @@ export async function createPacmanBeast({ parent, base = 'assets/', quality = 'h
   // punti di superficie ordinati per momento di sparizione (la mandibola ruota come nello shader)
   const samples = []; { const step = Math.max(1, Math.floor(n / (low ? 110 : 210))), W = g.attributes.aW; for (let i = 0; i < n; i += step) samples.push({ x: P[i * 3], y: P[i * 3 + 1], z: P[i * 3 + 2], w: W.getX(i), at: goneAt(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]) }); samples.sort((a, b) => a.at - b.at); }
   const posed = (s, out) => { const a = U.uJaw.value * s.w, c = Math.cos(a), k = Math.sin(a), y = s.y - H[1], z = s.z - H[2]; return out.set(s.x, c * y - k * z + H[1], k * y + c * z + H[2]).applyMatrix4(group.matrixWorld); };
-  const B = { group, mesh, eyes, U, samples, posed, triangles: J.tri + 2 * 700 };
+  const B = { group, mesh, eyes, U, samples, posed, ghost, triangles: J.tri + 2 * 700 };
   B.dispose = () => { parent.remove(group); g.dispose(); head.dispose(); color.dispose(); relief.dispose(); for (const e of [...eyes, drool]) { e.geometry.dispose(); e.material.dispose(); } };
   return B;
 }

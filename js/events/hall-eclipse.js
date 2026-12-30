@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { createPacmanSigil } from './pacman-sigil.js';
 import { createSmokePuffs } from '../world/smoke-puffs.js';
+import { createPacmanVanish } from './pacman-vanish.js';
 import { MAW_GLSL } from './pacman-maw.js';
 import { createPacmanBeast } from '../world/pacman-beast.js';
 import { createPacmanAct, ACT } from './pacman-act.js';
@@ -206,7 +207,7 @@ MAW_SOURCE
     #include <colorspace_fragment>
   }`;
 
-export function createHallEclipse({ group, camera, player, controls, audio = null, say, lowQuality = false, tune = {} }) {
+export function createHallEclipse({ group, camera, player, controls, audio = null, say, lowQuality = false, tune = {}, softVanish = false }) {
   const Tn = { ...ECLIPSE, ...tune };
   const G = { state: 'idle', t: 0, pitch: 0, stats: null, tune: Tn };
   const sigil = createPacmanSigil({ smoke: Tn.smokeDraw }); G.sigil = sigil;
@@ -272,9 +273,11 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
   // il fumo dello sfaldamento: una voluta per ogni lembo che si consuma, nata sulla pelle e portata via dalla testa
   const ash = createSmokePuffs({ parent: group, count: lowQuality ? 110 : 210 }); let shed = 0, ashSeed = 3;
   const ashRnd = () => (ashSeed = (ashSeed * 16807) % 2147483647) / 2147483647, skin = new THREE.Vector3(), out = new THREE.Vector3();
-  const crumble = () => {
-    const b = act.beast, gone = b.U.uGone.value; if (gone < -.5) { shed = 0; return; }
-    const R0 = Tn.radius * Tn.dist;
+  const vanish = softVanish ? createPacmanVanish({ parent: group, count: lowQuality ? 300 : 620 }) : null;
+  const crumble = (dt) => {
+    const b = act.beast, gone = b.U.uGone.value, R0 = Tn.radius * Tn.dist;
+    if (vanish) { b.U.uSoft.value = 1; b.ghost(gone > -.5); vanish.update(dt, camera, b, act.group.position, R0, gone); return; }
+    if (gone < -.5) { shed = 0; return; }
     for (; shed < b.samples.length && b.samples[shed].at <= gone + .05; shed++) {
       b.posed(b.samples[shed], skin); out.copy(skin).sub(act.group.position).divideScalar(R0);
       const v = R0 * (.14 + ashRnd() * .16);   // si stacca e se ne va: la pelle che resta si vede
@@ -337,6 +340,7 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
   };
 
   G.update = (dt, cameraRef, portal) => {
+    if (G.state === 'done' && vanish?.mesh.visible) vanish.update(dt, camera, act.beast, act.group.position, Tn.radius * Tn.dist, -1);   // le ultime volute finiscono di disperdersi
     if (G.state === 'idle' || G.state === 'done') return;
     A = portal; G.t += dt; sigil.update(dt);
     controls?.consumeLook?.();   // durante la scena lo sguardo lo guida il gioco: i trascinamenti non si accumulano per dopo
@@ -378,7 +382,7 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
       G.pitch += .07 * ss((t - Tn.feedAt + 1) / 3) * (1 - home);   // si avvicina: lo sguardo sale con lui
       U.uSwirl.value += ((fed && t < tClose ? 1.5 : 0) - U.uSwirl.value) * Math.min(1, dt * (t < tClose ? .22 : .5));
       if (fed) follow();
-      crumble();
+      crumble(dt);
     }
     ash.update(dt, camera);
     // voce del mostro: lontana, cresce con la bocca e finisce con il morso
@@ -398,10 +402,10 @@ export function createHallEclipse({ group, camera, player, controls, audio = nul
   };
   G.reset = () => {
     act?.reset(); U.uSwirl.value = 0;
-    snd?.stop?.(.6); snd = null; sigil.stop(); puffs.clear(); ash.clear(); shed = 0; if (G.state !== 'idle' && G.state !== 'done' && saved) { player.frozen = saved.frozen; player.motionOwner = saved.owner; }
+    snd?.stop?.(.6); snd = null; sigil.stop(); puffs.clear(); ash.clear(); vanish?.clear(); shed = 0; if (G.state !== 'idle' && G.state !== 'done' && saved) { player.frozen = saved.frozen; player.motionOwner = saved.owner; }
     G.state = 'idle'; G.t = 0; tr = 0; fed = false; sky.visible = false; roof(0); stoneStop(.2); U.uShow.value = U.uOpen.value = U.uSuck.value = U.uFlow.value = U.uTurn.value = U.uAim.value = 0;
   };
   G.prepare = async (renderer, camera_, scene) => { puffs.bake(renderer); ash.bake(renderer); await Promise.all([flesh, loadBeast()]); const v = sky.visible, b = act?.group; sky.visible = true; if (b) { b.visible = true; b.traverse((o) => { for (const k of Object.values(o.material?.uniforms || {})) if (k.value?.isTexture) renderer.initTexture(k.value); }); } try { renderer.compile(scene, camera_); } finally { sky.visible = v; if (b) b.visible = false; } };
-  G.dispose = () => { gone = true; G.reset(); act?.beast.dispose(); sigil.dispose(); U.uFlesh.value?.dispose(); puffs.dispose(); puffs = null; ash.dispose(); for (const o of [sky, tiles]) { o.geometry.dispose(); o.material.dispose(); group.remove(o); } };
+  G.dispose = () => { gone = true; G.reset(); act?.beast.dispose(); sigil.dispose(); U.uFlesh.value?.dispose(); puffs.dispose(); puffs = null; ash.dispose(); vanish?.dispose(); for (const o of [sky, tiles]) { o.geometry.dispose(); o.material.dispose(); group.remove(o); } };
   return G;
 }
