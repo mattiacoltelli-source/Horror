@@ -3,7 +3,7 @@
 // bus() -> { ctx, out } aggancia l'audio di un gioco; senza, se ne crea uno suo.
 export function createSuono(fires, bus) {
   const spots = fires.filter((f) => !f.smoke).map((f) => f.p);
-  let ctx = null, dest = null, volume = 1, out, noise, wind, whistle, pipe, hiss, roar, near = 0, pan = 0, flames = true, t = 0, nextPop = 0, nextGust = 0, gust = .6;
+  let ctx = null, dest = null, volume = 1, rain = 0, drops, patter, out, noise, wind, whistle, pipe, hiss, roar, near = 0, pan = 0, flames = true, t = 0, nextPop = 0, nextGust = 0, gust = .6;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
   // rumore di 4 secondi: bianco, oppure scuro (integrato) per il corpo del vento; la coda sfuma nell'inizio
@@ -43,6 +43,7 @@ export function createSuono(fires, bus) {
     pipe = bed(noise.white, 'bandpass', 270, 7, 2.6);   // il fischio fra le case sventrate
     hiss = bed(noise.white, 'bandpass', 3400, .8, .7, true);
     roar = bed(noise.dark, 'lowpass', 190, .7, 2.1, true);
+    drops = bed(noise.white, 'highpass', 2600, .3, 1.9); patter = bed(noise.white, 'bandpass', 950, .6, 3.1);   // la pioggia: il fruscio fitto e il battere sul selciato
   };
 
   return {
@@ -55,6 +56,7 @@ export function createSuono(fires, bus) {
     },
     hide(hidden) { if (ctx) (hidden ? ctx.suspend() : ctx.resume()).catch(() => {}); },
     setFlames(v) { flames = v; },
+    setRain(v) { rain = v; },
     level(v) { volume = v; if (out) out.gain.setTargetAtTime(.9 * v, ctx.currentTime, .3); },
     update(dt, camera) {
       if (!ctx || ctx.state !== 'running' || volume < .01) return;
@@ -65,6 +67,7 @@ export function createSuono(fires, bus) {
       closest.forEach(([d, p], i) => { const k = clamp(1 - (d - 1) / 11, 0, 1) ** 2 * (i ? .3 : 1); sum += k; side += k * ((p.x - camera.position.x) * e[0] + (p.z - camera.position.z) * e[2]) / Math.max(d, 1); });
       near = Math.min(1, sum); pan = sum > 0 ? clamp(side / sum, -.9, .9) : 0;
       const now = ctx.currentTime;
+      drops.gain.gain.setTargetAtTime(.022 * rain, now, .5); patter.gain.gain.setTargetAtTime(rain * .05 * (.85 + .15 * Math.sin(t * 1.3) * Math.sin(t * 3.7)), now, .3);
       if (t > nextGust) { nextGust = t + 2 + Math.random() * 4; gust = .3 + Math.random() * .7; }
       wind.gain.gain.setTargetAtTime(.09 + gust * .17, now, 1.4); wind.filter.frequency.setTargetAtTime(260 + gust * 420, now, 1.8);
       whistle.gain.gain.setTargetAtTime(.012 * gust * gust, now, 1.1); whistle.filter.frequency.setTargetAtTime(480 + gust * 380 + Math.sin(t * .7) * 60, now, .8);

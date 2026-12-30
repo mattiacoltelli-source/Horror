@@ -45,7 +45,8 @@ export function skyEnvironment(renderer, town) {
   const pmrem = new THREE.PMREMGenerator(renderer), map = pmrem.fromScene(env, .02).texture; pmrem.dispose(); return map;
 }
 
-export function createVillaggio({ low = false, base } = {}) {
+// night: notte quasi nera, nebbia fitta che si confonde col cielo, un po' di pioggia anche nel quartiere. far: i fondali lontani.
+export function createVillaggio({ low = false, base, night = false, far = true } = {}) {
   const kit = createKit(base ? { base } : {}), group = new THREE.Group(); group.name = 'villaggio';
   const B = kit.builder();
 
@@ -73,7 +74,7 @@ export function createVillaggio({ low = false, base } = {}) {
   });
   const town = B.finish(); group.add(town);
   // il quartiere bruciato ha le sue geometrie, cosi' quando non si guarda non si disegna
-  const R = kit.builder(); buildRovine(R); group.add(R.finish());
+  const R = kit.builder(); buildRovine(R, { far }); group.add(R.finish());
   const fires = R.fires, lanterns = [...B.lights, ...R.lights];
   const fuoco = createFuoco(fires, { low, kit }); group.add(fuoco.group);
 
@@ -212,9 +213,9 @@ export function createVillaggio({ low = false, base } = {}) {
   // ---------------------------------------------------------------- cielo (il panorama ripetuto a specchio) e lampi
   const skyTexture = kit.tex('cielo', true, false); skyTexture.wrapS = THREE.MirroredRepeatWrapping;
   const fog = new THREE.FogExp2(0x46545f, .033);
-  const sky = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uMap: { value: skyTexture }, uFlash: { value: 0 }, uFire: { value: 0 }, uTime: { value: 0 }, uHaze: { value: fog.color } },
+  const sky = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uMap: { value: skyTexture }, uFlash: { value: 0 }, uFire: { value: 0 }, uTime: { value: 0 }, uHaze: { value: fog.color }, uNight: { value: night ? 1 : 0 }, uVeil: { value: new V3() } },
     vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.); gl_Position=p.xyww; }',
-    fragmentShader: `uniform sampler2D uMap; uniform float uFlash; uniform float uFire; uniform float uTime; uniform vec3 uHaze; varying vec3 vD;
+    fragmentShader: `uniform sampler2D uMap; uniform float uFlash; uniform float uFire; uniform float uTime; uniform vec3 uHaze; uniform float uNight; uniform vec3 uVeil; varying vec3 vD;
       void main(){ vec3 d=normalize(vD); float az=atan(d.x,-d.z), el=asin(clamp(d.y,-1.,1.));
         float v=(el+.035)/.89; vec3 c=texture2D(uMap,vec2(az*.63662+.5,clamp(v,.002,.996))).rgb;
         vec3 top=texture2D(uMap,vec2(az*.16+.5,.985)).rgb*.0+vec3(.022,.030,.038); c=mix(c,top,smoothstep(.72,1.02,v));
@@ -224,6 +225,8 @@ export function createVillaggio({ low = false, base } = {}) {
         c=mix(uHaze+vec3(.2,.05,.008)*glow*(1.-.6*uFire),c,smoothstep(-.06,.2,el)); c*=1.+uFlash*(1.6*smoothstep(.02,.35,el)); gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
+        // di notte: all'orizzonte esattamente il colore della nebbia (quello che e' lontano sparisce), in alto nuvole appena visibili
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(uVeil,gl_FragColor.rgb*.34,smoothstep(.06,.62,el)),uNight);
       }` });
   const dome = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 20), sky); dome.frustumCulled = false; dome.renderOrder = -1; group.add(dome);
   const flashLight = new THREE.DirectionalLight(0xdfe8ff, 0); flashLight.position.set(8, 20, -14); group.add(flashLight);
@@ -234,7 +237,20 @@ export function createVillaggio({ low = false, base } = {}) {
   const focus = new V3(), dir = new V3(); let shade = 0;
 
   let t = 0, nextFlash = 7, flash = 0, flashT = 9;
-  return {
+  if (night) {
+    back.intensity = .08;
+    // gli aloni non bucano la nebbia: una luce lontana si spegne nel buio
+    for (const m of [glowMat, airMat]) m.fog = true;
+  }
+  const veil = new THREE.Color();
+  const darken = () => {
+    fog.color.set(0x07090d); fog.getRGB?.(veil); veil.copy(fog.color).convertLinearToSRGB(); sky.uniforms.uVeil.value.set(veil.r, veil.g, veil.b);
+    api.fog.density0 = .092; hemi.intensity = .62; hemi.color.set(0x7688a4); hemi.groundColor.set(0x191412); moon.intensity = .38; moon.color.set(0x8fa6cc); fill.intensity = .1;
+    mist.uniforms.uColor.value.set(0x171c23); bank.uniforms.uColor.value.set(0x1c222b); rainMat.uniforms.uK.value = .62; smokeMat.opacity = .08;
+    for (const s of real) s.l.intensity *= .55;
+    flashLight.intensity *= .45;
+  };
+  const api = {
     group, kit, ready: kit.ready, solids: SOLIDS, skyTexture, fog, shadowDirty: false, fires,
     floor: (x, z) => (Math.abs(x) < 3.1 && Math.abs(z) < 2.3 ? 1.2 : 0),
     setRain(v) { rain.visible = v; },
@@ -264,6 +280,8 @@ export function createVillaggio({ low = false, base } = {}) {
       nextFlash -= dt; if (nextFlash < 0) { nextFlash = 9 + Math.random() * 14; flashT = 0; }
       flashT += dt; flash = flashT < .45 ? Math.max(0, Math.sin(flashT * 34)) * (1 - flashT / .45) : 0;
       sky.uniforms.uFlash.value = flash; flashLight.intensity = flash * 2.4;
+      if (night) darken();
     },
   };
+  return api;
 }

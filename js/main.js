@@ -221,8 +221,8 @@ const organ = ORGAN.on ? createOrgan({ scene, tunnel: tunnelG, player, camera, a
 let abisso = null;
 // la porta sul quartiere bruciato (parete sinistra, subito dopo l'ingresso)
 // il secondo arco del primo tunnel: un portale sul quartiere bruciato (per ora solo Alice)
-const realm = DISTRICT.on ? createRealmPortal({ renderer, scene, tunnel: tunnelG, mats: tunnelMats, player, camera, audio, door: DISTRICT.door,
-  load: () => createRealmQuartiere({ renderer, stone: tunnelMats.stone, door: DISTRICT.door, audio, low: QUAL === 'low' }) }) : null;
+const realm = DISTRICT.on ? createRealmPortal({ renderer, scene, tunnel: tunnelG, mats: { stone: mats.stone, brick: tunnelMats.brick, floorA: tunnelMats.floorA }, player, camera, audio, door: DISTRICT.door,
+  load: () => createRealmQuartiere({ renderer, stone: mats.stone, door: DISTRICT.door, audio, low: QUAL === 'low' }) }) : null;
 
 // grana della pellicola (leggerissima, generata una volta)
 try {

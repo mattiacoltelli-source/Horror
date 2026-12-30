@@ -6,6 +6,8 @@
 import * as THREE from 'three';
 import { W } from '../world/tunnel.js';
 import { createWornArch } from '../world/worn-arch.js';
+import { TILES } from '../world/materials.js';
+import { dampWall } from '../world/tunnel-stone.js';
 
 const DEPTH = 1.2, EYE = 1.62;
 
@@ -23,20 +25,21 @@ export function createRealmPortal({ renderer, scene, tunnel, mats, player, camer
   const z0 = door.z, hw = door.w / 2, plane = W + DEPTH, outline = profile(hw, door.spring, 6);
   const group = new THREE.Group(); group.name = 'portale-realta'; group.visible = false; scene.add(group);
 
-  // ---- lo spessore dell'arco: pareti, volta e pavimento in pietra, poi il vano aperto sull'altro mondo ----
-  const lining = () => {
-    const pos = [], uv = [], col = [], path = profile(hw - .004, door.spring), x0 = W - .09;
+  // ---- lo spessore dell'arco, fatto come quello del pianeta: mezzo metro di pietra, poi la pelle del muro del tunnel; in fondo il vano sull'altro mondo ----
+  const lining = (xa, xb, tu, tv) => {
+    const pos = [], uv = [], col = [], path = profile(hw - .004, door.spring);
     let s = 0;
     for (let i = 0; i + 1 < path.length; i++) {
       const [za, ya] = path[i], [zb, yb] = path[i + 1], len = Math.hypot(zb - za, yb - ya);
-      const a = [x0, ya, z0 + za], b = [plane, ya, z0 + za], c = [plane, yb, z0 + zb], d = [x0, yb, z0 + zb];
-      for (const [p, u, v] of [[a, 0, s], [b, 1, s], [c, 1, s + len], [a, 0, s], [c, 1, s + len], [d, 0, s + len]]) { pos.push(...p); uv.push(u * (plane - x0) / 2.6, v / 2.6); const k = .8 - .35 * u; col.push(k, k, k); }
+      const a = [xa, ya, z0 + za], b = [xb, ya, z0 + za], c = [xb, yb, z0 + zb], d = [xa, yb, z0 + zb];
+      for (const [p, x, v] of [[a, xa, s], [b, xb, s], [c, xb, s + len], [a, xa, s], [c, xb, s + len], [d, xa, s + len]]) { pos.push(...p); uv.push(x / tu, v / tv); col.push(.8, .8, .8); }
       s += len;
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
   };
-  const stone = mats.stone.clone(); stone.onBeforeCompile = mats.stone.onBeforeCompile; stone.customProgramCacheKey = mats.stone.customProgramCacheKey; stone.color.multiplyScalar(.75); stone.side = THREE.DoubleSide;
-  group.add(new THREE.Mesh(lining(), stone));
+  const stone = mats.stone.clone(); stone.color.setRGB(.35, .34, .33); stone.side = THREE.DoubleSide;
+  const brick = dampWall(new THREE.MeshLambertMaterial({ map: mats.brick.map, vertexColors: true, color: mats.brick.color.clone().multiplyScalar(1.05), side: THREE.DoubleSide }), 'x');
+  group.add(new THREE.Mesh(lining(W - .09, W + .51, ...TILES.brick), stone), new THREE.Mesh(lining(W + .5, plane, ...TILES.tmuro), brick));
   { const g = new THREE.PlaneGeometry(DEPTH + .09, door.w); g.rotateX(-Math.PI / 2); const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / 2, p.getZ(i) / 2);
     g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(p.count * 3).fill(.6), 3)); const floor = new THREE.Mesh(g, mats.floorA); floor.position.set(W + (DEPTH - .09) / 2, .002, z0); group.add(floor); }
   const arch = createWornArch({ stone: mats.stone, side: 1, wallX: W, centerZ: z0, radius: hw, spring: door.spring, seed: 31, reference: true }); group.add(arch);
@@ -149,7 +152,7 @@ export function createRealmPortal({ renderer, scene, tunnel, mats, player, camer
       const behind = camera.position.x < W - .1 ? screenBox(camera, W - .09, z0) : [-1, -1, 1, 1], box = cross(screenBox(camera, plane, z0), behind);
       if (!box) return;
       toRealm(); probe.copy(view); probe.position.x = Math.max(probe.position.x, realm.arrive.x + 1); probe.updateMatrixWorld(true);   // l'aria e le luci sono quelle di la'
-      realm.update(dt, probe); clip(view, realm.arrive.x, 1);
+      realm.update(dt, probe, view); clip(view, realm.arrive.x, 1);
       realm.mask.visible = false; R.saved = scene.background;
       renderer.autoClear = false; renderer.setScissorTest(false); renderer.clear(); scissor(box); drawRealm(dt); renderer.setScissorTest(false); renderer.clearDepth();
       scene.background = null;

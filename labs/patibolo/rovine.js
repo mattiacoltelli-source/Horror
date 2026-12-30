@@ -342,7 +342,7 @@ export function tower(B, bell = 16) {
 }
 
 // ------------------------------------------------------------------ il quartiere
-export function buildRovine(B) {
+export function buildRovine(B, { far = true } = {}) {
   // il passaggio dalla piazza, in fondo alla via di destra
   B.at(20.5, 0, 0, -PI / 2, () => gate(B));
   rubble(B, 17.6, -1.9, 1.4, .8, .35, 41); rubble(B, 18.8, 2.1, 1.2, .7, .3, 42);
@@ -377,9 +377,9 @@ export function buildRovine(B) {
   { const q = rng(77); B.burnt(() => {
     for (let i = 0; i < 620; i++) { const x = 19 + q() * 30.5, half = x < 34 ? 2.7 : 9, z = (q() < .5 ? -1 : 1) * half * Math.pow(q(), q() < .75 ? .3 : 1), s = .04 + q() * q() * .17; B.box(q() < .62 ? 'maceria' : 'trave', s * (1 + q() * 2.6), s * .4, s, x, s * .16, z, { ry: q() * PI, rz: (q() - .5) * .5 }); }
   }); }
-  // lontano: altri ruderi che ancora bruciano
+  // lontano: altri ruderi che ancora bruciano. Sono fondali piatti: reggono solo visti da lontano; far = false dove si puo' camminare fin li'
   const r = rng(61);
-  for (const [x, z, h] of [[72, -16, 9], [76, 6, 12], [68, 20, 7], [60, -24, 8], [44, -24, 9], [30, -19, 7], [32, 20, 8], [52, 23, 10]]) {
+  for (const [x, z, h] of !far ? [] : [[72, -16, 9], [76, 6, 12], [68, 20, 7], [60, -24, 8], [44, -24, 9], [30, -19, 7], [32, 20, 8], [52, 23, 10]]) {
     B.at(x, 0, z, Math.atan2(40 - x, -z), () => { B.burnt(() => { stoneWall(B, [[-3, 0], [-3, h * .8], [-1.6, h], [-.4, h * .62], [1, h * .86], [2, h * .55], [3, h * .68], [3, 0]], [arch(-1.4, h * .3, 1, h * .5, h * .62), arch(1.3, h * .2, 1, h * .38, h * .5)], .5); B.chimney(r() < .5 ? -3.4 : 3.4, 0, -1, h + 1.5); }); if (z > 0) fire(B, 0, .5, -1.6, 3, h * .6); else smoke(B, 0, h * .5, -1.6, 3); });
   }
 }
