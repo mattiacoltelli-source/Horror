@@ -60,9 +60,9 @@ export async function createRealmQuartiere({ renderer, stone, door, audio, low }
       return [nx, free(nx, pz) ? pz : fromZ];
     },
     floor: town.floor,
-    enter() { on = true; suono.start(); suono.setFlames(false); suono.setRain(.3); suono.level(1); },
+    enter() { on = true; suono.start(); suono.setFlames(false); suono.setRain(.15); suono.level(1); },
     leave() { on = false; suono.level(level); },
     // dal tunnel: davanti al vano si comincia a sentire il vento di la'
-    near(k) { if (on) return; const v = k * k * .45; if (Math.abs(v - level) < .01) return; level = v; if (v > 0) { suono.start(); suono.setRain(.3); } suono.level(v); },
+    near(k) { if (on) return; const v = k * k * .45; if (Math.abs(v - level) < .01) return; level = v; if (v > 0) { suono.start(); suono.setRain(.15); } suono.level(v); },
   };
 }

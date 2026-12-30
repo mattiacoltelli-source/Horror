@@ -157,29 +157,29 @@ export function createVillaggio({ low = false, base, night = false, far = true }
   };
 
   // ---------------------------------------------------------------- nebbia bassa
-  const mist = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uC: { value: new THREE.Vector2() }, uColor: { value: new THREE.Color(0x8e9ca6) } },
+  const mist = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uC: { value: new THREE.Vector2() }, uA: { value: night ? .5 : 1 }, uColor: { value: new THREE.Color(0x8e9ca6) } },
     vertexShader: 'varying vec3 vW; void main(){ vW=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }',
-    fragmentShader: `uniform float uTime; uniform vec2 uC; uniform vec3 uColor; varying vec3 vW;
+    fragmentShader: `uniform float uTime; uniform vec2 uC; uniform float uA; uniform vec3 uColor; varying vec3 vW;
       float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
       void main(){ vec2 p=vW.xz*.28+vec2(uTime*.07,uTime*.025)+vW.y*3.1; float v=n(p)*.65+n(p*2.7-uTime*.05)*.35; float a=smoothstep(.38,.86,v)*(.46-vW.y*.24);
-        float d=distance(vW,cameraPosition); a*=smoothstep(3.,13.,d)*(1.-smoothstep(30.,46.,length(vW.xz-uC))); gl_FragColor=vec4(uColor,a);
+        float d=distance(vW,cameraPosition); a*=smoothstep(3.,13.,d)*(1.-smoothstep(30.,46.,length(vW.xz-uC))); gl_FragColor=vec4(uColor,a*uA);
         #include <colorspace_fragment>
       }` });
   for (const y of low ? [.3, .75] : [.22, .5, .82, 1.15]) { const m = new THREE.Mesh(flat(60, 60, 1), mist); m.position.set(night ? 40 : 0, y, 0); if (night) mist.uniforms.uC.value.set(40, 0); m.renderOrder = 3; group.add(m); }
 
   // ---------------------------------------------------------------- banchi di foschia
   // volute che guardano la camera e si spengono verso terra, cosi' non tagliano il selciato
-  const bank = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(0x7f8f9b) } },
+  const bank = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uA: { value: night ? .5 : 1 }, uColor: { value: new THREE.Color(0x7f8f9b) } },
     vertexShader: `attribute vec4 aPuff; uniform float uTime; varying vec2 vUv; varying vec3 vW; varying float vSeed;
       void main(){ vUv=uv; vSeed=aPuff.w; vec3 c=aPuff.xyz; c.x+=sin(uTime*.11+aPuff.w*6.3)*1.3; c.z+=cos(uTime*.083+aPuff.w*9.1)*1.1;
         vec3 right=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]); float s=3.6+fract(aPuff.w*7.7)*3.2;
         vW=c+right*position.x*s+vec3(0.,position.y*s*.46,0.); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
-    fragmentShader: `uniform float uTime; uniform vec3 uColor; varying vec2 vUv; varying vec3 vW; varying float vSeed;
+    fragmentShader: `uniform float uTime; uniform float uA; uniform vec3 uColor; varying vec2 vUv; varying vec3 vW; varying float vSeed;
       float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
       void main(){ vec2 q=(vUv-.5)*2.; float shape=max(0.,1.-dot(q,q)); vec2 p=vUv*vec2(3.2,2.2)+vec2(uTime*.05+vSeed*40.,-uTime*.02); float v=n(p)*.6+n(p*2.3+uTime*.04)*.4;
-        float a=shape*shape*smoothstep(.2,.85,v)*.4; a*=smoothstep(.02,.75,vW.y)*smoothstep(2.5,9.,distance(vW,cameraPosition)); gl_FragColor=vec4(uColor,a);
+        float a=shape*shape*smoothstep(.2,.85,v)*.4; a*=smoothstep(.02,.75,vW.y)*smoothstep(2.5,9.,distance(vW,cameraPosition)); gl_FragColor=vec4(uColor,a*uA);
         #include <colorspace_fragment>
       }` });
   {
@@ -239,7 +239,7 @@ export function createVillaggio({ low = false, base, night = false, far = true }
 
   let t = 0, nextFlash = 7, flash = 0, flashT = 9;
   if (night) {
-    rainG.setDrawRange(0, Math.round(N * .2) * 2);   // due gocce
+    rainG.setDrawRange(0, Math.round(N * .1) * 2);   // due gocce
     back.intensity = .12; fuoco.setSmoke(false);   // al buio le colonne di fumo diventano palle marroni
     // gli aloni non bucano la nebbia: una luce lontana si spegne nel buio
     for (const m of [glowMat, airMat]) m.fog = true;
@@ -247,7 +247,7 @@ export function createVillaggio({ low = false, base, night = false, far = true }
   const veil = new THREE.Color();
   const darken = () => {
     fog.color.set(0x1a2227); fog.getRGB?.(veil); veil.copy(fog.color).convertLinearToSRGB(); sky.uniforms.uVeil.value.set(veil.r, veil.g, veil.b);
-    api.fog.density0 = .082; hemi.intensity = .95; hemi.color.set(0x7688a4); hemi.groundColor.set(0x191412); moon.intensity = .38; moon.color.set(0x8fa6cc); fill.intensity = .1;
+    api.fog.density0 = .058; hemi.intensity = .95; hemi.color.set(0x7688a4); hemi.groundColor.set(0x191412); moon.intensity = .38; moon.color.set(0x8fa6cc); fill.intensity = .1;
     mist.uniforms.uColor.value.set(0x35424a); bank.uniforms.uColor.value.set(0x2b363e); rainMat.uniforms.uK.value = .5; smokeMat.opacity = .08;
     for (const s of real) s.l.intensity *= .55;
     flashLight.intensity *= .45;

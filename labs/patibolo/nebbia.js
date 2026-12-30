@@ -26,7 +26,7 @@ const FRAG = `#ifdef USE_FOG
     // densita' che cala con la quota, integrata lungo il raggio
     float a = exp(-y0 * .95), b = exp(-max(y1, 0.) * .95), low = abs(y1 - y0) < .05 ? a : (a - b) / (.95 * (y1 - y0));
     float tall = mix(1., .6, smoothstep(3., 14., y1));
-    float tau = fogDensity * fogDensity * d * d * tall * (.7 + .3 * banks) + .2 * max(d - 2., 0.) * clamp(low, 0., 1.) * banks;
+    float tau = fogDensity * fogDensity * d * d * tall * (.7 + .3 * banks) + .1 * max(d - 2., 0.) * clamp(low, 0., 1.) * banks;
     float f = 1. - exp(-tau);
     // la torcia accende l'aria che ha davanti
     float cone = smoothstep(.8, 1., -vMv.z / max(d, 1e-3));

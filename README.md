@@ -152,8 +152,8 @@ Prova diretta: `?start=magazzino`; disattivazione completa: `?ponte=0`. Si ripri
 - Zona della fuga (8,5-22 m dall'ingresso): arredi divisi per lato e sotto i 3 m, cosi' `warehouse-bridge.js` li fa sprofondare col pavimento; capriate solo tra una lastra che cade e l'altra (`ROOF_BAYS`).
 - Prova: `?start=magazzino`.
 
-## Il secondo arco: il portale sul quartiere bruciato (solo Alice)
-Nel primo tunnel di `?per=alice`, accanto all'arco del pianeta (la coppia è centrata fra i due costoloni; di là è notte, con nebbia fitta a banchi, due gocce e torcia, e si cammina solo fra le case), un secondo arco (`js/events/realm-portal.js`, posizione in `js/world/district-door.js`). Il mondo oltre il vano è una scena a parte (`js/events/realm-quartiere.js`, dallo stesso quartiere di `labs/patibolo`): si vede dentro l'arco, ci si entra camminando e voltandosi nello stesso arco c'è il tunnel. Per aggiungere altre realtà basta un altro modulo con la stessa forma di `realm-quartiere.js`. `?quartiere=0` lo toglie.
+## Il secondo arco: il portale sul quartiere bruciato (tutte le versioni)
+Nel primo tunnel, accanto all'arco del pianeta (la coppia è centrata fra i due costoloni; di là è notte, con nebbia fitta a banchi, due gocce e torcia, e si cammina solo fra le case), un secondo arco (`js/events/realm-portal.js`, posizione in `js/world/district-door.js`). Il mondo oltre il vano è una scena a parte (`js/events/realm-quartiere.js`, dallo stesso quartiere di `labs/patibolo`): si vede dentro l'arco, ci si entra camminando e voltandosi nello stesso arco c'è il tunnel. Per aggiungere altre realtà basta un altro modulo con la stessa forma di `realm-quartiere.js`. `?quartiere=0` lo toglie.
 
 ## Il mare delle anime (oltre la porta laterale del primo tunnel)
 Il pianeta dove emerge l'entita' e' un mondo di cenere e ossidiana: monoliti, statue colossali senza volto, rovine sospese, anime che vagano lontano, fiumi di lava, un buco nero all'orizzonte. **Restano identici** corsia, camera, soglie, tempi, colata da cui esce l'entita' (`cosmic-lava.js`, `lava-rift.js`), entita' e coreografia (`cosmic-visitor.js`): il paesaggio le gira attorno e lascia libero l'asse centrale.
