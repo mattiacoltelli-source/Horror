@@ -34,7 +34,7 @@ const low = Math.min(innerWidth, innerHeight) < 500 && (navigator.hardwareConcur
 const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, low ? 1.25 : 1.75)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.38;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
-const scene = new THREE.Scene(), town = createVillaggio({ low }); scene.add(town.group); scene.fog = town.fog;
+const scene = new THREE.Scene(), town = createVillaggio({ low }); scene.add(town.group); scene.fog = town.fog; town.fog.density0 = town.fog.density;
 const camera = new THREE.PerspectiveCamera(66, 1, .08, 220); camera.rotation.order = 'YXZ';
 const size = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 68 : 55; camera.updateProjectionMatrix(); }; addEventListener('resize', size); size();
 
@@ -88,8 +88,8 @@ function walk(dt) {
 }
 function frame(dt) {
   walk(dt); town.update(dt, camera); boia?.group.visible && boia.update(dt);
-  if (view === 'alto') { const d = 44; orbit += dt * .03; camera.position.set(Math.sin(orbit) * Math.cos(-pitch) * d, Math.sin(-pitch) * d, Math.cos(orbit) * Math.cos(-pitch) * d); camera.lookAt(0, 1, 0); scene.fog.density = .007; }
-  else { camera.position.set(feet.x, 1.66 + Math.sin(bob) * .025, feet.y); camera.rotation.set(pitch, yaw, 0); scene.fog.density = .021; }
+  if (view === 'alto') { const d = 44; orbit += dt * .03; camera.position.set(Math.sin(orbit) * Math.cos(-pitch) * d, Math.sin(-pitch) * d, Math.cos(orbit) * Math.cos(-pitch) * d); camera.lookAt(0, 1, 0); scene.fog.density = .009; }
+  else { camera.position.set(feet.x, 1.66 + Math.sin(bob) * .025, feet.y); camera.rotation.set(pitch, yaw, 0); scene.fog.density = town.fog.density0; }
   renderer.render(scene, camera);
 }
 go(VIEWS[q.get('v')] ? q.get('v') : 'ingresso');

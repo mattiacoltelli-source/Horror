@@ -113,11 +113,37 @@ export function createVillaggio({ low = false, base } = {}) {
     fragmentShader: `uniform float uTime; uniform vec3 uColor; varying vec3 vW;
       float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-      void main(){ vec2 p=vW.xz*.28+vec2(uTime*.07,uTime*.025)+vW.y*3.1; float v=n(p)*.65+n(p*2.7-uTime*.05)*.35; float a=smoothstep(.46,.88,v)*(.36-vW.y*.2);
+      void main(){ vec2 p=vW.xz*.28+vec2(uTime*.07,uTime*.025)+vW.y*3.1; float v=n(p)*.65+n(p*2.7-uTime*.05)*.35; float a=smoothstep(.38,.86,v)*(.46-vW.y*.24);
         float d=distance(vW,cameraPosition); a*=smoothstep(3.,13.,d)*(1.-smoothstep(30.,46.,length(vW.xz))); gl_FragColor=vec4(uColor,a);
         #include <colorspace_fragment>
       }` });
   for (const y of low ? [.3, .75] : [.22, .5, .82, 1.15]) { const m = new THREE.Mesh(flat(60, 60, 1), mist); m.position.y = y; m.renderOrder = 3; group.add(m); }
+
+  // ---------------------------------------------------------------- banchi di foschia
+  // volute che guardano la camera e si spengono verso terra, cosi' non tagliano il selciato
+  const bank = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(0x7f8f9b) } },
+    vertexShader: `attribute vec4 aPuff; uniform float uTime; varying vec2 vUv; varying vec3 vW; varying float vSeed;
+      void main(){ vUv=uv; vSeed=aPuff.w; vec3 c=aPuff.xyz; c.x+=sin(uTime*.11+aPuff.w*6.3)*1.3; c.z+=cos(uTime*.083+aPuff.w*9.1)*1.1;
+        vec3 right=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]); float s=3.6+fract(aPuff.w*7.7)*3.2;
+        vW=c+right*position.x*s+vec3(0.,position.y*s*.46,0.); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
+    fragmentShader: `uniform float uTime; uniform vec3 uColor; varying vec2 vUv; varying vec3 vW; varying float vSeed;
+      float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+      float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+      void main(){ vec2 q=(vUv-.5)*2.; float shape=max(0.,1.-dot(q,q)); vec2 p=vUv*vec2(3.2,2.2)+vec2(uTime*.05+vSeed*40.,-uTime*.02); float v=n(p)*.6+n(p*2.3+uTime*.04)*.4;
+        float a=shape*shape*smoothstep(.2,.85,v)*.4; a*=smoothstep(.02,.75,vW.y)*smoothstep(2.5,9.,distance(vW,cameraPosition)); gl_FragColor=vec4(uColor,a);
+        #include <colorspace_fragment>
+      }` });
+  {
+    const spots = [];
+    for (let i = 0; i < (low ? 30 : 46); i++) { const a = r() * PI * 2, d = 3.6 + Math.sqrt(r()) * 8.5; spots.push(Math.cos(a) * d, .55 + r() * .75, Math.sin(a) * d * .9 - .8, r()); }
+    for (let i = 0; i < 10; i++) spots.push((r() - .5) * 4.4, .5 + r() * .5, 6 + i * 1.6, r());
+    const g = new THREE.InstancedBufferGeometry(), quad = new THREE.PlaneGeometry(2, 2); g.index = quad.index; g.setAttribute('position', quad.attributes.position); g.setAttribute('uv', quad.attributes.uv);
+    g.setAttribute('aPuff', new THREE.InstancedBufferAttribute(new Float32Array(spots), 4)); g.instanceCount = spots.length / 4;
+    const banks = new THREE.Mesh(g, bank); banks.frustumCulled = false; banks.renderOrder = 3; group.add(banks);
+  }
+  // l'alone delle lanterne nell'aria umida
+  const airMat = new THREE.SpriteMaterial({ map: halo, color: 0xffa858, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .13, fog: false });
+  for (const p of B.lights) { const s = new THREE.Sprite(airMat); s.position.copy(p); s.scale.setScalar(4.6); group.add(s); }
 
   // ---------------------------------------------------------------- fumo dai camini
   const smokeMat = new THREE.SpriteMaterial({ map: halo, color: 0x6d7880, transparent: true, depthWrite: false, opacity: .2 });
@@ -142,7 +168,7 @@ export function createVillaggio({ low = false, base } = {}) {
       void main(){ vec3 d=normalize(vD); float az=atan(d.x,-d.z), el=asin(clamp(d.y,-1.,1.));
         float v=(el+.035)/.89; vec3 c=texture2D(uMap,vec2(az*.63662+.5,clamp(v,.002,.996))).rgb;
         vec3 top=texture2D(uMap,vec2(az*.16+.5,.985)).rgb*.0+vec3(.022,.030,.038); c=mix(c,top,smoothstep(.72,1.02,v));
-        c=mix(vec3(.025,.036,.046),c,smoothstep(-.09,-.02,el)); c*=1.+uFlash*(1.6*smoothstep(.02,.35,el)); gl_FragColor=vec4(c,1.);
+        c=mix(vec3(.061,.089,.115),c,smoothstep(-.06,.2,el)); c*=1.+uFlash*(1.6*smoothstep(.02,.35,el)); gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` });
@@ -151,11 +177,11 @@ export function createVillaggio({ low = false, base } = {}) {
 
   let t = 0, nextFlash = 7, flash = 0, flashT = 9;
   return {
-    group, kit, ready: kit.ready, solids: SOLIDS, lights: real, skyTexture, fog: new THREE.FogExp2(0x34414c, .021),
+    group, kit, ready: kit.ready, solids: SOLIDS, lights: real, skyTexture, fog: new THREE.FogExp2(0x46545f, .033),
     floor: (x, z) => (Math.abs(x) < 3.1 && Math.abs(z) < 2.3 ? 1.2 : 0),
     setRain(v) { rain.visible = v; },
     update(dt, camera) {
-      t += dt; mist.uniforms.uTime.value = t; rainMat.uniforms.uTime.value = t; rainMat.uniforms.uCenter.value.copy(camera.position);
+      t += dt; mist.uniforms.uTime.value = t; bank.uniforms.uTime.value = t; rainMat.uniforms.uTime.value = t; rainMat.uniforms.uCenter.value.copy(camera.position);
       nooses.forEach((n, i) => { n.rotation.z = Math.sin(t * .9 + i * 2.2) * .035; n.rotation.x = Math.sin(t * .63 + i) * .025; });
       banners.forEach((m, i) => { m.rotation.x = -.03 - Math.max(0, Math.sin(t * .8 + i * 1.9)) * .05; });
       for (const f of flames) f.sprite.scale.setScalar(1.45 + Math.sin(t * 9 + f.seed) * .07 + Math.sin(t * 23 + f.seed * 3) * .05);
