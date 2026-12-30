@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { TILES } from './materials.js';
 import { ORGAN } from './organ-door.js';
+import { DISTRICT } from './district-door.js';
 import { stoneRib } from './tunnel-stone.js';
 
 export const W = 1.4;          // semi-larghezza
@@ -16,6 +17,7 @@ export const LAMPS = [-6, -17.5, -33, -41];
 export const SIDE_DOORS = [{ side: 1, z: -4.5, w: 1.4, h: 2.08, spring: 1.38 }, { side: -1, z: -40.2, w: 1.4, h: 2.08, spring: 1.38 }, { side: 1, z: -12.9, w: 1.4, h: 2.08, spring: 1.38 }];
 
 if (ORGAN.on) SIDE_DOORS.push(ORGAN.door);   // il varco del budello (quarto varco: i primi tre restano quelli dell'evento della piega)
+if (DISTRICT.on) SIDE_DOORS.push(DISTRICT.door);   // la porta sul quartiere bruciato (in coda: gli indici di prima non cambiano)
 
 export class Builder {
   constructor() { this.m = {}; }

@@ -12,6 +12,8 @@ import { tunnelMaterials, lampReflections } from './world/tunnel-stone.js';
 import { buildTunnel, LAMPS, W, Z_END, H0 } from './world/tunnel.js';
 import { ORGAN } from './world/organ-door.js';
 import { createOrgan } from './events/organ.js';
+import { DISTRICT } from './world/district-door.js';
+import { createDistrictDoor } from './events/porta-quartiere.js';
 import { createAbisso } from './events/abisso.js';
 import { createSideFold } from './events/side-fold.js';
 import { createLights } from './world/lights.js';
@@ -216,6 +218,9 @@ if (new URLSearchParams(location.search).get('porta') === '0') { sideFold.enable
 // il budello organico nella parete sinistra (per ora solo Alice, ?budello=1 per provarlo): si aggancia al movimento dopo la porta della piega
 const organ = ORGAN.on ? createOrgan({ scene, tunnel: tunnelG, player, camera, audio, lights, instab, low: QUAL === 'low', onExit: () => drainPresence.reset?.(), vision: () => abisso }) : null;
 let abisso = null;
+// la porta sul quartiere bruciato (parete sinistra, subito dopo l'ingresso)
+const districtDoor = DISTRICT.on ? createDistrictDoor({ tunnel: tunnelG, stone: tunnelMats.stone, player, controls, fade: $('fade'), say: (...a) => say(...a) }) : null;
+if (districtDoor) initialResources.push(districtDoor.ready);
 
 // grana della pellicola (leggerissima, generata una volta)
 try {
@@ -502,6 +507,7 @@ function tick(dt, hallDt = dt) {
   cellar?.drawWindow?.();
   sideFold.update(dt); sideFold.applyCamera();
   organ?.update(dt);
+  districtDoor?.update(dt, state === 'play' && tunnelG.visible && !organ?.busy);
   breath?.update(dt, player.pos.z);
   if (ward?.bend?.active) ward.bend.applyCamera(dt);   // ?piega=1: la camera segue il reparto piegato
   audio.setListener(camera);

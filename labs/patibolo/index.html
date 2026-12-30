@@ -96,8 +96,15 @@ function frame(dt) {
   if (town.shadowDirty) { renderer.shadowMap.needsUpdate = true; town.shadowDirty = false; }
   renderer.render(scene, camera);
 }
+// arrivati dalla porta del tunnel: niente tasti di prova, solo quello per tornare (e lo schermo torna intero al primo tocco)
+const fromGame = q.get('da') === 'tunnel';
+if (fromGame) {
+  $('ui').replaceChildren();
+  button('torna', 'Torna nel tunnel', () => (history.length > 1 ? history.back() : location.assign('../../')));
+  addEventListener('pointerdown', () => { const el = document.documentElement; (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el, { navigationUI: 'hide' })?.catch?.(() => {}); }, { once: true });
+}
 go(VIEWS[q.get('v')] ? q.get('v') : 'ingresso');
-$('msg').textContent = 'Trascina per guardare, levetta per camminare — a destra, oltre l’arco, il quartiere bruciato';
+$('msg').textContent = fromGame ? 'Il quartiere bruciato' : 'Trascina per guardare, levetta per camminare — a destra, oltre l’arco, il quartiere bruciato';
 setTimeout(() => { $('msg').textContent = ''; }, 6000);
 if (q.get('ui') === '0') { $('ui').style.display = $('stick').style.display = $('msg').style.display = 'none'; }
 let last = performance.now();
