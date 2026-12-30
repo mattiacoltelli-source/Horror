@@ -4,20 +4,15 @@
 // createColosso({ parent, low, reduced }) -> { group, ready, set..., update(dt, camera), prepare }. Il centro e' a terra; guarda verso +z.
 import * as THREE from 'three';
 import { NOISE } from '../../labs/patibolo/kit.js';
-import { createHellFire, hellNoise, HELL } from './hell-fire.js';
+import { createHellFire, hellNoise, quadSet, HELL, FOG, OUT } from './hell-fire.js';
 
 const V3 = THREE.Vector3, { smoothstep } = THREE.MathUtils, DIR = 'assets/models/colosso/';
-const OUT = `
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>`;
 
 export function createColosso({ parent, low = false, reduced = false }) {
   const group = new THREE.Group(); group.name = 'colosso'; group.visible = false; parent.add(group);
   const U = { uT: { value: 0 }, uCol: { value: null }, uFire: { value: null }, uN: { value: hellNoise() }, uBox: { value: new THREE.Vector4() }, uCore: { value: new THREE.Vector2() }, uOpen: { value: 0 }, uHeat: { value: 1 }, uRage: { value: 0 }, uFog: { value: new THREE.Color(0x1a2227) }, uDens: { value: .021 }, uGain: { value: 1 }, uTurn: { value: new THREE.Matrix3() } };
   const C = { group, ok: false }, rnd = (() => { let s = 4177; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
   const add = (g, m, order, to = group) => { g.boundingSphere = new THREE.Sphere(new V3(), 1e4); const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = order; to.add(o); return o; };
-  const quadSet = (n, sizes) => { const q = new THREE.PlaneGeometry(2, 2), g = new THREE.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); for (const [k, s] of Object.entries(sizes)) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(n * s), s)); g.instanceCount = n; return g; };
-  const FOG = `uniform vec3 uFog; uniform float uDens; float mist(vec3 w){ float d=distance(w,cameraPosition)*uDens; return 1.-exp(-d*d); }`;
   let bones = null, B = null, J = null, body = null, power = 0, curl = 1, lean = 0, reach = 0;
 
   // ---------------------------------------------------------------- corpo

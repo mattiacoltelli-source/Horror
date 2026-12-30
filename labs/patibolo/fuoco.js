@@ -1,8 +1,10 @@
-// Fiamme, colonne di fumo e faville. createFuoco(fires, { low, kit }) -> { group, update(t, camera), setFlames(si) }.
+// Fiamme, colonne di fumo e faville. hell: al posto delle fiamme il fuoco degli inferi (lo stesso materiale del colosso). createFuoco(fires, { low, kit, hell }) -> { group, update(t, camera), setFlames(si) }.
 // fires = [{ p: Vector3 (base), w, h, smoke? }]; smoke = solo fumo. Tutto a istanze: tre chiamate di disegno in tutto.
 import * as THREE from 'three';
 import { rng, NOISE, FLAME } from './kit.js';
+import { createHellFire, quadSet, FOG, OUT } from '../../js/world/hell-fire.js';
 
+const PI2 = Math.PI * 2;
 const instanced = (data, material) => {
   const quad = new THREE.PlaneGeometry(2, 2), g = new THREE.InstancedBufferGeometry(); g.index = quad.index;
   g.setAttribute('position', quad.attributes.position); g.setAttribute('uv', quad.attributes.uv);
@@ -10,7 +12,7 @@ const instanced = (data, material) => {
   g.instanceCount = data.a.length / 4; g.boundingBox = new THREE.Box3(); const m = new THREE.Mesh(g, material); m.frustumCulled = false; return m;
 };
 
-export function createFuoco(fires, { low = false, kit } = {}) {
+export function createFuoco(fires, { low = false, kit, hell = null } = {}) {
   const group = new THREE.Group(), r = rng(29), uTime = { value: 0 };
 
   // lingue di fiamma: aA = base + seme, aB = mezza larghezza, altezza
@@ -34,6 +36,19 @@ export function createFuoco(fires, { low = false, kit } = {}) {
         gl_FragColor.a=max(gl_FragColor.r,max(gl_FragColor.g,gl_FragColor.b));
       }` });
   const tongues = instanced(flames, flame); tongues.renderOrder = 5; group.add(tongues);
+
+  // fuoco degli inferi: due o tre lingue per fuoco, basse e cupe; una su sei e' blu alla radice. Una sola chiamata di disegno
+  let inferno = null;
+  if (hell) {
+    const U = { uT: uTime, uFog: { value: new THREE.Color() }, uDens: { value: .03 } }, list = [];
+    fires.filter((f) => !f.smoke && hell.keep(f)).forEach((f, i) => {
+      const n = low ? 2 : 3, cold = i % 6 === 1 ? .9 : 0;
+      for (let k = 0; k < n; k++) { const a = i * 1.7 + k * PI2 / n, d = k ? f.w * .34 : 0, h = f.h * (k ? .62 + r() * .4 : 1.35); list.push([f.p.x + Math.cos(a) * d * .6, f.p.y - .10, f.p.z + Math.sin(a) * d, Math.max(f.w * .66, h * .36) * (k ? .8 : 1), h, cold]); }
+    });
+    const add = (g, m, order, to) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = order; to.add(o); return o; };
+    const set = createHellFire({ uniforms: U, fine: .10, fog: FOG, out: OUT, low, add, quadSet, parent: group }).set(list.length, 5); set.mesh.geometry.boundingBox = new THREE.Box3(); set.mesh.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4);
+    list.forEach(([x, y, z, w, h, cold], i) => set.put(i, x, y, z, w, h, 1, 0, 0, .92, cold)); set.flush(); set.mesh.visible = true; inferno = { mesh: set.mesh, U };
+  }
 
   // fumo: sale dai fuochi grandi, rossastro in basso e nero in alto
   const smoke = { a: [], b: [] };
@@ -70,5 +85,5 @@ export function createFuoco(fires, { low = false, kit } = {}) {
       }` });
   const embers = new THREE.Points(g, sparks); embers.frustumCulled = false; embers.renderOrder = 6; group.add(embers);
 
-  return { group, setFlames(v) { tongues.visible = v; }, setSmoke(v) { columns.visible = v; }, update(t, camera) { uTime.value = t; sparks.uniforms.uCenter.value.copy(camera.position); } };
+  return { group, inferno, setFlames(v) { tongues.visible = v; }, setSmoke(v) { columns.visible = v; }, update(t, camera) { uTime.value = t; sparks.uniforms.uCenter.value.copy(camera.position); } };
 }

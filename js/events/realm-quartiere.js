@@ -9,9 +9,10 @@ import { createFireColossus, COLOSSUS_ON } from './fire-colossus.js';
 const AT = { x: 25, z: 0 };   // in mezzo alla via, poco oltre il passaggio dalla piazza; si esce guardando verso la chiesa
 const WAIT = { x: 42.2, y: 1.2, z: -1.6 }, STEPS = 2.8, MELT = 3.4;   // il boia, in piedi sul patibolo accanto al cappio; dopo quanti metri dall'arco svanisce, e in quanti secondi non si vede piu'
 
+const INFERNO_ON = new URLSearchParams(globalThis.location?.search ?? '').get('incendi') !== '0';   // ?incendi=0: solo braci, senza fiamme
 export async function createRealmQuartiere({ renderer, stone, door, audio, player, low }) {
   const [{ createVillaggio, skyEnvironment }, { createSuono }, { createNebbia }] = await Promise.all([import('../../labs/patibolo/villaggio.js'), import('../../labs/patibolo/suono.js'), import('../../labs/patibolo/nebbia.js')]);
-  const town = createVillaggio({ low, night: true, far: false, colosso: COLOSSUS_ON }); await town.ready;
+  const town = createVillaggio({ low, night: true, far: false, colosso: COLOSSUS_ON, inferno: INFERNO_ON }); await town.ready;
   town.setRain(true); town.setFlames(false);
   const scene = new THREE.Scene(); scene.name = 'quartiere'; scene.add(town.group); scene.fog = town.fog; town.fog.density0 = town.fog.density;
   scene.environment = skyEnvironment(renderer, town); scene.environmentIntensity = .14;
