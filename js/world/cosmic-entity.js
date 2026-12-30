@@ -59,7 +59,8 @@ const STARS = `
 export function createCosmicEntity({ parent, base = 'assets/', quality = 'high', reduced = false } = {}) {
   const low = quality === 'low', group = new THREE.Group(); group.name = 'entita-cosmica'; group.visible = false; parent.add(group);
   const body = new THREE.Group(); group.add(body);   // galleggia rispetto al gruppo
-  const noise = noiseTexture(), U = { uTime: { value: 0 }, uShow: { value: 1 }, uPower: { value: 0 }, uNoise: { value: noise }, uDark: { value: 1 }, uTorch: { value: 0 }, uWhole: { value: 0 }, uEyes: { value: 0 }, uPix: { value: 900 }, uLava: { value: new THREE.Vector2(-1e3, 0) } };   // uWhole 1 = piedi interi; uLava = quota della lava da cui esce, calore rimasto addosso
+  const noise = noiseTexture(), U = { uTime: { value: 0 }, uShow: { value: 1 }, uPower: { value: 0 }, uNoise: { value: noise }, uDark: { value: 1 }, uTorch: { value: 0 }, uWhole: { value: 0 }, uEyes: { value: 0 }, uPix: { value: 900 }, uLava: { value: new THREE.Vector2(-1e3, 0) }, uEat: { value: 0 }, uFlash: { value: 0 }, uDevT: { value: 0 } };   // uEat/uFlash/uDevT: seconda versione di 'divora la luce' (E.devour), a zero non cambia niente
+  let dev = -1, eyesBase = 0;   // uWhole 1 = piedi interi; uLava = quota della lava da cui esce, calore rimasto addosso
   const status = { ready: false, error: null, triangles: 0 }, E = { group, status };
   const loader = new THREE.TextureLoader(), tex = (n, srgb) => loader.loadAsync(base + DIR + n).then((t) => { t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = low ? 1 : 4; return t; });
   let bones = null, B = null, mesh = null, tent = null, material = null, eyes = null;
@@ -86,7 +87,7 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
         void main(){vB=position;vN0=normal;
           mat4 sk=skinWeight.x*getBoneMatrix(skinIndex.x)+skinWeight.y*getBoneMatrix(skinIndex.y)+skinWeight.z*getBoneMatrix(skinIndex.z)+skinWeight.w*getBoneMatrix(skinIndex.w);
           mat4 m=modelMatrix*bindMatrixInverse*sk*bindMatrix;vec4 w=m*vec4(position,1.);vW=w.xyz;vX=m[0].xyz;vY=m[1].xyz;vZ=m[2].xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-      fragmentShader: `precision highp float;uniform sampler2D uCol,uRel,uNoise;uniform float uTime,uShow,uPower,uDark,uTorch,uWhole;varying vec3 vB,vN0,vW,vX,vY,vZ;${STARS}${HEAT}
+      fragmentShader: `precision highp float;uniform sampler2D uCol,uRel,uNoise;uniform float uEat,uFlash,uTime,uShow,uPower,uDark,uTorch,uWhole;varying vec3 vB,vN0,vW,vX,vY,vZ;${STARS}${HEAT}
         void main(){
           vec3 n0=normalize(vN0);float X=${J.cx.toFixed(1)}+vB.x*${S},Y=${J.base.toFixed(1)}-vB.y*${S},xs=195.-vB.z*${S};
           vec2 c0=vec2(0.,${hole[1].toFixed(4)});float rc=length(vB.xy-c0),nz=texture2D(uNoise,vB.xy*1.7+vB.z).r;
@@ -122,7 +123,7 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
            col+=mix(vec3(.9,.035,.03),vec3(1.,.62,.55),b*b)*b*(.75+uPower*1.2);}
           {float g=exp(-max(0.,rc-0.062)*26.);col+=(vec3(.95,.16,.11)*g*.42+vec3(.8,.06,.05)*exp(-rc*9.)*.16)*(1.+uPower*2.2)*(.2+.8*cav);}
           col+=vec3(.75,.88,1.)*glow*(2.4+uPower*2.);
-          col*=uDark*(.10+.90*smoothstep(.0,.55,foot));col+=heat(vW,N,cav,texture2D(uNoise,vB.xy*3.1+vB.z*2.).r);float ed=smoothstep(.16,.0,form);col+=mix(vec3(.30,.20,.75),vec3(1.,.25,.15),nz)*ed*ed*.9;
+          col*=uDark*(1.-uEat*.93)*(.10+.90*smoothstep(.0,.55,foot));col+=vec3(1.,.75,.68)*uFlash*uFlash*exp(-rc*4.5)*.32;col+=heat(vW,N,cav,texture2D(uNoise,vB.xy*3.1+vB.z*2.).r);float ed=smoothstep(.16,.0,form);col+=mix(vec3(.30,.20,.75),vec3(1.,.25,.15),nz)*ed*ed*.9;
           gl_FragColor=vec4(col,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -135,13 +136,14 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
     const ring = E.ring = add(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...U, uR: { value: R } },
       vertexShader: `uniform float uR,uPower;varying vec2 q;varying float vF;void main(){q=position.xy*(14.+uPower*10.);vec4 c=modelMatrix*vec4(0.,0.,0.,1.);float s=length(modelMatrix[0].xyz);vec3 v=normalize(cameraPosition-c.xyz);vF=abs(dot(v,normalize(modelMatrix[2].xyz)));
         vec3 ax=normalize(modelMatrix[2].xyz);vec3 at=c.xyz+ax*sign(dot(v,ax))*s*.135*smoothstep(0.,.5,vF);vec4 p=viewMatrix*vec4(at+v*s*.075,1.);p.xy+=q*uR*s;gl_Position=projectionMatrix*p;}`,
-      fragmentShader: `uniform float uTime,uPower,uShow,uDark;uniform sampler2D uNoise;varying vec2 q;varying float vF;
+      fragmentShader: `uniform float uTime,uPower,uShow,uDark,uEat,uFlash;uniform sampler2D uNoise;varying vec2 q;varying float vF;
         void main(){float r=length(q),a=atan(q.y,q.x);float n=textureLod(uNoise,vec2(a/6.28318*3.+r*.06,r*.10-uTime*.05),0.).r,m=textureLod(uNoise,vec2(a/6.28318*4.-uTime*.03-log(r+.2)*.35,uTime*.02),0.).g;
           float open=smoothstep(.25,.6,vF)*smoothstep(0.,.25,uShow),edge=1.+.03*sin(a*3.+uTime);
           float core=1.-smoothstep(edge*.93,edge*.99,r),hot=exp(-pow((r-edge*1.04)/.055,2.)),warm=exp(-max(0.,r-1.)*2.1)*step(edge*.98,r),far=exp(-max(0.,r-1.)*(.75-.3*uPower))*step(edge*.98,r);
-          vec3 c=vec3(1.,.95,.91)*hot*1.7+vec3(1.,.30,.21)*warm*warm*(.30+.8*n)*(.7+uPower)+vec3(.75,.06,.05)*far*(.05+.40*n*m)*(.5+1.0*uPower);
-          float ray=pow(max(0.,m*1.35-.38),2.)*exp(-max(0.,r-1.)*.42)*step(1.,r);c+=vec3(1.,.36,.31)*ray*(.12+uPower*.95);
-          float lim=smoothstep(7.+uPower*5.,3.,r);gl_FragColor=vec4(c*open*lim*min(1.,uDark*1.5),core*open);
+          float keep=1.-uEat*.92;vec3 c=vec3(1.,.95,.91)*hot*1.7*(1.-.65*smoothstep(.9,1.,uEat))+keep*(vec3(1.,.30,.21)*warm*warm*(.30+.8*n)*(.7+uPower)+vec3(.75,.06,.05)*far*(.05+.40*n*m)*(.5+1.0*uPower));
+          float ray=pow(max(0.,m*1.35-.38),2.)*exp(-max(0.,r-1.)*.42)*step(1.,r);c+=vec3(1.,.36,.31)*ray*(.12+uPower*.95)*keep;
+          float lim=smoothstep(7.+uPower*5.,3.,r);vec3 shock=vec3(1.,.82,.76)*uFlash*uFlash*exp(-abs(r-1.-(1.-uFlash)*7.)*2.2)*1.2*step(1.,r)*smoothstep(8.,3.5,r);
+          gl_FragColor=vec4((c*lim+shock)*open*min(1.,uDark*1.5),core*open);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }` }), 6, heart); ring.name = 'entita-buco-nero';
@@ -150,13 +152,13 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
   // ---------------------------------------------------------------- aura: fumo scuro e filamenti viola dietro al corpo
   const aura = E.aura = add(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: U,
     vertexShader: `varying vec2 q;void main(){q=position.xy*2.;vec4 c=modelMatrix*vec4(0.,1.45,0.,1.);float s=length(modelMatrix[0].xyz);vec3 v=normalize(cameraPosition-c.xyz);vec4 p=viewMatrix*vec4(c.xyz-v*s*.75,1.);p.xy+=vec2(q.x*1.75,q.y*2.05)*s;gl_Position=projectionMatrix*p;}`,
-    fragmentShader: `uniform float uTime,uShow,uPower,uDark;uniform sampler2D uNoise;varying vec2 q;
+    fragmentShader: `uniform float uTime,uShow,uPower,uDark,uEat;uniform sampler2D uNoise;varying vec2 q;
       void main(){float r=length(q),a=atan(q.y,q.x)/6.28318;if(r>1.)discard;float t=uTime*(.035+.0*uPower);
         vec2 w=vec2(texture2D(uNoise,q*.35+vec2(0.,-t)).r,texture2D(uNoise,q*.35+vec2(.4,t*.7)).g)-.5;
         float n=texture2D(uNoise,q*.55+w*.7+vec2(0.,-t*1.5)).r,m=textureLod(uNoise,vec2(a*3.+w.x*.5,r*.55-t*1.6+w.y*.4),0.).g;
         float body=smoothstep(1.,.15,r+(n-.5)*.75),fil=pow(max(0.,1.-abs(m-.52)*7.5),2.)*smoothstep(1.,.3,r+(n-.5)*.5);
         vec3 c=vec3(.050,.042,.085)*body*body*(.25+n*1.2)+mix(vec3(.20,.17,.36),vec3(.75,.05,.035),smoothstep(.42,.70,n))*fil*(.10+.34*uPower)*smoothstep(.12,.45,r);
-        float k=smoothstep(0.,.8,uShow);gl_FragColor=vec4(c*k*.75,body*(.62+.2*n)*k);
+        float k=smoothstep(0.,.8,uShow);gl_FragColor=vec4(c*k*.75*(1.-uEat),body*(.62+.2*n)*k);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` }), -2);
@@ -166,9 +168,9 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
   const rings = E.rings = new THREE.Group(); const rTex = ringTexture(), rGeo = new THREE.PlaneGeometry(1, 1);
   const rMat = (k) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending, uniforms: { ...U, uMap: { value: rTex }, uK: { value: k } },
     vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `uniform sampler2D uMap,uNoise;uniform float uTime,uShow,uPower,uK;varying vec2 vUv;void main(){vec2 q=vUv*2.-1.;float a=atan(q.y,q.x)/6.28318+.5,r=length(q),t=texture2D(uMap,vUv).a;
+    fragmentShader: `uniform sampler2D uMap,uNoise;uniform float uTime,uShow,uPower,uK,uEat;varying vec2 vUv;void main(){vec2 q=vUv*2.-1.;float a=atan(q.y,q.x)/6.28318+.5,r=length(q),t=texture2D(uMap,vUv).a;
       float br=.10+1.3*pow(textureLod(uNoise,vec2(a*3.+uTime*.05,.3),0.).r,1.6),dr=step(a,smoothstep(.55,1.,uShow)*1.02);
-      float haze=exp(-pow((r-.88)/.05,2.))*.10+exp(-pow((r-.58)/.05,2.))*.07;gl_FragColor=vec4((vec3(.95,.90,.80)*t+vec3(.45,.42,.60)*haze)*br*dr*uK*(.8+uPower*1.2),1.);
+      float haze=exp(-pow((r-.88)/.05,2.))*.10+exp(-pow((r-.58)/.05,2.))*.07;gl_FragColor=vec4((vec3(.95,.90,.80)*t+vec3(.45,.42,.60)*haze)*br*dr*uK*(.8+uPower*1.2)*(1.-uEat),1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` });
@@ -177,8 +179,8 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
   // ---------------------------------------------------------------- schegge sospese (corona e spalle)
   const SH = low ? 14 : 22, shG = new THREE.IcosahedronGeometry(1, 0).toNonIndexed(); { const p = shG.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = .75 + .4 * Math.abs(Math.sin(x * 5 + y * 3 + z * 7)); p.setXYZ(i, x * k * .42, y * k * 1.25 + x * .2, z * k * .3); } shG.computeVertexNormals(); }
   const shards = new THREE.InstancedMesh(box(shG), new THREE.ShaderMaterial({ uniforms: U, vertexShader: 'varying vec3 vN,vW;void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vW=w.xyz;vN=mat3(modelMatrix)*mat3(instanceMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*w;}',
-    fragmentShader: `uniform float uTime,uPower,uDark;uniform sampler2D uNoise;varying vec3 vN,vW;${STARS} void main(){vec3 N=normalize(vN),I=normalize(vW-cameraPosition);float f=pow(1.-abs(dot(N,I)),2.);
-      vec3 c=vec3(.012,.012,.016)+vec3(.13,.135,.17)*max(0.,dot(N,normalize(vec3(-.4,.8,-.1))))+vec3(.12,.11,.17)*f*.5+cosmos(I,N,uTime)*.45+vec3(.6,.06,.04)*uPower*f;gl_FragColor=vec4(c*uDark*.8,1.);
+    fragmentShader: `uniform float uTime,uPower,uDark,uEat;uniform sampler2D uNoise;varying vec3 vN,vW;${STARS} void main(){vec3 N=normalize(vN),I=normalize(vW-cameraPosition);float f=pow(1.-abs(dot(N,I)),2.);
+      vec3 c=vec3(.012,.012,.016)+vec3(.13,.135,.17)*max(0.,dot(N,normalize(vec3(-.4,.8,-.1))))+vec3(.12,.11,.17)*f*.5+cosmos(I,N,uTime)*.45+vec3(.6,.06,.04)*uPower*f;gl_FragColor=vec4(c*uDark*.8*(1.-uEat*.92),1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` }), SH); shards.frustumCulled = false; shards.name = 'entita-schegge'; body.add(shards);
@@ -192,10 +194,28 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
       void main(){float f=fract(aR.x+uTime*(.035+.05*aR.y)+uPull*(.35+.3*aR.y)),k=1.-f;float R=(.25+1.9*aR.z)*(1.+uPower*1.6)*pow(k,.62),a=aR.y*6.283+pow(f,2.)*(5.+uPower*5.)+uTime*.15,e=(aR.x*2.399*17.);
         vec3 o=vec3(cos(a),sin(a)*.92,sin(e)*.5)*R;o.z+=.12*f;vec4 w=vec4(uHeart+mat3(modelMatrix)*o,1.);vec4 p=viewMatrix*w;gl_Position=projectionMatrix*p;
         float s=length(modelMatrix[0].xyz);gl_PointSize=clamp((.012+.012*aR.y)*s*uPix/-p.z*(1.+uPower*.6),1.2,9.);vA=smoothstep(0.,.15,f)*smoothstep(1.,.93,f)*(.25+.5*uPower+.35*f)*smoothstep(.3,.9,uShow);vH=f;}`,
-    fragmentShader: `uniform float uDark;varying float vA,vH;void main(){float r=length(gl_PointCoord-.5)*2.,g=max(0.,1.-r);gl_FragColor=vec4(mix(vec3(.65,.62,1.),vec3(1.,.42,.25),smoothstep(.55,1.,vH))*g*g*vA*1.6*uDark,1.);
+    fragmentShader: `uniform float uDark,uEat;varying float vA,vH;void main(){float r=length(gl_PointCoord-.5)*2.,g=max(0.,1.-r);gl_FragColor=vec4(mix(vec3(.65,.62,1.),vec3(1.,.42,.25),smoothstep(.55,1.,vH))*g*g*vA*1.6*uDark*(1.-uEat*.75),1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` })); dust.frustumCulled = false; dust.renderOrder = 7; dust.name = 'entita-polvere'; body.add(dust);
+
+  // ---------------------------------------------------------------- 'divora la luce' 2: il buio si chiude da fuori verso il petto, scie di luce finiscono nel buco
+  const veil = add(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...U, uHeart: dust.material.uniforms.uHeart },
+    vertexShader: 'uniform vec3 uHeart;varying vec2 q;void main(){q=position.xy*30.;float s=length(modelMatrix[0].xyz);vec4 p=viewMatrix*vec4(uHeart-normalize(cameraPosition-uHeart)*s*1.4,1.);p.xy+=q*s;gl_Position=projectionMatrix*p;}',
+    fragmentShader: 'uniform float uEat;varying vec2 q;void main(){float r=length(q),e=5.5*(1.-uEat);gl_FragColor=vec4(0.,0.,.004,max(uEat*.6,smoothstep(e,e+1.8,r))*min(1.,uEat*2.5)*.97);}' }), -3);
+  veil.name = 'entita-buio';
+  const SN = low ? 30 : 56, SS = 14, sG = new THREE.InstancedBufferGeometry(); { const p = [], idx = [], a = new Float32Array(SN * 3); for (let i = 0; i <= SS; i++) p.push(i / SS, -1, 0, i / SS, 1, 0); for (let i = 0; i < SS; i++) { const k = i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } for (let i = 0; i < SN * 3; i++) a[i] = rnd(); sG.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); sG.setIndex(idx); sG.setAttribute('aR', new THREE.InstancedBufferAttribute(a, 3)); sG.instanceCount = SN; }
+  const streaks = add(sG, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending, uniforms: { ...U, uHeart: dust.material.uniforms.uHeart },
+    vertexShader: `attribute vec3 aR;uniform float uDevT,uEat,uFlash;uniform vec3 uHeart;varying float vA,vH,vY;
+      vec2 at(float p){float R=(.09+2.9*(.45+.55*aR.z))*pow(1.-p,1.5)+.07,a=aR.y*6.2832+p*p*(1.4+3.4*fract(aR.x*7.3));return vec2(cos(a),sin(a))*R;}
+      void main(){float f=fract(aR.x+uDevT*(.32+.3*aR.z)),p=clamp(f*1.3-position.x*(.07+.3*aR.x*aR.x),0.,1.),s=length(modelMatrix[0].xyz);
+        vec2 o=at(p),d=normalize(at(min(1.,p+.01))-at(max(0.,p-.01)));o+=vec2(-d.y,d.x)*position.y*(.003+.007*aR.z*aR.z)*(1.-position.x);
+        vec4 c=viewMatrix*vec4(uHeart,1.);c.xy+=o*s;c.z+=.3*s;gl_Position=projectionMatrix*c;
+        vA=smoothstep(0.,.12,f)*smoothstep(1.,.82,f)*(1.-position.x)*min(1.,uEat*2.)*(1.-smoothstep(.93,1.,uEat))*(1.-step(.001,uFlash));vH=p;vY=position.y;}`,
+    fragmentShader: `varying float vA,vH,vY;void main(){gl_FragColor=vec4(mix(vec3(.72,.78,1.),vec3(1.,.36,.24),smoothstep(.45,.95,vH))*vA*(1.-vY*vY)*.85,1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` }), 8); streaks.name = 'entita-scie'; veil.visible = streaks.visible = false;
 
   // ---------------------------------------------------------------- tentacoli: catene che inseguono il corpo (movimento vero, non un ciclo)
   const TN = low ? 10 : 14, SIDES = 6, RINGS = low ? 26 : 38;
@@ -215,11 +235,11 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
           float tw=aI.z+s*2.6+sin(uTime*.4+aI.z)*.5;vec3 r=normalize(cross(T,vec3(.25,.35,1.))),u=cross(r,T);vec3 A=r*cos(tw)+u*sin(tw),C=cross(T,A);
           float w=aI.y*uS*pow(max(0.,1.-position.x),.75)*(.75+.35*sin(position.x*9.+aI.z*2.))*(1.-.35*smoothstep(.12,0.,position.x));
           vec3 o=A*cos(position.y)*w+C*sin(position.y)*w*.42;vN=normalize(A*cos(position.y)*.30+C*sin(position.y));vW=p+o;vS=position.x;vK=cos(position.y);gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`,
-      fragmentShader: `uniform float uTime,uPower,uDark,uShow;uniform sampler2D uNoise;varying vec3 vW,vN;varying float vS,vK;${STARS}${HEAT}
+      fragmentShader: `uniform float uTime,uPower,uDark,uShow,uEat;uniform sampler2D uNoise;varying vec3 vW,vN;varying float vS,vK;${STARS}${HEAT}
         void main(){vec3 I=normalize(vW-cameraPosition),N=normalize(vN);if(dot(N,I)>0.)N=-N;float f=pow(1.-abs(dot(N,I)),2.2),e=smoothstep(.72,1.,abs(vK));
           float gr=texture2D(uNoise,vec2(vS*5.,vK*.35+.5)).r;vec3 c=vec3(.006,.006,.009)+vec3(.075,.078,.105)*max(0.,N.y)*gr*gr*1.6+cosmos(I,N,uTime)*.7*(1.-e)*smoothstep(1.,.5,vS)
            +mix(vec3(.10,.095,.16),vec3(.55,.035,.03),smoothstep(.35,.0,vS)*.8)*e*gr*gr*(.7+uPower*1.5)+vec3(.10,.095,.15)*f*.35;
-          gl_FragColor=vec4(c*uDark+heat(vW,N,.5,gr)*.6,1.);
+          gl_FragColor=vec4(c*uDark*(1.-uEat*.94)+heat(vW,N,.5,gr)*.6,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }` }), 0, parent); tent.name = 'entita-tentacoli'; status.triangles += RINGS * SIDES * 2 * TN; }
@@ -298,12 +318,22 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
   E.set = (name, k = 1.6) => { speed = k; for (const n in goal) goal[n] = n === name ? 1 : 0; };
   E.power = (v) => { powerGoal = v; }; E.show = (v, now) => { showGoal = v; if (now) U.uShow.value = v; };
   E.tuck = (v) => { tuck = v; }; E.sway = (v) => { sway = v; }; E.gaze = (v, rate = 1.8) => { gaze = v; gazeRate = rate; }; E.eyes = (v) => { U.uEyes.value = v; if (eyes) eyes.visible = v > .004; }; E.whole = (v) => { U.uWhole.value = v ? 1 : 0; }; E.lava = (y, k) => { U.uLava.value.set(y, k); }; E.noise = noise;
+  const devourEnd = () => { dev = -1; U.uEat.value = U.uFlash.value = 0; veil.visible = streaks.visible = false; U.uEyes.value = eyesBase; if (eyes) eyes.visible = eyesBase > .004; };
+  E.devour = (v) => { if (!v) { if (dev >= 0) devourEnd(); return; } if (dev < 0) eyesBase = U.uEyes.value; dev = 0; veil.visible = streaks.visible = true; };
+  const devour = (dt) => {   // 0-3 s il buio avanza, 3.4-4.2 buio con i soli occhi, poi il lampo e torna a guardarti
+    dev += dt; const out = dev > 4.2; const eat = out ? Math.exp(-(dev - 4.2) * 5) : .86 * smoothstep(dev, .15, 3) + .14 * smoothstep(dev, 3, 3.45);
+    U.uDevT.value = dev; U.uEat.value = eat; U.uFlash.value = out ? Math.exp(-(dev - 4.2) * 2.6) : 0;
+    const ey = Math.max(eyesBase, out ? eat : smoothstep(eat, .55, .95)); U.uEyes.value = ey; if (eyes) eyes.visible = ey > .004;
+    if (out && goal.apre) { E.set('quiete', 1.4); powerGoal = 0; }
+    if (dev > 5.8) devourEnd();
+  };
   E.dark = (v) => { U.uDark.value = v; }; E.torch = (v) => { U.uTorch.value = v; };
   E.snap = () => { for (const n in w) w[n] = goal[n]; chains.forEach((c) => { c.first = true; }); };
   E.setVisible = (v) => { group.visible = tent.visible = v && status.ready; }; E.setVisible(false);
   E.showRate = .45;
   E.update = (dt, camera, viewH = 800) => {
     if (!status.ready || !group.visible) return; t += dt; U.uTime.value = t;
+    if (dev >= 0) devour(dt);
     for (const n in w) w[n] += (goal[n] - w[n]) * (1 - Math.exp(-dt * speed));
     power += (powerGoal - power) * (1 - Math.exp(-dt * 2.2)); U.uPower.value = power; pull += dt * power; dust.material.uniforms.uPull.value = pull;
     const sh = U.uShow.value; U.uShow.value = sh < showGoal ? Math.min(showGoal, sh + dt * E.showRate) : Math.max(showGoal, sh - dt * E.showRate);
