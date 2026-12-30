@@ -2,6 +2,8 @@
 // createValchiria() -> { group, ready, play(nome), update(dt), anims, axe(quale) }. Guarda verso +Z, la sua destra e' -X, misure in metri.
 import * as THREE from 'three';
 import { makeHand, keys } from '../../js/world/boia/boia.js';
+import { createBracer } from './scudo.js';
+import { createShaper, VALKYRIE_RIG, VALKYRIE_BODY } from '../../js/world/abbess-shape.js';
 
 const V = (a) => new THREE.Vector3(...a), { clamp, smoothstep, lerp } = THREE.MathUtils, PI2 = Math.PI * 2;
 const HAND = .8, BELOW = .125;   // misura delle mani; quanto sta sotto la sinistra sull'impugnatura
@@ -116,7 +118,7 @@ const step = (u, stance, stride, height, kick) => {
 const walk = (T, stride, o = {}) => (t) => {
   const p = (t / T) % 1, c = Math.cos(p * PI2), s = Math.sin(p * PI2), [rz, ry, rt] = step(p, .62, stride, .075, 1), [lz, ly, lt] = step((p + .5) % 1, .62, stride, .075, 1), dip = Math.cos((p - .06) * 2 * PI2);
   return pose({ rf: [-.095, rz, ry, -.12, rt], lf: [.095, lz, ly, .12, lt], hip: [-Math.sin((p - .05) * PI2) * .024, -.032 - dip * .014, 0], hips: [.02, -c * .1, Math.sin((p - .05) * PI2) * .04], spine: [.04, c * .06, -Math.sin((p - .05) * PI2) * .03], chest: [0, c * .1, 0], head: [.04, -c * .06, 0],
-    rh: [-.3, .86 - dip * .006, .09 - c * .07], blade: [-.26, -.8, .52 - c * .08], lh: [.27, .85 + Math.abs(c) * .02, .06 + c * stride * .8], le: [.25, -.1, -1], ...o });
+    rh: [-.3, .86 - dip * .006, .09 - c * .07], blade: [-.24, -.66, .71 - c * .03], lh: [.27, .85 + Math.abs(c) * .02, .06 + c * stride * .8], le: [.25, -.1, -1], ...o });
 };
 const run = (T, stride) => (t) => {
   const p = (t / T) % 1, c = Math.cos((p + .04) * PI2), foot = (u, side) => {      // appoggio breve, poi il tallone sale dietro e il ginocchio passa avanti
@@ -165,15 +167,15 @@ function sheet({ W, H, home, pin, drag = .97, stiff = 5 }) {
     sample(u, v, out) { const x = clamp(u, 0, 1) * (W - 1), y = clamp(v, 0, 1) * (H - 1), i = Math.min(W - 2, Math.floor(x)), j = Math.min(H - 2, Math.floor(y)), a = x - i, b = y - j; return out.copy(p[at(i, j)]).multiplyScalar((1 - a) * (1 - b)).addScaledVector(p[at(i + 1, j)], a * (1 - b)).addScaledVector(p[at(i, j + 1)], (1 - a) * b).addScaledVector(p[at(i + 1, j + 1)], a * b); } };
 }
 
-export function createValchiria({ base = './', hands: handBase = new URL('../../js/world/boia/', import.meta.url).href } = {}) {
+export function createValchiria({ base = './', shape = true, hands: handBase = new URL('../../js/world/boia/', import.meta.url).href } = {}) {
   const group = new THREE.Group(), rig = new THREE.Group(); group.name = 'valchiria'; group.add(rig);   // rig gira nel colpo a 360 gradi; stoffe e capelli restano fuori e gli corrono dietro
   const api = { group, anims: ANIMS, current: 'idle', t: 0, wind: 0 };
-  let B = null, rest = null, axe = null, hands = null, cloth = null, blend = 1, from = null, last = pose(), data = null, axeMat = null;
+  let B = null, rest = null, bracer = null, axe = null, hands = null, cloth = null, blend = 1, from = null, last = pose(), data = null, axeMat = null;
   const texture = (url, srgb = true, flip = false) => new Promise((res, rej) => new THREE.TextureLoader().load(url, (t) => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = flip; t.anisotropy = 4; res(t); }, undefined, rej));
   const get = (n, how, b = base) => fetch(b + n).then((r) => { if (!r.ok) throw new Error(n + ' ' + r.status); return r[how](); });
 
   api.ready = Promise.all([get('corpo.json', 'json'), get('corpo.bin', 'arrayBuffer'), texture(base + 'corpo.webp'), texture(base + 'corpo_n.webp', false), texture(base + 'corpo_m.webp', false), texture(base + 'corpo_e.webp'),
-    get('ascia.json', 'json'), texture(base + 'ascia.webp', true, true), texture(base + 'ascia_e.webp', true, true), get('mano.json', 'json', handBase), texture(base + 'mano.webp', true, true), texture(base + 'stoffe.webp')]).then(([meta, bin, map, normalMap, orm, emissiveMap, axeData, axeMap, axeGlow, handData, handMap, clothMap]) => {
+    get('ascia.json', 'json'), texture(base + 'ascia.webp', true, true), texture(base + 'ascia_e.webp', true, true), get('mano.json', 'json', handBase), texture(base + 'mano.webp', true, true), texture(base + 'stoffe.webp'), texture(base + 'scudo.webp', true, true), texture(base + 'scudo_e.webp', true, true)]).then(([meta, bin, map, normalMap, orm, emissiveMap, axeData, axeMap, axeGlow, handData, handMap, clothMap, bracerMap, bracerGlow]) => {
     const bones = {}, world = {}; data = { axe: axeData };
     for (const [name, parent, p] of meta.bones) { const b = bones[name] = new THREE.Bone(); b.name = name; world[name] = V(p); b.position.copy(world[name]); if (parent) { b.position.sub(world[parent]); bones[parent].add(b); } }
     const read = (k, T) => new T(bin, meta.chunks[k][0], meta.chunks[k][1]), g = new THREE.BufferGeometry(), raw = read('position', Int16Array), P = new Float32Array(raw.length); for (let i = 0; i < raw.length; i++) P[i] = raw[i] / 10000;
@@ -183,11 +185,13 @@ export function createValchiria({ base = './', hands: handBase = new URL('../../
     const skin = new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(.8, .8), roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, emissiveMap, emissive: 0xffffff, emissiveIntensity: 2.2, vertexColors: true, side: THREE.DoubleSide });
     const body = new THREE.SkinnedMesh(g, skin); body.name = 'corpo'; body.frustumCulled = false; body.castShadow = true; body.add(bones.hips); rig.add(body); group.updateMatrixWorld(true); body.bind(new THREE.Skeleton(meta.bones.map(([n]) => bones[n])));
     B = bones; rest = world;
+    if (shape) createShaper(body, VALKYRIE_RIG)(VALKYRIE_BODY);   // proporzioni scelte dal banco labs/corpo
     axe = new THREE.Group(); axe.name = 'ascia'; axeMat = new THREE.MeshStandardMaterial({ map: axeMap, emissiveMap: axeGlow, emissive: 0xffffff, emissiveIntensity: 1.4, metalness: .5, roughness: .42 });
     for (const [k, metal] of [['head', .55], ['haft', 0]]) { const a = new THREE.BufferGeometry(), d = axeData[k]; a.setAttribute('position', new THREE.Float32BufferAttribute(d.position, 3)); a.setAttribute('uv', new THREE.Float32BufferAttribute(d.uv, 2)); a.setIndex(d.index); a.computeVertexNormals(); const m = new THREE.Mesh(a, metal ? axeMat : new THREE.MeshStandardMaterial({ map: axeMap, roughness: .85, metalness: 0 })); m.name = k; m.castShadow = true; axe.add(m); }
     rig.add(axe);
     const glove = new THREE.MeshStandardMaterial({ map: handMap, roughness: .62, metalness: 0 });
     hands = [['R', 1], ['L', -1]].map(([s, side]) => { const h = { s, ...makeHand(handData, glove, side) }; h.group.scale.setScalar(HAND); h.grip.multiplyScalar(HAND); rig.add(h.group); return h; });
+    bracer = createBracer(bracerMap, bracerGlow); rig.add(bracer);
     cloth = dress(clothMap); apply(pose()); for (let i = 0; i < 40; i++) cloth(1 / 60); return api;
   });
 
@@ -290,6 +294,9 @@ export function createValchiria({ base = './', hands: handBase = new URL('../../
     let grip = place(hands[0], blade, 1);
     axe.position.copy(grip); const z = across(V(p.edge), blade); if (z.lengthSq() < 1e-4) z.copy(across(new THREE.Vector3(0, 0, 1), blade)); z.normalize(); axe.quaternion.setFromRotationMatrix(M.makeBasis(new THREE.Vector3().crossVectors(blade, z), blade, z));
     const free = V(p.lh), below = grip.clone().addScaledVector(blade, -BELOW), hold = smoothstep(p.two, .5, 1); arm(hands[1], free.lerp(below, p.two), V(p.le), blade, hold); place(hands[1], blade, hold);
+    // lo scudo sta sull'avambraccio sinistro e gira col dorso della mano
+    const wrist = inRig(B.handL), up = inRig(B.farmL).sub(wrist).normalize(), out = across(new THREE.Vector3(0, 0, -1).applyQuaternion(hands[1].group.quaternion), up).normalize();
+    bracer.position.copy(wrist); bracer.quaternion.setFromRotationMatrix(M.makeBasis(new THREE.Vector3().crossVectors(up, out), up, out));
     for (const k of ['R', 'L']) { const d = inRig(B['farm' + k]).sub(inRig(B['uarm' + k])).normalize(), up = smoothstep(d.y, -.4, .7); aim(B['pauldron' + k], rest['farm' + k].clone().sub(rest['uarm' + k]), d, .5 + .2 * up); }
   }
   const mix = (a, b, t) => { const o = {}; for (const k in a) o[k] = Array.isArray(a[k]) ? a[k].map((v, i) => v + (b[k][i] - v) * t) : a[k] + (b[k] - a[k]) * t; return o; };

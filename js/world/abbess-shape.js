@@ -6,6 +6,7 @@ import * as THREE from 'three';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { clamp, smoothstep } = THREE.MathUtils;
 export const NEUTRAL = Object.freeze({ seno: 100, vita: 100, fianchi: 100, glutei: 100, spalle: 100, braccia: 100, cosce: 100, polpacci: 100, testa: 100, altezza: 100 });
 export const AGNESE_BODY = Object.freeze({ ...NEUTRAL, spalle: 120, cosce: 110 });
+export const VALKYRIE_BODY = Object.freeze({ ...NEUTRAL, seno: 110, cosce: 91 });
 export const shapeAbbess = (root) => createShaper(root)(AGNESE_BODY);
 
 // i nomi delle ossa: la Badessa, e la Valchiria (labs/valchiria) che ha spallacci e scarselle con ossa loro

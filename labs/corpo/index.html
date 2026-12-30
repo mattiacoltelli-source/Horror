@@ -15,7 +15,7 @@ textarea{display:none;width:calc(100% - 20px);margin:0 10px 8px;height:54px;back
   <div class="row" id="poses"></div>
   <div id="sl"></div>
   <textarea id="out" readonly></textarea>
-  <div class="row"><button id="turn">Gira</button><button id="near" aria-pressed="false">Da vicino</button><button id="reset">Come nel gioco</button><button id="copy">Copia valori</button></div>
+  <div class="row"><button id="turn">Gira</button><button id="near" aria-pressed="false">Da vicino</button><button id="reset">Come è adesso</button><button id="copy">Copia valori</button></div>
 </div>
 <script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script>
 <script type="module">
@@ -23,7 +23,7 @@ textarea{display:none;width:calc(100% - 20px);margin:0 10px 8px;height:54px;back
 import * as THREE from 'three';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
 import { createSwordsman } from '../../js/world/abbess-moves.js';
-import { createShaper, AGNESE_BODY, NEUTRAL, VALKYRIE_RIG } from '../../js/world/abbess-shape.js';
+import { createShaper, AGNESE_BODY, VALKYRIE_BODY, VALKYRIE_RIG } from '../../js/world/abbess-shape.js';
 import { createValchiria } from '../valchiria/valchiria.js';
 import { createRuneFx } from '../valchiria/effetti.js';
 const $ = (id) => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { clamp } = THREE.MathUtils;
@@ -31,8 +31,8 @@ const $ = (id) => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new 
 const PARTS = [['seno', 'Seno', 60, 170], ['vita', 'Vita', 70, 135], ['fianchi', 'Fianchi', 75, 145], ['glutei', 'Glutei', 70, 160], ['spalle', 'Spallacci', 65, 140],
   ['braccia', 'Braccia', 70, 145], ['cosce', 'Cosce', 70, 145], ['polpacci', 'Polpacci', 70, 140], ['testa', 'Testa', 85, 118], ['altezza', 'Altezza', 90, 115]];
 const VALK = new URLSearchParams(location.search).get('chi') === 'valchiria';   // ?chi=valchiria: la stessa pagina per la Valchiria
-const NAME = VALK ? 'Valchiria' : 'Agnese', START = VALK ? NEUTRAL : AGNESE_BODY, STORE = 'horror-corpo-' + NAME.toLowerCase();
-if (VALK) { document.title = 'Il corpo della Valchiria'; $('reset').textContent = 'Azzera'; }
+const NAME = VALK ? 'Valchiria' : 'Agnese', START = VALK ? VALKYRIE_BODY : AGNESE_BODY, STORE = 'horror-corpo-' + NAME.toLowerCase();
+if (VALK) { document.title = 'Il corpo della Valchiria'; }
 let val = { ...START };   // si parte da com'e' adesso
 try { Object.assign(val, JSON.parse(localStorage.getItem(STORE) || '{}')); } catch { /* valori di partenza */ }
 
@@ -79,7 +79,7 @@ async function agnese() {
     update(dt, pose) { F.update(dt); if ((pose === 'fendente' || pose === 'taglio') && F.resting) { F.state.armed = true; F.jump(pose, 0, .2); } } };
 }
 async function valchiria() {
-  const v = createValchiria({ base: '../valchiria/' }); await v.ready;
+  const v = createValchiria({ base: '../valchiria/', shape: false }); await v.ready;
   const env = new THREE.Scene(); env.background = new THREE.Color(0x1e2026);   // riflessi per l'acciaio, come nel suo banco
   for (const [color, k, x, y, z, w] of [[0xfff4ea, 5, -4, 4.5, 3.5, 3], [0x90a4cc, 2.6, 5, 2.5, .5, 3], [0xc0c8e0, 3.4, 2, 3, -5, 4]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 1, 0); env.add(m); }
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(env, .04).texture;
