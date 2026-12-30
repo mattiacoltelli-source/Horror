@@ -23,7 +23,7 @@ const TONE = [
 const BODY_TONE = [1.38, 1.49, 1.40];
 
 const PARS = `
-  uniform sampler2D uBody; uniform float uTime; uniform vec3 uHole;
+  uniform sampler2D uBody; uniform float uTime, uDim; uniform vec3 uHole;
   varying vec3 vW, vN, vLocal, vTone; varying vec2 vUv; varying vec4 vInfo;`;
 // luce finta, senza luci in scena: il vortice illumina da davanti, la nebulosa fa il controluce viola sui bordi
 const LIT = `
@@ -61,18 +61,18 @@ const TUBE_FS = `${PARS} ${LIT}
     vec4 body = texture2D(uBody, vLocal.xy / 40.0 + .5);
     vec3 N0 = normalize(vN), L = normalize(uHole + vec3(0.0, 0.0, 7.0) - vW);
     c = mix(c, body.rgb * mix(1.0, .5 + .75 * max(0.0, dot(N0, L)), smoothstep(.0, .6, s)), body.a * (1.0 - smoothstep(.38, .8, s)));
-    gl_FragColor = vec4(c * vInfo.z, 1.0);
+    gl_FragColor = vec4(c * vInfo.z * uDim, 1.0);
   }`;
 const BIT_FS = `${PARS} ${LIT}
   void main() {
     // uv.y: 0 al centro della ventosa (buio), verso l'orlo chiaro
     vec3 base = mix(vec3(.035, .015, .03), vec3(.30, .235, .27), smoothstep(.2, .65, vUv.y)) * mix(1.0, .35, smoothstep(.68, 1.0, vUv.y));
-    gl_FragColor = vec4(lit(base * 1.25, normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0), .5) * vInfo.z, 1.0);
+    gl_FragColor = vec4(lit(base * 1.25, normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0), .5) * vInfo.z * uDim, 1.0);
   }`;
 
 const ss = (a, b, v) => THREE.MathUtils.smoothstep(v, a, b), SWELL = 1.4;   // SWELL: quanto e' piu' grossa la base rispetto al moncone
 
-export function createTentacles({ bodyMap, hole, clock, bulge, at, unit, low = false }) {
+export function createTentacles({ bodyMap, hole, clock, bulge, at, unit, dim = 1, low = false }) {
   const SEG = low ? 32 : 46, SIDES = low ? 10 : 14, SUCK = low ? 22 : 34, THORN = low ? 5 : 8, group = new THREE.Group();
   let seed = 5; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const arms = [
@@ -84,7 +84,7 @@ export function createTentacles({ bodyMap, hole, clock, bulge, at, unit, low = f
       z0: arm.back ? -3 - rnd() * 2 : null, depth: (i % 2 ? -.3 : .42) + (rnd() - .5) * .25, ph: i * 1.73, speed: .55 + rnd() * .35,
       side: Math.cos(a) > 0 ? -1 : 1, tint: arm.back ? .72 : 1 };
   });
-  const uniforms = { uBody: { value: bodyMap }, uTime: clock, uHole: hole };
+  const uniforms = { uBody: { value: bodyMap }, uTime: clock, uHole: hole, uDim: { value: dim } };
   const mat = (fs, side = THREE.FrontSide) => new THREE.ShaderMaterial({ uniforms, vertexShader: VS, fragmentShader: fs, side, fog: false });
 
   // i tubi: una sola geometria per tutti
