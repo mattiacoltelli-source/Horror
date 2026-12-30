@@ -6,7 +6,7 @@ import { createBoia } from '../world/boia/boia.js';
 import { portalMask } from './realm-portal.js';
 
 const AT = { x: 25, z: 0 };   // in mezzo alla via, poco oltre il passaggio dalla piazza; si esce guardando verso la chiesa
-const WAIT = { x: 40.2, z: -1.1 }, STEPS = 2.8;   // il boia, davanti al patibolo; dopo quanti metri dall'arco svanisce
+const WAIT = { x: 42.2, y: 1.2, z: -1.6 }, STEPS = 2.8;   // il boia, in piedi sul patibolo accanto al cappio; dopo quanti metri dall'arco svanisce
 
 export async function createRealmQuartiere({ renderer, stone, door, audio, low }) {
   const [{ createVillaggio, skyEnvironment }, { createSuono }, { createNebbia }] = await Promise.all([import('../../labs/patibolo/villaggio.js'), import('../../labs/patibolo/suono.js'), import('../../labs/patibolo/nebbia.js')]);
@@ -44,18 +44,30 @@ export async function createRealmQuartiere({ renderer, stone, door, audio, low }
   const hit = (px, pz) => town.solids.some(([x0, x1, z0, z1]) => px > x0 - .3 && px < x1 + .3 && pz > z0 - .3 && pz < z1 + .3);
   const free = (px, pz) => inside(px, pz) && !hit(px, pz) && (px > AT.x + .3 || Math.abs(pz - AT.z) < hw - .18);
 
-  // il boia aspetta davanti al patibolo, appoggiato alla spada: una sagoma nella foschia. Fai pochi passi e se ne va nel fumo
-  let boia = createBoia({ glow: 0x0a0a0a }); boia.group.name = 'boia-patibolo'; boia.group.position.set(WAIT.x, 0, WAIT.z); boia.group.rotation.y = -Math.PI / 2; scene.add(boia.group);
+  // il boia aspetta in piedi sul patibolo, appoggiato alla spada: una sagoma nella foschia. Fai pochi passi e se ne va nel fumo
+  let boia = createBoia({ glow: 0x0a0a0a }); boia.group.name = 'boia-patibolo'; boia.group.position.set(WAIT.x, WAIT.y, WAIT.z); boia.group.rotation.y = -Math.PI / 2; scene.add(boia.group);
   try {
-    await boia.ready; boia.fog = .75; boia.lit = [.5, .6, .75]; boia.dim = [.3, 30]; boia.light = 1.6; boia.order = 1; boia.play('lean');
+    await boia.ready; boia.fog = .62; boia.lit = [.5, .6, .75]; boia.dim = [.3, 30]; boia.light = 1.6; boia.order = 1; boia.play('lean');
     for (let i = 0; i < 90; i++) boia.update(1 / 30);
   } catch (error) { console.warn('boia al patibolo non disponibile', error); scene.remove(boia.group); boia = null; }
 
   const suono = createSuono(town.fires, () => audio.bus());
-  let level = 0, on = false, time = 0;
+  let level = 0, on = false, time = 0, stare = 0, seen = false;
+  // lo sguardo incontra il boia: e' al centro di quello che guardi, e se sei ancora nel tunnel la linea passa davvero dal vano
+  const head = new THREE.Vector3(), sight = new THREE.Vector3();
+  const meets = (eye) => {
+    head.set(WAIT.x, WAIT.y + 1.45, WAIT.z); sight.copy(head).sub(eye.position);
+    if (ahead.angleTo(sight) > .2) return false;
+    for (const px of [AT.x - 1.2, AT.x]) {   // le due facce del vano
+      if (eye.position.x >= px) continue;
+      const k = (px - eye.position.x) / sight.x; if (Math.abs(eye.position.z + sight.z * k - AT.z) > hw || eye.position.y + sight.y * k > door.spring + hw) return false;
+    }
+    return true;
+  };
   return {
     scene, mask, suono, arrive: AT, exposure: 1.22, speed: 1.6,
     get boia() { return boia; },
+    get seen() { return seen; },
     // camera: per l'aria e le luci del posto; eye: da dove si guarda (la torcia parte da li', anche attraverso l'arco)
     update(dt, camera, eye = camera) {
       time += dt; town.update(dt, camera); scene.fog.density = town.fog.density0;
@@ -64,7 +76,10 @@ export async function createRealmQuartiere({ renderer, stone, door, audio, low }
       torch.intensity = 36 * (.95 + .05 * Math.sin(time * 13) * Math.sin(time * 4.7));
       nebbia.update(dt, torch.intensity / 36);
       suono.update(dt, camera);
-      if (boia && !boia.gone) { if (on && eye.position.x > AT.x + STEPS) boia.dissolve(); boia.update(dt); }
+      if (boia && !boia.gone) {
+        if (on && eye.position.x > AT.x + STEPS) boia.dissolve(); boia.update(dt);
+        if (!seen && dt > 0) { stare = meets(eye) ? stare + dt : 0; seen = stare > .2; }
+      }
     },
     move(px, pz, fromX, fromZ) {   // si scivola lungo i muri: un asse alla volta
       const nx = free(px, fromZ) ? px : fromX;

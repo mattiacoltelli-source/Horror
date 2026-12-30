@@ -511,6 +511,7 @@ function tick(dt, hallDt = dt) {
   sideFold.update(dt); sideFold.applyCamera();
   organ?.update(dt);
   realm?.update(dt, state === 'play' && tunnelG.visible && !organ?.busy);
+  if (realm?.inside) return;   // appena passato l'arco: il tunnel non deve andare avanti con le coordinate di la'
   breath?.update(dt, player.pos.z);
   if (ward?.bend?.active) ward.bend.applyCamera(dt);   // ?piega=1: la camera segue il reparto piegato
   audio.setListener(camera);
@@ -525,6 +526,17 @@ function tick(dt, hallDt = dt) {
   if (doorEvent?.ended) finish();
 }
 
+function drawTunnel(dt) {
+  updateVisibleWorldMatrices(scene);
+  if(!chapel?.occupied)glassEvent.preRender();
+  realm?.begin(dt);
+  rgbShift.update(dt); if (!bladeCutPass.render(scene, camera) && !eclissePass.render(scene, camera) && !screenRipples.render(scene, camera)) rgbShift.render(scene, camera);
+  realm?.end();
+}
+// incroci lo sguardo col boia sul patibolo mentre quello del tunnel sta ancora trascinando la spada: il rumore smette, e lui con lui. E' lo stesso
+const heard = new THREE.Vector3();
+function sameOne() { if (realm?.realm?.seen && opening?.dragging) opening.hide(); }
+
 let nextRatio = 0;
 function frame(now) {
   requestAnimationFrame(frame);
@@ -533,7 +545,12 @@ function frame(now) {
   if (paused || state === 'loading') { if (state === 'loading') { updateVisibleWorldMatrices(scene); renderer.render(scene, camera); } return; }
   if (story?.preparing?.()) { adaptiveResolution.reset(); return; }   // exclude shader preparation from FPS decisions
   // oltre il secondo arco: un altro mondo; il tunnel (e il suo racconto) aspetta
-  if (realm?.inside) { time += dt; player.update(dt, time); realm.update(dt); audio.setListener(camera); say.update(dt); realm.render(dt); const a = adaptiveResolution.sample(elapsed); if (a?.ratio) nextRatio = a.ratio; return; }
+  if (realm?.inside) {
+    time += dt; player.update(dt, time); realm.update(dt); audio.setListener(camera); say.update(dt);
+    // il boia del tunnel intanto continua: la sua spada si sente arrivare dall'arco, alle spalle
+    if (realm.inside) { opening?.update(dt, true, realm.behind(heard)); sameOne(); realm.render(dt); } else drawTunnel(dt);
+    const a = adaptiveResolution.sample(elapsed); if (a?.ratio) nextRatio = a.ratio; return;
+  }
   // l'Abisso (dal budello): scena a parte come la caduta nello spazio
   if (abisso?.active) { time += dt; player.update(dt, time); abisso.update(dt); say.update(dt); abisso.render(); adaptiveResolution.reset(); return; }
   // caduta nello spazio (dopo il portale): scena a parte, si guarda intorno ma non ci si muove
@@ -542,11 +559,8 @@ function frame(now) {
     time += dt; player.update(dt, time); space.update(dt); narrativeStep(dt); audio.setListener(camera); space.render(); adaptiveResolution.reset(); space.perf(assets.isPreparing()?0:elapsed); return; }
   // La regia della sala usa il tempo reale; movimento e collisioni mantengono il passo limitato.
   if (!(window.__g && window.__g.hold)) tick(dt, elapsed);
-  updateVisibleWorldMatrices(scene);
-  if(!chapel?.occupied)glassEvent.preRender();
-  realm?.begin(dt);
-  rgbShift.update(dt); if (!bladeCutPass.render(scene, camera) && !eclissePass.render(scene, camera) && !screenRipples.render(scene, camera)) rgbShift.render(scene, camera);
-  realm?.end();
+  if (realm?.inside) realm.render(dt); else drawTunnel(dt);
+  sameOne();
 
   // Le attese di caricamento/dissolvenza non misurano la fluidita' della partita.
   if (story?.busy() || assets.isPreparing() || ended || (chapel?.occupied&&chapel.state!=='inside'&&chapel.state!=='ascending')) { adaptiveResolution.reset(); return; }

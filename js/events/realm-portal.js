@@ -61,14 +61,14 @@ export function createRealmPortal({ renderer, scene, tunnel, mats, player, camer
   // dove si vede il vano sullo schermo (-1..1); null = da nessuna parte
   const v = new THREE.Vector3();
   const screenBox = (cam, x, z) => {
-    let ax = 1, ay = 1, bx = -1, by = -1;
+    let ax = 1, ay = 1, bx = -1, by = -1, behind = 0;
     for (const [u, y] of outline) {
-      v.set(x, y, z + u).applyMatrix4(cam.matrixWorldInverse); if (v.z > -cam.near) return [-1, -1, 1, 1];
+      v.set(x, y, z + u).applyMatrix4(cam.matrixWorldInverse); if (v.z > -cam.near) { behind++; continue; }
       v.applyMatrix4(cam.projectionMatrix); ax = Math.min(ax, v.x); ay = Math.min(ay, v.y); bx = Math.max(bx, v.x); by = Math.max(by, v.y);
     }
-    return [ax, ay, bx, by];
+    return behind === outline.length ? null : behind ? [-1, -1, 1, 1] : [ax, ay, bx, by];
   };
-  const cross = (a, b) => { const r = [Math.max(a[0], b[0], -1), Math.max(a[1], b[1], -1), Math.min(a[2], b[2], 1), Math.min(a[3], b[3], 1)]; return r[0] < r[2] && r[1] < r[3] ? r : null; };
+  const cross = (a, b) => { if (!a || !b) return null; const r = [Math.max(a[0], b[0], -1), Math.max(a[1], b[1], -1), Math.min(a[2], b[2], 1), Math.min(a[3], b[3], 1)]; return r[0] < r[2] && r[1] < r[3] ? r : null; };
   const size = new THREE.Vector2();
   const scissor = ([ax, ay, bx, by]) => { renderer.getSize(size); const x = Math.max(0, Math.floor((ax + 1) / 2 * size.x) - 2), y = Math.max(0, Math.floor((ay + 1) / 2 * size.y) - 2); renderer.setScissor(x, y, Math.ceil((bx + 1) / 2 * size.x) + 2 - x, Math.ceil((by + 1) / 2 * size.y) + 2 - y); renderer.setScissorTest(true); };
   // piano vicino obliquo: si disegna solo quello che sta oltre il piano del portale (keep = +1: x > at; -1: x < at)
@@ -108,6 +108,11 @@ export function createRealmPortal({ renderer, scene, tunnel, mats, player, camer
 
   const R = {
     get inside() { return inside; }, get ready() { return ready; }, get realm() { return realm; }, group,
+    // di la': un punto a terra verso l'arco, a pochi passi da chi guarda (per i suoni che arrivano dal tunnel)
+    behind(out) {
+      const dx = realm.arrive.x - player.pos.x, dz = realm.arrive.z - player.pos.z, k = Math.min(1, 4 / (Math.hypot(dx, dz) || 1));
+      return out.set(player.pos.x + dx * k, .2, player.pos.z + dz * k);
+    },
     // texture e shader dell'altro mondo pronti prima di cominciare
     async prepare() {
       await ready; if (!realm) return; await arch.ready;
