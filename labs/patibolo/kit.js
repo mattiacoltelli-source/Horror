@@ -62,6 +62,37 @@ export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
     };
     return material;
   };
+  // fuliggine sui muri passati dal fuoco: grigiore, chiazze nere e colature (coordinate del mondo)
+  const sooty = (material, amount) => {
+    material.onBeforeCompile = (sh) => {
+      sh.uniforms.uSoot = { value: amount };
+      sh.vertexShader = 'varying vec3 vEw;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vEw=(modelMatrix*vec4(transformed,1.)).xyz;');
+      sh.fragmentShader = `uniform float uSoot; varying vec3 vEw; ${NOISE}\n` + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        vec2 sp=vec2(vEw.x+vEw.z,vEw.y);
+        float patchy=vn(sp*.8)*.6+vn(sp*2.3+7.)*.28+vn(sp*6.5+3.)*.12;
+        float streak=vn(vec2(sp.x*4.5,sp.y*.4+vn(sp*1.5)*.6));
+        float soot=clamp(smoothstep(.4,.72,patchy)+smoothstep(.55,.9,streak)*.55,0.,1.);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),.65*uSoot);
+        diffuseColor.rgb*=mix(1.,mix(.86,.13,soot),uSoot);`);
+    };
+    return material;
+  };
+  // lingua nera lasciata sul muro sopra un'apertura da cui e' uscito il fuoco
+  const licked = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: true, uniforms: THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
+    vertexShader: `attribute float aSeed; attribute float aK; varying vec2 vUv; varying float vS; varying float vK;
+      #include <fog_pars_vertex>
+      void main(){ vUv=uv; vS=aSeed; vK=aK; vec4 mvPosition=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `varying vec2 vUv; varying float vS; varying float vK; ${NOISE}
+      #include <fog_pars_fragment>
+      void main(){ float wob=vn(vec2(vUv.x*5.+vS*11.,vUv.y*3.))-.5, x=abs((vUv.x-.5)*2.+wob*.7*(.3+vUv.y)), w=mix(.72,1.,vUv.y);
+        float a=smoothstep(w,w*.2,x)*smoothstep(1.,.3,vUv.y+wob*.3)*smoothstep(0.,.12,vUv.y)*(.6+.8*vn(vUv*vec2(9.,4.)+vS*23.));
+        gl_FragColor=vec4(.004,.003,.002,clamp(a,0.,1.)*vK);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }` });
   // finestra o porta sfondata da cui si vede il fuoco
   const opening = (door) => {
     const m = new THREE.ShaderMaterial({ fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uMap: { value: fireMap }, uTime: clock, uFlames: blaze, uDoor: { value: door } },
@@ -93,9 +124,10 @@ export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
     ardente: breathe(new THREE.MeshStandardMaterial({ map: tex('trave_ardente'), emissiveMap: tex('trave_ardente_e'), emissive: 0xffffff, emissiveIntensity: 2.2, color: 0x8a827c, roughness: .85 }), '#include <emissivemap_fragment>', 'totalEmissiveRadiance*=br;'),
     brace: breathe(new THREE.MeshBasicMaterial({ map: coals, color: new THREE.Color(1.5, 1.35, 1.25) }), '#include <map_fragment>', 'diffuseColor.rgb*=mix(vec3(.11,.1,.1),vec3(1.),br);'),
     trave_f: like('trave', { color: 0x80746a }),
-    pietra_b: like('pietra', { color: 0xa29a92 }),
+    pietra_b: sooty(like('pietra', { color: 0xa29a92 }), .6),
+    fuliggine: licked,
     maceria: new THREE.MeshStandardMaterial({ map: tex('macerie'), normalMap: tex('macerie_n', false), color: 0xaaa29a, roughness: .88 }),
-    intonaco_b: new THREE.MeshStandardMaterial({ map: wall, normalMap: wallN, color: 0xf2ece4, roughness: .93, side: THREE.DoubleSide }),
+    intonaco_b: sooty(new THREE.MeshStandardMaterial({ map: wall, normalMap: wallN, color: 0xe4ded6, roughness: .95, side: THREE.DoubleSide }), 1),
     ardesia_b: like('ardesia', { color: 0x666a72, side: THREE.DoubleSide }),
     rogo: opening(0), rogo_porta: opening(1),
     vuota: new THREE.MeshStandardMaterial({ color: 0x070605, roughness: 1 }),
@@ -103,7 +135,7 @@ export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
   });
   // sotto il fuoco ogni materiale prende la sua versione bruciata
   // case ancora in piedi ma passate dal fuoco: annerite, con le fiamme dietro finestre e porte
-  const SCORCH = { intonaco: 'intonaco_b', trave: 'trave_f', assi: 'trave_f', ardesia: 'ardesia_b', tela: 'carbone', finestra: 'rogo', buia: 'vuota', porta: 'rogo_porta' };
+  const SCORCH = { pietra: 'pietra_b', intonaco: 'intonaco_b', trave: 'trave_f', assi: 'trave_f', ardesia: 'ardesia_b', tela: 'carbone', finestra: 'rogo', buia: 'vuota', porta: 'rogo_porta' };
   const BURNT = { trave: 'carbone', assi: 'carbone', tela: 'carbone', iuta: 'carbone', corda: 'carbone', porta: 'carbone', pietra: 'pietra_b', intonaco: 'intonaco_b', ardesia: 'ardesia_b', lastre: 'maceria' };
   const TILE = { pietra_b: 2.4, maceria: 2.6, intonaco_b: 2.8, carbone: 1.25, ardente: 1.3, brace: .9, trave_f: 1.5, ardesia_b: 2.4, ciottoli: 2.3, lastre: 2.4, pietra: 2.4, intonaco: 3.2, trave: 1.5, assi: 2.6, ardesia: 2.4 };
 
@@ -138,7 +170,13 @@ export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
       card(mat, w, h, x, y, z) {
         const g = new THREE.PlaneGeometry(w, h); g.translate(x, y, z);
         // ogni apertura in fiamme ha un suo seme, cosi' non ardono tutte uguali
-        if ((skin?.[mat] ?? mat).startsWith('rogo')) { const p = new V3(x, y, z).applyMatrix4(top()), s = Math.abs(Math.sin(p.x * 12.9 + p.y * 78.2 + p.z * 37.7) * 43758.5) % 1; g.setAttribute('aSeed', new THREE.BufferAttribute(new Float32Array(4).fill(s), 1)); }
+        const name = skin?.[mat] ?? mat, fire = name.startsWith('rogo');
+        if (fire || name === 'vuota') {
+          const p = new V3(x, y, z).applyMatrix4(top()), s = Math.abs(Math.sin(p.x * 12.9 + p.y * 78.2 + p.z * 37.7) * 43758.5) % 1, all = (v) => new THREE.BufferAttribute(new Float32Array(4).fill(v), 1);
+          if (fire) g.setAttribute('aSeed', all(s));
+          const up = Math.min(1.5, h * 1.35), mark = new THREE.PlaneGeometry(w * 1.7, up); mark.translate(x, y + h / 2 - .22 + up / 2, z + .07);
+          mark.setAttribute('aSeed', all(s)); mark.setAttribute('aK', all(fire ? .97 : .72)); put('fuliggine', mark);
+        }
         put(mat, g);
       },
       shape(mat, g, x = 0, y = 0, z = 0) { g.translate(x, y, z); put(mat, g); },
@@ -327,7 +365,7 @@ export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
         const group = new THREE.Group();
         for (const [k, list] of Object.entries(parts)) {
           const g = mergeGeometries(list); list.forEach((x) => x.dispose());
-          const m = new THREE.Mesh(g, materials[k]); m.name = k; const glows = k === 'fiamma' || k === 'brace' || k.startsWith('rogo'); m.castShadow = cast && !glows; m.receiveShadow = !glows; group.add(m); delete parts[k];
+          const m = new THREE.Mesh(g, materials[k]); m.name = k; const glows = k === 'fiamma' || k === 'brace' || k === 'fuliggine' || k.startsWith('rogo'); m.castShadow = cast && !glows; m.receiveShadow = !glows; group.add(m); delete parts[k];
         }
         return group;
       },
