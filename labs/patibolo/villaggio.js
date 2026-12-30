@@ -227,7 +227,7 @@ export function createVillaggio({ low = false, base } = {}) {
 
   let t = 0, nextFlash = 7, flash = 0, flashT = 9;
   return {
-    group, kit, ready: kit.ready, solids: SOLIDS, skyTexture, fog, shadowDirty: false,
+    group, kit, ready: kit.ready, solids: SOLIDS, skyTexture, fog, shadowDirty: false, fires,
     floor: (x, z) => (Math.abs(x) < 3.1 && Math.abs(z) < 2.3 ? 1.2 : 0),
     setRain(v) { rain.visible = v; },
     setFlames(v) { blazing = v; kit.setFlames(v); fuoco.setFlames(v); firePool.opacity = v ? .3 : .16; },

@@ -28,6 +28,7 @@
 // Trascina per guardarti attorno, la levetta per camminare (tastiera: WASD o frecce). ?v=ingresso|patibolo|rovine|piazzetta|alto  &ui=0  &ferma=1 (senza pioggia)  &fiamme=0 (solo braci e fumo).
 import * as THREE from 'three';
 import { createVillaggio } from './villaggio.js';
+import { createSuono } from './suono.js';
 
 const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
 const low = Math.min(innerWidth, innerHeight) < 500 && (navigator.hardwareConcurrency || 8) <= 4;
@@ -45,6 +46,11 @@ await town.ready;
   for (const [x, z] of [[-14, -6], [13, -9], [3, 15]]) { const m = new THREE.Mesh(new THREE.SphereGeometry(1.3, 8, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 2.6, 1) })); m.position.set(x, 3, z); env.add(m); }
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(env, .02).texture; scene.environmentIntensity = .45; }
 renderer.shadowMap.needsUpdate = true;
+// vento e braci: partono subito se il browser lo permette (si arriva dal tunnel), altrimenti al primo tocco
+const suono = createSuono(town.fires);
+for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, () => suono.start(), true);
+document.addEventListener('visibilitychange', () => suono.hide(document.hidden)); addEventListener('pagehide', () => suono.hide(true)); addEventListener('pageshow', (e) => { if (e.persisted) suono.hide(false); });
+if (navigator.userActivation?.hasBeenActive || q.get('da') === 'tunnel') suono.start();
 
 // ---------------------------------------------------------------- vedute e cammino
 const VIEWS = { ingresso: { p: [.55, 18.6], yaw: .015, pitch: .085 }, patibolo: { p: [-4.6, 6.4], yaw: -.62, pitch: .12 }, rovine: { p: [26.6, .15], yaw: -1.565, pitch: .15 }, piazzetta: { p: [35.4, .3], yaw: -1.57, pitch: .17 }, alto: { orbit: true } }, HIGH = -1.02;
@@ -54,7 +60,7 @@ const buttons = {}, press = () => { for (const [k, b] of Object.entries(buttons)
 const go = (name) => { view = name; const v = VIEWS[name]; if (v.orbit) { hub = feet.x > 21 ? 38 : 0; orbit = .35; pitch = HIGH; } else { feet.set(...v.p); yaw = v.yaw; pitch = v.pitch; } press(); };
 const button = (id, label, fn) => { const b = document.createElement('button'); b.textContent = label; b.onclick = fn; $('ui').appendChild(b); buttons[id] = b; };
 let rainOn = q.get('ferma') !== '1', flamesOn = q.get('fiamme') !== '0', boia = null, loading = false;
-town.setRain(rainOn); town.setFlames(flamesOn);
+town.setRain(rainOn); town.setFlames(flamesOn); suono.setFlames(flamesOn);
 button('ingresso', 'Ingresso', () => go('ingresso')); button('patibolo', 'Patibolo', () => go('patibolo')); button('rovine', 'Rovine', () => go('rovine')); button('piazzetta', 'Piazzetta', () => go('piazzetta')); button('alto', 'Dall’alto', () => go('alto'));
 button('boia', 'Il boia', async () => {
   if (loading) return;
@@ -65,7 +71,7 @@ button('boia', 'Il boia', async () => {
   press();
 });
 button('pioggia', 'Pioggia', () => { rainOn = !rainOn; town.setRain(rainOn); press(); });
-button('fiamme', 'Fiamme', () => { flamesOn = !flamesOn; town.setFlames(flamesOn); press(); });
+button('fiamme', 'Fiamme', () => { flamesOn = !flamesOn; town.setFlames(flamesOn); suono.setFlames(flamesOn); press(); });
 
 const pointers = new Map(), cv = $('gl');
 cv.onpointerdown = (e) => { cv.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]); };
@@ -95,6 +101,7 @@ function frame(dt) {
   else { camera.position.set(feet.x, 1.66 + Math.sin(bob) * .025, feet.y); camera.rotation.set(pitch, yaw, 0); scene.fog.density = town.fog.density0; }
   if (town.shadowDirty) { renderer.shadowMap.needsUpdate = true; town.shadowDirty = false; }
   renderer.render(scene, camera);
+  suono.update(dt, camera);
 }
 // arrivati dalla porta del tunnel: niente tasti di prova, solo quello per tornare (e lo schermo torna intero al primo tocco)
 const fromGame = q.get('da') === 'tunnel';
@@ -109,7 +116,7 @@ setTimeout(() => { $('msg').textContent = ''; }, 6000);
 if (q.get('ui') === '0') { $('ui').style.display = $('stick').style.display = $('msg').style.display = 'none'; }
 let last = performance.now();
 renderer.setAnimationLoop((now) => { frame(Math.min(.05, (now - last) / 1000)); last = now; });
-window.__piazza = { scene, camera, renderer, town, go, frame, free };
+window.__piazza = { scene, camera, renderer, town, go, frame, free, suono };
 </script>
 </body>
 </html>

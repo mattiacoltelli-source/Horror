@@ -153,7 +153,7 @@ Prova diretta: `?start=magazzino`; disattivazione completa: `?ponte=0`. Si ripri
 - Prova: `?start=magazzino`.
 
 ## La porta sul quartiere bruciato
-Nel primo tunnel, parete sinistra, subito dopo l'ingresso (`js/events/porta-quartiere.js`, posizione in `js/world/district-door.js`): camminandoci dentro si apre `labs/patibolo/?da=tunnel&fiamme=0&v=rovine` (braci e fumo, un solo tasto per tornare). `?quartiere=0` la toglie. La pagina del quartiere non fa parte dei file salvati per l'uso offline.
+Nel primo tunnel, parete sinistra, subito dopo l'ingresso (`js/events/porta-quartiere.js`, posizione in `js/world/district-door.js`): camminandoci dentro si apre `labs/patibolo/?da=tunnel&fiamme=0&v=rovine` (braci e fumo, un solo tasto per tornare). Li' si sentono vento e crepitio delle braci, generati dal browser (`labs/patibolo/suono.js`). `?quartiere=0` la toglie. La pagina del quartiere non fa parte dei file salvati per l'uso offline.
 
 ## Il mare delle anime (oltre la porta laterale del primo tunnel)
 Il pianeta dove emerge l'entita' e' un mondo di cenere e ossidiana: monoliti, statue colossali senza volto, rovine sospese, anime che vagano lontano, fiumi di lava, un buco nero all'orizzonte. **Restano identici** corsia, camera, soglie, tempi, colata da cui esce l'entita' (`cosmic-lava.js`, `lava-rift.js`), entita' e coreografia (`cosmic-visitor.js`): il paesaggio le gira attorno e lascia libero l'asse centrale.
