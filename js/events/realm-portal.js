@@ -46,7 +46,22 @@ export function createRealmPortal({ renderer, scene, tunnel, mats, player, camer
   group.add(portalMask(door, plane, z0, -1));
 
   // ---- l'altro mondo ----
-  let realm = null, inside = false, mapped = 0, shift = 0, speed = 1;
+  // dopo il fuoco: il vano murato e annerito, con le fughe ancora incandescenti che si spengono
+  const seal = new THREE.Group(), cool = { uK: { value: 0 }, uMap: { value: mats.brick.map } }; seal.visible = false; seal.position.set(plane - .05, 0, z0); seal.rotation.y = -Math.PI / 2; group.add(seal);
+  {
+    const g = new THREE.ShapeGeometry(new THREE.Shape(profile(hw, door.spring).map(([u, y]) => new THREE.Vector2(u, y))), 6), p = g.attributes.position, uv = g.attributes.uv, c = []; for (let i = 0; i < p.count; i++) { uv.setXY(i, p.getX(i) / TILES.tmuro[0], p.getY(i) / TILES.tmuro[1]); c.push(.2, .19, .18); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); const glow = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: cool, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      vertexShader: 'varying vec2 vP,vU; void main(){ vP=position.xy; vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: `uniform sampler2D uMap; uniform float uK; varying vec2 vP,vU; float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+        void main(){   // brillano i punti piu' incavati della pietra vera, a chiazze che si spengono una dopo l'altra
+          float l=dot(texture2D(uMap,vU).rgb,vec3(.33)), m=dot(texture2D(uMap,vU,4.).rgb,vec3(.33)), deep=smoothstep(.03,.34,(m-l)/(m+.02)), v=n(vP*2.3)*.6+n(vP*6.1)*.4, k=smoothstep(.25,1.,uK*1.45-v*.75-.12*abs(vP.y-.9));
+          gl_FragColor=vec4(mix(vec3(.34,.022,.002),vec3(1.1,.27,.03),k*k)*k*(deep*.75+.035),1.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }` })); glow.renderOrder = 3; seal.add(new THREE.Mesh(g, brick), glow);
+  }
+
+  let realm = null, inside = false, sealed = false, mapped = 0, shift = 0, speed = 1;
   const view = new THREE.PerspectiveCamera(68, 1, .05, 220), probe = new THREE.PerspectiveCamera();
   const plug = () => tunnel.userData.plugs?.[door.index];
   const ready = load().then((r) => {
@@ -85,7 +100,7 @@ export function createRealmPortal({ renderer, scene, tunnel, mats, player, camer
   const passage = (x, z) => {   // nel tunnel: si entra solo dal vano, e dentro si resta fra le sue pareti
     if (!group.visible || !tunnel.visible || Math.abs(z - z0) > 1.5) return null;
     const within = player.pos.x > lim - .02 && Math.abs(player.pos.z - z0) <= .56;
-    if ((Math.abs(z - z0) < .62 || within) && x > lim - .05) return [Math.min(plane, x), Math.max(z0 - .5, Math.min(z0 + .5, z))];
+    if ((Math.abs(z - z0) < .62 || within) && x > lim - .05) return [Math.min(sealed ? plane - .45 : plane, x), Math.max(z0 - .5, Math.min(z0 + .5, z))];
     return null;
   };
   player.passage = passage;
@@ -102,8 +117,14 @@ export function createRealmPortal({ renderer, scene, tunnel, mats, player, camer
     camera.updateMatrixWorld(true);
   };
 
+  // spedito fuori: ci si ritrova nel tunnel, davanti all'arco murato. Quel mondo non c'e' piu'
+  const expel = () => {
+    inside = false; sealed = true; player.pos.set(.05, EYE, z0 + .35); player.yaw = -Math.PI / 2 - .12; player.pitch = -.05; player.speedNow = 0; player.speedMul = speed; player.passage = passage; player.addShake?.(1.1);
+    seal.visible = true; cool.uK.value = 1; audio.duck?.(1, 1.6); realm.leave(); realm.near(0); camera.position.copy(player.pos); camera.updateMatrixWorld(true);
+  };
+
   const R = {
-    get inside() { return inside; }, get ready() { return ready; }, get realm() { return realm; }, group,
+    get inside() { return inside; }, get sealed() { return sealed; }, get ready() { return ready; }, get realm() { return realm; }, group,
     arch, lining: [stone, brick],
     // com'e' di la', da appena oltre l'arco: per l'immagine nel velo
     portrait(aspect) {
@@ -117,16 +138,19 @@ export function createRealmPortal({ renderer, scene, tunnel, mats, player, camer
     },
     // texture e shader dell'altro mondo pronti prima di cominciare
     async prepare() {
-      await ready; if (!realm) return; await arch.ready;
+      await ready; if (!realm) return; await arch.ready; realm.warm?.(true); seal.visible = true; renderer.compile(seal, camera, scene); seal.visible = false;
       for (const yaw of [-Math.PI / 2, Math.PI / 2]) {
         view.position.set(realm.arrive.x + 1, EYE, realm.arrive.z); view.rotation.set(0, yaw, 0); view.updateMatrixWorld(true);
         realm.update(0, view); drawRealm(0);
       }
+      realm.warm?.(false);
     },
     // a ogni passo di gioco: nel tunnel (active) si controlla il passaggio e si fa vivere il mondo oltre il vano
     update(dt, active = true) {
       if (!realm) return;
+      if (sealed) { if (cool.uK.value > 0) cool.uK.value = Math.max(0, cool.uK.value - dt / 26); return; }
       if (inside) {
+        if (realm.expelled) { expel(); return; }
         const dx = player.pos.x - realm.arrive.x;   // solo dal davanti: dietro al rudere (dalla piazza) non succede niente
         if (dx < .07 && dx > -.3 && Math.abs(player.pos.z - realm.arrive.z) < .6) { through(); return; }
         player.pos.y = EYE + realm.floor(player.pos.x, player.pos.z); return;
@@ -152,7 +176,7 @@ export function createRealmPortal({ renderer, scene, tunnel, mats, player, camer
     },
     // ---- nel tunnel: prima del disegno normale (begin) e subito dopo (end) ----
     begin(dt) {
-      if (!realm || !group.visible || !tunnel.visible) return;
+      if (!realm || sealed || !group.visible || !tunnel.visible) return;
       const d = camera.position.z - z0; realm.near(Math.max(0, 1 - Math.hypot(W - camera.position.x, d) / 4.5));
       if (camera.position.x >= plane || Math.abs(d) > 9) return;
       camera.updateMatrixWorld(true);
