@@ -25,7 +25,7 @@
 <div id="stick" aria-label="Cammina"><i></i></div>
 <nav id="ui"></nav>
 <script type="module">
-// Trascina per guardarti attorno, la levetta per camminare (tastiera: WASD o frecce). ?v=ingresso|patibolo|alto  &ui=0  &ferma=1 (senza pioggia, per le foto).
+// Trascina per guardarti attorno, la levetta per camminare (tastiera: WASD o frecce). ?v=ingresso|patibolo|rovine|piazzetta|alto  &ui=0  &ferma=1 (senza pioggia)  &fiamme=0 (solo braci e fumo).
 import * as THREE from 'three';
 import { createVillaggio } from './villaggio.js';
 
@@ -47,24 +47,25 @@ await town.ready;
 renderer.shadowMap.needsUpdate = true;
 
 // ---------------------------------------------------------------- vedute e cammino
-const VIEWS = { ingresso: { p: [.55, 18.6], yaw: .015, pitch: .085 }, patibolo: { p: [-4.6, 6.4], yaw: -.62, pitch: .12 }, rovine: { p: [21.9, .5], yaw: -1.5, pitch: .13 }, chiesa: { p: [38.2, -1.6], yaw: -1.75, pitch: .24 }, alto: { orbit: true } }, HIGH = -1.02;
+const VIEWS = { ingresso: { p: [.55, 18.6], yaw: .015, pitch: .085 }, patibolo: { p: [-4.6, 6.4], yaw: -.62, pitch: .12 }, rovine: { p: [26.6, .15], yaw: -1.565, pitch: .15 }, piazzetta: { p: [35.4, .3], yaw: -1.57, pitch: .17 }, alto: { orbit: true } }, HIGH = -1.02;
 let yaw = 0, pitch = 0, orbit = 0, view = '', hub = 0;
 const feet = new THREE.Vector2();
-const buttons = {}, press = () => { for (const [k, b] of Object.entries(buttons)) b.setAttribute('aria-pressed', k === view || (k === 'pioggia' && rainOn) || (k === 'boia' && !!boia?.group.visible)); };
+const buttons = {}, press = () => { for (const [k, b] of Object.entries(buttons)) b.setAttribute('aria-pressed', k === view || (k === 'pioggia' && rainOn) || (k === 'fiamme' && flamesOn) || (k === 'boia' && !!boia?.group.visible)); };
 const go = (name) => { view = name; const v = VIEWS[name]; if (v.orbit) { hub = feet.x > 21 ? 38 : 0; orbit = .35; pitch = HIGH; } else { feet.set(...v.p); yaw = v.yaw; pitch = v.pitch; } press(); };
 const button = (id, label, fn) => { const b = document.createElement('button'); b.textContent = label; b.onclick = fn; $('ui').appendChild(b); buttons[id] = b; };
-let rainOn = q.get('ferma') !== '1', boia = null, loading = false;
-town.setRain(rainOn);
-button('ingresso', 'Ingresso', () => go('ingresso')); button('patibolo', 'Patibolo', () => go('patibolo')); button('rovine', 'Rovine', () => go('rovine')); button('chiesa', 'Chiesa', () => go('chiesa')); button('alto', 'Dall’alto', () => go('alto'));
+let rainOn = q.get('ferma') !== '1', flamesOn = q.get('fiamme') !== '0', boia = null, loading = false;
+town.setRain(rainOn); town.setFlames(flamesOn);
+button('ingresso', 'Ingresso', () => go('ingresso')); button('patibolo', 'Patibolo', () => go('patibolo')); button('rovine', 'Rovine', () => go('rovine')); button('piazzetta', 'Piazzetta', () => go('piazzetta')); button('alto', 'Dall’alto', () => go('alto'));
 button('boia', 'Il boia', async () => {
   if (loading) return;
   if (!boia) { loading = true; const { createBoia } = await import('../../js/world/boia/boia.js'); boia = createBoia({ glow: 0x0a0a0a }); await boia.ready; scene.add(boia.group); boia.play('idle'); loading = false; }
   else boia.group.visible = !boia.group.visible;
   // il boia compare nella zona in cui ci si trova
-  if (feet.x > 21) { boia.group.position.set(31, 0, -.3); boia.group.rotation.y = -Math.PI / 2; } else { boia.group.position.set(-.4, 0, 4.6); boia.group.rotation.y = .12; }
+  if (feet.x > 21) { boia.group.position.set(31.5, 0, -.5); boia.group.rotation.y = -Math.PI / 2; } else { boia.group.position.set(-.4, 0, 4.6); boia.group.rotation.y = .12; }
   press();
 });
 button('pioggia', 'Pioggia', () => { rainOn = !rainOn; town.setRain(rainOn); press(); });
+button('fiamme', 'Fiamme', () => { flamesOn = !flamesOn; town.setFlames(flamesOn); press(); });
 
 const pointers = new Map(), cv = $('gl');
 cv.onpointerdown = (e) => { cv.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]); };

@@ -1,4 +1,4 @@
-// Il quartiere bruciato, a est della piazza: arco crollato, case sventrate, chiesa e torre in rovina, carri e botti arsi.
+// Il quartiere bruciato, a est della piazza: case annerite ancora in piedi, qualche rudere, chiesa e torre in rovina, carri e botti arsi.
 // buildRovine(B) mette tutto in un builder del kit e segna in B.fires dove bruciano le fiamme.
 import * as THREE from 'three';
 import { rng } from './kit.js';
@@ -6,14 +6,18 @@ import { rng } from './kit.js';
 const V3 = THREE.Vector3, { PI } = Math;
 
 // dove non si passa, oltre alla piazza: [x0, x1, z0, z1]
-export const SOLIDS = [[19.9, 21.1, -30, -1.7], [19.9, 21.1, 1.7, 30], [21, 34, -40, -3.1], [21, 34, 3.1, 40], [34, 90, -40, -9.6], [34, 90, 9.6, 40], [49.4, 90, -40, 40],
-  [27.2, 29.8, 1.3, 3.1], [40.3, 42.9, .4, 2.8], [42.4, 45, -5.8, -3.8]];
+export const SOLIDS = [[19.9, 21.1, -30, -1.7], [19.9, 21.1, 1.7, 30], [21, 34, -40, -3.1], [21, 34, 3.1, 40], [34, 56, -40, -9.6], [34, 56, 9.6, 40],
+  [49.7, 56, -40, 2.1], [49.7, 56, 4.9, 40], [56, 90, -40, -10], [56, 90, 12, 40], [60.1, 90, -40, 40],
+  [27.3, 29.9, 1.3, 3.1], [40.5, 43.2, -.2, 2.1],
+  [21.9, 22.9, -2.8, -1.8], [39.1, 40.1, -4.9, -3.9], [35.2, 37.4, 4.2, 5.8], [36, 36.8, -6.6, -5.8]];
 
 // ------------------------------------------------------------------ pezzi
 export const fire = (B, x, y, z, w, h) => (B.fires ??= []).push({ p: B.world(x, y, z), w, h });
+// solo fumo, senza fiamma
+export const smoke = (B, x, y, z, w = 1.2) => (B.fires ??= []).push({ p: B.world(x, y, z), w, h: 1.5, smoke: true });
 
 // cumulo di macerie: terra, pietre, tavole arse e braci
-export function rubble(B, x, z, rx, rz, h, seed, embers = 6) {
+export function rubble(B, x, z, rx, rz, h, seed, embers = 0) {
   const r = rng(seed * 131 + 7), on = (u, v) => h * Math.max(0, 1 - u * u - v * v);
   const g = new THREE.SphereGeometry(1, 14, 5, 0, PI * 2, 0, PI / 2), p = g.attributes.position, uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++) { const k = 1 + Math.sin(p.getX(i) * 9 + seed) * Math.cos(p.getZ(i) * 11) * .22; p.setXYZ(i, p.getX(i) * rx * k, p.getY(i) * h * k * .85, p.getZ(i) * rz * k); uv.setXY(i, p.getX(i) / 2.4, p.getZ(i) / 2.4); }
@@ -88,11 +92,90 @@ export function ruin(B, { w = 6, d = 5, seed = 1, floors = 2, roof = true, chimn
     if (chimney) B.chimney((r() < .5 ? -1 : 1) * w * .26, 0, -d + .55, 5.2 + r() * 2.6);
     // travi crollate in diagonale
     for (let i = 0; i < 3; i++) { const x = (r() - .5) * w * .8; B.strut([x, 2 + r() * 2, -d + .5 + r() * 2], [x + (r() - .5) * 3, .15, front ? .2 + r() * .9 : -1], .16 + r() * .08); }
-    rubble(B, (r() - .5) * w * .3, -d * .52, w * .42, d * .36, 1.1 + r() * .7, seed, 9);
-    if (front) rubble(B, side * -w * .24, .35, w * .24, .7, .42, seed + 9, 4);
+    rubble(B, (r() - .5) * w * .3, -d * .52, w * .42, d * .36, 1.1 + r() * .7, seed, 3);
+    if (front) rubble(B, side * -w * .24, .35, w * .24, .7, .42, seed + 9);
   });
-  if (burning) { for (let i = 0; i < 3; i++) fire(B, (i - 1) * w * .27, 1.2 + r() * .6, -d * .45 - r(), 2.2, 3.6 + r() * 1.8); fire(B, -w * .2, 2.95, -.45, 1.2, 2.2); fire(B, w * .15, 3.1, -d * .3, 1.8, 3.2); fire(B, door, .1, -.6, 1.0, 1.9); fire(B, a + span * .5, 5.2, -d * .35, 1.3, 2.1); }
-  else { fire(B, (r() - .5) * w * .5, .35, -d * .5, .7, .8); }
+  if (burning) { for (let i = 0; i < 2; i++) fire(B, (i ? 1 : -1) * w * .2, 1.3, -d * .5, 1.9, 3.6 + r()); }
+  else smoke(B, 0, .4, -d * .5);
+}
+
+// casa ancora in piedi: annerita, tetto sfondato, fuoco dietro le finestre
+export function scorched(B, { seed = 1, w = 6, d = 5, floors = 2, roof = 'gable', holes = .34, burning = false, sides = [1, -1], chimney = true } = {}) {
+  const r = rng(seed * 53 + 9), top = 2.9 + floors * 2.55, front = .32 * floors;
+  B.scorched(() => B.house({ w, d, floors, roof, seed, sides, chimney, holes, lit: burning ? .6 : .16, door: r() - .5, walk: .9 }), burning ? undefined : { porta: 'vuota' });
+  // il fuoco esce dal tetto sfondato solo dove la casa brucia ancora; altrove resta il fumo
+  if (burning) { fire(B, -w * .2, top + .1, front - 1.2, 1.6, 2.6); fire(B, w * .2, top + .6, -d * .5, 1.8, 2.9); }
+  else smoke(B, (r() - .5) * w * .4, top + .4, -d * .4);
+  rubble(B, (r() - .5) * w * .5, .9, w * .2, .55, .3, seed + 5);
+}
+
+// mucchio di travi crollate che ancora ardono
+export function beamPile(B, x, z, seed, flame = true) {
+  const r = rng(seed * 41 + 2);
+  B.burnt(() => {
+    // dove c'e' la fiamma le travi sono ancora rosse nelle crepe
+    for (let i = 0; i < 7; i++) { const a = r() * PI, l = 1.1 + r() * 1.5, cx = x + (r() - .5) * .9, cz = z + (r() - .5) * .9, y = .09 + i * .05; B.strut([cx - Math.cos(a) * l / 2, y, cz - Math.sin(a) * l / 2], [cx + Math.cos(a) * l / 2, y + r() * .35, cz + Math.sin(a) * l / 2], .11 + r() * .09, flame && i < 4 ? 'ardente' : 'carbone'); }
+    B.strut([x + (r() - .5) * .8, .05, z + (r() - .5) * .8], [x + (r() - .5) * 1.2, 1.3 + r() * .9, z + (r() - .5) * 1.2], .17, 'carbone');
+  });
+  rubble(B, x, z, 1.0, .9, .2, seed + 3, flame ? 4 : 0);
+  if (flame) {
+    // letto di braci sotto le travi
+    const g = new THREE.SphereGeometry(1, 16, 5, 0, PI * 2, 0, PI / 2), p = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) { const k = 1 + Math.sin(p.getX(i) * 8 + seed) * Math.cos(p.getZ(i) * 9) * .25; p.setXYZ(i, p.getX(i) * .85 * k, p.getY(i) * .3, p.getZ(i) * .72 * k); uv.setXY(i, p.getX(i) / .9, p.getZ(i) / .9); }
+    g.computeVertexNormals(); B.shape('brace', g, x, .02, z);
+    fire(B, x, .12, z, .9, 1.1 + r() * .5);
+  }
+}
+
+export function slatCart(B, x, z, turn = 0) {
+  B.at(x, 0, z, turn, () => B.burnt(() => {
+    B.place(0, .72, 0, 0, 0, -.13, () => {
+      for (let i = 0; i < 5; i++) B.box('assi', i === 3 ? 1.6 : 2.3, .08, .22, i === 3 ? -.35 : 0, 0, -.48 + i * .24);
+      for (const s of [-1, 1]) {
+        for (let k = 0; k < 7; k++) if (!(s > 0 && k === 4)) B.box('assi', .09, k % 3 === 2 ? .3 : .55, .06, -1.05 + k * .35, k % 3 === 2 ? .15 : .28, s * .6);
+        B.box('assi', s > 0 ? 1.3 : 2.3, .09, .08, s > 0 ? -.5 : 0, .55, s * .6); B.box('assi', 2.3, .1, .08, 0, .1, s * .6);
+        B.strut([1.1, -.02, s * .45], [2.5, -.5, s * .4], .1, 'carbone');
+      }
+      B.box('assi', .08, .5, 1.2, -1.15, .25, 0);
+    });
+    for (const s of [-1, 1]) B.at(-.3, .62, s * .76, 0, () => {
+      B.shape('trave', new THREE.TorusGeometry(.6, .065, 6, 24)); for (let k = 0; k < 10; k++) { const a = k / 10 * PI * 2; B.strut([0, 0, 0], [Math.cos(a) * .58, Math.sin(a) * .58, 0], .055); }
+      const hub = new THREE.CylinderGeometry(.11, .11, .18, 8); hub.rotateX(PI / 2); B.shape('ferro', hub);
+    });
+  }));
+  B.at(x, 0, z, turn, () => { rubble(B, .2, 0, 1.2, .8, .16, 71); smoke(B, .1, .2, .1, .4); });
+}
+
+export function brazier(B, x, z) {
+  B.at(x, 0, z, 0, () => {
+    const lathe = (pts) => new THREE.LatheGeometry(pts.map(([a, b]) => new THREE.Vector2(a, b)), 14);
+    B.shape('ferro', lathe([[0, 0], [.32, 0], [.3, .08], [.1, .16], [.07, .5], [.13, .62], [.3, .68], [.34, .74], [0, .74]]));
+    for (const [y, rad] of [[.78, .34], [.98, .43], [1.18, .47]]) { const t = new THREE.TorusGeometry(rad, .022, 5, 28); t.rotateX(PI / 2); B.shape('ferro', t, 0, y, 0); }
+    for (let i = 0; i < 14; i++) { const a = i / 14 * PI * 2, c = Math.cos(a), s = Math.sin(a); B.strut([c * .3, .74, s * .3], [c * .45, 1.06, s * .45], .035, 'ferro'); B.strut([c * .45, 1.06, s * .45], [c * .48, 1.34, s * .48], .035, 'ferro'); }
+    const coals = new THREE.SphereGeometry(.4, 14, 6, 0, PI * 2, 0, PI / 2); coals.scale(1, .45, 1); B.shape('brace', coals, 0, .88, 0);
+    for (let i = 0; i < 6; i++) { const a = i * 1.9; B.strut([Math.cos(a) * .3, .95, Math.sin(a) * .3], [Math.cos(a + 2.6) * .2, 1.14, Math.sin(a + 2.6) * .2], .08, 'ardente'); }
+    fire(B, 0, .98, 0, .6, 1.15);
+  });
+}
+
+// botte e casse che bruciano dall'alto
+export function burningStack(B, x, z, turn = 0) {
+  B.at(x, 0, z, turn, () => {
+    B.burnt(() => { B.barrel(-.62, 0, .1, 1.05); B.crate(.25, 0, -.15, .8, .2); B.crate(.3, .8, -.18, .6, -.35); B.crate(.45, 0, .62, .45, .6); });
+    for (const [px, y, pz, s] of [[-.62, .95, .1, .42], [.3, 1.4, -.18, .45], [.45, .46, .62, .28]]) { B.box('brace', s, .05, s, px, y, pz, { ry: .3 }); fire(B, px, y, pz, s * 1.1, s * 2); }
+    rubble(B, 0, .1, 1.2, .9, .12, 83);
+  });
+}
+
+// trave portante rimasta in piedi, con le crepe accese e le fiamme che salgono
+export function burningPost(B, x, z, turn = 0) {
+  B.at(x, 0, z, turn, () => {
+    B.box('ardente', .26, 3.3, .26, 0, 1.65, 0);
+    B.strut([-.9, 3.3, 0], [1.3, 3.22, 0], .24, 'ardente'); B.strut([.1, 2.15, 0], [1.0, 3.2, 0], .17, 'ardente');
+    B.burnt(() => { B.strut([-.2, 3.36, .05], [-1.1, 2.6, .25], .12); });
+    for (const [px, y, w, h] of [[.02, .05, .55, 1.0], [.12, 1.35, .28, .75], [-.1, 2.3, .26, .65], [.75, 3.25, .4, .7], [-.55, 3.35, .3, .55]]) fire(B, px, y, .14, w, h);
+    rubble(B, 0, 0, .7, .6, .16, 87, 3);
+  });
 }
 
 export function burntCart(B, x, z, turn = 0, burning = false) {
@@ -106,7 +189,6 @@ export function burntCart(B, x, z, turn = 0, burning = false) {
     const wheel = (spokes) => { B.shape('trave', new THREE.TorusGeometry(.55, .065, 5, 20, spokes === 8 ? PI * 2 : PI * 1.55)); for (let k = 0; k < spokes; k++) { const a = k / 8 * PI * 2; B.strut([0, 0, 0], [Math.cos(a) * .53, Math.sin(a) * .53, 0], .055); } const hub = new THREE.CylinderGeometry(.1, .1, .16, 8); hub.rotateX(PI / 2); B.shape('ferro', hub); };
     B.at(-.3, .56, -.72, 0, () => wheel(8));
     B.place(.5, .09, 1.05, PI / 2, .4, 0, () => wheel(5));
-    for (let i = 0; i < 5; i++) B.box('brace', .16, .05, .12, -.7 + i * .34, .05, Math.sin(i * 7) * .4, { ry: i });
   }));
   if (burning) B.at(x, 0, z, turn, () => { fire(B, -.4, .5, 0, .9, 1.2); fire(B, .3, .25, .2, .7, .8); });
 }
@@ -122,7 +204,6 @@ export function burntBarrel(B, x, y, z, s = 1, turn = 0, seed = 1) {
     for (const [h, rad] of [[.08, .31], [.36, .362]]) { const t = new THREE.TorusGeometry(rad * s, .016 * s, 4, 18); t.rotateX(PI / 2); B.shape('ferro', t, 0, h * s, 0); }
     const loose = new THREE.TorusGeometry(.33 * s, .016 * s, 4, 18); loose.rotateX(PI / 2 - .12); B.shape('ferro', loose, .5 * s, .04, .25 * s);
     for (let i = 0; i < 4; i++) B.box('trave', .09 * s, .03, .7 * s, (r() - .5) * 1.1, .03 + i * .012, .35 + r() * .5, { ry: r() * PI });
-    for (let i = 0; i < 4; i++) B.box('brace', .13 * s, .06, .1 * s, (r() - .5) * .4, .05, (r() - .5) * .4, { ry: r() * PI });
   }));
 }
 
@@ -135,7 +216,7 @@ export function fallenBell(B, x, z, turn = 0) {
       B.shape('ferro', new THREE.TorusGeometry(.14, .04, 5, 14), 0, .72, 0);
     });
     B.burnt(() => { B.box('trave', 2.6, .3, .32, -.9, .2, -.75, { ry: .5 }); B.strut([-1.9, .1, .4], [.2, 1.25, -.5], .22); });
-    rubble(B, -.3, .1, 1.5, 1.2, .22, 5, 7);
+    rubble(B, -.3, .1, 1.5, 1.2, .22, 5);
   });
 }
 
@@ -158,12 +239,12 @@ export function gate(B) {
   g.translate(0, 0, -.45); B.shape('pietra_b', g);
   for (const x of [-2.1, 2.1]) { B.box('maceria', .6, 2.6, 1.15, x, 1.3, 0); B.box('pietra_b', .8, .25, 1.3, x, 2.65, 0); }
   B.burnt(() => { B.place(-1.25, 1.55, .15, 0, .9, .05, () => { B.box('assi', 1.3, 3, .1, 0, 0, 0, { swap: true }); for (const y of [-.9, .7]) B.box('ferro', 1.35, .1, .13, 0, y, 0); }); B.strut([3.9, .2, 1.5], [1.6, 3.6, .5], .24); });
-  rubble(B, 3, .9, 1.3, .9, .7, 21, 6); rubble(B, -3.1, 1, 1.1, .8, .45, 22, 3);
+  rubble(B, 3, .9, 1.3, .9, .7, 21); rubble(B, -3.1, 1, 1.1, .8, .45, 22);
   B.sconce(-2.1, 2.3, .55, .7);
 }
 
 // la chiesa: facciata squarciata e torre aperta dal fuoco (facciata in z = 0 verso +z)
-export function church(B) {
+export function church(B, { tall = 0 } = {}) {
   const rose = new THREE.Path(); rose.absarc(0, 7.1, 1.55, 0, PI * 2, true);
   stoneWall(B, [[-6, 0], [-6, 8.4], [-4.6, 8.9], [-3.6, 9.9], [-2.6, 9.4], [-1.8, 11.6], [-.7, 10.7], [.2, 12.4], [.9, 9.9], [1.7, 9.3], [2.6, 9.9], [3.4, 7.6], [4.5, 7.9], [5.1, 6.0], [6, 5.6], [6, 0]],
     [arch(0, .05, 2.8, 2.7, 4.6), rose, arch(-3.8, 2.1, 1.05, 4.1, 5.3), arch(3.8, 2.1, 1.05, 3.9, 5.0)], .8);
@@ -174,15 +255,15 @@ export function church(B) {
   const r = rng(91);
   for (const s of [-1, 1]) B.at(s * 5.8, 0, -4.5, PI / 2, () => wall(B, 8, r, { max: 5.5, windows: [-2, 1.5] }));
   B.burnt(() => { for (let i = 0; i < 7; i++) { const x = -5 + r() * 10, z = -1.5 - r() * 6; B.strut([x, 1 + r() * 4, z], [x + (r() - .5) * 5, .2, z + (r() - .5) * 3], .2 + r() * .12); } });
-  rubble(B, 0, -4, 4.6, 3, 1.7, 33, 26);
+  rubble(B, 0, -4, 4.6, 3, 1.7, 33, 5);
   // torre a sinistra
   B.at(-8.4, 0, -1, 0, () => {
-    const W = 4.4, face = (h, jag) => stoneWall(B, [[-W / 2, 0], [-W / 2, h], [-W * .25, h + jag], [-W * .05, h - 1.1], [W * .2, h + jag * .4], [W / 2, h - 1.6], [W / 2, 0]], [arch(0, 3.6, 1.1, 5.4, 6.5), arch(0, 8.2, 1.3, Math.min(10.2, h - 2.4), Math.min(11.4, h - 1.3))], .45);
+    const W = 4.4, face = (base, jag) => { const h = base + tall; return stoneWall(B, [[-W / 2, 0], [-W / 2, h], [-W * .25, h + jag], [-W * .05, h - 1.1], [W * .2, h + jag * .4], [W / 2, h - 1.6], [W / 2, 0]], [arch(0, 3.6, 1.1, 5.4, 6.5), arch(0, 8.2, 1.3, Math.min(10.2, h - 2.4), Math.min(11.4, h - 1.3)), ...(tall ? [arch(-.9, 13.4, .8, 15.4, 16.2), arch(.9, 13.4, .8, 15.4, 16.2)] : [])], .45); };
     face(15.2, 1.4);
     B.at(0, 0, -W + .45, 0, () => face(12.6, .9));
     for (const s of [-1, 1]) B.at(s * (W / 2 - .02) + (s < 0 ? .45 : 0), 0, -W / 2, PI / 2, () => face(s < 0 ? 14 : 11.2, 1.2));
-    for (const y of [3.3, 7.7]) B.box('maceria', W + .3, .22, .3, 0, y, .1);
-    fire(B, 0, 3.4, -2.2, 2.6, 3.6); fire(B, -.3, 8, -2.2, 2.2, 3.2); fire(B, .4, 12.2, -2.4, 1.6, 2.6); fire(B, 0, .2, -2, 2.4, 3);
+    for (const y of [3.3, 7.7, ...(tall ? [12.6, 17] : [])]) B.box('pietra_b', W + .3, .22, .3, 0, y, .1);
+    fire(B, -.3, 8, -2.2, 2.0, 3.0); fire(B, 0, .2, -2, 2.4, 3);
   });
 }
 
@@ -190,40 +271,49 @@ export function church(B) {
 export function buildRovine(B) {
   // il passaggio dalla piazza, in fondo alla via di destra
   B.at(20.5, 0, 0, -PI / 2, () => gate(B));
-  rubble(B, 17.6, -1.9, 1.4, .8, .35, 41, 2); rubble(B, 18.8, 2.1, 1.2, .7, .3, 42, 2);
-  // la via: case sventrate sui due lati
-  const houses = [
-    [25.2, -3.5, 0, { w: 6.6, seed: 2, floors: 2 }], [32, -3.7, 0, { w: 6.6, seed: 5, floors: 2, burning: true }],
-    [25.2, 3.5, PI, { w: 6.6, seed: 8, floors: 2 }], [32, 3.6, PI, { w: 6.6, seed: 4, floors: 1 }],
-    // la piazza della chiesa
-    [34.6, -7, PI / 2, { w: 5.4, seed: 12, floors: 2, d: 4.4, front: false }], [34.6, 7, PI / 2, { w: 5.4, seed: 15, floors: 1, d: 4.4, front: false }],
-    [38.6, -10, 0, { w: 6.8, seed: 17, floors: 2 }], [45.8, -10.2, 0, { w: 6.8, seed: 21, floors: 2 }],
-    [38.6, 10, PI, { w: 6.8, seed: 23, floors: 2 }], [45.8, 10.1, PI, { w: 6.8, seed: 27, floors: 2, burning: true }],
-  ];
-  for (const [x, z, turn, o] of houses) B.at(x, 0, z, turn, () => ruin(B, o));
-  B.at(52.2, 0, 0, -PI / 2, () => church(B));
-  // carri, botti e casse arsi
-  burntCart(B, 28.5, 2.05, .25, true); burntCart(B, 43.7, -4.8, 2.3); burntCart(B, 37, 6.6, -.7);
-  burntBarrel(B, 23.6, 0, -3.1, 1, .4, 1); burntBarrel(B, 24.4, 0, -3.35, .85, 2.2, 2); burntBarrel(B, 30.4, 0, -2.9, 1, 4, 3); burntBarrel(B, 36.6, 0, -5.8, 1.05, 1, 4); burntBarrel(B, 46.8, 0, 5.2, 1, 3, 5); burntBarrel(B, 39.4, 0, 8.1, .9, 5, 6);
-  B.burnt(() => { B.crate(23.3, 0, 3.05, .75, .5); B.crate(24.2, 0, 3.3, .55, -.3); B.crate(47.6, 0, -6.4, .8, .8); });
-  fallenBell(B, 41.6, 1.6, .5);
-  for (const [x, z, rx, rz, h, s] of [[22.6, 2.9, 1, .8, .5, 51], [27, -3, 1.6, .8, .5, 52], [33.5, 3, 1.4, 1, .6, 53], [35.4, -3.6, 1, 1.4, .55, 54], [48.2, 3.4, 1.5, 1.2, .7, 55], [42, -8.2, 2.2, .9, .6, 56], [36, 2.6, .8, .8, .3, 57]]) rubble(B, x, z, rx, rz, h, s, 5);
+  rubble(B, 17.6, -1.9, 1.4, .8, .35, 41); rubble(B, 18.8, 2.1, 1.2, .7, .3, 42);
+  // la via: case ancora in piedi ai lati, qualcuna crollata
+  const house = (x, z, turn, o) => B.at(x, 0, z, turn, () => (o.ruin ? ruin(B, o) : scorched(B, o)));
+  house(25.2, -3.6, 0, { seed: 2, w: 6.4, roof: 'side' });
+  house(25.2, 3.6, PI, { seed: 8, w: 6.4, ruin: true });
+  house(32, -3.7, 0, { seed: 5, w: 6.4, floors: 2, burning: true });
+  house(32, 3.7, PI, { seed: 4, w: 6.4, floors: 2, roof: 'side' });
+  // la piazzetta: ruderi ai lati, tre case di fronte e il vicolo per la chiesa
+  house(34.6, -7.2, PI / 2, { seed: 12, w: 5.2, d: 4.4, ruin: true, front: false });
+  house(34.6, 7.2, PI / 2, { seed: 15, w: 5.2, d: 4.4, floors: 1, ruin: true, front: false });
+  house(38.6, -10, 0, { seed: 17, w: 6.8, roof: 'side' });
+  house(45.8, -10.2, 0, { seed: 21, w: 6.8, ruin: true });
+  house(38.6, 10, PI, { seed: 23, w: 6.8, ruin: true });
+  house(45.8, 10.1, PI, { seed: 27, w: 6.8, burning: true });
+  house(50.4, -7.2, -PI / 2, { seed: 31, w: 5.4, holes: .42, sides: [1] });
+  house(50.4, -1.3, -PI / 2, { seed: 34, w: 6.0, roof: 'side', burning: true, sides: [] });
+  house(50.4, 7.8, -PI / 2, { seed: 38, w: 5.6, burning: false, sides: [-1] });
+  B.at(61.5, 0, 2, -PI / 2, () => church(B, { tall: 6 }));
+  // carri, botti, casse, la campana caduta dalla torre
+  slatCart(B, 41.8, .9, 2.6);
+  burntCart(B, 28.6, 2.0, .25, true); burntCart(B, 41.6, -7.3, -2.3);
+  burntBarrel(B, 23.6, 0, -2.3, 1, .4, 1); burntBarrel(B, 24.4, 0, -2.55, .85, 2.2, 2); burntBarrel(B, 30.4, 0, -2.3, 1, 4, 3); burntBarrel(B, 36.6, 0, 5.8, 1.05, 1, 4); burntBarrel(B, 47.8, 0, 5.6, 1, 3, 5); burntBarrel(B, 48.2, 0, -5.2, .9, 5, 6);
+  B.burnt(() => { B.crate(23.3, 0, 2.2, .75, .5); B.crate(24.2, 0, 2.45, .55, -.3); B.crate(48.6, 0, -4.2, .8, .8); });
+  fallenBell(B, 57.4, 6.8, .5);
+  brazier(B, 22.4, -2.3); brazier(B, 39.6, -4.4);
+  burningStack(B, 36.3, 4.9, -.4);
+  burningPost(B, 36.4, -6.2, .7);
+  for (const [x, z, seed, flame] of [[23.8, 2.5, 51, true], [28, -2.5, 52, false], [30.8, -2.4, 59, true], [31.4, 2.5, 60, false], [33.8, 2.9, 53, true], [34.6, -3.6, 54, true], [46.5, 5.4, 55, true], [44.6, -6.6, 56, false], [39, 4.6, 57, false], [56.4, -3, 58, true]]) beamPile(B, x, z, seed, flame);
+  // detriti sparsi sulla strada, piu' fitti lungo i lati
   { const q = rng(77); B.burnt(() => {
-    for (let i = 0; i < 520; i++) { const x = 19 + q() * 30, half = x < 34 ? 3.3 : 9, z = (q() - .5) * 2 * half * (q() < .5 ? 1 : .55), s = .04 + q() * q() * .17; B.box(q() < .72 ? 'maceria' : 'trave', s * (1 + q() * 2), s * .4, s, x, s * .16, z, { ry: q() * PI, rz: (q() - .5) * .5 }); }
-    for (let i = 0; i < 46; i++) { const x = 21 + q() * 27, z = (q() - .5) * (x < 34 ? 6 : 17); B.box('brace', .05 + q() * .08, .025, .04 + q() * .06, x, .02, z, { ry: q() * PI }); }
+    for (let i = 0; i < 620; i++) { const x = 19 + q() * 30.5, half = x < 34 ? 2.7 : 9, z = (q() < .5 ? -1 : 1) * half * Math.pow(q(), q() < .75 ? .3 : 1), s = .04 + q() * q() * .17; B.box(q() < .62 ? 'maceria' : 'trave', s * (1 + q() * 2.6), s * .4, s, x, s * .16, z, { ry: q() * PI, rz: (q() - .5) * .5 }); }
   }); }
-  fire(B, 35.3, .3, -3.6, .9, 1.1); fire(B, 48.2, .4, 3.4, 1.1, 1.5); fire(B, 27.2, .25, -3, .8, .9);
   // lontano: altri ruderi che ancora bruciano
   const r = rng(61);
-  for (const [x, z, h] of [[62, -13, 9], [66, 4, 12], [60, 14, 7], [58, -22, 8], [44, -24, 9], [30, -19, 7], [32, 20, 8], [52, 21, 10]]) {
-    B.at(x, 0, z, Math.atan2(40 - x, -z), () => { B.burnt(() => { stoneWall(B, [[-3, 0], [-3, h * .8], [-1.6, h], [-.4, h * .62], [1, h * .86], [2, h * .55], [3, h * .68], [3, 0]], [arch(-1.4, h * .3, 1, h * .5, h * .62), arch(1.3, h * .2, 1, h * .38, h * .5)], .5); B.chimney(r() < .5 ? -3.4 : 3.4, 0, -1, h + 1.5); }); fire(B, 0, .5, -1.6, 4, h * .7); });
+  for (const [x, z, h] of [[72, -16, 9], [76, 6, 12], [68, 20, 7], [60, -24, 8], [44, -24, 9], [30, -19, 7], [32, 20, 8], [52, 23, 10]]) {
+    B.at(x, 0, z, Math.atan2(40 - x, -z), () => { B.burnt(() => { stoneWall(B, [[-3, 0], [-3, h * .8], [-1.6, h], [-.4, h * .62], [1, h * .86], [2, h * .55], [3, h * .68], [3, 0]], [arch(-1.4, h * .3, 1, h * .5, h * .62), arch(1.3, h * .2, 1, h * .38, h * .5)], .5); B.chimney(r() < .5 ? -3.4 : 3.4, 0, -1, h + 1.5); }); if (z > 0) fire(B, 0, .5, -1.6, 3, h * .6); else smoke(B, 0, h * .5, -1.6, 3); });
   }
 }
 
 // un pezzo da solo, per il catalogo o per un altro gioco
 export function piece(kit, name, opts) {
   const B = kit.builder();
-  if (name === 'casa') ruin(B, opts); else if (name === 'carro') burntCart(B, 0, 0); else if (name === 'botte') burntBarrel(B, 0, 0, 0);
+  if (name === 'casa') ruin(B, opts); else if (name === 'casa-in-piedi') scorched(B, opts); else if (name === 'travi') beamPile(B, 0, 0, 5); else if (name === 'braciere') brazier(B, 0, 0); else if (name === 'catasta') burningStack(B, 0, 0); else if (name === 'trave-portante') burningPost(B, 0, 0); else if (name === 'carro-listelli') slatCart(B, 0, 0); else if (name === 'carro') burntCart(B, 0, 0); else if (name === 'botte') burntBarrel(B, 0, 0, 0);
   else if (name === 'campana') fallenBell(B, 0, 0); else if (name === 'arco') gate(B); else if (name === 'chiesa') church(B); else if (name === 'macerie') rubble(B, 0, 0, 2, 1.6, .7, 3, 8);
   const group = B.finish(); group.userData.fires = B.fires || []; return group;
 }

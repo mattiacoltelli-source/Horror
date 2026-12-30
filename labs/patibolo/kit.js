@@ -6,6 +6,17 @@ import { mergeGeometries } from '../../vendor/three/utils/BufferGeometryUtils.js
 const V3 = THREE.Vector3, { PI } = Math;
 export const rng = (seed) => () => { seed = (seed * 16807 + 11) % 2147483647; return seed / 2147483647; };
 
+export const NOISE = `float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+  float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}`;
+// la foto delle fiamme fatta salire: due letture sfasate che si sostituiscono, piu' un tremolio
+export const FLAME = `vec3 flames(sampler2D m, vec2 uv, float seed, float t, float wide){
+    float a=vn(vec2(uv.x*3.+seed*9.,uv.y*3.-t*2.1)), b=vn(vec2(uv.x*8.+seed*3.,uv.y*7.-t*4.3));
+    vec2 d=vec2((a-.5)*.16+(b-.5)*.07,(b-.5)*.08)*(.2+uv.y);
+    float u0=fract(seed*7.31)*(1.-wide), x=fract(seed*3.7)<.5?uv.x:1.-uv.x; vec3 c=vec3(0.);
+    for(int i=0;i<2;i++){ float p=fract(t*.62+seed+float(i)*.5), w=1.-abs(2.*p-1.);
+      c+=texture2D(m,clamp(vec2(u0+float(i)*.11*(1.-wide)+x*wide,uv.y*(1.-.04*sin(t*7.+seed*40.))-p*.2+.06)+d,.003,.997)).rgb*w; }
+    return c; }`;
+
 export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
   const loader = new THREE.TextureLoader(), jobs = [];
   const tex = (name, srgb = true, wrap = true, ext = 'jpg') => {
@@ -38,25 +49,63 @@ export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
     insegna: cut('insegna', { color: 0xe6ddd2, metalness: .15, roughness: .65 }),
     stendardo: cut('stendardo', { color: 0xd8c8c0 }),
   };
-  const embers = (lines, glow, seed) => {
-    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), r = rng(seed);
-    g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256); g.lineCap = 'round'; g.shadowColor = '#ff5a00'; g.shadowBlur = glow;
-    for (let i = 0; i < lines; i++) { let x = r() * 256, y = r() * 256; g.strokeStyle = r() < .25 ? '#ffd070' : r() < .6 ? '#ff7a18' : '#a82c04'; g.lineWidth = 1 + r() * 2.4; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (r() - .5) * 20; y += (r() - .3) * 22; g.lineTo(x, y); } g.stroke(); }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
-  };
   const like = (from, o) => { const m = materials[from].clone(); m.setValues(o); return m; };
+  const wall = tex('muro'), wallN = tex('muro_n', false), arso = tex('legno_arso'), arsoN = tex('legno_arso_n', false);
+  const clock = { value: 0 }, blaze = { value: 1 }, fireMap = tex('fiamme', true, false), coals = tex('braci');
+  // le braci respirano: a chiazze si accendono e si smorzano (nello spazio del mondo, piu' vive vicino a terra)
+  const breathe = (material, chunk, apply) => {
+    material.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = clock;
+      sh.vertexShader = 'varying vec3 vEw;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vEw=(modelMatrix*vec4(transformed,1.)).xyz;');
+      sh.fragmentShader = `uniform float uTime; varying vec3 vEw; ${NOISE}\n` + sh.fragmentShader.replace(chunk, `${chunk}
+        float br=vn(vec2(vEw.x+vEw.y*.7,vEw.z-vEw.y*.4)*2.1+vec2(uTime*.13,-uTime*.09)); br=smoothstep(.12,.66,br)*(.82+.18*sin(uTime*1.9+br*23.)); ${apply}`);
+    };
+    return material;
+  };
+  // finestra o porta sfondata da cui si vede il fuoco
+  const opening = (door) => {
+    const m = new THREE.ShaderMaterial({ fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uMap: { value: fireMap }, uTime: clock, uFlames: blaze, uDoor: { value: door } },
+      vertexShader: `attribute float aSeed; varying vec2 vUv; varying float vS;
+        #include <fog_pars_vertex>
+        void main(){ vUv=uv; vS=aSeed; vec4 mvPosition=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mvPosition;
+          #include <fog_vertex>
+        }`,
+      fragmentShader: `uniform sampler2D uMap; uniform float uTime; uniform float uDoor; uniform float uFlames; varying vec2 vUv; varying float vS; ${NOISE} ${FLAME}
+        #include <fog_pars_fragment>
+        void main(){ vec2 p=vUv; float flick=.8+.2*vn(vec2(uTime*5.+vS*30.,vS*7.));
+          vec3 c=vec3(.075,.017,.003)*(1.-p.y*.9)*flick*(.25+1.5*vn(p*vec2(3.,4.)+vec2(vS*13.,-uTime*.6)));
+          c+=flames(uMap,vec2(p.x,p.y*mix(1.12,1.3,uDoor)),vS,uTime,.55)*smoothstep(1.,.45,p.y)*1.35*flick*uFlames;
+          c+=(1.-uFlames)*vec3(.55,.12,.012)*smoothstep(.42,.0,p.y)*smoothstep(.35,.85,vn(p*vec2(7.,11.)+vS*19.+vec2(0.,uTime*.25)))*flick;
+          // stipiti anneriti e irregolari, montanti rimasti a meta'
+          float e=.075+.05*vn(p*vec2(9.,13.)+vS*11.), frame=step(p.x,e)+step(1.-e,p.x)+step(1.-e,p.y)+step(p.y,e*(1.-uDoor));
+          float bars=(1.-uDoor)*(step(abs(p.x-.5),.028)*step(vn(vec2(p.y*5.,vS*20.)),.72)+step(abs(p.y-.56),.028)*step(vn(vec2(p.x*5.,vS*40.)),.7));
+          bars+=uDoor*step(abs(p.y-.34-p.x*.3-vS*.15),.035)*step(p.x,.8);
+          c=mix(c,vec3(.006,.004,.003),clamp(frame+bars,0.,1.));
+          gl_FragColor=vec4(c,1.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+          #include <fog_fragment>
+        }` });
+    return m;
+  };
   Object.assign(materials, {
-    carbone: like('trave', { color: 0x4a3f38, roughness: .93, emissive: 0xffffff, emissiveMap: embers(20, 6, 3), emissiveIntensity: .85, side: THREE.DoubleSide }),
-    pietra_b: like('pietra', { color: 0x776d64 }),
-    maceria: like('pietra', { color: 0x58514a }),
-    intonaco_b: like('intonaco', { color: 0x4a423b, side: THREE.DoubleSide }),
-    ardesia_b: like('ardesia', { color: 0x4f4e52, side: THREE.DoubleSide }),
-    brace: new THREE.MeshBasicMaterial({ map: embers(150, 9, 11), color: new THREE.Color(2.6, 2, 1.6) }),
+    carbone: new THREE.MeshStandardMaterial({ map: arso, normalMap: arsoN, color: 0xb4aea8, roughness: .84, side: THREE.DoubleSide }),
+    ardente: breathe(new THREE.MeshStandardMaterial({ map: tex('trave_ardente'), emissiveMap: tex('trave_ardente_e'), emissive: 0xffffff, emissiveIntensity: 2.2, color: 0x8a827c, roughness: .85 }), '#include <emissivemap_fragment>', 'totalEmissiveRadiance*=br;'),
+    brace: breathe(new THREE.MeshBasicMaterial({ map: coals, color: new THREE.Color(1.5, 1.35, 1.25) }), '#include <map_fragment>', 'diffuseColor.rgb*=mix(vec3(.11,.1,.1),vec3(1.),br);'),
+    trave_f: like('trave', { color: 0x80746a }),
+    pietra_b: like('pietra', { color: 0xa29a92 }),
+    maceria: new THREE.MeshStandardMaterial({ map: tex('macerie'), normalMap: tex('macerie_n', false), color: 0xaaa29a, roughness: .88 }),
+    intonaco_b: new THREE.MeshStandardMaterial({ map: wall, normalMap: wallN, color: 0xf2ece4, roughness: .93, side: THREE.DoubleSide }),
+    ardesia_b: like('ardesia', { color: 0x666a72, side: THREE.DoubleSide }),
+    rogo: opening(0), rogo_porta: opening(1),
+    vuota: new THREE.MeshStandardMaterial({ color: 0x070605, roughness: 1 }),
     bronzo: new THREE.MeshStandardMaterial({ color: 0x6a5230, roughness: .46, metalness: .75, side: THREE.DoubleSide }),
   });
   // sotto il fuoco ogni materiale prende la sua versione bruciata
+  // case ancora in piedi ma passate dal fuoco: annerite, con le fiamme dietro finestre e porte
+  const SCORCH = { intonaco: 'intonaco_b', trave: 'trave_f', assi: 'trave_f', ardesia: 'ardesia_b', tela: 'carbone', finestra: 'rogo', buia: 'vuota', porta: 'rogo_porta' };
   const BURNT = { trave: 'carbone', assi: 'carbone', tela: 'carbone', iuta: 'carbone', corda: 'carbone', porta: 'carbone', pietra: 'pietra_b', intonaco: 'intonaco_b', ardesia: 'ardesia_b', lastre: 'maceria' };
-  const TILE = { pietra_b: 2.4, maceria: 2.4, intonaco_b: 3.2, carbone: 1.5, ardesia_b: 2.4, ciottoli: 2.3, lastre: 2.4, pietra: 2.4, intonaco: 3.2, trave: 1.5, assi: 2.6, ardesia: 2.4 };
+  const TILE = { pietra_b: 2.4, maceria: 2.6, intonaco_b: 2.8, carbone: 1.25, ardente: 1.3, brace: .9, trave_f: 1.5, ardesia_b: 2.4, ciottoli: 2.3, lastre: 2.4, pietra: 2.4, intonaco: 3.2, trave: 1.5, assi: 2.6, ardesia: 2.4 };
 
   function builder() {
     const parts = {}, lights = [], stack = [new THREE.Matrix4()], top = () => stack[stack.length - 1];
@@ -65,6 +114,7 @@ export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
     const B = {
       lights,
       burnt(fn) { const prev = skin; skin = BURNT; fn(); skin = prev; },
+      scorched(fn, over) { const prev = skin; skin = { ...SCORCH, ...over }; fn(); skin = prev; },
       world(x, y, z) { return new V3(x, y, z).applyMatrix4(top()); },
       // come at(), ma con un'inclinazione qualsiasi
       place(x, y, z, rx, ry, rz, fn) { const m = new THREE.Matrix4().compose(new V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new V3(1, 1, 1)); stack.push(top().clone().multiply(m)); fn(); stack.pop(); },
@@ -85,7 +135,12 @@ export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
         if (rz) g.rotateZ(rz); if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); g.translate(x, y, z); put(mat, g);
       },
       // un pannello piatto con la texture intera (porta, finestra)
-      card(mat, w, h, x, y, z) { const g = new THREE.PlaneGeometry(w, h); g.translate(x, y, z); put(mat, g); },
+      card(mat, w, h, x, y, z) {
+        const g = new THREE.PlaneGeometry(w, h); g.translate(x, y, z);
+        // ogni apertura in fiamme ha un suo seme, cosi' non ardono tutte uguali
+        if ((skin?.[mat] ?? mat).startsWith('rogo')) { const p = new V3(x, y, z).applyMatrix4(top()), s = Math.abs(Math.sin(p.x * 12.9 + p.y * 78.2 + p.z * 37.7) * 43758.5) % 1; g.setAttribute('aSeed', new THREE.BufferAttribute(new Float32Array(4).fill(s), 1)); }
+        put(mat, g);
+      },
       shape(mat, g, x = 0, y = 0, z = 0) { g.translate(x, y, z); put(mat, g); },
       // trave fra due punti (nel piano che si vuole)
       strut(a, b, s = .14, mat = 'trave') {
@@ -170,8 +225,22 @@ export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
       },
 
       // ------------------------------------------------------------ casa intera: facciata in z = 0 verso +z, profonda d
-      house({ w = 6, d = 5, floors = 2, roof = 'gable', seed = 1, jetty = .32, door = 0, walk = 1.15, sides = [], chimney = true, awning = false, lamp = false, lit = .42 } = {}) {
+      house({ w = 6, d = 5, floors = 2, roof = 'gable', seed = 1, jetty = .32, door = 0, walk = 1.15, sides = [], chimney = true, awning = false, lamp = false, lit = .42, holes = 0 } = {}) {
         const r = rng(seed * 97 + 13), G = 2.9, F = 2.55, stone = .06;
+        // una falda del tetto; con i buchi diventa una scacchiera di lastre sopra le travi nude
+        const slab = (sx, sz, cx, cy, cz, opt) => {
+          if (!holes) return B.box('ardesia', sx, .13, sz, cx, cy, cz, opt);
+          const nx = Math.max(3, Math.round(sx / 1.25)), nz = Math.max(3, Math.round(sz / 1.25)), cw = sx / nx, cd = sz / nz, rz = opt.rz || 0, rx = opt.rx || 0;
+          const at = (u, v, lift = 0) => [cx + u * Math.cos(rz), cy + u * Math.sin(rz) - v * Math.sin(rx) + lift, cz + v * Math.cos(rx)];
+          for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+            const [x, y, z] = at(-sx / 2 + (i + .5) * cw, -sz / 2 + (j + .5) * cd);
+            if (r() > holes) B.box('ardesia', cw + .01, .13, cd + .01, x, y, z, opt);
+            else if (r() < .5) B.box('brace', .12 + r() * .3, .05, .08, x + (r() - .5) * cw, y - .06, z + (r() - .5) * cd, opt);
+          }
+          // correnti e listelli che restano sotto
+          if (rz) for (let j = 0; j <= nz; j++) B.strut(at(-sx / 2, -sz / 2 + j * cd, -.09), at(sx / 2, -sz / 2 + j * cd, -.09), .11);
+          else for (let i = 0; i <= nx; i++) B.strut(at(-sx / 2 + i * cw, -sz / 2, -.09), at(-sx / 2 + i * cw, sz / 2, -.09), .11);
+        };
         // piano terra in pietra
         B.box('pietra', w - .1, G, d, 0, G / 2, -d / 2 - stone);
         B.box('pietra', w, .45, .16, 0, .22, -.02);
@@ -194,7 +263,8 @@ export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
         const front = jetty * floors, depth = d + front, o = .42;
         if (roof === 'gable') {
           const h = w * .66, a = Math.atan2(h, w / 2), L = Math.hypot(w / 2, h) + .55;
-          B.gable('intonaco', w - .1, h - .06, depth - .1, 0, y, front - .03);
+          if (!holes) B.gable('intonaco', w - .1, h - .06, depth - .1, 0, y, front - .03);
+          else { B.gable('intonaco', w - .1, h - .06, .2, 0, y, front - .03); B.gable('intonaco', w - .1, h - .06, .2, 0, y, -d + .25); B.box('vuota', w - .2, .06, depth - .2, 0, y + .03, front - depth / 2); for (let i = 0; i < 9; i++) B.box('brace', .2 + r() * .5, .06, .15 + r() * .3, (r() - .5) * w * .7, y + .08, front - r() * depth); }
           B.at(0, y, front, 0, () => {
             B.box('trave', w, .2, .12, 0, .1, .02); B.box('trave', .15, h * .9, .1, 0, h * .45, .02);
             for (const s of [-1, 1]) { B.strut([s * w * .25, .1, .02], [s * w * .25, h * .48, .02], .13); B.strut([s * w * .4, .2, .02], [s * w * .02, h * .55, .02], .11); }
@@ -203,7 +273,7 @@ export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
           });
           for (const s of [-1, 1]) {
             const cx = s * Math.cos(a) * L / 2, cy = y + h + .16 - Math.sin(a) * L / 2, cz = front + o - (depth + o * 2) / 2;
-            B.box('ardesia', L, .13, depth + o * 2, cx, cy, cz, { rz: -s * a, swap: true, flipV: s > 0 });
+            slab(L, depth + o * 2, cx, cy, cz, { rz: -s * a, swap: true, flipV: s > 0 });
             B.strut([0, y + h + .12, front + o - .04], [s * Math.cos(a) * L, y + h + .12 - Math.sin(a) * L, front + o - .04], .17);
           }
           B.box('trave', .18, .18, depth + o * 2, 0, y + h + .24, front + o - (depth + o * 2) / 2);
@@ -211,7 +281,7 @@ export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
         } else {
           const h = Math.min(3.4, depth * .55), half = depth / 2, a = Math.atan2(h, half), L = Math.hypot(half, h) + .55, mid = front - half;
           for (const s of [-1, 1]) {
-            B.box('ardesia', w + .5, .13, L, 0, y + h + .16 - Math.sin(a) * L / 2, mid + s * Math.cos(a) * L / 2, { rx: s * a, flipV: s > 0 });
+            slab(w + .5, L, 0, y + h + .16 - Math.sin(a) * L / 2, mid + s * Math.cos(a) * L / 2, { rx: s * a, flipV: s > 0 });
             B.gable('intonaco', depth - .1, h - .05, .2, s * (w / 2 - .03), y, mid, s * PI / 2);
             B.at(s * w / 2, y, mid, s * PI / 2, () => { B.box('trave', depth, .18, .1, 0, .09, .03); B.box('trave', .14, h * .9, .1, 0, h * .45, .03); B.strut([-half * .9, .1, .03], [0, h * .8, .03], .11); B.strut([half * .9, .1, .03], [0, h * .8, .03], .11); });
           }
@@ -257,7 +327,7 @@ export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
         const group = new THREE.Group();
         for (const [k, list] of Object.entries(parts)) {
           const g = mergeGeometries(list); list.forEach((x) => x.dispose());
-          const m = new THREE.Mesh(g, materials[k]); m.name = k; const glows = k === 'fiamma' || k === 'brace'; m.castShadow = cast && !glows; m.receiveShadow = !glows; group.add(m); delete parts[k];
+          const m = new THREE.Mesh(g, materials[k]); m.name = k; const glows = k === 'fiamma' || k === 'brace' || k.startsWith('rogo'); m.castShadow = cast && !glows; m.receiveShadow = !glows; group.add(m); delete parts[k];
         }
         return group;
       },
@@ -294,5 +364,5 @@ export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
     group.add(B.finish()); return group;
   }
 
-  return { materials, embers, ready: Promise.all(jobs), builder, noose, banner, sign, piece, tex };
+  return { materials, fireMap, tick: (t) => { clock.value = t; }, setFlames: (v) => { blaze.value = v ? 1 : 0; }, ready: Promise.all(jobs), builder, noose, banner, sign, piece, tex };
 }

@@ -8,9 +8,8 @@ async function villaggio(m, c, pezzo, opzioni) { const kit = m.createKit(); c.gr
 async function rudere(m, c, pezzo, opzioni) {
   const [{ createKit }, { createFuoco }] = await Promise.all([import('../patibolo/kit.js'), import('../patibolo/fuoco.js')]);
   const kit = createKit(), g = m.piece(kit, pezzo, opzioni); c.group.add(g); await kit.ready;
-  if (!g.userData.fires.length) return;
-  const f = createFuoco(g.userData.fires); c.group.add(f.group);
-  return { update: (dt, t, camera) => f.update(t, camera) };
+  const f = createFuoco(g.userData.fires, { kit }); c.group.add(f.group);
+  return { update: (dt, t, camera) => { kit.tick(t); f.update(t, camera); } };
 }
 
 export const CODICE = [
@@ -69,6 +68,12 @@ export const CODICE = [
   ['insegna-corvo', 'Insegna del corvo', 'labs/patibolo/kit.js', (m, c) => villaggio(m, c, 'insegna')],
   ['bando', 'Bando di condanna', 'labs/patibolo/kit.js', (m, c) => villaggio(m, c, 'bando')],
   ['casa-rovina', 'Casa sventrata', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'casa', { seed: 2 })],
+  ['casa-bruciata', 'Casa bruciata ancora in piedi', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'casa-in-piedi', { seed: 5, burning: true })],
+  ['travi-ardenti', 'Travi che ardono', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'travi')],
+  ['carro-sponde', 'Carro a sponde bruciato', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'carro-listelli')],
+  ['braciere', 'Braciere di ferro', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'braciere')],
+  ['catasta-in-fiamme', 'Botte e casse in fiamme', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'catasta')],
+  ['trave-portante', 'Trave portante in fiamme', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'trave-portante')],
   ['casa-in-fiamme', 'Casa in fiamme', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'casa', { seed: 5, burning: true })],
   ['chiesa-rovina', 'Chiesa e torre in rovina', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'chiesa')],
   ['arco-crollato', 'Arco crollato', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'arco')],

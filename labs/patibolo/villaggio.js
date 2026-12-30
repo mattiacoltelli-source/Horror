@@ -67,7 +67,7 @@ export function createVillaggio({ low = false, base } = {}) {
   // il quartiere bruciato ha le sue geometrie, cosi' quando non si guarda non si disegna
   const R = kit.builder(); buildRovine(R); group.add(R.finish());
   const fires = R.fires, lanterns = [...B.lights, ...R.lights];
-  const fuoco = createFuoco(fires, { low }); group.add(fuoco.group);
+  const fuoco = createFuoco(fires, { low, kit }); group.add(fuoco.group);
 
   const sign = kit.sign(1.35); sign.position.set(3.32, 4.45, 11.2); sign.rotation.y = PI; group.add(sign);
   const banners = [[-4.4, 6.9, -7.2, 3.1], [-2.45, 5.55, -10.45, 2.6], [4.3, 5.6, -7.98, 2.8]].map(([x, y, z, h]) => { const m = kit.banner(h); m.position.set(x, y, z); group.add(m); return m; });
@@ -83,14 +83,24 @@ export function createVillaggio({ low = false, base } = {}) {
   const flat = (w, d, tile) => { const g = new THREE.PlaneGeometry(w, d), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / tile, uv.getY(i) * d / tile); g.rotateX(-PI / 2); return g; };
   const paving = kit.materials.ciottoli; blotches.wrapS = blotches.wrapT = THREE.RepeatWrapping; blotches.repeat.set(2.3 / 24, 2.3 / 24); paving.roughnessMap = blotches; paving.roughness = .9;
   const ground = new THREE.Mesh(flat(130, 90, 2.3), paving); ground.position.x = 15; ground.receiveShadow = true; group.add(ground);
-  const ashes = canvas(512, (g, s) => {
-    g.fillStyle = 'rgb(150,150,150)'; g.fillRect(0, 0, s, s);
-    for (let i = 0; i < 420; i++) { const x = r() * s, y = r() * s, rad = 5 + r() * 26, c = r() < .62 ? 255 : 40, gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, `rgba(${c},${c},${c},.9)`); gr.addColorStop(1, `rgba(${c},${c},${c},0)`); g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill(); }
-    const fade = g.createLinearGradient(0, 0, s * .12, 0); fade.addColorStop(0, '#000'); fade.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = fade; g.fillRect(0, 0, s, s);
-  });
-  const ash = new THREE.Mesh(flat(58, 46, 60), new THREE.MeshStandardMaterial({ color: 0x1d1815, roughness: 1, alphaMap: ashes, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
-  { const uv = ash.geometry.attributes.uv, p = ash.geometry.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / 58 + .5, p.getZ(i) / 46 + .5); }
-  ash.position.set(47, .004, 0); ash.receiveShadow = true; group.add(ash);
+  // macerie lungo i muri del quartiere; al centro resta il selciato bagnato
+  const where = { x0: 18, z0: -13, w: 44, d: 26 };
+  const heap = document.createElement('canvas'); heap.width = 1024; heap.height = 608;
+  { const g = heap.getContext('2d'), k = heap.width / where.w, px = (x) => (x - where.x0) * k, pz = (z) => (z - where.z0) * k;
+    const blob = (x, z, rad, a = .95) => { const gr = g.createRadialGradient(px(x), pz(z), 0, px(x), pz(z), rad * k); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(.6, `rgba(255,255,255,${a * .8})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(px(x), pz(z), rad * k, 0, 7); g.fill(); };
+    g.fillStyle = '#000'; g.fillRect(0, 0, heap.width, heap.height);
+    for (let x = 19; x < 34; x += .7) for (const s of [-1, 1]) blob(x + r() * .5, s * (2.9 + r() * .5), .7 + r() * .9);
+    for (let x = 34; x < 50; x += .8) for (const s of [-1, 1]) blob(x + r() * .5, s * (8.4 + r()), 1 + r() * 1.6);
+    for (let z = -9; z < 9; z += .8) blob(49.2 + r(), z, .8 + r() * 1.1);
+    for (let i = 0; i < 90; i++) blob(21 + r() * 28, (r() - .5) * (r() < .5 ? 5 : 17), .25 + r() * .8, .5 + r() * .45);
+    for (let i = 0; i < 60; i++) blob(52 + r() * 8.5, -9 + r() * 20, .8 + r() * 1.5);
+  }
+  const heapAlpha = new THREE.CanvasTexture(heap); heapAlpha.channel = 1;
+  const scree = new THREE.PlaneGeometry(where.w, where.d), su = scree.attributes.uv; scree.setAttribute('uv1', su.clone());
+  for (let i = 0; i < su.count; i++) su.setXY(i, su.getX(i) * where.w / 3.2, su.getY(i) * where.d / 3.2);
+  scree.rotateX(-PI / 2);
+  const screeMat = kit.materials.maceria.clone(); screeMat.setValues({ alphaMap: heapAlpha, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, color: 0xc4bcb4, roughness: .72 });
+  const ash = new THREE.Mesh(scree, screeMat); ash.position.set(where.x0 + where.w / 2, .006, where.z0 + where.d / 2); ash.receiveShadow = true; group.add(ash);
 
   // fango nei solchi dei carri, con i bordi sfumati
   const soft = canvas(128, (g, s) => { g.fillStyle = '#000'; g.fillRect(0, 0, s, s); g.filter = 'blur(12px)'; g.fillStyle = '#fff'; g.beginPath(); g.ellipse(s / 2, s / 2, s * .3, s * .38, 0, 0, 7); g.fill(); });
@@ -117,15 +127,16 @@ export function createVillaggio({ low = false, base } = {}) {
     const pool = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), poolMat); pool.rotation.x = -PI / 2; pool.position.set(p.x, .165, p.z); group.add(pool);
     flames.push({ sprite: s, seed: r() * 9 });
   }
+  let blazing = true;
   // riflesso delle fiamme a terra
   const firePool = poolMat.clone(); firePool.color.set(0xff5410); firePool.opacity = .3;
-  for (const f of fires) if (f.p.y < 1.5 && f.p.x < 55) { const m = new THREE.Mesh(new THREE.PlaneGeometry(2 + f.w * 2, 2 + f.w * 2), firePool); m.rotation.x = -PI / 2; m.position.set(f.p.x, .02, f.p.z); group.add(m); }
+  for (const f of fires) if (!f.smoke && f.p.y < 1.5 && f.p.x < 55) { const m = new THREE.Mesh(new THREE.PlaneGeometry(2 + f.w * 2, 2 + f.w * 2), firePool); m.rotation.x = -PI / 2; m.position.set(f.p.x, .02, f.p.z); group.add(m); }
 
   // poche luci vere (sempre lo stesso numero) spostate dove serve: lanterne e fuochi piu' vicini a quello che si guarda
   const spots = lanterns.map((p) => ({ p, color: 0xffa04a, power: 16, reach: 13 }));
   for (const f of fires) {
-    if (f.h < 1) continue;
-    const p = new V3(f.p.x, f.p.y + f.h * .45, f.p.z), power = Math.min(60, 14 + f.w * f.h * 7), near = spots.find((q) => q.fire && Math.hypot(q.p.x - p.x, q.p.z - p.z) < 3);
+    if (f.h < 1 || f.smoke) continue;
+    const p = new V3(f.p.x, f.p.y + Math.max(1, f.h * .55), f.p.z), power = Math.min(42, 7 + f.w * f.h * 6), near = spots.find((q) => q.fire && Math.hypot(q.p.x - p.x, q.p.z - p.z) < 3);
     if (!near) spots.push({ p, color: 0xff6418, power, reach: 12 + f.h * 2, fire: true }); else if (power > near.power) Object.assign(near, { p, power });
   }
   const mid = new V3(0, 2.5, 4), real = Array.from({ length: low ? 4 : 8 }, () => { const l = new THREE.PointLight(0xffa04a, 0, 13, 1.7); group.add(l); return { l, spot: null, k: 0 }; });
@@ -199,10 +210,10 @@ export function createVillaggio({ low = false, base } = {}) {
       void main(){ vec3 d=normalize(vD); float az=atan(d.x,-d.z), el=asin(clamp(d.y,-1.,1.));
         float v=(el+.035)/.89; vec3 c=texture2D(uMap,vec2(az*.63662+.5,clamp(v,.002,.996))).rgb;
         vec3 top=texture2D(uMap,vec2(az*.16+.5,.985)).rgb*.0+vec3(.022,.030,.038); c=mix(c,top,smoothstep(.72,1.02,v));
-        c*=mix(vec3(1.),vec3(1.2,.72,.56),uFire*.8);
+        c*=mix(vec3(1.),vec3(.7,.69,.7),uFire);
         float east=smoothstep(-.1-uFire,1.,normalize(d.xz+vec2(1e-5)).x), glow=east*(1.-smoothstep(.02,.62,el))*(.9+.1*sin(uTime*2.3+az*7.)+.05*sin(uTime*5.1+az*19.));
-        c+=vec3(.52,.13,.022)*glow*(.6+.4*uFire)*(.45+1.3*dot(c,vec3(.3,.5,.2))*3.);
-        c=mix(uHaze+vec3(.2,.05,.008)*glow,c,smoothstep(-.06,.2,el)); c*=1.+uFlash*(1.6*smoothstep(.02,.35,el)); gl_FragColor=vec4(c,1.);
+        c+=vec3(.52,.13,.022)*glow*(.6-.3*uFire)*(.45+1.3*dot(c,vec3(.3,.5,.2))*3.);
+        c=mix(uHaze+vec3(.2,.05,.008)*glow*(1.-.6*uFire),c,smoothstep(-.06,.2,el)); c*=1.+uFlash*(1.6*smoothstep(.02,.35,el)); gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` });
@@ -211,7 +222,7 @@ export function createVillaggio({ low = false, base } = {}) {
 
   // l'aria cambia passando nel quartiere: da pioggia azzurra a fumo rossastro
   const tint = (a, b) => { const x = new THREE.Color(a), y = new THREE.Color(b); return (target, k) => target.copy(x).lerp(y, k); };
-  const air = [tint(0x46545f, 0x3b2b26), tint(0x9db5cc, 0xb0806c), tint(0x3a322a, 0x4a2010), tint(0xb4c8e8, 0xc4a4a8), tint(0x8e9ca6, 0x75564a), tint(0x7f8f9b, 0x6e5146), tint(0x6f7f96, 0xff8a4a)];
+  const air = [tint(0x46545f, 0x343638), tint(0x9db5cc, 0x9aa2ac), tint(0x3a322a, 0x3c2a20), tint(0xb4c8e8, 0xaab6cc), tint(0x8e9ca6, 0x6e6b68), tint(0x7f8f9b, 0x66625f), tint(0x6f7f96, 0xbdb2ae)];
   const focus = new V3(), dir = new V3(); let shade = 0;
 
   let t = 0, nextFlash = 7, flash = 0, flashT = 9;
@@ -219,20 +230,21 @@ export function createVillaggio({ low = false, base } = {}) {
     group, kit, ready: kit.ready, solids: SOLIDS, skyTexture, fog, shadowDirty: false,
     floor: (x, z) => (Math.abs(x) < 3.1 && Math.abs(z) < 2.3 ? 1.2 : 0),
     setRain(v) { rain.visible = v; },
+    setFlames(v) { blazing = v; kit.setFlames(v); fuoco.setFlames(v); firePool.opacity = v ? .3 : .16; },
     update(dt, camera) {
-      t += dt; mist.uniforms.uTime.value = t; bank.uniforms.uTime.value = t; rainMat.uniforms.uTime.value = t; rainMat.uniforms.uCenter.value.copy(camera.position);
+      t += dt; kit.tick(t); mist.uniforms.uTime.value = t; bank.uniforms.uTime.value = t; rainMat.uniforms.uTime.value = t; rainMat.uniforms.uCenter.value.copy(camera.position);
       nooses.forEach((n, i) => { n.rotation.z = Math.sin(t * .9 + i * 2.2) * .035; n.rotation.x = Math.sin(t * .63 + i) * .025; });
       banners.forEach((m, i) => { m.rotation.x = -.03 - Math.max(0, Math.sin(t * .8 + i * 1.9)) * .05; });
       for (const f of flames) f.sprite.scale.setScalar(1.45 + Math.sin(t * 9 + f.seed) * .07 + Math.sin(t * 23 + f.seed * 3) * .05);
       camera.getWorldDirection(dir);
       if (camera.position.y > 5) focus.copy(camera.position).addScaledVector(dir, camera.position.y / Math.max(.2, -dir.y)); else focus.copy(camera.position).addScaledVector(dir, 7);
       relight(dt, focus);
-      real.forEach((s, i) => { const flick = s.spot.fire ? .82 + Math.sin(t * 11 + i * 2) * .12 + Math.sin(t * 23 + i) * .08 : 1 + Math.sin(t * 8 + i * 2) * .056 + Math.sin(t * 19 + i) * .037; s.l.intensity = s.spot.power * s.k * flick; });
+      real.forEach((s, i) => { const flick = s.spot.fire ? .82 + Math.sin(t * 11 + i * 2) * .12 + Math.sin(t * 23 + i) * .08 : 1 + Math.sin(t * 8 + i * 2) * .056 + Math.sin(t * 19 + i) * .037; s.l.intensity = s.spot.power * s.k * flick * (s.spot.fire && !blazing ? .45 : 1); });
       // quanto si e' dentro il quartiere bruciato
       const f = THREE.MathUtils.smoothstep(camera.position.y > 5 ? focus.x : camera.position.x, 16, 27);
-      air[0](fog.color, f); this.fog.density0 = .033 - .011 * f; hemi.intensity = 1.75 + .65 * f; air[1](hemi.color, f); air[2](hemi.groundColor, f); air[3](moon.color, f); moon.intensity = 1.8 - .6 * f;
+      air[0](fog.color, f); this.fog.density0 = .033 - .011 * f; hemi.intensity = 1.75 + 1.05 * f; air[1](hemi.color, f); air[2](hemi.groundColor, f); air[3](moon.color, f); moon.intensity = 1.8 - .6 * f;
       // la luce tenue dall'ingresso, nel quartiere, diventa il riverbero caldo dei roghi
-      fill.position.set(4 - 26 * f, 6 + 4 * f, 24 - 18 * f); air[6](fill.color, f); fill.intensity = .55 + 1.05 * f;
+      fill.position.set(4 - 26 * f, 6 + 4 * f, 24 - 18 * f); air[6](fill.color, f); fill.intensity = .55 + 1.25 * f;
       air[4](mist.uniforms.uColor.value, f); air[5](bank.uniforms.uColor.value, f); rainMat.uniforms.uK.value = 1 - f;
       sky.uniforms.uFire.value = f; sky.uniforms.uTime.value = t;
       // le ombre della luna seguono la zona in cui si e'
