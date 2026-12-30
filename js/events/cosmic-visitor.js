@@ -35,7 +35,7 @@ export function createCosmicVisitor({ parent, terrain, x, z, player, camera, aud
     get busy() { return V.on && V.eat < 0 && V.t < STAY; }, get present() { return V.on && V.step > 0 && V.eat < 0; }, get devouring() { return V.eat >= 0; }, get sated() { return V.eat >= DEVOUR; },
     begin() { V.on = E.status.ready; V.t = 0; V.step = 0; V.eat = -1; V.light = .85; E.power(0); E.show(1, true); E.tuck(1); E.sway(reduced ? 0 : .12); E.gaze(0); E.eyes(0); E.devour(false); E.set('sale'); E.snap(); R.set(0, 0, 0, 0); },
     end() { V.on = false; V.step = 0; V.eat = -1; E.devour(false); E.setVisible(false); R.set(0, 0, 0, 0); },
-    devour() { V.eat = 0; E.set('apre', 1.6); E.power(1); if (EAT2) E.devour(true); instab?.push?.(.35, 4); player.addShake?.(.35); audio.whisper?.(2.2, .22); },
+    devour() { V.eat = 0; E.set('apre', 1.6); E.power(1); if (EAT2) E.devour(true, { eye: player.pos, floor: player.pos.y - 1.62, lava: R }); instab?.push?.(.35, 4); player.addShake?.(.35); audio.whisper?.(2.2, .22); },
     update(dt) {
       if (!V.on) return; V.t += dt; V.viewH ??= (globalThis.innerHeight || 800) * 1.2;
       if (V.step === 0 && V.t > CRACK) { V.step = 1; player.addShake?.(.22); audio.swell?.(3.4, .3); }

@@ -2,7 +2,6 @@
 // un buco nero che attraversa il petto, cerchi incisi sopra la testa, tentacoli che seguono il corpo, schegge, aura e polvere risucchiata.
 // Luce propria nello shader (nessuna luce di scena in piu'): le altre stanze non cambiano. Banco di prova: labs/entita.
 import * as THREE from 'three';
-import { createFrameCopy } from '../ui/frame-copy.js';
 
 const V3 = THREE.Vector3, { lerp, clamp, smoothstep } = THREE.MathUtils;
 const DIR = 'models/entita/';
@@ -57,7 +56,7 @@ const STARS = `
       float l=length(f-o);c+=(r>.80?1.:0.)*mix(vec3(.65,.75,1.),vec3(1.,.8,.6),s)*(smoothstep(.13,.0,l)*1.6+.25*smoothstep(.36,.0,l)*step(.93,r))*(.65+.35*sin(t*(1.+3.*s)+s*40.));}
     return c;}`;
 
-export function createCosmicEntity({ parent, base = 'assets/', quality = 'high', reduced = false, suck = false } = {}) {   // suck: puo' risucchiare lo sfondo (E.devour)
+export function createCosmicEntity({ parent, base = 'assets/', quality = 'high', reduced = false, suck = false } = {}) {   // suck: con E.devour il mondo si strappa e finisce nel petto
   const low = quality === 'low', group = new THREE.Group(); group.name = 'entita-cosmica'; group.visible = false; parent.add(group);
   const body = new THREE.Group(); group.add(body);   // galleggia rispetto al gruppo
   const noise = noiseTexture(), U = { uTime: { value: 0 }, uShow: { value: 1 }, uPower: { value: 0 }, uNoise: { value: noise }, uDark: { value: 1 }, uTorch: { value: 0 }, uWhole: { value: 0 }, uEyes: { value: 0 }, uPix: { value: 900 }, uLava: { value: new THREE.Vector2(-1e3, 0) }, uEat: { value: 0 }, uFlash: { value: 0 }, uDevT: { value: 0 } };   // uEat/uFlash/uDevT: seconda versione di 'divora la luce' (E.devour), a zero non cambia niente
@@ -200,26 +199,71 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
       #include <colorspace_fragment>
     }` })); dust.frustumCulled = false; dust.renderOrder = 7; dust.name = 'entita-polvere'; body.add(dust);
 
-  // ---------------------------------------------------------------- 'divora la luce' 2: tutto quello che sta dietro si avvita nel petto (si deforma la copia dell'immagine gia' disegnata), e scie di luce finiscono nel buco
-  let warp = null, frame = null;
+  const heartOf = dust.material.uniforms.uHeart.value;
+
+  // ---------------------------------------------------------------- 'divora la luce' 2: sassi e lava si strappano da terra e finiscono nel petto, scie di luce nel buco, poi buio pieno
+  let fade = null, world = null, rocks = null, ribbons = null, plan = null, from = null;
   if (suck) {
-    warp = add(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, uniforms: { uEat: U.uEat, uMap: { value: null }, uC: { value: new THREE.Vector2(.5, .5) }, uAsp: { value: 1 } },
-      vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
-      fragmentShader: `uniform sampler2D uMap;uniform float uEat,uAsp;uniform vec2 uC;varying vec2 vUv;
-        void main(){vec2 d=(vUv-uC)*vec2(uAsp,1.);float r=length(d),a=atan(d.y,d.x);vec3 col=vec3(0.);
-          float j=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
-          for(int i=0;i<12;i++){float k=uEat*(1.-(float(i)+j)*.021),k2=k*k;                                   // passi lungo la stessa spirale, sfalsati pixel per pixel: la scia del movimento
-            float R=r*(1.+k2*2.1)+k2*.07*smoothstep(0.,.08,r),an=a+k2*(1.3+4.2*exp(-r*2.6));
-            float e=.05*min(1.,uEat*5.)+.0001;vec2 p=uC+vec2(cos(an),sin(an))*R/vec2(uAsp,1.),m=smoothstep(vec2(-.0001),vec2(e),p)*smoothstep(vec2(-.0001),vec2(e),1.-p);
-            col+=texture2D(uMap,p).rgb*m.x*m.y;}
-          gl_FragColor=vec4(col/12.*(1.-smoothstep(.78,.995,uEat)),1.);}` }), -10);
-    warp.name = 'entita-risucchio'; const P = new V3(), buf = new THREE.Vector2();
-    warp.onBeforeRender = (renderer, scene, camera) => {
-      if (renderer.getRenderTarget()) return;
-      frame ??= createFrameCopy(renderer); const u = warp.material.uniforms; u.uMap.value = frame.take(); renderer.getDrawingBufferSize(buf); u.uAsp.value = buf.x / buf.y;
-      P.copy(dust.material.uniforms.uHeart.value).project(camera); u.uC.value.set(P.x * .5 + .5, P.y * .5 + .5); warp.material.uniformsNeedUpdate = true;
+    fade = add(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { uEat: U.uEat },
+      vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform float uEat;void main(){gl_FragColor=vec4(0.,0.,0.,smoothstep(.6,.99,uEat)*.99);}' }), -10);
+    fade.name = 'entita-buio'; world = new THREE.Group(); world.name = 'entita-strappo'; parent.add(world);
+    const RN = low ? 55 : 120, rG = new THREE.IcosahedronGeometry(1, 1).toNonIndexed(); { const p = rG.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = .7 + .45 * Math.abs(Math.sin(x * 7.1 + y * 3.7) * Math.cos(z * 5.3 - x * 2.9)); p.setXYZ(i, x * k, y * k * .72, z * k * .9); } rG.computeVertexNormals(); }
+    rocks = new THREE.InstancedMesh(box(rG), new THREE.ShaderMaterial({ transparent: true, uniforms: { ...U, uHeart: { value: heartOf } },
+      vertexShader: 'varying vec3 vN,vW,vL;void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vW=w.xyz;vL=position;vN=mat3(modelMatrix)*mat3(instanceMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*w;}',
+      fragmentShader: `uniform float uEat,uTime;uniform sampler2D uNoise;uniform vec3 uHeart;varying vec3 vN,vW,vL;
+        void main(){vec3 N=normalize(vN);float n=texture2D(uNoise,vL.xy*.9+vL.z*.6).r,m=texture2D(uNoise,vL.zy*1.6+.3).g,near=smoothstep(3.5,0.,distance(vW,uHeart));
+          vec3 c=vec3(.012,.010,.013)*(.4+n*1.4)+vec3(.075,.075,.11)*max(0.,dot(N,normalize(vec3(-.3,.8,.4))))*(.4+n)+vec3(.14,.035,.008)*max(0.,-N.y)*.6;
+          c+=vec3(.8,.20,.02)*pow(max(0.,1.-abs(m-.5)*22.),3.)*(.25+near)+vec3(.45,.03,.02)*near*near;
+          gl_FragColor=vec4(c*(1.-smoothstep(.9,1.,uEat)),1.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }` }), RN);
+    rocks.frustumCulled = false; rocks.renderOrder = 104; rocks.name = 'entita-sassi'; world.add(rocks);
+    const LN = low ? 8 : 16, LS = 24, lG = new THREE.InstancedBufferGeometry(); { const p = [], idx = []; for (let i = 0; i <= LS; i++) p.push(i / LS, -1, 0, i / LS, 1, 0); for (let i = 0; i < LS; i++) { const k = i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } lG.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); lG.setIndex(idx); for (const n of ['aA', 'aC', 'aS']) lG.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(LN * 3), 3)); lG.instanceCount = LN; }
+    ribbons = new THREE.Mesh(box(lG), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending, uniforms: { ...U, uHeart: { value: heartOf } },
+      vertexShader: `attribute vec3 aA,aC,aS;uniform float uDevT;uniform vec3 uHeart;varying float vS,vY,vA,vK;
+        vec3 at(float s){vec3 p=mix(mix(aA,aC,s),mix(aC,uHeart,s),s);p.x+=sin(s*9.-uDevT*7.+aS.z*6.)*.22*s*(1.-s)*3.;p.y+=cos(s*7.-uDevT*5.+aS.z*9.)*.18*s*(1.-s)*3.;return p;}
+        void main(){float s=position.x,h=clamp((uDevT-aS.x)/.9,0.,1.),t=clamp((uDevT-aS.x-1.05)/.85,0.,1.),u=mix(t*t,h*h*(3.-2.*h),s);
+          vec3 p=at(u),T=at(min(1.,u+.02))-at(max(0.,u-.02)),side=normalize(cross(T,cameraPosition-p)+1e-5);
+          p+=side*position.y*aS.y*(1.-u*.85)*(.35+.65*sin(s*3.14159))*(.55+.7*abs(sin(s*23.-uDevT*11.+aS.z*40.)));vS=u;vY=position.y;vA=step(.001,h-t);vK=aS.z;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+      fragmentShader: `uniform float uDevT,uEat;uniform sampler2D uNoise;varying float vS,vY,vA,vK;
+        void main(){float n=texture2D(uNoise,vec2(vS*3.-uDevT*1.7+vK,vY*.3+vK*3.)).r,core=1.-vY*vY;
+          float blob=smoothstep(.42,.72,n);vec3 c=mix(vec3(.80,.19,.015),vec3(.45,.015,.02),smoothstep(.2,.9,vS))*core*(.12+1.1*blob)+vec3(.9,.45,.12)*pow(core,4.)*smoothstep(.68,.9,n);
+          gl_FragColor=vec4(c*vA*(1.-smoothstep(.9,1.,uEat)),1.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }` }));
+    ribbons.frustumCulled = false; ribbons.renderOrder = 105; ribbons.name = 'entita-lava'; world.add(ribbons); world.visible = fade.visible = false;
+    // da dove si strappa: fra i piedi di chi guarda (anche appena dietro) e lei, e dalla colata sotto di lei
+    plan = (eye, floor, lava) => {
+      let sd = 4711; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647), dx = heartOf.x - eye.x, dz = heartOf.z - eye.z, D = Math.hypot(dx, dz) || 1, fx = dx / D, fz = dz / D;
+      const ground = (along, lat, y) => [eye.x + fx * along - fz * lat, y, eye.z + fz * along + fx * lat];
+      from = Array.from({ length: RN }, (_, i) => {
+        const side = r() < .5 ? -1 : 1, spin = [(r() - .5) * 9, (r() - .5) * 9, (r() - .5) * 9], a = r() * 6.28;
+        if (i % 6 === 0) return { p: ground(-2 + r() * 2.5, side * (.55 + r() * .9), floor + .2), t0: .25 + r() * 1.5, d: 1.3 + r() * .4, size: .07 + r() * .13, up: .9 + r() * .9, a, w: r() * .5, spin };   // ti passano accanto
+        if (i % 3 === 0) return { p: [lava.x + (r() - .5) * 7, lava.y + .1, lava.z + (r() - .5) * 7], t0: .1 + r() * 2, d: 1.05 + r() * .5, size: .12 + r() * r() * .5, up: .5 + r() * 2.5, a, w: .4 + r() * 1.4, spin };
+        const along = 1.5 + Math.pow(r(), 1.3) * D * .65;
+        return { p: ground(along, side * (.3 + r() * (.8 + along * .22)), floor + .05), t0: .1 + r() * 2, d: 1.05 + r() * .55, size: r() < .1 ? .25 + r() * .2 : .05 + r() * r() * .17, up: .4 + r() * 2, a, w: .3 + r(), spin };
+      });
+      const g = ribbons.geometry, A = g.attributes.aA, C = g.attributes.aC, S = g.attributes.aS;
+      for (let i = 0; i < A.count; i++) {
+        const far = i % 4 !== 3, lat = (i % 8 < 4 ? -1 : 1) * (.8 + r() * 2.2), a = far ? [lava.x + (r() - .5) * 8, lava.y, lava.z + (r() - .5) * 8] : ground(4 + r() * D * .4, lat, floor);
+        A.setXYZ(i, ...a); C.setXYZ(i, (a[0] + heartOf.x) / 2 - fz * (r() - .5) * 6, a[1] + (heartOf.y - a[1]) * (.2 + r() * .7), (a[2] + heartOf.z) / 2 + fx * (r() - .5) * 6); S.setXYZ(i, .15 + i / A.count * 1.5 + r() * .2, far ? .13 + r() * .2 : .035 + r() * .045, r());
+      }
+      A.needsUpdate = C.needsUpdate = S.needsUpdate = true;
     };
   }
+  const pm = new THREE.Matrix4(), pq = new THREE.Quaternion(), pe = new THREE.Euler(), pv = new V3(), ps = new V3(), lift = new V3();
+  const fly = (time) => {   // ogni sasso: trema e si stacca, sale, poi accelera dentro il petto rimpicciolendo
+    from.forEach((o, i) => {
+      const u = clamp((time - o.t0) / o.d, 0, 1), up = 1 - (1 - Math.min(1, u / .42)) ** 3, w = clamp((u - .3) / .7, 0, 1) ** 2.3, jit = (1 - w) * .04 * Math.sin(time * 47 + i);
+      lift.set(o.p[0] + jit, o.p[1] + o.up * up, o.p[2] - jit); pv.lerpVectors(lift, heartOf, w);
+      const sw = Math.sin(w * Math.PI) * o.w; pv.x += Math.cos(o.a + w * 4) * sw; pv.y += Math.sin(o.a + w * 4) * sw * .7;
+      const k = u <= 0 || u >= 1 ? 0 : o.size * smoothstep(u, 0, .08) * (1 - .93 * smoothstep(w, .55, 1));
+      pm.compose(pv, pq.setFromEuler(pe.set(o.spin[0] * u, o.spin[1] * u, o.spin[2] * u)), ps.setScalar(k)); rocks.setMatrixAt(i, pm);
+    });
+    rocks.instanceMatrix.needsUpdate = true;
+  };
   const SN = low ? 30 : 56, SS = 14, sG = new THREE.InstancedBufferGeometry(); { const p = [], idx = [], a = new Float32Array(SN * 3); for (let i = 0; i <= SS; i++) p.push(i / SS, -1, 0, i / SS, 1, 0); for (let i = 0; i < SS; i++) { const k = i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } for (let i = 0; i < SN * 3; i++) a[i] = rnd(); sG.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); sG.setIndex(idx); sG.setAttribute('aR', new THREE.InstancedBufferAttribute(a, 3)); sG.instanceCount = SN; }
   const streaks = add(sG, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending, uniforms: { ...U, uHeart: dust.material.uniforms.uHeart },
     vertexShader: `attribute vec3 aR;uniform float uDevT,uEat,uFlash;uniform vec3 uHeart;varying float vA,vH,vY;
@@ -231,7 +275,7 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
     fragmentShader: `varying float vA,vH,vY;void main(){gl_FragColor=vec4(mix(vec3(.72,.78,1.),vec3(1.,.36,.24),smoothstep(.45,.95,vH))*vA*(1.-vY*vY)*.85,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
-    }` }), 8); streaks.name = 'entita-scie'; streaks.visible = false; if (warp) warp.visible = false;
+    }` }), 8); streaks.name = 'entita-scie'; streaks.visible = false;
 
   // ---------------------------------------------------------------- tentacoli: catene che inseguono il corpo (movimento vero, non un ciclo)
   const TN = low ? 10 : 14, SIDES = 6, RINGS = low ? 26 : 38;
@@ -261,7 +305,7 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
         }` }), 0, parent); tent.name = 'entita-tentacoli'; status.triangles += RINGS * SIDES * 2 * TN; }
 
   // con suck: lo sfondo si disegna, si risucchia (90), poi lei (100+), che resta intera. Le parti opache passano fra le trasparenti, senza cambiare aspetto.
-  const above = () => { for (const root of [group, tent]) root.traverse((o) => { if (!o.material || o === warp || o.userData.above) return; o.userData.above = true; o.renderOrder += 100; o.material.transparent = true; o.material.forceSinglePass = true; }); if (warp) warp.renderOrder = 90; };
+  const above = () => { for (const root of [group, tent]) root.traverse((o) => { if (!o.material || o === fade || o.userData.above) return; o.userData.above = true; o.renderOrder += 100; o.material.transparent = true; o.material.forceSinglePass = true; }); if (fade) fade.renderOrder = 90; };
 
   E.ready = (async () => {
     try {
@@ -337,13 +381,15 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
   E.set = (name, k = 1.6) => { speed = k; for (const n in goal) goal[n] = n === name ? 1 : 0; };
   E.power = (v) => { powerGoal = v; }; E.show = (v, now) => { showGoal = v; if (now) U.uShow.value = v; };
   E.tuck = (v) => { tuck = v; }; E.sway = (v) => { sway = v; }; E.gaze = (v, rate = 1.8) => { gaze = v; gazeRate = rate; }; E.eyes = (v) => { U.uEyes.value = v; if (eyes) eyes.visible = v > .004; }; E.whole = (v) => { U.uWhole.value = v ? 1 : 0; }; E.lava = (y, k) => { U.uLava.value.set(y, k); }; E.noise = noise;
-  const devourEnd = () => { dev = -1; U.uEat.value = U.uFlash.value = 0; streaks.visible = false; if (warp) { warp.visible = false; frame?.free(); frame = null; } U.uEyes.value = eyesBase; if (eyes) eyes.visible = eyesBase > .004; };
-  E.devour = (v) => { if (!v) { if (dev >= 0) devourEnd(); return; } if (dev < 0) eyesBase = U.uEyes.value; dev = 0; streaks.visible = true; if (warp) warp.visible = true; };
+  const devourEnd = () => { dev = -1; U.uEat.value = U.uFlash.value = 0; streaks.visible = false; if (world) world.visible = fade.visible = false; from = null; U.uEyes.value = eyesBase; if (eyes) eyes.visible = eyesBase > .004; };
+  // at = { eye, floor, lava }: da dove strappare il mondo (posizione di chi guarda, quota del suolo, punto della colata)
+  E.devour = (v, at) => { if (!v) { if (dev >= 0) devourEnd(); return; } if (dev < 0) eyesBase = U.uEyes.value; dev = 0; streaks.visible = true; if (world && at) { E.heart.getWorldPosition(heartOf); plan(at.eye, at.floor, at.lava); fly(0); world.visible = fade.visible = true; } };
   const devour = (dt) => {   // 0-3 s il buio avanza, 3.4-4.2 buio con i soli occhi, poi il lampo e torna a guardarti
     dev += dt; const out = dev > 4.2; const eat = out ? Math.exp(-(dev - 4.2) * 5) : .86 * smoothstep(dev, .15, 3) + .14 * smoothstep(dev, 3, 3.45);
     U.uDevT.value = dev; U.uEat.value = eat; U.uFlash.value = out ? Math.exp(-(dev - 4.2) * 2.6) : 0;
     const ey = Math.max(eyesBase, out ? eat : smoothstep(eat, .55, .95)); U.uEyes.value = ey; if (eyes) eyes.visible = ey > .004;
     if (out && goal.apre) { E.set('quiete', 1.4); powerGoal = 0; }
+    if (from) fly(dev);
     if (dev > 5.8) devourEnd();
   };
   E.dark = (v) => { U.uDark.value = v; }; E.torch = (v) => { U.uTorch.value = v; };
@@ -364,10 +410,10 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
     group.updateMatrixWorld(true); E.heart.getWorldPosition(heartW); solve(dt); dust.material.uniforms.uHeart.value.copy(heartW); U.uPix.value = dust.material.uniforms.uPix.value = viewH / (2 * Math.tan(camera.fov * Math.PI / 360));
     const head = B.testa; for (let i = 0; i < SH; i++) { const d = shD[i], a = d.a + t * d.w * (1 + power * 2), r = d.r * (1 + .06 * Math.sin(t * .7 + d.p)) * (.35 + .65 * smoothstep(U.uShow.value, .4, 1)); eul.set(d.tilt + t * d.w * 2, a, .5 * Math.sin(d.p + t * .3)); mtx.compose(tmp.set(Math.cos(a) * r, d.y + .03 * Math.sin(t * .9 + d.p), Math.sin(a) * r * .8 - .05), qt.setFromEuler(eul), sc.setScalar(d.s * smoothstep(U.uShow.value, .35, .9))); shards.setMatrixAt(i, mtx); } shards.instanceMatrix.needsUpdate = true; void head; void size;
   };
-  E.roots = [group, tent]; E.dispose = () => { for (const r of E.roots) { r.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); r.removeFromParent(); } noise.dispose(); rTex.dispose(); tTex.dispose(); material?.uniforms.uCol.value.dispose(); material?.uniforms.uRel.value.dispose(); };
+  E.roots = world ? [group, tent, world] : [group, tent]; E.dispose = () => { for (const r of E.roots) { r.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); r.removeFromParent(); } noise.dispose(); rTex.dispose(); tTex.dispose(); material?.uniforms.uCol.value.dispose(); material?.uniforms.uRel.value.dispose(); };
   E.prepare = async (renderer, scene, camera) => {
     if (!(await E.ready)) return false; const was = group.visible; for (const x of [material.uniforms.uCol.value, material.uniforms.uRel.value, noise, rTex]) renderer.initTexture(x);
-    const eyeWas = eyes.visible; group.visible = tent.visible = eyes.visible = true; try { if (renderer.compileAsync) { const a = renderer.compileAsync(group, camera, scene), b = renderer.compileAsync(tent, camera, scene); group.visible = tent.visible = was; eyes.visible = eyeWas; await a; await b; } else { renderer.compile(group, camera, scene); renderer.compile(tent, camera, scene); } } finally { group.visible = tent.visible = was; eyes.visible = eyeWas; } return true;
+    const eyeWas = eyes.visible; group.visible = tent.visible = eyes.visible = true; if (world) await renderer.compileAsync?.(world, camera, scene); try { if (renderer.compileAsync) { const a = renderer.compileAsync(group, camera, scene), b = renderer.compileAsync(tent, camera, scene); group.visible = tent.visible = was; eyes.visible = eyeWas; await a; await b; } else { renderer.compile(group, camera, scene); renderer.compile(tent, camera, scene); } } finally { group.visible = tent.visible = was; eyes.visible = eyeWas; } return true;
   };
   return E;
 }
