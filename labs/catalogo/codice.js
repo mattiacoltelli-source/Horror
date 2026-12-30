@@ -1,6 +1,9 @@
 // Gli oggetti che non sono file .glb: li costruisce il codice del gioco. Ogni voce: [id, nome, modulo, come si crea(modulo, ctx) -> Object3D | {group}]
 import * as THREE from 'three';
 
+// un pezzo del kit del villaggio (labs/patibolo): aspetta le texture prima di mostrarlo
+async function villaggio(m, c, pezzo, opzioni) { const kit = m.createKit(); c.group.add(kit.piece(pezzo, opzioni)); await kit.ready; }
+
 export const CODICE = [
   ['rosario', 'Rosario spezzato', 'world/rosary.js', (m, c) => m.createBrokenRosary(c.group, { x: 0, y: 0, z: 0 })],
   ['quadro-elettrico', 'Quadro elettrico', 'world/electrical-panel.js', (m, c) => m.createElectricalPanel(c.group, c.mats(), { x: 0, y: 1.4, z: 0 })],
@@ -46,11 +49,21 @@ export const CODICE = [
     }
     return r; }],
   ['portale', 'Portale a terra', 'world/portal.js', (m, c) => { const P = m.createPortal({ group: c.group, x: 0, z: 0 }); P.openIt(); return { group: c.group, update: (dt, t) => P.update(dt, t) }; }],
+  ['patibolo', 'Patibolo con cappi', 'labs/patibolo/kit.js', (m, c) => villaggio(m, c, 'patibolo')],
+  ['casa-graticcio', 'Casa a graticcio (tetto a punta)', 'labs/patibolo/kit.js', (m, c) => villaggio(m, c, 'casa', { w: 6, floors: 3, roof: 'gable', seed: 7, sides: [1, -1], lamp: 1 })],
+  ['casa-lunga', 'Casa a graticcio (con abbaino)', 'labs/patibolo/kit.js', (m, c) => villaggio(m, c, 'casa', { w: 6.4, floors: 2, roof: 'side', seed: 11, awning: true, sides: [1, -1] })],
+  ['lampione', 'Lampione di legno', 'labs/patibolo/kit.js', (m, c) => villaggio(m, c, 'lampione')],
+  ['carro', 'Carro', 'labs/patibolo/kit.js', (m, c) => villaggio(m, c, 'carro')],
+  ['botte', 'Botte', 'labs/patibolo/kit.js', (m, c) => villaggio(m, c, 'botte')],
+  ['cassa', 'Cassa', 'labs/patibolo/kit.js', (m, c) => villaggio(m, c, 'cassa')],
+  ['stendardo', 'Stendardo strappato', 'labs/patibolo/kit.js', (m, c) => villaggio(m, c, 'stendardo')],
+  ['insegna-corvo', 'Insegna del corvo', 'labs/patibolo/kit.js', (m, c) => villaggio(m, c, 'insegna')],
+  ['bando', 'Bando di condanna', 'labs/patibolo/kit.js', (m, c) => villaggio(m, c, 'bando')],
 ];
 
 // costruisce una voce e torna { object, tick(t, dt) }
 export async function costruisci(voce, shared) {
-  const [, , file, make] = voce, m = await import('../../js/' + file), group = new THREE.Group();
+  const [, , file, make] = voce, m = await import((file.startsWith('labs/') ? '../../' : '../../js/') + file), group = new THREE.Group();
   const ctx = { group, mats: () => shared.mats ??= shared.makeMaterials(), tex: (u) => { const t = new THREE.TextureLoader().load(u); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; },
     stone: () => shared.stone ??= new THREE.MeshStandardMaterial({ map: ctx.tex('assets/tex/stone_c.jpg'), roughness: .95 }) };
   let r = await make(m, ctx);

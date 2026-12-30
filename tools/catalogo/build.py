@@ -61,16 +61,17 @@ for f in sorted(glob.glob('assets/models/**/*.glb', recursive=True)):
     k = os.path.basename(f)[:-4]
     voce('oggetti', 'Modelli (.glb)', 'glb', NOMI.get(k, leggibile(f)), file=f, kb=kb(f))
 CREATURE_CODICE = {'creatura-vetro', 'coro', 'angelo-caduto', 'pacman', 'demone-pacman', 'entita', 'occhio'}
-EXTRA = {'angelo-caduto': dict(attesa=9), 'entita': dict(attesa=6, inquadra=[2.0, 9.0], az=0), 'pacman': dict(az=0), 'demone-pacman': dict(az=0), 'creatura-vetro': dict(az=0), 'portale': dict(attesa=4, el=.6), 'nicchia': dict(az=1.9), 'cornice-porta': dict(az=.3), 'sigillo': dict(az=0, el=.6), 'rose': dict(az=1.57), 'specchio': dict(az=.3), 'ascensore': dict(az=3.6)}
+EXTRA = {'angelo-caduto': dict(attesa=9), 'entita': dict(attesa=6, inquadra=[2.0, 9.0], az=0), 'pacman': dict(az=0), 'demone-pacman': dict(az=0), 'creatura-vetro': dict(az=0), 'portale': dict(attesa=4, el=.6), 'patibolo': dict(az=.5), 'casa-graticcio': dict(az=.45), 'casa-lunga': dict(az=.45), 'insegna-corvo': dict(az=0), 'stendardo': dict(az=0), 'bando': dict(az=0), 'nicchia': dict(az=1.9), 'cornice-porta': dict(az=.3), 'sigillo': dict(az=0, el=.6), 'rose': dict(az=1.57), 'specchio': dict(az=.3), 'ascensore': dict(az=3.6)}
 src = open(f'{HOME}/codice.js').read()
-for ident, nome, mod in re.findall(r"^  \['([a-z-]+)', '((?:[^'\\]|\\.)*)', 'world/([a-z-]+\.js)'", src, re.M):
+for ident, nome, mod in re.findall(r"^  \['([a-z-]+)', '((?:[^'\\]|\\.)*)', '((?:world|labs/[a-z]+)/[a-z-]+\.js)'", src, re.M):
     c = ident in CREATURE_CODICE
-    voce(P if c else 'oggetti', 'Creature' if c else 'Costruiti dal codice', 'codice', nome, ident, codice=ident, modulo=f'js/world/{mod}', **EXTRA.get(ident, {}))
+    kit = mod.startswith('labs/')
+    voce(P if c else 'oggetti', 'Creature' if c else 'Kit del villaggio' if kit else 'Costruiti dal codice', 'codice', nome, ident, codice=ident, modulo=mod if kit else f'js/{mod}', **EXTRA.get(ident, {}))
 for k, n in [('angelo', 'angelo'), ('santo', 'santo'), ('senzatesta', 'senza testa'), ('suora', 'suora')]:
     voce('oggetti', 'Costruiti dal codice', 'codice', f'Statua: {n}', f'statua-{k}', codice=f'statua-{k}', modulo='js/world/statue-relief.js', az=0)
 
 # ---------------------------------------------------------------- texture e immagini
-files = sorted(f for f in sum((glob.glob(p, recursive=True) for p in ('assets/**/*.*', 'tex-lib/*.*', 'js/**/*.*', 'labs/voidblade/*.*', 'labs/valchiria/*.*')), []) if f.lower().endswith(('.jpg', '.png', '.webp')))
+files = sorted(f for f in sum((glob.glob(p, recursive=True) for p in ('assets/**/*.*', 'tex-lib/*.*', 'js/**/*.*', 'labs/voidblade/*.*', 'labs/valchiria/*.*', 'labs/patibolo/tex/*.*')), []) if f.lower().endswith(('.jpg', '.png', '.webp')))
 files = [f for f in files if not PERSONALI.search(os.path.basename(f))]
 stem = {os.path.splitext(f)[0]: f for f in files}
 usati = set()
@@ -91,13 +92,15 @@ for base_n, fn in list(stem.items()):
     short = os.path.basename(base)
     cartella = os.path.basename(os.path.dirname(base))
     nome = MATERIALI.get(short) or (leggibile(short) + ('' if cartella == 'tex' else f' ({cartella})'))
+    if base.startswith('labs/patibolo/'):
+        nome = f'{leggibile(short)} (villaggio)'
     voce('texture', 'Materiali completi (colore + rilievo)', 'materiale', nome, 'mat-' + re.sub(r'[^a-z0-9]+', '-', base.lower()), file=colore, mappe=mappe)
 
 GRUPPI = [  # (cartella o prefisso, sezione, gruppo)
     (r'^tex-lib/', 'texture', 'Libreria Poly Haven (libere, CC0)'),
     (r'^assets/tex/chapel/', 'texture', 'Cappella'), (r'^assets/tex/cattedrale/', 'texture', 'Cattedrale'), (r'^assets/tex/reliquary/', 'texture', 'Reliquiari'),
     (r'^assets/tex/organ/', 'texture', 'Carne e organi'), (r'^assets/tex/(occhio|abisso|angelo)/|^assets/tex/(eye_iris|coro_pelle|maw_flesh|creatura_vetro)', 'texture', 'Creature (pelli)'),
-    (r'^assets/models/', 'texture', 'Pelli e superfici dei modelli'), (r'^labs/|^js/world/boia/', 'texture', 'Pelli dei personaggi'),
+    (r'^labs/patibolo/', 'texture', 'Villaggio del patibolo'), (r'^assets/models/', 'texture', 'Pelli e superfici dei modelli'), (r'^labs/|^js/world/boia/', 'texture', 'Pelli dei personaggi'),
     (r'^assets/tex/(cellar_|floor|pacman_rock|crypt_|morgue_|rust|ward_|cosmic_ground|cosmic_lava|planet_ground|mg_|wallpaper|alt_stone|agnese_linen|pt_)', 'texture', 'Superfici'),
     (r'^assets/tex/statue/', 'immagini', 'Statue (sagome)'), (r'^assets/tex/pic_mural', 'immagini', 'Murales'), (r'^assets/tex/(pic_|tv_)', 'immagini', 'Quadri e fotografie'),
     (r'^assets/tex/(wr_|sym_|blood_)', 'immagini', 'Scritte e simboli di sangue'), (r'^assets/tex/(sky_|cosm|planet_|night_bg|hall_bg|bath_bg|space_)', 'immagini', 'Cieli e sfondi'),
