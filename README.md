@@ -161,7 +161,6 @@ Quindici secondi dopo che il boia sul patibolo non si vede più, la casa in fond
 
 - `js/events/fire-colossus.js`: regia e tempi (`WAIT`, `UP`, `OPEN`, `REACH`, `STRIKE`). `js/world/colosso.js`: corpo con ossa, lava che scorre, cuore a imbuto, fumo, faville, macerie. `js/world/hell-fire.js`: il fuoco degli inferi (rumore 3D nello spazio, niente foto; rosso cupo e fumo, qualche radice blu). `js/audio/colosso.js`: voce generata dal browser.
 - La sua luce sul villaggio usa luci che ci sono già (`town.glow`, `town.borrow()` in `labs/patibolo/villaggio.js`): nessuno shader si ricompila durante la scena.
-- Bracieri, travi e case che ardono nel villaggio usano lo stesso fuoco (`hell` in `labs/patibolo/fuoco.js`): una sola chiamata di disegno, stesso shader del colosso. `?incendi=0` lascia solo le braci.
 - Il corpo viene dalle tavole dell'autore: `tools/colosso/ritaglio.py` (via il fondo) → `corpo.py` (volume, ossa, verso della lava). Uscita in `assets/models/colosso/`, circa 750 KB.
 
 ## I veli dei due archi (tutte le versioni)

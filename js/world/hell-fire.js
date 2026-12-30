@@ -19,28 +19,20 @@ export function hellNoise() {
   noise = new THREE.Data3DTexture(a, N, N, N); noise.format = THREE.RGFormat; noise.wrapS = noise.wrapT = noise.wrapR = THREE.RepeatWrapping; noise.minFilter = noise.magFilter = THREE.LinearFilter; noise.unpackAlignment = 1; noise.needsUpdate = true; return noise;
 }
 
-// pezzi comuni: nebbia, uscita del colore, quadrati a istanze
-export const FOG = `uniform vec3 uFog; uniform float uDens; float mist(vec3 w){ float d=distance(w,cameraPosition)*uDens; return 1.-exp(-d*d); }`;
-export const OUT = `
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>`;
-export const quadSet = (n, sizes) => { const q = new THREE.PlaneGeometry(2, 2), g = new THREE.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); for (const [k, s] of Object.entries(sizes)) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(n * s), s)); g.instanceCount = n; return g; };
-
 export const HELL = `
   vec3 ember(float h){ vec3 c=mix(vec3(.006,.004,.0035),vec3(.085,.0045,.001),smoothstep(.02,.28,h)); c=mix(c,vec3(.40,.026,.0025),smoothstep(.25,.52,h)); c=mix(c,vec3(.95,.125,.008),smoothstep(.50,.80,h)); return mix(c,vec3(1.45,.40,.045),smoothstep(.82,1.12,h)); }
   // fuoco freddo: blu notte, appena azzurro dove brucia di piu'
   vec3 frost(float h){ vec3 c=mix(vec3(.003,.004,.008),vec3(.002,.010,.040),smoothstep(.02,.30,h)); c=mix(c,vec3(.004,.040,.17),smoothstep(.30,.65,h)); return mix(c,vec3(.03,.19,.55),smoothstep(.65,1.10,h)); }`;
 
-// fine: grana minima del rumore; piu' piccola per i fuochi bassi, che altrimenti sembrano coni lisci
-export function createHellFire({ uniforms, fine = .55, fog, out, low, add, quadSet, parent }) {
-  const material = new THREE.ShaderMaterial({ uniforms: { ...uniforms, uN: { value: hellNoise() }, uFine: { value: fine } }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+export function createHellFire({ uniforms, fog, out, low, add, quadSet, parent }) {
+  const material = new THREE.ShaderMaterial({ uniforms: { ...uniforms, uN: { value: hellNoise() } }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     // aA = piede (o centro) + seme; aB = mezza larghezza, altezza, forza; aC = palla di fuoco (0 lingua, 1 palla), quanto il rumore viaggia con lei (x), calore, quanto e' blu alla radice
     vertexShader: `attribute vec4 aA; attribute vec3 aB; attribute vec4 aC; uniform float uT; varying vec2 vU; varying vec3 vW,vK; varying vec4 vC; varying float vS;
       void main(){ vU=uv; vS=aA.w; vK=vec3(aB.z,aB.y,aB.x); vC=aC; vec3 r=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
         vW=aA.xyz+r*(position.x*aB.x+(1.-aC.x)*sin(uT*1.3+aA.w*17.)*.10*aB.y*uv.y*uv.y)+vec3(0.,(uv.y-.5*aC.x)*aB.y,0.); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
-    fragmentShader: `precision highp sampler3D; uniform sampler3D uN; uniform float uT,uFine; varying vec2 vU; varying vec3 vW,vK; varying vec4 vC; varying float vS; ${HELL} ${fog}
+    fragmentShader: `precision highp sampler3D; uniform sampler3D uN; uniform float uT; varying vec2 vU; varying vec3 vW,vK; varying vec4 vC; varying float vS; ${HELL} ${fog}
       void main(){
-        float big=clamp(vK.y*.30,uFine,2.2), y=vU.y, ax=abs(vU.x*2.-1.); vec2 q=vU*2.-1.;
+        float big=clamp(vK.y*.30,.55,2.2), y=vU.y, ax=abs(vU.x*2.-1.); vec2 q=vU*2.-1.;
         vec3 p=vec3(vW.x-vC.y,vW.y,vW.z)*vec3(.115,.060,.115)/sqrt(big)*1.55; p.y=mix(p.y,p.y*1.8,vC.x)-uT*mix(.34,.10,vC.x)/sqrt(big); p.x+=vS*.02;
         float a=texture(uN,p).r; vec3 w=p*vec3(2.9,1.7,2.9)+vec3(a*.55,-uT*.16,a*.35); vec2 b=texture(uN,w).rg; float f=${low ? 'b.g' : 'texture(uN,w*vec3(2.6,1.25,2.6)+vec3(b.r*.45,-uT*.22,0.)).g'};
         float rid=1.-abs(2.*b.r-1.), n=a*.50+b.r*.26+f*.24;

@@ -47,7 +47,7 @@ export function skyEnvironment(renderer, town) {
 }
 
 // night: notte quasi nera, nebbia fitta che si confonde col cielo, un po' di pioggia anche nel quartiere. far: i fondali lontani.
-export function createVillaggio({ low = false, base, night = false, far = true, colosso = false, inferno = false } = {}) {
+export function createVillaggio({ low = false, base, night = false, far = true, colosso = false } = {}) {
   const kit = createKit(base ? { base } : {}), group = new THREE.Group(); group.name = 'villaggio';
   const B = kit.builder();
 
@@ -80,7 +80,7 @@ export function createVillaggio({ low = false, base, night = false, far = true, 
   let casa = null;
   if (H) { const W = kit.builder(); crater(W, 52.6, -1.3); casa = { intact: H.finish(), fallen: W.finish() }; casa.fallen.visible = false; group.add(casa.intact, casa.fallen); (R.fires ??= []).push(...(H.fires ?? [])); R.lights.push(...H.lights); }
   const fires = R.fires, lanterns = [...B.lights, ...R.lights];
-  const fuoco = createFuoco(fires, { low, kit, hell: inferno && { keep: (f) => !(colosso && f.p.x > 49 && f.p.x < 55 && f.p.y > 5) } }); group.add(fuoco.group);
+  const fuoco = createFuoco(fires, { low, kit }); group.add(fuoco.group);
 
   const sign = kit.sign(1.35); sign.position.set(3.32, 4.45, 11.2); sign.rotation.y = PI; group.add(sign);
   const banners = [[-4.4, 6.9, -7.2, 3.1], [-2.45, 5.55, -10.45, 2.6], [4.3, 5.6, -7.98, 2.8]].map(([x, y, z, h]) => { const m = kit.banner(h); m.position.set(x, y, z); group.add(m); return m; });
@@ -258,7 +258,7 @@ export function createVillaggio({ low = false, base, night = false, far = true, 
     fog.color.set(0x1a2227); fog.getRGB?.(veil); veil.copy(fog.color).convertLinearToSRGB(); sky.uniforms.uVeil.value.set(veil.r, veil.g, veil.b);
     api.fog.density0 = .058; hemi.intensity = .95; hemi.color.set(0x7688a4); hemi.groundColor.set(0x191412); moon.intensity = .38; moon.color.set(0x8fa6cc); fill.intensity = .1;
     mist.uniforms.uColor.value.set(0x35424a); bank.uniforms.uColor.value.set(0x2b363e); rainMat.uniforms.uK.value = .5; smokeMat.opacity = .08;
-    for (const s of real) { s.l.intensity *= inferno && s.spot.fire ? .8 : .55; if (inferno && s.spot.fire) s.l.color.set(0xff3a0c); }
+    for (const s of real) s.l.intensity *= .55;
     flashLight.intensity *= .45;
     if (api.glow > 0) {   // il colosso brucia in fondo alla piazzetta: la foschia si accende e la sua luce corre radente sulle case
       const k = Math.min(1, api.glow); fog.color.lerp(ember, k * .62); veil.copy(fog.color).convertLinearToSRGB(); sky.uniforms.uVeil.value.set(veil.r, veil.g, veil.b);
@@ -298,7 +298,6 @@ export function createVillaggio({ low = false, base, night = false, far = true, 
       flashT += dt; flash = flashT < .45 ? Math.max(0, Math.sin(flashT * 34)) * (1 - flashT / .45) : 0;
       sky.uniforms.uFlash.value = flash; flashLight.intensity = flash * 2.4;
       if (night) darken();
-      if (fuoco.inferno) { fuoco.inferno.U.uFog.value.copy(fog.color); fuoco.inferno.U.uDens.value = this.fog.density0 * .55; }
     },
   };
   return api;
