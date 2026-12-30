@@ -74,7 +74,7 @@ export function createVillaggio({ low = false, base, night = false, far = true }
   });
   const town = B.finish(); group.add(town);
   // il quartiere bruciato ha le sue geometrie, cosi' quando non si guarda non si disegna
-  const R = kit.builder(); buildRovine(R, { far }); group.add(R.finish());
+  const R = kit.builder(); buildRovine(R, { far, closed: night }); group.add(R.finish());
   const fires = R.fires, lanterns = [...B.lights, ...R.lights];
   const fuoco = createFuoco(fires, { low, kit }); group.add(fuoco.group);
 
@@ -157,16 +157,16 @@ export function createVillaggio({ low = false, base, night = false, far = true }
   };
 
   // ---------------------------------------------------------------- nebbia bassa
-  const mist = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(0x8e9ca6) } },
+  const mist = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uC: { value: new THREE.Vector2() }, uColor: { value: new THREE.Color(0x8e9ca6) } },
     vertexShader: 'varying vec3 vW; void main(){ vW=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }',
-    fragmentShader: `uniform float uTime; uniform vec3 uColor; varying vec3 vW;
+    fragmentShader: `uniform float uTime; uniform vec2 uC; uniform vec3 uColor; varying vec3 vW;
       float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
       void main(){ vec2 p=vW.xz*.28+vec2(uTime*.07,uTime*.025)+vW.y*3.1; float v=n(p)*.65+n(p*2.7-uTime*.05)*.35; float a=smoothstep(.38,.86,v)*(.46-vW.y*.24);
-        float d=distance(vW,cameraPosition); a*=smoothstep(3.,13.,d)*(1.-smoothstep(30.,46.,length(vW.xz))); gl_FragColor=vec4(uColor,a);
+        float d=distance(vW,cameraPosition); a*=smoothstep(3.,13.,d)*(1.-smoothstep(30.,46.,length(vW.xz-uC))); gl_FragColor=vec4(uColor,a);
         #include <colorspace_fragment>
       }` });
-  for (const y of low ? [.3, .75] : [.22, .5, .82, 1.15]) { const m = new THREE.Mesh(flat(60, 60, 1), mist); m.position.y = y; m.renderOrder = 3; group.add(m); }
+  for (const y of low ? [.3, .75] : [.22, .5, .82, 1.15]) { const m = new THREE.Mesh(flat(60, 60, 1), mist); m.position.set(night ? 40 : 0, y, 0); if (night) mist.uniforms.uC.value.set(40, 0); m.renderOrder = 3; group.add(m); }
 
   // ---------------------------------------------------------------- banchi di foschia
   // volute che guardano la camera e si spengono verso terra, cosi' non tagliano il selciato
@@ -187,6 +187,7 @@ export function createVillaggio({ low = false, base, night = false, far = true }
     for (let i = 0; i < (low ? 30 : 46); i++) { const a = r() * PI * 2, d = 3.6 + Math.sqrt(r()) * 8.5; puffsAt.push(Math.cos(a) * d, .55 + r() * .75, Math.sin(a) * d * .9 - .8, r()); }
     for (let i = 0; i < 10; i++) puffsAt.push((r() - .5) * 4.4, .5 + r() * .5, 6 + i * 1.6, r());
     for (let i = 0; i < (low ? 8 : 14); i++) { const x = 21 + i * (28 / (low ? 8 : 14)); puffsAt.push(x + r() * 2, .5 + r() * .7, (r() - .5) * (x < 34 ? 5 : 15), r()); }
+    if (night) for (let i = 0; i < (low ? 22 : 44); i++) { const x = 25 + r() * 34; puffsAt.push(x, .6 + r() * r() * 2.2, (r() - .5) * (x < 34 ? 6 : 15), r()); }   // nel quartiere la foschia e' piu' fitta
     const g = new THREE.InstancedBufferGeometry(), quad = new THREE.PlaneGeometry(2, 2); g.index = quad.index; g.setAttribute('position', quad.attributes.position); g.setAttribute('uv', quad.attributes.uv);
     g.setAttribute('aPuff', new THREE.InstancedBufferAttribute(new Float32Array(puffsAt), 4)); g.instanceCount = puffsAt.length / 4;
     const banks = new THREE.Mesh(g, bank); banks.frustumCulled = false; banks.renderOrder = 3; group.add(banks);
@@ -226,7 +227,7 @@ export function createVillaggio({ low = false, base, night = false, far = true }
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         // di notte: all'orizzonte esattamente il colore della nebbia (quello che e' lontano sparisce), in alto nuvole appena visibili
-        gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(uVeil,gl_FragColor.rgb*.34,smoothstep(.06,.62,el)),uNight);
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(uVeil,gl_FragColor.rgb*.34,smoothstep(.1,.8,el)),uNight);
       }` });
   const dome = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 20), sky); dome.frustumCulled = false; dome.renderOrder = -1; group.add(dome);
   const flashLight = new THREE.DirectionalLight(0xdfe8ff, 0); flashLight.position.set(8, 20, -14); group.add(flashLight);
@@ -238,15 +239,16 @@ export function createVillaggio({ low = false, base, night = false, far = true }
 
   let t = 0, nextFlash = 7, flash = 0, flashT = 9;
   if (night) {
+    rainG.setDrawRange(0, Math.round(N * .2) * 2);   // due gocce
     back.intensity = .12; fuoco.setSmoke(false);   // al buio le colonne di fumo diventano palle marroni
     // gli aloni non bucano la nebbia: una luce lontana si spegne nel buio
     for (const m of [glowMat, airMat]) m.fog = true;
   }
   const veil = new THREE.Color();
   const darken = () => {
-    fog.color.set(0x07090d); fog.getRGB?.(veil); veil.copy(fog.color).convertLinearToSRGB(); sky.uniforms.uVeil.value.set(veil.r, veil.g, veil.b);
-    api.fog.density0 = .078; hemi.intensity = .95; hemi.color.set(0x7688a4); hemi.groundColor.set(0x191412); moon.intensity = .38; moon.color.set(0x8fa6cc); fill.intensity = .1;
-    mist.uniforms.uColor.value.set(0x0b0e12); bank.uniforms.uColor.value.set(0x0e1116); rainMat.uniforms.uK.value = .62; smokeMat.opacity = .08;
+    fog.color.set(0x1a2227); fog.getRGB?.(veil); veil.copy(fog.color).convertLinearToSRGB(); sky.uniforms.uVeil.value.set(veil.r, veil.g, veil.b);
+    api.fog.density0 = .082; hemi.intensity = .95; hemi.color.set(0x7688a4); hemi.groundColor.set(0x191412); moon.intensity = .38; moon.color.set(0x8fa6cc); fill.intensity = .1;
+    mist.uniforms.uColor.value.set(0x35424a); bank.uniforms.uColor.value.set(0x2b363e); rainMat.uniforms.uK.value = .5; smokeMat.opacity = .08;
     for (const s of real) s.l.intensity *= .55;
     flashLight.intensity *= .45;
   };

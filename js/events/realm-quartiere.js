@@ -1,4 +1,4 @@
-// L'altra realta' del primo portale: il quartiere bruciato (quello di labs/patibolo), di notte: nebbia, pioggia, torcia, braci.
+// L'altra realta' del primo portale: il quartiere bruciato (quello di labs/patibolo), di notte: nebbia fitta, due gocce, torcia, braci.
 // Si carica solo quando serve (import dinamico): le altre versioni non scaricano niente.
 import * as THREE from 'three';
 import { createWornArch } from '../world/worn-arch.js';
@@ -7,7 +7,7 @@ import { portalMask } from './realm-portal.js';
 const AT = { x: 25, z: 0 };   // in mezzo alla via, poco oltre il passaggio dalla piazza; si esce guardando verso la chiesa
 
 export async function createRealmQuartiere({ renderer, stone, door, audio, low }) {
-  const [{ createVillaggio, skyEnvironment }, { createSuono }] = await Promise.all([import('../../labs/patibolo/villaggio.js'), import('../../labs/patibolo/suono.js')]);
+  const [{ createVillaggio, skyEnvironment }, { createSuono }, { createNebbia }] = await Promise.all([import('../../labs/patibolo/villaggio.js'), import('../../labs/patibolo/suono.js'), import('../../labs/patibolo/nebbia.js')]);
   const town = createVillaggio({ low, night: true, far: false }); await town.ready;
   town.setRain(true); town.setFlames(false);
   const scene = new THREE.Scene(); scene.name = 'quartiere'; scene.add(town.group); scene.fog = town.fog; town.fog.density0 = town.fog.density;
@@ -27,16 +27,13 @@ export async function createRealmQuartiere({ renderer, stone, door, audio, low }
     }
     for (let k = 0; k < 16; k++) { const d = .12 + rnd(k + 70) * .2, s = k % 2 ? 1 : -1; B.box('pietra', d, d * .6, d * 1.2, x + .35 + rnd(k + 2) * .7, d * .2, AT.z + s * (hw + .2 + rnd(k + 13) * 2.4), { ry: rnd(k) * 3, rz: rnd(k + 3) * .3 }); }   // blocchi caduti
   });
-  scene.add(B.finish());
+  const wall = B.finish(); scene.add(wall);
   const arch = createWornArch({ stone, side: -1, wallX: -AT.x, centerZ: AT.z, radius: hw, spring: door.spring, seed: 47, reference: true }); scene.add(arch); await arch.ready;
+  arch.traverse((o) => o.material?.color.multiplyScalar(.55));   // i materiali dell'arco sono suoi: di qua sta al buio
+  const nebbia = createNebbia(); for (const o of [town.group, wall, arch]) nebbia.apply(o);
   const mask = portalMask(door, AT.x, AT.z, 1); scene.add(mask);
-  // porte e finestre vuote: nere davvero, o la torcia le fa sembrare pannelli lisci
-  const hole = new THREE.MeshBasicMaterial({ color: 0x010102 });
-  town.group.traverse((o) => { if (o.isMesh && (o.material === town.kit.materials.vuota || o.material === town.kit.materials.buia)) o.material = hole; });
-  // la chiesa e' solo una facciata: dentro il portone e le finestre c'e' buio, non il cielo
-  const dark = new THREE.Mesh(new THREE.PlaneGeometry(11, 5.7), hole); dark.rotation.y = -Math.PI / 2; dark.position.set(62.6, 2.85, 2); scene.add(dark);
   // la torcia in mano, come nel tunnel
-  const torch = new THREE.SpotLight(0xfff1d6, 60, 26, .64, 1, 1.65); scene.add(torch, torch.target);
+  const torch = new THREE.SpotLight(0xfff1d6, 36, 26, .64, 1, 1.3); scene.add(torch, torch.target);
   const ahead = new THREE.Vector3();
 
   // si cammina solo fra le case: la via, la piazzetta, il vicolo e il sagrato. Oltre non c'e' niente, e non ci si arriva
@@ -53,8 +50,9 @@ export async function createRealmQuartiere({ renderer, stone, door, audio, low }
     update(dt, camera, eye = camera) {
       time += dt; town.update(dt, camera); scene.fog.density = town.fog.density0;
       ahead.set(0, 0, -1).applyQuaternion(eye.quaternion);
-      torch.position.set(.14, -.12, .1).applyQuaternion(eye.quaternion).add(eye.position); torch.target.position.copy(eye.position).addScaledVector(ahead, 4); torch.target.updateMatrixWorld();
-      torch.intensity = 60 * (.95 + .05 * Math.sin(time * 13) * Math.sin(time * 4.7));
+      torch.position.set(.14, -.12, .65).applyQuaternion(eye.quaternion).add(eye.position); torch.target.position.copy(eye.position).addScaledVector(ahead, 4); torch.target.updateMatrixWorld();
+      torch.intensity = 36 * (.95 + .05 * Math.sin(time * 13) * Math.sin(time * 4.7));
+      nebbia.update(dt, torch.intensity / 36);
       suono.update(dt, camera);
     },
     move(px, pz, fromX, fromZ) {   // si scivola lungo i muri: un asse alla volta
@@ -62,9 +60,9 @@ export async function createRealmQuartiere({ renderer, stone, door, audio, low }
       return [nx, free(nx, pz) ? pz : fromZ];
     },
     floor: town.floor,
-    enter() { on = true; suono.start(); suono.setFlames(false); suono.setRain(1); suono.level(1); },
+    enter() { on = true; suono.start(); suono.setFlames(false); suono.setRain(.3); suono.level(1); },
     leave() { on = false; suono.level(level); },
     // dal tunnel: davanti al vano si comincia a sentire il vento di la'
-    near(k) { if (on) return; const v = k * k * .45; if (Math.abs(v - level) < .01) return; level = v; if (v > 0) { suono.start(); suono.setRain(1); } suono.level(v); },
+    near(k) { if (on) return; const v = k * k * .45; if (Math.abs(v - level) < .01) return; level = v; if (v > 0) { suono.start(); suono.setRain(.3); } suono.level(v); },
   };
 }

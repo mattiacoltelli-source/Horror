@@ -100,9 +100,9 @@ export function ruin(B, { w = 6, d = 5, seed = 1, floors = 2, roof = true, chimn
 }
 
 // casa ancora in piedi: annerita, tetto sfondato, fuoco dietro le finestre
-export function scorched(B, { seed = 1, w = 6, d = 5, floors = 2, roof = 'gable', holes = .34, burning = false, sides = [1, -1], chimney = true } = {}) {
+export function scorched(B, { seed = 1, w = 6, d = 5, floors = 2, roof = 'gable', holes = .34, burning = false, sides = [1, -1], chimney = true, closed = false } = {}) {
   const r = rng(seed * 53 + 9), top = 2.9 + floors * 2.55, front = .32 * floors;
-  B.scorched(() => B.house({ w, d, floors, roof, seed, sides, chimney, holes, lit: burning ? .6 : .16, door: r() - .5, walk: .9 }), burning ? undefined : { porta: 'vuota' });
+  B.scorched(() => B.house({ w, d, floors, roof, seed, sides, chimney, holes, lit: burning ? .6 : .16, door: r() - .5, walk: .9 }), closed ? { porta: 'porta_arsa', buia: 'sbarrata' } : burning ? undefined : { porta: 'vuota' });
   // il fuoco esce dal tetto sfondato solo dove la casa brucia ancora; altrove resta il fumo
   if (burning) { fire(B, -w * .2, top + .1, front - 1.2, 1.6, 2.6); fire(B, w * .2, top + .6, -d * .5, 1.8, 2.9); }
   else smoke(B, (r() - .5) * w * .4, top + .4, -d * .4);
@@ -127,19 +127,26 @@ export function beamPile(B, x, z, seed, flame = true) {
   }
 }
 
+// cerchione di una ruota: la venatura corre lungo il cerchio
+function rim(B, radius, tube, sides, steps, arc = PI * 2) {
+  const g = new THREE.TorusGeometry(radius, tube, sides, steps, arc), uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i) * tube * 2 * PI / 1.3, uv.getX(i) * radius * arc / 1.3);
+  B.shape('legno_carro', g);
+}
+
 export function slatCart(B, x, z, turn = 0) {
   B.at(x, 0, z, turn, () => B.burnt(() => {
     B.place(0, .72, 0, 0, 0, -.13, () => {
-      for (let i = 0; i < 5; i++) B.box('assi', i === 3 ? 1.6 : 2.3, .08, .22, i === 3 ? -.35 : 0, 0, -.48 + i * .24);
+      for (let i = 0; i < 5; i++) B.box('legno_carro', i === 3 ? 1.6 : 2.3, .08, .22, i === 3 ? -.35 : 0, 0, -.48 + i * .24);
       for (const s of [-1, 1]) {
-        for (let k = 0; k < 7; k++) if (!(s > 0 && k === 4)) B.box('assi', .09, k % 3 === 2 ? .3 : .55, .06, -1.05 + k * .35, k % 3 === 2 ? .15 : .28, s * .6);
-        B.box('assi', s > 0 ? 1.3 : 2.3, .09, .08, s > 0 ? -.5 : 0, .55, s * .6); B.box('assi', 2.3, .1, .08, 0, .1, s * .6);
-        B.strut([1.1, -.02, s * .45], [2.5, -.5, s * .4], .1, 'carbone');
+        for (let k = 0; k < 7; k++) if (!(s > 0 && k === 4)) B.box('legno_carro', .09, k % 3 === 2 ? .3 : .55, .06, -1.05 + k * .35, k % 3 === 2 ? .15 : .28, s * .6);
+        B.box('legno_carro', s > 0 ? 1.3 : 2.3, .09, .08, s > 0 ? -.5 : 0, .55, s * .6); B.box('legno_carro', 2.3, .1, .08, 0, .1, s * .6);
+        B.strut([1.1, -.02, s * .45], [2.5, -.5, s * .4], .1, 'legno_carro');
       }
-      B.box('assi', .08, .5, 1.2, -1.15, .25, 0);
+      B.box('legno_carro', .08, .5, 1.2, -1.15, .25, 0);
     });
     for (const s of [-1, 1]) B.at(-.3, .62, s * .76, 0, () => {
-      B.shape('trave', new THREE.TorusGeometry(.6, .065, 6, 24)); for (let k = 0; k < 10; k++) { const a = k / 10 * PI * 2; B.strut([0, 0, 0], [Math.cos(a) * .58, Math.sin(a) * .58, 0], .055); }
+      rim(B, .6, .065, 6, 24); for (let k = 0; k < 10; k++) { const a = k / 10 * PI * 2; B.strut([0, 0, 0], [Math.cos(a) * .58, Math.sin(a) * .58, 0], .055, 'legno_carro'); }
       const hub = new THREE.CylinderGeometry(.11, .11, .18, 8); hub.rotateX(PI / 2); B.shape('ferro', hub);
     });
   }));
@@ -181,12 +188,12 @@ export function burningPost(B, x, z, turn = 0) {
 export function burntCart(B, x, z, turn = 0, burning = false) {
   B.at(x, 0, z, turn, () => B.burnt(() => {
     B.place(0, .5, 0, 0, 0, -.16, () => {
-      for (const [i, len] of [[0, 2], [1, 1.5], [3, 1.85], [4, 1.1]]) B.box('assi', len, .08, .2, (len - 2) / 2, 0, -.46 + i * .23, { ry: (i - 2) * .02 });
-      B.box('assi', 1.3, .3, .07, -.3, .2, -.56); B.box('assi', .07, .34, 1.1, -.98, .18, 0, { rz: .1 });
-      for (const s of [-1, 1]) B.strut([-1, -.06, s * .45], [1.9, -.12, s * .42], .09, 'carbone');
+      for (const [i, len] of [[0, 2], [1, 1.5], [3, 1.85], [4, 1.1]]) B.box('legno_carro', len, .08, .2, (len - 2) / 2, 0, -.46 + i * .23, { ry: (i - 2) * .02 });
+      B.box('legno_carro', 1.3, .3, .07, -.3, .2, -.56); B.box('legno_carro', .07, .34, 1.1, -.98, .18, 0, { rz: .1 });
+      for (const s of [-1, 1]) B.strut([-1, -.06, s * .45], [1.9, -.12, s * .42], .09, 'legno_carro');
     });
     // una ruota in piedi, l'altra a terra
-    const wheel = (spokes) => { B.shape('trave', new THREE.TorusGeometry(.55, .065, 5, 20, spokes === 8 ? PI * 2 : PI * 1.55)); for (let k = 0; k < spokes; k++) { const a = k / 8 * PI * 2; B.strut([0, 0, 0], [Math.cos(a) * .53, Math.sin(a) * .53, 0], .055); } const hub = new THREE.CylinderGeometry(.1, .1, .16, 8); hub.rotateX(PI / 2); B.shape('ferro', hub); };
+    const wheel = (spokes) => { rim(B, .55, .065, 5, 20, spokes === 8 ? PI * 2 : PI * 1.55); for (let k = 0; k < spokes; k++) { const a = k / 8 * PI * 2; B.strut([0, 0, 0], [Math.cos(a) * .53, Math.sin(a) * .53, 0], .055, 'legno_carro'); } const hub = new THREE.CylinderGeometry(.1, .1, .16, 8); hub.rotateX(PI / 2); B.shape('ferro', hub); };
     B.at(-.3, .56, -.72, 0, () => wheel(8));
     B.place(.5, .09, 1.05, PI / 2, .4, 0, () => wheel(5));
   }));
@@ -244,13 +251,14 @@ export function gate(B) {
 }
 
 // la chiesa: facciata squarciata e torre aperta dal fuoco (facciata in z = 0 verso +z)
-export function church(B, { tall = 0 } = {}) {
+export function church(B, { tall = 0, closed = false } = {}) {
   const rose = new THREE.Path(); rose.absarc(0, 7.1, 1.55, 0, PI * 2, true);
   stoneWall(B, [[-6, 0], [-6, 8.4], [-4.6, 8.9], [-3.6, 9.9], [-2.6, 9.4], [-1.8, 11.6], [-.7, 10.7], [.2, 12.4], [.9, 9.9], [1.7, 9.3], [2.6, 9.9], [3.4, 7.6], [4.5, 7.9], [5.1, 6.0], [6, 5.6], [6, 0]],
     [arch(0, .05, 2.8, 2.7, 4.6), rose, arch(-3.8, 2.1, 1.05, 4.1, 5.3), arch(3.8, 2.1, 1.05, 3.9, 5.0)], .8);
   for (let k = 0; k < 5; k++) { const a = k * PI / 4 + .2; const l = k === 3 ? .7 : 1.55; B.strut([-Math.cos(a) * l, 7.1 - Math.sin(a) * l, -.4], [Math.cos(a) * 1.55, 7.1 + Math.sin(a) * 1.55, -.4], .12, 'pietra_b'); }
   for (const [x, h] of [[-6, 7.6], [-2.2, 6.4], [2.2, 5.2], [6, 4.4]]) { B.box('pietra_b', .75, h, .7, x, h / 2, .32); B.box('maceria', .95, .3, .9, x, h * .55, .34); const cap = new THREE.ConeGeometry(.55, .8, 4); cap.rotateY(PI / 4); B.shape('pietra_b', cap, x, h + .4, .32); }
   for (let i = 0; i < 3; i++) B.box('maceria', 4.4 - i * .7, .16, 1.7 - i * .45, 0, .08 + i * .16, 1.1 - i * .2);
+  if (closed) portals(B);
   // navata: muri laterali rimasti a meta'
   const r = rng(91);
   for (const s of [-1, 1]) B.at(s * 5.8, 0, -4.5, PI / 2, () => wall(B, 8, r, { max: 5.5, windows: [-2, 1.5] }));
@@ -258,6 +266,19 @@ export function church(B, { tall = 0 } = {}) {
   rubble(B, 0, -4, 4.6, 3, 1.7, 33, 5);
   // torre a sinistra
   B.at(-8.7, 0, -1, 0, () => tower(B, 10 + tall));
+}
+
+// il portone e le vetrate della facciata, per quando non si deve vedere attraverso
+function portals(B) {
+  const fill = (mat, path, z, uvAt) => { const g = new THREE.ShapeGeometry(new THREE.Shape(path.getPoints(14))), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, ...uvAt(p.getX(i), p.getY(i))); B.shape(mat, g, 0, 0, z); };
+  const lead = (x0, y0, w, h) => (x, y) => [.16 + ((x - x0) / w) * .27, .16 + ((y - y0) / h) * .68];
+  fill('porta_arsa', arch(0, .02, 3.3, 2.75, 4.95), -.42, (x, y) => [(x + 1.4) / 1.4, y / 4.6]);
+  B.box('trave', .16, 4.4, .12, 0, 2.2, -.38);
+  for (const y of [1.0, 2.6]) for (const s of [-1, 1]) B.box('ferro', 1.15, .09, .05, s * .72, y, -.38);
+  for (const [x, apex] of [[-3.8, 5.3], [3.8, 5.0]]) { fill('sbarrata', arch(x, 1.9, 1.45, apex - 1.1, apex + .3), -.38, lead(x - .73, 1.9, 1.45, apex - 1.6)); B.box('pietra', .1, apex - 2.3, .14, x, (2.1 + apex - .2) / 2, -.3); B.box('pietra', 1.05, .09, .14, x, 3.2, -.3); }
+  const glass = new THREE.CircleGeometry(1.85, 28), uv = glass.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, .16 + uv.getX(i) * .27, .16 + uv.getY(i) * .68);
+  B.shape('sbarrata', glass, 0, 7.1, -.6);
+  B.shape('pietra', new THREE.TorusGeometry(1.62, .15, 6, 32), 0, 7.1, -.02); B.shape('pietra', new THREE.TorusGeometry(.5, .08, 5, 18), 0, 7.1, -.4);
 }
 
 // cornice ad arco sopra un vano: segue la stessa curva di arch()
@@ -342,12 +363,12 @@ export function tower(B, bell = 16) {
 }
 
 // ------------------------------------------------------------------ il quartiere
-export function buildRovine(B, { far = true } = {}) {
+export function buildRovine(B, { far = true, closed = false } = {}) {
   // il passaggio dalla piazza, in fondo alla via di destra
   B.at(20.5, 0, 0, -PI / 2, () => gate(B));
   rubble(B, 17.6, -1.9, 1.4, .8, .35, 41); rubble(B, 18.8, 2.1, 1.2, .7, .3, 42);
   // la via: case ancora in piedi ai lati, qualcuna crollata
-  const house = (x, z, turn, o) => B.at(x, 0, z, turn, () => (o.ruin ? ruin(B, o) : scorched(B, o)));
+  const house = (x, z, turn, o) => B.at(x, 0, z, turn, () => (o.ruin ? ruin(B, o) : scorched(B, { closed, ...o })));
   house(25.2, -3.6, 0, { seed: 2, w: 6.4, roof: 'side' });
   house(25.2, 3.6, PI, { seed: 8, w: 6.4, ruin: true });
   house(32, -3.7, 0, { seed: 5, w: 6.4, floors: 2, burning: true });
@@ -362,7 +383,7 @@ export function buildRovine(B, { far = true } = {}) {
   house(50.4, -7.2, -PI / 2, { seed: 31, w: 5.4, holes: .42, sides: [1] });
   house(50.4, -1.3, -PI / 2, { seed: 34, w: 6.0, roof: 'side', burning: true, sides: [] });
   house(50.4, 7.8, -PI / 2, { seed: 38, w: 5.6, burning: false, sides: [-1] });
-  B.at(61.5, 0, 2, -PI / 2, () => church(B, { tall: 6 }));
+  B.at(61.5, 0, 2, -PI / 2, () => church(B, { tall: 6, closed }));
   // carri, botti, casse, la campana caduta dalla torre
   slatCart(B, 41.8, .9, 2.6);
   burntCart(B, 28.6, 2.0, .25, true); burntCart(B, 41.6, -7.3, -2.3);

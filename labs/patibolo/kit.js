@@ -132,12 +132,16 @@ export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
     rogo: opening(0), rogo_porta: opening(1),
     vuota: new THREE.MeshStandardMaterial({ color: 0x070605, roughness: 1 }),
     bronzo: new THREE.MeshStandardMaterial({ color: 0x6a5230, roughness: .46, metalness: .75, side: THREE.DoubleSide }),
+    // per il quartiere di notte: aperture chiuse (vetri a piombo, scuri, portoni) e legno dei carri con la venatura
+    sbarrata: like('buia', { color: 0x7d8590 }),
+    porta_arsa: like('porta', { color: 0x8c7a6c, roughness: .9 }),
+    legno_carro: like('trave', { color: 0xb48a66, roughness: .93, envMapIntensity: .35 }),
   });
   // sotto il fuoco ogni materiale prende la sua versione bruciata
   // case ancora in piedi ma passate dal fuoco: annerite, con le fiamme dietro finestre e porte
   const SCORCH = { pietra: 'pietra_b', intonaco: 'intonaco_b', trave: 'trave_f', assi: 'trave_f', ardesia: 'ardesia_b', tela: 'carbone', finestra: 'rogo', buia: 'vuota', porta: 'rogo_porta' };
   const BURNT = { trave: 'carbone', assi: 'carbone', tela: 'carbone', iuta: 'carbone', corda: 'carbone', porta: 'carbone', pietra: 'pietra_b', intonaco: 'intonaco_b', ardesia: 'ardesia_b', lastre: 'maceria' };
-  const TILE = { pietra_b: 2.4, maceria: 2.6, intonaco_b: 2.8, carbone: 1.25, ardente: 1.3, brace: .9, trave_f: 1.5, ardesia_b: 2.4, ciottoli: 2.3, lastre: 2.4, pietra: 2.4, intonaco: 3.2, trave: 1.5, assi: 2.6, ardesia: 2.4 };
+  const TILE = { pietra_b: 2.4, maceria: 2.6, intonaco_b: 2.8, carbone: 1.25, legno_carro: 1.3, ardente: 1.3, brace: .9, trave_f: 1.5, ardesia_b: 2.4, ciottoli: 2.3, lastre: 2.4, pietra: 2.4, intonaco: 3.2, trave: 1.5, assi: 2.6, ardesia: 2.4 };
 
   function builder() {
     const parts = {}, lights = [], stack = [new THREE.Matrix4()], top = () => stack[stack.length - 1];
@@ -154,12 +158,12 @@ export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
       at(x, y, z, ry, fn) { const m = new THREE.Matrix4().compose(new V3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), ry), new V3(1, 1, 1)); stack.push(top().clone().multiply(m)); fn(); stack.pop(); },
       // scatola con le coordinate della texture in metri; `swap` gira la venatura, altrimenti le travi seguono il lato lungo
       box(mat, sx, sy, sz, x, y, z, { rx = 0, ry = 0, rz = 0, swap, flipV = false, off } = {}) {
-        const g = new THREE.BoxGeometry(sx, sy, sz), p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv, t = TILE[mat] || 1;
+        const g = new THREE.BoxGeometry(sx, sy, sz), p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv, t = TILE[skin?.[mat] ?? mat] || TILE[mat] || 1;
         const ou = off ? off[0] : ((x * 7.31 + z * 3.17) % 1 + 1) % 1, ov = off ? off[1] : ((y * 5.77 + x * 1.93) % 1 + 1) % 1;
         for (let i = 0; i < p.count; i++) {
           const ax = Math.abs(n.getX(i)) > .5, ay = Math.abs(n.getY(i)) > .5;
           let u = ax ? p.getZ(i) : p.getX(i), v = ay ? p.getZ(i) : p.getY(i);
-          const su = swap ?? (mat === 'trave' && (ax ? sz : sx) > (ay ? sz : sy));
+          const su = swap ?? ((mat === 'trave' || mat === 'legno_carro') && (ax ? sz : sx) > (ay ? sz : sy));
           if (su) [u, v] = [v, u];
           if (flipV) v = -v;
           uv.setXY(i, u / t + ou, v / t + ov);
@@ -171,13 +175,31 @@ export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
         const g = new THREE.PlaneGeometry(w, h); g.translate(x, y, z);
         // ogni apertura in fiamme ha un suo seme, cosi' non ardono tutte uguali
         const name = skin?.[mat] ?? mat, fire = name.startsWith('rogo');
-        if (fire || name === 'vuota') {
+        const shut = name === 'sbarrata' || name === 'porta_arsa';
+        if (fire || shut || name === 'vuota') {
           const p = new V3(x, y, z).applyMatrix4(top()), s = Math.abs(Math.sin(p.x * 12.9 + p.y * 78.2 + p.z * 37.7) * 43758.5) % 1, all = (v) => new THREE.BufferAttribute(new Float32Array(4).fill(v), 1);
           if (fire) g.setAttribute('aSeed', all(s));
           const up = Math.min(1.5, h * 1.35), mark = new THREE.PlaneGeometry(w * 1.7, up); mark.translate(x, y + h / 2 - .22 + up / 2, z + .07);
           mark.setAttribute('aSeed', all(s)); mark.setAttribute('aK', all(fire ? .97 : .72)); put('fuliggine', mark);
+          if (shut) B.close(name, w, h, x, y, z, s);
         }
         put(mat, g);
+      },
+      // davanti a un'apertura chiusa: scuri accostati, oppure assi inchiodate di traverso
+      close(name, w, h, x, y, z, s) {
+        const q = (k) => (s * k) % 1, board = (by, tilt, k) => B.box('legno_carro', w * 1.22, .12, .035, x + (q(k) - .5) * .08, by, z + .035 + k * .0007, { rz: tilt });
+        if (name === 'porta_arsa') { if (q(7) > .4) board(y + h * .12, (q(11) - .5) * .5, 3); if (q(13) > .6) board(y - h * .22, (q(17) - .5) * .4, 19); return; }
+        if (s < .42) {
+          for (const side of [-1, 1]) {
+            const leaf = new THREE.PlaneGeometry(w / 2 - .02, h), uv = leaf.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, .12 + uv.getX(i) * .4 + (side > 0 ? .36 : 0), .08 + uv.getY(i) * .5);
+            leaf.translate(x + side * w / 4, y, z + .018); put('porta_arsa', leaf);
+            for (const by of [-.3, .3]) B.box('ferro', w * .34, .045, .02, x + side * w * .31, y + by * h, z + .03);
+          }
+          if (q(23) > .5) board(y + (q(29) - .5) * h * .4, (q(31) - .5) * .7, 5);
+        } else {
+          board(y + h * .2, (q(13) - .5) * .55, 5); board(y - h * .17, (q(37) - .5) * -.55, 23);
+          if (q(41) > .62) board(y, .85 * (q(43) < .5 ? 1 : -1), 41);
+        }
       },
       shape(mat, g, x = 0, y = 0, z = 0) { g.translate(x, y, z); put(mat, g); },
       // trave fra due punti (nel piano che si vuole)
