@@ -70,5 +70,5 @@ export function createFuoco(fires, { low = false, kit } = {}) {
       }` });
   const embers = new THREE.Points(g, sparks); embers.frustumCulled = false; embers.renderOrder = 6; group.add(embers);
 
-  return { group, setFlames(v) { tongues.visible = v; }, update(t, camera) { uTime.value = t; sparks.uniforms.uCenter.value.copy(camera.position); } };
+  return { group, setFlames(v) { tongues.visible = v; }, setSmoke(v) { columns.visible = v; }, update(t, camera) { uTime.value = t; sparks.uniforms.uCenter.value.copy(camera.position); } };
 }

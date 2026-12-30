@@ -238,15 +238,15 @@ export function createVillaggio({ low = false, base, night = false, far = true }
 
   let t = 0, nextFlash = 7, flash = 0, flashT = 9;
   if (night) {
-    back.intensity = .08;
+    back.intensity = .12; fuoco.setSmoke(false);   // al buio le colonne di fumo diventano palle marroni
     // gli aloni non bucano la nebbia: una luce lontana si spegne nel buio
     for (const m of [glowMat, airMat]) m.fog = true;
   }
   const veil = new THREE.Color();
   const darken = () => {
     fog.color.set(0x07090d); fog.getRGB?.(veil); veil.copy(fog.color).convertLinearToSRGB(); sky.uniforms.uVeil.value.set(veil.r, veil.g, veil.b);
-    api.fog.density0 = .092; hemi.intensity = .62; hemi.color.set(0x7688a4); hemi.groundColor.set(0x191412); moon.intensity = .38; moon.color.set(0x8fa6cc); fill.intensity = .1;
-    mist.uniforms.uColor.value.set(0x171c23); bank.uniforms.uColor.value.set(0x1c222b); rainMat.uniforms.uK.value = .62; smokeMat.opacity = .08;
+    api.fog.density0 = .078; hemi.intensity = .95; hemi.color.set(0x7688a4); hemi.groundColor.set(0x191412); moon.intensity = .38; moon.color.set(0x8fa6cc); fill.intensity = .1;
+    mist.uniforms.uColor.value.set(0x0b0e12); bank.uniforms.uColor.value.set(0x0e1116); rainMat.uniforms.uK.value = .62; smokeMat.opacity = .08;
     for (const s of real) s.l.intensity *= .55;
     flashLight.intensity *= .45;
   };

@@ -30,8 +30,13 @@ export async function createRealmQuartiere({ renderer, stone, door, audio, low }
   scene.add(B.finish());
   const arch = createWornArch({ stone, side: -1, wallX: -AT.x, centerZ: AT.z, radius: hw, spring: door.spring, seed: 47, reference: true }); scene.add(arch); await arch.ready;
   const mask = portalMask(door, AT.x, AT.z, 1); scene.add(mask);
+  // porte e finestre vuote: nere davvero, o la torcia le fa sembrare pannelli lisci
+  const hole = new THREE.MeshBasicMaterial({ color: 0x010102 });
+  town.group.traverse((o) => { if (o.isMesh && (o.material === town.kit.materials.vuota || o.material === town.kit.materials.buia)) o.material = hole; });
+  // la chiesa e' solo una facciata: dentro il portone e le finestre c'e' buio, non il cielo
+  const dark = new THREE.Mesh(new THREE.PlaneGeometry(11, 5.7), hole); dark.rotation.y = -Math.PI / 2; dark.position.set(62.6, 2.85, 2); scene.add(dark);
   // la torcia in mano, come nel tunnel
-  const torch = new THREE.SpotLight(0xfff1d6, 34, 24, .56, 1, 1.7); scene.add(torch, torch.target);
+  const torch = new THREE.SpotLight(0xfff1d6, 60, 26, .64, 1, 1.65); scene.add(torch, torch.target);
   const ahead = new THREE.Vector3();
 
   // si cammina solo fra le case: la via, la piazzetta, il vicolo e il sagrato. Oltre non c'e' niente, e non ci si arriva
@@ -43,13 +48,13 @@ export async function createRealmQuartiere({ renderer, stone, door, audio, low }
   const suono = createSuono(town.fires, () => audio.bus());
   let level = 0, on = false, time = 0;
   return {
-    scene, mask, suono, arrive: AT, exposure: 1.15, speed: 1.6,
+    scene, mask, suono, arrive: AT, exposure: 1.22, speed: 1.6,
     // camera: per l'aria e le luci del posto; eye: da dove si guarda (la torcia parte da li', anche attraverso l'arco)
     update(dt, camera, eye = camera) {
       time += dt; town.update(dt, camera); scene.fog.density = town.fog.density0;
       ahead.set(0, 0, -1).applyQuaternion(eye.quaternion);
       torch.position.set(.14, -.12, .1).applyQuaternion(eye.quaternion).add(eye.position); torch.target.position.copy(eye.position).addScaledVector(ahead, 4); torch.target.updateMatrixWorld();
-      torch.intensity = 34 * (.95 + .05 * Math.sin(time * 13) * Math.sin(time * 4.7));
+      torch.intensity = 60 * (.95 + .05 * Math.sin(time * 13) * Math.sin(time * 4.7));
       suono.update(dt, camera);
     },
     move(px, pz, fromX, fromZ) {   // si scivola lungo i muri: un asse alla volta
