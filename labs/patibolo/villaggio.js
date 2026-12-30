@@ -37,6 +37,14 @@ const SOLIDS = [[-30, -3.3, 9.6, 30], [3.3, 21, 9.6, 40], [-30, -10.6, -30, -2.6
   [-30, -3.2, -30, -8.0], [3.3, 21, -40, -8.4], [-30, 21, -40, -10.9], [-30, -20, -30, 30], [-30, 21, 23.5, 40],
   [-3.2, 3.2, -2.35, 2.35], [1.05, 2.65, 2.35, 4.4], ...SOLIDS_ROVINE];
 
+// riflessi sul bagnato: il cielo stesso, con due bagliori caldi all'altezza delle lanterne
+export function skyEnvironment(renderer, town) {
+  const env = new THREE.Scene(); env.background = new THREE.Color(0x2b3640);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(40, 24, 16), new THREE.MeshBasicMaterial({ map: town.skyTexture, side: THREE.BackSide })); dome.position.y = 6; env.add(dome);
+  for (const [x, z] of [[-14, -6], [13, -9], [3, 15]]) { const m = new THREE.Mesh(new THREE.SphereGeometry(1.3, 8, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 2.6, 1) })); m.position.set(x, 3, z); env.add(m); }
+  const pmrem = new THREE.PMREMGenerator(renderer), map = pmrem.fromScene(env, .02).texture; pmrem.dispose(); return map;
+}
+
 export function createVillaggio({ low = false, base } = {}) {
   const kit = createKit(base ? { base } : {}), group = new THREE.Group(); group.name = 'villaggio';
   const B = kit.builder();

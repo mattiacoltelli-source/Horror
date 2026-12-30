@@ -1,6 +1,9 @@
-// La porta sul quartiere bruciato nel primo tunnel (parete sinistra, pochi passi dall'ingresso: piu' avanti c'e' il cartello della piega; il varco deve stare tutto in una campata di 3 m). ?quartiere=0 la toglie.
+// Il secondo arco nel muro destro del primo tunnel, accanto a quello del pianeta: porta nel quartiere bruciato.
+// Per ora solo nella versione di Alice (?per=alice); ?quartiere=0 lo toglie. Sta tutto nella campata fra -6 e -9, prima del costolone a -8.
+import { PKEY } from '../personal.js';
+
 const q = new URLSearchParams(globalThis.location?.search ?? '');
 export const DISTRICT = {
-  on: q.get('quartiere') !== '0',
-  door: { side: -1, z: .95, w: 1.4, h: 2.08, spring: 1.38 },
+  on: PKEY === 'alice' && q.get('quartiere') !== '0',
+  door: { side: 1, z: -6.72, w: 1.4, h: 2.08, spring: 1.38 },
 };

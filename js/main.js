@@ -13,7 +13,8 @@ import { buildTunnel, LAMPS, W, Z_END, H0 } from './world/tunnel.js';
 import { ORGAN } from './world/organ-door.js';
 import { createOrgan } from './events/organ.js';
 import { DISTRICT } from './world/district-door.js';
-import { createDistrictDoor } from './events/porta-quartiere.js';
+import { createRealmPortal } from './events/realm-portal.js';
+import { createRealmQuartiere } from './events/realm-quartiere.js';
 import { createAbisso } from './events/abisso.js';
 import { createSideFold } from './events/side-fold.js';
 import { createLights } from './world/lights.js';
@@ -219,8 +220,9 @@ if (new URLSearchParams(location.search).get('porta') === '0') { sideFold.enable
 const organ = ORGAN.on ? createOrgan({ scene, tunnel: tunnelG, player, camera, audio, lights, instab, low: QUAL === 'low', onExit: () => drainPresence.reset?.(), vision: () => abisso }) : null;
 let abisso = null;
 // la porta sul quartiere bruciato (parete sinistra, subito dopo l'ingresso)
-const districtDoor = DISTRICT.on ? createDistrictDoor({ tunnel: tunnelG, stone: tunnelMats.stone, player, controls, fade: $('fade'), say: (...a) => say(...a) }) : null;
-if (districtDoor) initialResources.push(districtDoor.ready);
+// il secondo arco del primo tunnel: un portale sul quartiere bruciato (per ora solo Alice)
+const realm = DISTRICT.on ? createRealmPortal({ renderer, scene, tunnel: tunnelG, mats: tunnelMats, player, camera, audio, door: DISTRICT.door,
+  load: () => createRealmQuartiere({ renderer, stone: tunnelMats.stone, door: DISTRICT.door, audio, low: QUAL === 'low' }) }) : null;
 
 // grana della pellicola (leggerissima, generata una volta)
 try {
@@ -393,6 +395,7 @@ async function enter() {
   // Finish existing startup resources before taking shader/light snapshots.
   await Promise.all([environmentReady, materialsReady(), decorReady(tunnelG), votiveNiche.ready, doorEvent.ready, tunnelBake.ready, tunnelMats.ready, ...initialResources]);
   if (sideFold.enabled) await sideFold.prepare(renderer);   // texture GPU e shader del paesaggio pronti prima di lasciare il menu
+  await realm?.prepare();
   const fresh = !requestedStart && !restoreCk; if (fresh) player.pos.z = START; else { opening?.hide(); opening = null; }
   await drainFlowReady;
   await Promise.race([drainTuneReady, new Promise(r => setTimeout(r, 6000))]);   // se gli occhi non si caricano si parte comunque con l'aspetto originale
@@ -507,7 +510,7 @@ function tick(dt, hallDt = dt) {
   cellar?.drawWindow?.();
   sideFold.update(dt); sideFold.applyCamera();
   organ?.update(dt);
-  districtDoor?.update(dt, state === 'play' && tunnelG.visible && !organ?.busy);
+  realm?.update(dt, state === 'play' && tunnelG.visible && !organ?.busy);
   breath?.update(dt, player.pos.z);
   if (ward?.bend?.active) ward.bend.applyCamera(dt);   // ?piega=1: la camera segue il reparto piegato
   audio.setListener(camera);
@@ -529,6 +532,8 @@ function frame(now) {
   const elapsed = Math.max(0, (now - last) / 1000), dt = Math.min(0.05, elapsed); last = now;
   if (paused || state === 'loading') { if (state === 'loading') { updateVisibleWorldMatrices(scene); renderer.render(scene, camera); } return; }
   if (story?.preparing?.()) { adaptiveResolution.reset(); return; }   // exclude shader preparation from FPS decisions
+  // oltre il secondo arco: un altro mondo; il tunnel (e il suo racconto) aspetta
+  if (realm?.inside) { time += dt; player.update(dt, time); realm.update(dt); audio.setListener(camera); say.update(dt); realm.render(dt); const a = adaptiveResolution.sample(elapsed); if (a?.ratio) nextRatio = a.ratio; return; }
   // l'Abisso (dal budello): scena a parte come la caduta nello spazio
   if (abisso?.active) { time += dt; player.update(dt, time); abisso.update(dt); say.update(dt); abisso.render(); adaptiveResolution.reset(); return; }
   // caduta nello spazio (dopo il portale): scena a parte, si guarda intorno ma non ci si muove
@@ -539,7 +544,9 @@ function frame(now) {
   if (!(window.__g && window.__g.hold)) tick(dt, elapsed);
   updateVisibleWorldMatrices(scene);
   if(!chapel?.occupied)glassEvent.preRender();
+  realm?.begin(dt);
   rgbShift.update(dt); if (!bladeCutPass.render(scene, camera) && !eclissePass.render(scene, camera) && !screenRipples.render(scene, camera)) rgbShift.render(scene, camera);
+  realm?.end();
 
   // Le attese di caricamento/dissolvenza non misurano la fluidita' della partita.
   if (story?.busy() || assets.isPreparing() || ended || (chapel?.occupied&&chapel.state!=='inside'&&chapel.state!=='ascending')) { adaptiveResolution.reset(); return; }
@@ -552,7 +559,7 @@ requestAnimationFrame((n) => { last = n; frame(n); });
 
 // debug/test: ?debug=1 espone il gioco e permette di saltare avanti
 if (q.has('debug')) {
-  window.__g = { get abisso() { return abisso; }, organ, get presenza() { return presenza; }, get opening() { return opening; }, get tunnelHands() { return tunnelHands; }, sideFold, drainPresence, get space() { return space; }, get breath() { return breath; }, rats, say, get notes() { return notes; }, get dawn() { return dawn; }, flags, get combat() { return combat; }, get wh() { return wh; }, get morgue() { return morgue; }, get ward() { return ward; }, get story() { return story; }, get cellar() { return cellar; }, get tower() { return tower; }, get hall() { return hall; }, cutPass: bladeCutPass, get scare() { return scare; }, get door() { return doorEvent; }, THREE, scene, camera, player, glassEvent, lights, instab, audio, renderer, enter,
+  window.__g = { realm, get abisso() { return abisso; }, organ, get presenza() { return presenza; }, get opening() { return opening; }, get tunnelHands() { return tunnelHands; }, sideFold, drainPresence, get space() { return space; }, get breath() { return breath; }, rats, say, get notes() { return notes; }, get dawn() { return dawn; }, flags, get combat() { return combat; }, get wh() { return wh; }, get morgue() { return morgue; }, get ward() { return ward; }, get story() { return story; }, get cellar() { return cellar; }, get tower() { return tower; }, get hall() { return hall; }, cutPass: bladeCutPass, get scare() { return scare; }, get door() { return doorEvent; }, THREE, scene, camera, player, glassEvent, lights, instab, audio, renderer, enter,
     sim(sec, dt = 0.05) { for (let t = 0; t < sec; t += dt) tick(dt); },
     tp(z, yaw = 0) { player.pos.set(0.1, 1.62, z); player.yaw = yaw; player.pitch = 0; } };
   window.__g.gaze=gaze;

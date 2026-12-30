@@ -1,8 +1,9 @@
 // Il suono del quartiere, tutto generato dal browser (nessun file): vento a raffiche ovunque, e vicino ai fuochi il crepitio
-// delle braci con il loro sfrigolio; con le fiamme accese anche il rombo basso. createSuono(fires) -> { start, update, setFlames }.
-export function createSuono(fires) {
+// delle braci con il loro sfrigolio; con le fiamme accese anche il rombo basso. createSuono(fires, bus?) -> { start, update, setFlames, level }.
+// bus() -> { ctx, out } aggancia l'audio di un gioco; senza, se ne crea uno suo.
+export function createSuono(fires, bus) {
   const spots = fires.filter((f) => !f.smoke).map((f) => f.p);
-  let ctx = null, out, noise, wind, whistle, pipe, hiss, roar, near = 0, pan = 0, flames = true, t = 0, nextPop = 0, nextGust = 0, gust = .6;
+  let ctx = null, dest = null, volume = 1, out, noise, wind, whistle, pipe, hiss, roar, near = 0, pan = 0, flames = true, t = 0, nextPop = 0, nextGust = 0, gust = .6;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
   // rumore di 4 secondi: bianco, oppure scuro (integrato) per il corpo del vento; la coda sfuma nell'inizio
@@ -35,7 +36,7 @@ export function createSuono(fires) {
   };
 
   const build = () => {
-    out = node('createGain', { gain: 0 }); out.connect(ctx.destination); out.gain.setTargetAtTime(.9, ctx.currentTime, .7);
+    out = node('createGain', { gain: 0 }); out.connect(dest ?? ctx.destination); out.gain.setTargetAtTime(.9 * volume, ctx.currentTime, .7);
     noise = { white: buffer(false), dark: buffer(true) };
     wind = bed(noise.dark, 'lowpass', 420, .4);
     whistle = bed(noise.white, 'bandpass', 620, 5, 1.3);
@@ -48,13 +49,15 @@ export function createSuono(fires) {
     get context() { return ctx; }, get out() { return out; }, get near() { return near; },
     // il browser lascia suonare solo dopo un tocco: si puo' chiamare quante volte si vuole
     start() {
+      if (!ctx && bus) { const b = bus(); if (!b) return; ctx = b.ctx; dest = b.out; build(); }
       if (!ctx) { const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!AC) return; try { ctx = new AC(); build(); } catch (_) { ctx = null; return; } }
-      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+      if (!bus && ctx.state !== 'running') ctx.resume().catch(() => {});
     },
     hide(hidden) { if (ctx) (hidden ? ctx.suspend() : ctx.resume()).catch(() => {}); },
     setFlames(v) { flames = v; },
+    level(v) { volume = v; if (out) out.gain.setTargetAtTime(.9 * v, ctx.currentTime, .3); },
     update(dt, camera) {
-      if (!ctx || ctx.state !== 'running') return;
+      if (!ctx || ctx.state !== 'running' || volume < .01) return;
       t += dt;
       // quanto si e' vicini alle braci, e da che parte stanno (le tre piu' vicine)
       const e = camera.matrixWorld.elements; let sum = 0, side = 0;
