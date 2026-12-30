@@ -2,7 +2,7 @@
 // { group, ready, update(dt, camera), solids, floor(x, z), skyTexture, setRain(bool) }. Il centro della piazza e' il patibolo; l'ingresso e' a sud (+z).
 import * as THREE from 'three';
 import { createKit, rng } from './kit.js';
-import { buildRovine, ruin, SOLIDS as SOLIDS_ROVINE } from './rovine.js';
+import { buildRovine, crater, SOLIDS as SOLIDS_ROVINE } from './rovine.js';
 import { createFuoco } from './fuoco.js';
 import { createContorno } from './contorno.js';
 
@@ -76,9 +76,9 @@ export function createVillaggio({ low = false, base, night = false, far = true, 
   const town = B.finish(); group.add(town);
   // il quartiere bruciato ha le sue geometrie, cosi' quando non si guarda non si disegna
   const R = kit.builder(); const H = colosso ? kit.builder() : null; buildRovine(R, { far, closed: night, apart: H }); group.add(R.finish());
-  // la casa che il colosso distrugge: intera, e quello che ne resta
+  // la casa che il colosso distrugge: intera, e il cratere di macerie che ne resta (nessun muro in piedi)
   let casa = null;
-  if (H) { const W = kit.builder(); W.at(50.4, 0, -1.3, -PI / 2, () => ruin(W, { seed: 34, w: 6, floors: 1, roof: false, chimney: false })); casa = { intact: H.finish(), fallen: W.finish() }; casa.fallen.visible = false; group.add(casa.intact, casa.fallen); (R.fires ??= []).push(...(H.fires ?? [])); R.lights.push(...H.lights); }
+  if (H) { const W = kit.builder(); crater(W, 52.6, -1.3); casa = { intact: H.finish(), fallen: W.finish() }; casa.fallen.visible = false; group.add(casa.intact, casa.fallen); (R.fires ??= []).push(...(H.fires ?? [])); R.lights.push(...H.lights); }
   const fires = R.fires, lanterns = [...B.lights, ...R.lights];
   const fuoco = createFuoco(fires, { low, kit }); group.add(fuoco.group);
 
@@ -253,7 +253,7 @@ export function createVillaggio({ low = false, base, night = false, far = true, 
     // gli aloni non bucano la nebbia: una luce lontana si spegne nel buio
     for (const m of [glowMat, airMat]) m.fog = true;
   }
-  const veil = new THREE.Color(), ember = new THREE.Color(0x5a2409), emberMist = new THREE.Color(0x8a4420);
+  const veil = new THREE.Color(), ember = new THREE.Color(0x2c0b04), emberMist = new THREE.Color(0x3c1409);
   const darken = () => {
     fog.color.set(0x1a2227); fog.getRGB?.(veil); veil.copy(fog.color).convertLinearToSRGB(); sky.uniforms.uVeil.value.set(veil.r, veil.g, veil.b);
     api.fog.density0 = .058; hemi.intensity = .95; hemi.color.set(0x7688a4); hemi.groundColor.set(0x191412); moon.intensity = .38; moon.color.set(0x8fa6cc); fill.intensity = .1;
@@ -262,7 +262,7 @@ export function createVillaggio({ low = false, base, night = false, far = true, 
     flashLight.intensity *= .45;
     if (api.glow > 0) {   // il colosso brucia in fondo alla piazzetta: la foschia si accende e la sua luce corre radente sulle case
       const k = Math.min(1, api.glow); fog.color.lerp(ember, k * .62); veil.copy(fog.color).convertLinearToSRGB(); sky.uniforms.uVeil.value.set(veil.r, veil.g, veil.b);
-      mist.uniforms.uColor.value.lerp(emberMist, k * .7); bank.uniforms.uColor.value.lerp(emberMist, k * .6); fill.position.set(.86, .42, -.05); fill.color.set(0xff7a30); fill.intensity = .1 + 2.3 * api.glow;
+      mist.uniforms.uColor.value.lerp(emberMist, k * .7); bank.uniforms.uColor.value.lerp(emberMist, k * .6); fill.position.set(.86, .42, -.05); fill.color.set(0xff3a10); fill.intensity = .1 + 1.9 * api.glow;
     }
   };
   const api = {
