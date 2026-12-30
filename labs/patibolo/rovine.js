@@ -29,6 +29,13 @@ export function rubble(B, x, z, rx, rz, h, seed, embers = 0) {
   for (let i = 0; i < embers; i++) { const [u, v] = spot(), s = .09 + r() * .2; B.box('brace', s * 1.4, s * .4, s, x + u * rx, on(u, v) * .85 + .06, z + v * rz, { rx: (r() - .5) * .6, ry: r() * PI, rz: (r() - .5) * .6 }); }
 }
 
+// un cratere: anello di macerie basse attorno a un buco, piu' alto dietro. E' cio' che resta della casa da cui esce il colosso
+export function crater(B, x, z) {
+  for (let i = 0; i < 11; i++) { const a = i / 11 * PI * 2, back = Math.cos(a) > .2, d = 3.5 + (i % 3) * .3; rubble(B, x + Math.cos(a) * d * .82, z + Math.sin(a) * d * 1.06, 1.5 + (i % 2) * .3, 1.4 + (i % 3) * .2, back ? 1.7 : .75 + (i % 3) * .22, 200 + i, 7); }
+  rubble(B, x, z, 3.6, 4.2, .55, 230, 40);
+  B.burnt(() => { const r = rng(733); for (let i = 0; i < 16; i++) { const a = i / 16 * PI * 2 + r() * .3, d = 3.2 + r() * 1.3, l = 1.2 + r() * 1.9, out = .35 + r() * .8, px = x + Math.cos(a) * d * .85, pz = z + Math.sin(a) * d; B.strut([px, .2, pz], [px + Math.cos(a) * l * out, .5 + l * (1 - out * .7), pz + Math.sin(a) * l * out], .11 + r() * .08, 'carbone'); } });   // travi spezzate, aperte verso fuori
+}
+
 // muro di pietra sbrecciato lungo x (colonne di altezza diversa), con porta e finestre vuote
 function wall(B, w, r, { keep = () => false, door = null, windows = [], max = 3.6 } = {}) {
   const n = Math.max(3, Math.round(w / .5)), cw = w / n; let h = max * .8;

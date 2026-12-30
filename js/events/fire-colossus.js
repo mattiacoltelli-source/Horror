@@ -12,9 +12,9 @@ const AT = { x: 52.7, z: -1.3 }, UP = 6.2, OPEN = 7.6, REACH = 11.6, STRIKE = 14
 
 export function createFireColossus({ parent, town, player, audio, low, move }) {
   const reduced = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const C = createColosso({ parent, fireMap: town.kit.fireMap, low, reduced }), voice = createColossoVoice(() => audio.bus?.());
+  const C = createColosso({ parent, low, reduced }), voice = createColossoVoice(() => audio.bus?.());
   C.group.position.set(AT.x, 0, AT.z); C.group.rotation.y = -Math.PI / 2;
-  const E = { body: C, ready: C.ready, state: 'attesa', wait: 0, t: 0, expelled: false }, wave = C.flameSet(low ? 14 : 22), heart = new THREE.Vector3(), eye = new THREE.Vector3(), fwd = new THREE.Vector3();
+  const E = { body: C, ready: C.ready, state: 'attesa', wait: 0, t: 0, expelled: false }, wave = C.flameSet(low ? 20 : 32), eye = new THREE.Vector3();
   let light = null, froze = false, hitX = 0, from = null, turned = 0, fade = null;
   const cover = () => fade ||= (() => { const d = document.createElement('div'); d.id = 'colossofade'; d.style.cssText = 'position:fixed;inset:0;z-index:61;background:#000;opacity:0;pointer-events:none'; document.body.appendChild(d); return d; })();
   const house = (fallen) => { town.casa.intact.visible = !fallen; town.casa.fallen.visible = fallen; };
@@ -22,7 +22,7 @@ export function createFireColossus({ parent, town, player, audio, low, move }) {
   calm();
 
   const burst = () => {
-    E.state = 'fuori'; E.t = 0; C.base = -16; C.set({ power: 0, curl: 1, lean: 0, reach: 0, open: 0, heat: 1, gain: 1 }); C.show(true); C.blast = 0; light ??= town.borrow();
+    E.state = 'fuori'; E.t = 0; E.roared = E.second = E.swept = E.struck = false; C.base = -16; C.set({ power: 0, curl: 1, lean: 0, reach: 0, open: 0, heat: 1, gain: 1 }); C.show(true); C.blast = 0; light ??= town.borrow();
     from = player.pos.x > SAFE ? [player.pos.x, player.pos.z] : null; voice.blast(); player.addShake?.(1.15); try { navigator.vibrate?.([60, 40, 160]); } catch (_) {}
   };
   // lo sguardo viene accompagnato verso di lui: piano, e solo finche' non lo si e' visto
@@ -30,16 +30,21 @@ export function createFireColossus({ parent, town, player, audio, low, move }) {
     const want = Math.atan2(-(AT.x - player.pos.x), -(AT.z - player.pos.z)), d = Math.atan2(Math.sin(want - player.yaw), Math.cos(want - player.yaw)), a = 1 - Math.exp(-dt * k);
     player.yaw += d * a; player.pitch += (pitch - player.pitch) * a; return Math.abs(d);
   };
-  const flames = (t) => {   // la vampata: un fronte largo quanto la via che corre verso chi guarda, poi riempie tutto
-    const k = clamp(t / HIT, 0, 1), n = wave.n, x = lerp(AT.x - 3.5, player.pos.x + .9, k * k * (1.6 - .6 * k)), near = ss(t, HIT * .72, HIT + .15); fwd.set(0, 0, -1).applyQuaternion(eyeQ);
-    for (let i = 0; i < n; i++) {
-      const s = i / (n - 1) - .5, row = i % 3, wide = lerp(9, 4.4, k);
-      if (i < 5) { const u = (i - 2) * .62; wave.put(i, eye.x + fwd.x * (1.1 + i * .06) + fwd.z * -u, eye.y - 1.9 + near * .25, eye.z + fwd.z * (1.1 + i * .06) + fwd.x * u, 1.25, 1.2 + 3.4 * near, near * 1.8); continue; }
-      wave.put(i, x + row * 1.5 + Math.sin(i * 7.7) * .5, -.15, lerp(AT.z, player.pos.z, k) + s * wide, 1.5 + k * .5, (2.2 + 1.6 * Math.abs(Math.sin(i * 3.3 + t * 5))) * (.5 + .9 * k), Math.min(1, t * 4) * 1.35);
+  // lo scoppio: palle di fuoco e fumo nero che si gonfiano dove c'era la casa e la nascondono mentre sparisce
+  const boom = (t) => {
+    const n = wave.n; wave.mesh.visible = true;
+    for (let i = 0; i < n; i++) { const a = i * 2.4, s = (i * .618) % 1, d = (.6 + 3.6 * s) * (1 - Math.exp(-t * 3.2)), life = 1.5 + 1.9 * ((i * .37) % 1), k = clamp(t / life, 0, 1), size = (1.6 + 3.2 * s) * (.35 + .9 * Math.sqrt(k)) * 1.5; wave.put(i, AT.x - 2.2 + Math.cos(a) * d * .7 - 1.4 * s, 1.6 + s * 5.4 + t * (1.6 + 2.2 * s), AT.z + Math.sin(a) * d * 1.15, size, size * 2, ss(t, 0, .06) * (1 - k * k), 1, 0, (.55 + .42 * ((i * .73) % 1)) * Math.exp(-t * (.7 + s * .7)) + .10); }
+    wave.flush();
+  };
+  // la vampata: una nube di fuoco che rotola per la via, alta come le case basse, con il fumo che la precede; arriva addosso e ti inghiotte
+  const surge = (t) => {
+    const n = wave.n, k = clamp(t / HIT, 0, 1.35), front = lerp(AT.x - 4, player.pos.x - 1.2, k * k * (1.55 - .55 * Math.min(k, 1))); wave.mesh.visible = true;
+    for (let i = 0; i < n; i++) {   // i primi sono in fondo: si disegnano dal piu' lontano al piu' vicino
+      const u = i / (n - 1), s = (i * .618) % 1, v = (i * .414 + .2) % 1, deep = (1 - u) * (3 + 5.5 * Math.min(1, k)), roll = t * 2.6 + i * 1.9, size = (1.5 + 1.5 * v) * (.55 + .55 * Math.min(1, k) + .25 * (1 - u));
+      wave.put(i, front + deep + Math.cos(roll) * .35, .55 + v * (1.2 + 2.6 * Math.min(1, k)) * (1 - .35 * u) + Math.sin(roll) * .3, lerp(AT.z, player.pos.z, Math.min(1, k)) + (s - .5) * lerp(8, 6.2, Math.min(1, k)), size * 1.25, size * 2.1, Math.min(1, t * 5), 1, front * .8, .30 + .52 * ((i * .73) % 1), i % 9 === 4 ? .8 : 0);
     }
     wave.flush();
   };
-  const eyeQ = new THREE.Quaternion();
 
   Object.assign(E, {
     reset() { calm(); E.state = 'attesa'; E.t = 0; E.wait = 0; E.expelled = false; },
@@ -51,11 +56,12 @@ export function createFireColossus({ parent, town, player, audio, low, move }) {
       if (E.state === 'attesa') {
         if (gone === null) return; E.wait = gone;
         // gli ultimi secondi: la terra trema, le finestre di quella casa si accendono
-        const k = ss(E.wait, WAIT - 6, WAIT); town.glow = k * k * .30; if (k > 0) { voice.level(k * k, k * .25); light ??= town.borrow(); if (light) { light.position.set(AT.x - 4.2, 2.2, AT.z); light.color.set(0xff5a14); light.distance = 17; light.intensity = k * k * 95 * (.75 + .25 * Math.sin(E.wait * 23) * Math.sin(E.wait * 9.1)); } if (Math.random() < dt * 2.2 * k) player.addShake?.(.16 + .2 * k); }
+        const k = ss(E.wait, WAIT - 6, WAIT); town.glow = k * k * .30; if (k > 0) { voice.level(k * k, k * .25); light ??= town.borrow(); if (light) { light.position.set(AT.x - 4.2, 2.2, AT.z); light.color.set(0xff3208); light.distance = 17; light.intensity = k * k * 95 * (.75 + .25 * Math.sin(E.wait * 23) * Math.sin(E.wait * 9.1)); } if (Math.random() < dt * 2.2 * k) player.addShake?.(.16 + .2 * k); }
         if (E.wait >= WAIT) burst(); return;
       }
-      E.t += dt; const t = E.t; eye.copy(camera.position); eyeQ.copy(camera.quaternion);
-      if (C.blast >= 0) C.blast = t; if (t > .10) house(true);
+      E.t += dt; const t = E.t; eye.copy(camera.position);
+      if (C.blast >= 0) C.blast = t; if (t > .16) house(true);
+      if (t < 3.4) boom(t); else if (t < STRIKE) wave.mesh.visible = false;
       // esce: un primo strappo, poi sale a fatica, e in cima si assesta
       const u = clamp((t - .35) / (UP - .35), 0, 1), up = 1 - Math.pow(1 - u, 2.3), jerk = Math.sin(u * Math.PI * 5) * .05 * u * (1 - u) * 4; C.base = -15.9 * (1 - Math.min(1, up + jerk));
       if (t < UP && Math.random() < dt * 3) player.addShake?.(.28);
@@ -67,7 +73,7 @@ export function createFireColossus({ parent, town, player, audio, low, move }) {
       if (!E.second && t > REACH) { E.second = true; voice.roar(2.4, .6); audio.swell?.(2.6, .7); }
       // la sua luce sulle case, sul selciato, nella foschia
       const flick = .88 + .08 * Math.sin(t * 13) * Math.sin(t * 5.3) + .06 * Math.sin(t * 31), g = Math.max(1.25 * Math.exp(-t * 2.2), ss(t, .1, UP) * (.72 + .28 * rage)); town.glow = Math.min(1.2, g * flick);
-      if (light) { light.position.set(AT.x - 5.2, lerp(2.2, 6.5, up), AT.z); light.color.set(0xff6a1c); light.distance = 40; light.intensity = 330 * g * flick; }
+      if (light) { light.position.set(AT.x - 5.2, lerp(2.2, 6.5, up), AT.z); light.color.set(0xff4210); light.distance = 40; light.intensity = 260 * g * flick; }
       voice.level(.35 + .65 * (1 - u) + .4 * rage, .45 + .4 * rage);
       if (from) {   // lo spostamento d'aria: chi era sotto la casa finisce in mezzo alla piazza
         const k = 1 - Math.pow(1 - clamp(t / 1.1, 0, 1), 3), [nx, nz] = move(lerp(from[0], SAFE, k), lerp(from[1], clamp(from[1], -2.4, 2.4), k), player.pos.x, player.pos.z); player.pos.x = nx; player.pos.z = nz; if (t > 1.1) from = null;
@@ -77,7 +83,7 @@ export function createFireColossus({ parent, town, player, audio, low, move }) {
       if (t > STRIKE - .7) { if (!froze) { froze = !player.frozen; player.frozen = true; } turn(dt, 4, look * .7); }
       if (t > STRIKE) {
         const w = t - STRIKE; if (!E.swept) { E.swept = true; hitX = player.pos.x; voice.whoosh(); player.addShake?.(.6); }
-        wave.mesh.visible = true; flames(w); town.glow = Math.max(town.glow, 1 + .4 * ss(w, 0, HIT));
+        surge(w); town.glow = Math.max(town.glow, 1 + .4 * ss(w, 0, HIT));
         if (w > HIT) {   // addosso: si vola all'indietro nel fuoco, poi nero
           if (!E.struck) { E.struck = true; audio.scare?.(); player.addShake?.(1.4); const s = cover().style; s.transition = 'opacity .42s ease-in'; s.opacity = '1'; }
           const k = clamp((w - HIT) / .5, 0, 1), [nx, nz] = move(Math.max(27, hitX - 5 * k), player.pos.z, player.pos.x, player.pos.z); if (!reduced) { player.pos.x = nx; player.pos.z = nz; player.pitch += dt * .9; }
