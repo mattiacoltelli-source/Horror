@@ -74,7 +74,8 @@ export function createVanish(group, { count = 240 } = {}) {
   // mentre svanisce, prima si segna solo la profondita' e poi si disegna il colore: si vede sempre e solo la superficie davanti, sempre piu' trasparente, mai gli strati di sotto a pezzi (i punti si scartano solo alla fine, quando sono gia' tutti invisibili)
   const twins = new Map(), veil = bodies.map((o) => { const m = o.material; if (!twins.has(m)) { const t = m.clone(); t.onBeforeCompile = m.onBeforeCompile; t.customProgramCacheKey = m.customProgramCacheKey; t.colorWrite = false; t.transparent = true; t.forceSinglePass = true; twins.set(m, t); }
     const c = o.clone(false); c.material = twins.get(m); c.castShadow = false; c.customDepthMaterial = undefined; c.position.set(0, 0, 0); c.quaternion.identity(); c.scale.set(1, 1, 1); c.frustumCulled = false; c.renderOrder = 4; c.visible = false; c.name = 'velo'; o.add(c); return c; });
-  const ghost = (yes) => { for (const m of mats) m.transparent = yes; for (const c of veil) c.visible = yes; for (const o of bodies) o.renderOrder = yes ? 5 : 0; };
+  let order = 4;   // turno di disegno mentre svanisce (prima la profondita', poi il colore)
+  const ghost = (yes) => { for (const m of mats) m.transparent = yes; for (const c of veil) { c.visible = yes; c.renderOrder = order; } for (const o of bodies) o.renderOrder = yes ? order + 1 : 0; };
   // da dove puo' nascere il fumo: vertici presi a caso, in proporzione a quanto e' grande ogni parte
   const parts = bodies.map((o) => ({ o, w: Math.sqrt(o.geometry.attributes.position.count) })), all = parts.reduce((s, p) => s + p.w, 0);
 
@@ -90,10 +91,15 @@ export function createVanish(group, { count = 240 } = {}) {
   const spawn = (at, { size, grow, dur, alpha, tint = 0, vel }) => { let i = next++ % count; for (let k = 0; k < 12 && P[i].age < 1; k++) i = next++ % count; const p = P[i]; if (p.age < 1) return; p.age = 0; p.dur = dur; p.size = size; p.grow = grow; p.ph = Math.random() * 6.28; p.spin = rnd(-.5, .5); p.v.copy(vel);
     iPos.setXYZ(i, at.x, at.y, at.z); iA.setXYZW(i, 0, size, Math.random() * 6.28, rnd(1, 1.5)); iB.setXYZW(i, Math.random(), alpha, tint, 0); };
   const point = () => { let r = Math.random() * all, k = 0; while (k < parts.length - 1 && (r -= parts[k].w) > 0) k++; const o = parts[k].o; o.getVertexPosition(Math.floor(Math.random() * o.geometry.attributes.position.count), v); return v.applyMatrix4(o.matrixWorld); };
-  const drift = new THREE.Vector3();
+  const drift = new THREE.Vector3(), best = new THREE.Vector3(), cloth = bodies.filter((o) => o.isSkinnedMesh && o.parent === group);   // corpo e stoffe, non le mani
+  // da fermo: un'altezza a caso dai piedi al cappuccio, e il punto del corpo che le sta piu' vicino (senno' si ammassa tutto sulle mani)
+  const spread = () => { const y = group.position.y + rnd(.05, 1.9); let d = 9;
+    for (let k = 0; k < 12; k++) { const o = cloth[Math.floor(Math.random() * cloth.length)]; o.getVertexPosition(Math.floor(Math.random() * o.geometry.attributes.position.count), v).applyMatrix4(o.matrixWorld); const e = Math.abs(v.y - y); if (e < d) { d = e; best.copy(v); } }
+    return v.copy(best); };
 
   const api = {
     smoke, get live() { return smoke.visible; }, get gone() { return u.uSvGone.value; },
+    set order(n) { order = n; },   // se la scena ha veli di foschia davanti, va disegnato prima di loro, senno' quando inizia a svanire salta in primo piano
     set fog(k) { u.uSvFog.value = k; },   // quanta nebbia lo copre rispetto alla stanza (1 = come tutto il resto): da lontano serve per intravederlo
     set lit(c) { u.uSvLit.value.setRGB(...c); },   // luce solo sua, che non tocca la stanza
     set dim([k, cap]) { u.uSvDim.value = k; u.uSvCap.value = cap; },   // k: 1 = luce normale, 0 = nero; cap: quanto spegne le parti chiare (la pelle) rispetto alle stoffe, 0 = niente
@@ -104,9 +110,10 @@ export function createVanish(group, { count = 240 } = {}) {
     end() { u.uSvOn.value = 0; u.uSvGone.value = 0; ghost(false); },
     // quanto la punta p (nel mondo) ha passato la soglia, in metri
     past: (p) => p.x * D.x + p.z * D.z - O.x * D.x - O.z * D.z,
+    // whole = svanisce da fermo: il fumo nasce da tutta la figura, non solo dalla parte che sta passando la soglia
     // walk = velocita' con cui avanza; gone = 1 invisibile, 0 intero (per ricomparire); near = metri che mancano al corpo per toccare la soglia
-    update(dt, { walk = 0, gone = 0, near = 9 } = {}) {
-      u.uSvTime.value = (u.uSvTime.value + dt) % 600; const on = u.uSvOn.value > .5, away = gone >= 1, back = gone > 0 && !away, spent = away || (on && !back && near < -.5);   // away: non c'e' piu'; back: sta ricomparendo; spent: la sagoma e' svanita, niente fumo nuovo
+    update(dt, { walk = 0, gone = 0, near = 9, whole = false } = {}) {
+      u.uSvTime.value = (u.uSvTime.value + dt) % 600; const on = u.uSvOn.value > .5, away = gone >= 1, back = gone > 0 && !away, spent = away || (on && !back && near < (whole ? -.75 : -.5));   // away: non c'e' piu'; back: sta ricomparendo; spent: la sagoma e' svanita, niente fumo nuovo
       after = spent ? after + dt : back ? 0 : after; { const x = Math.min(1, after / 3); pu.uAll.value = back ? 1 : 1 - x * x * (3 - 2 * x); }
       u.uSvGone.value = gone; u.uSvS.value = -near; side.set(D.z, 0, -D.x);
       if (on && !spent && dt > 0 && pu.uAtlas.value) {
@@ -115,9 +122,9 @@ export function createVanish(group, { count = 240 } = {}) {
         }
         owed = Math.min(4, owed + dt * (back ? (gone > .06 ? 46 : 0) : near < .6 ? 110 : 0));
         for (let tries = 0; owed >= 1 && tries < 70; tries++) {
-          point(); const s = api.past(v), core = s > -.45 && s < .5; if (!back && !core && !(s > -.8 && s <= -.45 && Math.random() < .05)) continue; owed--;
+          if (whole) spread(); else point(); const s = api.past(v), core = s > -.45 && s < .5; if (!back && !whole && !core && !(s > -.8 && s <= -.45 && Math.random() < .05)) continue; owed--;
           drift.copy(D).multiplyScalar(back ? 0 : walk * rnd(.05, .3)).addScaledVector(side, rnd(-.12, .12)); drift.y = rnd(-.02, .2);
-          spawn(v, core || back ? { size: rnd(.2, .42), grow: rnd(.7, 1.3), dur: rnd(1.7, 3.2), alpha: rnd(.24, .44), vel: drift } : { size: rnd(.09, .18), grow: .4, dur: rnd(.8, 1.3), alpha: rnd(.16, .3), vel: drift });
+          if (whole) spawn(v, { size: rnd(.14, .3), grow: rnd(.3, .65), dur: rnd(2, 3.4), alpha: rnd(.34, .58), vel: drift }); else spawn(v, core || back ? { size: rnd(.2, .42), grow: rnd(.7, 1.3), dur: rnd(1.7, 3.2), alpha: rnd(.24, .44), vel: drift } : { size: rnd(.09, .18), grow: .4, dur: rnd(.8, 1.3), alpha: rnd(.16, .3), vel: drift });
         }
       }
       let live = 0;
@@ -125,7 +132,7 @@ export function createVanish(group, { count = 240 } = {}) {
         const p = P[i]; if (p.age >= 1) { if (iA.getY(i)) iA.setY(i, 0); continue; } live++; p.age += dt / p.dur;
         const x = iPos.getX(i), y = iPos.getY(i), z = iPos.getZ(i), lat = (x - O.x) * side.x + (z - O.z) * side.z, s = (x - O.x) * D.x + (z - O.z) * D.z, t = u.uSvTime.value * 1.6 + p.ph, slow = Math.exp(-dt * (spent ? 2 : .9)); p.v.multiplyScalar(slow);
         // riccioli, un filo di risucchio verso il centro oltre la soglia, e un giro lento attorno alla direzione di marcia
-        const pull = !back && !spent && s > -.1 ? .4 : 0, a = .1 + .22 * p.age, sx = Math.sin(t + y * 3) * a - lat * pull - (y - 1) * pull * .5, sy = Math.cos(t * .8 + lat * 4) * a * .5 - (y - 1) * pull * .35 + lat * pull * .5, sf = 0;
+        const pull = !back && !spent && !whole && s > -.1 ? .4 : 0, a = .1 + .22 * p.age, sx = Math.sin(t + y * 3) * a - lat * pull - (y - 1) * pull * .5, sy = Math.cos(t * .8 + lat * 4) * a * .5 - (y - 1) * pull * .35 + lat * pull * .5, sf = 0;
         iPos.setXYZ(i, x + (p.v.x + side.x * sx + D.x * sf) * dt, Math.max(.03, y + (p.v.y + sy) * dt), z + (p.v.z + side.z * sx + D.z * sf) * dt);
         iA.setX(i, Math.min(1, p.age)); iA.setY(i, p.size + p.grow * (1 - Math.exp(-2.2 * p.age))); iA.setZ(i, iA.getZ(i) + p.spin * dt);
       }

@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<base href="../../">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Catalogo</title>
+<link rel="icon" href="data:,">
+<style>
+  :root{--fondo:#111216;--carta:#1a1b21;--bordo:#31323b;--testo:#e3ded8;--tenue:#8f8b92;--rosso:#a8483a}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--fondo);color:var(--testo);font:14px/1.35 system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+  header{position:sticky;top:0;z-index:2;background:#111216f5;border-bottom:1px solid var(--bordo);padding:calc(10px + env(safe-area-inset-top)) 10px 8px}
+  h1{margin:0 0 8px;font-size:17px;letter-spacing:.02em}
+  #schede{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -10px 8px;padding:0 10px}
+  #schede::-webkit-scrollbar{display:none}
+  button,.tasto{min-height:40px;padding:0 13px;background:var(--carta);color:inherit;border:1px solid var(--bordo);border-radius:8px;font:inherit;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;flex:none}
+  button[aria-pressed=true]{background:#3c1511;border-color:var(--rosso)}
+  #cerca{width:100%;min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--bordo);background:#0c0d10;color:inherit;font:inherit;font-size:16px}
+  main{padding:4px 10px calc(30px + env(safe-area-inset-bottom));max-width:1100px;margin:0 auto}
+  h2{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--tenue);margin:18px 0 8px}
+  .griglia{display:grid;grid-template-columns:repeat(auto-fill,minmax(106px,1fr));gap:8px}
+  .voce{all:unset;cursor:pointer;background:var(--carta);border:1px solid var(--bordo);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+  .voce:focus-visible{outline:2px solid var(--testo)}
+  .voce img,.voce .vuoto{width:100%;aspect-ratio:1;object-fit:contain;background:#0c0d10;display:flex;align-items:center;justify-content:center;font-size:26px;color:var(--tenue)}
+  .voce b{font-weight:500;font-size:12px;padding:6px 7px 0;overflow-wrap:anywhere}
+  .voce small{color:var(--tenue);font-size:11px;padding:1px 7px 7px}
+  .riga{display:flex;align-items:center;gap:10px;background:var(--carta);border:1px solid var(--bordo);border-radius:10px;padding:8px 10px;margin-bottom:8px;flex-wrap:wrap}
+  .riga b{font-weight:500;flex:1 1 130px;overflow-wrap:anywhere}
+  .riga audio{width:100%;height:36px}
+  .suoni{display:flex;flex-wrap:wrap;gap:8px}
+  #dettaglio{position:fixed;inset:0;z-index:5;background:var(--fondo);display:flex;flex-direction:column}
+  #dettaglio[hidden]{display:none}
+  #testa{display:flex;gap:10px;align-items:center;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;border-bottom:1px solid var(--bordo)}
+  #testa strong{flex:1;font-size:15px;overflow-wrap:anywhere}
+  #scena{flex:1 1 0;min-height:0;position:relative;overflow:hidden;background:#17181d}
+  #scena canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+  #scena .immagine{position:absolute;inset:0;background-position:center;background-repeat:no-repeat;background-size:contain}
+  #scena .scacchi{position:absolute;inset:0;background:conic-gradient(#202127 25%,#17181d 0 50%,#202127 0 75%,#17181d 0) 0 0/24px 24px}
+  #attesa{position:absolute;top:10px;left:0;right:0;text-align:center;color:var(--tenue);font-size:12px;pointer-events:none}
+  #comandi{display:flex;gap:6px;overflow-x:auto;padding:8px 10px;border-top:1px solid var(--bordo);scrollbar-width:none}
+  #comandi:empty{display:none}
+  #dati{padding:6px 12px calc(10px + env(safe-area-inset-bottom));font-size:12px;color:var(--tenue);max-height:24dvh;overflow:auto}
+  #dati code{color:var(--testo);overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}
+  #dati div{margin-top:3px}
+</style>
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
+</head>
+<body>
+<header>
+  <h1>Catalogo: tutto quello che hai</h1>
+  <nav id="schede"></nav>
+  <input id="cerca" type="search" placeholder="Cerca per nome o file" aria-label="Cerca">
+</header>
+<main id="elenco"><p>Carico…</p></main>
+<section id="dettaglio" hidden>
+  <div id="testa"><button id="chiudi">Indietro</button><strong id="titolo"></strong></div>
+  <div id="scena"></div>
+  <div id="comandi"></div>
+  <div id="dati"></div>
+</section>
+<script type="module">
+// Il catalogo: legge catalogo.json (lo scrive tools/catalogo/build.py) e mostra ogni voce; i modelli si aprono in 3D.
+const $ = (id) => document.getElementById(id), HOME = 'labs/catalogo/';
+const SEZIONI = [['personaggi', 'Personaggi'], ['oggetti', 'Oggetti 3D'], ['texture', 'Texture'], ['immagini', 'Immagini'], ['suoni', 'Suoni'], ['banchi', 'Banchi di prova']];
+const { voci } = await fetch(HOME + 'catalogo.json', { cache: 'no-cache' }).then((r) => r.json());
+const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
+let scheda = 'personaggi';
+
+// ---------------------------------------------------------------- suoni fatti dal codice
+let audio;
+const suono = async (v) => { if (!audio) { const { createAudio } = await import('./js/audio/audio.js'); audio = createAudio(); await audio.start(); } audio.unmute?.(); audio.resume(); audio[v.metodo](...(v.argomenti || [])); };
+
+// ---------------------------------------------------------------- elenco
+function elenco() {
+  const q = $('cerca').value.trim().toLowerCase(), main = $('elenco'); main.replaceChildren();
+  const list = voci.filter((v) => (q ? `${v.nome} ${v.file || ''} ${v.gruppo || ''}`.toLowerCase().includes(q) : v.sezione === scheda));
+  const gruppi = new Map(); for (const v of list) { const k = q ? `${SEZIONI.find((s) => s[0] === v.sezione)[1]} · ${v.gruppo}` : v.gruppo; (gruppi.get(k) ?? gruppi.set(k, []).get(k)).push(v); }
+  if (!list.length) main.append(el('p', { textContent: 'Niente con questo nome.' }));
+  for (const [nome, items] of gruppi) {
+    main.append(el('h2', { textContent: `${nome} (${items.length})` }));
+    if (items[0].tipo === 'audio') for (const v of items) main.append(el('div', { className: 'riga' }, el('b', { textContent: v.nome }), el('small', { textContent: v.file }), el('audio', { controls: true, preload: 'none', src: v.file })));
+    else if (items[0].tipo === 'synth') main.append(el('div', { className: 'suoni' }, ...items.map((v) => el('button', { textContent: '▶ ' + v.nome, onclick: () => suono(v) }))));
+    else main.append(el('div', { className: 'griglia' }, ...items.map((v) => el('button', { className: 'voce', onclick: () => apri(v) },
+      v.thumb ? el('img', { loading: 'lazy', alt: '', src: HOME + v.thumb }) : el('span', { className: 'vuoto', textContent: '□' }), el('b', { textContent: v.nome }), el('small', { textContent: v.sotto || '' })))));
+  }
+  for (const b of $('schede').children) b.setAttribute('aria-pressed', !q && b.dataset.id === scheda);
+}
+for (const [id, nome] of SEZIONI) $('schede').append(el('button', { textContent: `${nome} ${voci.filter((v) => v.sezione === id).length}`, onclick: () => { scheda = id; $('cerca').value = ''; scrollTo(0, 0); elenco(); } }));
+$('schede').childNodes.forEach((b, i) => { b.dataset.id = SEZIONI[i][0]; });
+$('cerca').oninput = elenco;
+
+// ---------------------------------------------------------------- visore 3D (uno solo, riusato)
+let V;
+async function visore() {
+  if (V) return V;
+  const THREE = await import('three');
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: new URLSearchParams(location.search).has('foto') });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+  const scene = new THREE.Scene(), env = new THREE.Scene(); env.background = new THREE.Color(0x30313a);
+  for (const [color, k, x, y, z] of [[0xffffff, 3, -4, 5, 3], [0x8090b0, 1.6, 5, 2, 1], [0xc0c4d8, 2, 1, 2, -5], [0xffd9b0, 1.2, 0, -5, 1]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k) })); m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m); }
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(env, .04).texture;
+  scene.add(new THREE.HemisphereLight(0xdfe4f0, 0x403a36, 1.7));
+  const key = new THREE.DirectionalLight(0xfff1dd, 2.6); key.position.set(-2, 4, 3); scene.add(key);
+  const rim = new THREE.DirectionalLight(0xc4d2ff, 1.2); rim.position.set(2.5, 2, -3); scene.add(rim);
+  const camera = new THREE.PerspectiveCamera(36, 1, .01, 4000), target = new THREE.Vector3();
+  const o = { THREE, renderer, scene, camera, target, az: .5, el: .18, dist: 4, zoom: 1, spin: false, tick: null, root: null, run: 0, t: 0 };
+  const P = new Map(); let gap = 0; const cv = renderer.domElement;
+  cv.onpointerdown = (e) => { cv.setPointerCapture(e.pointerId); P.set(e.pointerId, [e.clientX, e.clientY]); gap = 0; o.spin = false; for (const b of $('comandi').children) if (b.dataset.gira) b.setAttribute('aria-pressed', false); };
+  cv.onpointerup = cv.onpointercancel = (e) => { P.delete(e.pointerId); gap = 0; };
+  cv.onpointermove = (e) => { const a = P.get(e.pointerId); if (!a) return; const dx = e.clientX - a[0], dy = e.clientY - a[1]; P.set(e.pointerId, [e.clientX, e.clientY]);
+    if (P.size === 1) { o.az -= dx * .009; o.el = Math.max(-1.4, Math.min(1.4, o.el + dy * .006)); }
+    else { const [p, q] = [...P.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (gap) o.zoom = Math.max(.15, Math.min(4, o.zoom * gap / d)); gap = d; } };
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); o.zoom = Math.max(.15, Math.min(4, o.zoom * (1 + e.deltaY * .001))); }, { passive: false });
+  o.draw = (dt = 0) => {
+    const box = $('scena').getBoundingClientRect(), w = Math.round(box.width), h = Math.round(box.height); if (!w || !h) return;
+    const size = renderer.getSize(new THREE.Vector2()); if (size.x !== w || size.y !== h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+    if (o.spin) o.az += dt * .6; o.t += dt; o.tick?.(o.t, dt);
+    const d = o.dist * o.zoom * Math.max(1, .85 / camera.aspect);
+    camera.position.set(target.x + Math.sin(o.az) * Math.cos(o.el) * d, target.y + Math.sin(o.el) * d, target.z + Math.cos(o.az) * Math.cos(o.el) * d); camera.lookAt(target); renderer.render(scene, camera);
+  };
+  // inquadra quello che si vede
+  o.frame = (object) => {
+    object.updateMatrixWorld(true); const box = new THREE.Box3(), b = new THREE.Box3();
+    object.traverse((m) => { if (!(m.isMesh || m.isPoints || m.isSprite)) return; for (let p = m; p; p = p.parent) if (!p.visible) return;
+      if (m.isSkinnedMesh) { m.computeBoundingBox(); b.copy(m.boundingBox).applyMatrix4(m.matrixWorld); } else b.setFromObject(m, false); if (Number.isFinite(b.min.x + b.max.y)) box.union(b); });
+    if (box.isEmpty()) box.set(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 2, 1));
+    box.getCenter(target); const s = box.getSize(new THREE.Vector3()), r = s.length() / 2; o.dist = r / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * .98; camera.near = Math.max(.005, o.dist / 200); camera.far = o.dist * 40; camera.updateProjectionMatrix(); return s;
+  };
+  o.clear = () => { o.run++; o.tick = null; if (o.root) { scene.remove(o.root); o.root.traverse((m) => m.geometry?.dispose()); o.root = null; } renderer.renderLists.dispose(); };
+  let last = 0; const loop = (now) => { const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; if (o.root && !$('dettaglio').hidden && !o.ferma) o.draw(dt); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+  return (V = o);
+}
+
+const bottone = (testo, fn, premuto) => { const b = el('button', { textContent: testo }); if (premuto !== undefined) b.setAttribute('aria-pressed', premuto); b.onclick = () => fn(b); $('comandi').append(b); return b; };
+const riga = (nome, valore, codice) => { const d = el('div', {}, nome + ': '); d.append(codice ? el('code', { textContent: valore }) : el('span', { textContent: valore })); $('dati').append(d); return d; };
+const mosse = (lista, fn, iniziale) => { const all = []; for (const [id, nome] of lista) { const b = bottone(nome, () => { fn(id); for (const x of all) x.setAttribute('aria-pressed', x === b); }, id === iniziale); all.push(b); } };
+
+// ---------------------------------------------------------------- chi si muove: ogni tipo torna { object, tick(t, dt), mosse }
+const VIVI = {
+  async glb(v) {
+    const { GLTFLoader } = await import('./vendor/three/loaders/GLTFLoader.js'), { THREE } = V, g = await new GLTFLoader().loadAsync(v.file);
+    const mixer = new THREE.AnimationMixer(g.scene), clips = g.animations; let current = clips[0] && mixer.clipAction(clips[0]); current?.play();
+    return { object: g.scene, tick: (t, dt) => mixer.update(dt), mosse: clips.map((c) => [c.name, c.name]), inizia: clips[0]?.name,
+      play: (name) => { const next = mixer.clipAction(clips.find((c) => c.name === name)); current?.stop(); current = next.reset(); current.play(); } };
+  },
+  async badessa(v) {
+    const { GLTFLoader } = await import('./vendor/three/loaders/GLTFLoader.js'), { createSwordsman } = await import('./js/world/abbess-moves.js');
+    const g = await new GLTFLoader().loadAsync(v.file); g.scene.traverse((o) => { if (o.isMesh) o.frustumCulled = false; }); const F = createSwordsman(g.scene); F.jump('guardia');
+    return { object: g.scene, tick: (t, dt) => { if (dt > 0) F.update(dt); }, inizia: 'guardia',
+      mosse: [['guardia', 'Guardia'], ['fendente', 'Fendente'], ['taglio', 'Taglio'], ['carica', 'Carica'], ['camminata', 'Cammina'], ['rinfodero', 'Rinfodera'], ['estrazione', 'Estrai'], ['quiete', 'Riposo']],
+      play: (m) => { F.stop(); if (m === 'carica' || m === 'guardia' || m === 'quiete') { F.state.armed = m !== 'quiete'; F.jump(m, 0, .25); } else { if (m !== 'estrazione' && m !== 'camminata' && !F.state.armed) { F.state.armed = true; F.jump('guardia', 0, .25); } if (m === 'estrazione') { F.state.armed = false; F.jump('quiete', 0, .2); } F.play(m); } } };
+  },
+  async boia() {
+    const { createBoia, ANIMS } = await import('./js/world/boia/boia.js'), b = createBoia(); await b.ready; b.play('idle'); b.update(1 / 60);
+    return { object: b.group, tick: (t, dt) => { if (dt > 0) b.update(dt); }, mosse: Object.entries(ANIMS).map(([k, a]) => [k, a.name]), inizia: 'idle', play: (m) => b.play(m) };
+  },
+  async valchiria() {
+    const { createValchiria, ANIMS } = await import('./labs/valchiria/valchiria.js'), b = createValchiria({ base: 'labs/valchiria/' }); await b.ready; b.play('idle'); b.update(1 / 60);
+    return { object: b.group, tick: (t, dt) => { if (dt > 0) b.update(dt); }, mosse: Object.entries(ANIMS).map(([k, a]) => [k, a.name]), inizia: 'idle', play: (m) => b.play(m) };
+  },
+  async voidblade() {
+    const { createVoidblade, MOVES } = await import('./labs/voidblade/voidblade.js'), { THREE } = V, k = await createVoidblade(), mixer = new THREE.AnimationMixer(k.group);
+    let current = mixer.clipAction(k.clips.idle); current.play();
+    return { object: k.group, tick: (t, dt) => { mixer.update(dt); k.update(performance.now() / 1000); }, mosse: Object.entries(MOVES).map(([id, m]) => [id, m.label]), inizia: 'idle',
+      play: (m) => { const next = mixer.clipAction(k.clips[m]); next.reset().play(); if (next !== current) current.crossFadeTo(next, .2, false); current = next; } };
+  },
+  async titano() {
+    const { createTitan } = await import('./labs/voidblade/titan.js'), { MOVES } = await import('./labs/voidblade/voidblade.js'), a = await createTitan(); let move = 'idle', start = 0, now = 0;
+    a.update(0, 1, 'idle', 0);
+    return { object: a.group, tick: (t) => { now = t; a.update(performance.now() / 1000, 1, move, (t - start) % MOVES[move].dur); }, mosse: Object.entries(MOVES).map(([id, m]) => [id, m.label]), inizia: 'idle', play: (m) => { move = m; start = now; } };
+  },
+  async codice(v) {
+    const { CODICE, costruisci } = await import('./labs/catalogo/codice.js'), { makeMaterials } = await import('./js/world/materials.js');
+    VIVI.shared ??= { makeMaterials };
+    const { object, tick } = await costruisci(CODICE.find((c) => c[0] === v.codice), VIVI.shared);
+    return { object, tick: (t, dt) => tick(t, dt, V.camera), attesa: v.attesa };
+  },
+};
+
+async function modello(v) {
+  const o = await visore(), run = (o.clear(), o.run); o.renderer.domElement.style.display = ''; $('scena').replaceChildren(o.renderer.domElement, el('div', { id: 'attesa', textContent: 'carico…' }));
+  o.az = v.az ?? .5; o.el = v.el ?? .16; o.zoom = 1; o.t = 0; o.spin = v.sezione === 'oggetti';
+  let r; try { r = await VIVI[v.tipo](v); } catch (e) { console.error(e); $('attesa').textContent = 'Non riesco a caricarlo.'; return; }
+  if (run !== o.run) return;
+  o.scene.add(r.object); o.root = r.object; o.tick = r.tick;
+  for (let t = 0; t < (v.attesa || 0); t += .05) r.tick(t, .05);
+  let size = o.frame(r.object); if (v.inquadra) { o.target.set(0, v.inquadra[0], 0); o.dist = v.inquadra[1]; }
+  $('attesa')?.remove();
+  if (r.mosse?.length) mosse(r.mosse, r.play, r.inizia);
+  const gira = bottone('Gira da solo', (b) => { o.spin = !o.spin; b.setAttribute('aria-pressed', o.spin); }, o.spin); gira.dataset.gira = 1;
+  bottone('Scheletro / fili', (b) => { const w = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', w); r.object.traverse((m) => { for (const x of [m.material].flat()) if (x && 'wireframe' in x) x.wireframe = w; }); }, false);
+  let tri = 0; const tex = new Set(); r.object.traverse((m) => { if (!m.isMesh) return; tri += (m.geometry.index?.count ?? m.geometry.attributes.position?.count ?? 0) / 3; for (const x of [m.material].flat()) for (const k of ['map', 'normalMap', 'emissiveMap', 'roughnessMap']) if (x?.[k]) tex.add(x[k]); });
+  riga('Triangoli', Math.round(tri).toLocaleString('it')); riga('Misure (m)', size.toArray().map((x) => x.toFixed(2)).join(' × ')); if (tex.size) riga('Texture', tex.size);
+}
+
+// ---------------------------------------------------------------- texture e immagini
+async function superficie(v, forma) {
+  const o = await visore(), { THREE } = o, run = (o.clear(), o.run); $('scena').replaceChildren(o.renderer.domElement);
+  const load = (u, srgb) => u && new Promise((res) => new THREE.TextureLoader().load(u, (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(2, forma === 'sfera' ? 1 : 2); res(t); }, undefined, () => res(null)));
+  const m = v.mappe || { colore: v.file }, [map, normalMap, orm] = await Promise.all([load(m.colore, true), load(m.normale), load(m.orm)]); if (run !== o.run) return;
+  const mat = new THREE.MeshStandardMaterial({ map, normalMap, roughnessMap: orm, roughness: orm ? 1 : .85, side: THREE.DoubleSide, transparent: true, alphaTest: .02 });
+  const geo = forma === 'sfera' ? new THREE.SphereGeometry(1, 64, 40) : forma === 'cubo' ? new THREE.BoxGeometry(1.5, 1.5, 1.5) : new THREE.PlaneGeometry(2.4, 2.4);
+  const mesh = new THREE.Mesh(geo, mat), group = new THREE.Group(); group.add(mesh); if (forma === 'pavimento') mesh.rotation.x = -Math.PI / 2;
+  o.scene.add(group); o.root = group; o.frame(group); o.az = .6; o.el = forma === 'pavimento' ? .7 : .2; o.zoom = 1; o.spin = forma !== 'pavimento';
+}
+function immagine(v, vista) {
+  V?.clear();
+  const url = `url("${v.mappe?.colore || v.file}")`;
+  if (vista === 'intera') $('scena').replaceChildren(el('div', { className: 'scacchi' }), el('div', { className: 'immagine', style: `background-image:${url}` }));
+  else $('scena').replaceChildren(el('div', { className: 'immagine', style: `background-image:${url};background-repeat:repeat;background-size:33.34% auto` }));
+}
+function piatta(v) {
+  const viste = [['intera', 'Intera'], ['ripetuta', 'Ripetuta'], ['sfera', 'Sfera'], ['cubo', 'Cubo'], ['pavimento', 'Pavimento']], prima = v.mappe ? 'sfera' : 'intera';
+  const mostra = (x) => (x === 'intera' || x === 'ripetuta' ? immagine(v, x) : superficie(v, x));
+  mosse(viste, mostra, prima); mostra(prima);
+  for (const [nome, file] of Object.entries(v.mappe || { file: v.file })) riga(nome === 'file' ? 'File' : nome[0].toUpperCase() + nome.slice(1), file, true);
+  if (v.misure) riga('Misure', v.misure);
+}
+
+// ---------------------------------------------------------------- apri e chiudi
+function apri(v) {
+  if (v.tipo === 'banco') { location.href = new URL(v.file, document.baseURI).href; return; }
+  $('dettaglio').hidden = false; $('titolo').textContent = v.nome; $('comandi').replaceChildren(); $('dati').replaceChildren(); document.body.style.overflow = 'hidden';
+  if (history.state?.voce !== v.id) history.pushState({ voce: v.id }, '');
+  if (v.tipo === 'immagine' || v.tipo === 'materiale') piatta(v);
+  else {
+    if (v.file) riga('File', v.file, true); else if (v.modulo) riga('Creato dal codice in', v.modulo, true);
+    if (v.kb) riga('Peso', v.kb > 1024 ? (v.kb / 1024).toFixed(1) + ' MB' : v.kb + ' KB');
+    if (v.banco) $('dati').prepend(el('a', { className: 'tasto', textContent: 'Apri il suo banco di prova', href: new URL(v.banco, document.baseURI).href }));
+    modello(v);
+  }
+}
+const chiudi = () => { $('dettaglio').hidden = true; document.body.style.overflow = ''; V?.clear(); $('scena').replaceChildren(); };
+$('chiudi').onclick = () => history.back();
+addEventListener('popstate', (e) => { const v = voci.find((x) => x.id === e.state?.voce); if (v) apri(v); else chiudi(); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('dettaglio').hidden) history.back(); });
+elenco();
+// per tools/catalogo/foto.cjs
+window.__catalogo = { voci, apri, chiudi, get visore() { return V; } };
+</script>
+</body>
+</html>

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { TILES } from './materials.js';
 import { ORGAN } from './organ-door.js';
+import { DISTRICT } from './district-door.js';
 import { stoneRib } from './tunnel-stone.js';
 
 export const W = 1.4;          // semi-larghezza
@@ -16,6 +17,7 @@ export const LAMPS = [-6, -17.5, -33, -41];
 export const SIDE_DOORS = [{ side: 1, z: -4.5, w: 1.4, h: 2.08, spring: 1.38 }, { side: -1, z: -40.2, w: 1.4, h: 2.08, spring: 1.38 }, { side: 1, z: -12.9, w: 1.4, h: 2.08, spring: 1.38 }];
 
 if (ORGAN.on) SIDE_DOORS.push(ORGAN.door);   // il varco del budello (quarto varco: i primi tre restano quelli dell'evento della piega)
+if (DISTRICT.on) { SIDE_DOORS[0].z = DISTRICT.planetZ; DISTRICT.door.index = SIDE_DOORS.push(DISTRICT.door) - 1; }   // il secondo arco, sul quartiere bruciato (in coda: gli indici di prima non cambiano)
 
 export class Builder {
   constructor() { this.m = {}; }
@@ -90,19 +92,25 @@ export function buildTunnel(mats) {
 
   // pannello con varco: stessi parametri casuali e stesse UV del pannello pieno; il "tampone" (BP) riempie il varco con la stessa texture (si toglie/si mette quando serve)
   const BP = SIDE_DOORS.map(() => new Builder());
-  function wallPanelDoor(side, z0, z1, d) {   // varco ad arco: rettangolo fino alla linea d'imposta, poi mezzo cerchio di raggio w/2
-    const x = side * W, U = (z) => -z / bu, V = (y) => vMuro(side, y), rad = d.w / 2;
+  // i varchi di un pannello (anche piu' d'uno, anche a cavallo di due pannelli): muro pieno fra l'uno e l'altro, sopra ognuno il pezzo fino all'imposta della volta
+  function wallPanelDoor(side, z0, z1, doors) {   // varco ad arco: rettangolo fino alla linea d'imposta, poi mezzo cerchio di raggio w/2
+    const x = side * W, U = (z) => -z / bu, V = (y) => vMuro(side, y);
     const q = (Bd, za, zb, ya0, yb0, ya1, yb1) => { Bd.quad('brick', [[x, ya0, za], [x, yb0, zb], [x, yb1, zb], [x, ya1, za]], [[U(za), V(ya0)], [U(zb), V(yb0)], [U(zb), V(yb1)], [U(za), V(ya1)]], [wallCol(ya0, tono(za, side)), wallCol(yb0, tono(zb, side)), wallCol(yb1, tono(zb, side)), wallCol(ya1, tono(za, side))], [-side, 0, 0]); };
-    const a = d.z + rad, b = d.z - rad, top = (z) => d.spring + Math.sqrt(Math.max(0, rad * rad - (z - d.z) * (z - d.z)));
-    if (z0 > a) q(B, z0, a, 0, 0, H0, H0); if (b > z1) q(B, b, z1, 0, 0, H0, H0);
-    const N = 16; for (let i = 0; i < N; i++) { const za = a - (2 * rad * i) / N, zb = a - (2 * rad * (i + 1)) / N; q(B, za, zb, top(za), top(zb), H0, H0); q(BP[SIDE_DOORS.indexOf(d)], za, zb, 0, 0, top(za), top(zb)); }
+    let from = z0;
+    for (const d of [...doors].sort((p, r) => r.z - p.z)) {
+      const rad = d.w / 2, a = d.z + rad, b = d.z - rad, top = (z) => d.spring + Math.sqrt(Math.max(0, rad * rad - (z - d.z) * (z - d.z)));
+      if (from > a) q(B, from, a, 0, 0, H0, H0);
+      const N = 16; for (let i = 0; i < N; i++) { const za = Math.min(z0, a - (2 * rad * i) / N), zb = Math.max(z1, a - (2 * rad * (i + 1)) / N); if (za - zb < 1e-6) continue; q(B, za, zb, top(za), top(zb), H0, H0); q(BP[SIDE_DOORS.indexOf(d)], za, zb, 0, 0, top(za), top(zb)); }
+      from = Math.min(from, b);
+    }
+    if (from > z1) q(B, from, z1, 0, 0, H0, H0);
   }
-  const doorAt = (side, z, z1) => SIDE_DOORS.find((d) => d.side === side && d.z < z && d.z > z1);
+  const doorsAt = (side, z, z1) => SIDE_DOORS.filter((d) => d.side === side && d.z - d.w / 2 < z && d.z + d.w / 2 > z1);
   // MURI
   for (let z = Z_START; z > Z_END; z -= 3) {
     const z1 = Math.max(z - 3, Z_END);
-    { const d = doorAt(-1, z, z1); if (d) wallPanelDoor(-1, z, z1, d); else wallPanel(-1, z, z1, 0, H0); }
-    { const d = doorAt(1, z, z1); if (d) { wallPanelDoor(1, z, z1, d); continue; } }
+    { const d = doorsAt(-1, z, z1); if (d.length) wallPanelDoor(-1, z, z1, d); else wallPanel(-1, z, z1, 0, H0); }
+    { const d = doorsAt(1, z, z1); if (d.length) { wallPanelDoor(1, z, z1, d); continue; } }
     if (Math.abs(z - GLASS.z0) < 0.01) {
       // apertura sul muro destro: fascia bassa, architrave, spalle
       wallPanel(1, z, z1, 0, GLASS.y0);

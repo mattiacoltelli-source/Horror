@@ -314,7 +314,7 @@ export const ANIMS = {
 export function createBoia({ base = new URL('.', import.meta.url).href, glow = 0x222222 } = {}) {
   const group = new THREE.Group(); group.name = 'boia';
   const api = { group, anims: ANIMS, current: 'idle', t: 0 };
-  let B = null, rest = null, sword = null, hands = null, spark = null, streak = null, puff = null, cloth = null, tipWas = null, tipY = 0, blend = 1, from = null, last = pose(), fade = .25, fume = null, moved = new THREE.Vector3(), rest0 = 'idle', back = 0, door = DOOR, stay = false;
+  let B = null, rest = null, sword = null, hands = null, spark = null, streak = null, puff = null, cloth = null, tipWas = null, tipY = 0, blend = 1, from = null, last = pose(), fade = .25, fume = null, moved = new THREE.Vector3(), rest0 = 'idle', back = 0, door = DOOR, stay = false, melt = -1;
 
   const texture = (url) => new Promise((res, rej) => new THREE.TextureLoader().load(url, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; res(t); }, undefined, rej));
   const geometry = (d) => {
@@ -462,12 +462,16 @@ export function createBoia({ base = new URL('.', import.meta.url).href, glow = 0
   };
   // vanish: `metres` = quanto cammina prima di entrare nel fumo; for_good = non ricompare (api.gone diventa vero quando anche il fumo e' sparito)
   api.vanish = (metres = DOOR, for_good = false) => { door = metres; stay = for_good; api.play('vanish'); };
+  // svanire da fermo, nella posa in cui e': lui non si muove, e' la soglia del fumo che lo attraversa. Non torna (api.gone)
+  const threshold = (near) => group.localToWorld(new THREE.Vector3(0, 0, near + .25));
+  api.dissolve = () => { if (!fume || melt >= 0) return; melt = 0; group.updateWorldMatrix(true, false); fume.begin(threshold(1.1), new THREE.Vector3(0, 0, 1).transformDirection(group.matrixWorld)); };
   api.nearer = (metres) => { if (api.current !== 'vanish' || metres >= door || moved.length() + .3 > door) return; door = Math.max(metres, moved.length() + .3); group.position.sub(moved); group.updateWorldMatrix(true, false); fume.move(group.localToWorld(new THREE.Vector3(0, 0, door))); group.position.add(moved); };
   Object.defineProperty(api, 'fading', { get: () => api.current === 'vanish' && api.t > lost(door) });
   Object.defineProperty(api, 'fog', { set(k) { if (fume) fume.fog = k; } });
   Object.defineProperty(api, 'lit', { set(c) { if (fume) fume.lit = c; } });
   Object.defineProperty(api, 'dim', { set(k) { if (fume) fume.dim = k; } });
   Object.defineProperty(api, 'light', { set(k) { if (fume) fume.light = k; } });
+  Object.defineProperty(api, 'order', { set(n) { if (fume) fume.order = n; } });
   // la spada passa da davanti a dietro: la punta fa un arco sul pavimento dal lato destro, a velocita' continua, invece di tagliare dritto
   const sweep = (p, a, b, k) => { const turn = (v) => Math.atan2(Math.min(-.02, v[0]), v[2]), flat = (v) => Math.hypot(v[0], v[2]), q = turn(a) + (turn(b) - turn(a)) * k, h = Math.max(.25 * Math.sin(Math.PI * k), flat(a) + (flat(b) - flat(a)) * k); p.blade = [Math.sin(q) * h, a[1] + (b[1] - a[1]) * k, Math.cos(q) * h]; };
   api.bend = () => hands.map((h) => h.bend);   // quanto e' piegato ogni polso, in gradi
@@ -490,7 +494,12 @@ export function createBoia({ base = new URL('.', import.meta.url).href, glow = 0
     puff(dt, hit); cloth(dt, { walk: 5, vanish: 5, walkSlow: 2.5, stalk: 2.5, run: 14 }[api.current] || (api.current === 'colpo' && api.t > 1.75 && api.t < 2.05 ? 15 : 0));   // nel fendente il mantello si gonfia all'indietro
     api.spark = spark(dt, api.drag, hit);
     if (back > 0) { back = Math.max(0, back - dt / 1.6); if (!back) fume.end(); }
-    group.updateMatrixWorld(true); fume.update(dt, { walk: leaving && api.t > .9 && api.t < lost(door) ? GROUND : 0, gone: leaving && api.t > lost(door) ? 1 : back, near: leaving && api.t < lost(door) ? door - moved.length() - .25 : 9 });
+    group.updateMatrixWorld(true);
+    if (melt >= 0) {
+      melt += dt; const near = 1.1 - .62 * melt; fume.move(threshold(near)); fume.update(dt, { near, gone: near < -.95 ? 1 : 0, whole: true });
+      if (melt > 6.5) { api.gone = true; group.visible = false; } return;
+    }
+    fume.update(dt, { walk: leaving && api.t > .9 && api.t < lost(door) ? GROUND : 0, gone: leaving && api.t > lost(door) ? 1 : back, near: leaving && api.t < lost(door) ? door - moved.length() - .25 : 9 });
   };
   return api;
 }

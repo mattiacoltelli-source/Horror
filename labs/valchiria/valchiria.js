@@ -9,7 +9,7 @@ const HAND = .8, BELOW = .125;   // misura delle mani; quanto sta sotto la sinis
 // ---- pose: rh = pugno destro, blade = verso la testa dell'ascia, edge = dove guarda il filo, two = due mani, rf/lf = piedi [x, z, alzata, punta girata, punta su], turn = giro intero su se' stessa
 const STANCE = .62;   // quanto sono larghi i piedi rispetto alle pose scritte qui sotto
 const BASE = { hip: [0, -.012, 0], hips: [0, 0, 0], spine: [.02, 0, 0], chest: [-.01, 0, 0], head: [.05, 0, 0],
-  rh: [-.4, .9, .07], re: [-.75, .1, -.65], blade: [-.52, -.84, .16], edge: [.75, -.5, .4], two: 0, lh: [.4, .89, .07], le: [.7, 0, -.7], rf: [-.17, -.02, 0, -.2, 0], lf: [.17, .02, 0, .2, 0], turn: 0, fold: 0 };
+  rh: [-.29, .86, .09], re: [-.25, 0, -1], blade: [-.23, -.77, .6], edge: [.75, -.5, .4], two: 0, lh: [.25, .84, .05], le: [.2, 0, -1], rf: [-.17, -.02, 0, -.2, 0], lf: [.17, .02, 0, .2, 0], turn: 0, fold: 0 };
 const pose = (o = {}) => ({ ...BASE, ...o });
 // colpo in piano: a = dove punta l'ascia vista dall'alto (0 davanti, -90 a destra, 90 a sinistra), up = quanto sale; il filo guarda dove sta andando
 const flat = (a, up = 0, dip = -.6) => { const r = a * Math.PI / 180; return { blade: [Math.sin(r), up, Math.cos(r)], edge: [Math.cos(r), dip, -Math.sin(r)] }; };
@@ -107,7 +107,7 @@ const SPIN_KEYS = [[0, {}],
   [1.85, { ...WIDE, ...flat(-70, -.05), ...ARM_OUT, rh: [-.56, 1.1, .3], hips: [.02, .06, 0], head: [.05, -.08, 0], turn: PI2 }],
   [2.4, { turn: PI2 }]];
 
-const IDLE = (t) => { const b = Math.sin(t * 1.6); return pose({ hip: [Math.sin(t * .5) * .008, -.014 - b * .002, 0], spine: [.02, 0, Math.sin(t * .5) * .008], chest: [-.01 + b * .016, 0, 0], head: [.05 - b * .012, Math.sin(t * .41) * .1, 0], rh: [-.4, .9 + b * .005, .07], lh: [.4, .89 + b * .006, .07 + b * .004] }); };
+const IDLE = (t) => { const b = Math.sin(t * 1.6); return pose({ hip: [Math.sin(t * .5) * .008, -.014 - b * .002, 0], spine: [.02, 0, Math.sin(t * .5) * .008], chest: [-.01 + b * .016, 0, 0], head: [.05 - b * .012, Math.sin(t * .41) * .1, 0], rh: [-.29, .86 + b * .005, .09], lh: [.25, .84 + b * .006, .05 + b * .004] }); };
 // passo: il piede in appoggio scorre indietro alla velocita' del corpo; tacco, pianta, punta
 const step = (u, stance, stride, height, kick) => {
   if (u < stance) { const k = u / stance, e = Math.max(0, (k - .62) / .38); return [stride * (1 - 2 * k), .085 * e * e * kick, .32 * Math.max(0, 1 - k / .16) * (1.4 - kick) - .0]; }
@@ -116,7 +116,7 @@ const step = (u, stance, stride, height, kick) => {
 const walk = (T, stride, o = {}) => (t) => {
   const p = (t / T) % 1, c = Math.cos(p * PI2), s = Math.sin(p * PI2), [rz, ry, rt] = step(p, .62, stride, .075, 1), [lz, ly, lt] = step((p + .5) % 1, .62, stride, .075, 1), dip = Math.cos((p - .06) * 2 * PI2);
   return pose({ rf: [-.095, rz, ry, -.12, rt], lf: [.095, lz, ly, .12, lt], hip: [-Math.sin((p - .05) * PI2) * .024, -.032 - dip * .014, 0], hips: [.02, -c * .1, Math.sin((p - .05) * PI2) * .04], spine: [.04, c * .06, -Math.sin((p - .05) * PI2) * .03], chest: [0, c * .1, 0], head: [.04, -c * .06, 0],
-    rh: [-.39, .9 - dip * .006, .08 - c * .07], blade: [-.42, -.86, .3 - c * .08], lh: [.33, .85 + Math.abs(c) * .02, .06 + c * stride * .8], le: [.25, -.1, -1], ...o });
+    rh: [-.3, .86 - dip * .006, .09 - c * .07], blade: [-.26, -.8, .52 - c * .08], lh: [.27, .85 + Math.abs(c) * .02, .06 + c * stride * .8], le: [.25, -.1, -1], ...o });
 };
 const run = (T, stride) => (t) => {
   const p = (t / T) % 1, c = Math.cos((p + .04) * PI2), foot = (u, side) => {      // appoggio breve, poi il tallone sale dietro e il ginocchio passa avanti
@@ -124,7 +124,7 @@ const run = (T, stride) => (t) => {
     const k = (u - st) / (1 - st), e = k * k * (3 - 2 * k); return [side * .085, stride * (-1 + 1.62 * e), .1 * (1 - k) ** 2 + .34 * Math.sin(Math.PI * Math.min(1, k ** .8)) * (1 - .35 * k), side * .06, lerp(-.5, .16, Math.min(1, k * 1.5))]; };
   const hop = Math.cos((p - .18) * 2 * PI2);
   return pose({ rf: foot(p, -1), lf: foot((p + .5) % 1, 1), hip: [0, -.07 - hop * .032, 0], hips: [.12, -c * .2, 0], spine: [.13, c * .14, 0], chest: [.08, c * .2, 0], head: [-.16, -c * .1, 0],
-    rh: [-.42, .98 - hop * .012, .02 - c * .15], blade: [-.35, -.5, .8], edge: [.35, -.8, -.4], re: [-.7, .1, -.8], lh: [.31 - Math.max(0, c) * .1, 1.03 + Math.max(0, c) * .14, .13 + c * .27], le: [.25, -.35, -1] });
+    rh: [-.34, .98 - hop * .012, .02 - c * .15], blade: [-.35, -.5, .8], edge: [.35, -.8, -.4], re: [-.7, .1, -.8], lh: [.28 - Math.max(0, c) * .1, 1.03 + Math.max(0, c) * .14, .13 + c * .27], le: [.25, -.35, -1] });
 };
 
 export const ANIMS = {

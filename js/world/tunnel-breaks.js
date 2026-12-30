@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { BREAK } from './tunnel-break-data.js';
 import { rock } from './wall-hands.js';
+import { DISTRICT } from './district-door.js';
 import { Soup, H, faceN } from './ruined-pillars.js';
 
 const { center: [CX, CY], box: [X0, Y0, SIDE], radii } = BREAK, A = radii.length, DEPTH = Uint8Array.from(atob(BREAK.depth), (c) => c.charCodeAt(0)), PX = 1.55 / 1024, FACETS = 28;
@@ -53,6 +54,7 @@ export function breakTunnel({ group, material, wallMaterial, W, H0, low = false 
   const inward = (s) => { const p = at([0, s, 0]), q = at([0, s, .01]); return [(p[0] - q[0]) * 100, (p[1] - q[1]) * 100, 0]; };
   const cuts = [], soups = [], nodes = [0, ...Array.from({ length: FACETS + 1 }, (_, i) => H0 + arc * i / FACETS), L], step = low ? 2 : 1, N = A / step, RINGS = low ? [1, .97, .90, .78, .62, .42, .2] : [1, .985, .94, .86, .75, .62, .48, .33, .17];
   for (const [bi, b] of BREAKS.entries()) {
+    if (DISTRICT.on && b.z === -6.62) continue;   // li' c'e' il secondo arco
     const c = [-b.z, b.s], up = b.s < H0 ? 1 : b.s > H0 + arc ? -1 : 0, h = (i, j) => H(bi * 31 + 7, i, j), S = new Soup(), tone = up ? .92 : .78;
     // foto -> parete: a destra si guarda dall'altra parte, quindi si specchia da se'; il contorno cambia un po' ogni volta
     const mx = (b.flip ? -1 : 1), my = up || 1, ph = h(1, 1) * 6.28, wob = (t) => 1 + .13 * Math.sin(2 * t + ph) + .08 * Math.sin(3 * t + ph * 1.7);

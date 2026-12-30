@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>La piazza del patibolo e il quartiere bruciato</title>
+<link rel="icon" href="data:,">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b0e11;color:#e3ded8;font:14px system-ui,sans-serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+  #msg{position:fixed;top:calc(10px + env(safe-area-inset-top));left:0;right:0;text-align:center;font-size:12px;color:#aab3ba;pointer-events:none;text-shadow:0 1px 3px #000}
+  #ui{position:fixed;left:0;right:0;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;gap:6px;padding:0 8px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}
+  #ui::-webkit-scrollbar{display:none}
+  button{flex:none;min-height:44px;padding:0 13px;background:#12131799;color:inherit;border:1px solid #454a55;border-radius:8px;font:inherit}
+  button[aria-pressed=true]{background:#3c1511d9;border-color:#a8483a}
+  #stick{position:fixed;left:18px;bottom:calc(70px + env(safe-area-inset-bottom));width:112px;height:112px;border-radius:50%;border:1px solid #ffffff33;background:#0006;touch-action:none}
+  #stick i{position:absolute;left:36px;top:36px;width:40px;height:40px;border-radius:50%;background:#ffffff55}
+</style>
+<script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="msg">carico la piazza…</div>
+<div id="stick" aria-label="Cammina"><i></i></div>
+<nav id="ui"></nav>
+<script type="module">
+// Trascina per guardarti attorno, la levetta per camminare (tastiera: WASD o frecce). ?v=ingresso|patibolo|rovine|piazzetta|alto  &ui=0  &ferma=1 (senza pioggia)  &fiamme=0 (solo braci e fumo).
+import * as THREE from 'three';
+import { createVillaggio, skyEnvironment } from './villaggio.js';
+import { createSuono } from './suono.js';
+
+const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
+const low = Math.min(innerWidth, innerHeight) < 500 && (navigator.hardwareConcurrency || 8) <= 4;
+const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, low ? 1.25 : 1.75)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.38;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+const scene = new THREE.Scene(), town = createVillaggio({ low }); scene.add(town.group); scene.fog = town.fog; town.fog.density0 = town.fog.density;
+const camera = new THREE.PerspectiveCamera(66, 1, .08, 220); camera.rotation.order = 'YXZ';
+const size = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 68 : 55; camera.updateProjectionMatrix(); }; addEventListener('resize', size); size();
+
+await town.ready;
+scene.environment = skyEnvironment(renderer, town); scene.environmentIntensity = .45;
+renderer.shadowMap.needsUpdate = true;
+// vento e braci: partono al primo tocco (o subito se il browser lo permette)
+const suono = createSuono(town.fires);
+for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, () => suono.start(), true);
+document.addEventListener('visibilitychange', () => suono.hide(document.hidden)); addEventListener('pagehide', () => suono.hide(true)); addEventListener('pageshow', (e) => { if (e.persisted) suono.hide(false); });
+if (navigator.userActivation?.hasBeenActive) suono.start();
+
+// ---------------------------------------------------------------- vedute e cammino
+const VIEWS = { ingresso: { p: [.55, 18.6], yaw: .015, pitch: .085 }, patibolo: { p: [-4.6, 6.4], yaw: -.62, pitch: .12 }, rovine: { p: [26.6, .15], yaw: -1.565, pitch: .15 }, piazzetta: { p: [35.4, .3], yaw: -1.57, pitch: .17 }, alto: { orbit: true } }, HIGH = -1.02;
+let yaw = 0, pitch = 0, orbit = 0, view = '', hub = 0;
+const feet = new THREE.Vector2();
+const buttons = {}, press = () => { for (const [k, b] of Object.entries(buttons)) b.setAttribute('aria-pressed', k === view || (k === 'pioggia' && rainOn) || (k === 'fiamme' && flamesOn) || (k === 'boia' && !!boia?.group.visible)); };
+const go = (name) => { view = name; const v = VIEWS[name]; if (v.orbit) { hub = feet.x > 21 ? 38 : 0; orbit = .35; pitch = HIGH; } else { feet.set(...v.p); yaw = v.yaw; pitch = v.pitch; } press(); };
+const button = (id, label, fn) => { const b = document.createElement('button'); b.textContent = label; b.onclick = fn; $('ui').appendChild(b); buttons[id] = b; };
+let rainOn = q.get('ferma') !== '1', flamesOn = q.get('fiamme') !== '0', boia = null, loading = false;
+town.setRain(rainOn); town.setFlames(flamesOn); suono.setFlames(flamesOn);
+button('ingresso', 'Ingresso', () => go('ingresso')); button('patibolo', 'Patibolo', () => go('patibolo')); button('rovine', 'Rovine', () => go('rovine')); button('piazzetta', 'Piazzetta', () => go('piazzetta')); button('alto', 'Dall’alto', () => go('alto'));
+button('boia', 'Il boia', async () => {
+  if (loading) return;
+  if (!boia) { loading = true; const { createBoia } = await import('../../js/world/boia/boia.js'); boia = createBoia({ glow: 0x0a0a0a }); await boia.ready; scene.add(boia.group); boia.play('idle'); loading = false; }
+  else boia.group.visible = !boia.group.visible;
+  // il boia compare nella zona in cui ci si trova
+  if (feet.x > 21) { boia.group.position.set(31.5, 0, -.5); boia.group.rotation.y = -Math.PI / 2; } else { boia.group.position.set(-.4, 0, 4.6); boia.group.rotation.y = .12; }
+  press();
+});
+button('pioggia', 'Pioggia', () => { rainOn = !rainOn; town.setRain(rainOn); press(); });
+button('fiamme', 'Fiamme', () => { flamesOn = !flamesOn; town.setFlames(flamesOn); suono.setFlames(flamesOn); press(); });
+
+const pointers = new Map(), cv = $('gl');
+cv.onpointerdown = (e) => { cv.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]); };
+cv.onpointerup = cv.onpointercancel = (e) => pointers.delete(e.pointerId);
+cv.onpointermove = (e) => { const last = pointers.get(e.pointerId); if (!last) return; const dx = e.clientX - last[0], dy = e.clientY - last[1]; pointers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (view === 'alto') { orbit -= dx * .006; pitch = THREE.MathUtils.clamp(pitch - dy * .004, -1.4, -.3); return; }
+  yaw += dx * .005; pitch = THREE.MathUtils.clamp(pitch + dy * .004, -1, 1.1); };
+const stick = $('stick'), knob = stick.firstElementChild; let move = [0, 0], finger = null;
+const drive = (e) => { const b = stick.getBoundingClientRect(); let x = (e.clientX - b.left - 56) / 44, y = (e.clientY - b.top - 56) / 44; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } move = [x, y]; knob.style.transform = `translate(${x * 34}px,${y * 34}px)`; };
+stick.onpointerdown = (e) => { finger = e.pointerId; stick.setPointerCapture(finger); if (view === 'alto') go('ingresso'); drive(e); };
+stick.onpointermove = (e) => { if (e.pointerId === finger) drive(e); };
+stick.onpointerup = stick.onpointercancel = () => { finger = null; move = [0, 0]; knob.style.transform = ''; };
+const keys = new Set(); addEventListener('keydown', (e) => keys.add(e.key.toLowerCase())); addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+
+const free = (x, z) => !town.solids.some(([x0, x1, z0, z1]) => x > x0 - .35 && x < x1 + .35 && z > z0 - .35 && z < z1 + .35);
+let bob = 0;
+function walk(dt) {
+  const k = (a, b) => (keys.has(a) || keys.has(b) ? 1 : 0), x = move[0] + k('d', 'arrowright') - k('a', 'arrowleft'), y = move[1] + k('s', 'arrowdown') - k('w', 'arrowup');
+  if (view === 'alto' || (!x && !y)) return;
+  if (view) { view = ''; press(); }
+  const speed = 3.1 * dt, sx = (Math.cos(yaw) * x + Math.sin(yaw) * y) * speed, sz = (-Math.sin(yaw) * x + Math.cos(yaw) * y) * speed;
+  if (free(feet.x + sx, feet.y)) feet.x += sx; if (free(feet.x, feet.y + sz)) feet.y += sz; bob += dt * 8;
+}
+function frame(dt) {
+  walk(dt); town.update(dt, camera); boia?.group.visible && boia.update(dt);
+  if (view === 'alto') { const d = 44; orbit += dt * .03; camera.position.set(hub + Math.sin(orbit) * Math.cos(-pitch) * d, Math.sin(-pitch) * d, Math.cos(orbit) * Math.cos(-pitch) * d); camera.lookAt(hub, 1, 0); scene.fog.density = .009; }
+  else { camera.position.set(feet.x, 1.66 + Math.sin(bob) * .025, feet.y); camera.rotation.set(pitch, yaw, 0); scene.fog.density = town.fog.density0; }
+  if (town.shadowDirty) { renderer.shadowMap.needsUpdate = true; town.shadowDirty = false; }
+  renderer.render(scene, camera);
+  suono.update(dt, camera);
+}
+go(VIEWS[q.get('v')] ? q.get('v') : 'ingresso');
+$('msg').textContent = 'Trascina per guardare, levetta per camminare — a destra, oltre l’arco, il quartiere bruciato';
+setTimeout(() => { $('msg').textContent = ''; }, 6000);
+if (q.get('ui') === '0') { $('ui').style.display = $('stick').style.display = $('msg').style.display = 'none'; }
+let last = performance.now();
+renderer.setAnimationLoop((now) => { frame(Math.min(.05, (now - last) / 1000)); last = now; });
+window.__piazza = { scene, camera, renderer, town, go, frame, free, suono };
+</script>
+</body>
+</html>
