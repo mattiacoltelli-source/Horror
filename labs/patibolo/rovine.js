@@ -257,14 +257,88 @@ export function church(B, { tall = 0 } = {}) {
   B.burnt(() => { for (let i = 0; i < 7; i++) { const x = -5 + r() * 10, z = -1.5 - r() * 6; B.strut([x, 1 + r() * 4, z], [x + (r() - .5) * 5, .2, z + (r() - .5) * 3], .2 + r() * .12); } });
   rubble(B, 0, -4, 4.6, 3, 1.7, 33, 5);
   // torre a sinistra
-  B.at(-8.4, 0, -1, 0, () => {
-    const W = 4.4, face = (base, jag) => { const h = base + tall; return stoneWall(B, [[-W / 2, 0], [-W / 2, h], [-W * .25, h + jag], [-W * .05, h - 1.1], [W * .2, h + jag * .4], [W / 2, h - 1.6], [W / 2, 0]], [arch(0, 3.6, 1.1, 5.4, 6.5), arch(0, 8.2, 1.3, Math.min(10.2, h - 2.4), Math.min(11.4, h - 1.3)), ...(tall ? [arch(-.9, 13.4, .8, 15.4, 16.2), arch(.9, 13.4, .8, 15.4, 16.2)] : [])], .45); };
-    face(15.2, 1.4);
-    B.at(0, 0, -W + .45, 0, () => face(12.6, .9));
-    for (const s of [-1, 1]) B.at(s * (W / 2 - .02) + (s < 0 ? .45 : 0), 0, -W / 2, PI / 2, () => face(s < 0 ? 14 : 11.2, 1.2));
-    for (const y of [3.3, 7.7, ...(tall ? [12.6, 17] : [])]) B.box('pietra_b', W + .3, .22, .3, 0, y, .1);
-    fire(B, -.3, 8, -2.2, 2.0, 3.0); fire(B, 0, .2, -2, 2.4, 3);
+  B.at(-8.7, 0, -1, 0, () => tower(B, 10 + tall));
+}
+
+// cornice ad arco sopra un vano: segue la stessa curva di arch()
+function hood(B, x, w, spring, apex, z = .03) {
+  const c = apex - (apex - spring) * .25;
+  for (const q of [-1, 1]) {
+    let prev = [x + q * (w / 2 + .09), spring - .25, z];
+    for (let i = 0; i <= 5; i++) { const t = i / 5, k = (1 - t) * (1 - t) + 2 * (1 - t) * t, p = [x + q * (w / 2 + .09) * k, spring * (1 - t) * (1 - t) + c * 2 * (1 - t) * t + apex * t * t + .09, z]; B.strut(prev, p, .2, 'pietra'); prev = p; }
+  }
+}
+
+// traforo di una bifora: colonnina, traversa e occhio
+function tracery(B, x, w, sill, spring, z = -.18) {
+  B.box('pietra', .13, spring - sill, .16, x, (sill + spring) / 2, z);
+  B.box('pietra', w, .11, .16, x, spring, z);
+  B.shape('pietra', new THREE.TorusGeometry(w * .2, .055, 4, 14), x, spring + w * .27, z);
+  B.box('pietra', w + .3, .16, .34, x, sill - .08, -.02);
+}
+
+// pinnacolo d'angolo (spezzato: resta il moncone)
+function pinnacle(B, x, y, z, broken = false) {
+  B.box('pietra_b', .62, broken ? .8 : 1.5, .62, x, y + (broken ? .4 : .75), z);
+  if (broken) { B.box('pietra_b', .34, .3, .5, x + .1, y + .9, z, { ry: .5, rz: .35 }); return; }
+  B.box('pietra', .8, .14, .8, x, y + 1.55, z);
+  const cone = new THREE.ConeGeometry(.46, 2.3, 4); cone.rotateY(PI / 4); B.shape('pietra_b', cone, x, y + 2.75, z);
+  B.box('pietra', .24, .12, .24, x, y + 3.6, z); B.box('pietra', .09, .42, .09, x, y + 4.05, z);
+}
+
+// la torre campanaria: `bell` e' la quota del piano delle campane
+export function tower(B, bell = 16) {
+  const W = 5.6, T = .45, H = W / 2, top = bell + 7, r = rng(53);
+  const lancets = [-1.05, 1.05], mid = [bell - 5.6, bell - 2.8, bell - 1.2], win = [bell + 1.1, bell + 4.6, bell + 6];
+  // una faccia: bifore del campanile, finestrone sotto, portale se c'e' posto
+  const face = (w, outline, door, extra = []) => {
+    const holes = [...lancets.map((x) => arch(x, win[0], 1.3, win[1], win[2])), arch(0, mid[0], 1.8, mid[1], mid[2])];
+    if (door && mid[0] > 3.4) holes.push(arch(0, .05, 1.6, 2.1, 3));
+    holes.push(...extra);
+    stoneWall(B, outline || [[-w / 2, 0], [-w / 2, top], [w / 2, top], [w / 2, 0]], holes, T);
+    for (const x of lancets) { hood(B, x, 1.3, win[1], win[2]); tracery(B, x, 1.3, win[0], win[1]); }
+    hood(B, 0, 1.8, mid[1], mid[2]); tracery(B, 0, 1.8, mid[0], mid[1]);
+  };
+  const inner = W - T * 2 + .02;
+  face(W, [[-H, 0], [-H, top + 7.6], [-2.45, top + 6.3], [-2.05, top + 7], [-1.55, top + 5.2], [-1.05, top + 5.6], [-.6, top + 2.6], [-.1, top + 3], [.35, top], [H, top], [H, 0]], true, [arch(-1.75, top + 1, .85, top + 3.1, top + 4.3)]);
+  hood(B, -1.75, .85, top + 3.1, top + 4.3); tracery(B, -1.75, .85, top + 1, top + 3.1);
+  B.at(H, 0, -H, PI / 2, () => face(inner, null));
+  B.at(-H + T, 0, -H, PI / 2, () => face(inner, null));
+  B.at(-H + T, 0, -1.3, PI / 2, () => { stoneWall(B, [[-1.3, top], [-1.3, top + 6.6], [-.5, top + 5], [.1, top + 5.4], [.7, top + 2.8], [1.2, top + 3.1], [1.6, top], [1.6, top - .1]], [arch(-.45, top + 1.3, .6, top + 2.8, top + 3.6)], T); });
+  // dietro: merlatura crollata
+  B.at(0, 0, -W + T, 0, () => stoneWall(B, [[-H, 0], [-H, top + 1.6], [-1.6, top + .4], [-.8, top + 2.4], [0, top + .2], [1.1, top - .6], [H, top - 2.2], [H, 0]],
+    lancets.map((x) => arch(x, win[0], 1.3, win[1], win[2])), T));
+  // marcapiani e cornicione con le mensole
+  const ring = (y, h, out, back = true) => {
+    B.box('pietra', W + out * 2, h, out + .12, 0, y, out / 2 - .06);
+    if (back) B.box('pietra', W + out * 2, h, out + .12, 0, y, -W - out / 2 + .06);
+    for (const q of [-1, 1]) B.box('pietra', out + .12, h, W, q * (H + out / 2 - .06), y, -H);
+  };
+  ring(mid[0] - .7, .24, .16); ring(bell + .15, .28, .2); ring(top - .1, .24, .22, false); ring(top + .18, .22, .36, false);
+  for (let x = -H + .55; x <= H - .5; x += .62) { B.box('pietra_b', .2, .34, .26, x, top - .36, .1); B.box('pietra_b', .26, .34, .2, H + .1, top - .36, -H + x); }
+  // parapetto merlato, con i vuoti dei merli caduti
+  for (const [ox, oz, turn] of [[0, .08, 0], [H + .08, -H, PI / 2], [-H - .08, -H, PI / 2]]) B.at(ox, 0, oz, turn, () => {
+    B.box('pietra_b', turn === 0 ? H : W, .55, .3, turn === 0 ? H / 2 : 0, top + .56, 0);
+    for (let x = -H + .75; x <= H - .7; x += .94) if (!(turn === 0 && x < .5) && r() > .24) { const h = .5 + r() * .25; B.box('pietra_b', .52, h, .3, x, top + .83 + h / 2, 0); B.box('pietra', .62, .1, .4, x, top + .86 + h, 0); }
   });
+  // contrafforti a riseghe sui quattro angoli, coi pinnacoli
+  for (const [x, z, state] of [[-H, 0, 3], [H, 0, 0], [H, -W, 1], [-H, -W, 0]]) {
+    let y = 0;
+    for (const [to, size] of [[mid[0] - .7, 1.15], [bell + .15, .95], [top + .2, .76]]) {
+      if (to <= y) continue;
+      B.box('pietra_b', size, to - y, size, x, (y + to) / 2, z);
+      const cap = new THREE.ConeGeometry(size * .72, .55, 4); cap.rotateY(PI / 4); B.shape('pietra', cap, x, to + .2, z);
+      y = to;
+    }
+    if (state < 2) pinnacle(B, x, top + .3, z, state === 1);
+    // il contrafforte del moncone sale ancora, spezzato in cima
+    if (state === 3) { B.box('pietra_b', .66, 6.2, .66, x, top + 3.3, z); B.box('pietra', .82, .16, .82, x, top + 3.4, z); B.box('pietra_b', .4, .9, .5, x - .08, top + 6.8, z, { rz: .2, ry: .4 }); }
+  }
+  // quel che resta del tetto: travi nere contro il cielo
+  B.burnt(() => { for (const [a, b] of [[[-H + .4, top + .3, -.5], [-.5, top + 3.6, -H + .4]], [[H - .4, top + .3, -.6], [.9, top + 2.2, -H + .5]], [[H - .5, top + .3, -W + .6], [-.2, top + 3.1, -H - .3]], [[-.5, top + 3.6, -H + .4], [.9, top + 3, -H]], [[-H, top + .5, -H], [H, top + .9, -H - .4]]]) B.strut(a, b, .2, 'carbone'); });
+  B.box('vuota', W - T * 2, .1, W - T * 2, 0, bell, -H);
+  fire(B, .7, bell + .1, -H, 1.5, 2.6); fire(B, -.3, 8, -H, 2.0, 3.0); fire(B, 0, .2, -2, 2.4, 3);
+  smoke(B, -.8, top + 1, -H - .6, 2);
 }
 
 // ------------------------------------------------------------------ il quartiere
@@ -314,6 +388,6 @@ export function buildRovine(B) {
 export function piece(kit, name, opts) {
   const B = kit.builder();
   if (name === 'casa') ruin(B, opts); else if (name === 'casa-in-piedi') scorched(B, opts); else if (name === 'travi') beamPile(B, 0, 0, 5); else if (name === 'braciere') brazier(B, 0, 0); else if (name === 'catasta') burningStack(B, 0, 0); else if (name === 'trave-portante') burningPost(B, 0, 0); else if (name === 'carro-listelli') slatCart(B, 0, 0); else if (name === 'carro') burntCart(B, 0, 0); else if (name === 'botte') burntBarrel(B, 0, 0, 0);
-  else if (name === 'campana') fallenBell(B, 0, 0); else if (name === 'arco') gate(B); else if (name === 'chiesa') church(B); else if (name === 'macerie') rubble(B, 0, 0, 2, 1.6, .7, 3, 8);
+  else if (name === 'campana') fallenBell(B, 0, 0); else if (name === 'arco') gate(B); else if (name === 'chiesa') church(B); else if (name === 'torre') tower(B); else if (name === 'macerie') rubble(B, 0, 0, 2, 1.6, .7, 3, 8);
   const group = B.finish(); group.userData.fires = B.fires || []; return group;
 }

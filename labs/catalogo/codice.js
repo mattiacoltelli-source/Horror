@@ -76,6 +76,7 @@ export const CODICE = [
   ['trave-portante', 'Trave portante in fiamme', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'trave-portante')],
   ['casa-in-fiamme', 'Casa in fiamme', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'casa', { seed: 5, burning: true })],
   ['chiesa-rovina', 'Chiesa e torre in rovina', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'chiesa')],
+  ['torre-rovina', 'Torre campanaria in rovina', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'torre')],
   ['arco-crollato', 'Arco crollato', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'arco')],
   ['campana-caduta', 'Campana caduta', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'campana')],
   ['carro-bruciato', 'Carro bruciato', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'carro')],
