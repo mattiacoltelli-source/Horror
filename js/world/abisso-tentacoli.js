@@ -60,7 +60,7 @@ const BIT_FS = `${PARS} ${LIT}
     gl_FragColor = vec4(lit(base, normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0), .5) * vInfo.z, 1.0);
   }`;
 
-const ss = (a, b, v) => THREE.MathUtils.smoothstep(v, a, b), SWELL = 2.05;   // SWELL: quanto e' piu' grossa la base rispetto al moncone
+const ss = (a, b, v) => THREE.MathUtils.smoothstep(v, a, b), SWELL = 1.4;   // SWELL: quanto e' piu' grossa la base rispetto al moncone
 
 export function createTentacles({ bodyMap, hole, clock, bulge, at, unit, low = false }) {
   const SEG = low ? 32 : 46, SIDES = low ? 10 : 14, SUCK = low ? 22 : 34, THORN = low ? 5 : 8, group = new THREE.Group();
@@ -131,7 +131,7 @@ export function createTentacles({ bodyMap, hole, clock, bulge, at, unit, low = f
       }
       P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z; px = x; py = y; pz = z;
       // grossi alla base (si gonfiano gia' dentro il moncone), poi si affusolano fino alla punta
-      rad[i] = s <= s0 ? R * THREE.MathUtils.lerp(1.05, SWELL, ss(.25, 1, s / s0)) : R * THREE.MathUtils.lerp(SWELL, 1.12, ss(0, .6, f)) * (1 - .95 * ss(.08, 1, f) ** 1.15) * (1 + .035 * Math.sin(f * arm.len * 4.2));
+      rad[i] = s <= s0 ? R * THREE.MathUtils.lerp(1.05, SWELL, ss(.25, 1, s / s0)) : R * THREE.MathUtils.lerp(SWELL, 1.12, ss(0, .5, f)) * (1 - .95 * ss(.05, 1, f) ** 1.1) * (1 + .035 * Math.sin(f * arm.len * 4.2));
     }
     for (let i = 0; i <= SEG; i++) {
       const p = Math.max(0, i - 1) * 3, q = Math.min(SEG, i + 1) * 3;
@@ -168,7 +168,7 @@ export function createTentacles({ bodyMap, hole, clock, bulge, at, unit, low = f
       const belly = Math.atan2(.72, arm.side * .7);
       for (let i = 0; i < SUCK; i++) {
         const f = .03 + .86 * (i / SUCK), al = belly + (i % 2 ? .36 : -.36) + Math.sin(f * 4 + arm.ph) * .35;
-        stick(suckers, k * SUCK + i, arm.s0 + f * (1 - arm.s0), al, .22 + .06 * Math.sin(i * 5.3 + arm.ph) + .14 * f, 1.03, 0);
+        stick(suckers, k * SUCK + i, arm.s0 + f * (1 - arm.s0), al, .3 + .07 * Math.sin(i * 5.3 + arm.ph) + .06 * f, 1.03, 0);
       }
       for (let i = 0; i < THORN; i++) {
         const f = .04 + .7 * ((i + .5 * Math.sin(i * 7 + arm.ph)) / THORN);
