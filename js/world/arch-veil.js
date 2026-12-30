@@ -44,7 +44,7 @@ export function createArchVeil({ renderer, scene, door, tint, world = 0, gain = 
         // l'apertura: la pellicola si ritira attorno a chi passa
         float d = length((p - uTouch.xy) * vec2(1., .62)) + (h - .45) * .22, open = smoothstep(uHole - .1, uHole + .02, d), lip = uHole > .01 ? smoothstep(.16, 0., abs(d - uHole)) : 0.;
         // quello che c'e' dietro, piegato
-        vec2 s = gl_FragCoord.xy / uRes, o = n / (1. + length(n) * .35) * .013 * uBend * (.3 + .7 * uPic); vec3 back = vec3(texture2D(tD, s + o * 1.12).r, texture2D(tD, s + o).g, texture2D(tD, s + o * .88).b);
+        vec2 s = gl_FragCoord.xy / uRes, o = n / (1. + length(n) * .35) * .013 * uBend * (.12 + .88 * uPic); vec3 back = vec3(texture2D(tD, s + o * 1.12).r, texture2D(tD, s + o).g, texture2D(tD, s + o * .88).b);
         // l'altro mondo a galla: resta "lontano" dietro la pellicola (parallasse), di sbieco prende il posto del passaggio
         vec2 par = vec2(V.z, V.y) / (face + .35); vec2 q = vec2(.5 + p.x * .52 + par.x * .13, .47 + (p.y - 1.25) * .36 + par.y * .06) + n * .012;
         vec3 far = texture2D(tW, clamp(q, .01, .99)).rgb; far *= uGain * (.6 + .7 * smoothstep(.25, .75, h)); far += far * far * .5;

@@ -227,7 +227,7 @@ const realm = DISTRICT.on ? createRealmPortal({ renderer, scene, tunnel: tunnelG
 // i veli dei due archi: di la' ci sono altri mondi, e si deve capire gia' da lontano (?veli=0 li toglie)
 const veils = q.get('veli') === '0' ? [] : [
   sideFold.enabled && { on: () => sideFold.group.visible && !['dark', 'exit', 'done'].includes(sideFold.state), draw: (a) => sideFold.portrait(renderer, a), veil: createArchVeil({ renderer, scene, door: SIDE_DOORS[0], tint: 0xff6a1f, picture: false, seed: 3, arch: sideFold.arch, lining: sideFold.lining }) },
-  realm && { on: () => realm.group.visible && !realm.sealed, draw: (a) => realm.portrait(a), veil: createArchVeil({ renderer, scene, door: DISTRICT.door, tint: 0x4f8fd0, world: 0, gain: 1.9, seed: 11, alphabet: 1, arch: realm.arch, lining: realm.lining }) },
+  realm && { on: () => realm.group.visible && !realm.sealed, draw: (a) => realm.portrait(a), veil: createArchVeil({ renderer, scene, door: DISTRICT.door, tint: 0x4f8fd0, picture: false, seed: 11, alphabet: 1, arch: realm.arch, lining: realm.lining }) },
 ].filter(Boolean);
 function updateVeils(dt) { for (const { veil, on } of veils) veil.update(dt, tunnelG.visible && on(), camera.position, realm?.inside ? null : player.pos); }
 
