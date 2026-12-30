@@ -127,7 +127,7 @@ export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
     pietra_b: sooty(like('pietra', { color: 0xa29a92 }), .6),
     fuliggine: licked,
     maceria: new THREE.MeshStandardMaterial({ map: tex('macerie'), normalMap: tex('macerie_n', false), color: 0xaaa29a, roughness: .88 }),
-    intonaco_b: sooty(new THREE.MeshStandardMaterial({ map: wall, normalMap: wallN, color: 0xe4ded6, roughness: .95, side: THREE.DoubleSide }), 1),
+    intonaco_b: sooty(new THREE.MeshStandardMaterial({ map: wall, normalMap: wallN, color: 0x746e68, roughness: .95, side: THREE.DoubleSide }), 1),
     ardesia_b: like('ardesia', { color: 0x666a72, side: THREE.DoubleSide }),
     rogo: opening(0), rogo_porta: opening(1),
     vuota: new THREE.MeshStandardMaterial({ color: 0x070605, roughness: 1 }),

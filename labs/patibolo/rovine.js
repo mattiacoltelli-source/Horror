@@ -170,7 +170,13 @@ export function brazier(B, x, z) {
 export function burningStack(B, x, z, turn = 0) {
   B.at(x, 0, z, turn, () => {
     B.burnt(() => { B.barrel(-.62, 0, .1, 1.05); B.crate(.25, 0, -.15, .8, .2); B.crate(.3, .8, -.18, .6, -.35); B.crate(.45, 0, .62, .45, .6); });
-    for (const [px, y, pz, s] of [[-.62, .95, .1, .42], [.3, 1.4, -.18, .45], [.45, .46, .62, .28]]) { B.box('brace', s, .05, s, px, y, pz, { ry: .3 }); fire(B, px, y, pz, s * 1.1, s * 2); }
+    // in cima solo schegge carbonizzate (niente piastre di brace: a fiamme spente non si capivano)
+    const r = rng(59);
+    for (const [px, y, pz, s] of [[-.62, .95, .1, .42], [.3, 1.4, -.18, .45], [.45, .46, .62, .28]]) {
+      const at = (h) => [px + (r() - .5) * s, y + h, pz + (r() - .5) * s];
+      for (let i = 0; i < 6; i++) B.strut(at(0), at(r() * .07), .025 + r() * .025, 'carbone');
+      fire(B, px, y, pz, s * 1.1, s * 2);
+    }
     rubble(B, 0, .1, 1.2, .9, .12, 83);
   });
 }
