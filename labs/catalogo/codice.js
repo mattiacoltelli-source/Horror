@@ -4,6 +4,15 @@ import * as THREE from 'three';
 // un pezzo del kit del villaggio (labs/patibolo): aspetta le texture prima di mostrarlo
 async function villaggio(m, c, pezzo, opzioni) { const kit = m.createKit(); c.group.add(kit.piece(pezzo, opzioni)); await kit.ready; }
 
+// un pezzo del quartiere bruciato, con le sue fiamme se ne ha
+async function rudere(m, c, pezzo, opzioni) {
+  const [{ createKit }, { createFuoco }] = await Promise.all([import('../patibolo/kit.js'), import('../patibolo/fuoco.js')]);
+  const kit = createKit(), g = m.piece(kit, pezzo, opzioni); c.group.add(g); await kit.ready;
+  if (!g.userData.fires.length) return;
+  const f = createFuoco(g.userData.fires); c.group.add(f.group);
+  return { update: (dt, t, camera) => f.update(t, camera) };
+}
+
 export const CODICE = [
   ['rosario', 'Rosario spezzato', 'world/rosary.js', (m, c) => m.createBrokenRosary(c.group, { x: 0, y: 0, z: 0 })],
   ['quadro-elettrico', 'Quadro elettrico', 'world/electrical-panel.js', (m, c) => m.createElectricalPanel(c.group, c.mats(), { x: 0, y: 1.4, z: 0 })],
@@ -59,6 +68,14 @@ export const CODICE = [
   ['stendardo', 'Stendardo strappato', 'labs/patibolo/kit.js', (m, c) => villaggio(m, c, 'stendardo')],
   ['insegna-corvo', 'Insegna del corvo', 'labs/patibolo/kit.js', (m, c) => villaggio(m, c, 'insegna')],
   ['bando', 'Bando di condanna', 'labs/patibolo/kit.js', (m, c) => villaggio(m, c, 'bando')],
+  ['casa-rovina', 'Casa sventrata', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'casa', { seed: 2 })],
+  ['casa-in-fiamme', 'Casa in fiamme', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'casa', { seed: 5, burning: true })],
+  ['chiesa-rovina', 'Chiesa e torre in rovina', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'chiesa')],
+  ['arco-crollato', 'Arco crollato', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'arco')],
+  ['campana-caduta', 'Campana caduta', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'campana')],
+  ['carro-bruciato', 'Carro bruciato', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'carro')],
+  ['botte-bruciata', 'Botte bruciata', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'botte')],
+  ['macerie', 'Cumulo di macerie', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'macerie')],
 ];
 
 // costruisce una voce e torna { object, tick(t, dt) }

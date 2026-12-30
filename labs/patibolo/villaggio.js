@@ -2,6 +2,8 @@
 // { group, ready, update(dt, camera), solids, floor(x, z), skyTexture, setRain(bool) }. Il centro della piazza e' il patibolo; l'ingresso e' a sud (+z).
 import * as THREE from 'three';
 import { createKit, rng } from './kit.js';
+import { buildRovine, SOLIDS as SOLIDS_ROVINE } from './rovine.js';
+import { createFuoco } from './fuoco.js';
 
 const V3 = THREE.Vector3, { PI } = Math;
 
@@ -20,7 +22,6 @@ const HOUSES = [
   [10.6, 6.0, -PI / 2, { w: 6.0, floors: 2, roof: 'gable', seed: 41, lamp: -1, sides: [-1] }],
   // fondo delle vie laterali
   [-20.5, 0, PI / 2, { w: 8, floors: 2, roof: 'gable', seed: 43, walk: 0, chimney: false }],
-  [20.5, 0, -PI / 2, { w: 8, floors: 2, roof: 'gable', seed: 47, walk: 0, chimney: false }],
   // angoli a sud
   [-10.4, 9.6, PI, { w: 5.2, floors: 2, roof: 'side', seed: 53, walk: 1 }],
   [10.4, 9.6, PI, { w: 5.2, floors: 2, roof: 'side', seed: 59, walk: 1 }],
@@ -32,9 +33,9 @@ const HOUSES = [
   [0, 26.5, PI, { w: 8, floors: 2, roof: 'gable', seed: 79, walk: 0 }],
 ];
 // dove non si passa: [x0, x1, z0, z1]
-const SOLIDS = [[-30, -3.3, 9.6, 30], [3.3, 30, 9.6, 30], [-30, -10.6, -30, -2.6], [-30, -10.6, 2.6, 30], [10.6, 30, -30, -2.6], [10.6, 30, 2.6, 30],
-  [-30, -3.2, -30, -8.0], [3.3, 30, -30, -8.4], [-30, 30, -30, -10.9], [-30, -20, -30, 30], [20, 30, -30, 30], [-30, 30, 23.5, 30],
-  [-3.2, 3.2, -2.35, 2.35], [1.05, 2.65, 2.35, 4.4]];
+const SOLIDS = [[-30, -3.3, 9.6, 30], [3.3, 21, 9.6, 40], [-30, -10.6, -30, -2.6], [-30, -10.6, 2.6, 30], [10.6, 21, -40, -2.6], [10.6, 21, 2.6, 40],
+  [-30, -3.2, -30, -8.0], [3.3, 21, -40, -8.4], [-30, 21, -40, -10.9], [-30, -20, -30, 30], [-30, 21, 23.5, 40],
+  [-3.2, 3.2, -2.35, 2.35], [1.05, 2.65, 2.35, 4.4], ...SOLIDS_ROVINE];
 
 export function createVillaggio({ low = false, base } = {}) {
   const kit = createKit(base ? { base } : {}), group = new THREE.Group(); group.name = 'villaggio';
@@ -63,6 +64,10 @@ export function createVillaggio({ low = false, base } = {}) {
     tower(0, 0, 6, 25); tower(8, -2, 4.4, 18); tower(-9, -4, 3.8, 15); B.box('pietra', 26, 11, 3, 0, 5.5, -1.5); for (let x = -12; x <= 12; x += 2.4) B.box('pietra', 1.2, 1, 3, x, 11.5, -1.5);
   });
   const town = B.finish(); group.add(town);
+  // il quartiere bruciato ha le sue geometrie, cosi' quando non si guarda non si disegna
+  const R = kit.builder(); buildRovine(R); group.add(R.finish());
+  const fires = R.fires, lanterns = [...B.lights, ...R.lights];
+  const fuoco = createFuoco(fires, { low }); group.add(fuoco.group);
 
   const sign = kit.sign(1.35); sign.position.set(3.32, 4.45, 11.2); sign.rotation.y = PI; group.add(sign);
   const banners = [[-4.4, 6.9, -7.2, 3.1], [-2.45, 5.55, -10.45, 2.6], [4.3, 5.6, -7.98, 2.8]].map(([x, y, z, h]) => { const m = kit.banner(h); m.position.set(x, y, z); group.add(m); return m; });
@@ -77,7 +82,15 @@ export function createVillaggio({ low = false, base } = {}) {
   });
   const flat = (w, d, tile) => { const g = new THREE.PlaneGeometry(w, d), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / tile, uv.getY(i) * d / tile); g.rotateX(-PI / 2); return g; };
   const paving = kit.materials.ciottoli; blotches.wrapS = blotches.wrapT = THREE.RepeatWrapping; blotches.repeat.set(2.3 / 24, 2.3 / 24); paving.roughnessMap = blotches; paving.roughness = .9;
-  const ground = new THREE.Mesh(flat(90, 90, 2.3), paving); ground.receiveShadow = true; group.add(ground);
+  const ground = new THREE.Mesh(flat(130, 90, 2.3), paving); ground.position.x = 15; ground.receiveShadow = true; group.add(ground);
+  const ashes = canvas(512, (g, s) => {
+    g.fillStyle = 'rgb(150,150,150)'; g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 420; i++) { const x = r() * s, y = r() * s, rad = 5 + r() * 26, c = r() < .62 ? 255 : 40, gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, `rgba(${c},${c},${c},.9)`); gr.addColorStop(1, `rgba(${c},${c},${c},0)`); g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill(); }
+    const fade = g.createLinearGradient(0, 0, s * .12, 0); fade.addColorStop(0, '#000'); fade.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = fade; g.fillRect(0, 0, s, s);
+  });
+  const ash = new THREE.Mesh(flat(58, 46, 60), new THREE.MeshStandardMaterial({ color: 0x1d1815, roughness: 1, alphaMap: ashes, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
+  { const uv = ash.geometry.attributes.uv, p = ash.geometry.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / 58 + .5, p.getZ(i) / 46 + .5); }
+  ash.position.set(47, .004, 0); ash.receiveShadow = true; group.add(ash);
 
   // fango nei solchi dei carri, con i bordi sfumati
   const soft = canvas(128, (g, s) => { g.fillStyle = '#000'; g.fillRect(0, 0, s, s); g.filter = 'blur(12px)'; g.fillStyle = '#fff'; g.beginPath(); g.ellipse(s / 2, s / 2, s * .3, s * .38, 0, 0, 7); g.fill(); });
@@ -90,22 +103,38 @@ export function createVillaggio({ low = false, base } = {}) {
   soft.channel = 1;
 
   // ---------------------------------------------------------------- luci
-  group.add(new THREE.HemisphereLight(0x9db5cc, 0x3a322a, 1.75));
+  const hemi = new THREE.HemisphereLight(0x9db5cc, 0x3a322a, 1.75); group.add(hemi);
   const moon = new THREE.DirectionalLight(0xb4c8e8, 1.8); moon.position.set(-12, 30, 16); moon.castShadow = true;
-  moon.shadow.mapSize.setScalar(low ? 1024 : 2048); Object.assign(moon.shadow.camera, { left: -24, right: 24, top: 26, bottom: -22, near: 8, far: 70 }); moon.shadow.bias = -.0004; moon.shadow.normalBias = .03; group.add(moon);
+  moon.shadow.mapSize.setScalar(low ? 1024 : 2048); Object.assign(moon.shadow.camera, { left: -24, right: 24, top: 26, bottom: -22, near: 8, far: 70 }); moon.shadow.bias = -.0004; moon.shadow.normalBias = .03; group.add(moon, moon.target);
   // una luce fredda da dietro stacca il patibolo dalle case, una tenue dall'ingresso apre il primo piano
   const back = new THREE.DirectionalLight(0x8fa8cc, .5); back.position.set(6, 9, -22); group.add(back);
   const fill = new THREE.DirectionalLight(0x6f7f96, .55); fill.position.set(4, 6, 24); group.add(fill);
   const halo = canvas(64, (g, s) => { const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.25, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, s, s); });
   const flames = [], glowMat = new THREE.SpriteMaterial({ map: halo, color: 0xff9a3c, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .6, fog: false });
   const poolMat = new THREE.MeshBasicMaterial({ map: halo, color: 0xff8a30, transparent: true, opacity: .2, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
-  for (const p of B.lights) {
+  for (const p of lanterns) {
     const s = new THREE.Sprite(glowMat); s.position.copy(p); s.scale.setScalar(1.5); group.add(s);
     const pool = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), poolMat); pool.rotation.x = -PI / 2; pool.position.set(p.x, .165, p.z); group.add(pool);
     flames.push({ sprite: s, seed: r() * 9 });
   }
-  // luci vere solo per le lanterne piu' vicine al patibolo (le altre bastano alone e pozza di luce)
-  const mid = new V3(0, 2.5, 4), real = [...B.lights].sort((a, b) => a.distanceToSquared(mid) - b.distanceToSquared(mid)).slice(0, low ? 4 : 8).map((p) => { const l = new THREE.PointLight(0xffa04a, 16, 13, 1.7); l.position.copy(p); group.add(l); return l; });
+  // riflesso delle fiamme a terra
+  const firePool = poolMat.clone(); firePool.color.set(0xff5410); firePool.opacity = .3;
+  for (const f of fires) if (f.p.y < 1.5 && f.p.x < 55) { const m = new THREE.Mesh(new THREE.PlaneGeometry(2 + f.w * 2, 2 + f.w * 2), firePool); m.rotation.x = -PI / 2; m.position.set(f.p.x, .02, f.p.z); group.add(m); }
+
+  // poche luci vere (sempre lo stesso numero) spostate dove serve: lanterne e fuochi piu' vicini a quello che si guarda
+  const spots = lanterns.map((p) => ({ p, color: 0xffa04a, power: 16, reach: 13 }));
+  for (const f of fires) {
+    if (f.h < 1) continue;
+    const p = new V3(f.p.x, f.p.y + f.h * .45, f.p.z), power = Math.min(60, 14 + f.w * f.h * 7), near = spots.find((q) => q.fire && Math.hypot(q.p.x - p.x, q.p.z - p.z) < 3);
+    if (!near) spots.push({ p, color: 0xff6418, power, reach: 12 + f.h * 2, fire: true }); else if (power > near.power) Object.assign(near, { p, power });
+  }
+  const mid = new V3(0, 2.5, 4), real = Array.from({ length: low ? 4 : 8 }, () => { const l = new THREE.PointLight(0xffa04a, 0, 13, 1.7); group.add(l); return { l, spot: null, k: 0 }; });
+  const relight = (dt, focus) => {
+    const at = focus.x < 17 ? mid : focus, want = [...spots].sort((a, b) => a.p.distanceToSquared(at) - b.p.distanceToSquared(at)).slice(0, real.length);
+    const free = want.filter((q) => !real.some((s) => s.spot === q));
+    for (const s of real) if (!want.includes(s.spot)) { const fresh = s.spot === null; s.spot = free.shift(); s.k = fresh ? 1 : 0; s.l.position.copy(s.spot.p); s.l.color.set(s.spot.color); s.l.distance = s.spot.reach; }
+    for (const s of real) s.k = Math.min(1, s.k + dt * 2.5);
+  };
 
   // ---------------------------------------------------------------- nebbia bassa
   const mist = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(0x8e9ca6) } },
@@ -134,16 +163,17 @@ export function createVillaggio({ low = false, base } = {}) {
         #include <colorspace_fragment>
       }` });
   {
-    const spots = [];
-    for (let i = 0; i < (low ? 30 : 46); i++) { const a = r() * PI * 2, d = 3.6 + Math.sqrt(r()) * 8.5; spots.push(Math.cos(a) * d, .55 + r() * .75, Math.sin(a) * d * .9 - .8, r()); }
-    for (let i = 0; i < 10; i++) spots.push((r() - .5) * 4.4, .5 + r() * .5, 6 + i * 1.6, r());
+    const puffsAt = [];
+    for (let i = 0; i < (low ? 30 : 46); i++) { const a = r() * PI * 2, d = 3.6 + Math.sqrt(r()) * 8.5; puffsAt.push(Math.cos(a) * d, .55 + r() * .75, Math.sin(a) * d * .9 - .8, r()); }
+    for (let i = 0; i < 10; i++) puffsAt.push((r() - .5) * 4.4, .5 + r() * .5, 6 + i * 1.6, r());
+    for (let i = 0; i < (low ? 8 : 14); i++) { const x = 21 + i * (28 / (low ? 8 : 14)); puffsAt.push(x + r() * 2, .5 + r() * .7, (r() - .5) * (x < 34 ? 5 : 15), r()); }
     const g = new THREE.InstancedBufferGeometry(), quad = new THREE.PlaneGeometry(2, 2); g.index = quad.index; g.setAttribute('position', quad.attributes.position); g.setAttribute('uv', quad.attributes.uv);
-    g.setAttribute('aPuff', new THREE.InstancedBufferAttribute(new Float32Array(spots), 4)); g.instanceCount = spots.length / 4;
+    g.setAttribute('aPuff', new THREE.InstancedBufferAttribute(new Float32Array(puffsAt), 4)); g.instanceCount = puffsAt.length / 4;
     const banks = new THREE.Mesh(g, bank); banks.frustumCulled = false; banks.renderOrder = 3; group.add(banks);
   }
   // l'alone delle lanterne nell'aria umida
   const airMat = new THREE.SpriteMaterial({ map: halo, color: 0xffa858, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .13, fog: false });
-  for (const p of B.lights) { const s = new THREE.Sprite(airMat); s.position.copy(p); s.scale.setScalar(4.6); group.add(s); }
+  for (const p of lanterns) { const s = new THREE.Sprite(airMat); s.position.copy(p); s.scale.setScalar(4.6); group.add(s); }
 
   // ---------------------------------------------------------------- fumo dai camini
   const smokeMat = new THREE.SpriteMaterial({ map: halo, color: 0x6d7880, transparent: true, depthWrite: false, opacity: .2 });
@@ -154,30 +184,39 @@ export function createVillaggio({ low = false, base } = {}) {
   const N = low ? 700 : 1500, pos = new Float32Array(N * 6), end = new Float32Array(N * 2);
   for (let i = 0; i < N; i++) { const x = (r() - .5) * 26, y = r() * 12, z = (r() - .5) * 26; pos.set([x, y, z, x, y, z], i * 6); end[i * 2 + 1] = 1; }
   const rainG = new THREE.BufferGeometry(); rainG.setAttribute('position', new THREE.BufferAttribute(pos, 3)); rainG.setAttribute('aEnd', new THREE.BufferAttribute(end, 1));
-  const rainMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uCenter: { value: new V3() } },
+  const rainMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uCenter: { value: new V3() }, uK: { value: 1 } },
     vertexShader: `attribute float aEnd; uniform float uTime; uniform vec3 uCenter; varying float vA;
       void main(){ vec3 p=position; vec2 c=uCenter.xz; p.xz=mod(p.xz-c+13.,26.)-13.+c; p.y=mod(p.y-uTime*11.,12.); p.y+=aEnd*.34; p.x+=aEnd*.035; vec4 mv=viewMatrix*vec4(p,1.); vA=(.1+.16*aEnd)*smoothstep(.8,3.,-mv.z); gl_Position=projectionMatrix*mv; }`,
-    fragmentShader: 'varying float vA; void main(){ gl_FragColor=vec4(.68,.76,.86,vA); }' });
+    fragmentShader: 'uniform float uK; varying float vA; void main(){ gl_FragColor=vec4(.68,.76,.86,vA*uK); }' });
   const rain = new THREE.LineSegments(rainG, rainMat); rain.frustumCulled = false; rain.renderOrder = 4; group.add(rain);
 
   // ---------------------------------------------------------------- cielo (il panorama ripetuto a specchio) e lampi
   const skyTexture = kit.tex('cielo', true, false); skyTexture.wrapS = THREE.MirroredRepeatWrapping;
-  const sky = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uMap: { value: skyTexture }, uFlash: { value: 0 } },
+  const fog = new THREE.FogExp2(0x46545f, .033);
+  const sky = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uMap: { value: skyTexture }, uFlash: { value: 0 }, uFire: { value: 0 }, uTime: { value: 0 }, uHaze: { value: fog.color } },
     vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.); gl_Position=p.xyww; }',
-    fragmentShader: `uniform sampler2D uMap; uniform float uFlash; varying vec3 vD;
+    fragmentShader: `uniform sampler2D uMap; uniform float uFlash; uniform float uFire; uniform float uTime; uniform vec3 uHaze; varying vec3 vD;
       void main(){ vec3 d=normalize(vD); float az=atan(d.x,-d.z), el=asin(clamp(d.y,-1.,1.));
         float v=(el+.035)/.89; vec3 c=texture2D(uMap,vec2(az*.63662+.5,clamp(v,.002,.996))).rgb;
         vec3 top=texture2D(uMap,vec2(az*.16+.5,.985)).rgb*.0+vec3(.022,.030,.038); c=mix(c,top,smoothstep(.72,1.02,v));
-        c=mix(vec3(.061,.089,.115),c,smoothstep(-.06,.2,el)); c*=1.+uFlash*(1.6*smoothstep(.02,.35,el)); gl_FragColor=vec4(c,1.);
+        c*=mix(vec3(1.),vec3(1.2,.72,.56),uFire*.8);
+        float east=smoothstep(-.1-uFire,1.,normalize(d.xz+vec2(1e-5)).x), glow=east*(1.-smoothstep(.02,.62,el))*(.9+.1*sin(uTime*2.3+az*7.)+.05*sin(uTime*5.1+az*19.));
+        c+=vec3(.52,.13,.022)*glow*(.6+.4*uFire)*(.45+1.3*dot(c,vec3(.3,.5,.2))*3.);
+        c=mix(uHaze+vec3(.2,.05,.008)*glow,c,smoothstep(-.06,.2,el)); c*=1.+uFlash*(1.6*smoothstep(.02,.35,el)); gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` });
   const dome = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 20), sky); dome.frustumCulled = false; dome.renderOrder = -1; group.add(dome);
   const flashLight = new THREE.DirectionalLight(0xdfe8ff, 0); flashLight.position.set(8, 20, -14); group.add(flashLight);
 
+  // l'aria cambia passando nel quartiere: da pioggia azzurra a fumo rossastro
+  const tint = (a, b) => { const x = new THREE.Color(a), y = new THREE.Color(b); return (target, k) => target.copy(x).lerp(y, k); };
+  const air = [tint(0x46545f, 0x3b2b26), tint(0x9db5cc, 0xb0806c), tint(0x3a322a, 0x4a2010), tint(0xb4c8e8, 0xc4a4a8), tint(0x8e9ca6, 0x75564a), tint(0x7f8f9b, 0x6e5146), tint(0x6f7f96, 0xff8a4a)];
+  const focus = new V3(), dir = new V3(); let shade = 0;
+
   let t = 0, nextFlash = 7, flash = 0, flashT = 9;
   return {
-    group, kit, ready: kit.ready, solids: SOLIDS, lights: real, skyTexture, fog: new THREE.FogExp2(0x46545f, .033),
+    group, kit, ready: kit.ready, solids: SOLIDS, skyTexture, fog, shadowDirty: false,
     floor: (x, z) => (Math.abs(x) < 3.1 && Math.abs(z) < 2.3 ? 1.2 : 0),
     setRain(v) { rain.visible = v; },
     update(dt, camera) {
@@ -185,7 +224,21 @@ export function createVillaggio({ low = false, base } = {}) {
       nooses.forEach((n, i) => { n.rotation.z = Math.sin(t * .9 + i * 2.2) * .035; n.rotation.x = Math.sin(t * .63 + i) * .025; });
       banners.forEach((m, i) => { m.rotation.x = -.03 - Math.max(0, Math.sin(t * .8 + i * 1.9)) * .05; });
       for (const f of flames) f.sprite.scale.setScalar(1.45 + Math.sin(t * 9 + f.seed) * .07 + Math.sin(t * 23 + f.seed * 3) * .05);
-      real.forEach((l, i) => { l.intensity = 16 + Math.sin(t * 8 + i * 2) * .9 + Math.sin(t * 19 + i) * .6; });
+      camera.getWorldDirection(dir);
+      if (camera.position.y > 5) focus.copy(camera.position).addScaledVector(dir, camera.position.y / Math.max(.2, -dir.y)); else focus.copy(camera.position).addScaledVector(dir, 7);
+      relight(dt, focus);
+      real.forEach((s, i) => { const flick = s.spot.fire ? .82 + Math.sin(t * 11 + i * 2) * .12 + Math.sin(t * 23 + i) * .08 : 1 + Math.sin(t * 8 + i * 2) * .056 + Math.sin(t * 19 + i) * .037; s.l.intensity = s.spot.power * s.k * flick; });
+      // quanto si e' dentro il quartiere bruciato
+      const f = THREE.MathUtils.smoothstep(camera.position.y > 5 ? focus.x : camera.position.x, 16, 27);
+      air[0](fog.color, f); this.fog.density0 = .033 - .011 * f; hemi.intensity = 1.75 + .65 * f; air[1](hemi.color, f); air[2](hemi.groundColor, f); air[3](moon.color, f); moon.intensity = 1.8 - .6 * f;
+      // la luce tenue dall'ingresso, nel quartiere, diventa il riverbero caldo dei roghi
+      fill.position.set(4 - 26 * f, 6 + 4 * f, 24 - 18 * f); air[6](fill.color, f); fill.intensity = .55 + 1.05 * f;
+      air[4](mist.uniforms.uColor.value, f); air[5](bank.uniforms.uColor.value, f); rainMat.uniforms.uK.value = 1 - f;
+      sky.uniforms.uFire.value = f; sky.uniforms.uTime.value = t;
+      // le ombre della luna seguono la zona in cui si e'
+      const want = (camera.position.y > 5 ? focus.x : camera.position.x) > 22 ? 37 : 0;
+      if (want !== shade) { shade = want; moon.position.x = -12 + want; moon.target.position.x = want; this.shadowDirty = true; }
+      fuoco.update(t, camera);
       for (const q of puffs) { const k = (q.k + t * .06) % 1; q.s.position.set(q.p.x + k * 2.2 + Math.sin(k * 7) * .2, q.p.y + k * 3.4, q.p.z); q.s.scale.setScalar(.6 + k * 2.4); }
       smokeMat.opacity = .17;
       nextFlash -= dt; if (nextFlash < 0) { nextFlash = 9 + Math.random() * 14; flashT = 0; }

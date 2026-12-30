@@ -38,19 +38,42 @@ export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
     insegna: cut('insegna', { color: 0xe6ddd2, metalness: .15, roughness: .65 }),
     stendardo: cut('stendardo', { color: 0xd8c8c0 }),
   };
-  const TILE = { ciottoli: 2.3, lastre: 2.4, pietra: 2.4, intonaco: 3.2, trave: 1.5, assi: 2.6, ardesia: 2.4 };
+  const embers = (lines, glow, seed) => {
+    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), r = rng(seed);
+    g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256); g.lineCap = 'round'; g.shadowColor = '#ff5a00'; g.shadowBlur = glow;
+    for (let i = 0; i < lines; i++) { let x = r() * 256, y = r() * 256; g.strokeStyle = r() < .25 ? '#ffd070' : r() < .6 ? '#ff7a18' : '#a82c04'; g.lineWidth = 1 + r() * 2.4; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (r() - .5) * 20; y += (r() - .3) * 22; g.lineTo(x, y); } g.stroke(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+  };
+  const like = (from, o) => { const m = materials[from].clone(); m.setValues(o); return m; };
+  Object.assign(materials, {
+    carbone: like('trave', { color: 0x4a3f38, roughness: .93, emissive: 0xffffff, emissiveMap: embers(20, 6, 3), emissiveIntensity: .85, side: THREE.DoubleSide }),
+    pietra_b: like('pietra', { color: 0x776d64 }),
+    maceria: like('pietra', { color: 0x58514a }),
+    intonaco_b: like('intonaco', { color: 0x4a423b, side: THREE.DoubleSide }),
+    ardesia_b: like('ardesia', { color: 0x4f4e52, side: THREE.DoubleSide }),
+    brace: new THREE.MeshBasicMaterial({ map: embers(150, 9, 11), color: new THREE.Color(2.6, 2, 1.6) }),
+    bronzo: new THREE.MeshStandardMaterial({ color: 0x6a5230, roughness: .46, metalness: .75, side: THREE.DoubleSide }),
+  });
+  // sotto il fuoco ogni materiale prende la sua versione bruciata
+  const BURNT = { trave: 'carbone', assi: 'carbone', tela: 'carbone', iuta: 'carbone', corda: 'carbone', porta: 'carbone', pietra: 'pietra_b', intonaco: 'intonaco_b', ardesia: 'ardesia_b', lastre: 'maceria' };
+  const TILE = { pietra_b: 2.4, maceria: 2.4, intonaco_b: 3.2, carbone: 1.5, ardesia_b: 2.4, ciottoli: 2.3, lastre: 2.4, pietra: 2.4, intonaco: 3.2, trave: 1.5, assi: 2.6, ardesia: 2.4 };
 
   function builder() {
     const parts = {}, lights = [], stack = [new THREE.Matrix4()], top = () => stack[stack.length - 1];
-    const put = (mat, g) => { if (g.index) { const n = g.toNonIndexed(); g.dispose(); g = n; } g.applyMatrix4(top()); (parts[mat] ??= []).push(g); };
+    let skin = null;
+    const put = (mat, g) => { mat = skin?.[mat] ?? mat; if (g.index) { const n = g.toNonIndexed(); g.dispose(); g = n; } g.applyMatrix4(top()); (parts[mat] ??= []).push(g); };
     const B = {
       lights,
+      burnt(fn) { const prev = skin; skin = BURNT; fn(); skin = prev; },
+      world(x, y, z) { return new V3(x, y, z).applyMatrix4(top()); },
+      // come at(), ma con un'inclinazione qualsiasi
+      place(x, y, z, rx, ry, rz, fn) { const m = new THREE.Matrix4().compose(new V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new V3(1, 1, 1)); stack.push(top().clone().multiply(m)); fn(); stack.pop(); },
       // entra in un sistema di riferimento spostato e girato
       at(x, y, z, ry, fn) { const m = new THREE.Matrix4().compose(new V3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), ry), new V3(1, 1, 1)); stack.push(top().clone().multiply(m)); fn(); stack.pop(); },
       // scatola con le coordinate della texture in metri; `swap` gira la venatura, altrimenti le travi seguono il lato lungo
-      box(mat, sx, sy, sz, x, y, z, { rx = 0, ry = 0, rz = 0, swap, flipV = false } = {}) {
+      box(mat, sx, sy, sz, x, y, z, { rx = 0, ry = 0, rz = 0, swap, flipV = false, off } = {}) {
         const g = new THREE.BoxGeometry(sx, sy, sz), p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv, t = TILE[mat] || 1;
-        const ou = ((x * 7.31 + z * 3.17) % 1 + 1) % 1, ov = ((y * 5.77 + x * 1.93) % 1 + 1) % 1;
+        const ou = off ? off[0] : ((x * 7.31 + z * 3.17) % 1 + 1) % 1, ov = off ? off[1] : ((y * 5.77 + x * 1.93) % 1 + 1) % 1;
         for (let i = 0; i < p.count; i++) {
           const ax = Math.abs(n.getX(i)) > .5, ay = Math.abs(n.getY(i)) > .5;
           let u = ax ? p.getZ(i) : p.getX(i), v = ay ? p.getZ(i) : p.getY(i);
@@ -234,7 +257,7 @@ export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
         const group = new THREE.Group();
         for (const [k, list] of Object.entries(parts)) {
           const g = mergeGeometries(list); list.forEach((x) => x.dispose());
-          const m = new THREE.Mesh(g, materials[k]); m.name = k; m.castShadow = cast && k !== 'fiamma'; m.receiveShadow = k !== 'fiamma'; group.add(m); delete parts[k];
+          const m = new THREE.Mesh(g, materials[k]); m.name = k; const glows = k === 'fiamma' || k === 'brace'; m.castShadow = cast && !glows; m.receiveShadow = !glows; group.add(m); delete parts[k];
         }
         return group;
       },
@@ -271,5 +294,5 @@ export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
     group.add(B.finish()); return group;
   }
 
-  return { materials, ready: Promise.all(jobs), builder, noose, banner, sign, piece, tex };
+  return { materials, embers, ready: Promise.all(jobs), builder, noose, banner, sign, piece, tex };
 }

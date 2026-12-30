@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>La piazza del patibolo</title>
+<title>La piazza del patibolo e il quartiere bruciato</title>
 <link rel="icon" href="data:,">
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#0b0e11;color:#e3ded8;font:14px system-ui,sans-serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
@@ -47,19 +47,21 @@ await town.ready;
 renderer.shadowMap.needsUpdate = true;
 
 // ---------------------------------------------------------------- vedute e cammino
-const VIEWS = { ingresso: { p: [.55, 18.6], yaw: .015, pitch: .085 }, patibolo: { p: [-4.6, 6.4], yaw: -.62, pitch: .12 }, alto: { orbit: true } }, HIGH = -1.02;
-let yaw = 0, pitch = 0, orbit = 0, view = '';
+const VIEWS = { ingresso: { p: [.55, 18.6], yaw: .015, pitch: .085 }, patibolo: { p: [-4.6, 6.4], yaw: -.62, pitch: .12 }, rovine: { p: [21.9, .5], yaw: -1.5, pitch: .13 }, chiesa: { p: [38.2, -1.6], yaw: -1.75, pitch: .24 }, alto: { orbit: true } }, HIGH = -1.02;
+let yaw = 0, pitch = 0, orbit = 0, view = '', hub = 0;
 const feet = new THREE.Vector2();
 const buttons = {}, press = () => { for (const [k, b] of Object.entries(buttons)) b.setAttribute('aria-pressed', k === view || (k === 'pioggia' && rainOn) || (k === 'boia' && !!boia?.group.visible)); };
-const go = (name) => { view = name; const v = VIEWS[name]; if (v.orbit) { orbit = .35; pitch = HIGH; } else { feet.set(...v.p); yaw = v.yaw; pitch = v.pitch; } press(); };
+const go = (name) => { view = name; const v = VIEWS[name]; if (v.orbit) { hub = feet.x > 21 ? 38 : 0; orbit = .35; pitch = HIGH; } else { feet.set(...v.p); yaw = v.yaw; pitch = v.pitch; } press(); };
 const button = (id, label, fn) => { const b = document.createElement('button'); b.textContent = label; b.onclick = fn; $('ui').appendChild(b); buttons[id] = b; };
 let rainOn = q.get('ferma') !== '1', boia = null, loading = false;
 town.setRain(rainOn);
-button('ingresso', 'Ingresso', () => go('ingresso')); button('patibolo', 'Patibolo', () => go('patibolo')); button('alto', 'Dall’alto', () => go('alto'));
+button('ingresso', 'Ingresso', () => go('ingresso')); button('patibolo', 'Patibolo', () => go('patibolo')); button('rovine', 'Rovine', () => go('rovine')); button('chiesa', 'Chiesa', () => go('chiesa')); button('alto', 'Dall’alto', () => go('alto'));
 button('boia', 'Il boia', async () => {
   if (loading) return;
-  if (!boia) { loading = true; const { createBoia } = await import('../../js/world/boia/boia.js'); boia = createBoia({ glow: 0x0a0a0a }); await boia.ready; boia.group.position.set(-.4, 0, 4.6); boia.group.rotation.y = .12; scene.add(boia.group); boia.play('idle'); loading = false; }
+  if (!boia) { loading = true; const { createBoia } = await import('../../js/world/boia/boia.js'); boia = createBoia({ glow: 0x0a0a0a }); await boia.ready; scene.add(boia.group); boia.play('idle'); loading = false; }
   else boia.group.visible = !boia.group.visible;
+  // il boia compare nella zona in cui ci si trova
+  if (feet.x > 21) { boia.group.position.set(31, 0, -.3); boia.group.rotation.y = -Math.PI / 2; } else { boia.group.position.set(-.4, 0, 4.6); boia.group.rotation.y = .12; }
   press();
 });
 button('pioggia', 'Pioggia', () => { rainOn = !rainOn; town.setRain(rainOn); press(); });
@@ -88,12 +90,13 @@ function walk(dt) {
 }
 function frame(dt) {
   walk(dt); town.update(dt, camera); boia?.group.visible && boia.update(dt);
-  if (view === 'alto') { const d = 44; orbit += dt * .03; camera.position.set(Math.sin(orbit) * Math.cos(-pitch) * d, Math.sin(-pitch) * d, Math.cos(orbit) * Math.cos(-pitch) * d); camera.lookAt(0, 1, 0); scene.fog.density = .009; }
+  if (view === 'alto') { const d = 44; orbit += dt * .03; camera.position.set(hub + Math.sin(orbit) * Math.cos(-pitch) * d, Math.sin(-pitch) * d, Math.cos(orbit) * Math.cos(-pitch) * d); camera.lookAt(hub, 1, 0); scene.fog.density = .009; }
   else { camera.position.set(feet.x, 1.66 + Math.sin(bob) * .025, feet.y); camera.rotation.set(pitch, yaw, 0); scene.fog.density = town.fog.density0; }
+  if (town.shadowDirty) { renderer.shadowMap.needsUpdate = true; town.shadowDirty = false; }
   renderer.render(scene, camera);
 }
 go(VIEWS[q.get('v')] ? q.get('v') : 'ingresso');
-$('msg').textContent = 'La piazza del patibolo — trascina per guardare, levetta per camminare';
+$('msg').textContent = 'Trascina per guardare, levetta per camminare — a destra, oltre l’arco, il quartiere bruciato';
 setTimeout(() => { $('msg').textContent = ''; }, 6000);
 if (q.get('ui') === '0') { $('ui').style.display = $('stick').style.display = $('msg').style.display = 'none'; }
 let last = performance.now();
