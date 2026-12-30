@@ -9,10 +9,11 @@ import { GLTFLoader } from '../vendor/three/loaders/GLTFLoader.js';
 import { makeMaterials, setAnisotropy, materialsReady } from './world/materials.js';
 import { createVotiveNiche } from './world/architectural-reliquaries.js';
 import { tunnelMaterials, lampReflections } from './world/tunnel-stone.js';
-import { buildTunnel, LAMPS, W, Z_END, H0 } from './world/tunnel.js';
+import { buildTunnel, LAMPS, W, Z_END, H0, SIDE_DOORS } from './world/tunnel.js';
 import { ORGAN } from './world/organ-door.js';
 import { createOrgan } from './events/organ.js';
 import { DISTRICT } from './world/district-door.js';
+import { createArchVeil } from './world/arch-veil.js';
 import { createRealmPortal } from './events/realm-portal.js';
 import { createRealmQuartiere } from './events/realm-quartiere.js';
 import { createAbisso } from './events/abisso.js';
@@ -223,6 +224,12 @@ let abisso = null;
 // il secondo arco del primo tunnel: un portale sul quartiere bruciato (per ora solo Alice)
 const realm = DISTRICT.on ? createRealmPortal({ renderer, scene, tunnel: tunnelG, mats: { stone: mats.stone, brick: tunnelMats.brick, floorA: tunnelMats.floorA }, player, camera, audio, door: DISTRICT.door,
   load: () => createRealmQuartiere({ renderer, stone: mats.stone, door: DISTRICT.door, audio, low: QUAL === 'low' }) }) : null;
+// i veli dei due archi: di la' ci sono altri mondi, e si deve capire gia' da lontano (?veli=0 li toglie)
+const veils = q.get('veli') === '0' ? [] : [
+  sideFold.enabled && { on: () => sideFold.group.visible && !['dark', 'exit', 'done'].includes(sideFold.state), draw: (a) => sideFold.portrait(renderer, a), veil: createArchVeil({ renderer, scene, door: SIDE_DOORS[0], tint: 0xff6a1f, world: 1, seed: 3, arch: sideFold.arch, lining: sideFold.lining }) },
+  realm && { on: () => realm.group.visible, draw: (a) => realm.portrait(a), veil: createArchVeil({ renderer, scene, door: DISTRICT.door, tint: 0x4f8fd0, world: 0, gain: 1.9, seed: 11, arch: realm.arch, lining: realm.lining }) },
+].filter(Boolean);
+function updateVeils(dt) { for (const { veil, on } of veils) veil.update(dt, tunnelG.visible && on(), camera.position, realm?.inside ? null : player.pos); }
 
 // grana della pellicola (leggerissima, generata una volta)
 try {
@@ -396,6 +403,7 @@ async function enter() {
   await Promise.all([environmentReady, materialsReady(), decorReady(tunnelG), votiveNiche.ready, doorEvent.ready, tunnelBake.ready, tunnelMats.ready, ...initialResources]);
   if (sideFold.enabled) await sideFold.prepare(renderer);   // texture GPU e shader del paesaggio pronti prima di lasciare il menu
   await realm?.prepare();
+  for (const { veil, draw } of veils) veil.shoot(draw);
   const fresh = !requestedStart && !restoreCk; if (fresh) player.pos.z = START; else { opening?.hide(); opening = null; }
   await drainFlowReady;
   await Promise.race([drainTuneReady, new Promise(r => setTimeout(r, 6000))]);   // se gli occhi non si caricano si parte comunque con l'aspetto originale
@@ -527,7 +535,7 @@ function tick(dt, hallDt = dt) {
 }
 
 function drawTunnel(dt) {
-  updateVisibleWorldMatrices(scene);
+  updateVeils(dt); updateVisibleWorldMatrices(scene);
   if(!chapel?.occupied)glassEvent.preRender();
   realm?.begin(dt);
   rgbShift.update(dt); if (!bladeCutPass.render(scene, camera) && !eclissePass.render(scene, camera) && !screenRipples.render(scene, camera)) rgbShift.render(scene, camera);
@@ -548,6 +556,7 @@ function frame(now) {
   if (realm?.inside) {
     time += dt; player.update(dt, time); realm.update(dt); audio.setListener(camera); say.update(dt);
     // il boia del tunnel intanto continua: la sua spada si sente arrivare dall'arco, alle spalle
+    for (const { veil } of veils) veil.tick(dt);
     if (realm.inside) { opening?.update(dt, true, realm.behind(heard)); sameOne(); realm.render(dt); } else drawTunnel(dt);
     const a = adaptiveResolution.sample(elapsed); if (a?.ratio) nextRatio = a.ratio; return;
   }
