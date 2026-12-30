@@ -2,9 +2,11 @@
 // Si carica solo quando serve (import dinamico): le altre versioni non scaricano niente.
 import * as THREE from 'three';
 import { createWornArch } from '../world/worn-arch.js';
+import { createBoia } from '../world/boia/boia.js';
 import { portalMask } from './realm-portal.js';
 
 const AT = { x: 25, z: 0 };   // in mezzo alla via, poco oltre il passaggio dalla piazza; si esce guardando verso la chiesa
+const WAIT = { x: 40.2, z: -1.1 }, STEPS = 2.8;   // il boia, davanti al patibolo; dopo quanti metri dall'arco svanisce
 
 export async function createRealmQuartiere({ renderer, stone, door, audio, low }) {
   const [{ createVillaggio, skyEnvironment }, { createSuono }, { createNebbia }] = await Promise.all([import('../../labs/patibolo/villaggio.js'), import('../../labs/patibolo/suono.js'), import('../../labs/patibolo/nebbia.js')]);
@@ -42,10 +44,18 @@ export async function createRealmQuartiere({ renderer, stone, door, audio, low }
   const hit = (px, pz) => town.solids.some(([x0, x1, z0, z1]) => px > x0 - .3 && px < x1 + .3 && pz > z0 - .3 && pz < z1 + .3);
   const free = (px, pz) => inside(px, pz) && !hit(px, pz) && (px > AT.x + .3 || Math.abs(pz - AT.z) < hw - .18);
 
+  // il boia aspetta davanti al patibolo, appoggiato alla spada: una sagoma nella foschia. Fai pochi passi e se ne va nel fumo
+  let boia = createBoia({ glow: 0x0a0a0a }); boia.group.name = 'boia-patibolo'; boia.group.position.set(WAIT.x, 0, WAIT.z); boia.group.rotation.y = -Math.PI / 2; scene.add(boia.group);
+  try {
+    await boia.ready; boia.fog = .75; boia.lit = [.5, .6, .75]; boia.dim = [.3, 30]; boia.light = 1.6; boia.order = 1; boia.play('lean');
+    for (let i = 0; i < 90; i++) boia.update(1 / 30);
+  } catch (error) { console.warn('boia al patibolo non disponibile', error); scene.remove(boia.group); boia = null; }
+
   const suono = createSuono(town.fires, () => audio.bus());
   let level = 0, on = false, time = 0;
   return {
     scene, mask, suono, arrive: AT, exposure: 1.22, speed: 1.6,
+    get boia() { return boia; },
     // camera: per l'aria e le luci del posto; eye: da dove si guarda (la torcia parte da li', anche attraverso l'arco)
     update(dt, camera, eye = camera) {
       time += dt; town.update(dt, camera); scene.fog.density = town.fog.density0;
@@ -54,6 +64,7 @@ export async function createRealmQuartiere({ renderer, stone, door, audio, low }
       torch.intensity = 36 * (.95 + .05 * Math.sin(time * 13) * Math.sin(time * 4.7));
       nebbia.update(dt, torch.intensity / 36);
       suono.update(dt, camera);
+      if (boia && !boia.gone) { if (on && eye.position.x > AT.x + STEPS) boia.dissolve(); boia.update(dt); }
     },
     move(px, pz, fromX, fromZ) {   // si scivola lungo i muri: un asse alla volta
       const nx = free(px, fromZ) ? px : fromX;

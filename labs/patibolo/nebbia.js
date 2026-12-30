@@ -30,7 +30,9 @@ const FRAG = `#ifdef USE_FOG
     float f = 1. - exp(-tau);
     // la torcia accende l'aria che ha davanti
     float cone = smoothstep(.8, 1., -vMv.z / max(d, 1e-3));
-    vec3 air = fogColor + uGlow * cone * cone * smoothstep(1., 6., d) * (.6 + .4 * banks);
+    // in alto il cielo e' quasi nero: la foschia si scurisce con lui, se no quello che e' alto e lontano resta una sagoma grigia
+    float up = smoothstep(.08, .55, (y1 - y0) / max(d, 1e-3));
+    vec3 air = fogColor * mix(1., .34, up) + uGlow * cone * cone * smoothstep(1., 6., d) * (1. - smoothstep(9., 18., d)) * (1. - up) * (.6 + .4 * banks);
     gl_FragColor.rgb = mix(gl_FragColor.rgb, air, f);
   }
 #endif`;
