@@ -81,6 +81,7 @@ export function createVillaggio({ low = false, base, night = false, far = true }
   const sign = kit.sign(1.35); sign.position.set(3.32, 4.45, 11.2); sign.rotation.y = PI; group.add(sign);
   const banners = [[-4.4, 6.9, -7.2, 3.1], [-2.45, 5.55, -10.45, 2.6], [4.3, 5.6, -7.98, 2.8]].map(([x, y, z, h]) => { const m = kit.banner(h); m.position.set(x, y, z); group.add(m); return m; });
   const nooses = [-.75, .65].map((x, i) => { const n = kit.noose(i ? 1.35 : 1.5); n.position.set(x, 4.66, -.55); group.add(n); return n; });
+  for (const q of R.nooses || []) { const n = kit.noose(q.len, true); n.position.copy(q.p); n.rotation.y = q.turn; group.add(n); nooses.push(n); }   // quello del patibolo bruciato
 
   // ---------------------------------------------------------------- terreno bagnato
   const canvas = (size, paint) => { const c = document.createElement('canvas'); c.width = c.height = size; paint(c.getContext('2d'), size); const t = new THREE.CanvasTexture(c); return t; };
@@ -101,6 +102,7 @@ export function createVillaggio({ low = false, base, night = false, far = true }
     for (let x = 19; x < 34; x += .7) for (const s of [-1, 1]) blob(x + r() * .5, s * (2.9 + r() * .5), .7 + r() * .9);
     for (let x = 34; x < 50; x += .8) for (const s of [-1, 1]) blob(x + r() * .5, s * (8.4 + r()), 1 + r() * 1.6);
     for (let z = -9; z < 9; z += .8) blob(49.2 + r(), z, .8 + r() * 1.1);
+    for (const [x, z, s] of [[43.4, -1.3, 2.9], [42.6, 1.2, 2], [44.4, -3.2, 2]]) blob(x, z, s);   // cenere sotto il patibolo
     for (let i = 0; i < 90; i++) blob(21 + r() * 28, (r() - .5) * (r() < .5 ? 5 : 17), .25 + r() * .8, .5 + r() * .45);
     for (let i = 0; i < 60; i++) blob(52 + r() * 8.5, -9 + r() * 20, .8 + r() * 1.5);
   }

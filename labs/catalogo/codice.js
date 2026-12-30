@@ -67,6 +67,7 @@ export const CODICE = [
   ['stendardo', 'Stendardo strappato', 'labs/patibolo/kit.js', (m, c) => villaggio(m, c, 'stendardo')],
   ['insegna-corvo', 'Insegna del corvo', 'labs/patibolo/kit.js', (m, c) => villaggio(m, c, 'insegna')],
   ['bando', 'Bando di condanna', 'labs/patibolo/kit.js', (m, c) => villaggio(m, c, 'bando')],
+  ['patibolo-bruciato', 'Patibolo bruciato, mezzo crollato', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'patibolo-bruciato')],
   ['casa-rovina', 'Casa sventrata', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'casa', { seed: 2 })],
   ['casa-bruciata', 'Casa bruciata ancora in piedi', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'casa-in-piedi', { seed: 5, burning: true })],
   ['travi-ardenti', 'Travi che ardono', 'labs/patibolo/rovine.js', (m, c) => rudere(m, c, 'travi')],

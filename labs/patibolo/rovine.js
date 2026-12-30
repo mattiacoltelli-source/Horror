@@ -8,7 +8,8 @@ const V3 = THREE.Vector3, { PI } = Math;
 // dove non si passa, oltre alla piazza: [x0, x1, z0, z1]
 export const SOLIDS = [[19.9, 21.1, -30, -1.7], [19.9, 21.1, 1.7, 30], [21, 34, -40, -3.1], [21, 34, 3.1, 40], [34, 56, -40, -9.6], [34, 56, 9.6, 40],
   [49.7, 56, -40, 2.1], [49.7, 56, 4.9, 40], [56, 90, -40, -10], [56, 90, 12, 40], [60.1, 90, -40, 40],
-  [27.3, 29.9, 1.3, 3.1], [40.5, 43.2, -.2, 2.1],
+  [27.3, 29.9, 1.3, 3.1], [35.5, 38.2, -5.0, -3.0],
+  [41.1, 45.8, -4.4, 2.4], [39.6, 41.1, -3.7, -2.1],   // il patibolo bruciato e la sua scala
   [21.9, 22.9, -2.8, -1.8], [39.1, 40.1, -4.9, -3.9], [35.2, 37.4, 4.2, 5.8], [36, 36.8, -6.6, -5.8]];
 
 // ------------------------------------------------------------------ pezzi
@@ -171,6 +172,66 @@ export function burningStack(B, x, z, turn = 0) {
     B.burnt(() => { B.barrel(-.62, 0, .1, 1.05); B.crate(.25, 0, -.15, .8, .2); B.crate(.3, .8, -.18, .6, -.35); B.crate(.45, 0, .62, .45, .6); });
     for (const [px, y, pz, s] of [[-.62, .95, .1, .42], [.3, 1.4, -.18, .45], [.45, .46, .62, .28]]) { B.box('brace', s, .05, s, px, y, pz, { ry: .3 }); fire(B, px, y, pz, s * 1.1, s * 2); }
     rubble(B, 0, .1, 1.2, .9, .12, 83);
+  });
+}
+
+// il patibolo dopo il rogo: mezzo palco ancora su, l'altra meta' sfondata a terra, un montante spezzato e la trave della forca
+// caduta di traverso. Misure del patibolo della piazza (6,2 x 4,6 m, palco a 1,2), davanti verso +z, il crollo verso +x
+export function burntGallows(B, x, z, turn = 0) {
+  B.at(x, 0, z, turn, () => {
+    const W = 6.2, D = 4.6, H = 1.2, r = rng(131), CUT = .35;   // fin dove il palco ha retto
+    const wood = 'legno_bruciato';
+    // assi rimaste, con le teste spezzate a lunghezze diverse (qualcuna manca)
+    for (let i = 0; i < 17; i++) {
+      const zz = -D / 2 + .14 + i * .27, end = CUT + (r() - .5) * 1.5;
+      if (i === 6 || i === 11) { B.box(wood, .9, .09, .24, -W / 2 + .5, H - .06, zz); continue; }
+      B.box(wood, end + W / 2, .09, .25, (end - W / 2) / 2, H - .06, zz, { ry: (r() - .5) * .015 });
+      B.box('carbone', .12 + r() * .16, .095, .2, end + .05, H - .065 - r() * .03, zz + (r() - .5) * .05, { rz: -r() * .4 });
+    }
+    // la meta' crollata: assi che scendono dal taglio fino a terra, sbilenche
+    for (let i = 0; i < 15; i++) {
+      if (i % 5 === 3) continue;
+      const zz = -D / 2 + .2 + i * .3, x0 = CUT + .1 + r() * .5, y0 = H - .15 - r() * .35, x1 = 2.6 + r() * 1.1, y1 = .06 + r() * .18, zz1 = zz + (r() - .5) * .7;
+      const len = Math.hypot(x1 - x0, y1 - y0, zz1 - zz), a = Math.atan2(y1 - y0, x1 - x0);
+      B.box(i % 4 === 1 ? 'ardente' : wood, len, .08, .23, (x0 + x1) / 2, (y0 + y1) / 2, (zz + zz1) / 2, { rz: a, ry: -Math.atan2(zz1 - zz, x1 - x0) });
+    }
+    // telaio e gambe: dal lato crollato restano monconi
+    for (const s of [-1, 1]) B.box(wood, W / 2 + CUT - s * .25, .2, .16, (CUT - s * .25 - W / 2) / 2, H - .2, s * (D / 2 - .06));
+    B.box(wood, .16, .2, D, -(W / 2 - .06), H - .2, 0);
+    B.strut([CUT, H - .25, D / 2 - .06], [2.9, .12, D / 2 + .25], .17, wood); B.strut([CUT + .4, H - .2, -D / 2 + .06], [3.2, .5, -D / 2 - .2], .15, 'carbone');
+    const xs = [-W / 2 + .18, -W / 6, W / 6, W / 2 - .18];
+    for (const zz of [-D / 2 + .18, 0, D / 2 - .18]) xs.forEach((px, i) => {
+      const h = i < 3 ? H - .1 : .25 + r() * .55, lean = i < 3 ? 0 : (r() - .5) * .25;
+      B.strut([px, 0, zz], [px + lean, h, zz + lean * .6], .2, wood);
+      if (i === 3) for (let k = 0; k < 3; k++) B.strut([px + lean, h - .05, zz], [px + lean + (r() - .5) * .14, h + .1 + r() * .22, zz + (r() - .5) * .14], .06, 'carbone');
+    });
+    for (const zz of [-D / 2 + .18, D / 2 - .18]) for (let i = 0; i < 2; i++) { B.strut([xs[i], .1, zz], [xs[i + 1], H - .28, zz], .11, wood); if (!(zz > 0 && i === 1)) B.strut([xs[i + 1], .1, zz], [xs[i], H - .28, zz], .11, wood); }
+    // forca: il montante di sinistra regge ancora, con quel che resta della trave; quello di destra e' spezzato
+    const L = -2.05, R = 2.05, top = H + 3.55;
+    B.box(wood, .27, 3.55, .27, L, H + 1.775, -.55);
+    B.strut([L, H, .62], [L, H + 1.25, -.5], .17, wood); B.strut([L, H, -1.72], [L, H + 1.25, -.6], .17, wood); B.strut([L + .95, H + .02, -.55], [L, H + 1.05, -.55], .15, wood);
+    B.strut([-2.45, top + .03, -.55], [-.55, top + .03, -.55], .25, wood); B.strut([L, H + 2.65, -.55], [L + .85, H + 3.42, -.55], .15, wood);
+    for (let k = 0; k < 4; k++) B.strut([-.6, top + .03 + (k - 1.5) * .06, -.55], [-.3 + r() * .25, top + (k - 1.5) * .11 - r() * .12, -.55 + (r() - .5) * .16], .07, 'carbone');
+    for (let k = 0; k < 4; k++) B.box('corda', .31, .045, .31, L, H + 3.05 + k * .06, -.55);
+    B.strut([R, 0, -.55], [R + .06, H + 1.0, -.55], .27, wood);
+    for (let k = 0; k < 5; k++) B.strut([R + .05 + (r() - .5) * .14, H + .95, -.55 + (r() - .5) * .14], [R + (r() - .5) * .3, H + 1.25 + r() * .6, -.55 + (r() - .5) * .3], .06 + r() * .03, 'carbone');
+    // la trave caduta: un capo appoggiato al palco, l'altro a terra oltre le assi
+    B.strut([.15, H + .12, -.4], [3.55, .42, .9], .25, wood); B.strut([2.4, .72, .46], [3.7, .36, .96], .26, 'ardente');
+    B.strut([2.2, 1.9, -1.25], [3.4, .1, -1.6], .24, 'carbone');   // il moncone del montante, a terra
+    (B.nooses ??= []).push({ p: B.world(-1.05, top - .1, -.55), len: 1.5, turn });
+    // il bando ancora inchiodato al montante
+    B.card('bando', .4, .55, L, H + 1.75, -.4);
+    // croste di carbone sul legno rimasto in piedi
+    for (let i = 0; i < 14; i++) B.box('carbone', .2 + r() * .5, .012, .12 + r() * .12, -W / 2 + .4 + r() * 2.8, H - .012, -D / 2 + .2 + r() * (D - .4), { ry: (r() - .5) * .5 });
+    for (const [px, y, h] of [[L, H + .5, .9], [L, H + 2.3, .55], [R + .03, H + .45, .7]]) B.box('carbone', .285, h, .285, px, y, -.55);
+    // quel che resta della scala
+    const sx = -1.6;
+    for (let i = 0; i < 6; i++) { if (i === 2 || i === 4) continue; const y = H - (i + 1) * H / 7; B.box(wood, i > 3 ? .7 : 1.35, .09, .36, sx - (i > 3 ? .3 : 0), y, D / 2 + .16 + i * .3, { rz: i === 3 ? .16 : 0 }); }
+    B.strut([sx - .72, H - .08, D / 2], [sx - .72, .08, D / 2 + 2.0], .15, wood); B.strut([sx + .72, H - .08, D / 2], [sx + .72, .55, D / 2 + .75], .15, wood);
+    // braci sotto il crollo, cenere e macerie attorno
+    for (let i = 0; i < 26; i++) { const s = .08 + r() * .2; B.box('brace', s * 1.5, s * .35, s, .7 + r() * 2.4, .05 + r() * .08, -D / 2 + r() * D, { ry: r() * PI, rz: (r() - .5) * .5 }); }
+    rubble(B, 1.9, -.2, 1.7, 1.9, .34, 141, 7); rubble(B, -.6, .3, 1.4, 1.3, .14, 143, 3); rubble(B, 3.2, 1.3, .9, .9, .22, 147);
+    fire(B, 1.7, .1, -.4, 1.0, 1.1); fire(B, 3.0, .45, .8, .5, 1.0);
   });
 }
 
@@ -385,7 +446,8 @@ export function buildRovine(B, { far = true, closed = false } = {}) {
   house(50.4, 7.8, -PI / 2, { seed: 38, w: 5.6, burning: false, sides: [-1] });
   B.at(61.5, 0, 2, -PI / 2, () => church(B, { tall: 6, closed }));
   // carri, botti, casse, la campana caduta dalla torre
-  slatCart(B, 41.8, .9, 2.6);
+  slatCart(B, 36.8, -4.0, 2.6);
+  burntGallows(B, 43.4, -1.3, -PI / 2);
   burntCart(B, 28.6, 2.0, .25, true); burntCart(B, 41.6, -7.3, -2.3);
   burntBarrel(B, 23.6, 0, -2.3, 1, .4, 1); burntBarrel(B, 24.4, 0, -2.55, .85, 2.2, 2); burntBarrel(B, 30.4, 0, -2.3, 1, 4, 3); burntBarrel(B, 36.6, 0, 5.8, 1.05, 1, 4); burntBarrel(B, 47.8, 0, 5.6, 1, 3, 5); burntBarrel(B, 48.2, 0, -5.2, .9, 5, 6);
   B.burnt(() => { B.crate(23.3, 0, 2.2, .75, .5); B.crate(24.2, 0, 2.45, .55, -.3); B.crate(48.6, 0, -4.2, .8, .8); });
@@ -409,6 +471,8 @@ export function buildRovine(B, { far = true, closed = false } = {}) {
 export function piece(kit, name, opts) {
   const B = kit.builder();
   if (name === 'casa') ruin(B, opts); else if (name === 'casa-in-piedi') scorched(B, opts); else if (name === 'travi') beamPile(B, 0, 0, 5); else if (name === 'braciere') brazier(B, 0, 0); else if (name === 'catasta') burningStack(B, 0, 0); else if (name === 'trave-portante') burningPost(B, 0, 0); else if (name === 'carro-listelli') slatCart(B, 0, 0); else if (name === 'carro') burntCart(B, 0, 0); else if (name === 'botte') burntBarrel(B, 0, 0, 0);
-  else if (name === 'campana') fallenBell(B, 0, 0); else if (name === 'arco') gate(B); else if (name === 'chiesa') church(B); else if (name === 'torre') tower(B); else if (name === 'macerie') rubble(B, 0, 0, 2, 1.6, .7, 3, 8);
-  const group = B.finish(); group.userData.fires = B.fires || []; return group;
+  else if (name === 'campana') fallenBell(B, 0, 0); else if (name === 'arco') gate(B); else if (name === 'patibolo-bruciato') burntGallows(B, 0, 0); else if (name === 'chiesa') church(B); else if (name === 'torre') tower(B); else if (name === 'macerie') rubble(B, 0, 0, 2, 1.6, .7, 3, 8);
+  const group = B.finish(); group.userData.fires = B.fires || [];
+  for (const q of B.nooses || []) { const n = kit.noose(q.len, true); n.position.copy(q.p); n.rotation.y = q.turn; group.add(n); }
+  return group;
 }

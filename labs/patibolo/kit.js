@@ -136,12 +136,13 @@ export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
     sbarrata: like('buia', { color: 0x7d8590 }),
     porta_arsa: like('porta', { color: 0x8c7a6c, roughness: .9 }),
     legno_carro: like('trave', { color: 0xb48a66, roughness: .93, envMapIntensity: .35 }),
+    legno_bruciato: like('trave', { color: 0x46403c, roughness: .95, envMapIntensity: .25, side: THREE.DoubleSide }),   // annerito, ma si vede ancora che e' legno
   });
   // sotto il fuoco ogni materiale prende la sua versione bruciata
   // case ancora in piedi ma passate dal fuoco: annerite, con le fiamme dietro finestre e porte
   const SCORCH = { pietra: 'pietra_b', intonaco: 'intonaco_b', trave: 'trave_f', assi: 'trave_f', ardesia: 'ardesia_b', tela: 'carbone', finestra: 'rogo', buia: 'vuota', porta: 'rogo_porta' };
   const BURNT = { trave: 'carbone', assi: 'carbone', tela: 'carbone', iuta: 'carbone', corda: 'carbone', porta: 'carbone', pietra: 'pietra_b', intonaco: 'intonaco_b', ardesia: 'ardesia_b', lastre: 'maceria' };
-  const TILE = { pietra_b: 2.4, maceria: 2.6, intonaco_b: 2.8, carbone: 1.25, legno_carro: 1.3, ardente: 1.3, brace: .9, trave_f: 1.5, ardesia_b: 2.4, ciottoli: 2.3, lastre: 2.4, pietra: 2.4, intonaco: 3.2, trave: 1.5, assi: 2.6, ardesia: 2.4 };
+  const TILE = { pietra_b: 2.4, maceria: 2.6, intonaco_b: 2.8, carbone: 1.25, legno_carro: 1.3, legno_bruciato: 1.3, ardente: 1.3, brace: .9, trave_f: 1.5, ardesia_b: 2.4, ciottoli: 2.3, lastre: 2.4, pietra: 2.4, intonaco: 3.2, trave: 1.5, assi: 2.6, ardesia: 2.4 };
 
   function builder() {
     const parts = {}, lights = [], stack = [new THREE.Matrix4()], top = () => stack[stack.length - 1];
@@ -163,7 +164,7 @@ export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
         for (let i = 0; i < p.count; i++) {
           const ax = Math.abs(n.getX(i)) > .5, ay = Math.abs(n.getY(i)) > .5;
           let u = ax ? p.getZ(i) : p.getX(i), v = ay ? p.getZ(i) : p.getY(i);
-          const su = swap ?? ((mat === 'trave' || mat === 'legno_carro') && (ax ? sz : sx) > (ay ? sz : sy));
+          const su = swap ?? ((mat === 'trave' || mat === 'legno_carro' || mat === 'legno_bruciato') && (ax ? sz : sx) > (ay ? sz : sy));
           if (su) [u, v] = [v, u];
           if (flipV) v = -v;
           uv.setXY(i, u / t + ou, v / t + ov);
@@ -396,11 +397,11 @@ export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
   }
 
   // cappio appeso: l'origine e' il punto in cui e' legato
-  function noose(length = 1.45) {
+  function noose(length = 1.45, burnt = false) {
     const pts = [new V3(0, 0, 0), new V3(.01, -length * .5, 0), new V3(0, -length, 0)];
     for (let i = 1; i <= 12; i++) { const a = i / 12 * PI * 2; pts.push(new V3(Math.sin(a) * .15, -length - .2 + Math.cos(a) * .2, 0)); }
     const rope = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, .022, 5), knot = new THREE.CylinderGeometry(.05, .06, .24, 8); knot.translate(0, -length + .06, 0);
-    const a = rope.toNonIndexed(), b = knot.toNonIndexed(), m = new THREE.Mesh(mergeGeometries([a, b]), materials.corda); m.name = 'cappio'; m.castShadow = true;
+    const a = rope.toNonIndexed(), b = knot.toNonIndexed(), m = new THREE.Mesh(mergeGeometries([a, b]), burnt ? like('corda', { color: 0x6a5940 }) : materials.corda); m.name = 'cappio'; m.castShadow = true;
     [rope, knot, a, b].forEach((g) => g.dispose()); return m;
   }
 
