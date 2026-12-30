@@ -297,7 +297,9 @@ export function fallenBell(B, x, z, turn = 0) {
 // muro alto con archi e finestre, l'orlo sbrecciato: profilo nel piano xy, spesso t
 function stoneWall(B, outline, holes, t) {
   const s = new THREE.Shape(); outline.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y))); s.closePath();
-  s.holes = holes;
+  // i vani devono girare al contrario del profilo, o il bordo interno resta rovesciato (invisibile) e ci si vede attraverso
+  const way = (pts) => THREE.ShapeUtils.isClockWise(pts), out = way(s.getPoints());
+  s.holes = holes.map((h) => { const pts = h.getPoints(10); return way(pts) === out ? new THREE.Path(pts.reverse()) : h; });
   const g = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false, curveSegments: 10 }), uv = g.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 2.4, uv.getY(i) / 2.4);
   g.translate(0, 0, -t); B.shape('pietra_b', g);
@@ -322,7 +324,7 @@ export function church(B, { tall = 0, closed = false } = {}) {
   const rose = new THREE.Path(); rose.absarc(0, 7.1, 1.55, 0, PI * 2, true);
   stoneWall(B, [[-6, 0], [-6, 8.4], [-4.6, 8.9], [-3.6, 9.9], [-2.6, 9.4], [-1.8, 11.6], [-.7, 10.7], [.2, 12.4], [.9, 9.9], [1.7, 9.3], [2.6, 9.9], [3.4, 7.6], [4.5, 7.9], [5.1, 6.0], [6, 5.6], [6, 0]],
     [arch(0, .05, 2.8, 2.7, 4.6), rose, arch(-3.8, 2.1, 1.05, 4.1, 5.3), arch(3.8, 2.1, 1.05, 3.9, 5.0)], .8);
-  for (let k = 0; k < 5; k++) { const a = k * PI / 4 + .2; const l = k === 3 ? .7 : 1.55; B.strut([-Math.cos(a) * l, 7.1 - Math.sin(a) * l, -.4], [Math.cos(a) * 1.55, 7.1 + Math.sin(a) * 1.55, -.4], .12, 'pietra_b'); }
+  for (let k = 0; k < 5; k++) { const a = k * PI / 4 + .2; const l = k === 3 ? .7 : 1.55; B.strut([-Math.cos(a) * l, 7.1 - Math.sin(a) * l, -.11], [Math.cos(a) * 1.55, 7.1 + Math.sin(a) * 1.55, -.11], .12, 'pietra_b'); }
   for (const [x, h] of [[-6, 7.6], [-2.2, 6.4], [2.2, 5.2], [6, 4.4]]) { B.box('pietra_b', .75, h, .7, x, h / 2, .32); B.box('maceria', .95, .3, .9, x, h * .55, .34); const cap = new THREE.ConeGeometry(.55, .8, 4); cap.rotateY(PI / 4); B.shape('pietra_b', cap, x, h + .4, .32); }
   for (let i = 0; i < 3; i++) B.box('maceria', 4.4 - i * .7, .16, 1.7 - i * .45, 0, .08 + i * .16, 1.1 - i * .2);
   if (closed) portals(B);
@@ -339,13 +341,12 @@ export function church(B, { tall = 0, closed = false } = {}) {
 function portals(B) {
   const fill = (mat, path, z, uvAt) => { const g = new THREE.ShapeGeometry(new THREE.Shape(path.getPoints(14))), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, ...uvAt(p.getX(i), p.getY(i))); B.shape(mat, g, 0, 0, z); };
   const lead = (x0, y0, w, h) => (x, y) => [.16 + ((x - x0) / w) * .27, .16 + ((y - y0) / h) * .68];
-  fill('porta_arsa', arch(0, .02, 3.3, 2.75, 4.95), -.42, (x, y) => [(x + 1.4) / 1.4, y / 4.6]);
-  B.box('trave', .16, 4.4, .12, 0, 2.2, -.38);
-  for (const y of [1.0, 2.6]) for (const s of [-1, 1]) B.box('ferro', 1.15, .09, .05, s * .72, y, -.38);
-  for (const [x, apex] of [[-3.8, 5.3], [3.8, 5.0]]) { fill('sbarrata', arch(x, 1.9, 1.45, apex - 1.1, apex + .3), -.38, lead(x - .73, 1.9, 1.45, apex - 1.6)); B.box('pietra', .1, apex - 2.3, .14, x, (2.1 + apex - .2) / 2, -.3); B.box('pietra', 1.05, .09, .14, x, 3.2, -.3); }
+  fill('porta_arsa', arch(0, .02, 3.3, 2.75, 4.95), -.16, (x, y) => [(x + 1.4) / 1.4, y / 4.6]);
+  B.box('trave', .16, 4.4, .12, 0, 2.2, -.12);
+  for (const [x, apex] of [[-3.8, 5.3], [3.8, 5.0]]) { fill('sbarrata', arch(x, 1.9, 1.45, apex - 1.1, apex + .3), -.14, lead(x - .73, 1.9, 1.45, apex - 1.6)); B.box('pietra', .1, apex - 2.3, .14, x, (2.1 + apex - .2) / 2, -.08); B.box('pietra', 1.05, .09, .14, x, 3.2, -.08); }
   const glass = new THREE.CircleGeometry(1.85, 28), uv = glass.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, .16 + uv.getX(i) * .27, .16 + uv.getY(i) * .68);
-  B.shape('sbarrata', glass, 0, 7.1, -.6);
-  B.shape('pietra', new THREE.TorusGeometry(1.62, .15, 6, 32), 0, 7.1, -.02); B.shape('pietra', new THREE.TorusGeometry(.5, .08, 5, 18), 0, 7.1, -.4);
+  B.shape('sbarrata', glass, 0, 7.1, -.2);
+  B.shape('pietra', new THREE.TorusGeometry(1.62, .15, 6, 32), 0, 7.1, -.02); B.shape('pietra', new THREE.TorusGeometry(.5, .08, 5, 18), 0, 7.1, -.1);
 }
 
 // cornice ad arco sopra un vano: segue la stessa curva di arch()
