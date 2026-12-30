@@ -15,13 +15,14 @@ const NOISE = `
 let copy = null, stamp = -1, last = null;
 const frameCopy = (renderer) => { copy ??= createFrameCopy(renderer); if (stamp !== renderer.info.render.frame || !last) { last = copy.take(); stamp = renderer.info.render.frame; } return last; };
 
+// picture: false = nessuna immagine dipinta sulla pellicola, si vede solo quello che c'e' davvero dietro
 // door: { z, w, spring }; tint: colore della luce che esce; world: quanto l'immagine del mondo resta visibile anche di fronte (0..1); arch, lining: le pietre che prendono la luce
-export function createArchVeil({ renderer, scene, door, tint, world = 0, gain = 1, seed = 0, arch = null, lining = [], alphabet = 0, strength = 1 }) {
+export function createArchVeil({ renderer, scene, door, tint, world = 0, gain = 1, seed = 0, arch = null, lining = [], alphabet = 0, strength = 1, picture = true }) {
   const hw = door.w / 2, color = new THREE.Color(tint), X = W + .03;
   const group = new THREE.Group(); group.name = 'velo-portale'; group.visible = false; scene.add(group);
   const black = new THREE.DataTexture(new Uint8Array(4), 1, 1); black.needsUpdate = true;
   const U = { tD: { value: black }, tW: { value: black }, uRes: { value: new THREE.Vector2(1, 1) }, uT: { value: seed }, uTint: { value: color }, uBend: { value: 0 }, uWorld: { value: world }, uGain: { value: gain }, uSide: { value: 1 },
-    uGlow: { value: strength }, uDim: { value: 1 }, uTouch: { value: new THREE.Vector3(0, 1.3, 0) }, uHole: { value: 0 }, uHw: { value: hw }, uSpr: { value: door.spring }, uSeed: { value: seed } };
+    uPic: { value: picture ? 1 : 0 }, uGlow: { value: strength }, uDim: { value: 1 }, uTouch: { value: new THREE.Vector3(0, 1.3, 0) }, uHole: { value: 0 }, uHw: { value: hw }, uSpr: { value: door.spring }, uSeed: { value: seed } };
 
   // ---- la pellicola ----
   const shape = new THREE.Shape(); shape.moveTo(-hw, 0); shape.lineTo(-hw, door.spring); shape.absarc(0, door.spring, hw, Math.PI, 0, true); shape.lineTo(hw, 0);
@@ -30,7 +31,7 @@ export function createArchVeil({ renderer, scene, door, tint, world = 0, gain = 
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: `varying vec2 vP; varying vec3 vV; void main() { vP = position.xy; vec4 w = modelMatrix * vec4(position, 1.); vV = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `
-      uniform sampler2D tD, tW; uniform vec2 uRes; uniform vec3 uTint, uTouch; uniform float uGain, uT, uBend, uWorld, uSide, uGlow, uDim, uHole, uHw, uSpr, uSeed; varying vec2 vP; varying vec3 vV;
+      uniform sampler2D tD, tW; uniform vec2 uRes; uniform vec3 uTint, uTouch; uniform float uPic, uGain, uT, uBend, uWorld, uSide, uGlow, uDim, uHole, uHw, uSpr, uSeed; varying vec2 vP; varying vec3 vV;
       ${NOISE}
       float H(vec2 p) {   // la superficie: colature lente e, da vicino, cerchi dal punto in cui la si sta per toccare
         float a = vn(vec2(p.x * 3.1, p.y * 1.5 + uT * .22) + uSeed) * .62 + vn(vec2(p.x * 7.3 + uT * .13, p.y * 4.1 + uT * .41) - uSeed) * .3;
@@ -43,11 +44,11 @@ export function createArchVeil({ renderer, scene, door, tint, world = 0, gain = 
         // l'apertura: la pellicola si ritira attorno a chi passa
         float d = length((p - uTouch.xy) * vec2(1., .62)) + (h - .45) * .22, open = smoothstep(uHole - .1, uHole + .02, d), lip = uHole > .01 ? smoothstep(.16, 0., abs(d - uHole)) : 0.;
         // quello che c'e' dietro, piegato
-        vec2 s = gl_FragCoord.xy / uRes, o = n / (1. + length(n) * .35) * .013 * uBend; vec3 back = vec3(texture2D(tD, s + o * 1.12).r, texture2D(tD, s + o).g, texture2D(tD, s + o * .88).b);
+        vec2 s = gl_FragCoord.xy / uRes, o = n / (1. + length(n) * .35) * .013 * uBend * (.3 + .7 * uPic); vec3 back = vec3(texture2D(tD, s + o * 1.12).r, texture2D(tD, s + o).g, texture2D(tD, s + o * .88).b);
         // l'altro mondo a galla: resta "lontano" dietro la pellicola (parallasse), di sbieco prende il posto del passaggio
         vec2 par = vec2(V.z, V.y) / (face + .35); vec2 q = vec2(.5 + p.x * .52 + par.x * .13, .47 + (p.y - 1.25) * .36 + par.y * .06) + n * .012;
         vec3 far = texture2D(tW, clamp(q, .01, .99)).rgb; far *= uGain * (.6 + .7 * smoothstep(.25, .75, h)); far += far * far * .5;
-        float k = uSide * uGlow * max(uWorld, smoothstep(.80, .30, face)) * (.72 + .28 * smoothstep(.3, .6, h)) * smoothstep(-.02, .10, edge) * smoothstep(-.02, .12, q.y) * smoothstep(1.02, .9, q.y) * smoothstep(-.02, .08, q.x) * smoothstep(1.02, .92, q.x);
+        float k = uPic * uSide * uGlow * max(uWorld, smoothstep(.80, .30, face)) * (.72 + .28 * smoothstep(.3, .6, h)) * smoothstep(-.02, .10, edge) * smoothstep(-.02, .12, q.y) * smoothstep(1.02, .9, q.y) * smoothstep(-.02, .08, q.x) * smoothstep(1.02, .92, q.x);
         float a = max(k * .95, step(.001, uBend)) * open;
         vec3 c = mix(back, far, k * .95) * a;
         // luce propria: orlo teso contro la pietra, creste, labbro dell'apertura
