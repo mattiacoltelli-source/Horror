@@ -8,6 +8,7 @@ import { sharedSpaceSky, spaceSkyMaterial } from '../world/shared-space-sky.js';
 import { createTentacles } from '../world/abisso-tentacoli.js';
 
 const TEX = (n) => `assets/tex/abisso/${n}.webp`;
+const DIM = .6;   // quanto e' cupo l'essere (tutto insieme: corpo, occhi, tentacoli); 1 = colori pieni
 const DUR = 13.5, W = 40, PXU = W / 1024, HOLE_PX = [510, 525], HOLE_R = 82;
 const ss = (a, b, v) => THREE.MathUtils.smoothstep(v, a, b), lerp = THREE.MathUtils.lerp;
 const at = (x, y) => [(x - 512) * PXU, (512 - y) * PXU];                                    // pixel del corpo -> unita' della scena
@@ -17,7 +18,7 @@ const bulge = (x, y) => 4.5 * Math.sqrt(Math.max(0, 1 - ((x - HX) ** 2 + (y + 1)
 // occhi dipinti sul corpo: centro (pixel), mezzo asse lungo, angolo, quando si aprono
 const EYES = [[405, 663, 13, 100, 3.3], [626, 349, 18, 110, 3.9], [737, 493, 19, -25, 4.5], [387, 371, 19, 65, 5.1], [284, 504, 30, -45, 5.8], [512, 296, 33, 90, 7.0]];
 const BODY_FS = `
-  uniform sampler2D uMap; uniform float uTime; varying vec2 vUv;
+  uniform sampler2D uMap; uniform float uTime, uDim; varying vec2 vUv;
   void main() {
     vec4 t = texture2D(uMap, vUv); if (t.a < .35) discard;
     vec2 px = vec2(vUv.x, 1.0 - vUv.y) * 1024.0, d = px - vec2(${HOLE_PX[0]}.0, ${HOLE_PX[1]}.0); float r = length(d) / ${HOLE_R}.0;
@@ -37,12 +38,12 @@ const BODY_FS = `
     col *= .9 + .1 * smoothstep(1.0, 3.0, r);
     col += vec3(.75, .62, 1.0) * exp(-pow((r - 1.1) / .07, 2.0)) * (.35 + .2 * sin(uTime * 3.0 + atan(d.y, d.x) * 3.0));
     col = mix(col, vec3(0.0), smoothstep(1.04, .97, r));
-    gl_FragColor = vec4(col, 1.0);
+    gl_FragColor = vec4(col * uDim, 1.0);
   }`;
 
 // occhio: la palpebra e' la pelle della foto tirata giu' (o su) sopra la mandorla
 const EYE_FS = `
-  uniform sampler2D uMap; uniform float uOpen, uTime; uniform vec2 uLook; varying vec2 vUv;
+  uniform sampler2D uMap; uniform float uOpen, uTime, uDim; uniform vec2 uLook; varying vec2 vUv;
   void main() {
     vec2 p = vec2(vUv.x, 1.0 - vUv.y) * 1024.0;
     float u = (p.x - 485.0) / 390.0, k = max(0.0, 1.0 - u * u), yc = 575.0;
@@ -62,7 +63,7 @@ const EYE_FS = `
       }
       col += vec3(.55, .35, .75) * exp(-abs(abs(y) - lim) / 9.0) * .3 * o;
     }
-    gl_FragColor = vec4(col * .92, smoothstep(1.0, .72, edge));
+    gl_FragColor = vec4(col * .92 * uDim, smoothstep(1.0, .72, edge));
   }`;
 
 export function createAbisso({ renderer, camera, player, audio, say, low = false }) {
@@ -87,20 +88,20 @@ export function createAbisso({ renderer, camera, player, audio, say, low = false
 
     const plane = new THREE.PlaneGeometry(W, W, 48, 48), p = plane.attributes.position;
     for (let i = 0; i < p.count; i++) p.setZ(i, bulge(p.getX(i), p.getY(i)));
-    const skin = new THREE.Mesh(plane, new THREE.ShaderMaterial({ uniforms: { uMap: { value: body }, uTime: clock }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: BODY_FS, fog: false }));
+    const skin = new THREE.Mesh(plane, new THREE.ShaderMaterial({ uniforms: { uMap: { value: body }, uTime: clock, uDim: { value: DIM } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: BODY_FS, fog: false }));
     skin.name = 'essere-corpo'; skin.frustumCulled = false; being.add(skin);
 
     for (const [x, y, half, deg, when] of EYES) {
       const [ex, ey] = at(x, y), size = half * PXU * 1024 / 390 * 1.22, a = deg * Math.PI / 180;
       // l'angolo e' quello dell'asse lungo; la foto ha l'asse orizzontale e la palpebra di sopra in alto
       const roll = a > Math.PI / 2 ? a - Math.PI : a < -Math.PI / 2 ? a + Math.PI : a;
-      const U = { uMap: { value: eye }, uOpen: { value: 0 }, uTime: clock, uLook: { value: new THREE.Vector2() } };
+      const U = { uMap: { value: eye }, uOpen: { value: 0 }, uTime: clock, uDim: { value: DIM }, uLook: { value: new THREE.Vector2() } };
       const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.ShaderMaterial({ uniforms: U, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: EYE_FS, transparent: true, depthWrite: false, fog: false }));
       m.position.set(ex, ey, bulge(ex, ey) + .5); m.rotation.z = roll; m.renderOrder = 4; m.frustumCulled = false; being.add(m);
       eyes.push({ m, U, when, blink: 2.2 + rnd() * 3, big: half > 31 });
     }
 
-    arms = createTentacles({ bodyMap: body, hole, clock, bulge, at, unit: PXU, low });
+    arms = createTentacles({ bodyMap: body, hole, clock, bulge, at, unit: PXU, dim: DIM, low });
     being.add(arms.group);
 
     // polvere che viene risucchiata nel buco
