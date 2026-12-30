@@ -4,8 +4,10 @@ import * as THREE from 'three';
 import { bloodDecals, stainDecals, burnDecals, patchDecals } from './blood.js';
 import { aged } from './aged.js';
 import { SIDE_DOORS } from './tunnel.js';
+import { WORLDS_MURAL } from './painted-mural.js';
 // toglie i moduli di tubo che passerebbero davanti a un varco del muro sinistro
-const clearDoors = (pl, len) => pl.filter((q) => !SIDE_DOORS.some((d) => d.side === -1 && Math.abs(q.p[2] - d.z) < d.w / 2 + len / 2 + 0.02));
+const gaps = (thin) => [...SIDE_DOORS.filter((d) => d.side === -1), ...(thin ? [{ z: WORLDS_MURAL.z, w: 3.4 }] : [])];   // il tubo sottile rientra nel muro anche dove c'e' il murale dei due mondi
+const clearDoors = (pl, len, thin) => pl.filter((q) => !gaps(thin).some((d) => Math.abs(q.p[2] - d.z) < d.w / 2 + len / 2 + 0.02));
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
 const P2 = Math.PI / 2;
 // At a side opening the two runs turn into the masonry, rather than leaving
@@ -14,7 +16,7 @@ const P2 = Math.PI / 2;
 export function tunnelPipeReturns(len,x,y,thin=false){
   const all=runZ('',len,x,y,2.4,-48.4),scale=thin?1:2,ax=(thin?.0828867:.0716867)*scale,ay=(thin?.1159137:.1263133)*scale;
   // one opening at a time: every break in the run gets its own two elbows
-  return SIDE_DOORS.filter(d=>d.side===-1).flatMap(d=>{
+  return gaps(thin).flatMap(d=>{
     const removed=all.filter(q=>Math.abs(q.p[2]-d.z)<d.w/2+len/2+0.02);
     if(!removed.length)return[];
     const first=Math.max(...removed.map(q=>q.p[2]))+len/2,last=Math.min(...removed.map(q=>q.p[2]))-len/2;
@@ -48,7 +50,7 @@ export function decorTunnel(group) {
   burnDecals(group, [{ k: 'wall', p: [-1.393, 1.0, -46.5], wall: '+x', w: 1.7, h: 1.8, a: 0.3 }]);   // un segno di fumo vicino al portone: il fuoco ha toccato anche qui
   patchDecals(group, [{ img: 'assets/tex/pt_gravel.webp', p: [-0.5, 0.012, -16.7], wall: 'floor', w: 1.5, h: 2.3, rot: 0.55 }, { img: 'assets/tex/pt_layers.webp', p: [-0.3, 0.012, -33.5], wall: 'floor', w: 1.8, h: 2.8, rot: -0.15 }]);   // tunnel: cemento grezzo a chiazze sul pavimento
   add(group, 'ind', clearDoors(runZ('modular_industrial_pipes_01_pipe02', 1.95, -1.27, 2.0, 2.4, -48.4), 1.95));
-  add(group, 'pipes', [...clearDoors(runZ('pipe_thin_200cm_metal', 2.0, -1.33, 1.62, 2.4, -48.4).map((p) => ({ ...p, r: [0, P2, 0] })), 2.0),]);
+  add(group, 'pipes', [...clearDoors(runZ('pipe_thin_200cm_metal', 2.0, -1.33, 1.62, 2.4, -48.4).map((p) => ({ ...p, r: [0, P2, 0] })), 2.0, true),]);
   // the elbows that bury the pipes in the wall come out of the kit as new polished steel: weather them (soot, rust) so they match the old runs
   add(group, 'pipes', [...tunnelPipeReturns(1.95,-1.27,2.0),...tunnelPipeReturns(2,-1.33,1.62,true)], (m) => { aged(m, 1, 0.95, 'rust_ov2'); m.traverse((o) => { if (o.isMesh) [].concat(o.material).forEach((mt) => mt.color?.multiplyScalar(0.5)); }); });
   add(group, 'cables', [...cableRun(1.38, 2.0, -28, -31.5)]);

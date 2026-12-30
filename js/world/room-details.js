@@ -7,7 +7,8 @@ import { P, PKEY } from '../personal.js';
 import { WALL_TEXT } from '../narrative-copy.js';
 import { writingDecals } from './blood.js';
 import { bloodText } from './bloodfont.js';
-import { addInfernalMural, addPacmanMural, weatherMuralEdges } from './painted-mural.js';
+import { DISTRICT } from './district-door.js';
+import { addInfernalMural, addPacmanMural, addWorldsMural, weatherMuralEdges } from './painted-mural.js';
 import { createMorgueWall } from './morgue-wall.js';
 import { RIBS, Z_END } from './tunnel.js';
 import { ORGAN } from './organ-door.js';
@@ -28,6 +29,7 @@ export function decorateRoom(id, group, { mats, rats, room } = {}) {
   if(id==='tunnel'){
     rat({x:1,z:-9.5,ry:.4,hide:[[1.12,-10.4],[1.2,-18.3]]});
     addInfernalMural(group);
+    if (DISTRICT.on) addWorldsMural(group);   // di fronte ai due archi
     for(const[k,a,b]of [['t1',RIBS[1],RIBS[2]],   // col budello nella parete la seconda scritta va una campata prima
       ['t3',RIBS[ORGAN.on?3:4],RIBS[ORGAN.on?4:5]]]){const s=fit(a,b,k,.5);paint([{...spec(k),p:[-1.38,1.5-(s.w/spec(k).aspect)/2,s.z],wall:'+x',w:s.w}]);}
     paint([{img:sg,aspect:.844,p:[1.38,1.45,-36.6],wall:'-x',w:1.1},{img:'assets/tex/sym_house.png',aspect:.9042,dry:true,p:[-1.38,1.1,-7],wall:'+x',w:.62,rot:-.04}]);

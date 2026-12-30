@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { W } from './tunnel.js';
 import { createFrameCopy } from '../ui/frame-copy.js';
+import { createArchRunes } from './arch-runes.js';
 
 const SHOT = [400, 600], NEAR = 6.5;   // immagine del mondo in pixel; entro quanti metri il velo piega quello che ha dietro
 const NOISE = `
@@ -15,7 +16,7 @@ let copy = null, stamp = -1, last = null;
 const frameCopy = (renderer) => { copy ??= createFrameCopy(renderer); if (stamp !== renderer.info.render.frame || !last) { last = copy.take(); stamp = renderer.info.render.frame; } return last; };
 
 // door: { z, w, spring }; tint: colore della luce che esce; world: quanto l'immagine del mondo resta visibile anche di fronte (0..1); arch, lining: le pietre che prendono la luce
-export function createArchVeil({ renderer, scene, door, tint, world = 0, gain = 1, seed = 0, arch = null, lining = [], strength = 1 }) {
+export function createArchVeil({ renderer, scene, door, tint, world = 0, gain = 1, seed = 0, arch = null, lining = [], alphabet = 0, strength = 1 }) {
   const hw = door.w / 2, color = new THREE.Color(tint), X = W + .03;
   const group = new THREE.Group(); group.name = 'velo-portale'; group.visible = false; scene.add(group);
   const black = new THREE.DataTexture(new Uint8Array(4), 1, 1); black.needsUpdate = true;
@@ -42,7 +43,7 @@ export function createArchVeil({ renderer, scene, door, tint, world = 0, gain = 
         // l'apertura: la pellicola si ritira attorno a chi passa
         float d = length((p - uTouch.xy) * vec2(1., .62)) + (h - .45) * .22, open = smoothstep(uHole - .1, uHole + .02, d), lip = uHole > .01 ? smoothstep(.16, 0., abs(d - uHole)) : 0.;
         // quello che c'e' dietro, piegato
-        vec2 s = gl_FragCoord.xy / uRes, o = n * .013 * uBend; vec3 back = vec3(texture2D(tD, s + o * 1.25).r, texture2D(tD, s + o).g, texture2D(tD, s + o * .72).b);
+        vec2 s = gl_FragCoord.xy / uRes, o = n / (1. + length(n) * .35) * .013 * uBend; vec3 back = vec3(texture2D(tD, s + o * 1.12).r, texture2D(tD, s + o).g, texture2D(tD, s + o * .88).b);
         // l'altro mondo a galla: resta "lontano" dietro la pellicola (parallasse), di sbieco prende il posto del passaggio
         vec2 par = vec2(V.z, V.y) / (face + .35); vec2 q = vec2(.5 + p.x * .52 + par.x * .13, .47 + (p.y - 1.25) * .36 + par.y * .06) + n * .012;
         vec3 far = texture2D(tW, clamp(q, .01, .99)).rgb; far *= uGain * (.6 + .7 * smoothstep(.25, .75, h)); far += far * far * .5;
@@ -74,9 +75,11 @@ export function createArchVeil({ renderer, scene, door, tint, world = 0, gain = 
         gl_FragColor = vec4(uTint * l * uGlow * uDim * ${additive ? '.045' : '1.25'}, 0.);
       }` });
   const floor = new THREE.PlaneGeometry(2 * W, 4.4); floor.rotateX(-Math.PI / 2); floor.translate(0, .014, door.z);
-  const wall = new THREE.PlaneGeometry(4.4, 2.3); wall.rotateY(Math.PI / 2); wall.translate(-W + .012, 1.16, door.z);
-  const times = lit(false), plus = lit(true);
-  for (const g of [floor, wall]) for (const m of [times, plus]) { const o = new THREE.Mesh(g, m); o.name = 'luce-portale'; o.renderOrder = 1; group.add(o); }
+  const wall = new THREE.PlaneGeometry(4.4, 2.3); wall.rotateY(Math.PI / 2); wall.translate(-W + .036, 1.16, door.z);
+  const alive = [film], times = lit(false), plus = lit(true);
+  for (const g of [floor, wall]) for (const m of [times, plus]) { const o = new THREE.Mesh(g, m); o.name = 'luce-portale'; o.renderOrder = 1; group.add(o); alive.push(o); }
+
+  const runes = createArchRunes({ door, alphabet, uniforms: { uT: U.uT, uTint: { value: new THREE.Color().setHex(tint, THREE.LinearSRGBColorSpace) }, uDim: { value: 1 } } }); group.add(runes.mesh);
 
   // ---- le pietre dell'arco: accese da dentro, poco sulla faccia e di piu' nell'intradosso ----
   const stones = [];
@@ -103,8 +106,9 @@ export function createArchVeil({ renderer, scene, door, tint, world = 0, gain = 
     // a ogni fotogramma del tunnel. on: il portale esiste ancora; eye: la camera; body: dov'e' chi gioca (di la' da un mondo a parte, null)
     update(dt, on, eye, body) {
       level += ((on ? 1 : 0) - level) * Math.min(1, dt * 4); if (level < .01) level = 0;
-      const dx = eye.x - X, dz = eye.z - door.z, dist = Math.hypot(dx, dz); group.visible = level > 0 && dist < 17;
+      const dx = eye.x - X, dz = eye.z - door.z, dist = Math.hypot(dx, dz); group.visible = dist < 17;
       for (const [m, k] of stones) m.emissive.copy(color).multiplyScalar(k * strength * level * (.9 + .1 * Math.sin(U.uT.value * 1.7)));
+      runes.mesh.material.uniforms.uDim.value = level; for (const o of alive) o.visible = level > 0;   // a portale spento restano solo i solchi
       if (!group.visible) return;
       U.uT.value += dt; U.uDim.value = level * Math.min(1, (17 - dist) / 5); U.uSide.value = eye.x < X ? Math.min(1, -dx / .5) : 0;
       U.uWorld.value = world * Math.max(0, Math.min(1, (dist - .9) / 1.3));   // a un passo dall'arco resta solo quello che c'e' davvero
@@ -112,6 +116,8 @@ export function createArchVeil({ renderer, scene, door, tint, world = 0, gain = 
       const b = body ?? { x: 9, y: 0, z: 1e3 }, off = Math.abs(b.x - X), side = Math.abs(b.z - door.z), reach = Math.max(0, 1 - Math.hypot(off, Math.max(0, side - hw)) / 2.6), T = U.uTouch.value;
       T.x = Math.max(-hw, Math.min(hw, b.z - door.z)); T.y = 1.35; T.z += (reach * reach - T.z) * Math.min(1, dt * 5);
       U.uHole.value = side < hw ? 1.75 * Math.max(0, Math.min(1, (.85 - off) / .6)) ** 1.5 : 0;
+      // le rune: da cinque metri, tutte accese quando ci si ferma davanti; si spengono piu' piano di come si accendono
+      const want = Math.max(0, Math.min(1.15, (5 - Math.hypot(b.x - X, b.z - door.z)) / 2.4)), r = runes.lit; r.value += (want - r.value) * Math.min(1, dt * (want > r.value ? 2.6 : .9));
       const now = b.x > X; if (now !== inside) { inside = now; if (side < hw) T.z = 1.6; }   // attraversato: un'onda piu' forte
     },
   };
