@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { W } from './tunnel.js';
 
+const GLOW = .3;   // quanto splendono da accese (1 = la prima versione)
 let sheet = null;
 const runes = () => sheet ??= Object.assign(new THREE.TextureLoader().load('assets/tex/portal_runes.webp'), { name: 'rune-portali', generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8 });
 
@@ -31,8 +32,8 @@ export function createArchRunes({ door, alphabet, uniforms }) {   // uniforms: u
         float on = smoothstep(vO.x, vO.x + .14, uLit), beat = .80 + .20 * sin(uT * (1.3 + fract(vO.y * .37)) + vO.y * 2.1);
         on *= beat * mix(1., .35 + .65 * step(.35, fract(sin(floor(uT * 17.) + vO.y) * 43.7)), step(.02, on) * step(on, .7));   // appena accesa, trema
         float core = smoothstep(.5, .78, d), halo = smoothstep(.04, .5, d); halo *= halo;
-        vec3 glow = (uTint * (cut * .85 + halo * .42) + mix(uTint, vec3(1.), .6) * core * .8) * on;
-        gl_FragColor = vec4(glow * uDim + vec3(.5, .47, .42) * lip * .10, max(cut * .72, halo * .62 * on));
+        vec3 glow = (uTint * (cut * .85 + halo * .42) + mix(uTint, vec3(1.), .6) * core * .8) * on * ${GLOW};
+        gl_FragColor = vec4(glow * uDim + vec3(.5, .47, .42) * lip * .10, max(cut * .72, halo * .62 * on * ${GLOW}));
       }` }));
   mesh.name = 'rune-arco'; mesh.renderOrder = 2; mesh.frustumCulled = true;
   return { mesh, lit: U.uLit };
