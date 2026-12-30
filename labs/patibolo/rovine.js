@@ -281,16 +281,57 @@ export function burntBarrel(B, x, y, z, s = 1, turn = 0, seed = 1) {
   }));
 }
 
+// la campana caduta: ha spessore, l'interno e' buio, nel labbro c'e' una breccia e da li' risale una crepa. Angoli del tornio (0 = +z)
+const BREACH = 2.2;   // in alto, dal lato del sagrato da cui si guarda
+const turnTo = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+const BELL_OUT = [[0, .62], [.3, .6], [.44, .45], [.5, .1], [.56, -.25], [.66, -.48], [.82, -.62]], BELL_IN = [[.7, -.62], [.57, -.47], [.47, -.24], [.41, .1], [.36, .42], [.25, .52], [0, .545]];
+const breakAt = (a) => { const da = Math.abs(turnTo(a, BREACH)); return da < .8 ? -.66 + .78 * (1 - da / .8) ** .7 + .075 * Math.sin(a * 19) + .05 * Math.sin(a * 47 + 1) : -9; };
+const radiusAt = (line, y) => { for (let i = 1; i < line.length; i++) { const [a, b] = line[i - 1], [c, d] = line[i]; if ((y - b) * (y - d) <= 0 && d !== b) return a + (c - a) * (y - b) / (d - b); } return line[line.length - 1][0]; };
+function tinted(g, shade) { const n = g.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.fill(typeof shade === 'function' ? shade(i) : shade, i * 3, i * 3 + 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; }
+// toglie i triangoli della crepa (e, per i cerchi, della breccia) e ammacca quello che resta
+function bellMetal(g, ring = false) {
+  const flat = g.index ? g.toNonIndexed() : g, names = ['position', 'uv', 'color'], from = names.map((n) => flat.attributes[n]), kept = names.map(() => []);
+  const p = from[0];
+  for (let i = 0; i < p.count; i += 3) {
+    const x = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, z = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3, a = Math.atan2(x, z);
+    const split = turnTo(a, BREACH + .14 + Math.sin(y * 13) * .07 + Math.sin(y * 34) * .035);
+    if ((ring && y < breakAt(a)) || (y < .3 && Math.abs(split) < .045 * Math.min(1, (.3 - y) * 1.6))) continue;
+    from.forEach((at, n) => { for (let k = i; k < i + 3; k++) for (let c = 0; c < at.itemSize; c++) kept[n].push(at.array[k * at.itemSize + c]); });
+  }
+  const pos = kept[0];
+  for (let i = 0; i < pos.length; i += 3) {
+    const x = pos[i], y = pos[i + 1], z = pos[i + 2], a = Math.atan2(x, z);
+    const dent = .13 * Math.exp(-(turnTo(a, 3.5) ** 2 / .12 + (y + .2) ** 2 / .035)) + .09 * Math.exp(-(turnTo(a, 1.1) ** 2 / .07 + (y - .22) ** 2 / .02));
+    const k = 1 + .022 * Math.sin(a * 3 + y * 7) + .014 * Math.sin(a * 9 - y * 17) - dent; pos[i] = x * k; pos[i + 2] = z * k;
+  }
+  const out = new THREE.BufferGeometry(); names.forEach((n, k) => out.setAttribute(n, new THREE.Float32BufferAttribute(kept[k], from[k].itemSize))); out.computeVertexNormals(); return out;
+}
+function bellShell() {
+  const pts = [], inner = [], step = (line, dark) => line.forEach(([a, b], i) => { if (!i) { pts.push(new THREE.Vector2(a, b)); inner.push(dark); return; } const [c, d] = line[i - 1], n = Math.max(2, Math.ceil(Math.hypot(a - c, b - d) / .04)); for (let k = 1; k <= n; k++) { pts.push(new THREE.Vector2(c + (a - c) * k / n, d + (b - d) * k / n)); inner.push(dark); } });
+  step(BELL_OUT, false); pts.push(new THREE.Vector2(.78, -.67)); inner.push(false); step(BELL_IN, true);
+  const g = new THREE.LatheGeometry(pts, 96), p = g.attributes.position;
+  // nella breccia il labbro (fuori e dentro) si ritira fino all'orlo spezzato: resta la sezione, con il suo spessore
+  for (let i = 0; i < p.count; i++) {
+    const a = Math.atan2(p.getX(i), p.getZ(i)), edge = breakAt(a), j = i % pts.length;
+    if (p.getY(i) >= edge || Math.hypot(p.getX(i), p.getZ(i)) < .3) continue;
+    const r = radiusAt(inner[j] ? BELL_IN : BELL_OUT, edge); p.setXYZ(i, Math.sin(a) * r, edge, Math.cos(a) * r);
+  }
+  return bellMetal(tinted(g, (i) => (inner[i % pts.length] ? .34 : 1)));
+}
+
 export function fallenBell(B, x, z, turn = 0) {
   B.at(x, 0, z, turn, () => {
     B.place(0, .66, 0, 0, 0, 1.78, () => {
-      const pts = [[.0, .62], [.3, .6], [.44, .45], [.5, .1], [.56, -.25], [.66, -.48], [.82, -.62], [.78, -.66], [.62, -.54]].map(([a, b]) => new THREE.Vector2(a, b));
-      B.shape('bronzo', new THREE.LatheGeometry(pts, 22));
-      for (const h of [.38, -.42]) { const t = new THREE.TorusGeometry(h > 0 ? .47 : .65, .025, 5, 24); t.rotateX(PI / 2); B.shape('bronzo', t, 0, h, 0); }
+      B.shape('bronzo', bellShell());
+      for (const h of [.38, -.42]) { const t = new THREE.TorusGeometry(h > 0 ? .47 : .65, .025, 6, 96); t.rotateX(PI / 2); t.translate(0, h, 0); B.shape('bronzo', bellMetal(tinted(t, 1), true)); }
       B.shape('ferro', new THREE.TorusGeometry(.14, .04, 5, 14), 0, .72, 0);
     });
     B.burnt(() => { B.box('trave', 2.6, .3, .32, -.9, .2, -.75, { ry: .5 }); B.strut([-1.9, .1, .4], [.2, 1.25, -.5], .22); });
-    rubble(B, -.3, .1, 1.5, 1.2, .22, 5);
+    // i pezzi del labbro saltati via, coricati fra le macerie
+    for (const [px, pz, a, arc] of [[1.15, -.35, .4, .42], [1.55, .1, 2.2, .3], [.55, -.85, 4.1, .24]]) B.place(px, .09, pz, PI / 2 + .12, a, 0, () => {
+      const lip = new THREE.LatheGeometry([[.6, .1], [.7, -.04], [.82, -.13], [.76, -.16], [.66, -.07], [.56, .07], [.6, .1]].map(([u, v]) => new THREE.Vector2(u, v)), 7, -arc / 2, arc); lip.translate(0, 0, -.68); B.shape('bronzo', tinted(lip, .8));
+    });
+    rubble(B, -.95, .1, .95, 1.0, .2, 5);
   });
 }
 

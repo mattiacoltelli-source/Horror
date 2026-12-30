@@ -17,6 +17,24 @@ export const FLAME = `vec3 flames(sampler2D m, vec2 uv, float seed, float t, flo
       c+=texture2D(m,clamp(vec2(u0+float(i)*.11*(1.-wide)+x*wide,uv.y*(1.-.04*sin(t*7.+seed*40.))-p*.2+.06)+d,.003,.997)).rgb*w; }
     return c; }`;
 
+// bronzo vecchio dipinto al volo: fondo bruno, chiazze e colature di verderame, fuliggine, graffi, butterature e qualche incrinatura
+function patina() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d'), r = rng(29);
+  g.fillStyle = '#2e261c'; g.fillRect(0, 0, 1024, 512);
+  const blot = (x, y, rad, color) => { for (const dx of [-1024, 0, 1024]) { const gr = g.createRadialGradient(x + dx, y, 0, x + dx, y, rad); gr.addColorStop(0, `rgba(${color})`); gr.addColorStop(1, `rgba(${color.replace(/[^,]+$/, '0')})`); g.fillStyle = gr; g.fillRect(x + dx - rad, y - rad, rad * 2, rad * 2); } };
+  // ruggine bruna e verderame spento: nuvole di tante macchie sfumate, che si impastano
+  for (let i = 0; i < 70; i++) { const x = r() * 1024, y = r() * 512, spread = 24 + r() * 80, tone = i % 3 === 0 ? '112,58,26,.24' : i % 3 === 1 ? '52,100,86,.32' : '92,128,108,.22';
+    for (let k = 0; k < 90; k++) blot(x + (r() - .5) * spread * 2, y + (r() - .5) * spread * 1.3, 4 + r() * 22, tone); }
+  // croste chiare di ossido, a grumi
+  for (let i = 0; i < 26; i++) { const x = r() * 1024, y = r() * 512; for (let k = 0; k < 40; k++) blot(x + (r() - .5) * 60, y + (r() - .5) * 34, 2 + r() * 7, '128,156,134,.4'); }
+  for (let i = 0; i < 150; i++) blot(r() * 1024, r() * 512, 14 + r() * 60, '8,6,4,.5');
+  for (let i = 0; i < 220; i++) { const x = r() * 1024, y = r() * 420, l = 30 + r() * 160; g.fillStyle = r() < .4 ? 'rgba(84,104,90,.13)' : 'rgba(6,4,3,.24)'; g.fillRect(x, y, 1 + r() * 4, l); }
+  g.lineWidth = 1.2; for (let i = 0; i < 260; i++) { const x = r() * 1024, y = r() * 512; g.strokeStyle = 'rgba(150,126,88,.32)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .5) * 46, y + (r() - .5) * 14); g.stroke(); }
+  for (let i = 0; i < 5200; i++) { g.fillStyle = r() < .82 ? 'rgba(6,5,3,.6)' : 'rgba(128,132,112,.25)'; g.fillRect(r() * 1024, r() * 512, 1 + r() * 2.6, 1 + r() * 2.6); }
+  for (let i = 0; i < 9; i++) { let x = r() * 1024, y = 260 + r() * 250; g.strokeStyle = 'rgba(3,2,1,.9)'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 9; k++) { x += (r() - .5) * 34; y -= 6 + r() * 20; g.lineTo(x, y); } g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; return t;
+}
+
 export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
   const loader = new THREE.TextureLoader(), jobs = [];
   const tex = (name, srgb = true, wrap = true, ext = 'jpg') => {
@@ -93,25 +111,38 @@ export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
         #include <colorspace_fragment>
         #include <fog_fragment>
       }` });
-  // finestra o porta sfondata da cui si vede il fuoco
+  // finestra o porta sfondata: nessun disegno piatto. Dietro il vano c'e' una stanza bruciata finta (si segue lo sguardo fino a
+  // pavimento, pareti, soffitto e a una trave caduta nel mezzo), cosi' la prospettiva cambia muovendosi. Telaio e montanti sono legni veri
   const opening = (door) => {
     const m = new THREE.ShaderMaterial({ fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uMap: { value: fireMap }, uTime: clock, uFlames: blaze, uDoor: { value: door } },
-      vertexShader: `attribute float aSeed; varying vec2 vUv; varying float vS;
+      vertexShader: `attribute float aSeed; attribute vec2 aSize; varying vec2 vUv; varying float vS; varying vec2 vSize; varying vec3 vW; varying vec3 vN;
         #include <fog_pars_vertex>
-        void main(){ vUv=uv; vS=aSeed; vec4 mvPosition=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mvPosition;
+        void main(){ vUv=uv; vS=aSeed; vSize=aSize; vW=(modelMatrix*vec4(position,1.)).xyz; vN=mat3(modelMatrix)*normal; vec4 mvPosition=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mvPosition;
           #include <fog_vertex>
         }`,
-      fragmentShader: `uniform sampler2D uMap; uniform float uTime; uniform float uDoor; uniform float uFlames; varying vec2 vUv; varying float vS; ${NOISE} ${FLAME}
+      fragmentShader: `uniform sampler2D uMap; uniform float uTime; uniform float uDoor; uniform float uFlames; varying vec2 vUv; varying float vS; varying vec2 vSize; varying vec3 vW; varying vec3 vN; ${NOISE} ${FLAME}
         #include <fog_pars_fragment>
-        void main(){ vec2 p=vUv; float flick=.8+.2*vn(vec2(uTime*5.+vS*30.,vS*7.));
-          vec3 c=vec3(.075,.017,.003)*(1.-p.y*.9)*flick*(.25+1.5*vn(p*vec2(3.,4.)+vec2(vS*13.,-uTime*.6)));
-          c+=flames(uMap,vec2(p.x,p.y*mix(1.12,1.3,uDoor)),vS,uTime,.55)*smoothstep(1.,.45,p.y)*1.35*flick*uFlames;
-          c+=(1.-uFlames)*vec3(.55,.12,.012)*smoothstep(.42,.0,p.y)*smoothstep(.35,.85,vn(p*vec2(7.,11.)+vS*19.+vec2(0.,uTime*.25)))*flick;
-          // stipiti anneriti e irregolari, montanti rimasti a meta'
-          float e=.075+.05*vn(p*vec2(9.,13.)+vS*11.), frame=step(p.x,e)+step(1.-e,p.x)+step(1.-e,p.y)+step(p.y,e*(1.-uDoor));
-          float bars=(1.-uDoor)*(step(abs(p.x-.5),.028)*step(vn(vec2(p.y*5.,vS*20.)),.72)+step(abs(p.y-.56),.028)*step(vn(vec2(p.x*5.,vS*40.)),.7));
-          bars+=uDoor*step(abs(p.y-.34-p.x*.3-vS*.15),.035)*step(p.x,.8);
-          c=mix(c,vec3(.006,.004,.003),clamp(frame+bars,0.,1.));
+        void main(){ float flick=.82+.18*vn(vec2(uTime*5.+vS*30.,vS*7.));
+          vec3 n=normalize(vN), t=normalize(cross(vec3(0.,1.,0.),n)), V=normalize(vW-cameraPosition);
+          vec3 d=vec3(dot(V,t),V.y,max(-dot(V,n),.02)), o=vec3((vUv.x-.5)*vSize.x,vUv.y*vSize.y,0.);
+          float W=vSize.x*.5+.5, lo=mix(-.6,0.,uDoor), hi=vSize.y+.45, D=2.1;
+          vec3 wall=vec3(d.x>0.?W:-W,d.y>0.?hi:lo,D), dd=mix(vec3(-1.),vec3(1.),step(0.,d))*max(abs(d),vec3(1e-4)), k=(wall-o)/dd;
+          float far=min(k.x,min(k.y,k.z)); vec3 h=o+d*far; float up=max(h.y-lo,0.), lift=exp(-up*1.15), c1;
+          vec3 c;
+          if(far==k.y && d.y<0.){ c1=smoothstep(.48,.86,vn(h.xz*4.+vS*17.+vec2(0.,uTime*.12))); c=vec3(.035,.009,.002)+vec3(.8,.2,.022)*c1; }
+          else if(far==k.y){ float joist=step(fract(h.x*1.9+vS*3.),.32); c=vec3(.085,.022,.004)*(.25+1.2*vn(h.xz*2.6+vS*5.))*(1.-.93*joist); }
+          else { vec2 q=far==k.z?h.xy:h.zy+vec2(3.1,0.);
+            float soot=vn(q*2.1+vS*13.)*.65+vn(q*6.3+vS*29.)*.35;
+            c=vec3(.27,.068,.01)*lift*(.15+1.5*smoothstep(.25,.8,soot))+vec3(.005,.002,.001);
+            c+=vec3(.6,.14,.012)*smoothstep(.5,.0,up-.12)*smoothstep(.4,.85,vn(q*vec2(6.,9.)+vS*19.+vec2(0.,uTime*.2)));
+            c*=1.-.9*step(abs(h.y-lo-.9-vS*.6-(vS-.5)*q.x*1.6),.075)*step(k.z,far+1e-3);   // un travetto contro il muro di fondo
+            if(far==k.x) c*=.55; }
+          c+=flames(uMap,vec2(h.x/(2.*W)+.5,up/(hi-lo)*1.3),vS,uTime,.55)*1.25*uFlames*step(k.z,far+1e-3);
+          // la trave caduta a meta' stanza: nera, con il riverbero sotto
+          float mid=(D*.42)/dd.z; if(mid<far){ vec3 m=o+d*mid; float off=m.y-lo-.75-vS*.55-m.x*(vS-.5)*1.5;
+            if(abs(off)<.07) c=vec3(.006,.003,.002)+vec3(.16,.038,.004)*smoothstep(.0,-.07,off); }
+          // vicino al vano si e' in ombra: da' lo spessore del muro
+          c*=(.18+.82*smoothstep(.0,.55,h.z))*flick;
           gl_FragColor=vec4(c,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -131,7 +162,7 @@ export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
     ardesia_b: like('ardesia', { color: 0x666a72, side: THREE.DoubleSide }),
     rogo: opening(0), rogo_porta: opening(1),
     vuota: new THREE.MeshStandardMaterial({ color: 0x070605, roughness: 1 }),
-    bronzo: new THREE.MeshStandardMaterial({ color: 0x6a5230, roughness: .46, metalness: .75, side: THREE.DoubleSide }),
+    bronzo: (() => { const t = patina(); return new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 2.4, color: 0xa6a29a, roughness: .9, metalness: .3, envMapIntensity: .25, side: THREE.DoubleSide, vertexColors: true }); })(),
     // per il quartiere di notte: aperture chiuse (vetri a piombo, scuri, portoni) e legno dei carri con la venatura
     sbarrata: like('buia', { color: 0x7d8590 }),
     porta_arsa: like('porta', { color: 0x8c7a6c, roughness: .9 }),
@@ -179,12 +210,27 @@ export function createKit({ base = new URL('.', import.meta.url).href } = {}) {
         const shut = name === 'sbarrata' || name === 'porta_arsa';
         if (fire || shut || name === 'vuota') {
           const p = new V3(x, y, z).applyMatrix4(top()), s = Math.abs(Math.sin(p.x * 12.9 + p.y * 78.2 + p.z * 37.7) * 43758.5) % 1, all = (v) => new THREE.BufferAttribute(new Float32Array(4).fill(v), 1);
-          if (fire) g.setAttribute('aSeed', all(s));
+          if (fire) { g.setAttribute('aSeed', all(s)); g.setAttribute('aSize', new THREE.BufferAttribute(new Float32Array([w, h, w, h, w, h, w, h]), 2)); }
           const up = Math.min(1.5, h * 1.35), mark = new THREE.PlaneGeometry(w * 1.7, up); mark.translate(x, y + h / 2 - .22 + up / 2, z + .07);
-          mark.setAttribute('aSeed', all(s)); mark.setAttribute('aK', all(fire ? .97 : .72)); put('fuliggine', mark);
+          mark.setAttribute('aSeed', all(s)); mark.setAttribute('aK', all(fire ? .74 : .72)); put('fuliggine', mark);
           if (shut) B.close(name, w, h, x, y, z, s);
+          if (fire) B.broken(name === 'rogo_porta', w, h, x, y, z, s);
         }
         put(mat, g);
+      },
+      // apertura sfondata: stipiti arsi, un montante spezzato e quel che resta della traversa (sulla porta un'asse di traverso)
+      broken(door, w, h, x, y, z, s) {
+        const q = (k) => (s * k) % 1, wood = 'legno_bruciato', e = .08;
+        for (const side of [-1, 1]) B.box(wood, e, h, .1, x + side * (w / 2 - e / 2), y, z + .04, { rz: (q(side > 0 ? 3 : 7) - .5) * .024 });
+        B.box(wood, w, e, .1, x, y + h / 2 - e / 2, z + .042);
+        if (door) { B.box(wood, w * 1.06, .17, .05, x, y - h * .14 + (q(11) - .5) * .2, z + .075, { rz: .27 + (q(13) - .5) * .2 }); return; }
+        B.box(wood, w + .05, e * 1.1, .14, x, y - h / 2 + e / 2, z + .058);
+        const bx = x + (q(17) - .5) * w * .2, top = y + h / 2 - e, bot = y - h / 2 + e, cut = bot + (top - bot) * (.28 + .32 * q(19));
+        B.box(wood, .05, cut - bot, .045, bx, (cut + bot) / 2, z + .024, { rz: (q(21) - .5) * .05 });
+        if (q(23) > .3) { const len = (top - cut) * (.4 + .35 * q(29)); B.box(wood, .05, len, .045, bx + .015, top - len / 2, z + .024, { rz: (q(31) - .5) * .4 }); }
+        const ty = y + h * .07, half = w / 2 - e;
+        if (q(37) > .55) B.box(wood, half * 2, .045, .04, x, ty, z + .03, { rz: (q(41) - .5) * .09 });
+        else { B.box(wood, half * .75, .045, .04, x - half * .62, ty - .02, z + .03, { rz: -.14 * q(43) - .03 }); B.box(wood, half * .34, .045, .04, x + half * .83, ty, z + .03, { rz: .1 }); }
       },
       // davanti a un'apertura chiusa: scuri accostati, oppure assi inchiodate di traverso
       close(name, w, h, x, y, z, s) {
