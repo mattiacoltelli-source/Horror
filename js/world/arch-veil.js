@@ -79,7 +79,7 @@ export function createArchVeil({ renderer, scene, door, tint, world = 0, gain = 
   const alive = [film], times = lit(false), plus = lit(true);
   for (const g of [floor, wall]) for (const m of [times, plus]) { const o = new THREE.Mesh(g, m); o.name = 'luce-portale'; o.renderOrder = 1; group.add(o); alive.push(o); }
 
-  const runes = createArchRunes({ door, alphabet, uniforms: { uT: U.uT, uTint: { value: new THREE.Color().setHex(tint, THREE.LinearSRGBColorSpace) }, uDim: { value: 1 } } }); group.add(runes.mesh);
+  group.add(createArchRunes({ door, alphabet }));
 
   // ---- le pietre dell'arco: accese da dentro, poco sulla faccia e di piu' nell'intradosso ----
   const stones = [];
@@ -108,7 +108,7 @@ export function createArchVeil({ renderer, scene, door, tint, world = 0, gain = 
       level += ((on ? 1 : 0) - level) * Math.min(1, dt * 4); if (level < .01) level = 0;
       const dx = eye.x - X, dz = eye.z - door.z, dist = Math.hypot(dx, dz); group.visible = dist < 17;
       for (const [m, k] of stones) m.emissive.copy(color).multiplyScalar(k * strength * level * (.9 + .1 * Math.sin(U.uT.value * 1.7)));
-      runes.mesh.material.uniforms.uDim.value = level; for (const o of alive) o.visible = level > 0;   // a portale spento restano solo i solchi
+      for (const o of alive) o.visible = level > 0;   // a portale spento restano solo i solchi
       if (!group.visible) return;
       U.uT.value += dt; U.uDim.value = level * Math.min(1, (17 - dist) / 5); U.uSide.value = eye.x < X ? Math.min(1, -dx / .5) : 0;
       U.uWorld.value = world * Math.max(0, Math.min(1, (dist - .9) / 1.3));   // a un passo dall'arco resta solo quello che c'e' davvero
@@ -116,8 +116,6 @@ export function createArchVeil({ renderer, scene, door, tint, world = 0, gain = 
       const b = body ?? { x: 9, y: 0, z: 1e3 }, off = Math.abs(b.x - X), side = Math.abs(b.z - door.z), reach = Math.max(0, 1 - Math.hypot(off, Math.max(0, side - hw)) / 2.6), T = U.uTouch.value;
       T.x = Math.max(-hw, Math.min(hw, b.z - door.z)); T.y = 1.35; T.z += (reach * reach - T.z) * Math.min(1, dt * 5);
       U.uHole.value = side < hw ? 1.75 * Math.max(0, Math.min(1, (.85 - off) / .6)) ** 1.5 : 0;
-      // le rune: da cinque metri, tutte accese quando ci si ferma davanti; si spengono piu' piano di come si accendono
-      const want = Math.max(0, Math.min(1.15, (5 - Math.hypot(b.x - X, b.z - door.z)) / 2.4)), r = runes.lit; r.value += (want - r.value) * Math.min(1, dt * (want > r.value ? 2.6 : .9));
       const now = b.x > X; if (now !== inside) { inside = now; if (side < hw) T.z = 1.6; }   // attraversato: un'onda piu' forte
     },
   };
