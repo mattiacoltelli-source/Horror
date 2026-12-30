@@ -16,7 +16,7 @@ const { clamp, lerp, smoothstep } = THREE.MathUtils;
 
 export function createCosmicVisitor({ parent, terrain, x, z, player, camera, audio, instab }) {
   const reduced = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches, low = !!globalThis.__lowQ;
-  const E = createCosmicEntity({ parent, quality: low ? 'low' : 'high', reduced }), V = { entity: E, on: false, t: 0, step: 0, eat: -1, light: .85 };
+  const E = createCosmicEntity({ parent, quality: low ? 'low' : 'high', reduced, suck: EAT2 }), V = { entity: E, on: false, t: 0, step: 0, eat: -1, light: .85 };
   const R = V.rift = createLavaRift({ parent, terrain, x: x + AHEAD, z: z + SIDE, noise: E.noise, low, showPool: false });   // esce dalla colata che c'e' gia': niente pozza nuova, solo scintille e gocce
   E.aura.visible = E.rings.visible = false; E.whole(true); E.group.scale.setScalar(SIZE); E.group.rotation.order = 'YXZ';
   // una linea retta verso l'alto: nessun ondeggiamento, si volta solo quel tanto che serve per averti sempre davanti

@@ -2,6 +2,7 @@
 // un buco nero che attraversa il petto, cerchi incisi sopra la testa, tentacoli che seguono il corpo, schegge, aura e polvere risucchiata.
 // Luce propria nello shader (nessuna luce di scena in piu'): le altre stanze non cambiano. Banco di prova: labs/entita.
 import * as THREE from 'three';
+import { createFrameCopy } from '../ui/frame-copy.js';
 
 const V3 = THREE.Vector3, { lerp, clamp, smoothstep } = THREE.MathUtils;
 const DIR = 'models/entita/';
@@ -56,7 +57,7 @@ const STARS = `
       float l=length(f-o);c+=(r>.80?1.:0.)*mix(vec3(.65,.75,1.),vec3(1.,.8,.6),s)*(smoothstep(.13,.0,l)*1.6+.25*smoothstep(.36,.0,l)*step(.93,r))*(.65+.35*sin(t*(1.+3.*s)+s*40.));}
     return c;}`;
 
-export function createCosmicEntity({ parent, base = 'assets/', quality = 'high', reduced = false } = {}) {
+export function createCosmicEntity({ parent, base = 'assets/', quality = 'high', reduced = false, suck = false } = {}) {   // suck: puo' risucchiare lo sfondo (E.devour)
   const low = quality === 'low', group = new THREE.Group(); group.name = 'entita-cosmica'; group.visible = false; parent.add(group);
   const body = new THREE.Group(); group.add(body);   // galleggia rispetto al gruppo
   const noise = noiseTexture(), U = { uTime: { value: 0 }, uShow: { value: 1 }, uPower: { value: 0 }, uNoise: { value: noise }, uDark: { value: 1 }, uTorch: { value: 0 }, uWhole: { value: 0 }, uEyes: { value: 0 }, uPix: { value: 900 }, uLava: { value: new THREE.Vector2(-1e3, 0) }, uEat: { value: 0 }, uFlash: { value: 0 }, uDevT: { value: 0 } };   // uEat/uFlash/uDevT: seconda versione di 'divora la luce' (E.devour), a zero non cambia niente
@@ -199,11 +200,26 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
       #include <colorspace_fragment>
     }` })); dust.frustumCulled = false; dust.renderOrder = 7; dust.name = 'entita-polvere'; body.add(dust);
 
-  // ---------------------------------------------------------------- 'divora la luce' 2: il buio si chiude da fuori verso il petto, scie di luce finiscono nel buco
-  const veil = add(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...U, uHeart: dust.material.uniforms.uHeart },
-    vertexShader: 'uniform vec3 uHeart;varying vec2 q;void main(){q=position.xy*30.;float s=length(modelMatrix[0].xyz);vec4 p=viewMatrix*vec4(uHeart-normalize(cameraPosition-uHeart)*s*1.4,1.);p.xy+=q*s;gl_Position=projectionMatrix*p;}',
-    fragmentShader: 'uniform float uEat;varying vec2 q;void main(){float r=length(q),e=5.5*(1.-uEat);gl_FragColor=vec4(0.,0.,.004,max(uEat*.6,smoothstep(e,e+1.8,r))*min(1.,uEat*2.5)*.97);}' }), -3);
-  veil.name = 'entita-buio';
+  // ---------------------------------------------------------------- 'divora la luce' 2: tutto quello che sta dietro si avvita nel petto (si deforma la copia dell'immagine gia' disegnata), e scie di luce finiscono nel buco
+  let warp = null, frame = null;
+  if (suck) {
+    warp = add(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, uniforms: { uEat: U.uEat, uMap: { value: null }, uC: { value: new THREE.Vector2(.5, .5) }, uAsp: { value: 1 } },
+      vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+      fragmentShader: `uniform sampler2D uMap;uniform float uEat,uAsp;uniform vec2 uC;varying vec2 vUv;
+        void main(){vec2 d=(vUv-uC)*vec2(uAsp,1.);float r=length(d),a=atan(d.y,d.x);vec3 col=vec3(0.);
+          float j=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+          for(int i=0;i<12;i++){float k=uEat*(1.-(float(i)+j)*.021),k2=k*k;                                   // passi lungo la stessa spirale, sfalsati pixel per pixel: la scia del movimento
+            float R=r*(1.+k2*2.1)+k2*.07*smoothstep(0.,.08,r),an=a+k2*(1.3+4.2*exp(-r*2.6));
+            float e=.05*min(1.,uEat*5.)+.0001;vec2 p=uC+vec2(cos(an),sin(an))*R/vec2(uAsp,1.),m=smoothstep(vec2(-.0001),vec2(e),p)*smoothstep(vec2(-.0001),vec2(e),1.-p);
+            col+=texture2D(uMap,p).rgb*m.x*m.y;}
+          gl_FragColor=vec4(col/12.*(1.-smoothstep(.78,.995,uEat)),1.);}` }), -10);
+    warp.name = 'entita-risucchio'; const P = new V3(), buf = new THREE.Vector2();
+    warp.onBeforeRender = (renderer, scene, camera) => {
+      if (renderer.getRenderTarget()) return;
+      frame ??= createFrameCopy(renderer); const u = warp.material.uniforms; u.uMap.value = frame.take(); renderer.getDrawingBufferSize(buf); u.uAsp.value = buf.x / buf.y;
+      P.copy(dust.material.uniforms.uHeart.value).project(camera); u.uC.value.set(P.x * .5 + .5, P.y * .5 + .5); warp.material.uniformsNeedUpdate = true;
+    };
+  }
   const SN = low ? 30 : 56, SS = 14, sG = new THREE.InstancedBufferGeometry(); { const p = [], idx = [], a = new Float32Array(SN * 3); for (let i = 0; i <= SS; i++) p.push(i / SS, -1, 0, i / SS, 1, 0); for (let i = 0; i < SS; i++) { const k = i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } for (let i = 0; i < SN * 3; i++) a[i] = rnd(); sG.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); sG.setIndex(idx); sG.setAttribute('aR', new THREE.InstancedBufferAttribute(a, 3)); sG.instanceCount = SN; }
   const streaks = add(sG, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending, uniforms: { ...U, uHeart: dust.material.uniforms.uHeart },
     vertexShader: `attribute vec3 aR;uniform float uDevT,uEat,uFlash;uniform vec3 uHeart;varying float vA,vH,vY;
@@ -215,7 +231,7 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
     fragmentShader: `varying float vA,vH,vY;void main(){gl_FragColor=vec4(mix(vec3(.72,.78,1.),vec3(1.,.36,.24),smoothstep(.45,.95,vH))*vA*(1.-vY*vY)*.85,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
-    }` }), 8); streaks.name = 'entita-scie'; veil.visible = streaks.visible = false;
+    }` }), 8); streaks.name = 'entita-scie'; streaks.visible = false; if (warp) warp.visible = false;
 
   // ---------------------------------------------------------------- tentacoli: catene che inseguono il corpo (movimento vero, non un ciclo)
   const TN = low ? 10 : 14, SIDES = 6, RINGS = low ? 26 : 38;
@@ -244,6 +260,9 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
           #include <colorspace_fragment>
         }` }), 0, parent); tent.name = 'entita-tentacoli'; status.triangles += RINGS * SIDES * 2 * TN; }
 
+  // con suck: lo sfondo si disegna, si risucchia (90), poi lei (100+), che resta intera. Le parti opache passano fra le trasparenti, senza cambiare aspetto.
+  const above = () => { for (const root of [group, tent]) root.traverse((o) => { if (!o.material || o === warp || o.userData.above) return; o.userData.above = true; o.renderOrder += 100; o.material.transparent = true; o.material.forceSinglePass = true; }); if (warp) warp.renderOrder = 90; };
+
   E.ready = (async () => {
     try {
       const [J, buf, color, relief] = await Promise.all([fetch(base + DIR + 'entita.json').then((r) => { if (!r.ok) throw new Error('entita.json'); return r.json(); }), fetch(base + DIR + 'entita.bin').then((r) => { if (!r.ok) throw new Error('entita.bin'); return r.arrayBuffer(); }), tex('colore.webp', true), tex('rilievo.webp', false)]);
@@ -255,7 +274,7 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
           }` })); eyes.name = 'entita-occhi'; eyes.frustumCulled = false; eyes.renderOrder = 9; eyes.position.copy(B.testa.userData.at).negate(); eyes.visible = false; B.testa.add(eyes); }
-      B.testa.add(rings); rings.position.set(0, 2.40, -.10).sub(B.testa.userData.at); pose(0); status.ready = true;
+      B.testa.add(rings); rings.position.set(0, 2.40, -.10).sub(B.testa.userData.at); pose(0); if (suck) above(); status.ready = true;
     } catch (error) { status.error = error; console.warn('Entita\' cosmica non disponibile', error); }
     return status.ready;
   })();
@@ -318,8 +337,8 @@ export function createCosmicEntity({ parent, base = 'assets/', quality = 'high',
   E.set = (name, k = 1.6) => { speed = k; for (const n in goal) goal[n] = n === name ? 1 : 0; };
   E.power = (v) => { powerGoal = v; }; E.show = (v, now) => { showGoal = v; if (now) U.uShow.value = v; };
   E.tuck = (v) => { tuck = v; }; E.sway = (v) => { sway = v; }; E.gaze = (v, rate = 1.8) => { gaze = v; gazeRate = rate; }; E.eyes = (v) => { U.uEyes.value = v; if (eyes) eyes.visible = v > .004; }; E.whole = (v) => { U.uWhole.value = v ? 1 : 0; }; E.lava = (y, k) => { U.uLava.value.set(y, k); }; E.noise = noise;
-  const devourEnd = () => { dev = -1; U.uEat.value = U.uFlash.value = 0; veil.visible = streaks.visible = false; U.uEyes.value = eyesBase; if (eyes) eyes.visible = eyesBase > .004; };
-  E.devour = (v) => { if (!v) { if (dev >= 0) devourEnd(); return; } if (dev < 0) eyesBase = U.uEyes.value; dev = 0; veil.visible = streaks.visible = true; };
+  const devourEnd = () => { dev = -1; U.uEat.value = U.uFlash.value = 0; streaks.visible = false; if (warp) { warp.visible = false; frame?.free(); frame = null; } U.uEyes.value = eyesBase; if (eyes) eyes.visible = eyesBase > .004; };
+  E.devour = (v) => { if (!v) { if (dev >= 0) devourEnd(); return; } if (dev < 0) eyesBase = U.uEyes.value; dev = 0; streaks.visible = true; if (warp) warp.visible = true; };
   const devour = (dt) => {   // 0-3 s il buio avanza, 3.4-4.2 buio con i soli occhi, poi il lampo e torna a guardarti
     dev += dt; const out = dev > 4.2; const eat = out ? Math.exp(-(dev - 4.2) * 5) : .86 * smoothstep(dev, .15, 3) + .14 * smoothstep(dev, 3, 3.45);
     U.uDevT.value = dev; U.uEat.value = eat; U.uFlash.value = out ? Math.exp(-(dev - 4.2) * 2.6) : 0;
