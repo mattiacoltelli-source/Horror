@@ -340,7 +340,7 @@ export function createBoia({ base = new URL('.', import.meta.url).href, glow = 0
     // le stoffe: il rovescio e' in ombra, e la cucitura dietro non si deve vedere
     const fabric = material(clothMap, { roughness: .95 });
     fabric.onBeforeCompile = (p) => { p.fragmentShader = p.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n  if (!gl_FrontFacing) gl_FragColor.rgb *= .35;'); };
-    const mesh = skinned(data.body, material(map)), robes = skinned(clothData, fabric), rn = robes.geometry.attributes.normal; robes.name = 'stoffe';
+    const mesh = skinned(data.body, material(map)), robes = skinned(clothData, fabric), rn = robes.geometry.attributes.normal; robes.name = 'stoffe'; mesh.name = 'corpo';
     for (let i = 0; i < clothData.seam.length; i += 2) { const [a, b] = [clothData.seam[i], clothData.seam[i + 1]], v = new THREE.Vector3(rn.getX(a) + rn.getX(b), rn.getY(a) + rn.getY(b), rn.getZ(a) + rn.getZ(b)).normalize(); rn.setXYZ(a, v.x, v.y, v.z); rn.setXYZ(b, v.x, v.y, v.z); }
     mesh.add(bones.hips); group.add(mesh, robes); group.updateMatrixWorld(true);
     const skeleton = new THREE.Skeleton(data.bones.map(([n]) => bones[n])); mesh.bind(skeleton); robes.bind(skeleton);

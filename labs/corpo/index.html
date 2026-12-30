@@ -15,7 +15,7 @@ textarea{display:none;width:calc(100% - 20px);margin:0 10px 8px;height:54px;back
   <div class="row" id="poses"></div>
   <div id="sl"></div>
   <textarea id="out" readonly></textarea>
-  <div class="row"><button id="turn">Gira</button><button id="near" aria-pressed="false">Da vicino</button><button id="reset">Come è adesso</button><button id="copy">Copia valori</button></div>
+  <div class="row"><button id="turn">Gira</button><button id="near" aria-pressed="false">Da vicino</button><button id="reset">Ripristina</button><button id="copy">Copia valori</button></div>
 </div>
 <script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js" } }</script>
 <script type="module">
@@ -23,16 +23,18 @@ textarea{display:none;width:calc(100% - 20px);margin:0 10px 8px;height:54px;back
 import * as THREE from 'three';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
 import { createSwordsman } from '../../js/world/abbess-moves.js';
-import { createShaper, AGNESE_BODY, VALKYRIE_BODY, VALKYRIE_RIG } from '../../js/world/abbess-shape.js';
+import { createShaper, AGNESE_BODY, VALKYRIE_BODY, VALKYRIE_RIG, BOIA_RIG, NEUTRAL } from '../../js/world/abbess-shape.js';
 import { createValchiria } from '../valchiria/valchiria.js';
 import { createRuneFx } from '../valchiria/effetti.js';
+import { createBoia, ANIMS as BOIA_ANIMS } from '../../js/world/boia/boia.js';
 const $ = (id) => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { clamp } = THREE.MathUtils;
 // [chiave, nome, minimo, massimo] in percentuale
 const PARTS = [['seno', 'Seno', 60, 170], ['vita', 'Vita', 70, 135], ['fianchi', 'Fianchi', 75, 145], ['glutei', 'Glutei', 70, 160], ['spalle', 'Spallacci', 65, 140],
   ['braccia', 'Braccia', 70, 145], ['cosce', 'Cosce', 70, 145], ['polpacci', 'Polpacci', 70, 140], ['testa', 'Testa', 85, 118], ['altezza', 'Altezza', 90, 115]];
-const VALK = new URLSearchParams(location.search).get('chi') === 'valchiria';   // ?chi=valchiria: la stessa pagina per la Valchiria
-const NAME = VALK ? 'Valchiria' : 'Agnese', START = VALK ? VALKYRIE_BODY : AGNESE_BODY, STORE = 'horror-corpo-' + NAME.toLowerCase();
-if (VALK) { document.title = 'Il corpo della Valchiria'; }
+const CHI = new URLSearchParams(location.search).get('chi'), VALK = CHI === 'valchiria', BOIA = CHI === 'boia';   // ?chi=valchiria o ?chi=boia: la stessa pagina
+const NAME = BOIA ? 'Boia' : VALK ? 'Valchiria' : 'Agnese', START = BOIA ? NEUTRAL : VALK ? VALKYRIE_BODY : AGNESE_BODY, STORE = 'horror-corpo-' + NAME.toLowerCase();
+if (VALK) document.title = 'Il corpo della Valchiria';
+if (BOIA) { document.title = 'Il corpo del Boia'; PARTS[0][1] = 'Petto'; PARTS[4][1] = 'Spalle'; }
 let val = { ...START };   // si parte da com'e' adesso
 try { Object.assign(val, JSON.parse(localStorage.getItem(STORE) || '{}')); } catch { /* valori di partenza */ }
 
@@ -91,17 +93,25 @@ async function valchiria() {
     update(dt, pose) { if (v.current !== pose) v.play(pose); v.update(dt); fx.update(dt, cam); } };
 }
 
+async function boia() {
+  const b = createBoia(); await b.ready;
+  const play = (id) => { b.play(id); if (BOIA_ANIMS[id].loop && !['ready', 'low', 'lean', 'crouch'].includes(id)) b.t = 60; };   // i passi partono gia' a regime
+  return { body: b.group, shaper: createShaper(b.group, BOIA_RIG), tall: 1.18,
+    poses: ['idle', 'walkSlow', 'walk', 'stalk', 'run', 'ready', 'colpo', 'slashH', 'slashV', 'thrust', 'parry', 'hit', 'threat'].map((id) => [id, BOIA_ANIMS[id].name]),
+    set: play, update(dt, pose) { if (b.current !== pose) play(pose); b.update(dt); } };
+}
+
 try {
-  const who = await (VALK ? valchiria : agnese)(); scene.add(who.body); reshape = () => who.shaper(val);
+  const who = await (BOIA ? boia : VALK ? valchiria : agnese)(); scene.add(who.body); reshape = () => who.shaper(val);
   let pose = who.poses[0][0];
   const buttons = who.poses.map(([id, label]) => { const b = document.createElement('button'); b.textContent = label; b.setAttribute('aria-pressed', id === pose); $('poses').append(b);
     b.onclick = () => { pose = id; who.set(id); buttons.forEach((x) => x.setAttribute('aria-pressed', x === b)); }; return b; });
-  reshape(); $('st').textContent = 'Trascina per girarla, poi muovi i cursori';
+  reshape(); $('st').textContent = `Trascina per girar${BOIA ? 'lo' : 'la'}, poi muovi i cursori`;
   globalThis.__c = { val, view, reshape: () => reshape() };
   let last = performance.now();
   const tick = (now) => {
     const dt = Math.min(.05, (now - last) / 1000); last = now; who.update(dt, pose);
-    const d = view.near ? 2.6 : 4.3, y = view.near ? 1.3 : .95;
+    const k = who.tall || 1, d = (view.near ? 2.6 : 4.3) * k, y = (view.near ? 1.3 : .95) * k;   // il Boia e' piu' alto
     cam.position.set(Math.sin(view.yaw) * d, y + .12, Math.cos(view.yaw) * d); cam.lookAt(0, y, 0);
     renderer.render(scene, cam); requestAnimationFrame(tick);
   };
