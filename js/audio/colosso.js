@@ -16,6 +16,8 @@ export function createColossoVoice(bus) {
     blast() { if (!open()) return; thump(70, 22, 1.8, .9); burst(2.6, 3200, 90, .95, .8); setTimeout(() => ctx && burst(1.4, 1500, 200, .35), 420); },
     // un tentacolo che si abbatte sulle macerie
     slam(k = 1) { if (!open()) return; thump(58, 24, .8, .6 * k); burst(.75, 1100, 110, .45 * k, .5); },
+    // muri che vengono giu'
+    crumble(k = 1) { if (!open()) return; burst(1.9, 2600, 120, .42 * k, .6); for (const [d, f, g] of [[180, 900, .30], [390, 1500, .22], [640, 700, .26], [980, 1100, .16]]) setTimeout(() => ctx && burst(.35, f, 90, g * k, .4), d); },
     whoosh() { if (!open()) return; burst(1.7, 380, 3000, .9, .3); thump(48, 30, 1.6, .7); },
     // tre formanti basse che scendono, rauche: una gola grande come una casa
     roar(len = 3.2, gain = .9) {

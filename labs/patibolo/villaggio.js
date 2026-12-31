@@ -75,10 +75,10 @@ export function createVillaggio({ low = false, base, night = false, far = true, 
   });
   const town = B.finish(); group.add(town);
   // il quartiere bruciato ha le sue geometrie, cosi' quando non si guarda non si disegna
-  const R = kit.builder(); const H = colosso ? kit.builder() : null; buildRovine(R, { far, closed: night, apart: H }); group.add(R.finish());
+  const R = kit.builder(); const H = colosso ? kit.builder() : null, V = colosso ? kit.builder() : null; buildRovine(R, { far, closed: night, apart: H, beside: V }); group.add(R.finish());
   // la casa che il colosso distrugge: intera, e il cratere di macerie che ne resta (nessun muro in piedi)
   let casa = null;
-  if (H) { const W = kit.builder(); crater(W, 52.6, -1.3); casa = { intact: H.finish(), fallen: W.finish() }; casa.fallen.visible = false; group.add(casa.intact, casa.fallen); (R.fires ??= []).push(...(H.fires ?? [])); R.lights.push(...H.lights); }
+  if (H) { const W = kit.builder(); crater(W, 52.6, -1.3); casa = { intact: H.finish(), fallen: W.finish() }; casa.fallen.visible = false; casa.beside = V.finish(); group.add(casa.intact, casa.fallen, casa.beside); (R.fires ??= []).push(...(V.fires ?? [])); R.lights.push(...V.lights); (R.fires ??= []).push(...(H.fires ?? [])); R.lights.push(...H.lights); }
   const fires = R.fires, lanterns = [...B.lights, ...R.lights];
   const fuoco = createFuoco(fires, { low, kit }); group.add(fuoco.group);
 
