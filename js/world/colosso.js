@@ -4,6 +4,7 @@
 // createColosso({ parent, low, reduced }) -> { group, ready, set..., update(dt, camera), prepare }. Il centro e' a terra; guarda verso +z.
 import * as THREE from 'three';
 import { NOISE } from '../../labs/patibolo/kit.js';
+import { createNascita, END } from './colosso-nascita.js';
 import { createHellFire, hellNoise, HELL } from './hell-fire.js';
 
 const V3 = THREE.Vector3, { smoothstep } = THREE.MathUtils, DIR = 'assets/models/colosso/';
@@ -18,7 +19,7 @@ export function createColosso({ parent, low = false, reduced = false }) {
   const add = (g, m, order, to = group) => { g.boundingSphere = new THREE.Sphere(new V3(), 1e4); const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = order; to.add(o); return o; };
   const quadSet = (n, sizes) => { const q = new THREE.PlaneGeometry(2, 2), g = new THREE.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); for (const [k, s] of Object.entries(sizes)) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(n * s), s)); g.instanceCount = n; return g; };
   const FOG = `uniform vec3 uFog; uniform float uDens; float mist(vec3 w){ float d=distance(w,cameraPosition)*uDens; return 1.-exp(-d*d); }`;
-  let bones = null, B = null, J = null, body = null, power = 0, curl = 1, lean = 0, reach = 0;
+  let nascita = null, bones = null, B = null, J = null, body = null, power = 0, curl = 1, lean = 0, reach = 0;
 
   // ---------------------------------------------------------------- corpo
   const build = (j, buf) => {
@@ -120,13 +121,18 @@ export function createColosso({ parent, low = false, reduced = false }) {
     fragmentShader: `varying vec2 vU; varying vec3 vW; ${FOG} void main(){ float y=vU.y, w=mix(.85,.12,smoothstep(-.7,1.,y)), a=smoothstep(w,w*.2,abs(vU.x))*smoothstep(-1.,-.7,y)*smoothstep(1.,.2,y); gl_FragColor=vec4(mix(vec3(.9,.05,.003),vec3(1.4,.30,.03),a)*a*(1.-mist(vW)),1.); ${OUT} }` }), 6, parent); drops.visible = false;
 
   // ---------------------------------------------------------------- macerie scagliate: travi, pietre, tegole; ricadono e restano a terra
-  const NM = low ? 74 : 130, boxG = new THREE.BoxGeometry(1, 1, 1), mg = new THREE.InstancedBufferGeometry(); mg.index = boxG.index; for (const k of ['position', 'normal']) mg.setAttribute(k, boxG.attributes[k]);
+  const NB = low ? 74 : 130, NM = NB + (low ? 26 : 44), boxG = new THREE.BoxGeometry(1, 1, 1), mg = new THREE.InstancedBufferGeometry(); mg.index = boxG.index; for (const k of ['position', 'normal']) mg.setAttribute(k, boxG.attributes[k]);
   const M = { aP: 4, aV: 4, aS: 4 }; for (const k in M) mg.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(NM * 4), 4)); mg.instanceCount = NM;
-  for (let i = 0; i < NM; i++) {   // verso di chi guarda (+z del gruppo) e di lato; il tempo d'atterraggio si calcola qui
+  for (let i = 0; i < NB; i++) {   // verso di chi guarda (+z del gruppo) e di lato; il tempo d'atterraggio si calcola qui
     const beam = i % 5 < 3, y0 = 3 + rnd() * 5.5, a = (rnd() - .5) * 2.9, sp = 3 + rnd() * 9.5, vy = 3 + rnd() * 10.5, land = (vy + Math.sqrt(vy * vy + 2 * 9.8 * (y0 - .1))) / 9.8, d = .10 + rnd() * rnd() * .26;
     mg.attributes.aP.array.set([(rnd() - .5) * 4.6, y0, rnd() * 2.2, rnd() * .35], i * 4); mg.attributes.aV.array.set([Math.sin(a) * sp, vy, Math.cos(a) * sp, land], i * 4);
     if (i % 9 === 4) { mg.attributes.aP.array[i * 4 + 1] = y0; mg.attributes.aS.array.set([.6 + rnd() * .9, .7 + rnd() * .8, .26, rnd() * .5 + .5], i * 4); continue; }   // lastre di muro
     mg.attributes.aS.array.set(beam ? [.13 + rnd() * .08, 1 + rnd() * 2.4, .13 + rnd() * .08, rnd()] : [d, d * (.4 + rnd() * .6), d * (.7 + rnd() * .7), rnd()], i * 4);
+  }
+  // e quelle che smuove uscendo: schizzano dal cratere a ogni spinta, e gli scivolano dalle spalle quando si drizza
+  for (let i = NB; i < NM; i++) {
+    const off = i % 3 === 2, T = off ? 6.5 + rnd() * 2 : [2.4, 2.9, 3.6, 4.2, 5.2, 5.7, 6.25][i % 7] + rnd() * .3, y0 = off ? 4 + rnd() * 4.5 : .9, a = (rnd() - .5) * 2.6, sp = off ? .6 + rnd() * 1.8 : 1.5 + rnd() * 4.2, vy = off ? rnd() * 1.2 : 2 + rnd() * 5, land = (vy + Math.sqrt(vy * vy + 2 * 9.8 * (y0 - .1))) / 9.8, d = .10 + rnd() * rnd() * .34;
+    mg.attributes.aP.array.set([(rnd() - .5) * 6, y0, 1.6 + rnd() * 1.8, T], i * 4); mg.attributes.aV.array.set([Math.sin(a) * sp, vy, Math.cos(a) * sp, land], i * 4); mg.attributes.aS.array.set(i % 4 ? [d, d * .7, d * (.7 + rnd() * .7), rnd()] : [.11, .7 + rnd() * 1.3, .11, rnd()], i * 4);
   }
   const debris = add(mg, new THREE.ShaderMaterial({ uniforms: { ...U, uB: { value: -1 } },
     vertexShader: `attribute vec4 aP,aV,aS; uniform float uB; varying vec3 vN,vW; varying float vS,vE;
@@ -143,9 +149,9 @@ export function createColosso({ parent, low = false, reduced = false }) {
     B.radice.rotation.set(0, 0, 0); B.vita.rotation.set(.03 * br + lean * .10, .07 * S(t * .43) * calm, .025 * S(t * .37)); B.ventre.rotation.set(-.02 * br + lean * .14, .10 * S(t * .43 - .6) * calm, .03 * S(t * .37 - .7));
     B.petto.rotation.set(-.035 * br + lean * .13, .08 * S(t * .43 - 1.2) * calm, .02 * S(t * .37 - 1.3)); B.spalle.rotation.set(-.02 * br + lean * .12 - power * .06, .05 * S(t * .43 - 1.7) * calm, .02 * S(t * .5)); const k = 1 + .012 * br + .03 * power; B.petto.scale.set(k, 1, k + .02 * br);
     for (const [name, [side, ph]] of Object.entries(LIMB)) {   // side: +1 a sinistra di chi guarda. In alto quando si arrabbia, verso di te quando attacca
-      const ids = J.arti[name].ossa, n = ids.length;
+      const ids = J.arti[name].ossa, n = ids.length, folded = C.birth < END ? nascita.curl[name] : curl;
       for (let i = 0; i < n; i++) { const s = (i + 1) / n, w = (S(t * .9 - i * .62 + ph) * .5 + S(t * 1.63 - i * .9 + ph * 2.1) * .25) * (.10 + .15 * s) * calm;
-        bones[ids[i]].rotation.set(-reach * (.10 + .05 * s) + curl * .42 + w * .8, side * (reach * .15 * (1 - s * .4)) + side * w * .7, -side * (power * .11 * (1 - s) - curl * .5) + w); }
+        bones[ids[i]].rotation.set(-reach * (.10 + .05 * s) + folded * .42 + w * .8, side * (reach * .15 * (1 - s * .4)) + side * w * .7, -side * (power * .11 * (1 - s) - folded * .5) + w); }
     }
     for (const [name, ph] of [['fiamma1', 0], ['fiamma2', 1.6], ['fiamma3', 3.3]]) J.arti[name].ossa.forEach((id, i) => { const s = i + 1; bones[id].rotation.set(S(t * 2.3 - i * .9 + ph) * .05 * s, 0, S(t * 2.9 - i * 1.1 + ph) * .07 * s * calm); });
     J.arti.corno.ossa.forEach((id, i) => { bones[id].rotation.set(lean * .05, 0, i ? 0 : .02 * S(t * .7)); });
@@ -155,7 +161,7 @@ export function createColosso({ parent, low = false, reduced = false }) {
     const L = new THREE.TextureLoader(), tex = (n, srgb) => L.loadAsync(DIR + n).then((t) => { t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.premultiplyAlpha = false; t.anisotropy = low ? 1 : 4; return t; });
     const get = (n, k) => fetch(DIR + n).then((r) => { if (!r.ok) throw new Error(n); return r[k](); });
     const [j, buf, col, fire] = await Promise.all([get('corpo.json', 'json'), get('corpo.bin', 'arrayBuffer'), tex('colore.webp', true), tex('fuoco.webp', false)]);
-    U.uCol.value = col; U.uFire.value = fire; build(j, buf); pose(0); C.ok = true; return true;
+    U.uCol.value = col; U.uFire.value = fire; build(j, buf); pose(0); nascita = createNascita({ bones, B, J, group, body }); C.nascita = nascita; C.ok = true; return true;
   })().catch((e) => { console.warn('colosso non disponibile', e); return false; });
 
   let t = 0;
@@ -168,8 +174,10 @@ export function createColosso({ parent, low = false, reduced = false }) {
     show(v) { group.visible = v && C.ok; for (const s of sets) s.f.mesh.visible = v && C.ok; drops.visible = v && C.ok; if (!v) { C.fires = C.blaze = C.smoke = 0; C.blast = -1; debris.visible = false; for (const d of D) d.on = false; } },
     // base = quota dei piedi (sotto terra mentre esce)
     base: 0,
+    // secondi dallo scoppio mentre nasce (Infinity: gia' in piedi)
+    birth: Infinity,
     update(dt, camera, viewH = 900) {
-      if (!group.visible) return; t += dt; U.uT.value = t; U.uRage.value = power; pose(t); body.position.y = halo.position.y = C.base; group.updateMatrixWorld(true);
+      if (!group.visible) return; t += dt; U.uT.value = t; U.uRage.value = power; const born = C.birth < END; if (born) nascita.before(C.birth); pose(t); if (born) { nascita.apply(C.birth); C.base = body.position.y; } else { nascita.reset(); body.position.y = C.base; } halo.position.y = C.base; group.updateMatrixWorld(true);
       U.uTurn.value.setFromMatrix4(tmpM.copy(B.petto.matrixWorld).invert());
       halo.visible = body.visible = C.base > -15.5; smoke.material.uniforms.uK.value = C.smoke; smoke.visible = C.smoke > .01; embers.material.uniforms.uK.value = C.smoke; embers.material.uniforms.uPx.value = viewH / (2 * Math.tan(camera.fov * Math.PI / 360)); embers.visible = C.smoke > .01;
       debris.visible = C.blast >= 0; debris.material.uniforms.uB.value = C.blast;

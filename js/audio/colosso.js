@@ -14,6 +14,8 @@ export function createColossoVoice(bus) {
     // letti continui: terra 0..1, fuoco 0..1
     level(earth, flame) { if (!open()) return; const t = ctx.currentTime; low.gain.setTargetAtTime(earth * .85, t, .25); lowF.frequency.setTargetAtTime(60 + earth * 60, t, .4); fire.gain.setTargetAtTime(flame * .34, t, .2); fireF.frequency.setTargetAtTime(420 + flame * 700, t, .3); },
     blast() { if (!open()) return; thump(70, 22, 1.8, .9); burst(2.6, 3200, 90, .95, .8); setTimeout(() => ctx && burst(1.4, 1500, 200, .35), 420); },
+    // un tentacolo che si abbatte sulle macerie
+    slam(k = 1) { if (!open()) return; thump(58, 24, .8, .6 * k); burst(.75, 1100, 110, .45 * k, .5); },
     whoosh() { if (!open()) return; burst(1.7, 380, 3000, .9, .3); thump(48, 30, 1.6, .7); },
     // tre formanti basse che scendono, rauche: una gola grande come una casa
     roar(len = 3.2, gain = .9) {

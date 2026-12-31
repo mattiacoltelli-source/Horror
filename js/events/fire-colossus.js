@@ -3,26 +3,27 @@
 // Come il visitatore del pianeta (cosmic-visitor.js), ma qui il congedo e' il fuoco. ?colosso=0 lo toglie. Le fasi sono in secondi dallo scoppio.
 import * as THREE from 'three';
 import { createColosso } from '../world/colosso.js';
+import { RISEN } from '../world/colosso-nascita.js';
 import { createColossoVoice } from '../audio/colosso.js';
 
 export const COLOSSUS_ON = new URLSearchParams(globalThis.location?.search ?? '').get('colosso') !== '0';
 const { smoothstep: ss, lerp, clamp } = THREE.MathUtils;
 export const WAIT = 15;   // dalla scomparsa del boia allo scoppio
-const AT = { x: 52.7, z: -1.3 }, UP = 6.2, OPEN = 7.6, REACH = 11.6, STRIKE = 14.2, HIT = 1.05, SAFE = 37.5;   // dove; in piedi, il petto si apre, si protende, parte la vampata; quanto ci mette ad arrivare; fin dove lo scoppio spinge chi e' vicino
+const AT = { x: 52.7, z: -1.3 }, UP = RISEN, OPEN = 9.2, REACH = 13.2, STRIKE = 15.8, HIT = 1.05, SAFE = 37.5;   // dove; in piedi, il petto si apre, si protende, parte la vampata; quanto ci mette ad arrivare; fin dove lo scoppio spinge chi e' vicino
 
 export function createFireColossus({ parent, town, player, audio, low, move }) {
   const reduced = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const C = createColosso({ parent, low, reduced }), voice = createColossoVoice(() => audio.bus?.());
   C.group.position.set(AT.x, 0, AT.z); C.group.rotation.y = -Math.PI / 2;
-  const E = { body: C, ready: C.ready, state: 'attesa', wait: 0, t: 0, expelled: false }, wave = C.flameSet(low ? 20 : 32), eye = new THREE.Vector3();
+  const E = { body: C, ready: C.ready, state: 'attesa', wait: 0, t: 0, expelled: false }, wave = C.flameSet(low ? 20 : 32), dust = C.flameSet(low ? 9 : 16), eye = new THREE.Vector3();
   let light = null, froze = false, hitX = 0, from = null, turned = 0, fade = null;
   const cover = () => fade ||= (() => { const d = document.createElement('div'); d.id = 'colossofade'; d.style.cssText = 'position:fixed;inset:0;z-index:61;background:#000;opacity:0;pointer-events:none'; document.body.appendChild(d); return d; })();
   const house = (fallen) => { town.casa.intact.visible = !fallen; town.casa.fallen.visible = fallen; };
-  const calm = () => { C.show(false); C.base = -16; wave.mesh.visible = false; house(false); town.glow = 0; if (light) { town.giveBack(light); light = null; } voice.stop(); if (froze) { player.frozen = false; froze = false; } from = null; turned = 0; };
+  const calm = () => { C.show(false); C.base = -16; C.birth = Infinity; wave.mesh.visible = dust.mesh.visible = false; house(false); town.glow = 0; if (light) { town.giveBack(light); light = null; } voice.stop(); if (froze) { player.frozen = false; froze = false; } from = null; turned = 0; };
   calm();
 
   const burst = () => {
-    E.state = 'fuori'; E.t = 0; E.roared = E.second = E.swept = E.struck = false; C.base = -16; C.set({ power: 0, curl: 1, lean: 0, reach: 0, open: 0, heat: 1, gain: 1 }); C.show(true); C.blast = 0; light ??= town.borrow();
+    E.state = 'fuori'; E.t = 0; E.roared = E.second = E.swept = E.struck = false; C.birth = 0; E.hits = E.groans = 0; C.set({ power: 0, curl: 0, lean: 0, reach: 0, open: 0, heat: 1, gain: 1 }); C.show(true); C.blast = 0; light ??= town.borrow();
     from = player.pos.x > SAFE ? [player.pos.x, player.pos.z] : null; voice.blast(); player.addShake?.(1.15); try { navigator.vibrate?.([60, 40, 160]); } catch (_) {}
   };
   // lo sguardo viene accompagnato verso di lui: piano, e solo finche' non lo si e' visto
@@ -35,6 +36,13 @@ export function createFireColossus({ parent, town, player, audio, low, move }) {
     const n = wave.n; wave.mesh.visible = true;
     for (let i = 0; i < n; i++) { const a = i * 2.4, s = (i * .618) % 1, d = (.6 + 3.6 * s) * (1 - Math.exp(-t * 3.2)), life = 1.5 + 1.9 * ((i * .37) % 1), k = clamp(t / life, 0, 1), size = (1.6 + 3.2 * s) * (.35 + .9 * Math.sqrt(k)) * 1.5; wave.put(i, AT.x - 2.2 + Math.cos(a) * d * .7 - 1.4 * s, 1.6 + s * 5.4 + t * (1.6 + 2.2 * s), AT.z + Math.sin(a) * d * 1.15, size, size * 2, ss(t, 0, .06) * (1 - k * k), 1, 0, (.55 + .42 * ((i * .73) % 1)) * Math.exp(-t * (.7 + s * .7)) + .10); }
     wave.flush();
+  };
+  // terra e brace: un anello basso che ribolle attorno al cratere mentre esce, e uno sbuffo dove ogni tentacolo si abbatte
+  const stir = (t) => {
+    const n = dust.n, hits = C.nascita.slams, on = t > .8 && t < UP + 1.6; dust.mesh.visible = on; if (!on) return; const ring = n - 6, k = ss(t, .8, 2.2) * (1 - ss(t, UP - 1.4, UP + 1.4));
+    for (let i = 0; i < ring; i++) { const a = (i + .5) / ring * Math.PI - Math.PI / 2, s = (i * .618) % 1, q = (t * (.16 + .08 * s) + s) % 1; dust.put(i, AT.x - Math.cos(a) * (3.0 + 1.2 * q), .5 + q * 1.5, AT.z + Math.sin(a) * (4.6 + q), 1.5 + 1.3 * q, 2.0 + 2.0 * q, k * .55 * Math.sin(q * Math.PI), 1, 0, .34 * (1 - q) + .12); }
+    for (let j = 0; j < 6; j++) { const h = hits[Math.max(0, E.hits - 1 - (j >> 1))], w = t - h.at, s = j % 2, live = E.hits > (j >> 1) && w < 1.5; dust.put(ring + j, h.p.x - .3 - w * .5, h.p.y + .1 + w * (.8 + s * .7), h.p.z + (s - .5) * (.5 + w * 1.6), .7 + w * 1.6, 1.2 + w * 2.4, live ? ss(w, 0, .05) * (1 - w / 1.5) * .9 : 0, 1, 0, .62 * Math.exp(-w * 3) + .10); }
+    dust.flush();
   };
   // la vampata: una nube di fuoco che rotola per la via, alta come le case basse, con il fumo che la precede; arriva addosso e ti inghiotte
   const surge = (t) => {
@@ -49,7 +57,7 @@ export function createFireColossus({ parent, town, player, audio, low, move }) {
   Object.assign(E, {
     reset() { calm(); E.state = 'attesa'; E.t = 0; E.wait = 0; E.expelled = false; },
     // tutto acceso per un disegno solo: texture e shader pronti durante il caricamento
-    warm(v) { if (!C.ok) return; if (v) { C.show(true); C.base = 0; C.blast = 1; C.fires = C.blaze = C.smoke = 1; wave.mesh.visible = true; town.casa.fallen.visible = true; C.set({ open: 1 }); } else { C.set({ open: 0 }); calm(); } },
+    warm(v) { if (!C.ok) return; if (v) { C.show(true); C.base = 0; C.birth = Infinity; C.blast = 1; C.fires = C.blaze = C.smoke = 1; wave.mesh.visible = dust.mesh.visible = true; town.casa.fallen.visible = true; C.set({ open: 1 }); } else { C.set({ open: 0 }); calm(); } },
     // gone = da quanto il boia non si vede piu' (null: e' ancora li')
     update(dt, camera, on, gone) {
       if (!C.ok || !on || dt <= 0) { if (C.group.visible) C.update(dt, camera); return; }
@@ -62,12 +70,15 @@ export function createFireColossus({ parent, town, player, audio, low, move }) {
       E.t += dt; const t = E.t; eye.copy(camera.position);
       if (C.blast >= 0) C.blast = t; if (t > .16) house(true);
       if (t < 3.4) boom(t); else if (t < STRIKE) wave.mesh.visible = false;
-      // esce: un primo strappo, poi sale a fatica, e in cima si assesta
-      const u = clamp((t - .35) / (UP - .35), 0, 1), up = 1 - Math.pow(1 - u, 2.3), jerk = Math.sin(u * Math.PI * 5) * .05 * u * (1 - u) * 4; C.base = -15.9 * (1 - Math.min(1, up + jerk));
-      if (t < UP && Math.random() < dt * 3) player.addShake?.(.28);
+      // esce arrampicandosi (colosso-nascita.js): qui si sentono i colpi e lo sforzo
+      C.birth = t; const u = clamp(t / UP, 0, 1), up = clamp(1 + C.base / 15.9, 0, 1), effort = C.nascita.effort(t), hits = C.nascita.slams;
+      while (E.hits < hits.length && t >= hits[E.hits].at) { const k = 1 - E.hits * .08; E.hits++; voice.slam(k); player.addShake?.(.75 * k); try { navigator.vibrate?.(45); } catch (_) {} }
+      if (Math.random() < dt * 5 * effort) player.addShake?.(.2); stir(t);
+      if (E.groans < 2 && t > [2.75, 5.45][E.groans]) { voice.roar([1.5, 2.1][E.groans], [.26, .4][E.groans]); E.groans++; }
       const open = ss(t, OPEN, OPEN + 1.1), rage = Math.max(.7 * open * (1 - .45 * ss(t, OPEN + 2.4, REACH)), ss(t, REACH, STRIKE)), r = ss(t, REACH, STRIKE - .3);
-      C.set({ curl: 1 - ss(t, UP - 2.4, OPEN + .6), open: open * (1 + .05 * Math.sin(t * 3)) + .12 * ss(t, STRIKE - .5, STRIKE), power: rage, lean: .35 * open + .75 * r, reach: r, heat: 1 - ss(t, 1.5, OPEN + 1.5), gain: lerp(1.15, 1, ss(t, 2, OPEN)) + .5 * ss(t, STRIKE - .6, STRIKE) });
-      C.fires = ss(t, 0, .25) * lerp(1.35, .8, ss(t, 1.5, UP)); C.blaze = ss(t, 1.2, UP); C.smoke = ss(t, .1, 2.5);
+      C.set({ open: open * (1 + .05 * Math.sin(t * 3)) + .12 * ss(t, STRIKE - .5, STRIKE), power: rage, lean: .35 * open + .75 * r, reach: r, heat: 1 - ss(t, 1.5, OPEN + 1.5), gain: lerp(1.15, 1, ss(t, 2, OPEN)) + .5 * ss(t, STRIKE - .6, STRIKE) });
+      const lit = ss(t, OPEN - .5, OPEN + .5);   // basse mentre si arrampica (si vedono le braccia); divampano col ruggito
+      C.fires = ss(t, 0, .25) * lerp(lerp(1.35, .30, ss(t, 1.2, 2.4)), .8, lit); C.blaze = lerp(.30 * ss(t, 1.2, 3), 1, lit); C.smoke = ss(t, .1, 2.5);
       const yaw = Math.atan2(player.pos.x - AT.x, player.pos.z - AT.z); C.group.rotation.y += Math.atan2(Math.sin(yaw - C.group.rotation.y), Math.cos(yaw - C.group.rotation.y)) * (1 - Math.exp(-dt * .8));
       if (!E.roared && t > OPEN) { E.roared = true; voice.roar(3.6, .95); player.addShake?.(.8); audio.swell?.(2.5, .5); try { navigator.vibrate?.(300); } catch (_) {} }
       if (!E.second && t > REACH) { E.second = true; voice.roar(2.4, .6); audio.swell?.(2.6, .7); }
