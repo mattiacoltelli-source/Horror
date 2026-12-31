@@ -215,9 +215,9 @@ const hallPacmanOn = hallPortalOn && q.get('pacman') !== '0';   // Pac-Man da di
 const hallCombatOn = hallEclipseOn && q.get('lotta') !== '0';   // prima del Pac-Man, tre colpi da schivare con il dito (tutte le versioni; ?lotta=0 lo spegne)
 // Aspetto della folla scelto nel Creature Lab (js/events/creature-saved.js, HALL_CROWD). ?mostro=orig: aspetto originale. I moduli si caricano prima, cosi' l'applicazione e' sincrona e avviene prima di prepare().
 let hallTune = null;
-// La nube con gli occhi al posto delle figure nella sala: per ora solo Alice (?nube=0 le figure di prima, ?nube=1 per provarla altrove).
+// La nube con gli occhi al posto delle figure nella sala: provata in Alice e scartata. Restano le figure; si vede solo con ?nube=1.
 let hallCloudModule = null;
-const hallCloudReady = hallPortalOn && (PKEY === 'alice' ? q.get('nube') !== '0' : q.get('nube') === '1')
+const hallCloudReady = hallPortalOn && q.get('nube') === '1'
   ? import('./events/hall-cloud.js').then((m) => { hallCloudModule = m; }).catch((error) => console.warn('Hall cloud unavailable; keeping the figures', error))
   : Promise.resolve();
 const hallTuneReady = hallPortalOn && q.get('mostro') !== 'orig'
