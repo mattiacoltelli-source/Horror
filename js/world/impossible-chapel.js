@@ -296,7 +296,7 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky,
   ];
   // L'angelo appollaiato (3D, angel-flight.js) e' in tutte le versioni; ?angelo=orig rimette la figura di prima.
   const angelFlag=new URLSearchParams(globalThis.location?.search??'').get('angelo'),flying=angelFlag!=='orig';
-  // winged=false (versione Alice): la figura con le ali non c'e' e non si carica; nell'ultima visione torna la statua.
+  // winged=false (di norma, con il demone): la figura con le ali non c'e' e non si carica; nell'ultima visione torna la statua.
   const angel=!winged?{group:new THREE.Group(),ready:Promise.resolve(),update(){},reset(){},setHidden(){}}:flying?createAngelFlight({parent:group,reduced,sun:sun.group.position.toArray(),low:lowQuality,still:angelFlag!=='volo'}):createFallenAngel({parent:group,reduced});
   const lectern=createRitualLectern({parent:group,stoneMap:agedStone});
   const confessional=createSealedConfessional({parent:group,low:lowQuality});

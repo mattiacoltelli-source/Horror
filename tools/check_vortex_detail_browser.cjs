@@ -11,7 +11,7 @@ const fail = []; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m)
   page.on('pageerror', (e) => errs.push('PE ' + e.message)); page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
   const G = (f, a) => page.evaluate(f, a);
   try {
-    await page.goto(server.base + '?base=1&debug=1&start=cappella', { waitUntil: 'networkidle', timeout: 180000 });
+    await page.goto(server.base + '?base=1&demone=0&debug=1&start=cappella', { waitUntil: 'networkidle', timeout: 180000 });
     await page.waitForFunction(() => window.__g, null, { timeout: 180000 }); await page.locator('#enter').click({ timeout: 300000 });
     await page.waitForFunction(() => window.__g?.chapel?.state === 'inside', null, { timeout: 180000 });
     await G(() => __g.renderer.setPixelRatio(1)); await G(() => { const g = __g; g.hold = true; g.player.pos.set(-12, 1.62, -815); g.player.yaw = Math.PI; g.sim(.5, 1 / 60); });

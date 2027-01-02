@@ -26,7 +26,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
   const timerHeld=()=>C.holds.size>0||cinemaWait>0||(!!seal?.inSpot&&!vortexStarted&&!C.sealComplete);
   if(seal){seal.surface.watch(renderer);seal.attach({domElement:renderer.domElement,camera,listenOn:window,enabled:()=>C.occupied&&C.state==='inside'&&!story?.busy()&&document.getElementById('pause')?.classList.contains('hidden')!==false});
     seal.events.addEventListener('ritual:complete',e=>{C.sealComplete=true;C.sealEvent=e.detail;if(C.state==='inside'&&!cinemaDone)cinemaWait=1.2;});}
-  // Vortice di fumo con le anime: si forma nella navata, ti avvolge e ti dice di andare al centro, dove c'e' ASCENDI. Nella versione Alice al suo posto c'e' il demone delle colonne (column-demon.js, stessa interfaccia): il vortice non viene nemmeno caricato.
+  // Vortice di fumo con le anime: si forma nella navata, ti avvolge e ti dice di andare al centro, dove c'e' ASCENDI. Di norma al suo posto c'e' il demone delle colonne (column-demon.js, stessa interfaccia): il vortice si carica solo con ?demone=0.
   let ratioPeak=0;let V=null,glow=null,vortexStarted=false,vAudio=null,vPhase='',vOpen=false;
   const vortexReady=vortex?import(demon?'./column-demon.js':'./smoke-vortex.js').then(m=>{
     V=demon?m.createColumnDemon({scene:C.group,columns:view.columns,sun:view.monument.sun.group.position.toArray(),audio,low:!!globalThis.__lowQ}):m.createSmokeVortex({scene:C.group,lowQuality:!!globalThis.__lowQ,palette:'abisso',size:2,params:{rotK:3}});V.setSigil(CHAPEL_FINAL_SIGIL[0],0,CHAPEL_FINAL_SIGIL[2]);
