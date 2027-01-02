@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8"><base href="../../">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#07080a">
+<title>Il colosso di fuoco</title>
+<link rel="icon" href="data:,">
+<style>
+  :root{--ossa:#d9d2c5;--fumo:#a09a8f;--bordo:#ffffff24;--sangue:#8e2018;--brace:#e2541c;--notte:#07080a}
+  html,body{margin:0;height:100%;background:var(--notte);color:var(--ossa);font:14px/1.25 system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  canvas{display:block;width:100vw;height:100dvh;touch-action:none}
+  button{font:inherit;color:inherit;min-height:44px;padding:0 12px;background:#121317b0;border:1px solid var(--bordo);border-radius:6px;white-space:nowrap}
+  button[aria-pressed=true]{background:#3c1511d9;border-color:#a8483a}
+  button:active{background:#3c1511}button:focus-visible,input:focus-visible{outline:2px solid var(--ossa);outline-offset:2px}
+  #testa,#ui{position:fixed;left:0;right:0;z-index:70;transition:opacity .2s}
+  #testa{top:0;display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 14px 30px;background:linear-gradient(#07080ae0,transparent);pointer-events:none;text-shadow:0 1px 4px #000}
+  #testa h1{margin:0;font:19px Georgia,'Times New Roman',serif}#testa p{margin:3px 0 0;color:var(--fumo)}
+  #testa h1,#misura{white-space:nowrap}#misura{flex:none;text-align:right;font-variant-numeric:tabular-nums}
+  #ui{bottom:0;padding:34px 10px calc(10px + env(safe-area-inset-bottom));display:grid;gap:8px;background:linear-gradient(transparent,#07080ae8 30%)}
+  .nascosto #ui,.nascosto #testa{opacity:0;pointer-events:none}.nascosto #ui *{pointer-events:none}
+  .riga{display:flex;gap:6px}.riga>button{flex:1 1 auto;padding:0 6px}
+  #fasi{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;margin:0 -10px;padding:0 10px}#fasi::-webkit-scrollbar{display:none}#fasi button{flex:none}
+  /* la linea del tempo e' una miccia: quello che e' passato e' bruciato */
+  .miccia{position:relative;height:44px}
+  .miccia i{position:absolute;top:13px;width:1px;height:18px;background:#d9d2c566;pointer-events:none}
+  input[type=range]{-webkit-appearance:none;appearance:none;display:block;width:100%;height:44px;margin:0;background:none;touch-action:none;--k:0%}
+  input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,#3a120d,var(--sangue) calc(var(--k) - 8%),var(--brace) var(--k),#ffffff2e var(--k))}
+  input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(90deg,#3a120d,var(--sangue) calc(var(--k) - 8%),var(--brace) var(--k),#ffffff2e var(--k))}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-7px;border:0;border-radius:50%;background:#ffb98a;box-shadow:0 0 14px 3px var(--brace)}
+  input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:#ffb98a;box-shadow:0 0 14px 3px var(--brace)}
+  #ritocchi label{display:grid;grid-template-columns:98px 1fr 40px;align-items:center;gap:8px}#ritocchi output{text-align:right;font-variant-numeric:tabular-nums}
+  #ritocchi input[type=range]::-webkit-slider-runnable-track{background:#ffffff2e}#ritocchi input[type=range]::-moz-range-track{background:#ffffff2e}
+  #ritocchi input[type=range]::-webkit-slider-thumb{box-shadow:none;background:var(--ossa)}
+  #ritocchi input[type=range]::-moz-range-thumb{box-shadow:none;background:var(--ossa)}
+  #attesa{position:fixed;inset:0;z-index:80;display:grid;place-content:center;text-align:center;background:var(--notte);transition:opacity .5s;padding:24px}#attesa b{font:22px Georgia,serif}#attesa p{margin:8px 0 0;color:var(--fumo)}
+  [hidden]{display:none!important}
+  @media (min-width:760px){#ui{justify-content:center;grid-template-columns:minmax(0,780px)}#fasi{flex-wrap:wrap;justify-content:center;overflow:visible}#testa{padding-left:24px;padding-right:24px}}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="testa"><div><h1>Il colosso di fuoco</h1><p id="fase"></p></div><div id="misura"><span id="tempo"></span><p id="peso"></p><p id="nitido"></p></div></div>
+<div id="ui">
+  <div id="ritocchi" hidden>
+    <div id="cursori"></div>
+    <div class="riga"><button id="copia">Copia valori</button><button id="azzera">Rimetti come nel gioco</button></div>
+  </div>
+  <div id="fasi" role="group" aria-label="Vai a un momento"></div>
+  <div class="miccia" id="miccia"><input id="linea" type="range" step="0.01" aria-label="Linea del tempo"></div>
+  <div class="riga"><button id="ferma">Ferma</button><button id="lento" aria-pressed="false">Rallenta</button><button id="resta" aria-pressed="false">Resta qui</button><button id="capo">Da capo</button></div>
+  <div class="riga"><button id="giro" aria-pressed="false">Gira attorno</button><button id="solo" aria-pressed="false">Da solo</button><button id="suono" aria-pressed="false">Suono</button><button id="apri" aria-pressed="false" aria-controls="ritocchi">Ritocchi</button></div>
+</div>
+<div id="attesa" role="status"><b>Il colosso di fuoco</b><p id="stato">Preparo il villaggio</p></div>
+<script type="module" src="labs/colosso/banco.js"></script>
+</body>
+</html>

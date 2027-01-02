@@ -70,7 +70,7 @@ export async function createRealmQuartiere({ renderer, stone, door, audio, playe
   };
   return {
     scene, mask, suono, arrive: AT, exposure: 1.22, speed: 1.6,
-    get boia() { return boia; }, colosso, warm(v) { colosso?.warm(v); }, get expelled() { return !!colosso?.expelled; },
+    get boia() { return boia; }, town, colosso, warm(v) { colosso?.warm(v); }, get expelled() { return !!colosso?.expelled; },
     get seen() { return seen; },
     // camera: per l'aria e le luci del posto; eye: da dove si guarda (la torcia parte da li', anche attraverso l'arco)
     update(dt, camera, eye = camera) {
