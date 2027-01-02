@@ -131,7 +131,7 @@ export function createDemone({ parent, columns, wall = null, sun = [0, 55.8, -85
 
   // ---------------------------------------------------------------- la corda
   // presa: { x, z (fusto), y (dove tocca), hand (+1/-1: verso), pitch (salita dell'elica), turns }
-  D.grab = (leg, g) => { const R = leg.R, rho = columnRadius(g.y) + leg.r * .42 * COIL, a = Math.atan2(R.x - g.x, R.z - g.z), d = Math.max(rho * 1.02, Math.hypot(R.x - g.x, R.z - g.z)); g.rho = rho; g.th0 = a + g.hand * Math.acos(rho / d); g.c = 0; g.wrap = g.length || g.turns * TAU * rho; const C = new V3(g.x + Math.sin(g.th0) * rho, g.y, g.z + Math.cos(g.th0) * rho); g.C = C; g.l0 = C.distanceTo(R) * 1.12 + .4; leg.grip = g; leg.peel = 0; leg.lam = 1; return g; };
+  D.grab = (leg, g) => { const R = leg.R, rho = columnRadius(g.y) + leg.r * .42 * COIL, a = Math.atan2(R.x - g.x, R.z - g.z), d = Math.max(rho * 1.02, Math.hypot(R.x - g.x, R.z - g.z)); g.rho = rho; g.th0 = a + g.hand * Math.acos(rho / d); g.c = 0; g.wrap = g.length || g.turns * TAU * rho; const C = new V3(g.x + Math.sin(g.th0) * rho, g.y, g.z + Math.cos(g.th0) * rho); g.C = C; g.l0 = C.distanceTo(R) * 1.12 + .4; leg.grip = g; return g; };
   const H = 24, hx = new Float32Array(H + 1), hy = new Float32Array(H + 1), hz = new Float32Array(H + 1), hs = new Float32Array(H + 1), A = new V3(), B = new V3(), T = new V3(), N = new V3(), O = new V3(), Q = new V3(), W = new V3(), G = new Float32Array(NODES * 3), px = new Float32Array(NODES * 3), fr = new Float32Array(NODES * 3);
   // curva tesa fra radice e fusto; la corda che avanza fa pancia (bow), cosi' non torna mai indietro su se stessa
   const hermite = (R, d, C, tc, m, bow, h) => { let s = 0; for (let i = 0; i <= H; i++) { const t = i / H, t2 = t * t, t3 = t2 * t, a = 2 * t3 - 3 * t2 + 1, b = (t3 - 2 * t2 + t) * m, c = -2 * t3 + 3 * t2, e = (t3 - t2) * m, w = 16 * t2 * (1 - t) * (1 - t) * h; hx[i] = a * R.x + b * d.x + c * C.x + e * tc.x + bow.x * w; hy[i] = a * R.y + b * d.y + c * C.y + e * tc.y + bow.y * w; hz[i] = a * R.z + b * d.z + c * C.z + e * tc.z + bow.z * w; if (i) s += Math.hypot(hx[i] - hx[i - 1], hy[i] - hy[i - 1], hz[i] - hz[i - 1]); hs[i] = s; } return s; };
@@ -143,16 +143,12 @@ export function createDemone({ parent, columns, wall = null, sun = [0, 55.8, -85
     let l = g.l0 + g.c; if (l < d * 1.035) { g.l0 += d * 1.035 - l; l = d * 1.035; } else { const k = (l - d * 1.08 - .8) * Math.min(1, dt * 1.5); g.l0 -= k; l -= k; }
     const soft = .55 * d + 2.5, bow = O.set(0, -.75, 0).addScaledVector(leg.axis, leg.curl * .06).normalize(), least = hermite(R, leg.D, C, tc, soft, bow, 0); if (l < least) { g.l0 += least - l; l = least; }   // mai un gomito secco: la corda si allunga quanto serve
     let lo = 0, hi = .6 * d + 3; if (l > least + .01) { for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (hermite(R, leg.D, C, tc, soft, bow, m) > l) hi = m; else lo = m; } } else hi = 0; hermite(R, leg.D, C, tc, soft, bow, (lo + hi) / 2); const real = hs[H], k = l / real;
-    leg.l = l; leg.L = l + g.wrap - g.c; const ds = leg.L / (NODES - 1), side = B.crossVectors(tc, leg.D); if (side.lengthSq() < .01) side.set(0, 1, 0); side.normalize();
-    let j = 0, loose = false, head = 0, yy = 0, rise = 0; const peel = Math.max(0, leg.peel) * (g.wrap - g.c);
+    leg.l = l; leg.L = l + g.wrap - g.c; const ext = leg.ext = lerp(Math.min(l, leg.free), leg.L, leg.out), ds = ext / (NODES - 1), tip = 1 - smoothstep(ext, l - 4, l), side = B.crossVectors(tc, leg.D); if (side.lengthSq() < .01) side.set(0, 1, 0); side.normalize();
+    let j = 0;   // la corda si allunga e si ritira lungo questa linea, senza mai uscirne: cosi' non spazza davanti alle altre
     for (let i = 0; i < NODES; i++) { const s = i * ds;
-      if (s < l) { const q = s / k; while (j < H - 1 && hs[j + 1] < q) j++; const f = (q - hs[j]) / Math.max(1e-5, hs[j + 1] - hs[j]), u = s / l, w = Math.sin(u * Math.PI) * (.14 + .02 * d) * (1 - .4 * leg.pull), a1 = Math.sin(u * 7 - t * 1.25 + leg.seed * 9), a2 = Math.sin(u * 11 + t * .8 + leg.seed * 5) * .5;
+      if (s < l) { const q = s / k; while (j < H - 1 && hs[j + 1] < q) j++; const f = (q - hs[j]) / Math.max(1e-5, hs[j + 1] - hs[j]), u = s / l, w = Math.sin(u * Math.PI) * (.2 + .075 * d) * (1 - .25 * leg.pull), a1 = Math.sin(u * 6.5 - t * .8 + leg.id * .5), a2 = Math.sin(u * 9 + t * .6 + leg.id * .5) * .35 + tip * .9 * (s / ext) ** 3;
         G[i * 3] = hx[j] + (hx[j + 1] - hx[j]) * f + side.x * a1 * w; G[i * 3 + 1] = hy[j] + (hy[j + 1] - hy[j]) * f + side.y * a1 * w + a2 * w; G[i * 3 + 2] = hz[j] + (hz[j + 1] - hz[j]) * f + side.z * a1 * w; fr[i] = -1; continue; }
-      const w = s - l; if (w <= peel + 1e-4) { const u = g.c + w, rho = columnRadius(g.y) + leg.r * taper(s / leg.L) * COIL, a = g.th0 + g.hand * u * cp / g.rho, sq = .05 * Math.sin(t * 1.1 + leg.seed * 7 - w * .5) * leg.squeeze; G[i * 3] = g.x + Math.sin(a) * (rho + sq * 0); G[i * 3 + 1] = g.y + u * sp + sq; G[i * 3 + 2] = g.z + Math.cos(a) * rho; fr[i] = 1 + clamp((peel - w) / 3, 0, 1); continue; }
-      // il resto e' staccato: parte dalla tangente e si riapre, piu' arricciato verso la punta
-      if (!loose) { loose = true; const u = g.c + peel, rho = columnRadius(g.y) + leg.r * taper((l + peel) / leg.L) * COIL, a = g.th0 + g.hand * u * cp / g.rho; head = a; A.set(g.x + Math.sin(a) * rho, g.y + u * sp, g.z + Math.cos(a) * rho); yy = 0; rise = g.pitch; }
-      const step = Math.min(ds, w - peel), from = yy; yy += step; const sN = s / leg.L, kl = .30 + 1.5 * sN ** 5 * (1 - leg.peel * .5) + .05 * Math.sin(t * 2.1 + leg.seed * 4 - w * .4), kk = lerp(1 / g.rho, kl, smoothstep(from, 0, 1.6)); head += g.hand * kk * step * cp; rise += (.18 * Math.sin(t * 1.3 + leg.seed * 3 + w * .25) - .12 - rise) * .07;
-      A.x += Math.cos(head) * Math.cos(rise) * g.hand * step; A.y += Math.sin(rise) * step; A.z -= Math.sin(head) * Math.cos(rise) * g.hand * step; G[i * 3] = A.x; G[i * 3 + 1] = A.y; G[i * 3 + 2] = A.z; fr[i] = 0;
+      const u = g.c + s - l, rho = columnRadius(g.y) + leg.r * taper(s / ext) * COIL, a = g.th0 + g.hand * u * cp / g.rho, sq = .05 * Math.sin(t * 1.1 + leg.seed * 7 - (s - l) * .5) * leg.squeeze; G[i * 3] = g.x + Math.sin(a) * rho; G[i * 3 + 1] = g.y + u * sp + sq; G[i * 3 + 2] = g.z + Math.cos(a) * rho; fr[i] = 1 + clamp((ext - s) / 3, 0, 1);
     }
   };
   // il muro di fondo: la corda ci passa sopra appoggiandosi al bordo; piu' in basso resta dalla sua parte
@@ -168,7 +164,7 @@ export function createDemone({ parent, columns, wall = null, sun = [0, 55.8, -85
   };
   const solve = (leg, dt, t) => {
     const m = leg.hold, gripping = !!leg.grip && m > 0; if (gripping) gripLine(leg, dt, t); else fr.fill(-1, 0, NODES);
-    const freeL = leg.free * D.scale, L = gripping ? lerp(freeL, leg.L, smoothstep(m, 0, 1)) : freeL, ds = L / (NODES - 1); leg.len = L; W.copy(leg.R); px[0] = W.x; px[1] = W.y; px[2] = W.z; T.copy(leg.D);
+    const freeL = leg.free * D.scale, L = gripping ? lerp(freeL, leg.ext, smoothstep(m, 0, 1)) : freeL, ds = L / (NODES - 1); leg.len = L; W.copy(leg.R); px[0] = W.x; px[1] = W.y; px[2] = W.z; T.copy(leg.D);
     const sw = leg.seed * 20; A.copy(leg.D); let roll = 0;
     if (m < 1) {
       // libero: esce dalla radice, ondeggia, la punta si arriccia
@@ -181,11 +177,13 @@ export function createDemone({ parent, columns, wall = null, sun = [0, 55.8, -85
         for (const [cx, cz] of columns) { const dx = W.x - cx, dz = W.z - cz, q = Math.hypot(dx, dz), r = columnRadius(W.y) + leg.r * taper(s) * .9; if (q < r) { const f = r / Math.max(q, .05); W.x = cx + dx * f; W.z = cz + dz * f; } }
         const fl = leg.r * taper(s) * .8 + .03; if (W.y < fl) W.y = fl; px[i * 3] = W.x; px[i * 3 + 1] = W.y; px[i * 3 + 2] = W.z; }
     } else px.set(G);
+    if (D.fan) for (let i = 1; i < NODES; i++) if (fr[i] < .5) { W.set(px[i * 3], px[i * 3 + 1], px[i * 3 + 2]); D.fan(leg.id, W); px[i * 3] = W.x; px[i * 3 + 1] = W.y; px[i * 3 + 2] = W.z; }   // ognuno nel suo spicchio: non si incrociano
     // il peso: dove non e' stretta alla pietra, la corda insegue la posa con una velocita' massima e si trascina dietro la punta
     A.copy(leg.D); const old = leg.was, top_ = D.vmax || 0; leg.lag = 0; let behind = !!wall && leg.R.z < wall.z0; if (leg.fresh) { leg.fresh = false; leg.ov.fill(0); if (behind) for (let i = 2; i < NODES * 3; i += 3) px[i] = Math.min(px[i], wall.z0 - 1); } else if (dt > 0) { const ease = 1 - Math.exp(-dt * 9), lc = gripping ? leg.l + .3 : 1e9; W.copy(leg.R);
       for (let i = 1; i < NODES; i++) { const o = i * 3, s = i / (NODES - 1); const stuck = m >= 1 && fr[i] > .5 ? smoothstep(fr[i], 1, 2) : 0; if (stuck >= 1) { { const x = px[o] - old[o], y = px[o + 1] - old[o + 1], z = px[o + 2] - old[o + 2], q = Math.hypot(x, y, z), mx = (15 + 17 * s + top_ * 1.3) * dt; if (q > mx) { const k = mx / q; px[o] = old[o] + x * k; px[o + 1] = old[o + 1] + y * k; px[o + 2] = old[o + 2] + z * k; } } A.set(px[o] - px[o - 3], px[o + 1] - px[o - 2], px[o + 2] - px[o - 1]).normalize(); W.set(px[o], px[o + 1], px[o + 2]); continue; }
         Q.set(px[o] - old[o], px[o + 1] - old[o + 1], px[o + 2] - old[o + 2]); const d = Q.length(); if (d > 1e-5) { const go = Math.min(d * ease, (7 + 13 * s + top_) * dt); Q.multiplyScalar(go / d); } Q.x += old[o] - W.x; Q.y += old[o + 1] - W.y; Q.z += old[o + 2] - W.z; Q.addScaledVector(A, ds * .8 * Math.min(1, d * 1.5)); Q.normalize(); A.copy(Q); W.addScaledVector(Q, ds);
         for (const [cx, cz] of columns) { const dx = W.x - cx, dz = W.z - cz, q = Math.hypot(dx, dz), r = columnRadius(W.y) + leg.r * taper(s) * .84; if (q < r) { const f = r / Math.max(q, .05); W.x = cx + dx * f; W.z = cz + dz * f; } }
+        if (D.fan && fr[i] < .5) D.fan(leg.id, W);
         if (wall) { if (behind && W.y < wall.top + .2) W.z = Math.min(W.z, wall.z0 - leg.r * taper(s)); if (overWall(W, leg.r * taper(s) * .9, leg.ov, i, dt)) behind = false; }
         if (D.near) { Q.copy(W).sub(D.near); const q = Q.length(), f = 4.6 + leg.r; if (q < f) W.addScaledVector(Q, (f - q) / Math.max(q, .2)); }   // mai addosso a chi gioca
         if (stuck > 0) { W.x += (px[o] - W.x) * stuck; W.y += (px[o + 1] - W.y) * stuck; W.z += (px[o + 2] - W.z) * stuck; }
@@ -193,7 +191,7 @@ export function createDemone({ parent, columns, wall = null, sun = [0, 55.8, -85
         if (i * ds < lc) leg.lag = Math.max(leg.lag, Math.hypot(W.x - px[o], W.y - px[o + 1], W.z - px[o + 2])); px[o] = W.x; px[o + 1] = W.y; px[o + 2] = W.z; } }
     old.set(px);
     // verso della sezione: trasportato dalla radice, e dove tocca la pietra il dorso guarda in fuori
-    N.copy(leg.N); let psi = null, pc = 0; const at = leg.id * NODES * 12, ct = gripping ? leg.l / leg.L : 2, rad = leg.r * D.scale; const ang = leg.ang;
+    N.copy(leg.N); let psi = null, pc = 0; const at = leg.id * NODES * 12, ct = gripping ? leg.l / leg.ext : 2, rad = leg.r * D.scale; const ang = leg.ang;
     for (let i = 0; i < NODES; i++) { const a = Math.max(0, i - 1) * 3, b = Math.min(NODES - 1, i + 1) * 3; T.set(px[b] - px[a], px[b + 1] - px[a + 1], px[b + 2] - px[a + 2]).normalize(); N.addScaledVector(T, -N.dot(T)); if (N.lengthSq() < 1e-6) N.set(T.y, -T.x, .01); N.normalize(); fr[NODES + i] = 0; const s = i / (NODES - 1);
       if (gripping && s >= ct * .999) { const g = leg.grip; O.set(px[i * 3] - g.x, 0, px[i * 3 + 2] - g.z); O.addScaledVector(T, -O.dot(T)); if (O.lengthSq() > 1e-5) { O.normalize(); let v = Math.atan2(B.crossVectors(N, O).dot(T), N.dot(O)); const ref = psi === null ? leg.psi : psi; v += Math.round((ref - v) / TAU) * TAU; if (psi === null) { leg.psi = v; pc = v; } psi = v; } }
       ang[i] = psi === null ? 0 : psi; const o = at + i * 4; data[o] = px[i * 3]; data[o + 1] = px[i * 3 + 1]; data[o + 2] = px[i * 3 + 2]; data[o + 3] = rad * taper(s) * (1 + .05 * Math.sin(t * 2.2 - s * 16 + sw));
@@ -201,9 +199,9 @@ export function createDemone({ parent, columns, wall = null, sun = [0, 55.8, -85
     }
     const gm = smoothstep(m, .3, 1); for (let i = 0; i < NODES; i++) { const a = Math.max(0, i - 1) * 3, b = Math.min(NODES - 1, i + 1) * 3, s = i / (NODES - 1); T.set(px[b] - px[a], px[b + 1] - px[a + 1], px[b + 2] - px[a + 2]).normalize(); const o = at + NODES * 4 + i * 4; N.set(data[o], data[o + 1], data[o + 2]); const v = gm * (s >= ct ? ang[i] : pc * smoothstep(s, .05, Math.max(.06, ct))); if (v) N.applyAxisAngle(T, v); B.crossVectors(T, N); data[o] = N.x; data[o + 1] = N.y; data[o + 2] = N.z;
       // l'inizio e la fine della stretta sfumano
-      if (data[o + 3]) { const e = Math.min(1, (s - ct) * leg.L / 1.2); data[o + 3] = clamp(e, 0, 1); } const q = o + NODES * 4; data[q] = B.x; data[q + 1] = B.y; data[q + 2] = B.z; }
+      if (data[o + 3]) { const e = Math.min(1, (s - ct) * leg.ext / 1.2); data[o + 3] = clamp(e, 0, 1); } const q = o + NODES * 4; data[q] = B.x; data[q + 1] = B.y; data[q + 2] = B.z; }
   };
-  D.flow = new V3(); D.near = null;
+  D.flow = new V3(); D.near = null; D.fan = null;
   const qi = new THREE.Quaternion(); D.step = (dt, t, camera, fog) => {
     U.uT.value = t; if (fog) { U.uFogC.value.copy(fog.color); U.uFogD.value = fog.density ?? 0; } if (!D.ok) return; if (D.quietAt && t > D.quietAt) { chips.visible = dust.visible = false; D.quietAt = 0; }
     D.body.scale.setScalar(SIZE * D.scale); D.body.updateMatrixWorld(true); bodyMat.uniforms.uRot.value.setFromMatrix4(D.body.matrixWorld).multiplyScalar(1 / (SIZE * D.scale)); eyeMat.uniforms.uLook.value.copy(camera.position).sub(D.body.position).applyQuaternion(qi.copy(D.body.quaternion).invert()).normalize();
@@ -217,7 +215,7 @@ export function createDemone({ parent, columns, wall = null, sun = [0, 55.8, -85
     const n = J.n, q = new Int16Array(buf, 0, n * 3), P = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) P[i] = q[i] / 32767 * J.scala; let o = n * 6; const cut = (X, len) => { const a = new X(buf.slice(o, o + len * X.BYTES_PER_ELEMENT)); o += len * X.BYTES_PER_ELEMENT; return a; };
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(cut(Int8Array, n * 3), 3, true)); g.setAttribute('aKind', new THREE.BufferAttribute(cut(Int8Array, n), 1, true)); g.setAttribute('uv', new THREE.BufferAttribute(cut(Uint16Array, n * 2), 2, true)); g.setIndex(new THREE.BufferAttribute(cut(Uint16Array, J.tri * 3), 1)); c.flipY = cn.flipY = false; D.bodyMesh = add(g, bodyMat, 0, D.body);
     J.radici.slice(0, 13).forEach(([x, y, z, r], id) => bodyMat.uniforms.uRoot.value[id].set(x, y, z, r));
-    J.radici.forEach(([x, y, z, r], id) => { const dir = new V3(x, y, z).normalize(), up = Math.abs(y) > .8 ? new V3(0, 0, 1) : new V3(0, 1, 0), ax = new V3().crossVectors(dir, up).normalize(), n0 = new V3().crossVectors(ax, dir).normalize(); D.legs.push({ id, dir, at: dir.clone().multiplyScalar(3.3), ax0: ax, n0, r: r * SIZE * 1.02, seed: (id * .618) % 1, curl: id % 2 ? 1 : -1, free: 15 + (id * 5) % 6, R: new V3(), D: new V3(), N: new V3(), axis: new V3(), hold: 0, peel: 0, pull: 0, squeeze: 1, psi: 0, grip: null, ang: new Float32Array(NODES), was: new Float32Array(NODES * 3), ov: new Float32Array(NODES), fresh: true, lag: 0, L: 20, l: 10 }); });
+    J.radici.forEach(([x, y, z, r], id) => { const dir = new V3(x, y, z).normalize(), up = Math.abs(y) > .8 ? new V3(0, 0, 1) : new V3(0, 1, 0), ax = new V3().crossVectors(dir, up).normalize(), n0 = new V3().crossVectors(ax, dir).normalize(); D.legs.push({ id, dir, at: dir.clone().multiplyScalar(3.3), ax0: ax, n0, r: r * SIZE * 1.02, seed: (id * .618) % 1, curl: id % 2 ? 1 : -1, free: 10 + (id * 5) % 4, R: new V3(), D: new V3(), N: new V3(), axis: new V3(), hold: 0, out: 0, ext: 8, pull: 0, squeeze: 1, psi: 0, grip: null, ang: new Float32Array(NODES), was: new Float32Array(NODES * 3), ov: new Float32Array(NODES), fresh: true, lag: 0, L: 20, l: 10 }); });
     buildLegs(D.legs.length);
     const s0 = new THREE.SphereGeometry(1, low ? 12 : 18, low ? 9 : 13), e = new THREE.InstancedBufferGeometry(); e.index = s0.index; e.setAttribute('position', s0.attributes.position); const E = J.occhi; e.setAttribute('aEye', new THREE.InstancedBufferAttribute(new Float32Array(E.flatMap((v) => v.slice(0, 4))), 4)); e.setAttribute('aDir', new THREE.InstancedBufferAttribute(new Float32Array(E.flatMap((v) => v.slice(4, 7))), 3)); e.setAttribute('aSeed', new THREE.InstancedBufferAttribute(new Float32Array(E.map((_, i) => (i * .382) % 1)), 1)); e.instanceCount = E.length; D.eyeMesh = add(e, eyeMat, 0, D.body);
     D.ok = true; return D;
