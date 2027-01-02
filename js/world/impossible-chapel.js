@@ -26,7 +26,7 @@ import { createChapelNoise, installChapelAging, chapelAgingMode } from './chapel
 export { CHAPEL_CANDLES, CHAPEL_PRACTICAL_LIGHTS, CHAPEL_CANDLE_FIXTURES } from './chapel-candles.js';
 
 export const CHAPEL = { z0:-800, width:44, length:72, columnHeight:480, altar:[-12,12,-865,-853], sigil:[0,1.62,-839], entry:[0,1.05,-800.12] };
-export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}) {
+export function createChapelView({mats,reduced=false,lowQuality=false,planetSky,winged=true}) {
   const group=new THREE.Group();group.name='cappella-impossibile';group.visible=false;
   const fracture=createChapelFracture({parent:group,low:lowQuality,reduced});
   const batches={stone:[],spire:[],floor:[],metal:[],cloth:[],plinth:[]},columns=[];
@@ -296,7 +296,8 @@ export function createChapelView({mats,reduced=false,lowQuality=false,planetSky}
   ];
   // L'angelo appollaiato (3D, angel-flight.js) e' in tutte le versioni; ?angelo=orig rimette la figura di prima.
   const angelFlag=new URLSearchParams(globalThis.location?.search??'').get('angelo'),flying=angelFlag!=='orig';
-  const angel=flying?createAngelFlight({parent:group,reduced,sun:sun.group.position.toArray(),low:lowQuality,still:angelFlag!=='volo'}):createFallenAngel({parent:group,reduced});
+  // winged=false (versione Alice): la figura con le ali non c'e' e non si carica; nell'ultima visione torna la statua.
+  const angel=!winged?{group:new THREE.Group(),ready:Promise.resolve(),update(){},reset(){},setHidden(){}}:flying?createAngelFlight({parent:group,reduced,sun:sun.group.position.toArray(),low:lowQuality,still:angelFlag!=='volo'}):createFallenAngel({parent:group,reduced});
   const lectern=createRitualLectern({parent:group,stoneMap:agedStone});
   const confessional=createSealedConfessional({parent:group,low:lowQuality});
   const souls=createColumnSouls({parent:group,stoneMap:agedStone,low:lowQuality});

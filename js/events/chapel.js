@@ -8,7 +8,7 @@ import { createChapelView, CHAPEL, CHAPEL_PRACTICAL_LIGHTS } from '../world/impo
 
 export const CHAPEL_DOOR={x:-1.68,y:1.04,z:-487.5};
 export const CHAPEL_FINAL_SIGIL=CHAPEL.sigil;
-export function createImpossibleChapel(options){return createChapelVisit({...options,vortex:!!options.vortex&&!options.reduced,view:createChapelView({mats:options.mats,reduced:options.reduced,planetSky:options.planetSky,lowQuality:!!globalThis.__lowQ})});}
+export function createImpossibleChapel(options){return createChapelVisit({...options,vortex:!!options.vortex&&!options.reduced,view:createChapelView({mats:options.mats,reduced:options.reduced,planetSky:options.planetSky,winged:!options.demon,lowQuality:!!globalThis.__lowQ})});}
 
 export function createChapelVisit({view,scene,camera,player,lights,audio,story,prepare,renderer,controls,actBtn,fade,subtitle,stopVoices=()=>{},getCellar=()=>null,soleLight,reduced=false,vortex=false,demon=false}){
   const C={...view,state:'idle',near:false,occupied:false,requestStart:false,time:0,finale:false},direction=new THREE.Vector3(),position=new THREE.Vector3(),baseFov=camera.fov;
@@ -66,8 +66,9 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
   };
   const countdownStep=()=>{
     if(!V||!C.finale||vortexStarted)return;
-    const el=ensureCount(),t=C.time,left=COUNT_AT+COUNT-t;
-    if(t>COUNT_AT-.8){el.textContent=countText(left);el.style.opacity=left>0?(left<6?.7:.38):0;el.style.color=C.held?'#9db3c9':left<6?'#e0845c':'#e0c898';}
+    const el=demon?null:ensureCount(),t=C.time,   // con il demone il tempo scorre ma non si vede nessun cronometro
+      left=COUNT_AT+COUNT-t;
+    if(!demon&&t>COUNT_AT-.8){el.textContent=countText(left);el.style.opacity=left>0?(left<6?.7:.38):0;el.style.color=C.held?'#9db3c9':left<6?'#e0845c':'#e0c898';}
     let text='';for(const [t0,line] of NARRATION)if(t>=t0&&t<t0+3.8)text=line;
     if(text){plain();subtitle.textContent=text;subtitle.style.whiteSpace='pre-line';subtitle.style.opacity=1;}else if(subtitle.dataset.cd==='1')subtitle.style.opacity=0;
     subtitle.dataset.cd=text?'1':'0';

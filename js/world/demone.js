@@ -29,7 +29,7 @@ const LIGHT = `
     float f = distance(w, cameraPosition) * uFogD; return mix(uFogC, c, exp(-f * f));
   }`;
 
-export function createDemone({ parent, columns, sun = [0, 55.8, -859], low = false }) {
+export function createDemone({ parent, columns, wall = null, sun = [0, 55.8, -859], low = false }) {
   const group = new THREE.Group(); group.name = 'demone-colonne'; group.visible = false; parent.add(group);
   const U = { uT: { value: 0 }, uSun: { value: new V3(...sun) }, uSunC: { value: new THREE.Color(1.9, 1.02, .52) }, uSky: { value: new THREE.Color(.50, .55, .74) }, uLow: { value: new THREE.Color(.24, .20, .21) }, uWarm: { value: new THREE.Color(.62, .33, .15) }, uFogC: { value: new THREE.Color(0x05070c) }, uFogD: { value: .0065 }, uGloss: { value: .8 },
     uCol: { value: null }, uNrm: { value: null }, uSkin: { value: null }, uSkinN: { value: null }, uBreath: { value: 0 }, uPress: { value: 1 }, uOpen: { value: 0 }, uDim: { value: 1 } };
@@ -39,17 +39,17 @@ export function createDemone({ parent, columns, sun = [0, 55.8, -859], low = fal
 
   // ---------------------------------------------------------------- corpo
   const bodyMat = new THREE.ShaderMaterial({ uniforms: U,
-    vertexShader: `attribute float aKind; uniform float uT, uBreath, uPress; varying vec2 vUv; varying vec3 vW, vN; varying float vK;
+    vertexShader: `attribute float aKind; uniform float uT, uBreath, uPress; uniform vec4 uRoot[13]; varying vec2 vUv; varying vec3 vW, vN; varying float vK, vR;
       void main() { vUv = uv; vK = aKind; vec3 p = position, d = normalize(p); float skin = 1. - step(.01, aKind);
         // respira, e da dentro qualcosa preme e si sposta sotto la pelle
         float b = sin(d.x * 5.1 + uT * .9) * sin(d.y * 4.3 - uT * .7) * sin(d.z * 4.7 + uT * .55);
-        p += d * (uBreath * .11 * (1. - .6 * abs(d.y)) + uPress * .17 * smoothstep(.25, .9, b)) * skin;
+        p += d * (uBreath * .11 * (1. - .6 * abs(d.y)) + uPress * .17 * smoothstep(.25, .9, b)) * skin; vR = 0.; for (int i = 0; i < 13; i++) { float al = dot(position, uRoot[i].xyz); vR = max(vR, smoothstep(2.9, 3.9, al) * smoothstep(uRoot[i].w * 2.3, uRoot[i].w * 1.2, length(position - uRoot[i].xyz * al))); } vR *= skin;   // vicino all'attacco di un tentacolo
         vec4 w = modelMatrix * vec4(p, 1.); vW = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform sampler2D uCol, uNrm; uniform mat3 uRot; uniform float uT, uDim; varying vec2 vUv; varying vec3 vW, vN; varying float vK; ${LIGHT}
+    fragmentShader: `uniform sampler2D uCol, uNrm, uSkin; uniform mat3 uRot; uniform float uT, uDim; varying vec2 vUv; varying vec3 vW, vN; varying float vK, vR; ${LIGHT}
       void main() { vec3 alb = texture2D(uCol, vUv).rgb, n = normalize(uRot * (texture2D(uNrm, vUv).xyz * 2. - 1.)); float horn = step(.01, vK), lum = dot(alb, vec3(.33));
-        alb *= 1. / (1. + 9. * max(0., lum - .06)); alb = mix(alb * vec3(.60, .49, .50), mix(vec3(.012, .008, .008), vec3(.055, .036, .028), vK * vK) * (.75 + .25 * sin(vW.y * 31. + vW.x * 17.)), horn); n = normalize(mix(mix(n, normalize(vN), .22), vN, horn));
+        alb *= 1. / (1. + 9. * max(0., lum - .06)); alb = mix(alb * vec3(.60, .49, .50), mix(vec3(.012, .008, .008), vec3(.055, .036, .028), vK * vK), horn); vec3 sk = texture2D(uSkin, vUv * vec2(9., 5.)).rgb; alb = mix(alb, mix(vec3(.030, .020, .021), sk, .55) * (.6 + 2.2 * min(lum, .3)), vR * .85); n = normalize(mix(mix(n, normalize(vN), .22), vN, horn));
         gl_FragColor = vec4(lit(alb, n, normalize(vN), vW, 1., mix(.35 + .9 * smoothstep(.0, .25, lum), .7, horn)) * uDim, 1.); ${OUT} }` });
-  bodyMat.uniforms = { ...U, uRot: { value: new THREE.Matrix3() } };
+  bodyMat.uniforms = { ...U, uRot: { value: new THREE.Matrix3() }, uRoot: { value: Array.from({ length: 13 }, () => new THREE.Vector4(0, 1, 0, 0)) } };
 
   // ---------------------------------------------------------------- un tentacolo diritto: x,z = sezione (in raggi; x = verso fuori), y = nodo
   const legGeometry = () => {
@@ -61,9 +61,9 @@ export function createDemone({ parent, columns, sun = [0, 55.8, -859], low = fal
     // spine d'osso: due file sui fianchi, denti piu' piccoli sul dorso. Mai dalla parte della pietra
     let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const spike = (s, a, len, wid) => { const k0 = P.length / 3, y = s * (NODES - 1), rad = taper(s), ny = (wid * rad * .9) / 30 * (NODES - 1), ca = Math.cos(a), sa = Math.sin(a), v = vAt(s), lean = len * rad * .9 / 30 * (NODES - 1);
-      for (const [h, w, up] of [[.86, 1, 0], [1 + len * .5, .62, .3], [1 + len, 0, 1]]) for (let q = 0; q < (w ? 4 : 1); q++) { const b = q / 4 * TAU, t = Math.cos(b) * wid * w, e = Math.sin(b) * w; P.push(ca * h - sa * t, y + e * ny + up * lean, sa * h + ca * t); N.push(ca * .35 - sa * Math.cos(b), Math.sin(b), sa * .35 + ca * Math.cos(b)); X.push(v, a / TAU); K.push(.25 + .75 * up); }
-      for (let q = 0; q < 4; q++) { const r = (q + 1) % 4; I.push(k0 + q, k0 + r, k0 + 4 + q, k0 + r, k0 + 4 + r, k0 + 4 + q, k0 + 4 + q, k0 + 4 + r, k0 + 8); } };
-    for (let s = .10; s < .965;) { const r = taper(s); for (const sd of [1, -1]) if (rnd() > .12) spike(Math.min(.97, s + rnd() * .006), sd * (1.28 + rnd() * .5), .30 + .42 * rnd(), .17 + .08 * rnd()); if (rnd() > .45) spike(s, (rnd() - .5) * 1.2, .14 + .22 * rnd(), .15); s += Math.max(.011, r * .046) * (low ? 1.5 : 1); }
+      const F = low ? 4 : 6, rings_ = [[.84, 1.15, -.1], [1 + len * .28, .62, .08], [1 + len * .68, .32, .42], [1 + len * .9, 0, 1.15]]; for (const [h, w, up] of rings_) for (let q = 0; q < (w ? F : 1); q++) { const b = q / F * TAU, t = Math.cos(b) * wid * w, e = Math.sin(b) * w; P.push(ca * h - sa * t, y + e * ny + up * lean, sa * h + ca * t); N.push(ca * .35 - sa * Math.cos(b), Math.sin(b), sa * .35 + ca * Math.cos(b)); X.push(v, a / TAU); K.push(.06 + .8 * clamp(up, 0, 1)); }
+      for (let q = 0; q < F; q++) { const r = (q + 1) % F; for (const o of [0, F]) I.push(k0 + o + q, k0 + o + r, k0 + o + F + q, k0 + o + r, k0 + o + F + r, k0 + o + F + q); I.push(k0 + 2 * F + q, k0 + 2 * F + r, k0 + 3 * F); } };
+    for (let s = .10; s < .965;) { const r = taper(s); for (const sd of [1, -1]) if (rnd() > .34) spike(Math.min(.97, s + rnd() * .010), sd * (1.1 + rnd() * .75), .16 + .44 * rnd() * rnd(), .10 + .05 * rnd()); if (rnd() > .6) spike(s, (rnd() - .5) * 1.4, .10 + .18 * rnd(), .09); s += Math.max(.011, r * .046) * (low ? 1.5 : 1); }
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(X, 2)); g.setAttribute('aKind', new THREE.Float32BufferAttribute(K, 1)); g.setIndex(I); return g;
   };
   let data = null, tex = null, legMat = null, shadeMat = null;
@@ -80,8 +80,9 @@ export function createDemone({ parent, columns, sun = [0, 55.8, -859], low = fal
           gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`,
       fragmentShader: `uniform sampler2D uSkin, uSkinN; uniform float uDim; varying vec2 vUv; varying vec3 vW, vN, vA, vB; varying float vK, vIn, vS; ${LIGHT}
         void main() { vec3 alb = texture2D(uSkin, vUv).rgb, m = texture2D(uSkinN, vUv).xyz; float horn = step(.01, vK); vec3 N = normalize(vN), n = normalize(N + (normalize(vA) * (m.x - .5) + normalize(vB) * (m.y - .5)) * 1.25 * (1. - horn));
-          float big = .72 + .28 * sin(vUv.x * 3.1 + vUv.y * 6.283) ; alb = mix(alb * vec3(1.05, .88, .92) * big, mix(vec3(.018, .012, .011), vec3(.085, .052, .042), vK), horn);
-          float occ = (1. - .88 * vIn) * mix(.35, 1., smoothstep(.0, .10, vS)) * mix(.45 + .55 * m.z, 1., horn);
+          float big = .72 + .28 * sin(vUv.x * 3.1 + vUv.y * 6.283) ; alb = mix(alb * vec3(1.05, .88, .92) * big, mix(alb * .8, vec3(.048, .034, .027), smoothstep(.05, .5, vK)), horn);
+          float root = 1. - smoothstep(.035, .13, vS + .03 * (m.z - .5)); alb = mix(alb, vec3(.030, .020, .021) * (.55 + .9 * m.z), root * .8 * (1. - horn));   // all'attacco la pelle prende il colore della carne
+          float occ = (1. - .88 * vIn) * mix(.55, 1., smoothstep(.02, .12, vS)) * mix(.45 + .55 * m.z, 1., horn);
           gl_FragColor = vec4(lit(alb, n, N, vW, occ, mix(.3 + .8 * m.z, .7, horn)) * uDim, 1.); ${OUT} }` });
     const g = legGeometry(); g.instanceCount = n; g.setAttribute('aLeg', ids()); D.legMesh = add(g, legMat, 0);
     // ombra sulla pietra, sotto ogni giro: senza, i tentacoli sembrano sospesi
@@ -154,6 +155,12 @@ export function createDemone({ parent, columns, sun = [0, 55.8, -859], low = fal
       A.x += Math.cos(head) * Math.cos(rise) * g.hand * step; A.y += Math.sin(rise) * step; A.z -= Math.sin(head) * Math.cos(rise) * g.hand * step; G[i * 3] = A.x; G[i * 3 + 1] = A.y; G[i * 3 + 2] = A.z; fr[i] = 0;
     }
   };
+  // il muro di fondo: la corda ci passa sopra appoggiandosi al bordo; piu' in basso resta dalla sua parte
+  const overWall = (P, r, ov, i, dt) => {   // ov: quanto quel nodo sta sopra, cambia piano cosi' la corda non salta da un lato all'altro
+    const mid = (wall.z0 + wall.z1) / 2, half = (wall.z1 - wall.z0) / 2 + r, dz = Math.abs(P.z - mid), up = wall.top + r - Math.max(0, dz - half) * 4 - P.y; if (up <= 0) return;
+    const k = ov[i] += clamp((up < (ov[i] > .5 ? 7 : 3) ? 1 : 0) - ov[i], -dt * 1.6, dt * 1.6); P.y += up * k; if (dz < half) P.z += (mid + (P.z < mid ? -half : half) - P.z) * (1 - k);
+    return k > .5 && dz < half;
+  };
   const free3 = new Float32Array(NODES * 3), grip3 = new Float32Array(NODES * 3), kF = new Float32Array(NODES * 2), kG = new Float32Array(NODES * 2);
   const bends = (leg, dirs, k) => {   // quanto e da che parte piega a ogni nodo, nel riferimento che viaggia con la corda
     T.copy(leg.D); N.copy(leg.N).addScaledVector(T, -leg.N.dot(T)).normalize(); B.crossVectors(T, N);
@@ -175,11 +182,15 @@ export function createDemone({ parent, columns, sun = [0, 55.8, -859], low = fal
         const fl = leg.r * taper(s) * .8 + .03; if (W.y < fl) W.y = fl; px[i * 3] = W.x; px[i * 3 + 1] = W.y; px[i * 3 + 2] = W.z; }
     } else px.set(G);
     // il peso: dove non e' stretta alla pietra, la corda insegue la posa con una velocita' massima e si trascina dietro la punta
-    A.copy(leg.D); const old = leg.was, top_ = D.vmax || 0; leg.lag = 0; if (leg.fresh) leg.fresh = false; else if (dt > 0) { const ease = 1 - Math.exp(-dt * 9), lc = gripping ? leg.l + .3 : 1e9; W.copy(leg.R);
-      for (let i = 1; i < NODES; i++) { const o = i * 3, s = i / (NODES - 1); const stuck = m >= 1 && fr[i] > .5 ? smoothstep(fr[i], 1, 2) : 0; if (stuck >= 1) { A.set(px[o] - px[o - 3], px[o + 1] - px[o - 2], px[o + 2] - px[o - 1]).normalize(); W.set(px[o], px[o + 1], px[o + 2]); continue; }
+    A.copy(leg.D); const old = leg.was, top_ = D.vmax || 0; leg.lag = 0; let behind = !!wall && leg.R.z < wall.z0; if (leg.fresh) { leg.fresh = false; leg.ov.fill(0); if (behind) for (let i = 2; i < NODES * 3; i += 3) px[i] = Math.min(px[i], wall.z0 - 1); } else if (dt > 0) { const ease = 1 - Math.exp(-dt * 9), lc = gripping ? leg.l + .3 : 1e9; W.copy(leg.R);
+      for (let i = 1; i < NODES; i++) { const o = i * 3, s = i / (NODES - 1); const stuck = m >= 1 && fr[i] > .5 ? smoothstep(fr[i], 1, 2) : 0; if (stuck >= 1) { { const x = px[o] - old[o], y = px[o + 1] - old[o + 1], z = px[o + 2] - old[o + 2], q = Math.hypot(x, y, z), mx = (16 + 22 * s + top_ * 1.4) * dt; if (q > mx) { const k = mx / q; px[o] = old[o] + x * k; px[o + 1] = old[o + 1] + y * k; px[o + 2] = old[o + 2] + z * k; } } A.set(px[o] - px[o - 3], px[o + 1] - px[o - 2], px[o + 2] - px[o - 1]).normalize(); W.set(px[o], px[o + 1], px[o + 2]); continue; }
         Q.set(px[o] - old[o], px[o + 1] - old[o + 1], px[o + 2] - old[o + 2]); const d = Q.length(); if (d > 1e-5) { const go = Math.min(d * ease, (7 + 13 * s + top_) * dt); Q.multiplyScalar(go / d); } Q.x += old[o] - W.x; Q.y += old[o + 1] - W.y; Q.z += old[o + 2] - W.z; Q.addScaledVector(A, ds * .8 * Math.min(1, d * 1.5)); Q.normalize(); A.copy(Q); W.addScaledVector(Q, ds);
         for (const [cx, cz] of columns) { const dx = W.x - cx, dz = W.z - cz, q = Math.hypot(dx, dz), r = columnRadius(W.y) + leg.r * taper(s) * .84; if (q < r) { const f = r / Math.max(q, .05); W.x = cx + dx * f; W.z = cz + dz * f; } }
-        if (stuck > 0) { W.x += (px[o] - W.x) * stuck; W.y += (px[o + 1] - W.y) * stuck; W.z += (px[o + 2] - W.z) * stuck; } if (i * ds < lc) leg.lag = Math.max(leg.lag, Math.hypot(W.x - px[o], W.y - px[o + 1], W.z - px[o + 2])); px[o] = W.x; px[o + 1] = W.y; px[o + 2] = W.z; } }
+        if (wall) { if (behind && W.y < wall.top + .2) W.z = Math.min(W.z, wall.z0 - leg.r * taper(s)); if (overWall(W, leg.r * taper(s) * .9, leg.ov, i, dt)) behind = false; }
+        if (D.near) { Q.copy(W).sub(D.near); const q = Q.length(), f = 4.6 + leg.r; if (q < f) W.addScaledVector(Q, (f - q) / Math.max(q, .2)); }   // mai addosso a chi gioca
+        if (stuck > 0) { W.x += (px[o] - W.x) * stuck; W.y += (px[o + 1] - W.y) * stuck; W.z += (px[o + 2] - W.z) * stuck; }
+        { const mx = (16 + 22 * s + top_ * 1.4) * dt, x = W.x - old[o], y = W.y - old[o + 1], z = W.z - old[o + 2], q = Math.hypot(x, y, z); if (q > mx) { const k = mx / q; W.set(old[o] + x * k, old[o + 1] + y * k, old[o + 2] + z * k); } }   // niente scatti quando la punta cambia lato di un fusto
+        if (i * ds < lc) leg.lag = Math.max(leg.lag, Math.hypot(W.x - px[o], W.y - px[o + 1], W.z - px[o + 2])); px[o] = W.x; px[o + 1] = W.y; px[o + 2] = W.z; } }
     old.set(px);
     // verso della sezione: trasportato dalla radice, e dove tocca la pietra il dorso guarda in fuori
     N.copy(leg.N); let psi = null, pc = 0; const at = leg.id * NODES * 12, ct = gripping ? leg.l / leg.L : 2, rad = leg.r * D.scale; const ang = leg.ang;
@@ -192,7 +203,7 @@ export function createDemone({ parent, columns, sun = [0, 55.8, -859], low = fal
       // l'inizio e la fine della stretta sfumano
       if (data[o + 3]) { const e = Math.min(1, (s - ct) * leg.L / 1.2); data[o + 3] = clamp(e, 0, 1); } const q = o + NODES * 4; data[q] = B.x; data[q + 1] = B.y; data[q + 2] = B.z; }
   };
-  D.flow = new V3();
+  D.flow = new V3(); D.near = null;
   const qi = new THREE.Quaternion(); D.step = (dt, t, camera, fog) => {
     U.uT.value = t; if (fog) { U.uFogC.value.copy(fog.color); U.uFogD.value = fog.density ?? 0; } if (!D.ok) return; if (D.quietAt && t > D.quietAt) { chips.visible = dust.visible = false; D.quietAt = 0; }
     D.body.scale.setScalar(SIZE * D.scale); D.body.updateMatrixWorld(true); bodyMat.uniforms.uRot.value.setFromMatrix4(D.body.matrixWorld).multiplyScalar(1 / (SIZE * D.scale)); eyeMat.uniforms.uLook.value.copy(camera.position).sub(D.body.position).applyQuaternion(qi.copy(D.body.quaternion).invert()).normalize();
@@ -205,7 +216,8 @@ export function createDemone({ parent, columns, sun = [0, 55.8, -859], low = fal
     if (!J || !buf || !c || !cn || !s || !sn) return D; U.uCol.value = c; U.uNrm.value = cn; U.uSkin.value = s; U.uSkinN.value = sn; for (const x of [s, sn]) x.wrapS = x.wrapT = THREE.RepeatWrapping;
     const n = J.n, q = new Int16Array(buf, 0, n * 3), P = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) P[i] = q[i] / 32767 * J.scala; let o = n * 6; const cut = (X, len) => { const a = new X(buf.slice(o, o + len * X.BYTES_PER_ELEMENT)); o += len * X.BYTES_PER_ELEMENT; return a; };
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(cut(Int8Array, n * 3), 3, true)); g.setAttribute('aKind', new THREE.BufferAttribute(cut(Int8Array, n), 1, true)); g.setAttribute('uv', new THREE.BufferAttribute(cut(Uint16Array, n * 2), 2, true)); g.setIndex(new THREE.BufferAttribute(cut(Uint16Array, J.tri * 3), 1)); c.flipY = cn.flipY = false; D.bodyMesh = add(g, bodyMat, 0, D.body);
-    J.radici.forEach(([x, y, z, r], id) => { const dir = new V3(x, y, z).normalize(), up = Math.abs(y) > .8 ? new V3(0, 0, 1) : new V3(0, 1, 0), ax = new V3().crossVectors(dir, up).normalize(), n0 = new V3().crossVectors(ax, dir).normalize(); D.legs.push({ id, dir, at: dir.clone().multiplyScalar(3.3), ax0: ax, n0, r: r * SIZE * 1.02, seed: (id * .618) % 1, curl: id % 2 ? 1 : -1, free: 15 + (id * 5) % 6, R: new V3(), D: new V3(), N: new V3(), axis: new V3(), hold: 0, peel: 0, pull: 0, squeeze: 1, psi: 0, grip: null, ang: new Float32Array(NODES), was: new Float32Array(NODES * 3), fresh: true, lag: 0, L: 20, l: 10 }); });
+    J.radici.slice(0, 13).forEach(([x, y, z, r], id) => bodyMat.uniforms.uRoot.value[id].set(x, y, z, r));
+    J.radici.forEach(([x, y, z, r], id) => { const dir = new V3(x, y, z).normalize(), up = Math.abs(y) > .8 ? new V3(0, 0, 1) : new V3(0, 1, 0), ax = new V3().crossVectors(dir, up).normalize(), n0 = new V3().crossVectors(ax, dir).normalize(); D.legs.push({ id, dir, at: dir.clone().multiplyScalar(3.3), ax0: ax, n0, r: r * SIZE * 1.02, seed: (id * .618) % 1, curl: id % 2 ? 1 : -1, free: 15 + (id * 5) % 6, R: new V3(), D: new V3(), N: new V3(), axis: new V3(), hold: 0, peel: 0, pull: 0, squeeze: 1, psi: 0, grip: null, ang: new Float32Array(NODES), was: new Float32Array(NODES * 3), ov: new Float32Array(NODES), fresh: true, lag: 0, L: 20, l: 10 }); });
     buildLegs(D.legs.length);
     const s0 = new THREE.SphereGeometry(1, low ? 12 : 18, low ? 9 : 13), e = new THREE.InstancedBufferGeometry(); e.index = s0.index; e.setAttribute('position', s0.attributes.position); const E = J.occhi; e.setAttribute('aEye', new THREE.InstancedBufferAttribute(new Float32Array(E.flatMap((v) => v.slice(0, 4))), 4)); e.setAttribute('aDir', new THREE.InstancedBufferAttribute(new Float32Array(E.flatMap((v) => v.slice(4, 7))), 3)); e.setAttribute('aSeed', new THREE.InstancedBufferAttribute(new Float32Array(E.map((_, i) => (i * .382) % 1)), 1)); e.instanceCount = E.length; D.eyeMesh = add(e, eyeMat, 0, D.body);
     D.ok = true; return D;
