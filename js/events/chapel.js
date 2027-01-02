@@ -10,7 +10,7 @@ export const CHAPEL_DOOR={x:-1.68,y:1.04,z:-487.5};
 export const CHAPEL_FINAL_SIGIL=CHAPEL.sigil;
 export function createImpossibleChapel(options){return createChapelVisit({...options,vortex:!!options.vortex&&!options.reduced,view:createChapelView({mats:options.mats,reduced:options.reduced,planetSky:options.planetSky,lowQuality:!!globalThis.__lowQ})});}
 
-export function createChapelVisit({view,scene,camera,player,lights,audio,story,prepare,renderer,controls,actBtn,fade,subtitle,stopVoices=()=>{},getCellar=()=>null,soleLight,reduced=false,vortex=false}){
+export function createChapelVisit({view,scene,camera,player,lights,audio,story,prepare,renderer,controls,actBtn,fade,subtitle,stopVoices=()=>{},getCellar=()=>null,soleLight,reduced=false,vortex=false,demon=false}){
   const C={...view,state:'idle',near:false,occupied:false,requestStart:false,time:0,finale:false},direction=new THREE.Vector3(),position=new THREE.Vector3(),baseFov=camera.fov;
   const hemi=scene.children.find(o=>o.isHemisphereLight),lookTarget=new THREE.Vector3(CHAPEL_DOOR.x,CHAPEL_DOOR.y,CHAPEL_DOOR.z);
   const cuePosition=[0,24,-861];
@@ -26,10 +26,10 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
   const timerHeld=()=>C.holds.size>0||cinemaWait>0||(!!seal?.inSpot&&!vortexStarted&&!C.sealComplete);
   if(seal){seal.surface.watch(renderer);seal.attach({domElement:renderer.domElement,camera,listenOn:window,enabled:()=>C.occupied&&C.state==='inside'&&!story?.busy()&&document.getElementById('pause')?.classList.contains('hidden')!==false});
     seal.events.addEventListener('ritual:complete',e=>{C.sealComplete=true;C.sealEvent=e.detail;if(C.state==='inside'&&!cinemaDone)cinemaWait=1.2;});}
-  // Vortice di fumo con le anime (solo versione Alice): si forma nella navata, ti avvolge e ti dice di andare al centro, dove c'e' ASCENDI.
+  // Vortice di fumo con le anime: si forma nella navata, ti avvolge e ti dice di andare al centro, dove c'e' ASCENDI. Nella versione Alice al suo posto c'e' il demone delle colonne (column-demon.js, stessa interfaccia): il vortice non viene nemmeno caricato.
   let ratioPeak=0;let V=null,glow=null,vortexStarted=false,vAudio=null,vPhase='',vOpen=false;
-  const vortexReady=vortex?import('./smoke-vortex.js').then(m=>{
-    V=m.createSmokeVortex({scene:C.group,lowQuality:!!globalThis.__lowQ,palette:'abisso',size:2,params:{rotK:3}});V.setSigil(CHAPEL_FINAL_SIGIL[0],0,CHAPEL_FINAL_SIGIL[2]);
+  const vortexReady=vortex?import(demon?'./column-demon.js':'./smoke-vortex.js').then(m=>{
+    V=demon?m.createColumnDemon({scene:C.group,columns:view.columns,sun:view.monument.sun.group.position.toArray(),audio,low:!!globalThis.__lowQ}):m.createSmokeVortex({scene:C.group,lowQuality:!!globalThis.__lowQ,palette:'abisso',size:2,params:{rotK:3}});V.setSigil(CHAPEL_FINAL_SIGIL[0],0,CHAPEL_FINAL_SIGIL[2]);
     const cv=document.createElement('canvas');cv.width=cv.height=128;const g=cv.getContext('2d'),gr=g.createRadialGradient(64,64,6,64,64,62);gr.addColorStop(0,'rgba(255,255,255,.55)');gr.addColorStop(.55,'rgba(255,255,255,.22)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,128,128);
     glow=new THREE.Mesh(new THREE.PlaneGeometry(4.2,4.2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),color:0xd89a52,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
     glow.rotation.x=-Math.PI/2;glow.position.set(CHAPEL_FINAL_SIGIL[0],.04,CHAPEL_FINAL_SIGIL[2]);glow.visible=false;glow.name='alone-sigillo';C.group.add(glow);return V;
@@ -129,7 +129,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
     for(const lamp of lights.lamps){lamp.mode='steady';lamp.dip=0;}
     player.pos.set(.1,1.62,-802.8);player.yaw=0;player.pitch=C.finale?.28:.10;player.box=C.bounds;player.speedNow=0;
     player.constrainMove=(x,z)=>C.move(x,z,player.pos);camera.fov=68;camera.far=240;camera.updateProjectionMatrix();
-    C.time=0;C.holds?.clear();cinemaWait=0;cinemaDone=false;C.sealComplete=false;rumbleDone=false;C.resetArt?.();candleReset();vortexStarted=false;lastBeat=-1;swelled=false;hideCount();if(glow)glow.visible=false;
+    C.time=0;C.holds?.clear();cinemaWait=0;cinemaDone=false;C.sealComplete=false;rumbleDone=false;C.resetArt?.();candleReset();V?.clear?.();vortexStarted=false;lastBeat=-1;swelled=false;hideCount();if(glow)glow.visible=false;
     const sun=C.monument?.sun;if(sun){solarAudio=audio.blackSun?.(sun.group.position.toArray());if(soleLight){solarLight={position:soleLight.position.clone(),color:soleLight.color.clone(),intensity:soleLight.intensity,distance:soleLight.distance,decay:soleLight.decay};soleLight.position.copy(sun.group.position);soleLight.color.setHex(0xffcf9a);soleLight.intensity=65;soleLight.distance=95;soleLight.decay=2;}}
   };
   const restore=()=>{
@@ -161,7 +161,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
     prompt(false);C.state='leaving';age=0;committed=false;player.frozen=true;rumble?.stop?.();rumble=null;stopSun();audio.duck?.(.2,.4);return true;
   };
   C.cancel=()=>{
-    cinemaWait=0;cinema.cancel();ascent.cancel();hideCount();candleReset();vAudio?.stop(1.2);vAudio=null;vortexStarted=false;if(glow)glow.visible=false;if(V)V.group.visible=true;stopSun();
+    cinemaWait=0;cinema.cancel();ascent.cancel();hideCount();candleReset();vAudio?.stop(1.2);vAudio=null;V?.clear?.();vortexStarted=false;if(glow)glow.visible=false;if(V)V.group.visible=true;stopSun();
     if(C.occupied){C.group.visible=false;player.constrainMove=snapshot?.move;player.frozen=false;camera.fov=baseFov;camera.updateProjectionMatrix();hideCaption();}
     rumble?.stop?.();rumble=null;prompt(false);C.state='idle';C.occupied=false;C.requestStart=false;C.finale=false;conclude=null;snapshot=null;
   };
@@ -176,7 +176,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
       if(C.state!=='inside')return;
       if(C.finale){
         if(C.near&&!player.frozen&&onSigil()){
-          prompt(false);C.state='ascending';rumble?.stop?.();rumble=null;vAudio?.stop(2.5);vAudio=null;
+          prompt(false);C.state='ascending';rumble?.stop?.();rumble=null;vAudio?.stop(2.5);vAudio=null;V?.swallow?.();
           ascent.start(()=>{C.state='complete';conclude?.();});
         }
       }else if(facing(position.set(...CHAPEL.entry),2.1,.5))C.exit();
@@ -188,7 +188,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
     if(story?.busy()){C.cancel();return;}
     if(C.monument?.angel)C.monument.angel.onBeat??=(power,at)=>wingBeat(audio,power,at,camera);
     C.monument?.angel?.setHidden(C.state==='cinema'||C.state==='ascending');   // dall'alto e durante l'ascesa il muro si sfalda: la figura svanisce
-    if(C.state==='cinema'){cinema.update(dt);if(C.group.visible)C.updateView?.(dt,time,camera);return;}
+    V?.setHidden?.(C.state==='cinema');if(C.state==='cinema'){cinema.update(dt);if(C.group.visible)C.updateView?.(dt,time,camera);return;}
     if(C.state==='ascending'){if(!V?.line)hideCaption();vortexStep(dt);if(!V)perfStep();ascent.update(dt);if(C.group.visible)C.updateView?.(dt,time,camera);return;}
     age+=dt;
     if(C.state==='entering'||C.state==='leaving'){
@@ -197,7 +197,7 @@ export function createChapelVisit({view,scene,camera,player,lights,audio,story,p
       if(age>=1.25){const returning=C.state==='leaving';player.frozen=returning?snapshot.frozen:false;fade.style.opacity=0;C.state=returning?'idle':'inside';if(returning){subtitle.style.opacity=snapshot.caption;C.occupied=false;snapshot=null;cooldown=.8;}else audio.duck?.(.68,1.2);}
     }else if(C.state==='inside'){
       if(cinemaWait>0){cinemaWait-=dt;if(cinemaWait<=0)startCinema();if(C.state==='cinema')return;}
-      seal?.setViewer(player.pos,player.forward);C.held=timerHeld();if(!C.held)C.time+=dt;countdownStep();vortexStep(dt);if(vortexStarted)C.monument?.angel?.ascend?.(camera);prompt(!player.frozen&&(C.finale?(onSigil()&&canAscend()):facing(position.set(...CHAPEL.entry),2.1,.5)));
+      seal?.setViewer(player.pos,player.forward);C.held=timerHeld();if(!C.held)C.time+=dt;countdownStep();if(V?.lurk&&C.finale&&!vortexStarted)V.lurk(dt,camera,COUNT_AT+COUNT-C.time);vortexStep(dt);if(vortexStarted)C.monument?.angel?.ascend?.(camera);prompt(!player.frozen&&(C.finale?(onSigil()&&canAscend()):facing(position.set(...CHAPEL.entry),2.1,.5)));
       // One quiet positional cue; never a loop or a delayed room callback.
       if(!rumbleDone&&C.time>12&&player.pos.z<-838){rumbleDone=true;rumble=audio.ambientCue?.('vent',cuePosition);}
     }
